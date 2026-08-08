@@ -432,3 +432,6 @@ nohup.out
 
 .cursor
 .specify
+
+# Local feature worktrees
+.worktrees/

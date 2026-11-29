@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 33.0,
-    "high": 33.9000015259,
-    "low": 28.5,
-    "close": 28.5,
-    "volume": 34241.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,01,00,00,00,000000",
     "ticker": "NUTX",
     "open": 30.0,

@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "SRI",
-    "open": 16.75,
-    "high": 16.75,
-    "low": 16.0,
-    "close": 16.0,
-    "volume": 114200.0,
-    "wedge_status": "drop"
-  },
-  {
     "trade_date": "2023,12,01,00,00,00,000000",
     "ticker": "SRI",
     "open": 16.0599994659,

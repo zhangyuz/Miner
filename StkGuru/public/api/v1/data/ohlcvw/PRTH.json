@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "PRTH",
-    "open": 3.0999999046,
-    "high": 3.1700000763,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 30100.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,01,00,00,00,000000",
     "ticker": "PRTH",
     "open": 3.0,

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minermcp"
+dynamic = ["version"]
+description = "Read-only MCP server for Miner market data (Streamable HTTP)"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp==2.3.0",
+    "uvicorn",
+    "pydantic>=2.12",
+    "detonator",
+    "dataminer",
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "minermcp._version.version" }
+
+[tool.setuptools.packages.find]
+include = ["minermcp*"]

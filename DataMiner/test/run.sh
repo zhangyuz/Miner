@@ -12,7 +12,7 @@ repo_root=$(cd "$pkg_dir/.." && pwd)
 
 # This package first, then every other workspace package, all before site-packages.
 src_paths="$pkg_dir"
-for pkg in Detonator DataMiner MarketBreadth MinerWorkers BrowserScraper MinerService Maintainer MinerTrader; do
+for pkg in Detonator DataMiner MarketBreadth MinerWorkers BrowserScraper MinerService Maintainer MinerTrader MinerMCP; do
   dir="$repo_root/$pkg"
   if [ -d "$dir" ] && [ "$dir" != "$pkg_dir" ]; then
     src_paths="$src_paths:$dir"

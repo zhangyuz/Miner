@@ -13,6 +13,7 @@ dependencies = [
     "minerservice",
     "maintainer",
     "minertrader",
+    "minermcp",
 ]
 
 [tool.uv.sources]
@@ -24,6 +25,7 @@ browserscraper = { workspace = true }
 minerservice = { workspace = true }
 maintainer = { workspace = true }
 minertrader = { workspace = true }
+minermcp = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -35,4 +37,5 @@ members = [
     "MinerService",
     "Maintainer",
     "MinerTrader",
+    "MinerMCP",
 ]

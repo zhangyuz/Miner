@@ -8,6 +8,7 @@ from ._discord_notify import (DEFAULT_DISCORD_API_BASE, DiscordSendResult,
                               chunk_discord_content, send_discord_bot_messages)
 from ._datetime import datetime_from_str, tomorrow_of, utc_to_target_tz
 from ._db import (ensure_db_connection, make_db_connection,
+                  resolve_mongo_connection,
                   retry_mongo_operation)
 from ._env import is_in_daemon, is_in_docker, is_prod
 from ._exchanges import IDX_COUNTRY_EXCHANGE_MAP
@@ -28,7 +29,8 @@ __all__ = [
     'df_2_mongo', 'mongo_2_df', 'dict_to_mongo', 'resample_ohlcv',
     'tomorrow_of', 'datetime_from_str',
     'utc_to_target_tz',
-    'ensure_db_connection', 'make_db_connection', 'retry_mongo_operation',
+    'ensure_db_connection', 'make_db_connection', 'resolve_mongo_connection',
+    'retry_mongo_operation',
     'is_in_docker', 'is_in_daemon', 'is_prod',
     'IDX_COUNTRY_EXCHANGE_MAP',
     'GeminiCLIConfig', 'GeminiResult',

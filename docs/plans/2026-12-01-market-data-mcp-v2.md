@@ -238,3 +238,25 @@ v2 原则：**先交付可用的端到端切片，再按实测需要加复杂度
 - **注意 1**：未知参数被静默忽略（inputSchema 没有 `additionalProperties: false`）→ T10 需自行拒绝未知字段，并在 schema 中补 `additionalProperties: false`。
 - **注意 2**：SDK 自带的参数校验失败返回纯文本 pydantic 报错 → 工具签名用宽松类型，由我们的请求模型校验并返回 `invalid_argument` 结构化错误。
 - 请求体上限 4 MiB 为 SDK 默认（超出 413）。
+
+## 8. 实施记录（2026-12-01）
+
+| 任务 | 状态 | 提交 / 说明 |
+| --- | --- | --- |
+| T0 SDK spike | ✅ | `94d9997`，`mcp==2.3.0` |
+| T1 隔离测试库 | ✅ | 容器 `miner-mcp-test-mongo` @ `127.0.0.1:27028`；fixture 拒绝 27017、每个测试独立库并在结束时删除 |
+| T2 显式 Mongo 设置 | ✅ | `d535abd`（自 v1 `60aa467` 移植） |
+| T3–T8 领域层 | ✅ | `c30cd72` `DataMiner/dataminer/market_data`：契约 / 时段 / K 线合成 / 指标 / 服务；纯函数测试 15 个 + 集成测试 9 个 |
+| — 依赖声明 | ✅ | `4ee1c37` Detonator、DataMiner 补齐实际 import 的依赖 |
+| T9–T13 MinerMCP | ✅ | `b19b5c0`；端到端测试 8 个（真实 HTTP + 官方客户端） |
+| T14 进程内缓存 | ⏸ | 按计划视实测决定；当前不做 |
+| T15–T16 部署 | ✅ | `Deploy/mcp`、compose 服务 `mcp`、deploy.sh 密钥校验 |
+| T17 冒烟 / 性能 / README | ✅ | 生产冒烟通过（宿主机端口 + 容器内网）；服务端日线全历史 89 列 561 行约 0.11–0.14 s，客户端往返 p50 0.67 s；65m 首次调用 2.0 s（含交易日历构建）；常驻内存约 270 MiB |
+| T18 本机访问 | ✅ | `127.0.0.1:8765` + bearer token |
+
+与原计划的差异：
+
+- 领域层以 pandas 向量化重写（v1 的逐 bar dataclass 不适合全量计算），v1 只直接移植了 `_errors`、`_symbols`、`_membership` 与测试用例思路。
+- 开放周期（未收盘）的 `timestamp` 取该周期的计划结束时间（v1 为最后一根源 K 线结束时间），保证翻页排序稳定。
+- 额外错误码 `deadline_exceeded`。
+- MongoDB 未加 healthcheck（加了会重建生产 mongodb 容器），`miner-mcp` 依赖 `service_started`，自身 readiness 检查 ping 数据库。

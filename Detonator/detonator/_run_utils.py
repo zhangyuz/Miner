@@ -2,13 +2,13 @@ import logging
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import date, datetime
 from datetime import time as datetime_time
 from datetime import timedelta, timezone
 from multiprocessing import Pool
 from random import random
 from threading import Thread
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, Tuple
 
 import pytz
 
@@ -36,28 +36,28 @@ def run_parallel(func: Callable[[Any], Any], args: List[Any], num_workers: int =
     return result
 
 
-def _convert_to_utc_time(time_obj: datetime_time) -> datetime_time:
+def _convert_to_utc_time(time_obj: datetime_time, on_date: Optional[date] = None) -> datetime_time:
     """
-    Convert a time object to UTC time.
+    Convert a tz-aware (pytz) wall-clock time to UTC on a given date.
+
+    The UTC offset depends on the date (DST), so callers that run for days
+    must convert per day, not once.
 
     Args:
-        time_obj: The time object to convert
+        time_obj: wall-clock time whose tzinfo is a pytz timezone
+        on_date: local date to evaluate the offset on; defaults to today there
 
     Returns:
         UTC time object
-
     """
-    # Get current date
-    today = datetime.now(time_obj.tzinfo).date()
-    print(time_obj)
-    print(today)
+    return _localize(time_obj, on_date).astimezone(pytz.UTC).time()
 
-    # Use local system timezone
-    # source_datetime = datetime.combine(today, time_obj, tzinfo=time_obj.tzinfo)
-    naive = datetime.combine(today, time_obj.replace(tzinfo=None))
-    localized = time_obj.tzinfo.localize(naive)  # correct DST offset
-    utc_dt = localized.astimezone(pytz.UTC)
-    return utc_dt.time()
+
+def _localize(time_obj: datetime_time, on_date: Optional[date] = None) -> datetime:
+    tz = time_obj.tzinfo
+    on_date = on_date or datetime.now(tz).date()
+    naive = datetime.combine(on_date, time_obj.replace(tzinfo=None))
+    return tz.localize(naive)  # correct DST offset for that date
 
 
 class IntradayTaskScheduler:
@@ -84,8 +84,12 @@ class IntradayTaskScheduler:
             raise ValueError(f'func must be callable:{func}')
         self.func = func
         self.thread: Optional[Thread] = None
-        self.start_time: datetime_time = _convert_to_utc_time(start_time)
-        self.end_time: datetime_time = _convert_to_utc_time(end_time)
+        if start_time.tzinfo is None or end_time.tzinfo is None:
+            raise ValueError('start_time and end_time must carry a pytz tzinfo')
+        # Keep exchange wall-clock times; UTC bounds are recomputed for each
+        # day so the window follows DST changes in a long-running process.
+        self.start_time: datetime_time = start_time
+        self.end_time: datetime_time = end_time
         self.schedule_delay: float = schedule_delay
         self.running = False
 
@@ -197,10 +201,7 @@ class IntradayTaskScheduler:
         """Internal method to run the scheduler loop."""
         while self.running:
             current_time = datetime.now(tz=timezone.utc)
-            start = current_time.combine(
-                current_time.date(), self.start_time, timezone.utc)
-            end = current_time.combine(
-                current_time.date(), self.end_time, timezone.utc)
+            start, end = self._session_window(current_time)
             to_run_intervals = {i if self._is_time_to_run(
                 i, current_time, start, end) else '' for i in self.intervals}
             to_run_intervals.discard('')
@@ -211,6 +212,13 @@ class IntradayTaskScheduler:
                 datetime.now(tz=timezone.utc), start, end)
             self.logger.debug(to_sleep)
             time.sleep(to_sleep)
+
+    def _session_window(self, now_utc: datetime) -> Tuple[datetime, datetime]:
+        """UTC start/end of today's window, evaluated on the exchange-local date."""
+        local_date = now_utc.astimezone(self.start_time.tzinfo).date()
+        start = _localize(self.start_time, local_date).astimezone(timezone.utc)
+        end = _localize(self.end_time, local_date).astimezone(timezone.utc)
+        return start, end
 
     def _is_time_to_run(self, interval: str, current_time: datetime, start_time: datetime, end_time: datetime) -> bool:
         end_time += timedelta(seconds=self.schedule_delay + 5)

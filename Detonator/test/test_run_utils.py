@@ -1,8 +1,9 @@
 import logging
+import os
 from datetime import datetime, time
 from time import sleep
 from typing import Any, Dict
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 
 import pytz
 from detonator import IntradayTaskScheduler, get_logger
@@ -59,6 +60,7 @@ class IntradayTaskSchedulerTestCase(TestCase):
     def interval_callback(self, interval):
         _logger.debug('interval_callback called: %s', interval)
 
+    @skipUnless(os.environ.get('RUN_SLOW_TESTS'), 'runs the real scheduler for 3 hours')
     def test_scheduler(self):
         scheduler = IntradayTaskScheduler(intervals=['1m', '5m', '10m', '15m', '30m', '65m'], func=self.interval_callback,
                                           start_time=time(
@@ -73,7 +75,7 @@ class IntradayTaskSchedulerTestCase(TestCase):
     def test_convert_to_utc_time(self):
         target = _convert_to_utc_time(
             time(hour=9, minute=30, tzinfo=pytz.timezone('America/New_York')))
-        print(target)
+        self.assertIn(target, (time(13, 30), time(14, 30)))
 
     def tearDown(self):
         self.scheduled.clear()

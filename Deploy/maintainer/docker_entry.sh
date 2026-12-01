@@ -10,6 +10,8 @@ export NVM_DIR="$HOME/.nvm"
 
 # Pre-configure Gemini CLI for headless/non-interactive mode
 mkdir -p "$HOME/.gemini"
+# Tracing (set -x) would print the key into the container log; pause it here.
+{ set +x; } 2>/dev/null
 if [ -n "$GEMINI_API_KEY" ]; then
     cat > "$HOME/.gemini/.env" <<EOF
 GEMINI_API_KEY=${GEMINI_API_KEY}
@@ -18,6 +20,7 @@ EOF
 else
     echo "WARNING: GEMINI_API_KEY not set — Gemini CLI tasks will fail"
 fi
+set -x
 cat > "$HOME/.gemini/settings.json" <<'SETTINGS'
 {
   "general": {

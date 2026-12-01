@@ -1,4 +1,5 @@
-#!/bin/sh
+#!/usr/bin/env bash
+# Uses bash features (arrays, ${!var}, local, source); do not run with sh/dash.
 
 # set -x
 # Exit immediately if a command exits with a non-zero status.
@@ -57,15 +58,17 @@ if [ ! -z "$MINER_ENV" ] && [ -f "$MINER_ENV" ]; then
     set +o allexport
 fi
 
-echo "Github Token: $GITHUB_TOKEN"
+# Never print secret values; only whether they are set.
+secret_status() { if [ -n "${!1}" ]; then echo "SET"; else echo "<unset>"; fi; }
+echo "Github Token: $(secret_status GITHUB_TOKEN)"
 echo "Runtime Env: $RUNTIME_ENV"
 echo "Git user name: $GIT_USER_NAME"
 echo "Git user email: $GIT_USER_EMAIL"
 echo "Mail sender: $MAIL_SENDER"
-echo "Mail sender pwd: $MAIL_SENDER_PWD"
+echo "Mail sender pwd: $(secret_status MAIL_SENDER_PWD)"
 echo "Mail receivers: $MAIL_RECEIVERS"
 echo "Miner root: $MINER_ROOT"
-echo "Gemini API key: ${GEMINI_API_KEY:+SET}"
+echo "Gemini API key: $(secret_status GEMINI_API_KEY)"
 echo ""
 # Validate required environment variables
 echo "🔍 Validating required environment variables..."
@@ -167,7 +170,7 @@ if [ -f "$BASE_DOCKERFILE" ]; then
     IMAGE_EXISTS=$(docker images -q $BASE_IMAGE_TAG)
     if [ -z "$IMAGE_EXISTS" ] || [ "$BASE_HASH" != "$PREV_HASH" ]; then
         echo "Building $BASE_IMAGE_TAG from $BASE_DOCKERFILE ..."
-        docker build -f "$BASE_DOCKERFILE" -t $BASE_IMAGE_TAG "$BASE_DIR"
+        docker build --platform linux/amd64 -f "$BASE_DOCKERFILE" -t $BASE_IMAGE_TAG "$BASE_DIR"
         echo "$BASE_HASH" > "$BASE_HASH_FILE"
     else
         echo "$BASE_IMAGE_TAG is up to date, skipping rebuild."
@@ -175,13 +178,13 @@ if [ -f "$BASE_DOCKERFILE" ]; then
     # Create a dummy container to protect the base image from prune
     docker stop keep-miner-base || true
     docker rm keep-miner-base || true
-    docker run -d --name keep-miner-base $BASE_IMAGE_TAG bash -c 'sleep infinity' || true
+    docker run --platform linux/amd64 -d --name keep-miner-base $BASE_IMAGE_TAG bash -c 'sleep infinity' || true
 else
     echo "Dockerfile.base not found, skipping build."
     exit 1
 fi
 
-COMPOSE_BAKE=true docker compose --project-name miner build ib-gateway trader
+COMPOSE_BAKE=true docker compose --profile trading --project-name miner build ib-gateway trader
 COMPOSE_BAKE=true docker compose --project-name miner up --build -d
 
 #set +x

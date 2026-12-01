@@ -51,8 +51,14 @@ class MarketBreadth(SingletonParent):
                     f'Skip {trade_date} >= {last_closed_trade_date}')
                 continue
             if (not index_tickers) or index_tickers.as_of_date < trade_date:
-                index_tickers = _mds.get_index_tickers_on(
+                candidate = _mds.get_index_tickers_on(
                     index_name, trade_date)
+                if candidate is None or (index_name == 'spx' and candidate.as_of_date != trade_date):
+                    _logger.warning(
+                        'Skip breadth for %s on %s: no same-day constituents',
+                        index_name, trade_date)
+                    continue
+                index_tickers = candidate
                 # _logger.debug(index_tickers.tickers)
                 tickers = mongo_2_df(Ticker.objects(
                     ticker__in=index_tickers.tickers))
@@ -88,7 +94,8 @@ class MarketBreadth(SingletonParent):
                 sma_50_score = 0
                 sma_200_score = 0
                 for sector in sectors:
-                    sector_daily = full_daily[full_daily['sectorKey'] == sector]
+                    sector_daily = full_daily[full_daily['sectorKey'] == sector].dropna(
+                        subset=['close', 'sma20', 'sma50', 'sma200'])
                     if sector == 'N/A':
                         _logger.warning(
                             f"Skip sector {sector} on {trade_date} \n{sector_daily['ticker'].values}")

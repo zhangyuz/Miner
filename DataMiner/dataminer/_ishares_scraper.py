@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal, Optional
 from urllib.parse import urljoin
 
@@ -12,9 +13,10 @@ _logger = get_logger('IsharesScraper')
 
 class IsharesScraper(SingletonParent):
     """
-    A class to fetch iwd, iwf, and iwm component tickers from iShares ETF pages.
+    A class to fetch ETF component tickers from iShares pages.
     """
     IDX_URL_MAP = {
+        'spx': 'https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf',
         'iwd': 'https://www.ishares.com/us/products/239708/ishares-russell-1000-value-etf',
         'iwf': 'https://www.ishares.com/us/products/239706/ishares-russell-1000-growth-etf',
         'iwm': 'https://www.ishares.com/us/products/239710/ishares-russell-2000-etf'
@@ -25,8 +27,7 @@ class IsharesScraper(SingletonParent):
 
     def _get_ishares_holdings_link(self, url: str) -> tuple[Optional[str], Optional[str]]:
         """
-        Requests a given iShares ETF page and extracts the "Detailed Holdings and Analytics"
-        link's label and href.
+        Requests an iShares ETF page and extracts its holdings CSV link.
 
         Args:
             url (str): The URL of the iShares ETF page.
@@ -48,14 +49,9 @@ class IsharesScraper(SingletonParent):
 
         soup = BeautifulSoup(response.content, 'html.parser')
 
-        # Find the <a> tag with the specific class and text content
-        # We can use a dictionary to specify attributes and their values
-        # The `string` argument can be used to match the text content
-        link_tag = soup.find(
-            'a',
-            # class_='icon-xls-export',
-            string='Detailed Holdings and Analytics'
-        )
+        link_tag = soup.find('a', href=lambda href: href and href.split('?')[0].endswith('/latest-holdings.csv')) or soup.find(
+            'a', string='Download Holdings CSV') or soup.find(
+            'a', string='Detailed Holdings and Analytics')
 
         if link_tag:
             link_label = link_tag.get_text(strip=True)
@@ -71,10 +67,10 @@ class IsharesScraper(SingletonParent):
             return link_label, href_link
         else:
             _logger.warning(
-                "Link 'Detailed Holdings and Analytics' not found on the page.")
+                'Holdings CSV link not found on the page.')
             return None, None
 
-    def _fetch_tickers_by_idx(self, idx: Literal['iwd', 'iwf', 'iwm']) -> DataFrame:
+    def _fetch_tickers_by_idx(self, idx: Literal['spx', 'iwd', 'iwf', 'iwm']) -> DataFrame:
         """
         get the component tickers of the specified index, and return a DataFrame with columns ['ticker', 'name'].
         """
@@ -84,31 +80,43 @@ class IsharesScraper(SingletonParent):
             IsharesScraper.IDX_URL_MAP[idx])
         if href:
             _logger.info(f'Fetching ticker data from {href}')
-            data = pd.read_csv(href, names=['Ticker', 'Name', 'Sector', 'Asset Class', 'Market Value', 'Weight (%)',
-                                            'Notional Value', 'Quantity', 'Price', 'Location', 'Exchange', 'Currency',
-                                            'FX Rate', 'Market Currency', 'Accrual Date'])  # skiprows=9)
+            data = pd.read_csv(href, names=range(17), dtype=str)
+            header = data.loc[data[0] == 'Ticker']
+            holdings_date = data.loc[data[0] == 'Fund Holdings as of', 1]
+            if header.empty or holdings_date.empty or not {'Ticker', 'Name', 'Asset Class', 'Exchange'}.issubset(header.iloc[0].values):
+                raise ValueError(f'Invalid holdings CSV from {href}')
+            as_of_date = datetime.strptime(
+                holdings_date.iloc[0],
+                '%b %d, %Y',
+            ).strftime('%Y%m%d')
+            data.columns = header.iloc[0].values
+            data = data.iloc[header.index[0] + 1:]
             data = data[(data['Asset Class'] == 'Equity')
                         & (data['Ticker'] != '-')
                         & (data['Exchange'] != 'Non-Nms Quotation Service (Nnqs)')
                         & (data['Exchange'] != 'NO MARKET (E.G. UNLISTED)')
                         & (
                 data['Exchange'].str.contains('NASDAQ', case=False, na=False) |
-                data['Exchange'].str.contains(
-                    'New York Stock Exchange', case=False, na=False)
+                data['Exchange'].isin(['NYSE', 'Cboe BZX']) |
+                data['Exchange'].str.contains('New York Stock Exchange', case=False, na=False)
             )]
-            data = data.dropna()
+            if 'Type' in data.columns:
+                data = data[data['Type'] == 'EQUITY']
+            data = data.dropna(subset=['Ticker', 'Name'])
             data = data[['Ticker', 'Name']]
+            data['Ticker'] = data['Ticker'].str.replace(r' ([A-Z])$', r'-\1', regex=True)
             data.sort_values(by=['Ticker'], ascending=True,
                              inplace=True, ignore_index=True)
             data.rename({'Ticker': 'ticker', 'Name': 'name'},
                         axis='columns', inplace=True)
+            data.attrs['as_of_date'] = as_of_date
             return data
         else:
             _logger.error(
                 f'Failed to fetch tickers for index {idx}, href is not found')
             return DataFrame()
 
-    def fetch_tickers_by_idx(self, index_name: Literal['iwd', 'iwf', 'iwm']) -> DataFrame:
+    def fetch_tickers_by_idx(self, index_name: Literal['spx', 'iwd', 'iwf', 'iwm']) -> DataFrame:
         """
         get the component tickers of the specified index, and return a DataFrame with columns ['ticker', 'name'].
         """

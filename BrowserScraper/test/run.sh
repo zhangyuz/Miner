@@ -1,18 +1,28 @@
-my_dir=$(realpath $(dirname $0))
-cur_dur=$(pwd)
-cd $my_dir
+#!/usr/bin/env bash
+# Run this package's unit tests against the local repo sources, not the copies
+# installed in site-packages. Identical in every <Package>/test/ directory.
+#   ./run.sh                     # discover all tests in this directory
+#   ./run.sh test_module         # one module / class / method
+# Override the interpreter with PYTHON=/path/to/python (e.g. the conda env `miner`).
+set -euo pipefail
 
-export PYTHONPATH="$my_dir/..:$PYTHONPATH"
-export PYTHONPATH="$my_dir/../Detonator:$PYTHONPATH"
-export PYTHONPATH="$my_dir/../DataMiner:$PYTHONPATH"
-export PYTHONPATH="$my_dir/../MinerWorkers:$PYTHONPATH"
+my_dir=$(cd "$(dirname "$0")" && pwd)
+pkg_dir=$(cd "$my_dir/.." && pwd)
+repo_root=$(cd "$pkg_dir/.." && pwd)
 
-echo $PYTHONPATH
+# This package first, then every other workspace package, all before site-packages.
+src_paths="$pkg_dir"
+for pkg in Detonator DataMiner MarketBreadth MinerWorkers BrowserScraper MinerService Maintainer MinerTrader; do
+  dir="$repo_root/$pkg"
+  if [ -d "$dir" ] && [ "$dir" != "$pkg_dir" ]; then
+    src_paths="$src_paths:$dir"
+  fi
+done
+export PYTHONPATH="$src_paths${PYTHONPATH:+:$PYTHONPATH}"
 
+cd "$my_dir"
 if [ "$#" -ne 0 ]; then
-  python -m unittest -v "$@"
+  exec "${PYTHON:-python}" -m unittest -v "$@"
 else
-  python -m unittest discover -v -c
+  exec "${PYTHON:-python}" -m unittest discover -v -c
 fi
-
-cd "$cur_dur"

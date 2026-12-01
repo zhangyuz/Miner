@@ -9,7 +9,7 @@ Miner is a modular, Dockerized platform for collecting, processing, and serving 
 - **BrowserScraper**: Scrapes market valuation data (e.g., P/E ratios) from web sources and updates the database automatically via Celery tasks.
 - **DataMiner**: Core data ingestion and management for US stock market data, including tickers, daily info, financials, and indicators. Integrates with Yahoo Finance, iShares, and more.
 - **Detonator**: Shared utilities for logging, configuration, database connections, and other infrastructure needs.
-- **MinerService**: FastAPI-based web service exposing REST APIs for data updates, queries, and analytics.
+- **MinerService**: FastAPI-based web service exposing REST and WebSocket APIs for data updates, queries, and analytics. In production it also emails intraday Vegas tunnel signals (see [Vegas Tunnel Signal Emails](#vegas-tunnel-signal-emails)).
 - **MinerWorkers**: Celery worker setup and configuration for distributed task execution.
 - **MarketBreadth**: Calculates and stores market breadth indicators (e.g., % of stocks above SMA) by sector and index.
 - **MinerTrader**: Interactive Brokers integration for trading and market data access using Nautilus Trader framework.
@@ -24,54 +24,92 @@ Miner is a modular, Dockerized platform for collecting, processing, and serving 
 2. **Install Docker & Docker Compose**
    - All code is developed and tested on macOS, but should work on any Unix-like system with Docker/Docker Compose
    - You should have docker and docker compose installed (Docker/DockerDesktop/OrbStack, etc.)
-3. **Deploy with one command:**
+3. **Create the environment file** `Deploy/.env` (git-ignored). Required variables:
+   `GITHUB_TOKEN`, `RUNTIME_ENV` (`PROD`, `TEST` or `DEV`), `MINER_ROOT` (persistent data dir),
+   `MAIL_SENDER`, `MAIL_SENDER_PWD` (Gmail app password), `MAIL_RECEIVERS` (comma separated),
+   `GIT_USER_NAME`, `GIT_USER_EMAIL`. Optional: `GEMINI_API_KEY`, the Discord settings, and the
+   `TWS_*` / `SSH_*` settings for the IB gateway.
+4. **Deploy with one command** (from the repository root):
 
 ```bash
-./Deploy/deploy.sh <github_pat_token> <runtime_env[PROD|TEST|DEV]> [miner_data_dir]
+MINER_ENV=./Deploy/.env ./Deploy/deploy.sh
 ```
-- `<github_pat_token>`: Your GitHub Personal Access Token (required for Maintainer build)
-- `<runtime_env>`: One of `PROD`, `TEST`, or `DEV`
-- `[miner_data_dir]`: (Optional) Path to store persistent data (default: `$HOME/.miner/data`)
+
+`deploy.sh` is a bash script (run it directly or with `bash`, not `sh`). It copies the packages into
+per-image release directories, rebuilds `miner-base` when `Deploy/base/Dockerfile.base` changes, builds the
+trading images, then runs `docker compose --project-name miner up --build -d`, which rebuilds and restarts
+the default services. Secrets are never echoed; the script only reports whether each one is set.
 
 ## Docker Compose Services
 
-- **mongodb**: MongoDB 8.0.5 for persistent data storage
-- **redis**: Redis for Celery task queue
-- **rabbitmq**: RabbitMQ for Celery broker
-- **browserscraper**: Scrapes market valuation data
-- **maintainer**: Handles maintenance and GitHub integration
-- **miner**: Main API and background service (FastAPI, Celery, etc.)
+All ports are bound to `127.0.0.1` only.
+
+| Service | Purpose | Host ports |
+|---|---|---|
+| **mongodb** | MongoDB 8.0.5 for persistent data storage | 27017 |
+| **redis** | Redis for Celery results, quotes and pub/sub | 6379 |
+| **rabbitmq** | RabbitMQ Celery broker (management UI on 15672) | 5672, 15672 |
+| **browserscraper** | Scrapes market valuation data | 8002 |
+| **maintainer** | Maintenance tasks and GitHub integration | — |
+| **miner** | Main API and background services (FastAPI, Celery, Flower) behind nginx | 3080 (HTTP), 6666, 8001, 2222 |
+| **stkguru** | StkGuru frontend; proxies `/api/` to `miner` | 80 |
+| **ib-gateway**, **trader** | Interactive Brokers gateway and MinerTrader. Compose profile `trading`: built by `deploy.sh`, not started by default (`docker compose --profile trading up -d` to run) | 4001, 4002, 5900 |
 
 ## API Usage
 
-- Visit `http://localhost/docs` for interactive API documentation (Swagger UI)
-- Visit `http://localhost/flower` to monitor Celery tasks
+- `http://localhost:3080/docs` — interactive API documentation (Swagger UI); the authoritative endpoint list
+- `http://localhost:3080/flower` — monitor Celery tasks
+- `http://localhost/` — StkGuru frontend (`http://localhost/api/...` reaches the same API)
+
+All REST endpoints live under `/api/v1`.
 
 ### Main API Endpoints
 
-#### Data Update Endpoints
+#### Task Endpoints (`/api/v1/tasks`)
 - `GET /update_us_trade_calendar` — Update US trade calendar
 - `GET /update_spx_tickers_info`, `/update_iwd_tickers_info`, `/update_iwf_tickers_info`, `/update_iwm_tickers_info` — Update index tickers info
 - `GET /update_spx_tickers_daily_info`, `/update_iwd_tickers_daily_info`, `/update_iwf_tickers_daily_info`, `/update_iwm_tickers_daily_info` — Update daily info for tickers
 - `POST /update_tickers_daily_info` — Update daily info for a list of tickers
+- `GET /update_spx_intraday_bars`, `/update_ndx_intraday_bars` — Update intraday bars
 - `GET /update_spx_daily_ma`, `/update_iw_daily_ma` — Update moving averages
 - `GET /update_market_pe` — Update market PE ratios
 - `GET /update_spx_market_breadth` — Update market breadth for SPX
 - `GET /update_wedge_pop_for_index` — Update wedge pop data for indices
-- `GET /update_all_above` — Run all update tasks
+- `GET /analyze_wedge_pop` — Run wedge pop analysis
 - `POST /update_indicators_for_tickers` — Update indicators for a list of tickers
+- `GET /run_us_daily_updates`, `/run_hk_daily_updates` — Run the US / Hong Kong daily update pipelines
 
-#### Data Retrieval Endpoints
-- `GET /api/mbs/{market_index}.json` — Get market breadth scores
-- `GET /api/market_pe/{index}.json` — Get market PE data (supports `spx` and `qqq`, with optional date range)
-- `GET /api/wedge_pop/latest.json` — Get all wedge pop tickers of today
-- `GET /api/wedge_pop/wedges.json` — Get wedge pop tickers since 1 year ago
-- `GET /api/wedge_pop/stats.json` — Get wedge pop statistics
-- `GET /api/ohlcvw/{ticker}.json` — Get OHLCV data for a specific ticker
+#### Data Endpoints (`/api/v1/data`)
+- `GET /mbs/{market_index}.json` — Market breadth scores
+- `GET /market_pe/{index}.json` — Market PE data (supports `spx` and `qqq`, with optional date range)
+- `GET /wedge_pop/latest.json` — Wedge pop tickers of today
+- `GET /wedge_pop/wedges.json` — Wedge pop tickers since 1 year ago
+- `GET /wedge_pop/stats.json`, `/wedge_pop/analysis.json` — Wedge pop statistics and analysis
+- `GET /ohlcvw/{ticker}.json` — OHLCV data for a ticker
 
-#### Daily Update Endpoints
-- `GET /run_us_daily_updates` — Update US daily data
-- `GET /run_hk_daily_updates` — Update Hong Kong daily data
+#### Market Data, Realtime and Diagnostics
+- `GET /api/v1/market-data/bars/{symbol}/{interval}` — Bars for a symbol
+- `GET /api/v1/market-data/realtime/quote/{symbol}` — Latest realtime quote
+- `WS /ws/{client_id}` — Live quote subscriptions; room management under `/api/v1/websocket`
+- `/api/v1/diagnostics/*` — Redis subscription and cleanup diagnostics
+- `/api/v1/watchlist/*` — Watchlist management
+
+## Vegas Tunnel Signal Emails
+
+When `RUNTIME_ENV=PROD`, MinerService checks the NDX constituents during market hours on the 30m and 65m
+intervals. If the latest two bars of a ticker carry a Vegas tunnel or wedge signal, it sends one email:
+
+- **Body**: a plain HTML summary table (ticker, interval, signal, close, EMA12 position against the
+  144/169 tunnel, 576/676 trend). Email clients do not run JavaScript, so the body has no chart.
+- **Attachment** `vegas-YYYYMMDD-HHMM.html`: a self-contained interactive chart page (open it in a
+  browser; works offline). It shows the last 256 bars with volume, EMA 10/12/20/144/169/576/676 and the
+  signal markers, follows the system light/dark setting, and adapts to desktop and phone screens.
+
+EMAs are always computed on the full bar history in `DataMiner` (`VegasTunnel`); the chart only slices
+the last 256 values and never recomputes them. Charts use the vendored
+[TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache-2.0), whose
+attribution notice and link appear in the page footer. Mail settings come from `MAIL_SENDER`,
+`MAIL_SENDER_PWD` and `MAIL_RECEIVERS`.
 
 ## Frontend Application (StkGuru)
 
@@ -103,7 +141,7 @@ Then visit `http://localhost:5173`
 - Distributed task execution with Celery
 - Dockerized for easy deployment and scaling
 - Improved deployment speed (using `uv` for Python dependencies)
-- Updated to Python 3.12 and Ubuntu 24.04
+- Python 3.12 images based on Debian bookworm (`python:3.12-slim-bookworm`)
 - Enhanced ticker validation and Russell index ticker handling
 
 ## Automation & Background Tasks
@@ -113,20 +151,29 @@ Then visit `http://localhost:5173`
   - Market P/E ratio updates
   - Daily data updates for stocks and indices
   - Market breadth calculations
-- All background jobs are managed and scheduled via Celery, and can be monitored using the Flower dashboard (`http://localhost/flower`).
+- All background jobs are managed and scheduled via Celery, and can be monitored using the Flower dashboard (`http://localhost:3080/flower`).
 
 ## Development & Testing
 
-- Each module contains its own tests (see the `test/` directories)
-- To run tests for a module:
-  - Example: `cd DataMiner/test && ./run.sh`
+- Each package has its own tests in `<Package>/test/`, and every `test/run.sh` is the same script.
+  It puts the local repo sources ahead of anything installed in site-packages, so tests always run
+  against your working copy, from any directory:
+
+```bash
+./MinerService/test/run.sh                       # discover all tests of a package
+./MinerService/test/run.sh test_vegas_chart      # one module / class / method
+PYTHON=/path/to/env/bin/python ./DataMiner/test/run.sh   # pick the interpreter
+```
+
+- Some tests need MongoDB, Redis or network access (for example `DataMiner/test/test_vegas_tunnel.py`
+  connects to the database); start the compose services first or run individual modules.
 - Celery is used for distributed/background tasks
 - MongoDB, Redis, and RabbitMQ are orchestrated via Docker Compose
 
 ## Dependencies
 
 Python dependencies are managed with [uv](https://docs.astral.sh/uv/) at the repo root (`pyproject.toml`, `uv.lock`). Each package is a workspace member with its own `[project]` metadata. Main dependencies include:
-- FastAPI, Uvicorn, Gradio, fastapi-cors (MinerService)
+- FastAPI, Uvicorn, fastapi-cors, websockets, redis (MinerService); TradingView Lightweight Charts is vendored for the signal email charts
 - Celery, Flower, Gevent (MinerWorkers)
 - MongoEngine, Pymongo, jsmin, rich (Detonator, MarketBreadth, DataMiner)
 - pandas, yfinance, requests, exchange_calendars, etc. (DataMiner)
@@ -134,7 +181,7 @@ Python dependencies are managed with [uv](https://docs.astral.sh/uv/) at the rep
 - nautilus_trader, ibapi (MinerTrader)
 - React, TypeScript, Highcharts (StkGuru)
 
-**Local development (macOS or Linux):** install [uv](https://docs.astral.sh/uv/getting-started/installation/) on your PATH, then from the repo root run `./i_local.sh`. It runs `uv sync` into an active venv (`$HOME/venv` or conda env `miner` if you use those) or creates a repo-local `.venv` when no virtualenv is active. Commit `uv.lock` after dependency changes so both machines resolve the same versions. **Inside the `minerservice` container,** `./i_local.sh` reinstalls only the six MinerService-stack packages (`uv pip install`, same as before). **Docker builds** install subsets with `uv pip install` during image build. **Deploy** (any host with Docker): `MINER_ENV=./Deploy/.env ./Deploy/deploy.sh` from the repository root.
+**Local development (macOS or Linux):** install [uv](https://docs.astral.sh/uv/getting-started/installation/) on your PATH, then from the repo root run `./i_local.sh`. It runs `uv sync` into an active venv (`$HOME/venv` or conda env `miner` if you use those) or creates a repo-local `.venv` when no virtualenv is active. Commit `uv.lock` after dependency changes so both machines resolve the same versions. **Inside the `minerservice` container,** `./i_local.sh` reinstalls only the six MinerService-stack packages (`uv pip install`, same as before). **Docker builds** install subsets with `uv pip install` during image build. **Deploy**: see [Quick Start](#quick-start).
 
 ## TODO
 

@@ -9,15 +9,19 @@ description = "US Stock Data Miner"
 license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
+    "beautifulsoup4",
     "chardet",
     "exchange-calendars",
-    "pycryptodome",
-    "pycryptodomex",
     "mongoengine",
+    "numpy",
     "pandas",
     "pandas-datareader",
+    "praw",
+    "pycryptodome",
+    "pycryptodomex",
     "pymongo",
     "pysocks",
+    "pytz",
     "requests",
     "requests-html",
     "scipy",

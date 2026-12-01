@@ -3208,5 +3208,35 @@
     "close": 3.2200000286,
     "volume": 437630.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "AIRO",
+    "open": 3.1099998951,
+    "high": 3.2699999809,
+    "low": 2.9200000763,
+    "close": 3.25,
+    "volume": 482700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "AIRO",
+    "open": 3.3699998856,
+    "high": 3.3699998856,
+    "low": 3.1570000648,
+    "close": 3.2200000286,
+    "volume": 182500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "AIRO",
+    "open": 3.2200000286,
+    "high": 3.7300000191,
+    "low": 3.2200000286,
+    "close": 3.7000000477,
+    "volume": 728471.0,
+    "wedge_status": "none"
   }
 ]

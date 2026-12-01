@@ -7468,5 +7468,35 @@
     "close": 2.7899999619,
     "volume": 86698.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "METCB",
+    "open": 2.8499999046,
+    "high": 2.8499999046,
+    "low": 2.6099998951,
+    "close": 2.7899999619,
+    "volume": 46500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "METCB",
+    "open": 2.9200000763,
+    "high": 3.25,
+    "low": 2.9200000763,
+    "close": 3.2249999046,
+    "volume": 40900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "METCB",
+    "open": 3.2300000191,
+    "high": 3.4698998928,
+    "low": 3.1900000572,
+    "close": 3.3199999332,
+    "volume": 86404.0,
+    "wedge_status": "none"
   }
 ]

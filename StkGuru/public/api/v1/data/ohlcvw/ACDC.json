@@ -7468,5 +7468,35 @@
     "close": 2.75,
     "volume": 1894682.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ACDC",
+    "open": 2.6800000668,
+    "high": 3.1600000858,
+    "low": 2.6240000725,
+    "close": 3.0999999046,
+    "volume": 2377800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ACDC",
+    "open": 3.2100000381,
+    "high": 3.2750000954,
+    "low": 3.1150000095,
+    "close": 3.2300000191,
+    "volume": 613600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ACDC",
+    "open": 3.2699999809,
+    "high": 3.3699998856,
+    "low": 3.25,
+    "close": 3.2599999905,
+    "volume": 1364056.0,
+    "wedge_status": "none"
   }
 ]

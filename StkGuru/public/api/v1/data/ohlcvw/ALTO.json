@@ -7468,5 +7468,35 @@
     "close": 3.1800000668,
     "volume": 1005437.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ALTO",
+    "open": 3.1099998951,
+    "high": 3.1300001144,
+    "low": 2.9800000191,
+    "close": 3.0299999714,
+    "volume": 973200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ALTO",
+    "open": 3.2400000095,
+    "high": 3.2400000095,
+    "low": 2.9200000763,
+    "close": 3.0,
+    "volume": 682600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ALTO",
+    "open": 3.0499999523,
+    "high": 3.0950000286,
+    "low": 2.9700000286,
+    "close": 3.0199999809,
+    "volume": 945216.0,
+    "wedge_status": "none"
   }
 ]

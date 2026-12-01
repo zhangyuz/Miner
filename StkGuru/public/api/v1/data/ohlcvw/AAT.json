@@ -7468,5 +7468,35 @@
     "close": 21.5699996948,
     "volume": 241898.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "AAT",
+    "open": 21.5,
+    "high": 21.5,
+    "low": 21.1599998474,
+    "close": 21.3299999237,
+    "volume": 335300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "AAT",
+    "open": 21.3500003815,
+    "high": 21.3799991608,
+    "low": 21.1900005341,
+    "close": 21.3799991608,
+    "volume": 141100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "AAT",
+    "open": 21.3099994659,
+    "high": 21.4549999237,
+    "low": 20.9699993134,
+    "close": 21.0,
+    "volume": 459696.0,
+    "wedge_status": "none"
   }
 ]

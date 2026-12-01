@@ -7468,5 +7468,35 @@
     "close": 12.0,
     "volume": 46369.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "CRD.A",
+    "open": 11.8999996185,
+    "high": 12.1800003052,
+    "low": 11.3299999237,
+    "close": 11.8400001526,
+    "volume": 46200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "CRD.A",
+    "open": 11.8100004196,
+    "high": 12.0900001526,
+    "low": 11.4399995804,
+    "close": 12.0600004196,
+    "volume": 19800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "CRD.A",
+    "open": 12.0,
+    "high": 12.25,
+    "low": 11.7600002289,
+    "close": 11.9499998093,
+    "volume": 44093.0,
+    "wedge_status": "none"
   }
 ]

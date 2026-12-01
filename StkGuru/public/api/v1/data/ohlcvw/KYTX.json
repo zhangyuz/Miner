@@ -6568,5 +6568,35 @@
     "close": 4.8200001717,
     "volume": 734047.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "KYTX",
+    "open": 4.75,
+    "high": 4.8200001717,
+    "low": 4.3800001144,
+    "close": 4.7100000381,
+    "volume": 1578100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "KYTX",
+    "open": 4.8800001144,
+    "high": 4.9299998283,
+    "low": 4.5999999046,
+    "close": 4.75,
+    "volume": 392500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "KYTX",
+    "open": 4.8000001907,
+    "high": 4.8499999046,
+    "low": 4.5799999237,
+    "close": 4.7800002098,
+    "volume": 1080491.0,
+    "wedge_status": "none"
   }
 ]

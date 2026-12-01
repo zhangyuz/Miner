@@ -5948,5 +5948,35 @@
     "close": 3.0,
     "volume": 636473.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "PAL",
+    "open": 2.9249999523,
+    "high": 3.0799999237,
+    "low": 2.8399999142,
+    "close": 3.0399999619,
+    "volume": 367000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "PAL",
+    "open": 3.0999999046,
+    "high": 3.1099998951,
+    "low": 2.9900000095,
+    "close": 3.0599999428,
+    "volume": 94700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "PAL",
+    "open": 3.0099999905,
+    "high": 3.125,
+    "low": 2.9600000381,
+    "close": 3.0299999714,
+    "volume": 370683.0,
+    "wedge_status": "none"
   }
 ]

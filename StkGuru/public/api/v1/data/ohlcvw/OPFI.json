@@ -7468,5 +7468,35 @@
     "close": 5.8000001907,
     "volume": 614956.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "OPFI",
+    "open": 5.6799998283,
+    "high": 6.0,
+    "low": 5.5539999008,
+    "close": 6.0,
+    "volume": 524000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "OPFI",
+    "open": 6.0999999046,
+    "high": 6.2100000381,
+    "low": 6.0,
+    "close": 6.0599999428,
+    "volume": 354200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "OPFI",
+    "open": 6.0500001907,
+    "high": 6.1999998093,
+    "low": 5.9850001335,
+    "close": 6.0900001526,
+    "volume": 804815.0,
+    "wedge_status": "none"
   }
 ]

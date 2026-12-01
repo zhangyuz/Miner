@@ -7468,5 +7468,35 @@
     "close": 94.7600021362,
     "volume": 145066.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "PLUS",
+    "open": 92.8600006104,
+    "high": 98.3099975586,
+    "low": 92.8600006104,
+    "close": 97.7099990845,
+    "volume": 144400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "PLUS",
+    "open": 98.3499984741,
+    "high": 99.5899963379,
+    "low": 97.8300018311,
+    "close": 98.5500030518,
+    "volume": 108300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "PLUS",
+    "open": 99.5,
+    "high": 99.5,
+    "low": 96.5,
+    "close": 96.7900009155,
+    "volume": 212306.0,
+    "wedge_status": "none"
   }
 ]

@@ -7468,5 +7468,35 @@
     "close": 7.75,
     "volume": 296422.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "MPAA",
+    "open": 7.75,
+    "high": 7.7600002289,
+    "low": 7.5399999619,
+    "close": 7.5999999046,
+    "volume": 125300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "MPAA",
+    "open": 7.6399998665,
+    "high": 7.8000001907,
+    "low": 7.5700001717,
+    "close": 7.7600002289,
+    "volume": 55400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "MPAA",
+    "open": 7.75,
+    "high": 7.7800002098,
+    "low": 7.2617998123,
+    "close": 7.3800001144,
+    "volume": 233946.0,
+    "wedge_status": "none"
   }
 ]

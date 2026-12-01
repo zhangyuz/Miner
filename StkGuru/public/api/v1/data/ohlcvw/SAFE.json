@@ -7468,5 +7468,35 @@
     "close": 9.5,
     "volume": 690814.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "SAFE",
+    "open": 9.529999733,
+    "high": 9.8900003433,
+    "low": 9.3699998856,
+    "close": 9.7399997711,
+    "volume": 603600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "SAFE",
+    "open": 9.7600002289,
+    "high": 9.8599996567,
+    "low": 9.720000267,
+    "close": 9.8000001907,
+    "volume": 335400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "SAFE",
+    "open": 9.75,
+    "high": 9.8000001907,
+    "low": 9.5100002289,
+    "close": 9.5100002289,
+    "volume": 906100.0,
+    "wedge_status": "none"
   }
 ]

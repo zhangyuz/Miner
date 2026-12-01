@@ -948,5 +948,35 @@
     "close": 12.779999733,
     "volume": 186330.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "MOBI",
+    "open": 13.3000001907,
+    "high": 14.3800001144,
+    "low": 12.6999998093,
+    "close": 14.0,
+    "volume": 135900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "MOBI",
+    "open": 14.0200004578,
+    "high": 14.5799999237,
+    "low": 14.0,
+    "close": 14.3999996185,
+    "volume": 86600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "MOBI",
+    "open": 14.4099998474,
+    "high": 14.7299995422,
+    "low": 14.0500001907,
+    "close": 14.470000267,
+    "volume": 169184.0,
+    "wedge_status": "none"
   }
 ]

@@ -7468,5 +7468,35 @@
     "close": 68.0,
     "volume": 869431.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "CNS",
+    "open": 67.0599975586,
+    "high": 69.25,
+    "low": 66.7699966431,
+    "close": 67.6500015259,
+    "volume": 320900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "CNS",
+    "open": 68.2399978638,
+    "high": 68.6999969482,
+    "low": 67.2799987793,
+    "close": 67.8399963379,
+    "volume": 97800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "CNS",
+    "open": 68.2300033569,
+    "high": 69.3199996948,
+    "low": 67.5,
+    "close": 68.8899993896,
+    "volume": 246820.0,
+    "wedge_status": "none"
   }
 ]

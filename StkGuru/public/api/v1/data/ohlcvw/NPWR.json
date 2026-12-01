@@ -7468,5 +7468,35 @@
     "close": 0.75,
     "volume": 686150.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "NPWR",
+    "open": 0.7210000157,
+    "high": 0.8500000238,
+    "low": 0.6999999881,
+    "close": 0.8330000043,
+    "volume": 799400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "NPWR",
+    "open": 0.871999979,
+    "high": 0.8740000129,
+    "low": 0.8289999962,
+    "close": 0.8590000272,
+    "volume": 122000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "NPWR",
+    "open": 0.8790000081,
+    "high": 0.9164999723,
+    "low": 0.8192499876,
+    "close": 0.8500000238,
+    "volume": 457433.0,
+    "wedge_status": "none"
   }
 ]

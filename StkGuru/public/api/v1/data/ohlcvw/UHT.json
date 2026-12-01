@@ -7468,5 +7468,35 @@
     "close": 38.5999984741,
     "volume": 100899.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "UHT",
+    "open": 38.7599983215,
+    "high": 39.1599998474,
+    "low": 38.5900001526,
+    "close": 38.6599998474,
+    "volume": 63800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "UHT",
+    "open": 38.6100006104,
+    "high": 38.7999992371,
+    "low": 38.5,
+    "close": 38.75,
+    "volume": 17000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "UHT",
+    "open": 38.8199996948,
+    "high": 39.0,
+    "low": 38.3450012207,
+    "close": 38.3499984741,
+    "volume": 109103.0,
+    "wedge_status": "none"
   }
 ]

@@ -7468,5 +7468,35 @@
     "close": 2.2899999619,
     "volume": 2255317.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "MGNX",
+    "open": 2.25,
+    "high": 2.3800001144,
+    "low": 2.1600000858,
+    "close": 2.3599998951,
+    "volume": 939500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "MGNX",
+    "open": 2.4000000954,
+    "high": 2.4400000572,
+    "low": 2.2850000858,
+    "close": 2.3499999046,
+    "volume": 397700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "MGNX",
+    "open": 2.3499999046,
+    "high": 2.3877999783,
+    "low": 2.2400000095,
+    "close": 2.2699999809,
+    "volume": 742729.0,
+    "wedge_status": "none"
   }
 ]

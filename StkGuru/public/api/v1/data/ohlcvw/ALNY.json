@@ -7468,5 +7468,35 @@
     "close": 164.6100006104,
     "volume": 2755329.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ALNY",
+    "open": 163.0,
+    "high": 166.3574981689,
+    "low": 157.0,
+    "close": 164.7299957275,
+    "volume": 2881902.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ALNY",
+    "open": 165.25,
+    "high": 165.6799926758,
+    "low": 161.9600067139,
+    "close": 162.6999969482,
+    "volume": 971365.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ALNY",
+    "open": 163.0,
+    "high": 164.75,
+    "low": 157.875,
+    "close": 162.6300048828,
+    "volume": 1877341.0,
+    "wedge_status": "none"
   }
 ]

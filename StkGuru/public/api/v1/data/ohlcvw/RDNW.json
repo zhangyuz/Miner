@@ -7468,5 +7468,35 @@
     "close": 4.8000001907,
     "volume": 496251.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "RDNW",
+    "open": 4.7399997711,
+    "high": 4.9200000763,
+    "low": 4.5,
+    "close": 4.7800002098,
+    "volume": 124500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "RDNW",
+    "open": 4.7899999619,
+    "high": 5.0149998665,
+    "low": 4.7199997902,
+    "close": 4.8200001717,
+    "volume": 47100.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "RDNW",
+    "open": 4.7100000381,
+    "high": 4.875,
+    "low": 4.5199999809,
+    "close": 4.6799998283,
+    "volume": 90359.0,
+    "wedge_status": "none"
   }
 ]

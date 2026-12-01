@@ -7468,5 +7468,35 @@
     "close": 9.6899995804,
     "volume": 171657.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "PCYO",
+    "open": 9.6499996185,
+    "high": 10.0799999237,
+    "low": 9.4799995422,
+    "close": 10.0500001907,
+    "volume": 133600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "PCYO",
+    "open": 10.0500001907,
+    "high": 10.3000001907,
+    "low": 9.9899997711,
+    "close": 10.25,
+    "volume": 108200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "PCYO",
+    "open": 10.25,
+    "high": 10.7399997711,
+    "low": 10.1450004578,
+    "close": 10.6499996185,
+    "volume": 147165.0,
+    "wedge_status": "none"
   }
 ]

@@ -7468,5 +7468,35 @@
     "close": 4.5,
     "volume": 210182.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "OSG",
+    "open": 4.5399999619,
+    "high": 4.6700000763,
+    "low": 4.4800000191,
+    "close": 4.5,
+    "volume": 376600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "OSG",
+    "open": 4.5500001907,
+    "high": 4.6700000763,
+    "low": 4.4400000572,
+    "close": 4.6399998665,
+    "volume": 189500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "OSG",
+    "open": 4.5799999237,
+    "high": 4.668200016,
+    "low": 4.5399999619,
+    "close": 4.5799999237,
+    "volume": 275876.0,
+    "wedge_status": "none"
   }
 ]

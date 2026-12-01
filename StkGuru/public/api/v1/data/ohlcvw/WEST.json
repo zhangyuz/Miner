@@ -7468,5 +7468,35 @@
     "close": 7.7399997711,
     "volume": 515464.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "WEST",
+    "open": 7.7699999809,
+    "high": 8.1400003433,
+    "low": 7.7399997711,
+    "close": 8.1199998856,
+    "volume": 408100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "WEST",
+    "open": 8.1199998856,
+    "high": 8.4799995422,
+    "low": 8.0050001144,
+    "close": 8.3000001907,
+    "volume": 276500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "WEST",
+    "open": 8.3000001907,
+    "high": 8.5,
+    "low": 7.6799998283,
+    "close": 7.7199997902,
+    "volume": 1193079.0,
+    "wedge_status": "none"
   }
 ]

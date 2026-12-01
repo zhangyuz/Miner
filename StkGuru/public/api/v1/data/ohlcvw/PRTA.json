@@ -7468,5 +7468,35 @@
     "close": 8.8999996185,
     "volume": 745165.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "PRTA",
+    "open": 8.8900003433,
+    "high": 8.8900003433,
+    "low": 8.5,
+    "close": 8.779999733,
+    "volume": 294600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "PRTA",
+    "open": 8.7700004578,
+    "high": 8.970000267,
+    "low": 8.4799995422,
+    "close": 8.7100000381,
+    "volume": 170500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "PRTA",
+    "open": 8.7100000381,
+    "high": 8.8500003815,
+    "low": 8.4499998093,
+    "close": 8.6599998474,
+    "volume": 340341.0,
+    "wedge_status": "none"
   }
 ]

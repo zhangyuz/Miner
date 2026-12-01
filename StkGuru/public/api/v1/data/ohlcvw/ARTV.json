@@ -5468,5 +5468,35 @@
     "close": 3.9300000668,
     "volume": 1277142.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ARTV",
+    "open": 3.9000000954,
+    "high": 3.9849998951,
+    "low": 3.8199999332,
+    "close": 3.9500000477,
+    "volume": 695800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ARTV",
+    "open": 4.0,
+    "high": 4.0100002289,
+    "low": 3.9000000954,
+    "close": 3.9600000381,
+    "volume": 298200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ARTV",
+    "open": 3.9700000286,
+    "high": 4.0500001907,
+    "low": 3.8800001144,
+    "close": 3.9700000286,
+    "volume": 490861.0,
+    "wedge_status": "none"
   }
 ]

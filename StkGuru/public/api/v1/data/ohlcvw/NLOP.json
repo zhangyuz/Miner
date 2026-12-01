@@ -7218,5 +7218,35 @@
     "close": 6.8200001717,
     "volume": 320749.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "NLOP",
+    "open": 6.8499999046,
+    "high": 7.1399998665,
+    "low": 6.8200001717,
+    "close": 7.0999999046,
+    "volume": 375800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "NLOP",
+    "open": 7.1900000572,
+    "high": 7.2350001335,
+    "low": 7.0100002289,
+    "close": 7.0900001526,
+    "volume": 185900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "NLOP",
+    "open": 7.1399998665,
+    "high": 7.25,
+    "low": 7.0100002289,
+    "close": 7.1399998665,
+    "volume": 341734.0,
+    "wedge_status": "none"
   }
 ]

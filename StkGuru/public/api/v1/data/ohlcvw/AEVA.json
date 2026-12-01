@@ -7468,5 +7468,35 @@
     "close": 8.2600002289,
     "volume": 2150247.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "AEVA",
+    "open": 7.7300000191,
+    "high": 8.7399997711,
+    "low": 7.3800001144,
+    "close": 8.3999996185,
+    "volume": 1949600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "AEVA",
+    "open": 8.8599996567,
+    "high": 9.0,
+    "low": 8.5,
+    "close": 8.9799995422,
+    "volume": 741000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "AEVA",
+    "open": 9.0399999619,
+    "high": 10.0500001907,
+    "low": 9.0200004578,
+    "close": 9.7700004578,
+    "volume": 2742428.0,
+    "wedge_status": "none"
   }
 ]

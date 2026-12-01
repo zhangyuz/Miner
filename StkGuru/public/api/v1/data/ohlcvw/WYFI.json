@@ -2838,5 +2838,35 @@
     "close": 6.7350001335,
     "volume": 1880717.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "WYFI",
+    "open": 6.2600002289,
+    "high": 6.6300001144,
+    "low": 5.8000001907,
+    "close": 6.5,
+    "volume": 2643400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "WYFI",
+    "open": 6.8499999046,
+    "high": 6.9200000763,
+    "low": 6.3350000381,
+    "close": 6.5799999237,
+    "volume": 809500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "WYFI",
+    "open": 6.5900001526,
+    "high": 7.8600001335,
+    "low": 6.5799999237,
+    "close": 7.6799998283,
+    "volume": 2508385.0,
+    "wedge_status": "none"
   }
 ]

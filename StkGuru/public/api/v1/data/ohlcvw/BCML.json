@@ -7468,5 +7468,35 @@
     "close": 30.4699993134,
     "volume": 104743.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "BCML",
+    "open": 30.3400001526,
+    "high": 30.9599990845,
+    "low": 30.0200004578,
+    "close": 30.25,
+    "volume": 59900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "BCML",
+    "open": 30.1000003815,
+    "high": 30.5,
+    "low": 30.1000003815,
+    "close": 30.3899993896,
+    "volume": 25700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "BCML",
+    "open": 30.4899997711,
+    "high": 30.5699996948,
+    "low": 30.0900001526,
+    "close": 30.1900005341,
+    "volume": 73957.0,
+    "wedge_status": "none"
   }
 ]

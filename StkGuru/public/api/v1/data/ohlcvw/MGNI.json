@@ -7468,5 +7468,35 @@
     "close": 26.3099994659,
     "volume": 1111340.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "MGNI",
+    "open": 25.75,
+    "high": 27.1299991608,
+    "low": 25.25,
+    "close": 26.4400005341,
+    "volume": 1941700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "MGNI",
+    "open": 26.9400005341,
+    "high": 27.25,
+    "low": 26.5,
+    "close": 27.0799999237,
+    "volume": 881100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "MGNI",
+    "open": 27.0400009155,
+    "high": 27.7900009155,
+    "low": 26.8400001526,
+    "close": 27.6599998474,
+    "volume": 2389980.0,
+    "wedge_status": "none"
   }
 ]

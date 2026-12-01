@@ -7468,5 +7468,35 @@
     "close": 2.8900001049,
     "volume": 1293415.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "RLMD",
+    "open": 2.8399999142,
+    "high": 2.9200000763,
+    "low": 2.7049999237,
+    "close": 2.8900001049,
+    "volume": 1377800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "RLMD",
+    "open": 2.9500000477,
+    "high": 3.0,
+    "low": 2.7850000858,
+    "close": 2.8299999237,
+    "volume": 626800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "RLMD",
+    "open": 2.8599998951,
+    "high": 3.0999999046,
+    "low": 2.8199999332,
+    "close": 3.0599999428,
+    "volume": 1873161.0,
+    "wedge_status": "none"
   }
 ]

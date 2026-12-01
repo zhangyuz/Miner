@@ -7468,5 +7468,35 @@
     "close": 2.0099999905,
     "volume": 523108.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ZSQR",
+    "open": 1.9500000477,
+    "high": 2.2000000477,
+    "low": 1.8600000143,
+    "close": 2.1849999428,
+    "volume": 291900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ZSQR",
+    "open": 2.1900000572,
+    "high": 2.2799999714,
+    "low": 1.7599999905,
+    "close": 1.8849999905,
+    "volume": 258200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ZSQR",
+    "open": 1.9199999571,
+    "high": 2.0,
+    "low": 1.5349999666,
+    "close": 1.6000000238,
+    "volume": 435823.0,
+    "wedge_status": "none"
   }
 ]

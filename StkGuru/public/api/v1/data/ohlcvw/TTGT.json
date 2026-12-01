@@ -7468,5 +7468,35 @@
     "close": 2.1199998856,
     "volume": 1539948.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "TTGT",
+    "open": 2.1199998856,
+    "high": 2.25,
+    "low": 2.0099999905,
+    "close": 2.0799999237,
+    "volume": 635200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "TTGT",
+    "open": 2.1300001144,
+    "high": 2.2000000477,
+    "low": 2.0699999332,
+    "close": 2.0999999046,
+    "volume": 272100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "TTGT",
+    "open": 2.0899999142,
+    "high": 2.1400001049,
+    "low": 1.8899999857,
+    "close": 1.9199999571,
+    "volume": 1063248.0,
+    "wedge_status": "none"
   }
 ]

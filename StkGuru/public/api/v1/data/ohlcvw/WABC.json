@@ -7468,5 +7468,35 @@
     "close": 59.0400009155,
     "volume": 138196.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "WABC",
+    "open": 58.9399986267,
+    "high": 59.3100013733,
+    "low": 58.1100006104,
+    "close": 58.4900016785,
+    "volume": 121200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "WABC",
+    "open": 58.6699981689,
+    "high": 59.1500015259,
+    "low": 58.2999992371,
+    "close": 58.5,
+    "volume": 55500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "WABC",
+    "open": 58.8400001526,
+    "high": 59.375,
+    "low": 57.75,
+    "close": 57.7900009155,
+    "volume": 142248.0,
+    "wedge_status": "none"
   }
 ]

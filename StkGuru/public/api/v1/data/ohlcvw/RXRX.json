@@ -7468,5 +7468,35 @@
     "close": 2.6800000668,
     "volume": 21243066.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "RXRX",
+    "open": 2.5599999428,
+    "high": 2.6700000763,
+    "low": 2.4000000954,
+    "close": 2.6349999905,
+    "volume": 18486000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "RXRX",
+    "open": 2.75,
+    "high": 2.75,
+    "low": 2.5599999428,
+    "close": 2.7100000381,
+    "volume": 10138400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "RXRX",
+    "open": 2.7400000095,
+    "high": 3.0599999428,
+    "low": 2.7000000477,
+    "close": 3.0399999619,
+    "volume": 35952873.0,
+    "wedge_status": "none"
   }
 ]

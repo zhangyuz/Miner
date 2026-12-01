@@ -7468,5 +7468,35 @@
     "close": 3.75,
     "volume": 3212184.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "VNDA",
+    "open": 3.75,
+    "high": 3.9300000668,
+    "low": 3.6199998856,
+    "close": 3.9000000954,
+    "volume": 1142800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "VNDA",
+    "open": 3.9600000381,
+    "high": 4.0900001526,
+    "low": 3.9000000954,
+    "close": 4.0100002289,
+    "volume": 834100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "VNDA",
+    "open": 4.0500001907,
+    "high": 4.2849998474,
+    "low": 4.0500001907,
+    "close": 4.2100000381,
+    "volume": 1373781.0,
+    "wedge_status": "none"
   }
 ]

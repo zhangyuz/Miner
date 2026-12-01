@@ -7468,5 +7468,35 @@
     "close": 1.4199999571,
     "volume": 3002039.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "CLNE",
+    "open": 1.4099999666,
+    "high": 1.4500000477,
+    "low": 1.3700000048,
+    "close": 1.4299999475,
+    "volume": 1441500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "CLNE",
+    "open": 1.4500000477,
+    "high": 1.5,
+    "low": 1.4299999475,
+    "close": 1.4299999475,
+    "volume": 561700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "CLNE",
+    "open": 1.4500000477,
+    "high": 1.5850000381,
+    "low": 1.4349999428,
+    "close": 1.5800000429,
+    "volume": 1982638.0,
+    "wedge_status": "none"
   }
 ]

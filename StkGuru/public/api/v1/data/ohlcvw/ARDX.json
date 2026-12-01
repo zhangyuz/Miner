@@ -7468,5 +7468,35 @@
     "close": 3.1600000858,
     "volume": 5215103.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ARDX",
+    "open": 3.1300001144,
+    "high": 3.1419999599,
+    "low": 3.0,
+    "close": 3.0799999237,
+    "volume": 3527200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ARDX",
+    "open": 3.0799999237,
+    "high": 3.1199998856,
+    "low": 3.0499999523,
+    "close": 3.0899999142,
+    "volume": 2115900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ARDX",
+    "open": 3.1099998951,
+    "high": 3.2300000191,
+    "low": 3.0,
+    "close": 3.2100000381,
+    "volume": 5198281.0,
+    "wedge_status": "none"
   }
 ]

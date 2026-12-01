@@ -4778,5 +4778,35 @@
     "close": 44.5999984741,
     "volume": 527570.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "SEPN",
+    "open": 44.0600013733,
+    "high": 45.4500007629,
+    "low": 42.9949989319,
+    "close": 45.0499992371,
+    "volume": 494100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "SEPN",
+    "open": 45.0499992371,
+    "high": 46.25,
+    "low": 43.4000015259,
+    "close": 45.75,
+    "volume": 206900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "SEPN",
+    "open": 45.9000015259,
+    "high": 46.2249984741,
+    "low": 44.0,
+    "close": 45.8199996948,
+    "volume": 440418.0,
+    "wedge_status": "none"
   }
 ]

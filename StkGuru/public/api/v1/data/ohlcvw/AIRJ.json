@@ -7468,5 +7468,35 @@
     "close": 1.6100000143,
     "volume": 611679.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "AIRJ",
+    "open": 1.5299999714,
+    "high": 1.8450000286,
+    "low": 1.4800000191,
+    "close": 1.8400000334,
+    "volume": 2215100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "AIRJ",
+    "open": 1.8999999762,
+    "high": 2.0,
+    "low": 1.6299999952,
+    "close": 1.7200000286,
+    "volume": 2113600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "AIRJ",
+    "open": 1.7599999905,
+    "high": 1.8279999495,
+    "low": 1.6799999475,
+    "close": 1.6849999428,
+    "volume": 1312219.0,
+    "wedge_status": "none"
   }
 ]

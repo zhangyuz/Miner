@@ -7468,5 +7468,35 @@
     "close": 9.3199996948,
     "volume": 50166.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "BBCP",
+    "open": 9.1199998856,
+    "high": 9.4099998474,
+    "low": 9.0050001144,
+    "close": 9.3699998856,
+    "volume": 69100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "BBCP",
+    "open": 9.4200000763,
+    "high": 9.5550003052,
+    "low": 9.3030004501,
+    "close": 9.5,
+    "volume": 42200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "BBCP",
+    "open": 9.5900001526,
+    "high": 9.6599998474,
+    "low": 9.3950004578,
+    "close": 9.6000003815,
+    "volume": 94798.0,
+    "wedge_status": "none"
   }
 ]

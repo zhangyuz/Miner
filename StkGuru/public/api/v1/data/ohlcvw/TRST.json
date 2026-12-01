@@ -7468,5 +7468,35 @@
     "close": 57.2599983215,
     "volume": 90386.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "TRST",
+    "open": 57.0,
+    "high": 57.3199996948,
+    "low": 56.7700004578,
+    "close": 57.0,
+    "volume": 90800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "TRST",
+    "open": 57.25,
+    "high": 57.4099998474,
+    "low": 57.0600013733,
+    "close": 57.3699989319,
+    "volume": 58700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "TRST",
+    "open": 57.6899986267,
+    "high": 57.75,
+    "low": 56.0200004578,
+    "close": 56.2200012207,
+    "volume": 179581.0,
+    "wedge_status": "none"
   }
 ]

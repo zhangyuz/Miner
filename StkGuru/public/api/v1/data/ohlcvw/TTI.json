@@ -7468,5 +7468,35 @@
     "close": 5.8800001144,
     "volume": 1833440.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "TTI",
+    "open": 5.7199997902,
+    "high": 6.1300001144,
+    "low": 5.6100001335,
+    "close": 6.0700001717,
+    "volume": 1404900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "TTI",
+    "open": 6.25,
+    "high": 6.3200001717,
+    "low": 6.1300001144,
+    "close": 6.2899999619,
+    "volume": 586900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "TTI",
+    "open": 6.4000000954,
+    "high": 6.6181001663,
+    "low": 6.3000001907,
+    "close": 6.5,
+    "volume": 2079445.0,
+    "wedge_status": "none"
   }
 ]

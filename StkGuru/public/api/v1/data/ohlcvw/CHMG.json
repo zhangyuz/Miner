@@ -7468,5 +7468,35 @@
     "close": 80.0899963379,
     "volume": 26697.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "CHMG",
+    "open": 79.3600006104,
+    "high": 79.4899978638,
+    "low": 78.4199981689,
+    "close": 79.1200027466,
+    "volume": 41100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "CHMG",
+    "open": 79.5999984741,
+    "high": 80.4000015259,
+    "low": 79.1999969482,
+    "close": 80.0,
+    "volume": 26300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "CHMG",
+    "open": 80.0,
+    "high": 80.1800003052,
+    "low": 78.8700027466,
+    "close": 79.0899963379,
+    "volume": 52651.0,
+    "wedge_status": "none"
   }
 ]

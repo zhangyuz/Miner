@@ -7468,5 +7468,35 @@
     "close": 196.0,
     "volume": 1499578.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "PTC",
+    "open": 195.8200073242,
+    "high": 197.0749969482,
+    "low": 195.4949951172,
+    "close": 196.0,
+    "volume": 2078870.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "PTC",
+    "open": 196.25,
+    "high": 196.9600067139,
+    "low": 196.25,
+    "close": 196.8500061035,
+    "volume": 725946.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "PTC",
+    "open": 196.25,
+    "high": 197.0700073242,
+    "low": 196.0700073242,
+    "close": 196.5200042725,
+    "volume": 1920897.0,
+    "wedge_status": "none"
   }
 ]

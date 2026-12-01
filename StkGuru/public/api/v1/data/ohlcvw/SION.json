@@ -4078,5 +4078,35 @@
     "close": 3.1700000763,
     "volume": 1021839.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "SION",
+    "open": 3.0999999046,
+    "high": 3.125,
+    "low": 2.8150000572,
+    "close": 3.0750000477,
+    "volume": 603800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "SION",
+    "open": 3.1199998856,
+    "high": 3.2149999142,
+    "low": 3.0,
+    "close": 3.1849999428,
+    "volume": 190500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "SION",
+    "open": 3.2100000381,
+    "high": 3.25,
+    "low": 3.1199998856,
+    "close": 3.2300000191,
+    "volume": 1184794.0,
+    "wedge_status": "none"
   }
 ]

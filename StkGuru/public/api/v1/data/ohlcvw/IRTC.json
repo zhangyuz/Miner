@@ -7468,5 +7468,35 @@
     "close": 99.4800033569,
     "volume": 944256.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "IRTC",
+    "open": 99.0,
+    "high": 100.0,
+    "low": 95.9000015259,
+    "close": 98.5999984741,
+    "volume": 796500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "IRTC",
+    "open": 98.4499969482,
+    "high": 99.9899978638,
+    "low": 98.0100021362,
+    "close": 98.9800033569,
+    "volume": 249200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "IRTC",
+    "open": 98.2099990845,
+    "high": 99.2750015259,
+    "low": 96.75,
+    "close": 99.0299987793,
+    "volume": 951086.0,
+    "wedge_status": "none"
   }
 ]

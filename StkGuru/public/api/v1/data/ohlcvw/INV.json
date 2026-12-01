@@ -7468,5 +7468,35 @@
     "close": 0.1247000024,
     "volume": 2531475.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "INV",
+    "open": 0.125,
+    "high": 0.125,
+    "low": 0.0909999982,
+    "close": 0.1120000035,
+    "volume": 3435300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "INV",
+    "open": 0.1230000034,
+    "high": 0.125,
+    "low": 0.1089999974,
+    "close": 0.1120000035,
+    "volume": 1429800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "INV",
+    "open": 0.1159000024,
+    "high": 0.1199999973,
+    "low": 0.1010000035,
+    "close": 0.118900001,
+    "volume": 3492910.0,
+    "wedge_status": "none"
   }
 ]

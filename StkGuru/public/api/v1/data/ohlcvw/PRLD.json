@@ -7468,5 +7468,35 @@
     "close": 4.5,
     "volume": 1802938.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "PRLD",
+    "open": 4.4099998474,
+    "high": 4.6100001335,
+    "low": 4.1799998283,
+    "close": 4.5199999809,
+    "volume": 876600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "PRLD",
+    "open": 4.5399999619,
+    "high": 4.6100001335,
+    "low": 4.4099998474,
+    "close": 4.5100002289,
+    "volume": 497900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "PRLD",
+    "open": 4.5500001907,
+    "high": 4.6500000954,
+    "low": 4.164899826,
+    "close": 4.6100001335,
+    "volume": 701975.0,
+    "wedge_status": "none"
   }
 ]

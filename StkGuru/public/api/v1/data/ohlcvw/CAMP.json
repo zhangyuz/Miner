@@ -4878,5 +4878,35 @@
     "close": 4.3000001907,
     "volume": 676160.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "CAMP",
+    "open": 4.2199997902,
+    "high": 4.2199997902,
+    "low": 3.9100000858,
+    "close": 3.9700000286,
+    "volume": 4382500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "CAMP",
+    "open": 4.0199999809,
+    "high": 4.1700000763,
+    "low": 3.9739999771,
+    "close": 4.1100001335,
+    "volume": 52200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "CAMP",
+    "open": 4.1100001335,
+    "high": 4.1999998093,
+    "low": 3.9400000572,
+    "close": 4.0,
+    "volume": 130387.0,
+    "wedge_status": "none"
   }
 ]

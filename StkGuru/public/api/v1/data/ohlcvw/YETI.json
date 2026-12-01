@@ -7468,5 +7468,35 @@
     "close": 37.75,
     "volume": 1639376.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "YETI",
+    "open": 37.2999992371,
+    "high": 38.0099983215,
+    "low": 36.5400009155,
+    "close": 37.9000015259,
+    "volume": 1403371.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "YETI",
+    "open": 38.0,
+    "high": 38.6800003052,
+    "low": 38.0,
+    "close": 38.3800010681,
+    "volume": 537700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "YETI",
+    "open": 37.9599990845,
+    "high": 38.0299987793,
+    "low": 37.2299995422,
+    "close": 37.4700012207,
+    "volume": 2105390.0,
+    "wedge_status": "none"
   }
 ]

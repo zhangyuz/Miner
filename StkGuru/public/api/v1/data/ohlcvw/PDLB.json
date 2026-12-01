@@ -7468,5 +7468,35 @@
     "close": 21.3199996948,
     "volume": 78182.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "PDLB",
+    "open": 21.1499996185,
+    "high": 21.2199993134,
+    "low": 20.8799991608,
+    "close": 21.1700000763,
+    "volume": 58400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "PDLB",
+    "open": 21.2099990845,
+    "high": 21.6499996185,
+    "low": 21.2099990845,
+    "close": 21.5100002289,
+    "volume": 59100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "PDLB",
+    "open": 21.5,
+    "high": 21.5,
+    "low": 21.1700000763,
+    "close": 21.3099994659,
+    "volume": 134970.0,
+    "wedge_status": "drop"
   }
 ]

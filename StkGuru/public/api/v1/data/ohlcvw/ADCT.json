@@ -7468,5 +7468,35 @@
     "close": 1.3899999857,
     "volume": 755835.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ADCT",
+    "open": 1.3600000143,
+    "high": 1.4299999475,
+    "low": 1.3300000429,
+    "close": 1.4199999571,
+    "volume": 568600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ADCT",
+    "open": 1.4500000477,
+    "high": 1.4700000286,
+    "low": 1.4099999666,
+    "close": 1.4600000381,
+    "volume": 285800.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ADCT",
+    "open": 1.4700000286,
+    "high": 1.5,
+    "low": 1.3799999952,
+    "close": 1.4299999475,
+    "volume": 721783.0,
+    "wedge_status": "none"
   }
 ]

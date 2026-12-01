@@ -7468,5 +7468,35 @@
     "close": 8.4499998093,
     "volume": 50948.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "KWY",
+    "open": 8.3100004196,
+    "high": 8.6000003815,
+    "low": 8.0200004578,
+    "close": 8.2299995422,
+    "volume": 83300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "KWY",
+    "open": 8.0900001526,
+    "high": 8.6300001144,
+    "low": 8.0900001526,
+    "close": 8.5,
+    "volume": 34000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "KWY",
+    "open": 8.5,
+    "high": 8.680100441,
+    "low": 8.3699998856,
+    "close": 8.529999733,
+    "volume": 120733.0,
+    "wedge_status": "none"
   }
 ]

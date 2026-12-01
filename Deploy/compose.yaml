@@ -88,6 +88,35 @@ services:
       - RUNTIME_ENV=${RUNTIME_ENV}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
 
+  mcp:
+    platform: linux/amd64
+    build:
+      context: ./mcp
+      args:
+        BASE_IMAGE: miner-base:latest
+    restart: unless-stopped
+    container_name: miner-mcp
+    hostname: miner-mcp
+    mem_limit: 1536m
+    cpus: 2.0
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+          cpus: "2.0"
+    depends_on:
+      mongodb:
+        condition: service_started
+    environment:
+      - RUNTIME_ENV=${RUNTIME_ENV}
+      - MCP_AUTH_TOKEN=${MCP_AUTH_TOKEN:?MCP_AUTH_TOKEN is required}
+      - MCP_CURSOR_HMAC_SECRET=${MCP_CURSOR_HMAC_SECRET:?MCP_CURSOR_HMAC_SECRET is required}
+      - MCP_ALLOWED_HOSTS=${MCP_ALLOWED_HOSTS:-miner-mcp:8000,localhost:*,127.0.0.1:*}
+    # Reachable from other containers at http://miner-mcp:8000/mcp and from this
+    # host only (loopback) at http://127.0.0.1:8765/mcp. Bearer token required.
+    ports:
+      - "127.0.0.1:8765:8000"
+
   ib-gateway:
     profiles: [trading]
     platform: linux/amd64

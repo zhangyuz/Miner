@@ -13,6 +13,7 @@ BROWSERSCRAPER_RELEASE_DIR=$MY_DIR/browserscraper/release
 MAINTAINER_RELEASE_DIR=$MY_DIR/maintainer/release
 TRADER_RELEASE_DIR=$MY_DIR/trader/release
 STKGURU_RELEASE_DIR=$MY_DIR/stkguru/release
+MCP_RELEASE_DIR=$MY_DIR/mcp/release
 
 function cleanup() {
     # This function is called on exit to clean up temporary files.
@@ -22,6 +23,7 @@ function cleanup() {
     rm -rf "$MAINTAINER_RELEASE_DIR"
     rm -rf "$TRADER_RELEASE_DIR"
     rm -rf "$STKGURU_RELEASE_DIR"
+    rm -rf "$MCP_RELEASE_DIR"
     cd "$MY_PWD"
 }
 
@@ -69,6 +71,8 @@ echo "Mail sender pwd: $(secret_status MAIL_SENDER_PWD)"
 echo "Mail receivers: $MAIL_RECEIVERS"
 echo "Miner root: $MINER_ROOT"
 echo "Gemini API key: $(secret_status GEMINI_API_KEY)"
+echo "MCP auth token: $(secret_status MCP_AUTH_TOKEN)"
+echo "MCP cursor secret: $(secret_status MCP_CURSOR_HMAC_SECRET)"
 echo ""
 # Validate required environment variables
 echo "🔍 Validating required environment variables..."
@@ -81,6 +85,8 @@ REQUIRED_VARS=(
     "MAIL_RECEIVERS"
     "GIT_USER_NAME"
     "GIT_USER_EMAIL"
+    "MCP_AUTH_TOKEN"
+    "MCP_CURSOR_HMAC_SECRET"
 )
 
 MISSING_VARS=()
@@ -103,6 +109,17 @@ fi
 
 echo "✅ All required environment variables are set"
 
+# MinerMCP secrets: validate shape without printing them.
+if [ ${#MCP_AUTH_TOKEN} -lt 32 ]; then
+    echo "❌ MCP_AUTH_TOKEN must be at least 32 characters (e.g. openssl rand -base64 36 | tr '+/' '-_' | tr -d '=')"
+    exit 1
+fi
+if ! python3 -c "import base64,os,sys; v=os.environ['MCP_CURSOR_HMAC_SECRET']; sys.exit(0 if len(base64.urlsafe_b64decode(v + '=' * (-len(v) % 4))) == 32 else 1)" 2>/dev/null; then
+    echo "❌ MCP_CURSOR_HMAC_SECRET must be unpadded base64url of 32 random bytes"
+    echo "   (e.g. python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).rstrip(b\"=\").decode())')"
+    exit 1
+fi
+
 cd $MY_DIR
 
 mkdir -p $MINER_ROOT/mongogo
@@ -123,6 +140,9 @@ mkdir -p $TRADER_RELEASE_DIR
 
 rm -rf $STKGURU_RELEASE_DIR
 mkdir -p $STKGURU_RELEASE_DIR
+
+rm -rf $MCP_RELEASE_DIR
+mkdir -p $MCP_RELEASE_DIR
 
 cp -a $MY_DIR/../Detonator $RELEASE_DIR/
 cp -a $MY_DIR/../DataMiner $RELEASE_DIR/
@@ -149,6 +169,10 @@ cp -a $MY_DIR/maintainer/docker_entry.sh $MAINTAINER_RELEASE_DIR/
 
 cp -a $MY_DIR/../MinerTrader $TRADER_RELEASE_DIR/
 cp -a $MY_DIR/trader/docker_entry.sh $TRADER_RELEASE_DIR/
+
+cp -a $MY_DIR/../Detonator $MCP_RELEASE_DIR/
+cp -a $MY_DIR/../DataMiner $MCP_RELEASE_DIR/
+cp -a $MY_DIR/../MinerMCP $MCP_RELEASE_DIR/
 
 cp -a $MY_DIR/../StkGuru $STKGURU_RELEASE_DIR/
 rm -rf $STKGURU_RELEASE_DIR/StkGuru/public/api

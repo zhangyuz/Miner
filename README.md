@@ -14,6 +14,7 @@ Miner is a modular, Dockerized platform for collecting, processing, and serving 
 - **MarketBreadth**: Calculates and stores market breadth indicators (e.g., % of stocks above SMA) by sector and index.
 - **MinerTrader**: Interactive Brokers integration for trading and market data access using Nautilus Trader framework.
 - **Maintainer**: Handles maintenance tasks and GitHub integration.
+- **MinerMCP**: Read-only [MCP](https://modelcontextprotocol.io) server exposing index constituents and OHLCV bars with indicators to AI agents (see [Market Data MCP Server](#market-data-mcp-server)).
 - **StkGuru**: React-based frontend application for visualizing financial market data with interactive charts.
 - **Deploy**: Docker and deployment scripts/configuration for all services.
 - **Misc**: Utility scripts for maintenance, backup, and data correction.
@@ -27,7 +28,8 @@ Miner is a modular, Dockerized platform for collecting, processing, and serving 
 3. **Create the environment file** `Deploy/.env` (git-ignored). Required variables:
    `GITHUB_TOKEN`, `RUNTIME_ENV` (`PROD`, `TEST` or `DEV`), `MINER_ROOT` (persistent data dir),
    `MAIL_SENDER`, `MAIL_SENDER_PWD` (Gmail app password), `MAIL_RECEIVERS` (comma separated),
-   `GIT_USER_NAME`, `GIT_USER_EMAIL`. Optional: `GEMINI_API_KEY`, the Discord settings, and the
+   `GIT_USER_NAME`, `GIT_USER_EMAIL`, `MCP_AUTH_TOKEN` (≥ 32 chars) and `MCP_CURSOR_HMAC_SECRET`
+   (unpadded base64url of 32 random bytes) for MinerMCP. Optional: `GEMINI_API_KEY`, the Discord settings, and the
    `TWS_*` / `SSH_*` settings for the IB gateway.
 4. **Deploy with one command** (from the repository root):
 
@@ -53,6 +55,7 @@ All ports are bound to `127.0.0.1` only.
 | **maintainer** | Maintenance tasks and GitHub integration | — |
 | **miner** | Main API and background services (FastAPI, Celery, Flower) behind nginx | 3080 (HTTP), 6666, 8001, 2222 |
 | **stkguru** | StkGuru frontend; proxies `/api/` to `miner` | 80 |
+| **mcp** | MinerMCP read-only market-data MCP server (Streamable HTTP at `/mcp`, bearer token) | 8765 |
 | **ib-gateway**, **trader** | Interactive Brokers gateway and MinerTrader. Compose profile `trading`: built by `deploy.sh`, not started by default (`docker compose --profile trading up -d` to run) | 4001, 4002, 5900 |
 
 ## API Usage
@@ -110,6 +113,36 @@ the last 256 values and never recomputes them. Charts use the vendored
 [TradingView Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache-2.0), whose
 attribution notice and link appear in the page footer. Mail settings come from `MAIL_SENDER`,
 `MAIL_SENDER_PWD` and `MAIL_RECEIVERS`.
+
+## Market Data MCP Server
+
+`MinerMCP` (container `miner-mcp`) serves the Miner database to MCP clients over Streamable HTTP
+(MCP Python SDK `mcp==2.3.0`, protocol 2026-07-28, stateless). It is read-only and never calls
+external data providers.
+
+| Tool | What it returns |
+|---|---|
+| `get_index_constituents` | Tickers of spx / ndx / iwd / iwf / iwm, latest or as of a date (`history_mode=observed_valid_through`) |
+| `get_market_data` | OHLCV + `amount_estimate` for one ticker; intervals 5m, 10m, 15m, 30m, 65m, 98m, 130m, 1d, 1w, 1mo; indicators SMA / EMA / MACD / RSI / ATR computed on the full stored history; columnar or object rows; signed cursor paging |
+| `get_capabilities` | Supported values, limits, conventions, index coverage (also the resource `market://capabilities`) |
+
+- Endpoints: `http://miner-mcp:8000/mcp` from other containers, `http://127.0.0.1:8765/mcp` from the host.
+  Every `/mcp` request needs `Authorization: Bearer $MCP_AUTH_TOKEN`; `/healthz` and `/readyz` are open.
+- Only the NYSE regular session is served (timestamps are UTC bar ends; `session_date` is the New York
+  trading day). Prices are returned as stored (already adjusted).
+- Limits: 2 concurrent computations (a third call gets `resource_busy`), 2000 rows / 50k cells / ~4 MiB
+  per page, 120 s per call, per-client and global rate limits. Errors are structured
+  (`error.code`, `retryable`, `correlation_id`).
+
+Add it to Claude Code on the host:
+
+```bash
+claude mcp add --transport http miner-market-data http://127.0.0.1:8765/mcp \
+  --header "Authorization: Bearer $MCP_AUTH_TOKEN"
+```
+
+Domain logic lives in `DataMiner/dataminer/market_data` (no writes, no cache). Design and plan:
+`docs/plans/2026-12-01-market-data-mcp-v2.md`.
 
 ## Frontend Application (StkGuru)
 

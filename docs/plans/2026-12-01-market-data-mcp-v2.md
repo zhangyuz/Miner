@@ -2,7 +2,7 @@
 
 - 日期：2026-12-01
 - 分支 / worktree：`plan/market-data-mcp-v2` @ `.worktrees/market-data-mcp-v2`（基于 `main` 8dc0084）
-- 状态：**待批准**，批准前不写实现代码
+- 状态：**已批准**（2026-12-01，决策见第 7 节）
 - 前作：`feature/market-data-mcp`（`.worktrees/market-data-mcp`），设计文档 `docs/superpowers/specs/2026-08-08-market-data-mcp-server-design.md`
 - 相关：`docs/plans/2026-12-01-us-23x5-trading.md`（美股 23/5 交易适配）
 
@@ -220,4 +220,10 @@ v2 原则：**先交付可用的端到端切片，再按实测需要加复杂度
 
 ## 7. 决策记录
 
-（批准后填写：SDK 版本、D1–D4 结论）
+| # | 结论 |
+| --- | --- |
+| D1 | **B**：额外开放 `127.0.0.1` 回环端口 + bearer token（T18 纳入必做） |
+| D2 | **删除** v1 分支。已于 2026-12-01 删除 `feature/market-data-mcp` 及其 worktree；移植来源存档在 `.worktrees/archive/`（git 忽略）：`feature-market-data-mcp.bundle`（33 个提交，`git fetch <bundle> feature/market-data-mcp` 可恢复）、Task 11 未提交改动 patch/tgz、SDD 笔记 |
+| D3 | **A**：65m 冬令时错位单独先修（见 23/5 文档 P0） |
+| D4 | **A**：首版不加 `search_tickers` |
+| SDK | T0 时填写 |

@@ -58,11 +58,21 @@ def mongo_2_df(querySet: QuerySet) -> DataFrame:
 
 # TODO: refactory the resamping functions as one
 
+# Regular-session open of US equities, in exchange local time. Bucket edges
+# must be anchored in New York time: 09:30 ET is 13:30 UTC in summer (EDT)
+# but 14:30 UTC in winter (EST).
+US_SESSION_TZ = 'America/New_York'
+US_SESSION_OPEN = pd.Timedelta(hours=9, minutes=30)
+
+
 def _resample_ohlcv_session(bars: DataFrame, rule: Any) -> DataFrame:
     '''
-    resample ohlcv, the column must include open/high/low/close/volume/timestamp
+    Resample one New York trading day of regular-session OHLCV bars, with
+    bucket edges anchored at that day's 09:30 ET open.
+
+    The index may be naive UTC (as stored, from epoch seconds) or tz-aware;
+    the result keeps the same index representation as the input.
     '''
-    # Anchor bins at 09:30 for this day
     _logger.debug('%s', rule)
     agg = {
         'ticker': 'first',
@@ -72,16 +82,28 @@ def _resample_ohlcv_session(bars: DataFrame, rule: Any) -> DataFrame:
         'close': 'last',
         'volume': 'sum',
     }
+    agg = {k: v for k, v in agg.items() if k in bars.columns}
 
-    day_midnight = bars.index[0].normalize()
-    # this is us market open time in UTC
-    session_start = day_midnight + pd.Timedelta(hours=13, minutes=30)
-    return bars.resample(
-        rule,  # "65min",
-        origin=session_start,
-        closed="left",
-        label="left",
+    index = bars.index
+    naive = index.tz is None
+    local = (index.tz_localize('UTC') if naive else index).tz_convert(US_SESSION_TZ)
+    session_open = local[0].normalize() + US_SESSION_OPEN  # DST-correct for this day
+    resampled = bars.set_axis(local).resample(
+        rule,
+        origin=session_open,
+        closed='left',
+        label='left',
     ).agg(agg)
+    out_index = resampled.index.tz_convert('UTC' if naive else index.tz)
+    if naive:
+        out_index = out_index.tz_localize(None)
+    return resampled.set_axis(out_index)
+
+
+def _new_york_trade_date(index: Any) -> Any:
+    '''Group key: the New York calendar date of each bar (naive index = UTC).'''
+    local = (index.tz_localize('UTC') if index.tz is None else index).tz_convert(US_SESSION_TZ)
+    return local.date
 
 
 def resample_ohlcv(bars: DataFrame, rule) -> DataFrame:
@@ -108,7 +130,8 @@ def resample_ohlcv(bars: DataFrame, rule) -> DataFrame:
 
     bars = (
         bars
-        .groupby(bars.index.normalize())
+        # Group by New York trading day, not UTC calendar day.
+        .groupby(_new_york_trade_date(bars.index))
         .apply(_resample_ohlcv_session, rule=rule)
         .droplevel(0)
         .dropna(how="all")

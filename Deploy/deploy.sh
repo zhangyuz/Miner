@@ -1,4 +1,5 @@
-#!/bin/sh
+#!/usr/bin/env bash
+# Uses bash features (arrays, ${!var}, local, source); do not run with sh/dash.
 
 # set -x
 # Exit immediately if a command exits with a non-zero status.
@@ -57,15 +58,17 @@ if [ ! -z "$MINER_ENV" ] && [ -f "$MINER_ENV" ]; then
     set +o allexport
 fi
 
-echo "Github Token: $GITHUB_TOKEN"
+# Never print secret values; only whether they are set.
+secret_status() { if [ -n "${!1}" ]; then echo "SET"; else echo "<unset>"; fi; }
+echo "Github Token: $(secret_status GITHUB_TOKEN)"
 echo "Runtime Env: $RUNTIME_ENV"
 echo "Git user name: $GIT_USER_NAME"
 echo "Git user email: $GIT_USER_EMAIL"
 echo "Mail sender: $MAIL_SENDER"
-echo "Mail sender pwd: $MAIL_SENDER_PWD"
+echo "Mail sender pwd: $(secret_status MAIL_SENDER_PWD)"
 echo "Mail receivers: $MAIL_RECEIVERS"
 echo "Miner root: $MINER_ROOT"
-echo "Gemini API key: ${GEMINI_API_KEY:+SET}"
+echo "Gemini API key: $(secret_status GEMINI_API_KEY)"
 echo ""
 # Validate required environment variables
 echo "🔍 Validating required environment variables..."

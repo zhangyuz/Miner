@@ -226,4 +226,15 @@ v2 原则：**先交付可用的端到端切片，再按实测需要加复杂度
 | D2 | **删除** v1 分支。已于 2026-12-01 删除 `feature/market-data-mcp` 及其 worktree；移植来源存档在 `.worktrees/archive/`（git 忽略）：`feature-market-data-mcp.bundle`（33 个提交，`git fetch <bundle> feature/market-data-mcp` 可恢复）、Task 11 未提交改动 patch/tgz、SDD 笔记 |
 | D3 | **A**：65m 冬令时错位单独先修（见 23/5 文档 P0） |
 | D4 | **A**：首版不加 `search_tickers` |
-| SDK | T0 时填写 |
+| SDK | `mcp==2.3.0`（PyPI 最新稳定版，2026-10-02），uv 锁定 |
+
+### T0 spike 结论（2026-12-01，`mcp==2.3.0`）
+
+- 高层 API 是 `mcp.server.MCPServer`（v1 的 FastMCP 在 v2 改名）。`@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True), structured_output=True)` 由函数签名生成 inputSchema、由返回的 pydantic 模型生成 outputSchema。
+- `mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=TransportSecuritySettings(...))` 返回 Starlette 应用；官方客户端协商到 **2026-07-28** 协议。
+- Host 不在白名单 → **421**；Starlette 中间件做 bearer token → 无 token **401**（D1 的 token 认证用此方案，比 SDK 的 OAuth `token_verifier` 简单）。
+- 工具函数可直接返回 `CallToolResult(is_error=True, structured_content={...})`，结构化错误信封可行。
+- 未捕获异常 → 客户端只看到 `Error executing tool <name>`，内部细节不泄漏（满足错误需求）。
+- **注意 1**：未知参数被静默忽略（inputSchema 没有 `additionalProperties: false`）→ T10 需自行拒绝未知字段，并在 schema 中补 `additionalProperties: false`。
+- **注意 2**：SDK 自带的参数校验失败返回纯文本 pydantic 报错 → 工具签名用宽松类型，由我们的请求模型校验并返回 `invalid_argument` 结构化错误。
+- 请求体上限 4 MiB 为 SDK 默认（超出 413）。

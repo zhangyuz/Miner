@@ -10,7 +10,6 @@ license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi",
-    "mplfinance",
     "uvicorn",
     "fastapi-cors",
     "websockets",
@@ -25,3 +24,6 @@ version = { attr = "minerservice._version.version" }
 
 [tool.setuptools.packages.find]
 include = ["minerservice*"]
+
+[tool.setuptools.package-data]
+"minerservice.utils" = ["assets/*.js"]

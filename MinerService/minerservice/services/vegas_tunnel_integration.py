@@ -1,5 +1,5 @@
 import logging
-from datetime import time
+from datetime import datetime, time
 from threading import Thread
 from typing import Any, Callable, Dict, List, Optional
 
@@ -8,7 +8,10 @@ from dataminer import MarketDataShovel, TradeCalendarShovel, VegasTunnel
 from detonator import IntradayTaskScheduler, get_logger, make_db_connection
 from pandas import DataFrame
 
-from ..utils import plot_vegas_double_tunnel_signals, send_email
+from ..utils import send_email
+from ..utils.vegas_chart import (DISPLAY_TZ, build_chart_payload,
+                                 render_charts_html, render_summary_html,
+                                 summary_row)
 
 
 class VegasTunnelIntegration:
@@ -59,19 +62,36 @@ class VegasTunnelIntegration:
         t = Thread(target=self._interval_callback, args=(intervals,))
         t.start()
 
+    @staticmethod
+    def _has_recent_signal(bars: DataFrame) -> bool:
+        recent = bars.iloc[-2:]
+        return bool((recent['wedge_signal'] != 0).any() or (recent['vegas_signal'] != 0).any())
+
     def _default_callback(self, all_bars: Dict[str, Dict[str, DataFrame]]) -> None:
-        interval_tickers = {}
+        interval_tickers: Dict[str, List[str]] = {}
+        payloads, rows = [], []
         for interval, ticker_bars in all_bars.items():
             interval_tickers[interval] = []
             for ticker, bars in ticker_bars.items():
-                last = bars.iloc[-1]
-                last_last = bars.iloc[-2]
-                if last['wedge_signal'] != 0 or last['vegas_signal'] != 0 or last_last['wedge_signal'] != 0 or \
-                        last_last['vegas_signal'] != 0:
-                    self.logger.debug(f'{ticker} -> signal{bars[-2:]}')
-                    plot_vegas_double_tunnel_signals(bars, ticker, interval)
+                # One bad ticker must not stop the whole email.
+                try:
+                    if bars is None or len(bars) < 2 or not self._has_recent_signal(bars):
+                        continue
+                    self.logger.debug('%s -> signal\n%s', ticker, bars.iloc[-2:])
+                    # EMAs in `bars` were computed on full history; only slice here.
+                    payloads.append(build_chart_payload(bars, ticker, interval))
+                    rows.append(summary_row(bars, ticker, interval))
                     interval_tickers[interval].append(ticker)
-        send_email(interval_tickers)
+                except Exception:  # pylint: disable=broad-exception-caught
+                    self.logger.exception('Failed to build chart for %s %s', interval, ticker)
+        if not payloads:
+            return
+        stamp = datetime.now(pytz.timezone(DISPLAY_TZ)).strftime('%Y%m%d-%H%M')
+        attachment_name = f'vegas-{stamp}.html'
+        attachment = render_charts_html(payloads, title=f'Vegas tunnel signals {stamp} ET')
+        send_email(interval_tickers,
+                   html_body=render_summary_html(rows, attachment_name),
+                   attachments=[(attachment_name, attachment)])
 
     @property
     def intervals(self) -> List[str]:

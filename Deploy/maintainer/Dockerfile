@@ -1,7 +1,7 @@
 ARG BASE_IMAGE=miner-base:latest
 
 # --- Stage 1: grab Node.js + Gemini CLI ---
-FROM --platform=linux/amd64 node:22-bookworm-slim AS node-stage
+FROM node:22-bookworm-slim AS node-stage
 RUN npm install -g @google/gemini-cli && npm cache clean --force
 
 # --- Stage 2: build the maintainer image ---

@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm
 
 ENV AM_I_IN_DOCKER_CONTAINER=Yes
 ENV DEBIAN_FRONTEND=noninteractive

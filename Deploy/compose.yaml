@@ -39,6 +39,7 @@ services:
       start_period: 30s
 
   browserscraper:
+    platform: linux/amd64
     build:
       context: ./browserscraper
       args:
@@ -64,6 +65,7 @@ services:
       - RUNTIME_ENV=${RUNTIME_ENV}
 
   maintainer:
+    platform: linux/amd64
     build:
       context: ./maintainer
       args:
@@ -88,6 +90,7 @@ services:
 
   ib-gateway:
     profiles: [trading]
+    platform: linux/amd64
     build:
       context: ./ib
       args:
@@ -134,6 +137,7 @@ services:
 
   trader:
     profiles: [trading]
+    platform: linux/amd64
     build:
       context: ./trader
       args:
@@ -145,6 +149,7 @@ services:
   #    - ib
 
   miner:
+    platform: linux/amd64
     build:
       context: ./miner
       args:

@@ -90,6 +90,10 @@ def _calculate_indicator(ticker: str, indicator: Literal['sma', 'ema'] = 'sma', 
         tickers_df[f'sma{period}_t'] = values
         if f'sma{period}' not in tickers_df.columns:
             tickers_df[f'sma{period}'] = np.nan
+        if (len(tickers_df) >= period and
+                np.isnan(tickers_df[f'sma{period}'].iloc[-1]) and
+                np.isnan(values.iloc[-1])):
+            raise ValueError(f'Cannot calculate sma{period} for {ticker}: incomplete latest close window')
         tickers_df = tickers_df[tickers_df[f'sma{period}_t'].notna(
         ) & tickers_df[f'sma{period}'].isna()]
     elif indicator == 'ema':

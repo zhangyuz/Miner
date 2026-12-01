@@ -322,4 +322,10 @@ class MarketValuationScraper(SingletonParent):
                 '%Y,%m,%d,%H,%M,%S,%f'))
         else:
             _logger.info('No adjustment needed for index: %s', idx)
+        country, exchange = self.IDX_COUNTRY_MAP[idx]
+        last_closed = self._tcs.last_closed_trade_date(country=country, exchange=exchange)
+        latest_saved = MarketPe.objects(idx=idx).order_by('-trade_date').limit(1).first()
+        if not last_closed or not latest_saved or latest_saved.trade_date.strftime('%Y%m%d') < last_closed:
+            _logger.warning('PE source has not published %s for %s', last_closed, idx)
+            return False
         return True

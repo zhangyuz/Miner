@@ -1,5 +1,6 @@
 from datetime import datetime
 from functools import reduce
+from io import StringIO
 from typing import Dict, List, Literal, Union
 
 import pandas as pd
@@ -7,7 +8,7 @@ import pytz
 import requests
 from detonator import (SingletonParent, add_minus_to_YYYYmmdd,
                        datetime_from_str, df_2_mongo, get_logger,
-                       make_db_connection, md5_iterable, mongo_2_df,
+                       make_db_connection, mongo_2_df,
                        resample_ohlcv, sleep, tomorrow_of)
 from detonator.types import DailyInterval, IntradayInterval
 from pandas import DataFrame
@@ -26,7 +27,6 @@ _logger = get_logger('MarketDataShovel')
 class MarketDataShovel(SingletonParent):
     """
     A class to fetch and manage market bars, including index tickers and ticker information.
-    TODO: move spx fetching to separate scraper
     """
 
     TICKER_EXCHANGE_MAP = {
@@ -61,7 +61,7 @@ class MarketDataShovel(SingletonParent):
         }
         try:
             resp = requests.get(url, headers=headers, timeout=10)
-            if datas := pd.read_html(resp.text):
+            if datas := pd.read_html(StringIO(resp.text)):
                 data = datas[0]
                 data.sort_values(by=['Symbol'], ascending=True,
                                  inplace=True, ignore_index=True)
@@ -82,14 +82,14 @@ class MarketDataShovel(SingletonParent):
     def _fetch_tickers_by_idx(self, index_name: Literal['spx', 'ndx', 'iwd', 'iwf', 'iwm'] = 'spx') -> pd.DataFrame:
         """
         fetch component tickers by index name
-        spx: S&P 500 Index
+        spx: IVV holdings as a proxy for the S&P 500 Index
         iwd: iShares Russell 1000 Value ETF
         iwf: iShares Russell 1000 Growth ETF
         iwm: iShares Russell 2000 ETF
         """
-        if index_name in ['spx', 'ndx']:
+        if index_name == 'ndx':
             return self._fetch_idx_tickers_from_slickcharts(idx=index_name)
-        elif index_name in ['iwd', 'iwf', 'iwm']:
+        elif index_name in ['spx', 'iwd', 'iwf', 'iwm']:
             _logger.info('Fetching %s tickers from ishares_shovel', index_name)
             return self._ishares_shovel.fetch_tickers_by_idx(index_name=index_name)
         _logger.warning(
@@ -115,21 +115,21 @@ class MarketDataShovel(SingletonParent):
         ticker_list = reduce(lambda x, y: _accumulte(
             x, y), tickers['ticker'].values, [])
         _logger.info('%s ticker list:\n%s', idx, ticker_list)
-        as_of_date = self._tcs.last_closed_us_trade_date()
+        as_of_date = (tickers.attrs.get('as_of_date') if idx != 'ndx'
+                      else self._tcs.last_closed_us_trade_date())
+        if not as_of_date:
+            _logger.error('No holdings date for %s', idx)
+            return False
         _logger.debug('as_of_date:%s', as_of_date)
         if local_latest_tickers := self.get_latest_index_tickers(
                 index_name=idx
         ):
             _logger.debug('local_latest_tickers:%s', local_latest_tickers)
-            local_md5 = md5_iterable(local_latest_tickers.tickers)
-            fetched_md5 = md5_iterable(ticker_list)
-            _logger.debug('local_md5:%s fetched_md5:%s',
-                          local_md5, fetched_md5)
-            if local_md5 and fetched_md5 and local_md5 == fetched_md5:
-                _logger.info(
-                    'Same local and fetched md5 for spx update, update as of date')
-                local_latest_tickers.update(as_of_date=as_of_date)
-                local_latest_tickers.save()
+            if local_latest_tickers.as_of_date >= as_of_date:
+                if local_latest_tickers.as_of_date > as_of_date:
+                    _logger.warning('%s holdings date %s is older than stored %s',
+                                    idx, as_of_date, local_latest_tickers.as_of_date)
+                    return False
                 return True
         _logger.info('Save new tickers for %s', idx)
         IndexTickers(index_name=idx, tickers=ticker_list,
@@ -345,6 +345,10 @@ class MarketDataShovel(SingletonParent):
             his.rename(columns={'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close', 'Volume': 'volume',
                                 'Dividends': 'dividends',
                                 'Stock Splits': 'stock_splits', 'Capital Gains': 'capitalGains'}, inplace=True)
+            ohlc = ('open', 'high', 'low', 'close')
+            if any(field not in his.columns for field in ohlc) or his[list(ohlc)].isna().any().any():
+                _logger.error('Incomplete OHLC for %s, refusing to insert history', yticker.ticker)
+                return False
             his['trade_date'] = his.index.strftime('%Y,%m,%d,%H,%M,%S,%f')
             his['ticker'] = yticker.ticker.replace('-', '.')
             his['interval'] = interval
@@ -352,7 +356,8 @@ class MarketDataShovel(SingletonParent):
             df_2_mongo(his, TickerDailyInfo)
             info = yticker.info
             regulated_info = regulate_ticker_daily_info(info)
-            tdi: TickerDailyInfo = TickerDailyInfo.objects.order_by(
+            tdi: TickerDailyInfo = TickerDailyInfo.objects(
+                ticker=yticker.ticker.replace('-', '.'), interval=interval).order_by(
                 '-trade_date').limit(1).first()
             tdi.update(**regulated_info)
             tdi.save()

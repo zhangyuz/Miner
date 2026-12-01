@@ -1,9 +1,10 @@
+import os
 import time
 from functools import wraps
-from typing import Callable, TypeVar
+from typing import Callable, Mapping, TypeVar
 
 import pymongo.errors
-from mongoengine import connect, disconnect, get_connection
+from mongoengine import connect, disconnect, get_connection, get_db
 from mongoengine.connection import DEFAULT_CONNECTION_NAME
 
 from ._env import is_prod
@@ -20,6 +21,35 @@ MONGO_RETRY_BASE_DELAY = 1.0  # seconds
 MONGO_RETRY_MAX_DELAY = 10.0  # seconds
 
 T = TypeVar('T')
+
+
+def resolve_mongo_connection(
+        *,
+        db: str = DEF_MONGO_DB,
+        host: str = DEF_MONGO_HOST,
+        port: int = DEF_MONGO_PORT,
+        environ: Mapping[str, str] | None = None,
+) -> tuple[str, str, int]:
+    values = os.environ if environ is None else environ
+    runtime_env = values.get("RUNTIME_ENV", "PROD" if is_prod() else "DEV")
+    if runtime_env not in {"PROD", "TEST", "DEV"}:
+        raise ValueError(f"Unsupported RUNTIME_ENV: {runtime_env}")
+    resolved_db = values["MONGO_DB"] if "MONGO_DB" in values else (
+        db if runtime_env == "PROD" else "mongogo-test")
+    resolved_host = values["MONGO_HOST"] if "MONGO_HOST" in values else (
+        host if runtime_env == "PROD" else "localhost")
+    raw_port = values["MONGO_PORT"] if "MONGO_PORT" in values else str(port)
+    try:
+        resolved_port = int(raw_port)
+    except ValueError as error:
+        raise ValueError("MONGO_PORT must be an integer") from error
+    if not resolved_host or not resolved_db:
+        raise ValueError("MONGO_HOST and MONGO_DB must be non-empty")
+    if not 1 <= resolved_port <= 65535:
+        raise ValueError("MONGO_PORT must be between 1 and 65535")
+    if runtime_env in {"TEST", "DEV"} and resolved_db == "mongogo":
+        raise ValueError("TEST and DEV cannot use mongogo")
+    return resolved_db, resolved_host, resolved_port
 
 
 def close_db_connection(alias: str = DEFAULT_CONNECTION_NAME):
@@ -46,41 +76,49 @@ def make_db_connection(db: str = DEF_MONGO_DB, host: str = DEF_MONGO_HOST, port=
         alias: Connection alias
         force_reconnect: If True, close existing connection before creating new one
     """
+    resolved_db, resolved_host, resolved_port = resolve_mongo_connection(
+        db=db, host=host, port=port)
+
     if force_reconnect:
         close_db_connection(alias=alias)
-    
-    try:
-        conn = get_connection(alias=alias)
-        # get_connection() returns a pymongo.MongoClient directly — ping it to verify it's alive
-        conn.admin.command('ping')
-        return  # Connection is healthy, nothing to do
-    except Exception:
-        # Connection doesn't exist or is stale — close any remnant before reconnecting
+
+    if not force_reconnect:
+        try:
+            conn = get_connection(alias=alias)
+            # get_connection() returns a pymongo.MongoClient directly — ping it to verify it's alive
+            conn.admin.command('ping')
+            if (get_db(alias=alias).name == resolved_db
+                    and conn.address == (resolved_host, resolved_port)):
+                return  # Connection is healthy and targets the selected database
+        except Exception:
+            pass
+
+    # Connection doesn't exist, is stale, or targets a different database — reconnect it
+    if not force_reconnect:
         close_db_connection(alias=alias)
-        prod = is_prod()
-        _logger.info('Connecting to mongodb database prod: %s', prod)
-        connect(
-            db=db if prod else 'mongogo-test',
-            host=host if prod else 'localhost',
-            port=port,
-            alias=alias,
-            uuidRepresentation='standard',
-            # Connection pool size
-            maxPoolSize=16,
-            minPoolSize=8,
-            # Connection timeout settings
-            connectTimeoutMS=30000,  # 30 seconds to establish connection
-            socketTimeoutMS=60000,  # 60 seconds for socket operations
-            serverSelectionTimeoutMS=30000,  # 30 seconds to select server
-            # Connection health and lifecycle
-            maxIdleTimeMS=300000,  # 5 minutes - close idle connections
-            waitQueueTimeoutMS=30000,  # 30 seconds max wait for connection from pool
-            # Heartbeat settings for connection health checks
-            heartbeatFrequencyMS=10000,  # 10 seconds between heartbeats
-            # Retry settings
-            retryWrites=True,
-            retryReads=True,
-        )
+    _logger.info('Connecting to mongodb database prod: %s', resolved_db == DEF_MONGO_DB)
+    connect(
+        db=resolved_db,
+        host=resolved_host,
+        port=resolved_port,
+        alias=alias,
+        uuidRepresentation='standard',
+        # Connection pool size
+        maxPoolSize=16,
+        minPoolSize=8,
+        # Connection timeout settings
+        connectTimeoutMS=30000,  # 30 seconds to establish connection
+        socketTimeoutMS=60000,  # 60 seconds for socket operations
+        serverSelectionTimeoutMS=30000,  # 30 seconds to select server
+        # Connection health and lifecycle
+        maxIdleTimeMS=300000,  # 5 minutes - close idle connections
+        waitQueueTimeoutMS=30000,  # 30 seconds max wait for connection from pool
+        # Heartbeat settings for connection health checks
+        heartbeatFrequencyMS=10000,  # 10 seconds between heartbeats
+        # Retry settings
+        retryWrites=True,
+        retryReads=True,
+    )
 
 
 def ensure_db_connection(_func=None, *, db: str = DEF_MONGO_DB, host: str = DEF_MONGO_HOST, port=DEF_MONGO_PORT,

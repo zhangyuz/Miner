@@ -289,20 +289,62 @@ def swing_pullback_retry_task(as_of: str, attempt: int) -> dict:
     return outcome
 
 
-@app.task
-def run_us_daily_updates_task() -> bool:
-    """
-    Run all daily update tasks in sequence at 16:30 (with 5 min window)
-    The sequence is:
-    1. Update trade calendar
-    2. Update all ticker lists and their info
-    3. Update daily info for all tickers
-    4. Update indicators and market breadth
-    """
-    _logger.info('Starting daily updates sequence')
+# Yahoo's daily bars are not final right after the close (volume keeps arriving for a while).
+# The daily chain starts once these tickers' bars for the session stop changing between polls.
+US_SETTLE_SENTINELS = ('AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'AVGO', 'JPM', 'XOM', 'WMT')
+US_SETTLE_POLL_SECONDS = 5 * 60
+US_SETTLE_MAX_POLLS = 36  # then run anyway; the next day's update re-fetches and corrects these bars
 
-    # Create the task chain
-    task_chain = chain(
+
+@app.task
+def run_us_daily_updates_task(wait_for_settled_bars: bool = True) -> bool:
+    """Entry point of the US daily updates (beat, after the close; API).
+
+    Waits until the session's daily bars have settled at the source (see
+    ``wait_for_us_daily_bars_task``), then runs ``us_daily_chain``.
+    """
+    _logger.info('Starting daily updates (wait for settled bars: %s)', wait_for_settled_bars)
+    if wait_for_settled_bars:
+        wait_for_us_daily_bars_task.delay()
+    else:
+        us_daily_chain().apply_async()
+    return True
+
+
+@app.task
+def wait_for_us_daily_bars_task(previous: Optional[dict] = None, polls: int = 0) -> dict:
+    """Poll the sentinels' bars for the last closed session; start the chain when two polls agree.
+
+    Settled = every sentinel has a bar for the session and its close and volume equal the previous
+    poll's. Without settling after ``US_SETTLE_MAX_POLLS`` polls the chain runs anyway (logged as an
+    error); the next day's update re-fetches the recent sessions.
+    """
+    trade_date = TradeCalendarShovel.get_instance().last_closed_trade_date()
+    try:
+        snapshot = MarketDataShovel.get_instance().daily_bar_snapshot(list(US_SETTLE_SENTINELS), trade_date) \
+            if trade_date else {}
+    except Exception:  # pylint: disable=broad-exception-caught
+        _logger.exception('settle check for %s failed', trade_date)
+        snapshot = {}
+    complete = len(snapshot) == len(US_SETTLE_SENTINELS)
+    settled = complete and snapshot == previous
+    outcome = {'trade_date': trade_date, 'polls': polls, 'complete': complete, 'settled': settled}
+    if settled or polls >= US_SETTLE_MAX_POLLS:
+        if not settled:
+            _logger.error('Daily bars for %s not settled after %d polls, running the daily chain anyway',
+                          trade_date, polls)
+        else:
+            _logger.info('Daily bars for %s settled after %d polls, running the daily chain', trade_date, polls)
+        us_daily_chain().apply_async()
+        return outcome
+    _logger.info('Daily bars for %s not settled yet (complete: %s), poll %d', trade_date, complete, polls + 1)
+    wait_for_us_daily_bars_task.apply_async((snapshot, polls + 1), countdown=US_SETTLE_POLL_SECONDS)
+    return outcome
+
+
+def us_daily_chain():
+    """The US daily updates in sequence: calendar, tickers, daily bars, indicators, breadth, swing scan."""
+    return chain(
         # First update trade calendar
         update_us_trade_calendar_task.si(),
 
@@ -343,12 +385,7 @@ def run_us_daily_updates_task() -> bool:
 
         # update wedge pop/drop for all tickers
         update_wedge_pop_for_index_task.si(),
-
     )
-
-    # Execute the chain
-    task_chain.apply_async()
-    return True
 
 
 @app.task

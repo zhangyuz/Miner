@@ -42,17 +42,20 @@ def send_email(message: Dict[str, Any], html_body: Optional[str] = None,
         html_body: Optional HTML alternative for the body.
         attachments: Optional ``(filename, html_text)`` pairs attached as text/html files.
         subject: Optional subject; defaults to ``Signal @ <now>``.
+
+    Returns:
+        True once the SMTP server accepted the message, False otherwise.
     """
 
     if not message:
-        return
+        return False
 
     _l.debug(message)
 
     if (not app_password) or (not mail_sender) or (not mail_receivers):
         _l.error(
             'No credentials provided. check "MAIL_SENDER_PWD", "MAIL_SENDER", "MAIL_RECEIVERS"')
-        return
+        return False
 
     msg = EmailMessage()
     msg['Subject'] = subject or f'Signal @ {datetime.now()}'
@@ -74,5 +77,7 @@ def send_email(message: Dict[str, Any], html_body: Optional[str] = None,
             server.sendmail(mail_sender, mail_receivers, msg.as_string())
             _l.debug('Email sent to %s', mail_receivers)
         _l.info('Email sent successfully! ✅')
+        return True
     except Exception:  # pylint: disable=broad-exception-caught
         _l.exception('Failed to send email ❌')
+        return False

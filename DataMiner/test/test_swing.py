@@ -106,6 +106,8 @@ class ScanTest(TestCase):
         self.assertEqual(result.stale, ['OLD'])
         self.assertEqual(result.scanned, 5)
         self.assertAlmostEqual(result.stale_stock_share(), 0.2)
+        gone = scan(self.stocks, {'NEW': ('SPX',), 'GONE': ('NDX',)}, as_of=self.new.index[-1].date())
+        self.assertEqual((gone.stale, gone.scanned), (['GONE', 'OLD'], 6))  # member without any bars
         actions = {p.ticker: p.action for p in result.positions}
         self.assertEqual(actions.get('HELD'), 'hold')
         self.assertEqual(actions.get('SOLD'), 'sell_ema5')

@@ -21,6 +21,9 @@ class FakeRedis:
     def get(self, key):
         return self.data.get(key)
 
+    def delete(self, key):
+        self.data.pop(key, None)
+
 
 def setup(ticker, rank, holding=False, indexes=('SPX',)):
     return Setup(ticker=ticker, indexes=indexes, signal_date=date(2026, 11, 30), close=100.0, rsi2=4.2,
@@ -89,6 +92,17 @@ class RunDailyTest(TestCase):
         again = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=mailer)
         self.assertEqual(again['skipped'], 'already sent')
         mailer.assert_called_once()
+
+    def test_failed_send_is_not_marked_sent_and_retried(self):
+        redis = FakeRedis()
+        failing = MagicMock(return_value=False)
+        out = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=failing)
+        self.assertEqual((out['emailed'], out['error']), (False, 'send failed'))
+        self.assertIsNone(redis.get(sp.SENT_KEY + '2026-11-30'))
+        working = MagicMock(return_value=True)
+        again = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=working)
+        self.assertTrue(again['emailed'])
+        working.assert_called_once()
 
     def test_holiday_run_after_sent_session_does_nothing(self):
         redis, scanner, mailer = FakeRedis(), MagicMock(), MagicMock()

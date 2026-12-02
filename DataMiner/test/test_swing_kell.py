@@ -211,6 +211,18 @@ class ScanAndBacktestTest(TestCase):
         down = scan({'POP': bars}, {}, indexes={'^SPX': falling})
         self.assertEqual((down.kell_market, down.kell_setups), ('down', []))
 
+    def test_stale_market_keeps_open_trades(self):
+        pop = wedge_pop_bars()
+        last = pop.iloc[-1]
+        nxt = pd.DataFrame({'open': last.close, 'high': last.close * 1.02, 'low': last.close * 0.995,
+                            'close': last.close * 1.015, 'volume': 1e6},
+                           index=[pop.index[-1] + pd.offsets.BDay()])
+        held = pd.concat([pop, nxt])
+        result = scan({'POP': held}, {}, indexes={'^SPX': pop})   # ^SPX missing today's bar
+        self.assertEqual((result.kell_market, result.kell_setups), ('unavailable', []))
+        self.assertEqual([(p.ticker, p.stage, p.action) for p in result.kell_positions],
+                         [('POP', 'wedge_pop', 'hold')])
+
     def test_evaluate_kell_tables(self):
         rng = np.random.default_rng(9)
         frames = {f'T{k}': ohlcv(100 * np.exp(np.cumsum(rng.normal(0.0006, 0.02, 1200))), rng.uniform(5e5, 4e6, 1200))

@@ -62,7 +62,7 @@ class ScanResult:
     kell_positions: List[KellPosition] = field(default_factory=list)
     kell_market: str = 'unavailable'  # 'up' / 'down': ^SPX vs its 200-day SMA on as_of
     stale: List[str] = field(default_factory=list)  # tickers whose last bar is older than as_of
-    scanned: int = 0  # stock tickers with any data
+    scanned: int = 0  # stock tickers expected: members plus any with data
 
     def stale_stock_share(self) -> float:
         stocks = [t for t in self.stale if not t.startswith('^')]
@@ -116,7 +116,10 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
     """
     frames = {t: b.sort_index() for t, b in stocks.items() if not b.empty}
     as_of = as_of or max(b.index[-1] for b in frames.values()).date()
-    result = ScanResult(as_of=as_of, scanned=len(frames))
+    # members with no bars at all count as stale, so a sync that skipped them is caught
+    expected = set(frames) | {t for t in memberships if not t.startswith('^')}
+    result = ScanResult(as_of=as_of, scanned=len(expected))
+    result.stale += sorted(expected - set(frames))
 
     closes = pd.DataFrame({t: b['close'] for t, b in frames.items()}).sort_index()
     ranks = relative_strength_rank(closes)
@@ -171,11 +174,18 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
 
 
 def _market_state(result: ScanResult, index_bars: Optional[DataFrame]) -> pd.Series:
-    """^SPX uptrend flags by date. Missing or stale index data blocks new Kell setups."""
-    if index_bars is None or index_bars.empty or index_bars.index.max().date() != result.as_of:
+    """^SPX uptrend flags by date. Missing or stale index data blocks new Kell setups.
+
+    Stale index data keeps its history, so open Kell trades are still rebuilt and their
+    exits reported; ``as_of`` has no flag, which fails the filter for today's setups only.
+    """
+    if index_bars is None or index_bars.empty:
         result.kell_market = 'unavailable'
         return pd.Series(dtype=bool)
     flags = market_uptrend(index_bars.sort_index()['close'])
+    if flags.index.max().date() != result.as_of:
+        result.kell_market = 'unavailable'
+        return flags[flags.index.date < result.as_of]
     result.kell_market = 'up' if bool(flags.iat[-1]) else 'down'
     return flags
 

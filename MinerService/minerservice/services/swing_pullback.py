@@ -67,11 +67,16 @@ def run_daily(now_utc: Optional[datetime] = None,
         return {**payload, 'emailed': False}
     positions = tracked_positions(result, TOP_N)
     exits = sum(p.action != 'hold' for p in [*positions, *result.kell_positions])
-    mailer({'swing_setups': payload['setups'], 'holding': payload['holding'],
-            'index_setups': [s.ticker for s in result.index_setups], 'kell': payload['kell']},
-           html_body=render_swing_html(result, positions, TOP_N),
-           subject=f'Swing {as_of.isoformat()}: {len(result.setups)} pullbacks, '
-                   f'{len(result.kell_setups)} Kell setups, {exits} exits')
+    sent = mailer({'swing_setups': payload['setups'], 'holding': payload['holding'],
+                   'index_setups': [s.ticker for s in result.index_setups], 'kell': payload['kell']},
+                  html_body=render_swing_html(result, positions, TOP_N),
+                  subject=f'Swing {as_of.isoformat()}: {len(result.setups)} pullbacks, '
+                          f'{len(result.kell_setups)} Kell setups, {exits} exits')
+    if not sent:
+        # Release the claim so a rerun for the same session can send it.
+        redis.delete(sent_key)
+        _logger.error('Swing email for %s was not sent', as_of)
+        return {**payload, 'emailed': False, 'error': 'send failed', 'stale': len(result.stale)}
     return {**payload, 'emailed': True, 'stale': len(result.stale)}
 
 

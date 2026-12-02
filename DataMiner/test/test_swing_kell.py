@@ -5,7 +5,9 @@ import numpy as np
 import pandas as pd
 from dataminer.swing import (KELL_STAGES, evaluate_kell, kell_frame,
                              kell_trade_returns, scan, simulate_kell_trade)
-from dataminer.swing._kell import MAX_HOLD, kell_positions
+from dataminer.swing._kell import MAX_HOLD, kell_positions, market_uptrend
+
+NO_FILTERS = {'market_ok': None, 'rs_rank': None}
 
 
 def ohlcv(closes, volumes=None, start='2023-01-02', spread=0.01):
@@ -32,19 +34,59 @@ def wedge_pop_bars(pop_volume=3e6, trend=1):
 
 class WedgePopRuleTest(TestCase):
     def test_pop_detected_with_stop_at_low(self):
-        frame = kell_frame(wedge_pop_bars())
+        frame = kell_frame(wedge_pop_bars(), **NO_FILTERS)
         self.assertTrue(frame['wedge_pop'].iat[-1])
         self.assertEqual(frame['stop'].iat[-1], frame['low'].iat[-1])
         self.assertEqual(int(frame['wedge_pop'].sum()), 1)
 
     def test_needs_double_volume(self):
-        self.assertFalse(kell_frame(wedge_pop_bars(pop_volume=1.5e6))['wedge_pop'].iat[-1])
+        self.assertFalse(kell_frame(wedge_pop_bars(pop_volume=1.5e6), **NO_FILTERS)['wedge_pop'].iat[-1])
 
     def test_needs_uptrend(self):
-        self.assertFalse(kell_frame(wedge_pop_bars(trend=-1))['wedge_pop'].any())
+        self.assertFalse(kell_frame(wedge_pop_bars(trend=-1), **NO_FILTERS)['wedge_pop'].any())
 
     def test_needs_history(self):
-        self.assertFalse(kell_frame(wedge_pop_bars().iloc[-200:])['wedge_pop'].any())
+        self.assertFalse(kell_frame(wedge_pop_bars().iloc[-200:], **NO_FILTERS)['wedge_pop'].any())
+
+
+def crossback_bars():
+    closes = list(100 * np.exp(0.002 * np.arange(300)))
+    closes += [closes[-1] * (1 + 0.02 * k) for k in range(1, 9)]
+    closes += [closes[-1] * (1 - 0.015 * k) for k in range(1, 5)]
+    return ohlcv(closes, spread=0.002)
+
+
+class FilterTest(TestCase):
+    def test_market_filter_blocks_both_stages(self):
+        pop = wedge_pop_bars()
+        self.assertFalse(kell_frame(pop, market_ok=pd.Series(False, index=pop.index), rs_rank=None)['wedge_pop'].any())
+        self.assertTrue(kell_frame(pop, market_ok=pd.Series(True, index=pop.index), rs_rank=None)['wedge_pop'].iat[-1])
+        cb = crossback_bars()
+        self.assertFalse(kell_frame(cb, market_ok=pd.Series(False, index=cb.index), rs_rank=None)['ema_crossback'].any())
+
+    def test_missing_market_dates_fail_the_filter(self):
+        pop = wedge_pop_bars()
+        partial = pd.Series(True, index=pop.index[:-1])  # no flag for the pop day
+        self.assertFalse(kell_frame(pop, market_ok=partial, rs_rank=None)['wedge_pop'].iat[-1])
+
+    def test_crossback_needs_top_20_percent_rs(self):
+        cb = crossback_bars()
+        strong = kell_frame(cb, market_ok=None, rs_rank=pd.Series(0.85, index=cb.index))
+        weak = kell_frame(cb, market_ok=None, rs_rank=pd.Series(0.8, index=cb.index))
+        self.assertTrue(strong['ema_crossback'].any())
+        self.assertFalse(weak['ema_crossback'].any())
+
+    def test_wedge_pop_does_not_need_rs(self):
+        pop = wedge_pop_bars()
+        self.assertTrue(kell_frame(pop, market_ok=None, rs_rank=pd.Series(0.1, index=pop.index))['wedge_pop'].iat[-1])
+
+    def test_market_uptrend(self):
+        close = pd.Series(np.r_[np.linspace(100, 200, 250), np.linspace(200, 120, 60)],
+                          index=pd.bdate_range('2020-01-01', periods=310))
+        flags = market_uptrend(close)
+        self.assertFalse(flags.iloc[:199].any())   # not enough history yet
+        self.assertTrue(flags.iat[249])
+        self.assertFalse(flags.iat[-1])
 
 
 class CrossbackRuleTest(TestCase):
@@ -53,7 +95,7 @@ class CrossbackRuleTest(TestCase):
         closes += [closes[-1] * (1 + 0.02 * k) for k in range(1, 9)]          # sharp advance (> 2 ATR over EMA10)
         closes += [closes[-1] * (1 - 0.015 * k) for k in range(1, 5)]         # pullback into EMA10
         bars = ohlcv(closes, spread=0.002)
-        frame = kell_frame(bars)
+        frame = kell_frame(bars, **NO_FILTERS)
         hits = np.flatnonzero(frame['ema_crossback'].to_numpy())
         self.assertGreater(len(hits), 0)
         i = hits[0]
@@ -102,7 +144,7 @@ class TradeTest(TestCase):
     def test_vectorised_returns_match_simulation(self):
         rng = np.random.default_rng(4)
         bars = ohlcv(100 * np.exp(np.cumsum(rng.normal(0.0005, 0.02, 900))), rng.uniform(5e5, 3e6, 900))
-        frame = kell_frame(bars)
+        frame = kell_frame(bars, **NO_FILTERS)
         fast = kell_trade_returns(frame, cost=0)
         for i in range(260, len(frame) - MAX_HOLD - 3, 11):
             t = simulate_kell_trade(frame, i)
@@ -132,17 +174,31 @@ class ScanAndBacktestTest(TestCase):
         from dataminer.swing import to_payload
         bars = wedge_pop_bars()
         flat = ohlcv(np.linspace(100, 110, len(bars)))
-        result = scan({'POP': bars, 'FLAT': flat}, {'POP': ('SPX',)})
+        result = scan({'POP': bars, 'FLAT': flat}, {'POP': ('SPX',)}, indexes={'^SPX': bars})
+        self.assertEqual(result.kell_market, 'up')
         self.assertEqual([(s.ticker, s.stage, s.indexes) for s in result.kell_setups], [('POP', 'wedge_pop', ('SPX',))])
         setup = result.kell_setups[0]
         self.assertAlmostEqual(setup.risk_pct, 100 * (setup.close - setup.stop) / setup.close)
         self.assertEqual(to_payload(result, 15)['kell'], ['POP'])
 
+    def test_no_kell_setups_without_current_market_data(self):
+        bars = wedge_pop_bars()
+        missing = scan({'POP': bars}, {})
+        self.assertEqual((missing.kell_market, missing.kell_setups), ('unavailable', []))
+        stale = scan({'POP': bars}, {}, indexes={'^SPX': bars.iloc[:-1]})
+        self.assertEqual((stale.kell_market, stale.kell_setups), ('unavailable', []))
+        falling = bars.copy()
+        falling['close'] = np.linspace(200, 100, len(bars))
+        down = scan({'POP': bars}, {}, indexes={'^SPX': falling})
+        self.assertEqual((down.kell_market, down.kell_setups), ('down', []))
+
     def test_evaluate_kell_tables(self):
         rng = np.random.default_rng(9)
         frames = {f'T{k}': ohlcv(100 * np.exp(np.cumsum(rng.normal(0.0006, 0.02, 1200))), rng.uniform(5e5, 4e6, 1200))
                   for k in range(3)}
-        table = evaluate_kell(frames, periods=(('a', '2023-01-01', '2025-12-31'), ('b', '2026-01-01', '2100-01-01')))
-        self.assertEqual(set(table.setup), {'baseline (uptrend day, 1.25 ATR stop)', *KELL_STAGES})
+        table = evaluate_kell(frames, frames['T0']['close'],
+                              periods=(('a', '2023-01-01', '2025-12-31'), ('b', '2026-01-01', '2100-01-01')))
+        self.assertEqual(set(table.setup) - set(KELL_STAGES),
+                         {'baseline (uptrend day, 1.25 ATR stop)', 'baseline, market filter on'})
         base = table[(table.setup.str.startswith('baseline')) & (table.period == 'all')].n.iat[0]
         self.assertGreater(base, 0)

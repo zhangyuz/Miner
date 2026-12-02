@@ -37,7 +37,9 @@ def main(argv=None) -> pd.DataFrame:
     load_from = date.fromisoformat(args.start).replace(year=date.fromisoformat(args.start).year - 1)
     frames = load_daily_bars(tickers, start=load_from)
     if args.kell:
-        result = evaluate_kell(frames, cost=args.cost_bps / 1e4, start=args.start)
+        spx = load_daily_bars(['^SPX'], start=load_from).get('^SPX')
+        result = evaluate_kell(frames, None if spx is None else spx['close'], cost=args.cost_bps / 1e4,
+                               start=args.start)
     else:
         result = evaluate(frames, use_stop=args.stop, cost=args.cost_bps / 1e4,
                           with_rank=not args.index_series, start=args.start)

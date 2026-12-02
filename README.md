@@ -116,7 +116,8 @@ attribution notice and link appear in the page footer. Mail settings come from `
 
 ## Swing Pullback Emails
 
-After the US daily update (16:05 ET on trading days), `swing_pullback_scan_task` looks for
+As a step of the US daily update chain (after the NDX/S&P 500/index daily bars have synced,
+not at a fixed time), `swing_pullback_scan_task` looks for
 uptrend pullbacks in S&P 500 + Nasdaq-100 members and in ^SPX/^NDX/^RUT:
 
 - **Setup**: close above EMA200 and RSI(2) < 10.

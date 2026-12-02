@@ -40,6 +40,7 @@ def result():
     r.positions = [position('HOLDME', 'hold'), position('SELLME', 'sell_ema5'), position('DEEP', 'hold', 40)]
     r.index_setups = [setup('^SPX', None, indexes=('SPY',))]
     r.stale = ['OLD']
+    r.scanned = 500
     return r
 
 
@@ -51,12 +52,16 @@ class SessionTest(TestCase):
     def test_after_close_on_session(self):
         self.assertEqual(sp.session_to_scan(AFTER_CLOSE), date(2026, 11, 30))
 
-    def test_before_close(self):
-        self.assertIsNone(sp.session_to_scan(datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)))
+    def test_before_close_uses_previous_session(self):
+        self.assertEqual(sp.session_to_scan(datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)), date(2026, 11, 27))
+
+    def test_late_run_after_midnight_et(self):
+        # Daily sync slipped past midnight ET: still the session that just closed.
+        self.assertEqual(sp.session_to_scan(datetime(2026, 12, 1, 6, 0, tzinfo=timezone.utc)), date(2026, 11, 30))
 
     def test_holiday_and_weekend(self):
-        self.assertIsNone(sp.session_to_scan(datetime(2026, 11, 26, 22, 0, tzinfo=timezone.utc)))  # Thanksgiving
-        self.assertIsNone(sp.session_to_scan(datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)))  # Saturday
+        self.assertEqual(sp.session_to_scan(datetime(2026, 11, 26, 22, 0, tzinfo=timezone.utc)), date(2026, 11, 25))
+        self.assertEqual(sp.session_to_scan(datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)), date(2026, 11, 27))
 
 
 class RunDailyTest(TestCase):
@@ -70,15 +75,28 @@ class RunDailyTest(TestCase):
         self.assertEqual(len(latest['setups']), sp.TOP_N)
         self.assertEqual(latest['holding'], ['HOLDME'])  # DEEP was not in its day's top N
         again = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=mailer)
-        self.assertFalse(again['emailed'])
+        self.assertEqual(again['skipped'], 'already sent')
         mailer.assert_called_once()
 
-    def test_skips_without_session(self):
-        scanner, mailer = MagicMock(), MagicMock()
-        sp.run_daily(datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc), scanner=scanner,
-                     redis_client=FakeRedis(), mailer=mailer)
+    def test_holiday_run_after_sent_session_does_nothing(self):
+        redis, scanner, mailer = FakeRedis(), MagicMock(), MagicMock()
+        redis.set(sp.SENT_KEY + '2026-11-25', '1')
+        out = sp.run_daily(datetime(2026, 11, 26, 22, 0, tzinfo=timezone.utc), scanner=scanner,
+                           redis_client=redis, mailer=mailer)  # Thanksgiving
+        self.assertEqual(out['skipped'], 'already sent')
         scanner.assert_not_called()
         mailer.assert_not_called()
+
+    def test_incomplete_sync_not_sent_and_retried(self):
+        redis, mailer = FakeRedis(), MagicMock()
+        stale = result()
+        stale.stale = [f'S{k}' for k in range(150)]  # 30% of 500 without today's bar
+        out = sp.run_daily(AFTER_CLOSE, scanner=lambda d: stale, redis_client=redis, mailer=mailer)
+        self.assertEqual(out['skipped'], 'stale data')
+        mailer.assert_not_called()
+        self.assertIsNone(redis.get(sp.SENT_KEY + '2026-11-30'))
+        sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=mailer)
+        mailer.assert_called_once()
 
     def test_load_latest(self):
         redis = FakeRedis()

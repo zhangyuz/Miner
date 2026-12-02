@@ -54,6 +54,11 @@ class ScanResult:
     index_setups: List[Setup] = field(default_factory=list)
     index_positions: List[Position] = field(default_factory=list)
     stale: List[str] = field(default_factory=list)  # tickers whose last bar is older than as_of
+    scanned: int = 0  # stock tickers with any data
+
+    def stale_stock_share(self) -> float:
+        stocks = [t for t in self.stale if not t.startswith('^')]
+        return len(stocks) / self.scanned if self.scanned else 1.0
 
     def watch_tickers(self) -> List[str]:
         """Tickers with a new setup or an open trade."""
@@ -103,7 +108,7 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
     """
     frames = {t: b.sort_index() for t, b in stocks.items() if not b.empty}
     as_of = as_of or max(b.index[-1] for b in frames.values()).date()
-    result = ScanResult(as_of=as_of)
+    result = ScanResult(as_of=as_of, scanned=len(frames))
 
     closes = pd.DataFrame({t: b['close'] for t, b in frames.items()}).sort_index()
     ranks = relative_strength_rank(closes)

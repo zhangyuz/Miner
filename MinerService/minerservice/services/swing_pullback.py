@@ -4,7 +4,6 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Dict, Optional
 
-import pytz
 
 from dataminer.market_data._sessions import get_schedule
 from dataminer.swing import (INDEX_PROXIES, ScanResult, latest_memberships,
@@ -19,17 +18,21 @@ TOP_N = 15
 LATEST_KEY = 'swing:pullback:latest'
 SENT_KEY = 'swing:pullback:sent:'
 LATEST_TTL = 5 * 24 * 3600
+MAX_STALE_SHARE = 0.2
 HISTORY_DAYS = 3 * 365  # enough for EMA200 and the 63-session relative strength
-NEW_YORK = pytz.timezone('America/New_York')
 
 _logger = get_logger('SwingPullback', logging.INFO)
 
 
-def session_to_scan(now_utc: datetime) -> Optional[date]:
-    """Today's New York session if it has closed, else None (weekend, holiday, before the close)."""
-    latest = get_schedule(now_utc).latest_closed_session(now_utc)
-    ny_today = now_utc.astimezone(NEW_YORK).date()
-    return latest if latest == ny_today else None
+def session_to_scan(now_utc: datetime) -> date:
+    """Latest NYSE session that has closed.
+
+    The task runs as a step of the daily data chain, after the daily bars are synced, and
+    that can be late. Using the latest closed session (instead of "today") keeps a run that
+    slips past midnight ET working; the per-session sent key stops holidays and repeated
+    runs from emailing the same session twice.
+    """
+    return get_schedule(now_utc).latest_closed_session(now_utc)
 
 
 def run_scan(as_of: date) -> ScanResult:
@@ -47,15 +50,20 @@ def run_daily(now_utc: Optional[datetime] = None,
     """Scan the session that just closed, email it once, and publish the list to Redis."""
     now_utc = now_utc or datetime.now(timezone.utc)
     as_of = session_to_scan(now_utc)
-    if as_of is None:
-        _logger.info('No session closed today, skipping swing scan')
-        return {'skipped': 'no session'}
     redis = redis_client or get_redis_client()
+    sent_key = SENT_KEY + as_of.isoformat()
+    if redis.get(sent_key):
+        _logger.info('Swing email for %s already sent', as_of)
+        return {'as_of': as_of.isoformat(), 'skipped': 'already sent'}
     result = scanner(as_of)
+    if result.stale_stock_share() > MAX_STALE_SHARE:
+        # Daily sync for this session is incomplete; leave it unsent so a later run can retry.
+        _logger.error('Daily bars for %s missing for %.0f%% of %d stocks, not sending',
+                      as_of, 100 * result.stale_stock_share(), result.scanned)
+        return {'as_of': as_of.isoformat(), 'skipped': 'stale data', 'stale': len(result.stale)}
     payload = to_payload(result, TOP_N)
     redis.set(LATEST_KEY, json.dumps(payload), ex=LATEST_TTL)
-    if not redis.set(SENT_KEY + as_of.isoformat(), '1', nx=True, ex=LATEST_TTL):
-        _logger.info('Swing email for %s already sent', as_of)
+    if not redis.set(sent_key, '1', nx=True, ex=LATEST_TTL):
         return {**payload, 'emailed': False}
     positions = tracked_positions(result, TOP_N)
     mailer({'swing_setups': payload['setups'], 'holding': payload['holding'],

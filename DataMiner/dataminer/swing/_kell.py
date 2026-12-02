@@ -1,0 +1,214 @@
+"""Oliver Kell price-cycle stages that held up out of sample: Wedge Pop and EMA Crossback.
+
+Definitions (daily bars, everything known at the close of signal bar ``i``):
+
+Uptrend context: close > SMA200 and SMA50 > SMA200.
+
+Wedge Pop
+  wedge  : at least 3 of the previous 5 closes below EMA10, and the least-squares slope of the
+           previous 10 highs <= 0 (price drifting down/sideways into the EMAs);
+  pop    : close above EMA10 and EMA20 after the previous close was below either, close in the
+           upper half of the day's range, and volume >= 2x the prior 50-session average;
+  stop   : the pop day's low.
+
+EMA Crossback
+  advance: within the previous 15 sessions the close was >= 2 ATR above EMA10, EMA10 > EMA20 >
+           SMA50, SMA50 above its value 20 sessions ago, close > SMA200;
+  touch  : today's low reaches EMA10 (yesterday's did not) and the close holds above EMA20;
+  stop   : min(low, EMA20) - 0.25 ATR.
+
+Trade: buy at the next open (skip when it opens within 0.25 ATR of the stop); the stop is hit
+intraday; after a close below EMA20 sell at the next open; sell at the close after MAX_HOLD
+sessions.
+
+Base n Break, Exhaustion Extension and a pre-pop ATR-contraction filter were tested and did not
+beat the baseline out of sample (docs/plans/2026-12-01-kell-stages.md).
+"""
+from dataclasses import dataclass
+from datetime import date
+from typing import Optional
+
+import numpy as np
+import pandas as pd
+from numpy.lib.stride_tricks import sliding_window_view
+from pandas import DataFrame
+
+from ._rules import _wilder
+
+MAX_HOLD = 30
+MIN_HISTORY = 250
+POP_RVOL = 2.0
+MIN_RISK_ATR = 0.25
+STAGES = ('wedge_pop', 'ema_crossback')
+
+_SLOPE_X = np.arange(10) - 4.5
+
+
+def _rolling_slope(series: pd.Series, window: int = 10) -> pd.Series:
+    values = series.to_numpy(dtype=float)
+    out = np.full(len(values), np.nan)
+    if len(values) >= window:
+        out[window - 1:] = sliding_window_view(values, window) @ _SLOPE_X / (_SLOPE_X @ _SLOPE_X)
+    return pd.Series(out, index=series.index)
+
+
+def kell_frame(bars: DataFrame) -> DataFrame:
+    """Indicators, ``wedge_pop`` / ``ema_crossback`` flags and ``stop`` for daily OHLCV bars."""
+    c, h, lo, v = bars['close'], bars['high'], bars['low'], bars['volume']
+    out = bars[['open', 'high', 'low', 'close', 'volume']].copy()
+    e10 = out['ema10'] = c.ewm(span=10, adjust=False).mean()
+    e20 = out['ema20'] = c.ewm(span=20, adjust=False).mean()
+    sma50 = out['sma50'] = c.rolling(50).mean()
+    sma200 = out['sma200'] = c.rolling(200).mean()
+    true_range = pd.concat([h - lo, (h - c.shift()).abs(), (lo - c.shift()).abs()], axis=1).max(axis=1)
+    atr = out['atr'] = _wilder(true_range, 14)
+    out['rvol'] = v / v.shift().rolling(50).mean()
+    out['clv'] = (c - lo) / (h - lo).replace(0, np.nan)
+    ext10 = (c - e10) / atr
+
+    uptrend = (c > sma200) & (sma50 > sma200)
+    wedge = ((c < e10).shift().rolling(5).sum() >= 3) & (_rolling_slope(h.shift()) / atr.shift() <= 0)
+    cross_up = (c > e10) & (c > e20) & ((c.shift() < e10.shift()) | (c.shift() < e20.shift()))
+    pop = cross_up & (out['clv'] >= 0.5) & (out['rvol'] >= POP_RVOL)
+    advance = ((ext10.shift().rolling(15).max() >= 2) & (e10 > e20) & (e20 > sma50)
+               & (sma50 > sma50.shift(20)) & (c > sma200))
+    touch = (lo <= e10) & (c > e20) & (lo.shift() > e10.shift())
+
+    history = np.arange(len(out)) >= MIN_HISTORY
+    out['wedge_pop'] = (wedge & pop & uptrend).to_numpy() & history
+    out['ema_crossback'] = (advance & touch).to_numpy() & history & ~out['wedge_pop'].to_numpy()
+    out['stop'] = np.where(out['wedge_pop'], lo, np.minimum(lo, e20) - 0.25 * atr)
+    return out
+
+
+@dataclass(frozen=True)
+class KellTrade:
+    signal_index: int
+    entry: float
+    stop: float
+    exit_index: Optional[int]   # bar whose price closed the trade; None while open
+    exit: Optional[float]
+    reason: str                 # 'stop', 'trail', 'time', 'open' or 'skipped'
+
+
+def simulate_kell_trade(frame: DataFrame, i: int) -> Optional[KellTrade]:
+    """Follow the trade signalled on bar ``i`` of ``kell_frame`` output."""
+    n = len(frame)
+    if i + 1 >= n:
+        return None
+    o, lo, c, e20 = (frame[k].to_numpy() for k in ('open', 'low', 'close', 'ema20'))
+    entry, stop = float(o[i + 1]), float(frame['stop'].iat[i])
+    if entry - stop < MIN_RISK_ATR * float(frame['atr'].iat[i]):
+        return KellTrade(i, entry, stop, i + 1, None, 'skipped')
+    for j in range(i + 1, min(i + MAX_HOLD, n - 1) + 1):
+        if lo[j] <= stop:
+            return KellTrade(i, entry, stop, j, float(min(stop, o[j])), 'stop')
+        if c[j] < e20[j]:
+            # sold at the next open; while that bar does not exist yet the exit is pending
+            return KellTrade(i, entry, stop, j + 1, float(o[j + 1]) if j + 1 < n else None, 'trail')
+        if j == i + MAX_HOLD:
+            return KellTrade(i, entry, stop, j, float(c[j]), 'time')
+    return KellTrade(i, entry, stop, None, None, 'open')
+
+
+def kell_trade_returns(frame: DataFrame, stops: Optional[np.ndarray] = None, cost: float = 0.0005) -> np.ndarray:
+    """Net return of the trade signalled on every bar (NaN when skipped or incomplete).
+
+    ``stops`` overrides the per-bar stop (the baseline uses close - 1.25 ATR).
+    """
+    o, lo, c, e20, atr = (frame[k].to_numpy() for k in ('open', 'low', 'close', 'ema20', 'atr'))
+    stop = frame['stop'].to_numpy() if stops is None else np.asarray(stops, dtype=float)
+    n = len(c)
+    out = np.full(n, np.nan)
+    for i in range(n - 2):
+        entry = o[i + 1]
+        if not entry - stop[i] >= MIN_RISK_ATR * atr[i]:
+            continue
+        for j in range(i + 1, min(i + MAX_HOLD, n - 2) + 1):
+            if lo[j] <= stop[i]:
+                out[i] = min(stop[i], o[j]) / entry - 1
+                break
+            if c[j] < e20[j]:
+                out[i] = o[j + 1] / entry - 1
+                break
+            if j == i + MAX_HOLD:
+                out[i] = c[j] / entry - 1
+                break
+    return out - 2 * cost
+
+
+@dataclass(frozen=True)
+class KellSetup:
+    ticker: str
+    indexes: tuple
+    stage: str               # 'wedge_pop' or 'ema_crossback'
+    signal_date: date
+    close: float
+    stop: float
+    risk_pct: float          # (close - stop) / close
+    ema20: float             # trail: a close below it ends the trade
+    rvol: float
+    rs_rank: Optional[float]
+    holding: bool            # an earlier Kell trade on this ticker is still open
+
+
+@dataclass(frozen=True)
+class KellPosition:
+    ticker: str
+    indexes: tuple
+    stage: str
+    signal_date: date
+    entry_date: date
+    entry: float
+    stop: float
+    sessions: int            # sessions since entry, the entry session counting as 1
+    last_close: float
+    pnl_pct: float
+    r_multiple: float        # (last close - entry) / (entry - stop)
+    ema20: float
+    action: str              # 'hold', 'sell_trail' (next open), 'sell_time', 'stopped' (today)
+
+
+_ACTIONS = {'open': 'hold', 'trail': 'sell_trail', 'time': 'sell_time', 'stop': 'stopped'}
+
+
+def kell_positions(ticker: str, indexes: tuple, frame: DataFrame) -> list:
+    """Trades still open at the last bar, or closed by it (stopped today / exit due)."""
+    last = len(frame) - 1
+    out, busy_until = [], -1
+    for i in range(max(0, last - MAX_HOLD - 2), last):
+        stage = next((s for s in STAGES if frame[s].iat[i]), None)
+        if stage is None or i < busy_until:
+            continue
+        trade = simulate_kell_trade(frame, i)
+        if trade is None or trade.reason == 'skipped':
+            continue
+        pending = trade.reason == 'trail' and trade.exit is None
+        if trade.exit_index is not None and trade.exit_index < last and not pending:
+            busy_until = trade.exit_index
+            continue  # closed before today
+        if trade.reason == 'trail' and not pending:
+            busy_until = trade.exit_index
+            continue  # sold at today's open
+        busy_until = last + 1
+        close = float(frame['close'].iat[last])
+        mark = trade.exit if trade.reason == 'stop' else close
+        out.append(KellPosition(
+            ticker=ticker, indexes=indexes, stage=stage, signal_date=frame.index[i].date(),
+            entry_date=frame.index[i + 1].date(), entry=trade.entry, stop=trade.stop, sessions=last - i,
+            last_close=close, pnl_pct=100 * (mark / trade.entry - 1),
+            r_multiple=(mark - trade.entry) / (trade.entry - trade.stop), ema20=float(frame['ema20'].iat[last]),
+            action=_ACTIONS[trade.reason]))
+    return out
+
+
+def kell_setup_today(ticker: str, indexes: tuple, frame: DataFrame, rs_rank: Optional[float],
+                     holding: bool) -> Optional[KellSetup]:
+    row = frame.iloc[-1]
+    stage = next((s for s in STAGES if row[s]), None)
+    if stage is None:
+        return None
+    return KellSetup(ticker=ticker, indexes=indexes, stage=stage, signal_date=frame.index[-1].date(),
+                     close=float(row['close']), stop=float(row['stop']),
+                     risk_pct=100 * float((row['close'] - row['stop']) / row['close']), ema20=float(row['ema20']),
+                     rvol=float(row['rvol']), rs_rank=rs_rank, holding=holding)

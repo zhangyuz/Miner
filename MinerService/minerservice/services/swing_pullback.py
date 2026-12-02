@@ -66,11 +66,12 @@ def run_daily(now_utc: Optional[datetime] = None,
     if not redis.set(sent_key, '1', nx=True, ex=LATEST_TTL):
         return {**payload, 'emailed': False}
     positions = tracked_positions(result, TOP_N)
+    exits = sum(p.action != 'hold' for p in [*positions, *result.kell_positions])
     mailer({'swing_setups': payload['setups'], 'holding': payload['holding'],
-            'index_setups': [s.ticker for s in result.index_setups]},
+            'index_setups': [s.ticker for s in result.index_setups], 'kell': payload['kell']},
            html_body=render_swing_html(result, positions, TOP_N),
-           subject=f'Swing pullbacks {as_of.isoformat()}: {len(result.setups)} setups, '
-                   f'{sum(p.action != "hold" for p in positions)} to sell')
+           subject=f'Swing {as_of.isoformat()}: {len(result.setups)} pullbacks, '
+                   f'{len(result.kell_setups)} Kell setups, {exits} exits')
     return {**payload, 'emailed': True, 'stale': len(result.stale)}
 
 
@@ -86,6 +87,7 @@ def load_latest(redis_client=None, max_age_days: int = 4) -> Dict[str, str]:
     data = json.loads(raw)
     if (date.today() - date.fromisoformat(data['as_of'])).days > max_age_days:
         return {}
-    status = {t: 'holding' for t in data.get('holding', [])}
+    status = {t: 'kell' for t in data.get('kell', [])}
+    status.update({t: 'holding' for t in data.get('holding', [])})
     status.update({t: 'setup' for t in data.get('setups', [])})
     return status

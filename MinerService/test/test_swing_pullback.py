@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 from unittest import TestCase
 from unittest.mock import MagicMock
 
-from dataminer.swing import Position, ScanResult, Setup, rs_tier
+from dataminer.swing import KellPosition, KellSetup, Position, ScanResult, Setup, rs_tier
 from minerservice.services import swing_pullback as sp
 from minerservice.utils.swing_email import render_swing_html
 
@@ -40,6 +40,14 @@ def result():
     r.positions = [position('HOLDME', 'hold'), position('SELLME', 'sell_ema5'), position('DEEP', 'hold', 40),
                    position('STAR', 'hold', 30, tier=1)]
     r.index_setups = [setup('^SPX', None, indexes=('SPY',))]
+    r.kell_setups = [KellSetup(ticker='POPX', indexes=('SPX',), stage='wedge_pop', signal_date=date(2026, 11, 30),
+                               close=50.0, stop=47.5, risk_pct=5.0, ema20=48.0, rvol=2.4, rs_rank=0.95, holding=False)]
+    r.kell_positions = [KellPosition(ticker='TRAIL', indexes=(), stage='ema_crossback', signal_date=date(2026, 11, 20),
+                                     entry_date=date(2026, 11, 21), entry=100.0, stop=95.0, sessions=6,
+                                     last_close=97.0, pnl_pct=-3.0, r_multiple=-0.6, ema20=98.0, action='sell_trail'),
+                        KellPosition(ticker='RIDE', indexes=(), stage='wedge_pop', signal_date=date(2026, 11, 10),
+                                     entry_date=date(2026, 11, 11), entry=20.0, stop=19.0, sessions=14,
+                                     last_close=23.0, pnl_pct=15.0, r_multiple=3.0, ema20=21.5, action='hold')]
     r.stale = ['OLD']
     r.scanned = 500
     return r
@@ -71,7 +79,8 @@ class RunDailyTest(TestCase):
         out = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=mailer)
         self.assertTrue(out['emailed'])
         mailer.assert_called_once()
-        self.assertIn('18 setups, 1 to sell', mailer.call_args.kwargs['subject'])
+        self.assertIn('18 pullbacks, 1 Kell setups, 2 exits', mailer.call_args.kwargs['subject'])
+        self.assertEqual(json.loads(redis.get(sp.LATEST_KEY))['kell'], ['POPX', 'RIDE'])  # setups + holds
         latest = json.loads(redis.get(sp.LATEST_KEY))
         self.assertEqual(len(latest['setups']), sp.TOP_N)
         self.assertEqual(latest['holding'], ['HOLDME', 'STAR'])  # DEEP: neither starred nor top N
@@ -102,8 +111,8 @@ class RunDailyTest(TestCase):
     def test_load_latest(self):
         redis = FakeRedis()
         today = date.today().isoformat()
-        redis.set(sp.LATEST_KEY, json.dumps({'as_of': today, 'setups': ['A'], 'holding': ['A', 'B']}))
-        self.assertEqual(sp.load_latest(redis), {'A': 'setup', 'B': 'holding'})
+        redis.set(sp.LATEST_KEY, json.dumps({'as_of': today, 'setups': ['A'], 'holding': ['A', 'B'], 'kell': ['B', 'C']}))
+        self.assertEqual(sp.load_latest(redis), {'A': 'setup', 'B': 'holding', 'C': 'kell'})
         redis.set(sp.LATEST_KEY, json.dumps({'as_of': '2020-01-01', 'setups': ['A'], 'holding': []}))
         self.assertEqual(sp.load_latest(redis), {})
         broken = MagicMock()
@@ -128,6 +137,11 @@ class EmailTest(TestCase):
         self.assertIn('^SPX', body)
         self.assertIn('SPY', body)
         self.assertIn('OLD', body)
+        self.assertIn('>POPX ★★<', body)
+        self.assertIn('>Wedge Pop<', body)
+        self.assertIn('SELL – closed below EMA20', body)
+        self.assertIn('-0.60R', body)
+        self.assertIn('Holding (1, R since entry): RIDE +3.0R', body)
 
 
 class TaskTest(TestCase):

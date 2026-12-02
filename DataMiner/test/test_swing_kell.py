@@ -1,0 +1,148 @@
+"""Kell Wedge Pop / EMA Crossback rules, trade simulation and scan output. No database."""
+from unittest import TestCase
+
+import numpy as np
+import pandas as pd
+from dataminer.swing import (KELL_STAGES, evaluate_kell, kell_frame,
+                             kell_trade_returns, scan, simulate_kell_trade)
+from dataminer.swing._kell import MAX_HOLD, kell_positions
+
+
+def ohlcv(closes, volumes=None, start='2023-01-02', spread=0.01):
+    closes = np.asarray(closes, float)
+    opens = np.r_[closes[0], closes[:-1]]
+    vol = np.full(len(closes), 1e6) if volumes is None else np.asarray(volumes, float)
+    return pd.DataFrame({'open': opens, 'high': np.maximum(opens, closes) * (1 + spread),
+                         'low': np.minimum(opens, closes) * (1 - spread), 'close': closes, 'volume': vol},
+                        index=pd.bdate_range(start, periods=len(closes)))
+
+
+def wedge_pop_bars(pop_volume=3e6, trend=1):
+    """Steady uptrend, a 6-bar drift down into the EMAs, then a strong close above them."""
+    base = list(100 * np.exp(trend * 0.003 * np.arange(320)))
+    top = base[-1]
+    drift = [top * (1 - 0.012 * k) for k in range(1, 7)]
+    closes = base + drift + [top * 1.01]
+    vols = [1e6] * (len(closes) - 1) + [pop_volume]
+    bars = ohlcv(closes, vols)
+    bars.iloc[-1, bars.columns.get_loc('high')] = top * 1.012   # close near the high
+    bars.iloc[-1, bars.columns.get_loc('low')] = drift[-1] * 0.995
+    return bars
+
+
+class WedgePopRuleTest(TestCase):
+    def test_pop_detected_with_stop_at_low(self):
+        frame = kell_frame(wedge_pop_bars())
+        self.assertTrue(frame['wedge_pop'].iat[-1])
+        self.assertEqual(frame['stop'].iat[-1], frame['low'].iat[-1])
+        self.assertEqual(int(frame['wedge_pop'].sum()), 1)
+
+    def test_needs_double_volume(self):
+        self.assertFalse(kell_frame(wedge_pop_bars(pop_volume=1.5e6))['wedge_pop'].iat[-1])
+
+    def test_needs_uptrend(self):
+        self.assertFalse(kell_frame(wedge_pop_bars(trend=-1))['wedge_pop'].any())
+
+    def test_needs_history(self):
+        self.assertFalse(kell_frame(wedge_pop_bars().iloc[-200:])['wedge_pop'].any())
+
+
+class CrossbackRuleTest(TestCase):
+    def test_first_touch_of_ema10_after_advance(self):
+        closes = list(100 * np.exp(0.002 * np.arange(300)))
+        closes += [closes[-1] * (1 + 0.02 * k) for k in range(1, 9)]          # sharp advance (> 2 ATR over EMA10)
+        closes += [closes[-1] * (1 - 0.015 * k) for k in range(1, 5)]         # pullback into EMA10
+        bars = ohlcv(closes, spread=0.002)
+        frame = kell_frame(bars)
+        hits = np.flatnonzero(frame['ema_crossback'].to_numpy())
+        self.assertGreater(len(hits), 0)
+        i = hits[0]
+        self.assertLessEqual(frame['low'].iat[i], frame['ema10'].iat[i])
+        self.assertGreater(frame['close'].iat[i], frame['ema20'].iat[i])
+        self.assertGreater(frame['low'].iat[i - 1], frame['ema10'].iat[i - 1])
+        expected = min(frame['low'].iat[i], frame['ema20'].iat[i]) - 0.25 * frame['atr'].iat[i]
+        self.assertAlmostEqual(frame['stop'].iat[i], expected)
+
+
+def trade_frame(opens, lows, closes, ema20, stop=90.0, atr=4.0):
+    n = len(closes)
+    f = pd.DataFrame({'open': opens, 'low': lows, 'close': closes, 'ema20': ema20,
+                      'stop': [stop] * n, 'atr': [atr] * n, 'wedge_pop': [True] + [False] * (n - 1),
+                      'ema_crossback': [False] * n}, index=pd.bdate_range('2024-01-02', periods=n))
+    return f
+
+
+class TradeTest(TestCase):
+    def test_stop_hit_intraday(self):
+        f = trade_frame([100, 100, 99], [98, 95, 89], [100, 99, 92], [95, 95, 95])
+        t = simulate_kell_trade(f, 0)
+        self.assertEqual((t.reason, t.exit_index, t.exit), ('stop', 2, 90.0))
+
+    def test_gap_through_stop_fills_at_open(self):
+        f = trade_frame([100, 100, 85], [98, 95, 80], [100, 99, 84], [95, 95, 95])
+        self.assertEqual(simulate_kell_trade(f, 0).exit, 85.0)
+
+    def test_trail_sells_next_open_or_pending(self):
+        f = trade_frame([100, 100, 101, 97], [98, 97, 96, 95], [100, 102, 94, 96], [95, 95, 95, 95])
+        t = simulate_kell_trade(f, 0)
+        self.assertEqual((t.reason, t.exit_index, t.exit), ('trail', 3, 97.0))
+        pending = simulate_kell_trade(f.iloc[:3], 0)
+        self.assertEqual((pending.reason, pending.exit_index, pending.exit), ('trail', 3, None))
+
+    def test_skip_when_open_is_near_stop(self):
+        f = trade_frame([100, 90.5, 95], [98, 90.2, 94], [100, 95, 96], [95, 95, 95])
+        self.assertEqual(simulate_kell_trade(f, 0).reason, 'skipped')
+
+    def test_time_exit(self):
+        n = MAX_HOLD + 3
+        f = trade_frame([100] * n, [99] * n, [101] * n, [95] * n)
+        t = simulate_kell_trade(f, 0)
+        self.assertEqual((t.reason, t.exit_index), ('time', MAX_HOLD))
+
+    def test_vectorised_returns_match_simulation(self):
+        rng = np.random.default_rng(4)
+        bars = ohlcv(100 * np.exp(np.cumsum(rng.normal(0.0005, 0.02, 900))), rng.uniform(5e5, 3e6, 900))
+        frame = kell_frame(bars)
+        fast = kell_trade_returns(frame, cost=0)
+        for i in range(260, len(frame) - MAX_HOLD - 3, 11):
+            t = simulate_kell_trade(frame, i)
+            if t.reason == 'skipped':
+                self.assertTrue(np.isnan(fast[i]))
+            elif t.exit is not None:
+                self.assertAlmostEqual(fast[i], t.exit / t.entry - 1, places=12, msg=i)
+
+
+class PositionsTest(TestCase):
+    def test_actions(self):
+        hold = trade_frame([100, 100, 101], [98, 97, 99], [100, 102, 103], [95, 95, 95])
+        self.assertEqual([p.action for p in kell_positions('X', (), hold)], ['hold'])
+        trail_today = trade_frame([100, 100, 101], [98, 97, 93], [100, 102, 94], [95, 95, 95])
+        p, = kell_positions('X', (), trail_today)
+        self.assertEqual(p.action, 'sell_trail')
+        self.assertAlmostEqual(p.r_multiple, (94 - 100) / 10)
+        stopped = trade_frame([100, 100, 95], [98, 97, 88], [100, 102, 91], [95, 95, 95])
+        self.assertEqual([p.action for p in kell_positions('X', (), stopped)], ['stopped'])
+        sold_earlier = trade_frame([100, 100, 101, 97, 98], [98, 97, 96, 95, 96], [100, 102, 94, 96, 97],
+                                   [95] * 5)
+        self.assertEqual(kell_positions('X', (), sold_earlier), [])
+
+
+class ScanAndBacktestTest(TestCase):
+    def test_scan_reports_today_and_payload(self):
+        from dataminer.swing import to_payload
+        bars = wedge_pop_bars()
+        flat = ohlcv(np.linspace(100, 110, len(bars)))
+        result = scan({'POP': bars, 'FLAT': flat}, {'POP': ('SPX',)})
+        self.assertEqual([(s.ticker, s.stage, s.indexes) for s in result.kell_setups], [('POP', 'wedge_pop', ('SPX',))])
+        setup = result.kell_setups[0]
+        self.assertAlmostEqual(setup.risk_pct, 100 * (setup.close - setup.stop) / setup.close)
+        self.assertEqual(to_payload(result, 15)['kell'], ['POP'])
+
+    def test_evaluate_kell_tables(self):
+        rng = np.random.default_rng(9)
+        frames = {f'T{k}': ohlcv(100 * np.exp(np.cumsum(rng.normal(0.0006, 0.02, 1200))), rng.uniform(5e5, 4e6, 1200))
+                  for k in range(3)}
+        table = evaluate_kell(frames, periods=(('a', '2023-01-01', '2025-12-31'), ('b', '2026-01-01', '2100-01-01')))
+        self.assertEqual(set(table.setup), {'baseline (uptrend day, 1.25 ATR stop)', *KELL_STAGES})
+        base = table[(table.setup.str.startswith('baseline')) & (table.period == 'all')].n.iat[0]
+        self.assertGreater(base, 0)

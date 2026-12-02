@@ -3,6 +3,7 @@
     python -m dataminer.swing.backtest                       # SPX + NDX members, 2000 on
     python -m dataminer.swing.backtest --indexes ndx --stop  # with the 3 ATR stop
     python -m dataminer.swing.backtest --index-series        # ^SPX ^NDX ^RUT (no survivorship)
+    python -m dataminer.swing.backtest --kell --indexes iwm  # Kell Wedge Pop / EMA Crossback
 
 Uses the MONGO_* settings like every other entry point. Universes are today's members,
 so absolute returns carry survivorship bias; compare pullback rows with the baseline,
@@ -14,7 +15,7 @@ from datetime import date
 import pandas as pd
 from detonator import make_db_connection
 
-from . import INDEX_PROXIES, evaluate, latest_memberships, load_daily_bars
+from . import INDEX_PROXIES, evaluate, evaluate_kell, latest_memberships, load_daily_bars
 
 
 def main(argv=None) -> pd.DataFrame:
@@ -24,6 +25,7 @@ def main(argv=None) -> pd.DataFrame:
     parser.add_argument('--start', default='2000-01-01', help='first signal date (default 2000-01-01)')
     parser.add_argument('--stop', action='store_true', help='apply the 3 ATR protective stop')
     parser.add_argument('--cost-bps', type=float, default=5.0, help='cost per side in bp (default 5)')
+    parser.add_argument('--kell', action='store_true', help='test the Kell stages instead of the pullback')
     args = parser.parse_args(argv)
 
     make_db_connection()
@@ -34,8 +36,11 @@ def main(argv=None) -> pd.DataFrame:
     # one extra year so EMA200 is settled by the first signal date
     load_from = date.fromisoformat(args.start).replace(year=date.fromisoformat(args.start).year - 1)
     frames = load_daily_bars(tickers, start=load_from)
-    result = evaluate(frames, use_stop=args.stop, cost=args.cost_bps / 1e4,
-                      with_rank=not args.index_series, start=args.start)
+    if args.kell:
+        result = evaluate_kell(frames, cost=args.cost_bps / 1e4, start=args.start)
+    else:
+        result = evaluate(frames, use_stop=args.stop, cost=args.cost_bps / 1e4,
+                          with_rank=not args.index_series, start=args.start)
     pd.set_option('display.width', 200)
     print(f'{len(frames)} series, signals from {args.start}, cost {args.cost_bps} bp/side, stop={args.stop}')
     print(result.round(2).to_string(index=False))

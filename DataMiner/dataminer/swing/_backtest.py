@@ -85,3 +85,39 @@ def evaluate(frames: Mapping[str, DataFrame], periods: Sequence[Tuple[str, str, 
             sel = (dates >= pd.Timestamp(lo)) & (dates <= pd.Timestamp(hi))
             rows.append({'setup': name, 'period': label, **_stats(ret[sel])})
     return pd.DataFrame(rows)
+
+
+def evaluate_kell(frames: Mapping[str, DataFrame], periods: Sequence[Tuple[str, str, str]] = DEFAULT_PERIODS,
+                  cost: float = 0.0005, start: Optional[str] = None, baseline_every: int = 5) -> DataFrame:
+    """Per-trade statistics for the Kell stages and a matched baseline.
+
+    Baseline: every ``baseline_every``-th uptrend bar (close > SMA200 > ...), stop 1.25 ATR below
+    the close, same entry / trail / time exit.
+    """
+    from ._kell import STAGES, kell_frame, kell_trade_returns  # pylint: disable=import-outside-toplevel
+    buckets: Dict[str, list] = {}
+    for raw in frames.values():
+        if len(raw) < 260 or 'volume' not in raw:
+            continue
+        frame = kell_frame(raw.sort_index())
+        dates = frame.index
+        usable = np.ones(len(frame), bool) if not start else (dates >= pd.Timestamp(start))
+        uptrend = ((frame['close'] > frame['sma200']) & (frame['sma50'] > frame['sma200'])).to_numpy()
+        sample = (np.arange(len(frame)) % baseline_every == 0) & (np.arange(len(frame)) >= 250)
+        base_ret = kell_trade_returns(frame, stops=(frame['close'] - 1.25 * frame['atr']).to_numpy(), cost=cost)
+        stage_ret = kell_trade_returns(frame, cost=cost)
+        masks = {f'baseline (uptrend day, 1.25 ATR stop)': (usable & uptrend & sample, base_ret)}
+        for stage in STAGES:
+            masks[stage] = (usable & frame[stage].to_numpy(), stage_ret)
+        for name, (mask, ret) in masks.items():
+            mask = mask & ~np.isnan(ret)
+            buckets.setdefault(name, []).append((dates[mask], ret[mask]))
+    rows = []
+    for name, parts in buckets.items():
+        dates = pd.DatetimeIndex(np.concatenate([p[0].to_numpy() for p in parts]))
+        ret = np.concatenate([p[1] for p in parts])
+        rows.append({'setup': name, 'period': 'all', **_stats(ret)})
+        for label, lo, hi in periods:
+            sel = (dates >= pd.Timestamp(lo)) & (dates <= pd.Timestamp(hi))
+            rows.append({'setup': name, 'period': label, **_stats(ret[sel])})
+    return pd.DataFrame(rows)

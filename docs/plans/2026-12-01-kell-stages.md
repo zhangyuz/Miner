@@ -60,6 +60,16 @@ Lift is the average return per trade minus the baseline, with an EMA20 trail and
     numbers are the lifts over the matched baseline.
   - Wedge Pop lift was positive in 18 of 27 years. EMA Crossback is weaker on large
     caps (14 of 27 years) but strong on small caps.
+  - The production CLI on 1,892 Russell 2000 names (`--kell --indexes iwm`) returns
+    these figures per trade:
+
+    | | All | 2000–12 | 2013–19 | 2020–now |
+    |---|---|---|---|---|
+    | Baseline | +0.03% | −0.02% | +0.02% | +0.07% |
+    | Wedge Pop | +0.30% | −0.08% | +0.72% | +0.43% |
+    | EMA Crossback | +0.35% | +0.39% | +0.26% | +0.37% |
+
+    For small caps, Wedge Pop shows no edge before 2013; its edge comes from 2013 onward.
 
 ## Implementation
 

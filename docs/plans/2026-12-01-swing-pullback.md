@@ -13,8 +13,8 @@ the primary swing signal.
 - **Exit**: the first close above EMA5 from the entry session on, or the close
   10 sessions after the entry session.
 - **Optional stop**: 3×ATR(14) below the entry.
-- **Ranking**: 63-session return minus the equal-weight universe return, as a percentile.
-  A "leader" ranks in the top 30%.
+- **Ranking**: 63-session return minus the equal-weight universe return, as a percentile
+  (RS). Tiers: ★★ top 10%, ★ top 20%.
 
 ## Evidence
 
@@ -43,6 +43,29 @@ All results use next-open entry and a cost of 5 bp per side.
 Reproduce with `python -m dataminer.swing.backtest` (add `--index-series` or `--stop`).
 It is read-only and uses the `MONGO_*` settings.
 
+## RS tiers (2026-12-01)
+
+Same data, per trade:
+
+| Selection | Setups per day | Win% | Avg % | PF |
+|---|---|---|---|---|
+| all pullbacks | 24.8 | 69.2 | +0.39 | 1.40 |
+| RS top 30% | 8.1 | 70.5 | +0.56 | 1.52 |
+| ★ RS top 20% | 5.1 | 70.7 | +0.64 | 1.57 |
+| ★★ RS top 10% | 2.4 | 71.1 | +0.83 | 1.70 |
+| RS bottom 50% | 10.6 | 68.3 | +0.30 | 1.32 |
+
+- RS barely helps the baseline (top 20%: 58.4% win, +0.11%), but it widens the
+  pullback's edge over the baseline from +0.31% to +0.53% (top 20%) and +0.69%
+  (top 10%). It holds in 2000–12, 2013–19 and 2020–26.
+- RS cannot be checked on the index series, so this evidence is weaker than for the
+  pullback rule itself.
+- Ranking by RSI2 instead did not help: the lowest RSI2 among setups gave 68.6%, and a
+  cross-sectional RSI2 cut gave 67.1%.
+- A fixed top 15 a day earns slightly less per trade (+0.37%) than all setups. Broad
+  sell-off days have the most setups and the strongest rebounds, and a cap cuts them,
+  so the email keeps every starred setup.
+
 ## Delivery
 
 - **Daily scan**: `swing_pullback_scan_task` is a step of `run_us_daily_updates_task`
@@ -57,9 +80,9 @@ It is read-only and uses the `MONGO_*` settings.
     incomplete: nothing is sent and the key is not set, so a later run can still send.
 - **Email contents**:
   - index setups, to trade via SPY, QQQ or IWM;
-  - the top 15 stock setups by RS;
-  - open trades from earlier top-15 setups, each marked hold or sell (sell at the next
-    open);
+  - every ★★/★ setup, topped up to 15 with the next strongest by RS;
+  - open trades from earlier setups that were starred or in their day's top 15, each
+    marked hold or sell (sell at the next open);
   - tickers whose daily bar is missing.
 - **Redis key** `swing:pullback:latest`: stores the emailed setups and holdings. The
   intraday Vegas email shows them in a "Swing list" column. That combination has not

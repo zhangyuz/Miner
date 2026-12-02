@@ -6,7 +6,7 @@ from typing import Dict, List, Mapping, Optional
 import pandas as pd
 from pandas import DataFrame
 
-from ._rules import (LEADER_RANK, MAX_HOLD, STOP_ATR, add_indicators,
+from ._rules import (MAX_HOLD, STOP_ATR, add_indicators, rs_tier,
                      relative_strength_rank, simulate_trade)
 
 # Index series and the ETF used to trade them.
@@ -25,7 +25,7 @@ class Setup:
     atr: float
     stop: float              # STOP_ATR below today's close, a reference for the next open
     rs_rank: Optional[float]
-    leader: bool
+    tier: int                # RS tier: 2 = top 10%, 1 = top 20%, 0 = neither
     holding: bool            # an earlier signal on this ticker is still open
 
 
@@ -44,6 +44,7 @@ class Position:
     action: str              # 'hold', 'sell_ema5', 'sell_time'
     stop_breached: bool
     list_rank: Optional[int] = None  # place in that day's setup list by RS rank (1 = strongest)
+    tier: int = 0                    # RS tier on the signal day
 
 
 @dataclass
@@ -96,7 +97,7 @@ def _setup(ticker: str, indexes: tuple, bars: DataFrame, rs_rank: Optional[float
     return Setup(ticker=ticker, indexes=indexes, signal_date=bars.index[-1].date(), close=float(row.close),
                  rsi2=float(row.rsi2), ema5=float(row.ema5), ema200=float(row.ema200), atr=float(row.atr),
                  stop=float(row.close - STOP_ATR * row.atr), rs_rank=rs_rank,
-                 leader=rs_rank is not None and rs_rank > LEADER_RANK, holding=holding)
+                 tier=rs_tier(rs_rank), holding=holding)
 
 
 def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
@@ -131,9 +132,11 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
             result.setups.append(_setup(ticker, member, bars, rank,
                                         holding=any(p.action == 'hold' for p in positions)))
 
-    places = {(day, t): k + 1 for day, items in recent.items()
-              for k, (_, t) in enumerate(sorted(items, reverse=True))}
-    result.positions = [replace(p, list_rank=places.get((p.signal_date, p.ticker))) for p in result.positions]
+    places = {(day, t): (k + 1, rank) for day, items in recent.items()
+              for k, (rank, t) in enumerate(sorted(items, reverse=True))}
+    result.positions = [replace(p, list_rank=places[key][0], tier=rs_tier(places[key][1]))
+                        if (key := (p.signal_date, p.ticker)) in places else p
+                        for p in result.positions]
 
     for name, raw in (indexes or {}).items():
         raw = raw.sort_index()
@@ -152,13 +155,20 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
     return result
 
 
+def shown_setups(result: ScanResult, top_n: int) -> List[Setup]:
+    """Every tiered setup, topped up with the next strongest ones to ``top_n``."""
+    tiered = sum(s.tier > 0 for s in result.setups)
+    return result.setups[:max(top_n, tiered)]
+
+
 def tracked_positions(result: ScanResult, top_n: int) -> List[Position]:
-    """Positions from setups that made the top ``top_n`` of their day."""
-    return [p for p in result.positions if p.list_rank is not None and p.list_rank <= top_n]
+    """Positions from setups that were tiered or in the top ``top_n`` of their day."""
+    return [p for p in result.positions
+            if p.tier > 0 or (p.list_rank is not None and p.list_rank <= top_n)]
 
 
 def to_payload(result: ScanResult, top_n: int) -> Dict:
     """JSON-friendly summary of what was emailed (stored in Redis for other alerts)."""
     return {'as_of': result.as_of.isoformat(),
-            'setups': [s.ticker for s in result.setups[:top_n]],
+            'setups': [s.ticker for s in shown_setups(result, top_n)],
             'holding': sorted({p.ticker for p in tracked_positions(result, top_n) if p.action == 'hold'})}

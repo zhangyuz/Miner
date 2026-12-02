@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 from unittest import TestCase
 from unittest.mock import MagicMock
 
-from dataminer.swing import Position, ScanResult, Setup
+from dataminer.swing import Position, ScanResult, Setup, rs_tier
 from minerservice.services import swing_pullback as sp
 from minerservice.utils.swing_email import render_swing_html
 
@@ -25,19 +25,20 @@ class FakeRedis:
 def setup(ticker, rank, holding=False, indexes=('SPX',)):
     return Setup(ticker=ticker, indexes=indexes, signal_date=date(2026, 11, 30), close=100.0, rsi2=4.2,
                  ema5=103.0, ema200=90.0, atr=2.0, stop=94.0, rs_rank=rank,
-                 leader=rank is not None and rank > 0.7, holding=holding)
+                 tier=rs_tier(rank), holding=holding)
 
 
-def position(ticker, action, list_rank=1):
+def position(ticker, action, list_rank=1, tier=0):
     return Position(ticker=ticker, indexes=('NDX',), signal_date=date(2026, 11, 25), entry_date=date(2026, 11, 26),
                     entry=50.0, sessions=4, last_close=51.0, pnl_pct=2.0, ema5=50.5, stop=44.0,
-                    action=action, stop_breached=False, list_rank=list_rank)
+                    action=action, stop_breached=False, list_rank=list_rank, tier=tier)
 
 
 def result():
     r = ScanResult(as_of=date(2026, 11, 30))
     r.setups = [setup(f'T{k}', 1 - k / 20) for k in range(17)] + [setup('<X>', None)]
-    r.positions = [position('HOLDME', 'hold'), position('SELLME', 'sell_ema5'), position('DEEP', 'hold', 40)]
+    r.positions = [position('HOLDME', 'hold'), position('SELLME', 'sell_ema5'), position('DEEP', 'hold', 40),
+                   position('STAR', 'hold', 30, tier=1)]
     r.index_setups = [setup('^SPX', None, indexes=('SPY',))]
     r.stale = ['OLD']
     r.scanned = 500
@@ -73,7 +74,7 @@ class RunDailyTest(TestCase):
         self.assertIn('18 setups, 1 to sell', mailer.call_args.kwargs['subject'])
         latest = json.loads(redis.get(sp.LATEST_KEY))
         self.assertEqual(len(latest['setups']), sp.TOP_N)
-        self.assertEqual(latest['holding'], ['HOLDME'])  # DEEP was not in its day's top N
+        self.assertEqual(latest['holding'], ['HOLDME', 'STAR'])  # DEEP: neither starred nor top N
         again = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=mailer)
         self.assertEqual(again['skipped'], 'already sent')
         mailer.assert_called_once()
@@ -113,8 +114,13 @@ class RunDailyTest(TestCase):
 class EmailTest(TestCase):
     def test_html(self):
         r = result()
-        body = render_swing_html(r, [p for p in r.positions if p.list_rank <= sp.TOP_N], sp.TOP_N)
-        self.assertIn('T0 ★', body)
+        from dataminer.swing import tracked_positions
+        body = render_swing_html(r, tracked_positions(r, sp.TOP_N), sp.TOP_N)
+        self.assertIn('>T0 ★★<', body)      # rank 1.0
+        self.assertIn('>T2 ★<', body)       # rank 0.9: top 20%, not top 10%
+        self.assertIn('>T4<', body)         # rank 0.8: no star
+        self.assertIn('★★ 2, ★ 2', body)
+        self.assertIn('>STAR ★<', body)     # tracked although outside its day's top N
         self.assertIn('Also: T15, T16, &lt;X&gt;', body)  # beyond top N, escaped
         self.assertNotIn('<X>', body)
         self.assertIn('SELL – closed above EMA5', body)

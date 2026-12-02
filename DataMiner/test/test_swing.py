@@ -4,8 +4,9 @@ from unittest import TestCase
 
 import numpy as np
 import pandas as pd
-from dataminer.swing import (MAX_HOLD, add_indicators, evaluate, scan,
-                             simulate_trade, to_payload, trade_returns)
+from dataminer.swing import (MAX_HOLD, Setup, ScanResult, add_indicators, evaluate,
+                             rs_tier, scan, shown_setups, simulate_trade, to_payload,
+                             trade_returns)
 
 
 def bars_from_closes(closes, start='2024-01-02') -> pd.DataFrame:
@@ -126,17 +127,34 @@ class ScanTest(TestCase):
         result = scan({'NEW': self.new, 'STRONG': strong, 'FLAT': self.stocks['FLAT']}, {})
         self.assertEqual([s.ticker for s in result.setups], ['STRONG', 'NEW'])
         self.assertGreater(result.setups[0].rs_rank, result.setups[1].rs_rank)
-        self.assertTrue(result.setups[0].leader)
+        self.assertGreater(result.setups[0].tier, 0)
 
 
 class EvaluateTest(TestCase):
     def test_tables(self):
         frames = {f'T{k}': random_walk(seed=k) for k in range(4)}
         table = evaluate(frames, periods=(('early', '2024-01-01', '2025-12-31'), ('late', '2026-01-01', '2100-01-01')))
-        self.assertEqual(set(table.setup), {'baseline (close > EMA200)', 'pullback (RSI2 < 10)', 'pullback + RS leader'})
+        self.assertEqual(set(table.setup), {'baseline (close > EMA200)', 'pullback (RSI2 < 10)', 'pullback ★ (RS top 20%)', 'pullback ★★ (RS top 10%)'})
         base = table[(table.setup == 'baseline (close > EMA200)') & (table.period == 'all')].iloc[0]
         pull = table[(table.setup == 'pullback (RSI2 < 10)') & (table.period == 'all')].iloc[0]
         self.assertGreater(base.n, pull.n)
         self.assertGreater(pull.n, 0)
         early_late = table[(table.setup == 'pullback (RSI2 < 10)') & (table.period != 'all')].n.sum()
         self.assertEqual(early_late, pull.n)
+
+
+def fake_setup(ticker, rank):
+    return Setup(ticker=ticker, indexes=(), signal_date=date(2026, 12, 1), close=1, rsi2=5, ema5=1, ema200=1,
+                 atr=1, stop=1, rs_rank=rank, tier=rs_tier(rank), holding=False)
+
+
+class TierTest(TestCase):
+    def test_rs_tier_bounds(self):
+        self.assertEqual([rs_tier(x) for x in (None, float('nan'), 0.5, 0.8, 0.81, 0.9, 0.95)], [0, 0, 0, 0, 1, 1, 2])
+
+    def test_shown_setups_keeps_every_starred_one(self):
+        result = ScanResult(as_of=date(2026, 12, 1))
+        result.setups = [fake_setup(f'T{k}', 0.99 - k * 0.01) for k in range(30)]  # 19 starred (rank > 0.8)
+        self.assertEqual(len(shown_setups(result, 15)), 19)
+        result.setups = [fake_setup(f'T{k}', 0.6 - k * 0.01) for k in range(30)]   # none starred
+        self.assertEqual(len(shown_setups(result, 15)), 15)

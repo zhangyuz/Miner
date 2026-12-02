@@ -24,7 +24,9 @@ ATR_PERIOD = 14
 MAX_HOLD = 10
 STOP_ATR = 3.0
 RS_LOOKBACK = 63
-LEADER_RANK = 0.7
+# Relative-strength tiers (percentile of RS_LOOKBACK excess return): 2 = top 10%, 1 = top 20%.
+# Backtest 2000-2026: all setups +0.39%/trade, tier 1+ +0.64%, tier 2 +0.83%.
+TIER_RANKS = ((2, 0.9), (1, 0.8))
 MIN_HISTORY = TREND_SPAN
 
 
@@ -80,6 +82,13 @@ def simulate_trade(bars: DataFrame, i: int, use_stop: bool = False) -> Trade | N
         if j == i + 1 + MAX_HOLD:
             return Trade(i, i + 1, entry, j, float(c[j]), 'time', stop)
     return Trade(i, i + 1, entry, None, None, 'open', stop)
+
+
+def rs_tier(rank) -> int:
+    """2 (top 10%), 1 (top 20%) or 0 for a relative-strength percentile (None/NaN -> 0)."""
+    if rank is None or rank != rank:
+        return 0
+    return next((tier for tier, floor in TIER_RANKS if rank > floor), 0)
 
 
 def relative_strength_rank(closes: DataFrame) -> DataFrame:

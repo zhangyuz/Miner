@@ -124,8 +124,8 @@ uptrend pullbacks in S&P 500 + Nasdaq-100 members and in ^SPX/^NDX/^RUT:
 - **Entry**: the next open.
 - **Exit**: the first close above EMA5, or after 10 sessions.
 
-The email lists the top 15 setups by relative strength and tracks their open trades
-(hold or sell). Intraday Vegas emails mark these tickers in a "Swing list" column. The
+The email lists every setup in the top 10% (★★) or top 20% (★) by relative strength,
+topped up to 15 with the next strongest, and tracks their open trades (hold or sell). Intraday Vegas emails mark these tickers in a "Swing list" column. The
 rules and backtest results are in `docs/plans/2026-12-01-swing-pullback.md`.
 
 Backtest the rules on stored daily bars (read-only, uses `MONGO_*`):

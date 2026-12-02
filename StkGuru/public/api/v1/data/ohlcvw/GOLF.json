@@ -7498,5 +7498,15 @@
     "close": 83.1399993896,
     "volume": 284167.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "GOLF",
+    "open": 82.5100021362,
+    "high": 84.25,
+    "low": 81.5299987793,
+    "close": 81.9100036621,
+    "volume": 207600.0,
+    "wedge_status": "none"
   }
 ]

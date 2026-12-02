@@ -7498,5 +7498,15 @@
     "close": 28.9300003052,
     "volume": 3534996.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "IONS",
+    "open": 28.75,
+    "high": 29.5750007629,
+    "low": 28.3799991608,
+    "close": 29.5,
+    "volume": 3155630.0,
+    "wedge_status": "none"
   }
 ]

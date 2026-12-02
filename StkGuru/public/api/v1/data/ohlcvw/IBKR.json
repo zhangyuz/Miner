@@ -7498,5 +7498,15 @@
     "close": 79.0500030518,
     "volume": 6742273.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "IBKR",
+    "open": 80.7249984741,
+    "high": 81.4899978638,
+    "low": 75.4100036621,
+    "close": 76.0,
+    "volume": 5995355.0,
+    "wedge_status": "none"
   }
 ]

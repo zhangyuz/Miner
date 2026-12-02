@@ -7498,5 +7498,15 @@
     "close": 1.7000000477,
     "volume": 5370093.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "PCT",
+    "open": 1.75,
+    "high": 1.7749999762,
+    "low": 1.6649999619,
+    "close": 1.7200000286,
+    "volume": 5106100.0,
+    "wedge_status": "none"
   }
 ]

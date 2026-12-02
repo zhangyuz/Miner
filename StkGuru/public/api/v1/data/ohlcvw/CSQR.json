@@ -518,5 +518,15 @@
     "close": 16.0,
     "volume": 2059441.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CSQR",
+    "open": 16.1800003052,
+    "high": 16.7000007629,
+    "low": 15.9300003052,
+    "close": 16.6900005341,
+    "volume": 1578000.0,
+    "wedge_status": "none"
   }
 ]

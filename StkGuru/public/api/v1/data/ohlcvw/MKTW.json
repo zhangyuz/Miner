@@ -7498,5 +7498,15 @@
     "close": 19.9099998474,
     "volume": 22139.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "MKTW",
+    "open": 19.7900009155,
+    "high": 20.2259998322,
+    "low": 19.5,
+    "close": 19.5300006866,
+    "volume": 13200.0,
+    "wedge_status": "none"
   }
 ]

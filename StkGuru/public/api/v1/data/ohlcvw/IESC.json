@@ -7498,5 +7498,15 @@
     "close": 191.25,
     "volume": 595793.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "IESC",
+    "open": 197.0,
+    "high": 205.3200073242,
+    "low": 195.0,
+    "close": 204.3300018311,
+    "volume": 526399.0,
+    "wedge_status": "none"
   }
 ]

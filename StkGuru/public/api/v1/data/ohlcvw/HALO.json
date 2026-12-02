@@ -7498,5 +7498,15 @@
     "close": 94.7900009155,
     "volume": 1488504.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "HALO",
+    "open": 94.3000030518,
+    "high": 94.75,
+    "low": 92.5699996948,
+    "close": 93.5199966431,
+    "volume": 1846025.0,
+    "wedge_status": "none"
   }
 ]

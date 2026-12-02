@@ -7498,5 +7498,15 @@
     "close": 138.4799957275,
     "volume": 9057173.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "COP",
+    "open": 141.0,
+    "high": 142.2299957275,
+    "low": 139.7100067139,
+    "close": 140.0,
+    "volume": 6216800.0,
+    "wedge_status": "none"
   }
 ]

@@ -7468,5 +7468,15 @@
     "close": 16.9099998474,
     "volume": 205622.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CASK",
+    "open": 16.75,
+    "high": 16.7999992371,
+    "low": 16.3700008392,
+    "close": 16.6299991608,
+    "volume": 159899.0,
+    "wedge_status": "none"
   }
 ]

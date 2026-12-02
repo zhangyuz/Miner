@@ -7498,5 +7498,15 @@
     "close": 58.0900001526,
     "volume": 3467820.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ARMK",
+    "open": 58.5,
+    "high": 60.2299995422,
+    "low": 58.1800003052,
+    "close": 59.5800018311,
+    "volume": 3687669.0,
+    "wedge_status": "none"
   }
 ]

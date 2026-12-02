@@ -7498,5 +7498,15 @@
     "close": 8.8900003433,
     "volume": 599746.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ARCT",
+    "open": 8.9499998093,
+    "high": 9.7700004578,
+    "low": 8.8299999237,
+    "close": 9.4099998474,
+    "volume": 543750.0,
+    "wedge_status": "none"
   }
 ]

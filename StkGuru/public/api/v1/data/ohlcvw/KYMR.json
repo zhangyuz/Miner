@@ -7498,5 +7498,15 @@
     "close": 173.0,
     "volume": 3143952.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "KYMR",
+    "open": 176.0,
+    "high": 176.8899993896,
+    "low": 169.0599975586,
+    "close": 173.7700042725,
+    "volume": 1886300.0,
+    "wedge_status": "none"
   }
 ]

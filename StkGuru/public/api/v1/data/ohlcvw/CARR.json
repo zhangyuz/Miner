@@ -7498,5 +7498,15 @@
     "close": 54.5,
     "volume": 10836602.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CARR",
+    "open": 54.3899993896,
+    "high": 54.8950004578,
+    "low": 52.3400001526,
+    "close": 53.3699989319,
+    "volume": 9111208.0,
+    "wedge_status": "none"
   }
 ]

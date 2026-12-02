@@ -7498,5 +7498,15 @@
     "close": 69.4199981689,
     "volume": 612540.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ANIP",
+    "open": 69.6699981689,
+    "high": 69.9700012207,
+    "low": 68.5,
+    "close": 68.6299972534,
+    "volume": 252584.0,
+    "wedge_status": "none"
   }
 ]

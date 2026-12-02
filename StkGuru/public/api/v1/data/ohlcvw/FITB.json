@@ -7498,5 +7498,15 @@
     "close": 51.3600006104,
     "volume": 8899741.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FITB",
+    "open": 51.7299995422,
+    "high": 51.7700004578,
+    "low": 50.5,
+    "close": 50.6599998474,
+    "volume": 5571654.0,
+    "wedge_status": "none"
   }
 ]

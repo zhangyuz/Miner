@@ -7498,5 +7498,15 @@
     "close": 47.9399986267,
     "volume": 171264.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "AMAL",
+    "open": 48.0050010681,
+    "high": 48.0050010681,
+    "low": 47.5,
+    "close": 47.7200012207,
+    "volume": 109202.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 328.3999938965,
     "volume": 10177675.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "DELL",
+    "open": 333.7799987793,
+    "high": 353.5,
+    "low": 333.5,
+    "close": 353.0100097656,
+    "volume": 8858601.0,
+    "wedge_status": "pop"
   }
 ]

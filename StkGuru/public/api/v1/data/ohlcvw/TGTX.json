@@ -7498,5 +7498,15 @@
     "close": 68.8899993896,
     "volume": 1903441.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "TGTX",
+    "open": 68.3199996948,
+    "high": 69.1900024414,
+    "low": 66.5,
+    "close": 68.4599990845,
+    "volume": 1959000.0,
+    "wedge_status": "none"
   }
 ]

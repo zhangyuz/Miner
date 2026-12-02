@@ -7498,5 +7498,15 @@
     "close": 331.75,
     "volume": 6567073.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "NET",
+    "open": 323.6199951172,
+    "high": 338.0657958984,
+    "low": 323.6199951172,
+    "close": 332.5,
+    "volume": 3589776.0,
+    "wedge_status": "none"
   }
 ]

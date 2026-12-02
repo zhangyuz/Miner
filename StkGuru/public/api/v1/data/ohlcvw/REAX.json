@@ -7498,5 +7498,15 @@
     "close": 9.5399999619,
     "volume": 960944.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "REAX",
+    "open": 9.6800003052,
+    "high": 10.2399997711,
+    "low": 9.4099998474,
+    "close": 9.7600002289,
+    "volume": 938500.0,
+    "wedge_status": "none"
   }
 ]

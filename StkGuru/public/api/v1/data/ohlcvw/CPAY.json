@@ -7498,5 +7498,15 @@
     "close": 453.1000061035,
     "volume": 478759.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CPAY",
+    "open": 452.1199951172,
+    "high": 456.0,
+    "low": 446.6799926758,
+    "close": 449.0400085449,
+    "volume": 427765.0,
+    "wedge_status": "none"
   }
 ]

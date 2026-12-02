@@ -7498,5 +7498,15 @@
     "close": 39.7299995422,
     "volume": 35095.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "HWBK",
+    "open": 39.5200004578,
+    "high": 40.5,
+    "low": 39.2700004578,
+    "close": 39.9199981689,
+    "volume": 36500.0,
+    "wedge_status": "none"
   }
 ]

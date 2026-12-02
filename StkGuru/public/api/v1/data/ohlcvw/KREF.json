@@ -7498,5 +7498,15 @@
     "close": 5.1599998474,
     "volume": 860629.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "KREF",
+    "open": 5.0900001526,
+    "high": 5.1799998283,
+    "low": 5.0700001717,
+    "close": 5.1199998856,
+    "volume": 587900.0,
+    "wedge_status": "none"
   }
 ]

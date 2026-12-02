@@ -7498,5 +7498,15 @@
     "close": 0.7261000276,
     "volume": 7624640.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ALLO",
+    "open": 0.746900022,
+    "high": 0.75,
+    "low": 0.7019010186,
+    "close": 0.7249000072,
+    "volume": 5787563.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 70.9899978638,
     "volume": 7817307.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CVNA",
+    "open": 71.0,
+    "high": 74.2300033569,
+    "low": 70.4899978638,
+    "close": 72.9400024414,
+    "volume": 6645940.0,
+    "wedge_status": "none"
   }
 ]

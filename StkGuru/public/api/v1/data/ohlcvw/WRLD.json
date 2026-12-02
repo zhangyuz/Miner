@@ -7498,5 +7498,15 @@
     "close": 126.0,
     "volume": 76861.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "WRLD",
+    "open": 126.9400024414,
+    "high": 126.9400024414,
+    "low": 122.9100036621,
+    "close": 124.0500030518,
+    "volume": 49000.0,
+    "wedge_status": "none"
   }
 ]

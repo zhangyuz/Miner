@@ -7498,5 +7498,15 @@
     "close": 3.8800001144,
     "volume": 2998260.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FULC",
+    "open": 3.8599998951,
+    "high": 3.875,
+    "low": 3.8150000572,
+    "close": 3.8399999142,
+    "volume": 2490900.0,
+    "wedge_status": "none"
   }
 ]

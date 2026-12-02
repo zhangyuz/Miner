@@ -2228,5 +2228,15 @@
     "close": 8.3999996185,
     "volume": 358019.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "EVMN",
+    "open": 8.3299999237,
+    "high": 8.779999733,
+    "low": 8.0399999619,
+    "close": 8.7100000381,
+    "volume": 320800.0,
+    "wedge_status": "none"
   }
 ]

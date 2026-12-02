@@ -7498,5 +7498,15 @@
     "close": 28.1700000763,
     "volume": 1372422.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ENR",
+    "open": 27.8700008392,
+    "high": 28.0,
+    "low": 26.9599990845,
+    "close": 27.7800006866,
+    "volume": 1755500.0,
+    "wedge_status": "none"
   }
 ]

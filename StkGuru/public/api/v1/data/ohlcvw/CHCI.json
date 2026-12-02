@@ -7498,5 +7498,15 @@
     "close": 15.5,
     "volume": 27320.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CHCI",
+    "open": 15.5399999619,
+    "high": 16.0,
+    "low": 15.25,
+    "close": 15.3199996948,
+    "volume": 38200.0,
+    "wedge_status": "none"
   }
 ]

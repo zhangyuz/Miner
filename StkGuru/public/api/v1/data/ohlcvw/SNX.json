@@ -7498,5 +7498,15 @@
     "close": 229.4199981689,
     "volume": 713404.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "SNX",
+    "open": 233.0,
+    "high": 236.8300018311,
+    "low": 229.8999938965,
+    "close": 236.75,
+    "volume": 488354.0,
+    "wedge_status": "pop"
   }
 ]

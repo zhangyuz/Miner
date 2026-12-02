@@ -7498,5 +7498,15 @@
     "close": 41.8899993896,
     "volume": 1798832.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "VNOM",
+    "open": 42.6199989319,
+    "high": 43.25,
+    "low": 42.5299987793,
+    "close": 42.8899993896,
+    "volume": 2352723.0,
+    "wedge_status": "none"
   }
 ]

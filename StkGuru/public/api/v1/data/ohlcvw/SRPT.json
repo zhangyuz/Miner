@@ -7498,5 +7498,15 @@
     "close": 14.7899999619,
     "volume": 2171610.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "SRPT",
+    "open": 14.8100004196,
+    "high": 15.25,
+    "low": 14.6400003433,
+    "close": 14.8500003815,
+    "volume": 2613900.0,
+    "wedge_status": "none"
   }
 ]

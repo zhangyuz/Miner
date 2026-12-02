@@ -7498,5 +7498,15 @@
     "close": 14.3900003433,
     "volume": 2986338.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "LION",
+    "open": 14.5,
+    "high": 14.6300001144,
+    "low": 14.3249998093,
+    "close": 14.3699998856,
+    "volume": 2023000.0,
+    "wedge_status": "none"
   }
 ]

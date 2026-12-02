@@ -7498,5 +7498,15 @@
     "close": 31.9899997711,
     "volume": 760445.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CENTA",
+    "open": 31.8700008392,
+    "high": 32.2000007629,
+    "low": 30.8700008392,
+    "close": 31.0,
+    "volume": 809400.0,
+    "wedge_status": "none"
   }
 ]

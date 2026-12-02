@@ -7498,5 +7498,15 @@
     "close": 6.8299999237,
     "volume": 2607021.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "MBC",
+    "open": 6.7199997902,
+    "high": 6.9549999237,
+    "low": 6.7199997902,
+    "close": 6.75,
+    "volume": 2329700.0,
+    "wedge_status": "none"
   }
 ]

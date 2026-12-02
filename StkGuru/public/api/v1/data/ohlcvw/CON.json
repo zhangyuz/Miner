@@ -5458,5 +5458,15 @@
     "close": 43.0299987793,
     "volume": 1286058.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CON",
+    "open": 43.2200012207,
+    "high": 43.2949981689,
+    "low": 42.25,
+    "close": 42.4199981689,
+    "volume": 858000.0,
+    "wedge_status": "none"
   }
 ]

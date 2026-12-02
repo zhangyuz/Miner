@@ -7498,5 +7498,15 @@
     "close": 14.6000003815,
     "volume": 179072.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ANIK",
+    "open": 14.5,
+    "high": 14.5799999237,
+    "low": 14.1599998474,
+    "close": 14.2650003433,
+    "volume": 109910.0,
+    "wedge_status": "none"
   }
 ]

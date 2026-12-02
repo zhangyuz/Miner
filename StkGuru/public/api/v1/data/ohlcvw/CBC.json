@@ -2118,5 +2118,15 @@
     "close": 36.3400001526,
     "volume": 881624.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CBC",
+    "open": 36.3450012207,
+    "high": 36.625,
+    "low": 35.9399986267,
+    "close": 36.3199996948,
+    "volume": 965220.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 34.6899986267,
     "volume": 2681094.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "BEN",
+    "open": 35.0,
+    "high": 35.4199981689,
+    "low": 34.7000007629,
+    "close": 35.0200004578,
+    "volume": 2429987.0,
+    "wedge_status": "none"
   }
 ]

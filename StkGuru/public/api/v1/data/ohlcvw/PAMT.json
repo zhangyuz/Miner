@@ -7498,5 +7498,15 @@
     "close": 9.75,
     "volume": 20905.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "PAMT",
+    "open": 9.5600004196,
+    "high": 10.220000267,
+    "low": 9.2399997711,
+    "close": 10.0,
+    "volume": 29955.0,
+    "wedge_status": "none"
   }
 ]

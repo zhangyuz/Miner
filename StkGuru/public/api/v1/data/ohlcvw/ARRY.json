@@ -7498,5 +7498,15 @@
     "close": 4.4400000572,
     "volume": 9389984.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ARRY",
+    "open": 4.5,
+    "high": 4.9450001717,
+    "low": 4.4499998093,
+    "close": 4.8899998665,
+    "volume": 9833406.0,
+    "wedge_status": "none"
   }
 ]

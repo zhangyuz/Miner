@@ -7498,5 +7498,15 @@
     "close": 31.4400005341,
     "volume": 81852.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "RCMT",
+    "open": 31.4799995422,
+    "high": 31.9500007629,
+    "low": 30.5200004578,
+    "close": 31.5,
+    "volume": 77200.0,
+    "wedge_status": "none"
   }
 ]

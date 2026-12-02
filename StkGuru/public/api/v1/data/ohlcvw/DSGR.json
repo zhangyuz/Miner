@@ -7498,5 +7498,15 @@
     "close": 35.1500015259,
     "volume": 2663749.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "DSGR",
+    "open": 35.1500015259,
+    "high": 35.1500015259,
+    "low": 35.1500015259,
+    "close": 35.1500015259,
+    "volume": 0.0,
+    "wedge_status": "none"
   }
 ]

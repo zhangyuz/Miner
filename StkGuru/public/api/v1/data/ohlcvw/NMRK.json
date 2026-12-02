@@ -7498,5 +7498,15 @@
     "close": 10.9600000381,
     "volume": 3488223.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "NMRK",
+    "open": 10.8000001907,
+    "high": 11.154999733,
+    "low": 10.8000001907,
+    "close": 11.0,
+    "volume": 2639000.0,
+    "wedge_status": "none"
   }
 ]

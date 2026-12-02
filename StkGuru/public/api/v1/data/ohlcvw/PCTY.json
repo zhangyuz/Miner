@@ -7498,5 +7498,15 @@
     "close": 178.7299957275,
     "volume": 594369.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "PCTY",
+    "open": 178.7700042725,
+    "high": 180.5200042725,
+    "low": 175.0,
+    "close": 175.6699981689,
+    "volume": 698815.0,
+    "wedge_status": "none"
   }
 ]

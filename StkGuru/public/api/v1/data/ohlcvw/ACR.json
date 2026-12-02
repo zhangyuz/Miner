@@ -7498,5 +7498,15 @@
     "close": 8.3000001907,
     "volume": 28724.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ACR",
+    "open": 8.2399997711,
+    "high": 8.470000267,
+    "low": 8.2399997711,
+    "close": 8.4099998474,
+    "volume": 23197.0,
+    "wedge_status": "none"
   }
 ]

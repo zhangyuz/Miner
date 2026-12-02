@@ -7498,5 +7498,15 @@
     "close": 93.1999969482,
     "volume": 310822.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CRVL",
+    "open": 92.9199981689,
+    "high": 93.0,
+    "low": 90.2799987793,
+    "close": 91.3399963379,
+    "volume": 230600.0,
+    "wedge_status": "none"
   }
 ]

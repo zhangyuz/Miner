@@ -7498,5 +7498,15 @@
     "close": 52.0,
     "volume": 269344.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FBK",
+    "open": 52.0499992371,
+    "high": 52.3899993896,
+    "low": 51.2400016785,
+    "close": 51.3600006104,
+    "volume": 449000.0,
+    "wedge_status": "none"
   }
 ]

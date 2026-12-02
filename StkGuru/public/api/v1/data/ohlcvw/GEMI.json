@@ -2618,5 +2618,15 @@
     "close": 1.3899999857,
     "volume": 2376669.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "GEMI",
+    "open": 1.5,
+    "high": 1.6699999571,
+    "low": 1.4600000381,
+    "close": 1.5499999523,
+    "volume": 2857300.0,
+    "wedge_status": "none"
   }
 ]

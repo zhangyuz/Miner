@@ -7498,5 +7498,15 @@
     "close": 39.8100013733,
     "volume": 407000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "VTOL",
+    "open": 40.1800003052,
+    "high": 41.3300018311,
+    "low": 39.75,
+    "close": 41.2900009155,
+    "volume": 508900.0,
+    "wedge_status": "none"
   }
 ]

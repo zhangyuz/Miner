@@ -7498,5 +7498,15 @@
     "close": 2.7799999714,
     "volume": 318926.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "NERV",
+    "open": 2.7899999619,
+    "high": 2.9300000668,
+    "low": 2.5899999142,
+    "close": 2.8599998951,
+    "volume": 189000.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 3.1800000668,
     "volume": 243187.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CVGI",
+    "open": 3.1700000763,
+    "high": 3.2799999714,
+    "low": 3.0899999142,
+    "close": 3.2100000381,
+    "volume": 171800.0,
+    "wedge_status": "none"
   }
 ]

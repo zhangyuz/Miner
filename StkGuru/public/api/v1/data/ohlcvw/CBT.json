@@ -7498,5 +7498,15 @@
     "close": 73.2099990845,
     "volume": 418402.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CBT",
+    "open": 73.9800033569,
+    "high": 74.0,
+    "low": 71.5599975586,
+    "close": 72.6299972534,
+    "volume": 412800.0,
+    "wedge_status": "none"
   }
 ]

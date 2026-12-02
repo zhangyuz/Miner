@@ -7498,5 +7498,15 @@
     "close": 75.8300018311,
     "volume": 972145.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "THO",
+    "open": 75.0,
+    "high": 76.3399963379,
+    "low": 74.25,
+    "close": 74.7300033569,
+    "volume": 847450.0,
+    "wedge_status": "none"
   }
 ]

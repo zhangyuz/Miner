@@ -7498,5 +7498,15 @@
     "close": 175.3000030518,
     "volume": 531272.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FCFS",
+    "open": 176.0,
+    "high": 176.8500061035,
+    "low": 168.9600067139,
+    "close": 170.6499938965,
+    "volume": 780000.0,
+    "wedge_status": "none"
   }
 ]

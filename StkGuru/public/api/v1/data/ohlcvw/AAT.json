@@ -7498,5 +7498,15 @@
     "close": 21.0,
     "volume": 459696.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "AAT",
+    "open": 20.9099998474,
+    "high": 20.9899997711,
+    "low": 20.1399993896,
+    "close": 20.1700000763,
+    "volume": 612065.0,
+    "wedge_status": "none"
   }
 ]

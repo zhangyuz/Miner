@@ -7498,5 +7498,15 @@
     "close": 3.4100000858,
     "volume": 3434452.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CCCC",
+    "open": 3.4100000858,
+    "high": 3.5,
+    "low": 3.2999999523,
+    "close": 3.4100000858,
+    "volume": 2171900.0,
+    "wedge_status": "none"
   }
 ]

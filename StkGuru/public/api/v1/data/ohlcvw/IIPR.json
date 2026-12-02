@@ -7498,5 +7498,15 @@
     "close": 47.3800010681,
     "volume": 413342.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "IIPR",
+    "open": 47.5,
+    "high": 48.3769989014,
+    "low": 47.2010002136,
+    "close": 48.2000007629,
+    "volume": 375300.0,
+    "wedge_status": "none"
   }
 ]

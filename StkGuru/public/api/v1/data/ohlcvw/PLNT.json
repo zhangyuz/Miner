@@ -7498,5 +7498,15 @@
     "close": 58.1899986267,
     "volume": 1201986.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "PLNT",
+    "open": 58.0900001526,
+    "high": 57.9500007629,
+    "low": 56.7550010681,
+    "close": 57.0,
+    "volume": 1210688.0,
+    "wedge_status": "none"
   }
 ]

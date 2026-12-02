@@ -7498,5 +7498,15 @@
     "close": 71.0400009155,
     "volume": 191112.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "WLDN",
+    "open": 71.2600021362,
+    "high": 73.0,
+    "low": 70.0400009155,
+    "close": 72.4000015259,
+    "volume": 269200.0,
+    "wedge_status": "none"
   }
 ]

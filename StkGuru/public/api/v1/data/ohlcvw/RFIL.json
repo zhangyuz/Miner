@@ -7498,5 +7498,15 @@
     "close": 7.1700000763,
     "volume": 102389.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "RFIL",
+    "open": 7.4400000572,
+    "high": 7.8099999428,
+    "low": 7.3800001144,
+    "close": 7.6199998856,
+    "volume": 142800.0,
+    "wedge_status": "none"
   }
 ]

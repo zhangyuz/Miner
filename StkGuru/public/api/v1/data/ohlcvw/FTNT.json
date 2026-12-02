@@ -7498,5 +7498,15 @@
     "close": 144.4199981689,
     "volume": 5401714.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FTNT",
+    "open": 143.2400054932,
+    "high": 146.75,
+    "low": 142.4900054932,
+    "close": 145.5,
+    "volume": 3788411.0,
+    "wedge_status": "none"
   }
 ]

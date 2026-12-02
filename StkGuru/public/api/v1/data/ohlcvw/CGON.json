@@ -6708,5 +6708,15 @@
     "close": 90.0599975586,
     "volume": 2651169.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CGON",
+    "open": 90.0,
+    "high": 91.4250030518,
+    "low": 88.5599975586,
+    "close": 90.8099975586,
+    "volume": 2052200.0,
+    "wedge_status": "none"
   }
 ]

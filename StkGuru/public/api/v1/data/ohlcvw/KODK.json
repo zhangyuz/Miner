@@ -7498,5 +7498,15 @@
     "close": 8.220000267,
     "volume": 1559526.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "KODK",
+    "open": 8.25,
+    "high": 8.279999733,
+    "low": 8.029999733,
+    "close": 8.0900001526,
+    "volume": 697100.0,
+    "wedge_status": "none"
   }
 ]

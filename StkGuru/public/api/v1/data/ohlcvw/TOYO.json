@@ -7498,5 +7498,15 @@
     "close": 3.5699999332,
     "volume": 292657.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "TOYO",
+    "open": 3.5699999332,
+    "high": 3.7200000286,
+    "low": 3.5099999905,
+    "close": 3.6300001144,
+    "volume": 704700.0,
+    "wedge_status": "none"
   }
 ]

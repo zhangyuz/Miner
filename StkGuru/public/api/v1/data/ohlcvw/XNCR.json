@@ -7498,5 +7498,15 @@
     "close": 39.9799995422,
     "volume": 1386388.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "XNCR",
+    "open": 39.8300018311,
+    "high": 41.7599983215,
+    "low": 39.75,
+    "close": 41.1599998474,
+    "volume": 2217200.0,
+    "wedge_status": "none"
   }
 ]

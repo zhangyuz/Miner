@@ -7498,5 +7498,15 @@
     "close": 12.0,
     "volume": 13098994.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CLF",
+    "open": 12.2100000381,
+    "high": 12.654999733,
+    "low": 12.0399999619,
+    "close": 12.529999733,
+    "volume": 13920547.0,
+    "wedge_status": "none"
   }
 ]

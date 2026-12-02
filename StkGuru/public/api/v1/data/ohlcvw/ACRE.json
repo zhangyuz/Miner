@@ -7498,5 +7498,15 @@
     "close": 3.6700000763,
     "volume": 604268.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ACRE",
+    "open": 3.6700000763,
+    "high": 3.6800000668,
+    "low": 3.5899999142,
+    "close": 3.6800000668,
+    "volume": 430496.0,
+    "wedge_status": "none"
   }
 ]

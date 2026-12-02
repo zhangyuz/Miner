@@ -7498,5 +7498,15 @@
     "close": 707.1900024414,
     "volume": 522102.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FICO",
+    "open": 698.5,
+    "high": 706.450012207,
+    "low": 689.7025146484,
+    "close": 695.3099975586,
+    "volume": 435722.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 72.0999984741,
     "volume": 91241.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FBIZ",
+    "open": 72.0699996948,
+    "high": 72.5,
+    "low": 71.5599975586,
+    "close": 72.1500015259,
+    "volume": 75400.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 123.6200027466,
     "volume": 2196595.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "APO",
+    "open": 122.5,
+    "high": 125.5149993896,
+    "low": 122.5,
+    "close": 123.5299987793,
+    "volume": 3042404.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 48.5,
     "volume": 8649415.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "BIP",
+    "open": 48.5,
+    "high": 48.5699996948,
+    "low": 45.0699996948,
+    "close": 45.5499992371,
+    "volume": 4937900.0,
+    "wedge_status": "none"
   }
 ]

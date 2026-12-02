@@ -5018,5 +5018,15 @@
     "close": 28.7800006866,
     "volume": 1165886.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CURB",
+    "open": 28.7299995422,
+    "high": 29.0200004578,
+    "low": 28.5,
+    "close": 28.9899997711,
+    "volume": 887700.0,
+    "wedge_status": "none"
   }
 ]

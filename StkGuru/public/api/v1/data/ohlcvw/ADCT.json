@@ -7498,5 +7498,15 @@
     "close": 1.4299999475,
     "volume": 721783.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ADCT",
+    "open": 1.4299999475,
+    "high": 1.5800000429,
+    "low": 1.3999999762,
+    "close": 1.5499999523,
+    "volume": 577299.0,
+    "wedge_status": "none"
   }
 ]

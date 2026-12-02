@@ -7498,5 +7498,15 @@
     "close": 7.2199997902,
     "volume": 150790.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "BRCC",
+    "open": 7.1900000572,
+    "high": 7.2199997902,
+    "low": 6.7699999809,
+    "close": 7.0900001526,
+    "volume": 189000.0,
+    "wedge_status": "none"
   }
 ]

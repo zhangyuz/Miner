@@ -7498,5 +7498,15 @@
     "close": 16.2099990845,
     "volume": 2217389.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CALY",
+    "open": 16.25,
+    "high": 16.8299999237,
+    "low": 16.0699996948,
+    "close": 16.6700000763,
+    "volume": 2297000.0,
+    "wedge_status": "none"
   }
 ]

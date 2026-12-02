@@ -7498,5 +7498,15 @@
     "close": 0.6233999729,
     "volume": 239796.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CNTB",
+    "open": 0.6230000257,
+    "high": 0.699000001,
+    "low": 0.6100000143,
+    "close": 0.6890000105,
+    "volume": 768700.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 66.0,
     "volume": 4578559.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "WPC",
+    "open": 65.8300018311,
+    "high": 66.0599975586,
+    "low": 65.0800018311,
+    "close": 65.2099990845,
+    "volume": 1646595.0,
+    "wedge_status": "drop"
   }
 ]

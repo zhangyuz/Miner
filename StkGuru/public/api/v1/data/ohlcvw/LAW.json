@@ -7498,5 +7498,15 @@
     "close": 6.1799998283,
     "volume": 396342.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "LAW",
+    "open": 6.25,
+    "high": 6.6900000572,
+    "low": 6.0999999046,
+    "close": 6.6900000572,
+    "volume": 626000.0,
+    "wedge_status": "none"
   }
 ]

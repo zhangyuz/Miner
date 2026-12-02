@@ -7498,5 +7498,15 @@
     "close": 67.005897522,
     "volume": 2183773.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ADM",
+    "open": 67.5800018311,
+    "high": 69.1200027466,
+    "low": 67.5,
+    "close": 67.8649978638,
+    "volume": 2619223.0,
+    "wedge_status": "none"
   }
 ]

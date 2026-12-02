@@ -7498,5 +7498,15 @@
     "close": 114.9400024414,
     "volume": 4914564.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "EL",
+    "open": 115.0,
+    "high": 117.3600006104,
+    "low": 114.5,
+    "close": 116.4599990845,
+    "volume": 5183868.0,
+    "wedge_status": "none"
   }
 ]

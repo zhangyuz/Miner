@@ -7498,5 +7498,15 @@
     "close": 7.9099998474,
     "volume": 276957.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "USAU",
+    "open": 8.0200004578,
+    "high": 8.2299995422,
+    "low": 7.8299999237,
+    "close": 8.1999998093,
+    "volume": 207700.0,
+    "wedge_status": "none"
   }
 ]

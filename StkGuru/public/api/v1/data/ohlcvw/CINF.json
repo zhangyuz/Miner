@@ -7498,5 +7498,15 @@
     "close": 189.8899993896,
     "volume": 838695.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CINF",
+    "open": 189.5200042725,
+    "high": 190.3300018311,
+    "low": 187.5,
+    "close": 188.0299987793,
+    "volume": 624440.0,
+    "wedge_status": "none"
   }
 ]

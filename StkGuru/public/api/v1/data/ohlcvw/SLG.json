@@ -7498,5 +7498,15 @@
     "close": 48.0900001526,
     "volume": 1725527.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "SLG",
+    "open": 47.6800003052,
+    "high": 48.4700012207,
+    "low": 47.5,
+    "close": 48.0,
+    "volume": 885900.0,
+    "wedge_status": "none"
   }
 ]

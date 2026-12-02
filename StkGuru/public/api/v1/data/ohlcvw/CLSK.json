@@ -7498,5 +7498,15 @@
     "close": 5.0999999046,
     "volume": 30150275.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "CLSK",
+    "open": 5.3499999046,
+    "high": 5.8350000381,
+    "low": 5.25,
+    "close": 5.3899998665,
+    "volume": 30735900.0,
+    "wedge_status": "none"
   }
 ]

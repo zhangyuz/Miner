@@ -7498,5 +7498,15 @@
     "close": 87.6399993896,
     "volume": 242893.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "AGL",
+    "open": 88.4000015259,
+    "high": 88.9899978638,
+    "low": 80.75,
+    "close": 86.9700012207,
+    "volume": 178421.0,
+    "wedge_status": "none"
   }
 ]

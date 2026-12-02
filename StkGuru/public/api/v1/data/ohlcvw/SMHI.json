@@ -7498,5 +7498,15 @@
     "close": 8.5399999619,
     "volume": 406915.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "SMHI",
+    "open": 8.6999998093,
+    "high": 8.8000001907,
+    "low": 8.5200004578,
+    "close": 8.6400003433,
+    "volume": 231300.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 39.1699981689,
     "volume": 354613.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "XPEL",
+    "open": 39.1699981689,
+    "high": 39.75,
+    "low": 38.3800010681,
+    "close": 39.2099990845,
+    "volume": 373300.0,
+    "wedge_status": "none"
   }
 ]

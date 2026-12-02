@@ -7498,5 +7498,15 @@
     "close": 28.5699996948,
     "volume": 56764.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "NECB",
+    "open": 28.5900001526,
+    "high": 28.6000003815,
+    "low": 28.0,
+    "close": 28.2000007629,
+    "volume": 79600.0,
+    "wedge_status": "none"
   }
 ]

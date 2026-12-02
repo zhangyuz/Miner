@@ -7498,5 +7498,15 @@
     "close": 33.8400001526,
     "volume": 292775.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "KIDS",
+    "open": 33.4799995422,
+    "high": 34.7099990845,
+    "low": 33.0,
+    "close": 34.2599983215,
+    "volume": 235100.0,
+    "wedge_status": "none"
   }
 ]

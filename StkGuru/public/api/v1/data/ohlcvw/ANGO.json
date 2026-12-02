@@ -7498,5 +7498,15 @@
     "close": 11.0500001907,
     "volume": 474219.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ANGO",
+    "open": 11.2399997711,
+    "high": 11.25,
+    "low": 11.0050001144,
+    "close": 11.1000003815,
+    "volume": 379674.0,
+    "wedge_status": "none"
   }
 ]

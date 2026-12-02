@@ -7498,5 +7498,15 @@
     "close": 13.9899997711,
     "volume": 32496534.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "LFST",
+    "open": 14.0050001144,
+    "high": 14.1350002289,
+    "low": 13.75,
+    "close": 13.8699998856,
+    "volume": 23552100.0,
+    "wedge_status": "drop"
   }
 ]

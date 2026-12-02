@@ -4158,5 +4158,15 @@
     "close": 11.8000001907,
     "volume": 230344.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "INR",
+    "open": 12.3400001526,
+    "high": 12.75,
+    "low": 12.1599998474,
+    "close": 12.2700004578,
+    "volume": 390200.0,
+    "wedge_status": "none"
   }
 ]

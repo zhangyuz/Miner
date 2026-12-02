@@ -7498,5 +7498,15 @@
     "close": 49.2599983215,
     "volume": 1782713.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "QGEN",
+    "open": 49.2200012207,
+    "high": 49.25,
+    "low": 48.9000015259,
+    "close": 48.9300003052,
+    "volume": 2109305.0,
+    "wedge_status": "none"
   }
 ]

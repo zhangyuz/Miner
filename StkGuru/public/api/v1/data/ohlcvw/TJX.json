@@ -7498,5 +7498,15 @@
     "close": 138.75,
     "volume": 11143608.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "TJX",
+    "open": 137.6499938965,
+    "high": 139.0,
+    "low": 136.2400054932,
+    "close": 136.3300018311,
+    "volume": 6623708.0,
+    "wedge_status": "none"
   }
 ]

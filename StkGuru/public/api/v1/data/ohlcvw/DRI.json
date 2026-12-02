@@ -7498,5 +7498,15 @@
     "close": 244.2599945068,
     "volume": 1301522.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "DRI",
+    "open": 243.5,
+    "high": 244.3049926758,
+    "low": 241.25,
+    "close": 243.2599945068,
+    "volume": 835551.0,
+    "wedge_status": "none"
   }
 ]

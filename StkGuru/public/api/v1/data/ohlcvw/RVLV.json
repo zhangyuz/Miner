@@ -7498,5 +7498,15 @@
     "close": 19.1900005341,
     "volume": 1424786.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "RVLV",
+    "open": 19.0499992371,
+    "high": 19.9650001526,
+    "low": 19.0,
+    "close": 19.3600006104,
+    "volume": 1578600.0,
+    "wedge_status": "none"
   }
 ]

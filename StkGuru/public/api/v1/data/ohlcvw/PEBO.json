@@ -7498,5 +7498,15 @@
     "close": 37.1199989319,
     "volume": 250227.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "PEBO",
+    "open": 37.0999984741,
+    "high": 37.1199989319,
+    "low": 36.6300010681,
+    "close": 36.75,
+    "volume": 227200.0,
+    "wedge_status": "none"
   }
 ]

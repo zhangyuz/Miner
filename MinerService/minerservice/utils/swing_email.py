@@ -2,8 +2,9 @@
 import html
 from typing import Iterable, List
 
-from dataminer.swing import (MAX_HOLD, RSI_THRESHOLD, STOP_ATR, Position, ScanResult, Setup,
-                             shown_setups)
+from dataminer.swing import (MAX_HOLD, RSI_THRESHOLD, STOP_ATR, KellPosition, KellSetup, Position,
+                             ScanResult, Setup, rs_tier, shown_setups)
+from dataminer.swing._kell import MAX_HOLD as KELL_MAX_HOLD
 
 _TH = 'style="text-align:left;padding:4px 10px;border-bottom:1px solid #ccc;white-space:nowrap;"'
 _TD = 'style="padding:4px 10px;border-bottom:1px solid #eee;white-space:nowrap;"'
@@ -43,6 +44,52 @@ def _position_rows(positions: Iterable[Position]) -> List[List[str]]:
              f'{p.sessions}/{MAX_HOLD + 1}', f'{p.last_close:.2f}', f'{p.pnl_pct:+.2f}%', f'{p.ema5:.2f}',
              ACTIONS[p.action], f'{p.stop:.2f}' + (' (breached)' if p.stop_breached else '')]
             for p in positions]
+
+
+KELL_STAGE_NAMES = {'wedge_pop': 'Wedge Pop', 'ema_crossback': 'EMA Crossback'}
+KELL_ACTIONS = {'hold': 'Hold', 'sell_trail': 'SELL – closed below EMA20', 'sell_time': f'SELL – {KELL_MAX_HOLD}-session limit',
+                'stopped': 'Stopped out today'}
+
+
+def _kell_setup_rows(setups: Iterable[KellSetup]) -> List[List[str]]:
+    return [[_starred(s.ticker, rs_tier(s.rs_rank)), KELL_STAGE_NAMES[s.stage], '/'.join(s.indexes) or '-',
+             f'{s.close:.2f}', f'{s.stop:.2f}', f'{s.risk_pct:.1f}%', f'{s.rvol:.1f}x',
+             '-' if s.rs_rank is None else f'{100 * s.rs_rank:.0f}', f'{s.ema20:.2f}',
+             'already holding' if s.holding else ''] for s in setups]
+
+
+def _kell_position_rows(positions: Iterable[KellPosition]) -> List[List[str]]:
+    return [[p.ticker, KELL_STAGE_NAMES[p.stage], p.signal_date.isoformat(), f'{p.entry:.2f}',
+             f'{p.sessions}/{KELL_MAX_HOLD + 1}', f'{p.last_close:.2f}', f'{p.pnl_pct:+.2f}%', f'{p.r_multiple:+.2f}R',
+             f'{p.stop:.2f}', f'{p.ema20:.2f}', KELL_ACTIONS[p.action]] for p in positions]
+
+
+def _kell_section(result: ScanResult) -> List[str]:
+    parts = ['<h3 style="margin:24px 0 4px;">Kell trend setups: Wedge Pop / EMA Crossback '
+             f'({len(result.kell_setups)})</h3>',
+             '<p>Buy at the next open (skip it if it opens within 0.25 ATR of the stop); the stop is intraday; '
+             f'after a close below EMA20 sell at the next open; at most {KELL_MAX_HOLD} sessions. '
+             'Wedge Pop: after a drift into the 10/20 EMAs, a close back above both on ≥2× volume in an uptrend '
+             '(stop = pop-day low). EMA Crossback: first pullback to EMA10 after an advance, holding EMA20 '
+             '(stop = below EMA20).</p>']
+    if result.kell_setups:
+        parts.append(_table(['Ticker', 'Stage', 'Index', 'Close', 'Stop', 'Risk', 'Volume', 'RS rank', 'EMA20', 'Note'],
+                            _kell_setup_rows(result.kell_setups)))
+    else:
+        parts.append('<p>No Kell setup today.</p>')
+    actions = [p for p in result.kell_positions if p.action != 'hold']
+    holds = [p for p in result.kell_positions if p.action == 'hold']
+    if actions:
+        parts.append(_table(['Ticker', 'Stage', 'Signal', 'Entry (open)', 'Session', 'Close', 'P&L', 'R', 'Stop',
+                             'EMA20', 'Action'], _kell_position_rows(actions)))
+    if holds:
+        listed = ', '.join(f'{p.ticker} {p.r_multiple:+.1f}R' for p in sorted(holds, key=lambda p: -p.r_multiple))
+        parts.append(f'<p>Holding ({len(holds)}, R since entry): {html.escape(listed)}</p>')
+    parts.append('<p style="color:#666;">Trend-following: ~30–35% winners, gains come from the few large ones. '
+                 'Backtest 2000–2026 (next-open entry, 5 bp/side), per trade vs the same exit on random uptrend '
+                 'days: S&amp;P 500+NDX Wedge Pop +0.78% (baseline +0.13%), EMA Crossback +0.30%; confirmed on '
+                 'unseen Russell 2000 names (+0.31% / +0.36% over baseline).</p>')
+    return parts
 
 
 def render_swing_html(result: ScanResult, positions: List[Position], top_n: int) -> str:
@@ -87,6 +134,8 @@ def render_swing_html(result: ScanResult, positions: List[Position], top_n: int)
                      'after it, so sell at the next open. Entry is the actual open after the signal.</p>')
     else:
         parts.append('<p>None.</p>')
+
+    parts += _kell_section(result)
 
     if result.stale:
         names = ', '.join(result.stale[:20]) + (' …' if len(result.stale) > 20 else '')

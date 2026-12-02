@@ -128,12 +128,18 @@ The email lists every setup in the top 10% (★★) or top 20% (★) by relative
 topped up to 15 with the next strongest, and tracks their open trades (hold or sell). Intraday Vegas emails mark these tickers in a "Swing list" column. The
 rules and backtest results are in `docs/plans/2026-12-01-swing-pullback.md`.
 
+The same email has a Kell section. It lists Wedge Pop and EMA Crossback setups, which are
+trend-following trades with an intraday stop and an EMA20 trail, and shows which open
+trades are due to exit. These two stages beat random entries out of sample, and the other
+Kell stages did not. See `docs/plans/2026-12-01-kell-stages.md`.
+
 Backtest the rules on stored daily bars (read-only, uses `MONGO_*`):
 
 ```bash
 python -m dataminer.swing.backtest                 # S&P 500 + NDX members since 2000
 python -m dataminer.swing.backtest --index-series  # ^SPX ^NDX ^RUT, no survivorship bias
 python -m dataminer.swing.backtest --stop          # with the 3 ATR stop
+python -m dataminer.swing.backtest --kell --indexes iwm  # Kell stages on Russell 2000 names
 ```
 
 ## Market Data MCP Server

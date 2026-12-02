@@ -6,6 +6,7 @@ from typing import Dict, List, Mapping, Optional
 import pandas as pd
 from pandas import DataFrame
 
+from ._kell import KellPosition, KellSetup, kell_frame, kell_positions, kell_setup_today
 from ._rules import (MAX_HOLD, STOP_ATR, add_indicators, rs_tier,
                      relative_strength_rank, simulate_trade)
 
@@ -54,6 +55,8 @@ class ScanResult:
     positions: List[Position] = field(default_factory=list)
     index_setups: List[Setup] = field(default_factory=list)
     index_positions: List[Position] = field(default_factory=list)
+    kell_setups: List[KellSetup] = field(default_factory=list)
+    kell_positions: List[KellPosition] = field(default_factory=list)
     stale: List[str] = field(default_factory=list)  # tickers whose last bar is older than as_of
     scanned: int = 0  # stock tickers with any data
 
@@ -131,6 +134,8 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
             rank = None if pd.isna(rank) else float(rank)
             result.setups.append(_setup(ticker, member, bars, rank,
                                         holding=any(p.action == 'hold' for p in positions)))
+        if 'volume' in raw:
+            _scan_kell(result, ticker, member, raw, ranks[ticker].iat[-1] if ticker in ranks else None)
 
     places = {(day, t): (k + 1, rank) for day, items in recent.items()
               for k, (rank, t) in enumerate(sorted(items, reverse=True))}
@@ -151,8 +156,21 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
                                               any(p.action == 'hold' for p in positions)))
 
     result.setups.sort(key=lambda s: (-(s.rs_rank if s.rs_rank is not None else -1), s.ticker))
+    result.kell_setups.sort(key=lambda s: (s.stage != 'wedge_pop', -(s.rs_rank if s.rs_rank is not None else -1),
+                                           s.ticker))
+    result.kell_positions.sort(key=lambda p: (p.action == 'hold', p.ticker))
     result.positions.sort(key=lambda p: (p.action == 'hold', p.ticker))
     return result
+
+
+def _scan_kell(result: ScanResult, ticker: str, member: tuple, raw: DataFrame, rank) -> None:
+    frame = kell_frame(raw)
+    positions = kell_positions(ticker, member, frame)
+    result.kell_positions += positions
+    setup = kell_setup_today(ticker, member, frame, None if pd.isna(rank) else float(rank),
+                             holding=any(p.action == 'hold' for p in positions))
+    if setup:
+        result.kell_setups.append(setup)
 
 
 def shown_setups(result: ScanResult, top_n: int) -> List[Setup]:
@@ -171,4 +189,6 @@ def to_payload(result: ScanResult, top_n: int) -> Dict:
     """JSON-friendly summary of what was emailed (stored in Redis for other alerts)."""
     return {'as_of': result.as_of.isoformat(),
             'setups': [s.ticker for s in shown_setups(result, top_n)],
+            'kell': sorted({s.ticker for s in result.kell_setups}
+                           | {p.ticker for p in result.kell_positions if p.action == 'hold'}),
             'holding': sorted({p.ticker for p in tracked_positions(result, top_n) if p.action == 'hold'})}

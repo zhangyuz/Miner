@@ -52,7 +52,8 @@ KELL_ACTIONS = {'hold': 'Hold', 'sell_trail': 'SELL – closed below EMA20', 'se
 
 
 def _kell_setup_rows(setups: Iterable[KellSetup]) -> List[List[str]]:
-    return [[_starred(s.ticker, rs_tier(s.rs_rank)), KELL_STAGE_NAMES[s.stage], '/'.join(s.indexes) or '-',
+    return [[_starred(s.ticker, rs_tier(s.rs_rank)), KELL_STAGE_NAMES[s.stage] + (' ▲' if s.rs_line_high else ''),
+             '/'.join(s.indexes) or '-',
              f'{s.close:.2f}', f'{s.stop:.2f}', f'{s.risk_pct:.1f}%', f'{s.rvol:.1f}x',
              '-' if s.rs_rank is None else f'{100 * s.rs_rank:.0f}', f'{s.ema20:.2f}',
              'already holding' if s.holding else ''] for s in setups]
@@ -76,7 +77,8 @@ def _kell_section(result: ScanResult) -> List[str]:
              f'after a close below EMA20 sell at the next open; at most {KELL_MAX_HOLD} sessions. '
              'Wedge Pop: after a drift into the 10/20 EMAs, a close back above both on ≥2× volume in an uptrend '
              '(stop = pop-day low). EMA Crossback: first pullback to EMA10 after an advance, holding EMA20, '
-             'RS top 20% only (stop = below EMA20). Sorted by stage, then volume (higher did better).</p>']
+             'RS top 20% only (stop = below EMA20). ▲ = RS line (close / ^SPX) at a 50-session high: those '
+             'Wedge Pops did better in every test set. Sorted by stage, ▲ first, then volume.</p>']
     if result.kell_setups:
         parts.append(_table(['Ticker', 'Stage', 'Index', 'Close', 'Stop', 'Risk', 'Volume', 'RS rank', 'EMA20', 'Note'],
                             _kell_setup_rows(result.kell_setups)))

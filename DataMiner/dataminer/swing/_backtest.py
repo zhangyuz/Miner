@@ -97,7 +97,8 @@ def evaluate_kell(frames: Mapping[str, DataFrame], market_close: Optional[pd.Ser
     1.25 ATR below the close, same entry / trail / time exit; once on all such days and once
     only on days that pass the market filter.
     """
-    from ._kell import STAGES, kell_frame, kell_trade_returns, market_uptrend  # pylint: disable=import-outside-toplevel
+    from ._kell import (STAGES, kell_frame, kell_trade_returns, market_uptrend,  # pylint: disable=import-outside-toplevel
+                        rs_line_high)
     market_ok = None if market_close is None else market_uptrend(market_close.sort_index())
     ranks = relative_strength_rank(pd.DataFrame({t: f['close'] for t, f in frames.items()}).sort_index())
     buckets: Dict[str, list] = {}
@@ -116,6 +117,10 @@ def evaluate_kell(frames: Mapping[str, DataFrame], market_close: Optional[pd.Ser
                                                 base_ret)}
         for stage in STAGES:
             masks[stage] = (usable & frame[stage].to_numpy(), stage_ret)
+        if market_close is not None:
+            at_high = rs_line_high(frame['close'], market_close.sort_index()).to_numpy(dtype=bool)
+            masks['wedge_pop, RS line at 50-day high'] = (usable & frame['wedge_pop'].to_numpy() & at_high, stage_ret)
+            masks['wedge_pop, RS line not at high'] = (usable & frame['wedge_pop'].to_numpy() & ~at_high, stage_ret)
         for name, (mask, ret) in masks.items():
             mask = mask & ~np.isnan(ret)
             buckets.setdefault(name, []).append((dates[mask], ret[mask]))

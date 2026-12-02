@@ -27,10 +27,13 @@ def setup_periodic_tasks(sender: Celery, **_):
             'Skip setting up periodic tasks for non production environment')
         return
     _logger.info('Setting up miner service periodic tasks ...')
+    # 17:00, not 16:05: Yahoo's daily bars are still preliminary right after the close (volume
+    # short by ~8% within 15 minutes) and stored bars are never re-fetched.
+    # TODO(data-finality): see docs/TODO.md; a fixed time does not guarantee final bars.
     sender.add_periodic_task(
-        crontab(hour=16, minute=5, day_of_week='mon-fri'),
+        crontab(hour=17, minute=0, day_of_week='mon-fri'),
         run_us_daily_updates_task.s(),
-        name='us-daily-updates-1605',
+        name='us-daily-updates-1700',
         expires=600,
     )
 

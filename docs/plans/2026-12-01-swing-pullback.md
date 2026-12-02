@@ -69,9 +69,9 @@ Same data, per trade:
 ## Delivery
 
 - **Daily scan**: `swing_pullback_scan_task` is a step of `run_us_daily_updates_task`
-  (16:05 ET, Monday to Friday). It is not on a fixed clock: it starts once the NDX and
-  S&P 500 daily bars, the SPX moving averages, market breadth and the index bars have
-  synced, which is around 16:45 ET. It runs before the Russell updates, which take hours.
+  (17:00 ET, Monday to Friday; 16:05 until 2026-12-02). It is not on a fixed clock: it
+  starts once the NDX and S&P 500 daily bars, the SPX moving averages, market breadth and
+  the index bars have synced, which is around 17:40 ET. It runs before the Russell updates, which take hours.
   - It scans the latest closed NYSE session, so a run that slips past midnight ET still
     covers the right session.
   - It emails once per session. The `swing:pullback:sent:<date>` key in Redis prevents

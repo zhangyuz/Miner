@@ -292,7 +292,7 @@ def swing_pullback_retry_task(as_of: str, attempt: int) -> dict:
 @app.task
 def run_us_daily_updates_task() -> bool:
     """
-    Run all daily update tasks in sequence at 16:30 (with 5 min window)
+    Run all daily update tasks in sequence (beat: 17:00 ET, Mon-Fri)
     The sequence is:
     1. Update trade calendar
     2. Update all ticker lists and their info

@@ -1,0 +1,50 @@
+# TODO
+
+## Daily bars may be stored before they are final (data-finality)
+
+Status: open, parked on 2026-12-02. Mitigation in place: the US daily chain starts at
+17:00 ET instead of 16:05 (`MinerService/minerservice/__init__.py`).
+
+**Problem**
+
+- The chain stores Yahoo's daily bar for the session once the exchange has closed.
+- It never re-fetches a stored bar: the next update starts the day after the latest stored
+  date, and `ticker_daily_info` has a unique index on (ticker, trade_date, interval).
+- A bar fetched too early stays wrong for good, in the live scan and in every later
+  backtest.
+
+**Evidence**
+
+On 2026-12-02 we compared about 2000 stored bars (60 S&P 500 names, sessions since
+2026-10-15) with Yahoo's current bars, by how long after the close each was stored:
+
+| Stored after the close | Volume / final, median | Volume short by > 5% | Close off by > 5 bp |
+|---|---|---|---|
+| < 15 min (NDX names at 16:05) | 0.91–0.92 | 60–70% | 3–9% (max 93 bp) |
+| 15–30 min | 0.995 | 18% | 1% |
+| 30–60 min | 0.997 | 9% | 0% |
+| 1–2 h | 0.999 | 0% (only n = 17) | 0% |
+| 2–4 h | 1.000 | 13% (n = 90) | 0% |
+| next day or later | 1.000 | 0% | ~0% |
+
+- Index bars (^SPX, ^NDX, ^RUT) are worse. Their volume was still 5–60% of final 3–5 h
+  after the close. Index volume is not used by any rule.
+- What is affected: the Wedge Pop volume test (≥ 2× the 50-day average) and anything
+  else built on stored volume. Closes are almost always final, so RSI2 and the EMA
+  Crossback are barely affected.
+
+**Options considered**
+
+1. **In-chain refresh.** Add a task after the SPX moving averages and before market
+   breadth. It batch re-fetches the last 3 sessions for NDX + SPX with `yf.download` and
+   upserts OHLCV only. Moving averages and breadth use closes only, so neither needs
+   recomputing. Optionally run the same refresh again at the end of the chain, so the
+   stored history is final.
+2. **Settle gate.** Poll sentinel tickers until two polls agree, then start the chain;
+   every update also re-fetches the last 3 sessions. This was implemented and then
+   reverted on the same day (362cef1, fc2468a).
+3. **Measure first.** Fetch about 100 names at 16:05, 16:30, 17:00, 17:30 and 18:00, and
+   again the next morning as the final value. That shows whether 17:00 alone is enough.
+
+Whichever option is chosen, an upsert path is needed to correct bars already stored
+early.

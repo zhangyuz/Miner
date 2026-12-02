@@ -104,3 +104,11 @@ class EmailTest(TestCase):
         self.assertIn('^SPX', body)
         self.assertIn('SPY', body)
         self.assertIn('OLD', body)
+
+
+class TaskTest(TestCase):
+    def test_task_never_raises(self):
+        from unittest.mock import patch
+        from minerservice.tasks import swing_pullback_scan_task
+        with patch('minerservice.services.swing_pullback.run_daily', side_effect=RuntimeError('boom')):
+            self.assertEqual(swing_pullback_scan_task.run(), {'error': "RuntimeError('boom')"})

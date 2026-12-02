@@ -18,11 +18,13 @@ class DailyUpdatesTaskTestCase(TestCase):
         task_names = [signature.task for signature in mock_chain.call_args.args]
         self.assertIn(tasks.update_wedge_pop_for_index_task.name, task_names)
         self.assertNotIn(tasks.analyze_wedge_pop_task.name, task_names)
-        wedge_pop_index = task_names.index(tasks.update_wedge_pop_for_index_task.name)
-        self.assertEqual(
-            task_names[wedge_pop_index + 1],
-            tasks.update_us_idxs_daily_info_task.name,
-        )
+        self.assertEqual(task_names[-1], tasks.update_wedge_pop_for_index_task.name)
+        # Index bars and the swing scan follow the SPX section, before the long Russell updates.
+        order = [task_names.index(t.name) for t in (
+            tasks.update_spx_tickers_daily_info_task, tasks.update_us_idxs_daily_info_task,
+            tasks.swing_pullback_scan_task, tasks.update_iwd_tickers_task)]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(order[2], order[1] + 1)
         workflow.apply_async.assert_called_once_with()
 
     @patch('minerservice.api.v1.tasks.analyze_wedge_pop_task.delay')

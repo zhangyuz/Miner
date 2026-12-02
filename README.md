@@ -114,6 +114,27 @@ the last 256 values and never recomputes them. Charts use the vendored
 attribution notice and link appear in the page footer. Mail settings come from `MAIL_SENDER`,
 `MAIL_SENDER_PWD` and `MAIL_RECEIVERS`.
 
+## Swing Pullback Emails
+
+After the US daily update (16:05 ET on trading days), `swing_pullback_scan_task` looks for
+uptrend pullbacks in S&P 500 + Nasdaq-100 members and in ^SPX/^NDX/^RUT:
+
+- **Setup**: close above EMA200 and RSI(2) < 10.
+- **Entry**: the next open.
+- **Exit**: the first close above EMA5, or after 10 sessions.
+
+The email lists the top 15 setups by relative strength and tracks their open trades
+(hold or sell). Intraday Vegas emails mark these tickers in a "Swing list" column. The
+rules and backtest results are in `docs/plans/2026-12-01-swing-pullback.md`.
+
+Backtest the rules on stored daily bars (read-only, uses `MONGO_*`):
+
+```bash
+python -m dataminer.swing.backtest                 # S&P 500 + NDX members since 2000
+python -m dataminer.swing.backtest --index-series  # ^SPX ^NDX ^RUT, no survivorship bias
+python -m dataminer.swing.backtest --stop          # with the 3 ATR stop
+```
+
 ## Market Data MCP Server
 
 `MinerMCP` (container `miner-mcp`) serves the Miner database to MCP clients over Streamable HTTP

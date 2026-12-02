@@ -240,6 +240,13 @@ def update_spx_intraday_bars_task() -> bool:
 
 
 @app.task
+def swing_pullback_scan_task() -> dict:
+    _logger.info('swing_pullback_scan_task')
+    from .services.swing_pullback import run_daily  # pylint: disable=import-outside-toplevel
+    return run_daily()
+
+
+@app.task
 def run_us_daily_updates_task() -> bool:
     """
     Run all daily update tasks in sequence at 16:30 (with 5 min window)
@@ -293,6 +300,8 @@ def run_us_daily_updates_task() -> bool:
         # Then update idxs daily info
         update_us_idxs_daily_info_task.si(),
 
+        # swing pullback scan + email; needs the stock and index daily bars above
+        swing_pullback_scan_task.si(),
     )
 
     # Execute the chain

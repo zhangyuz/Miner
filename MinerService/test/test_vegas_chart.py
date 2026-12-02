@@ -169,7 +169,7 @@ class TestCallbackAndEmail(TestCase):
         with patch('minerservice.services.vegas_tunnel_integration.VegasTunnel'), \
                 patch('minerservice.services.vegas_tunnel_integration.IntradayTaskScheduler'), \
                 patch('minerservice.services.vegas_tunnel_integration.TradeCalendarShovel'):
-            return VegasTunnelIntegration(alert_store=store or MemoryAlertStore())
+            return VegasTunnelIntegration(alert_store=store or MemoryAlertStore(), swing_list=dict)
 
     def test_same_signal_is_emailed_once(self):
         integration = self._integration()
@@ -217,6 +217,24 @@ class TestCallbackAndEmail(TestCase):
         self.assertIn('"AAPL"', content)
         self.assertIn('AAPL', send.call_args.kwargs['html_body'])
 
+    def test_swing_list_column(self):
+        bars = make_bars(400)
+        bars.iloc[-1, bars.columns.get_loc('vegas_signal')] = 2
+        with patch('minerservice.services.vegas_tunnel_integration.VegasTunnel'), \
+                patch('minerservice.services.vegas_tunnel_integration.IntradayTaskScheduler'), \
+                patch('minerservice.services.vegas_tunnel_integration.TradeCalendarShovel'):
+            integration = VegasTunnelIntegration(alert_store=MemoryAlertStore(),
+                                                 swing_list=lambda: {'BRK.B': 'setup'})
+        with patch('minerservice.services.vegas_tunnel_integration.send_email') as send:
+            integration._default_callback({'30m': {'BRK-B': bars, 'AAPL': bars.copy()}})
+        body = send.call_args.kwargs['html_body']
+        self.assertIn('Swing list', body)
+        self.assertIn('>setup<', body)
+
+    def test_no_swing_column_without_list(self):
+        rows = [summary_row(make_bars(300), 'AAPL', '30m')]
+        self.assertNotIn('Swing list', render_summary_html(rows, None))
+
     def test_callback_without_signals_sends_nothing(self):
         with patch('minerservice.services.vegas_tunnel_integration.send_email') as send:
             self._integration()._default_callback({'30m': {'AAPL': make_bars(400)}})
@@ -245,7 +263,7 @@ class TestScheduledRun(TestCase):
         with patch('minerservice.services.vegas_tunnel_integration.VegasTunnel'), \
                 patch('minerservice.services.vegas_tunnel_integration.IntradayTaskScheduler'), \
                 patch('minerservice.services.vegas_tunnel_integration.TradeCalendarShovel'):
-            integration = VegasTunnelIntegration(callback=MagicMock(), alert_store=MemoryAlertStore())
+            integration = VegasTunnelIntegration(callback=MagicMock(), alert_store=MemoryAlertStore(), swing_list=dict)
         integration.trade_calendar = MagicMock()
         return integration
 

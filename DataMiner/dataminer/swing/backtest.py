@@ -1,0 +1,46 @@
+"""Backtest the pullback rules on stored daily bars (read-only).
+
+    python -m dataminer.swing.backtest                       # SPX + NDX members, 2000 on
+    python -m dataminer.swing.backtest --indexes ndx --stop  # with the 3 ATR stop
+    python -m dataminer.swing.backtest --index-series        # ^SPX ^NDX ^RUT (no survivorship)
+
+Uses the MONGO_* settings like every other entry point. Universes are today's members,
+so absolute returns carry survivorship bias; compare pullback rows with the baseline,
+and check the index series, which have none.
+"""
+import argparse
+from datetime import date
+
+import pandas as pd
+from detonator import make_db_connection
+
+from . import INDEX_PROXIES, evaluate, latest_memberships, load_daily_bars
+
+
+def main(argv=None) -> pd.DataFrame:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--indexes', default='spx,ndx', help='constituent lists to use (default spx,ndx)')
+    parser.add_argument('--index-series', action='store_true', help='test ^SPX/^NDX/^RUT themselves')
+    parser.add_argument('--start', default='2000-01-01', help='first signal date (default 2000-01-01)')
+    parser.add_argument('--stop', action='store_true', help='apply the 3 ATR protective stop')
+    parser.add_argument('--cost-bps', type=float, default=5.0, help='cost per side in bp (default 5)')
+    args = parser.parse_args(argv)
+
+    make_db_connection()
+    if args.index_series:
+        tickers = list(INDEX_PROXIES)
+    else:
+        tickers = list(latest_memberships(args.indexes.split(',')))
+    # one extra year so EMA200 is settled by the first signal date
+    load_from = date.fromisoformat(args.start).replace(year=date.fromisoformat(args.start).year - 1)
+    frames = load_daily_bars(tickers, start=load_from)
+    result = evaluate(frames, use_stop=args.stop, cost=args.cost_bps / 1e4,
+                      with_rank=not args.index_series, start=args.start)
+    pd.set_option('display.width', 200)
+    print(f'{len(frames)} series, signals from {args.start}, cost {args.cost_bps} bp/side, stop={args.stop}')
+    print(result.round(2).to_string(index=False))
+    return result
+
+
+if __name__ == '__main__':
+    main()

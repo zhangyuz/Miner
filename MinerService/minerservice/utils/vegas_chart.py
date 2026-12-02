@@ -177,10 +177,13 @@ def render_summary_html(rows: List[Dict[str, Any]], attachment_name: Optional[st
     cols = [('ticker', 'Ticker'), ('interval', 'Interval'), ('time', 'Bar (ET)'), ('signal', 'Signal'),
             ('prev_signal', 'Prev bar'), ('close', 'Close'), ('ema12_vs_tunnel', 'EMA12 vs 144/169'),
             ('long_trend', '576/676 trend')]
+    if any(r.get('swing') for r in rows):
+        # Daily swing pullback list (setup today / open trade), see services.swing_pullback.
+        cols.append(('swing', 'Swing list'))
     head = ''.join(f'<th {th}>{label}</th>' for _, label in cols)
     body = ''
     for r in rows:
-        values = (f'{r[k]:.2f}' if k == 'close' else str(r[k]) for k, _ in cols)
+        values = (f'{r[k]:.2f}' if k == 'close' else str(r.get(k) or '') for k, _ in cols)
         cells = ''.join(f'<td {td}>{html.escape(v)}</td>' for v in values)
         body += f'<tr>{cells}</tr>'
     note = (f'<p>Interactive charts (last {CHART_BARS} bars): open the attachment '

@@ -102,6 +102,35 @@ measured against the baseline with the same market filter.
 The filtered baseline averages +0.15% per trade on S&P 500 + NDX and +0.04% on
 Russell 2000. EMA Crossback signals fall by about 55–60%.
 
+## Victory in Stock Trading: more techniques tested (2026-12-02)
+
+Each technique was written as a rule from public summaries and interviews. The
+parameters came from those sources and were registered before any data was run.
+Every rule was tested on S&P 500 + NDX in 2000–14 and 2015–26, and on Russell 2000
+names in the same two periods. "Lift" is the gain over a matched baseline.
+
+| # | Technique | Rule | Result | Decision |
+|---|---|---|---|---|
+| H1 | Reversal Extension | low ≥ 10% (and 7%) below EMA10, reversal bar on ≥1.5× volume, stop at the low | −1.05% S&P hold-out; negative in 3 of 4 sets, worst in bear markets | rejected |
+| H2 | Scale out into the 2nd exhaustion extension | sell 50% at the 2nd close ≥ 5% above EMA10, stop to cost | lower return in all 8 stage × set cells | rejected |
+| H3 | Breakeven stop | stop to entry after +1R | lower return in all 8 cells | rejected |
+| H4 | Leaders at new RS highs | RS line (close / ^SPX) at a 50-session high | Wedge Pop: better in all 4 sets (+0.20, +2.28, +0.61, +0.24 pts over pops without), wide errors; EMA Crossback: inconsistent | **rank + ▲ marker for Wedge Pop** |
+| H5 | Market cycle on the index | ^SPX above EMA10 and EMA20, instead of or with the 200-day SMA | no consistent gain | rejected |
+| H6 | Liquidity | close ≥ $10, 50-day dollar volume ≥ $20M | on Russell 2000 the edge sits in illiquid names (liquid: about 0) | no filter; do not extend Kell to small caps |
+| H7 | Cycle sequence (add on the crossback after a pop) | EMA Crossback within 30 sessions after a Wedge Pop | not significant | rejected |
+
+Production CLI on S&P 500 + NDX, market filter on:
+
+- Wedge Pops at an RS-line high: +1.58% per trade, 43% winners (n = 723).
+- Other Wedge Pops: +0.67% per trade.
+- By period, at an RS-line high vs not:
+  - 2000–12: +0.57% vs +1.14%;
+  - 2013–19: +2.22% vs +0.77%;
+  - 2020–now: +2.18% vs −0.20%.
+
+The marker therefore ranks setups and does not filter them. Keep watching it with
+`--kell`.
+
 ## Implementation
 
 - `DataMiner/dataminer/swing/_kell.py` holds the rules, trade simulation and live

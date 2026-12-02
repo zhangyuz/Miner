@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from dataminer.swing import (KELL_STAGES, evaluate_kell, kell_frame,
                              kell_trade_returns, scan, simulate_kell_trade)
-from dataminer.swing._kell import MAX_HOLD, kell_positions, market_uptrend
+from dataminer.swing._kell import MAX_HOLD, kell_positions, market_uptrend, rs_line_high
 
 NO_FILTERS = {'market_ok': None, 'rs_rank': None}
 
@@ -79,6 +79,17 @@ class FilterTest(TestCase):
     def test_wedge_pop_does_not_need_rs(self):
         pop = wedge_pop_bars()
         self.assertTrue(kell_frame(pop, market_ok=None, rs_rank=pd.Series(0.1, index=pop.index))['wedge_pop'].iat[-1])
+
+    def test_rs_line_high(self):
+        idx = pd.bdate_range('2024-01-01', periods=80)
+        market = pd.Series(100.0, index=idx)
+        lagging = pd.Series(np.linspace(100, 90, 80), index=idx)
+        leading = pd.Series(np.linspace(90, 100, 80), index=idx)
+        self.assertFalse(rs_line_high(lagging, market).iat[-1])
+        self.assertTrue(rs_line_high(leading, market).iat[-1])
+        self.assertFalse(rs_line_high(leading, market).iloc[:49].any())   # needs a full window
+        gappy = market.drop(idx[-1])                                     # missing market bar: forward-filled
+        self.assertTrue(rs_line_high(leading, gappy).iat[-1])
 
     def test_market_uptrend(self):
         close = pd.Series(np.r_[np.linspace(100, 200, 250), np.linspace(200, 120, 60)],
@@ -176,6 +187,14 @@ class ScanAndBacktestTest(TestCase):
         flat = ohlcv(np.linspace(100, 110, len(bars)))
         result = scan({'POP': bars, 'FLAT': flat}, {'POP': ('SPX',)}, indexes={'^SPX': bars})
         self.assertEqual(result.kell_market, 'up')
+        stronger_market = bars.copy()
+        stronger_market['close'] = bars['close'] * np.r_[np.ones(len(bars) - 60), np.linspace(1, 1.3, 60)]
+        lagging = scan({'POP': bars}, {}, indexes={'^SPX': stronger_market})
+        self.assertFalse(lagging.kell_setups[0].rs_line_high)   # market outran the stock: RS line falling
+        flat_market = bars.copy()
+        flat_market['close'] = np.r_[bars['close'].iloc[:-60].to_numpy(), np.full(60, bars['close'].iat[-61])]
+        leader = scan({'POP': bars}, {}, indexes={'^SPX': flat_market})
+        self.assertTrue(leader.kell_setups[0].rs_line_high)
         self.assertEqual([(s.ticker, s.stage, s.indexes) for s in result.kell_setups], [('POP', 'wedge_pop', ('SPX',))])
         setup = result.kell_setups[0]
         self.assertAlmostEqual(setup.risk_pct, 100 * (setup.close - setup.stop) / setup.close)
@@ -199,6 +218,9 @@ class ScanAndBacktestTest(TestCase):
         table = evaluate_kell(frames, frames['T0']['close'],
                               periods=(('a', '2023-01-01', '2025-12-31'), ('b', '2026-01-01', '2100-01-01')))
         self.assertEqual(set(table.setup) - set(KELL_STAGES),
-                         {'baseline (uptrend day, 1.25 ATR stop)', 'baseline, market filter on'})
+                         {'baseline (uptrend day, 1.25 ATR stop)', 'baseline, market filter on',
+                          'wedge_pop, RS line at 50-day high', 'wedge_pop, RS line not at high'})
+        split = table[table.setup.str.startswith('wedge_pop,') & (table.period == 'all')].n.sum()
+        self.assertEqual(split, table[(table.setup == 'wedge_pop') & (table.period == 'all')].n.iat[0])
         base = table[(table.setup.str.startswith('baseline')) & (table.period == 'all')].n.iat[0]
         self.assertGreater(base, 0)

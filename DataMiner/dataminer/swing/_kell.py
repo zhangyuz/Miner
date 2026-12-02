@@ -21,6 +21,10 @@ Filters (validated on S&P 500 + NDX 2000-14, hold-out 2015-26 and unseen Russell
   market : both stages only while ^SPX closes above its 200-day SMA (no edge below it);
   RS     : EMA Crossback only for the top 20% by relative strength (no edge for the rest).
 
+Ranking: a Wedge Pop whose RS line (close / ^SPX) is at a 50-session high comes first. Kell favours
+leaders making new highs while the index lags; the RS-line-high pops did better in all four test sets
+(S&P 500 + NDX and Russell 2000, 2000-14 and 2015-26) but with wide errors, so it ranks, not filters.
+
 Trade: buy at the next open (skip when it opens within 0.25 ATR of the stop); the stop is hit
 intraday; after a close below EMA20 sell at the next open; sell at the close after MAX_HOLD
 sessions.
@@ -45,6 +49,7 @@ POP_RVOL = 2.0
 MIN_RISK_ATR = 0.25
 MARKET_SMA = 200
 CROSSBACK_MIN_RS = 0.8
+RS_LINE_WINDOW = 50
 STAGES = ('wedge_pop', 'ema_crossback')
 
 _SLOPE_X = np.arange(10) - 4.5
@@ -61,6 +66,12 @@ def _rolling_slope(series: pd.Series, window: int = 10) -> pd.Series:
 def market_uptrend(index_close: pd.Series) -> pd.Series:
     """True on sessions where the market index closes above its MARKET_SMA-day average."""
     return index_close > index_close.rolling(MARKET_SMA).mean()
+
+
+def rs_line_high(close: pd.Series, market_close: pd.Series, window: int = RS_LINE_WINDOW) -> pd.Series:
+    """True where close / market close is at its ``window``-session high (market forward-filled)."""
+    line = close / market_close.reindex(close.index).ffill()
+    return (line >= line.rolling(window).max()).fillna(False)
 
 
 def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Optional[pd.Series]) -> DataFrame:
@@ -171,6 +182,7 @@ class KellSetup:
     rvol: float
     rs_rank: Optional[float]
     holding: bool            # an earlier Kell trade on this ticker is still open
+    rs_line_high: bool = False  # RS line (close / ^SPX) at a 50-session high on the signal day
 
 
 @dataclass(frozen=True)
@@ -224,7 +236,7 @@ def kell_positions(ticker: str, indexes: tuple, frame: DataFrame) -> list:
 
 
 def kell_setup_today(ticker: str, indexes: tuple, frame: DataFrame, rs_rank: Optional[float],
-                     holding: bool) -> Optional[KellSetup]:
+                     holding: bool, rs_line_at_high: bool = False) -> Optional[KellSetup]:
     row = frame.iloc[-1]
     stage = next((s for s in STAGES if row[s]), None)
     if stage is None:
@@ -232,4 +244,4 @@ def kell_setup_today(ticker: str, indexes: tuple, frame: DataFrame, rs_rank: Opt
     return KellSetup(ticker=ticker, indexes=indexes, stage=stage, signal_date=frame.index[-1].date(),
                      close=float(row['close']), stop=float(row['stop']),
                      risk_pct=100 * float((row['close'] - row['stop']) / row['close']), ema20=float(row['ema20']),
-                     rvol=float(row['rvol']), rs_rank=rs_rank, holding=holding)
+                     rvol=float(row['rvol']), rs_rank=rs_rank, holding=holding, rs_line_high=rs_line_at_high)

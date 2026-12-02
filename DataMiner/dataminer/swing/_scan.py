@@ -7,7 +7,7 @@ import pandas as pd
 from pandas import DataFrame
 
 from ._kell import (KellPosition, KellSetup, kell_frame, kell_positions, kell_setup_today,
-                    market_uptrend)
+                    market_uptrend, rs_line_high)
 
 MARKET_INDEX = '^SPX'
 from ._rules import (MAX_HOLD, STOP_ATR, add_indicators, rs_tier,
@@ -121,6 +121,7 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
     closes = pd.DataFrame({t: b['close'] for t, b in frames.items()}).sort_index()
     ranks = relative_strength_rank(closes)
     market_ok = _market_state(result, (indexes or {}).get(MARKET_INDEX))
+    market_close = (indexes or {})[MARKET_INDEX]['close'] if result.kell_market != 'unavailable' else None
     recent: Dict[date, list] = {}  # signal date -> [(rs rank, ticker)] over the tracking window
     for ticker, raw in frames.items():
         if raw.index[-1].date() != as_of:
@@ -140,7 +141,8 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
             result.setups.append(_setup(ticker, member, bars, rank,
                                         holding=any(p.action == 'hold' for p in positions)))
         if 'volume' in raw:
-            _scan_kell(result, ticker, member, raw, ranks[ticker] if ticker in ranks else None, market_ok)
+            _scan_kell(result, ticker, member, raw, ranks[ticker] if ticker in ranks else None, market_ok,
+                       market_close)
 
     places = {(day, t): (k + 1, rank) for day, items in recent.items()
               for k, (rank, t) in enumerate(sorted(items, reverse=True))}
@@ -161,8 +163,8 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
                                               any(p.action == 'hold' for p in positions)))
 
     result.setups.sort(key=lambda s: (-(s.rs_rank if s.rs_rank is not None else -1), s.ticker))
-    # by stage, then pop-day / touch-day volume: larger volume did better in every test set
-    result.kell_setups.sort(key=lambda s: (s.stage != 'wedge_pop', -s.rvol, s.ticker))
+    # by stage, RS-line high first, then volume: both did better in every test set
+    result.kell_setups.sort(key=lambda s: (s.stage != 'wedge_pop', not s.rs_line_high, -s.rvol, s.ticker))
     result.kell_positions.sort(key=lambda p: (p.action == 'hold', p.ticker))
     result.positions.sort(key=lambda p: (p.action == 'hold', p.ticker))
     return result
@@ -179,13 +181,14 @@ def _market_state(result: ScanResult, index_bars: Optional[DataFrame]) -> pd.Ser
 
 
 def _scan_kell(result: ScanResult, ticker: str, member: tuple, raw: DataFrame,
-               ranks: Optional[pd.Series], market_ok: pd.Series) -> None:
+               ranks: Optional[pd.Series], market_ok: pd.Series, market_close: Optional[pd.Series]) -> None:
     frame = kell_frame(raw, market_ok=market_ok, rs_rank=ranks if ranks is not None else pd.Series(dtype=float))
     positions = kell_positions(ticker, member, frame)
     result.kell_positions += positions
     rank = frame['rs'].iat[-1]
+    at_high = market_close is not None and bool(rs_line_high(raw['close'], market_close.sort_index()).iat[-1])
     setup = kell_setup_today(ticker, member, frame, None if pd.isna(rank) else float(rank),
-                             holding=any(p.action == 'hold' for p in positions))
+                             holding=any(p.action == 'hold' for p in positions), rs_line_at_high=at_high)
     if setup:
         result.kell_setups.append(setup)
 

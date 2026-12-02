@@ -41,7 +41,8 @@ def result():
                    position('STAR', 'hold', 30, tier=1)]
     r.index_setups = [setup('^SPX', None, indexes=('SPY',))]
     r.kell_setups = [KellSetup(ticker='POPX', indexes=('SPX',), stage='wedge_pop', signal_date=date(2026, 11, 30),
-                               close=50.0, stop=47.5, risk_pct=5.0, ema20=48.0, rvol=2.4, rs_rank=0.95, holding=False)]
+                               close=50.0, stop=47.5, risk_pct=5.0, ema20=48.0, rvol=2.4, rs_rank=0.95, holding=False,
+                               rs_line_high=True)]
     r.kell_positions = [KellPosition(ticker='TRAIL', indexes=(), stage='ema_crossback', signal_date=date(2026, 11, 20),
                                      entry_date=date(2026, 11, 21), entry=100.0, stop=95.0, sessions=6,
                                      last_close=97.0, pnl_pct=-3.0, r_multiple=-0.6, ema20=98.0, action='sell_trail'),
@@ -139,7 +140,7 @@ class EmailTest(TestCase):
         self.assertIn('SPY', body)
         self.assertIn('OLD', body)
         self.assertIn('>POPX ★★<', body)
-        self.assertIn('>Wedge Pop<', body)
+        self.assertIn('>Wedge Pop ▲<', body)
         self.assertIn('SELL – closed below EMA20', body)
         self.assertIn('-0.60R', body)
         self.assertIn('Holding (1, R since entry): RIDE +3.0R', body)

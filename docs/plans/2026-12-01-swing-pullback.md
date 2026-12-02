@@ -45,11 +45,16 @@ It is read-only and uses the `MONGO_*` settings.
 
 ## Delivery
 
-- **Daily scan**: `swing_pullback_scan_task` is the last step of
-  `run_us_daily_updates_task` (16:05 ET, Monday to Friday). It runs only when today's
-  NYSE session has closed, so holidays are skipped.
+- **Daily scan**: `swing_pullback_scan_task` is a step of `run_us_daily_updates_task`
+  (16:05 ET, Monday to Friday). It is not on a fixed clock: it starts once the NDX and
+  S&P 500 daily bars, the SPX moving averages, market breadth and the index bars have
+  synced, which is around 16:45 ET. It runs before the Russell updates, which take hours.
+  - It scans the latest closed NYSE session, so a run that slips past midnight ET still
+    covers the right session.
   - It emails once per session. The `swing:pullback:sent:<date>` key in Redis prevents
-    repeats.
+    repeats, including on holidays.
+  - If more than 20% of stocks have no bar for that session, the sync is treated as
+    incomplete: nothing is sent and the key is not set, so a later run can still send.
 - **Email contents**:
   - index setups, to trade via SPY, QQQ or IWM;
   - the top 15 stock setups by RS;

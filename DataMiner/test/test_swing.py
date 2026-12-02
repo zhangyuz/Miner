@@ -103,6 +103,8 @@ class ScanTest(TestCase):
         self.assertIn('NEW', [s.ticker for s in result.setups])
         self.assertNotIn('FLAT', [s.ticker for s in result.setups])
         self.assertEqual(result.stale, ['OLD'])
+        self.assertEqual(result.scanned, 5)
+        self.assertAlmostEqual(result.stale_stock_share(), 0.2)
         actions = {p.ticker: p.action for p in result.positions}
         self.assertEqual(actions.get('HELD'), 'hold')
         self.assertEqual(actions.get('SOLD'), 'sell_ema5')

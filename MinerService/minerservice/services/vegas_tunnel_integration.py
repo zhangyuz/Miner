@@ -1,11 +1,13 @@
 import logging
-from datetime import datetime, time
+import time as time_module
+from datetime import datetime, time, timedelta, timezone
 from threading import Thread
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Protocol
 
 import pytz
 from dataminer import MarketDataShovel, TradeCalendarShovel, VegasTunnel
-from detonator import IntradayTaskScheduler, get_logger, make_db_connection
+from detonator import (IntradayTaskScheduler, get_logger, get_redis_client,
+                       make_db_connection)
 from pandas import DataFrame
 
 from ..utils import send_email
@@ -14,10 +16,33 @@ from ..utils.vegas_chart import (DISPLAY_TZ, build_chart_payload,
                                  summary_row)
 
 
+SIGNAL_COLUMNS = ('vegas_signal', 'wedge_signal')
+
+
+class AlertStore(Protocol):
+    def claim(self, key: str) -> bool:
+        """True the first time ``key`` is seen, False afterwards."""
+
+
+class RedisAlertStore:
+    """Remembers sent alerts in Redis so each signal is emailed once."""
+    PREFIX = 'vegas:alert:'
+    TTL_SECONDS = 7 * 24 * 3600
+
+    def claim(self, key: str) -> bool:
+        return bool(get_redis_client().set(self.PREFIX + key, '1', nx=True, ex=self.TTL_SECONDS))
+
+
 class VegasTunnelIntegration:
     INTERVALS = ['30m', '65m']
+    # Wait after a bar boundary so the data provider has published the last 5m bar.
+    SETTLE_SECONDS = 60
+    # Closed bars checked for new signals each run. Two covers a bar that was still
+    # incomplete on the previous run; the alert store stops it being sent twice.
+    ALERT_LOOKBACK_BARS = 2
 
-    def __init__(self, callback: Callable[[Dict[str, Dict[str, DataFrame]]], None] = None):
+    def __init__(self, callback: Callable[[Dict[str, Dict[str, DataFrame]]], None] = None,
+                 alert_store: Optional[AlertStore] = None):
         self.callback: Callable[[
             Dict[str, Dict[str, DataFrame]]], None] = callback or self._default_callback
         self.logger = get_logger('VegraTunnelIntegration', logging.DEBUG)
@@ -31,12 +56,17 @@ class VegasTunnelIntegration:
         self.bars: Optional[Dict[str, Dict[str, DataFrame]]] = {}
         self.trade_calendar: Optional[TradeCalendarShovel] = TradeCalendarShovel.get_instance(
         )
+        self.alert_store: AlertStore = alert_store or RedisAlertStore()
 
     def _interval_callback(self, intervals: List[str]) -> Any:
-        if not self.trade_calendar.is_mkt_open():
+        # The run at a boundary evaluates the bar that just ended, so check the market
+        # was open just before the boundary (this keeps the 16:00 run, skips 09:30).
+        trigger = datetime.now(timezone.utc)
+        if not self.trade_calendar.is_mkt_open(trigger - timedelta(minutes=1)):
             self.logger.info(
                 'Market not open, skipping update vegas tunnel signal...')
             return
+        time_module.sleep(self.SETTLE_SECONDS)
         mds: MarketDataShovel = MarketDataShovel.get_instance()
         tickers = [t.upper().replace('.', '-')
                    for t in mds.get_latest_index_tickers(index_name='ndx').tickers]
@@ -48,7 +78,7 @@ class VegasTunnelIntegration:
         if not intervals:
             return
         bars: Dict[str, Dict[str, DataFrame]] = self.vegas.update_signals(
-            tickers=tickers, intervals=intervals)
+            tickers=tickers, intervals=intervals, live=True, closed_only=True)
         self.bars = bars
         self.logger.debug('Updated vegas: %s', self.bars.keys())
         self.callback(bars)
@@ -62,10 +92,25 @@ class VegasTunnelIntegration:
         t = Thread(target=self._interval_callback, args=(intervals,))
         t.start()
 
-    @staticmethod
-    def _has_recent_signal(bars: DataFrame) -> bool:
-        recent = bars.iloc[-2:]
-        return bool((recent['wedge_signal'] != 0).any() or (recent['vegas_signal'] != 0).any())
+    def _new_signals(self, ticker: str, interval: str, bars: DataFrame) -> List[str]:
+        """Signals on the last closed bars that have not been emailed yet."""
+        new = []
+        recent = bars.iloc[-self.ALERT_LOOKBACK_BARS:]
+        for ts, row in recent.iterrows():
+            for column in SIGNAL_COLUMNS:
+                value = row.get(column)
+                if value is None or value != value or int(value) == 0:  # missing / NaN / none
+                    continue
+                key = f'{interval}:{ticker}:{ts.isoformat()}:{column}:{int(value)}'
+                try:
+                    fresh = self.alert_store.claim(key)
+                except Exception:  # pylint: disable=broad-exception-caught
+                    # Without the store, only the newest bar is new; older ones were sent before.
+                    self.logger.warning('Alert store unavailable, checking newest bar only', exc_info=True)
+                    fresh = ts == recent.index[-1]
+                if fresh:
+                    new.append(key)
+        return new
 
     def _default_callback(self, all_bars: Dict[str, Dict[str, DataFrame]]) -> None:
         interval_tickers: Dict[str, List[str]] = {}
@@ -75,9 +120,12 @@ class VegasTunnelIntegration:
             for ticker, bars in ticker_bars.items():
                 # One bad ticker must not stop the whole email.
                 try:
-                    if bars is None or len(bars) < 2 or not self._has_recent_signal(bars):
+                    if bars is None or len(bars) < 2:
                         continue
-                    self.logger.debug('%s -> signal\n%s', ticker, bars.iloc[-2:])
+                    new = self._new_signals(ticker, interval, bars)
+                    if not new:
+                        continue
+                    self.logger.info('New signals: %s', new)
                     # EMAs in `bars` were computed on full history; only slice here.
                     payloads.append(build_chart_payload(bars, ticker, interval))
                     rows.append(summary_row(bars, ticker, interval))

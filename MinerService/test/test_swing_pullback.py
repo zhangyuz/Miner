@@ -155,7 +155,7 @@ class EmailTest(TestCase):
         self.assertIn('OLD', body)
         self.assertIn('>POPX ★★<', body)
         self.assertIn('>Wedge Pop ▲<', body)
-        self.assertIn('SELL – closed below EMA20', body)
+        self.assertIn('SELL at next open – closed below EMA20', body)
         self.assertIn('-0.60R', body)
         self.assertIn('Holding (1, R since entry): RIDE +3.0R', body)
         self.assertIn('Kell setups active', body)
@@ -167,7 +167,7 @@ class EmailTest(TestCase):
         body = render_swing_html(r, tracked_positions(r, sp.TOP_N), sp.TOP_N)
         self.assertIn('below its 200-day average: no new Kell setups', body)
         self.assertNotIn('No Kell setup today', body)
-        self.assertIn('SELL – closed below EMA20', body)   # open trades still managed
+        self.assertIn('SELL at next open – closed below EMA20', body)   # open trades still managed
 
 
 class TaskTest(TestCase):

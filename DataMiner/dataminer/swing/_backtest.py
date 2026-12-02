@@ -95,10 +95,11 @@ def evaluate_kell(frames: Mapping[str, DataFrame], market_close: Optional[pd.Ser
     ``market_close``: ^SPX closes for the market filter (``None`` switches it off).
     Baselines: every ``baseline_every``-th uptrend bar (close > SMA200, SMA50 > SMA200), stop
     1.25 ATR below the close, same entry / trail / time exit; once on all such days and once
-    only on days that pass the market filter.
+    only on days that pass the market filter. Like the daily tracking, each ticker holds one
+    trade at a time (one per stage set, and one per baseline): signals while it is open are ignored.
     """
-    from ._kell import (STAGES, kell_frame, kell_trade_returns, market_uptrend,  # pylint: disable=import-outside-toplevel
-                        rs_line_high)
+    from ._kell import (STAGES, kell_frame, kell_trade_exits, market_uptrend,  # pylint: disable=import-outside-toplevel
+                        one_at_a_time, rs_line_high)
     market_ok = None if market_close is None else market_uptrend(market_close.sort_index())
     ranks = relative_strength_rank(pd.DataFrame({t: f['close'] for t, f in frames.items()}).sort_index())
     buckets: Dict[str, list] = {}
@@ -110,17 +111,21 @@ def evaluate_kell(frames: Mapping[str, DataFrame], market_close: Optional[pd.Ser
         usable = np.ones(len(frame), bool) if not start else (dates >= pd.Timestamp(start))
         uptrend = ((frame['close'] > frame['sma200']) & (frame['sma50'] > frame['sma200'])).to_numpy()
         sample = (np.arange(len(frame)) % baseline_every == 0) & (np.arange(len(frame)) >= 250)
-        base_ret = kell_trade_returns(frame, stops=(frame['close'] - 1.25 * frame['atr']).to_numpy(), cost=cost)
-        stage_ret = kell_trade_returns(frame, cost=cost)
-        masks = {'baseline (uptrend day, 1.25 ATR stop)': (usable & uptrend & sample, base_ret),
-                 'baseline, market filter on': (usable & uptrend & sample & frame['market_ok'].to_numpy(dtype=bool),
-                                                base_ret)}
+        base_ret, base_exit = kell_trade_exits(frame, stops=(frame['close'] - 1.25 * frame['atr']).to_numpy(),
+                                               cost=cost)
+        stage_ret, stage_exit = kell_trade_exits(frame, cost=cost)
+        base_days = uptrend & sample
+        market_days = base_days & frame['market_ok'].to_numpy(dtype=bool)
+        taken = one_at_a_time(np.any([frame[s].to_numpy() for s in STAGES], axis=0), stage_exit)
+        masks = {'baseline (uptrend day, 1.25 ATR stop)': (usable & one_at_a_time(base_days, base_exit), base_ret),
+                 'baseline, market filter on': (usable & one_at_a_time(market_days, base_exit), base_ret)}
         for stage in STAGES:
-            masks[stage] = (usable & frame[stage].to_numpy(), stage_ret)
+            masks[stage] = (usable & taken & frame[stage].to_numpy(), stage_ret)
         if market_close is not None:
             at_high = rs_line_high(frame['close'], market_close.sort_index()).to_numpy(dtype=bool)
-            masks['wedge_pop, RS line at 50-day high'] = (usable & frame['wedge_pop'].to_numpy() & at_high, stage_ret)
-            masks['wedge_pop, RS line not at high'] = (usable & frame['wedge_pop'].to_numpy() & ~at_high, stage_ret)
+            pops = usable & taken & frame['wedge_pop'].to_numpy()
+            masks['wedge_pop, RS line at 50-day high'] = (pops & at_high, stage_ret)
+            masks['wedge_pop, RS line not at high'] = (pops & ~at_high, stage_ret)
         for name, (mask, ret) in masks.items():
             mask = mask & ~np.isnan(ret)
             buckets.setdefault(name, []).append((dates[mask], ret[mask]))

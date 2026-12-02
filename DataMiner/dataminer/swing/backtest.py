@@ -36,10 +36,14 @@ def main(argv=None) -> pd.DataFrame:
     # one extra year so EMA200 is settled by the first signal date
     load_from = date.fromisoformat(args.start).replace(year=date.fromisoformat(args.start).year - 1)
     frames = load_daily_bars(tickers, start=load_from)
+    if not frames:
+        parser.error(f'no daily bars found for {len(tickers)} tickers; check the MONGO_* settings')
     if args.kell:
         spx = load_daily_bars(['^SPX'], start=load_from).get('^SPX')
-        result = evaluate_kell(frames, None if spx is None else spx['close'], cost=args.cost_bps / 1e4,
-                               start=args.start)
+        if spx is None:
+            # without ^SPX the market filter would silently be off
+            parser.error('--kell needs ^SPX daily bars for the market filter; none found')
+        result = evaluate_kell(frames, spx['close'], cost=args.cost_bps / 1e4, start=args.start)
     else:
         result = evaluate(frames, use_stop=args.stop, cost=args.cost_bps / 1e4,
                           with_rank=not args.index_series, start=args.start)

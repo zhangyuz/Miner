@@ -146,3 +146,46 @@ The marker therefore ranks setups and does not filter them. Keep watching it wit
   the Vegas "Swing list" column.
 - The legacy `WedgePop` (`wedge_status`, used by StkGuru and the API) and the Gemini
   analysis are unchanged. Replacing them is a separate decision.
+
+## Independent review fixes (2026-12-02)
+
+An independent review (Codex, read-only) found gaps between the backtest and what the
+email can execute. Fixed:
+
+- **Time exit.** After the 30th session the trade is sold at the next open, like the
+  EMA20 trail. Before, the backtest used that session's close, which an after-close
+  email cannot act on.
+- **One trade per ticker.** The backtest ignores signals while a trade on the ticker
+  is open, as the daily tracking already did. Baselines follow the same rule.
+- **First touch.** An EMA Crossback needs the first EMA10 touch since the last ≥ 2 ATR
+  extension bar. Before, only yesterday's low was checked, so a second touch counted.
+- **Last bar.** The vectorised backtest now checks the stop on the last bar.
+- **Operations:**
+  - The mail is marked sent only after SMTP accepts it.
+  - A stale ^SPX bar blocks only new setups; open trades are still tracked.
+  - Members with no bars count as missing data.
+  - `--kell` fails without ^SPX instead of switching the market filter off.
+  - The email labels risk % as measured from the signal close.
+
+Same data and periods, 2000–2026, per trade after 5 bp per side. Lift is measured
+against the market-filtered baseline:
+
+| Universe | Setup | n before → after | avg % before → after | lift before → after |
+|---|---|---|---|---|
+| S&P 500 + NDX | Wedge Pop | 2952 → 2921 | 0.89 → 0.93 | +0.74 → +0.76 |
+| S&P 500 + NDX | EMA Crossback | 12909 → 6292 | 0.56 → 0.69 | +0.41 → +0.52 |
+| Russell 2000 ex SPX/NDX | Wedge Pop | 10717 → 10528 | 0.43 → 0.37 | +0.39 → +0.31 |
+| Russell 2000 ex SPX/NDX | EMA Crossback | 33131 → 14756 | 0.76 → 0.88 | +0.72 → +0.82 |
+
+The first-touch rule halves the Crossbacks and raises their average in both universes.
+The one exception is Russell 2000 in 2013–19: 0.44% → 0.29%, still above its baseline.
+
+Still open, from the same review. Treat the lifts above as exploratory until these are
+done:
+
+- **Survivorship.** The backtest uses today's index members.
+- **Baseline matching.** The baseline is not matched on RS, stop distance or date.
+- **Out-of-sample status.** Russell 2000 was used to choose the filters, so it is no
+  longer out of sample.
+- **Costs.** 5 bp per side is low for illiquid small caps.
+- **Wedge Pop definition.** It does not test for a converging wedge.

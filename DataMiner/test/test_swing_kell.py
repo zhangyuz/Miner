@@ -5,7 +5,8 @@ import numpy as np
 import pandas as pd
 from dataminer.swing import (KELL_STAGES, evaluate_kell, kell_frame,
                              kell_trade_returns, scan, simulate_kell_trade)
-from dataminer.swing._kell import MAX_HOLD, kell_positions, market_uptrend, rs_line_high
+from dataminer.swing._kell import (MAX_HOLD, kell_positions, kell_trade_exits, market_uptrend, one_at_a_time,
+                                   rs_line_high)
 
 NO_FILTERS = {'market_ok': None, 'rs_rank': None}
 
@@ -116,6 +117,22 @@ class CrossbackRuleTest(TestCase):
         expected = min(frame['low'].iat[i], frame['ema20'].iat[i]) - 0.25 * frame['atr'].iat[i]
         self.assertAlmostEqual(frame['stop'].iat[i], expected)
 
+    def test_second_touch_is_not_a_crossback(self):
+        closes = list(100 * np.exp(0.002 * np.arange(300)))
+        closes += [closes[-1] * (1 + 0.02 * k) for k in range(1, 9)]
+        closes += [closes[-1] * (1 - 0.015 * k) for k in range(1, 5)]          # first touch on the last bar
+        closes += [closes[-1] * 1.01, closes[-1] * 1.005]                       # lifts off, then touches again
+        bars = ohlcv(closes, spread=0.002)
+        bars.iloc[-2, bars.columns.get_loc('low')] = bars['close'].iat[-2] - 0.02   # yesterday stayed above EMA10
+        f = kell_frame(bars, **NO_FILTERS)
+        self.assertTrue(f['ema_crossback'].iat[-3])
+        # yesterday above EMA10, today at it, close above EMA20, extension 3 bars back...
+        self.assertGreater(f['low'].iat[-2], f['ema10'].iat[-2])
+        self.assertLessEqual(f['low'].iat[-1], f['ema10'].iat[-1])
+        self.assertGreater(f['close'].iat[-1], f['ema20'].iat[-1])
+        # ...but EMA10 was already touched after that extension
+        self.assertFalse(f['ema_crossback'].iat[-1])
+
 
 def trade_frame(opens, lows, closes, ema20, stop=90.0, atr=4.0):
     n = len(closes)
@@ -146,23 +163,35 @@ class TradeTest(TestCase):
         f = trade_frame([100, 90.5, 95], [98, 90.2, 94], [100, 95, 96], [95, 95, 95])
         self.assertEqual(simulate_kell_trade(f, 0).reason, 'skipped')
 
-    def test_time_exit(self):
+    def test_time_exit_sells_next_open(self):
         n = MAX_HOLD + 3
-        f = trade_frame([100] * n, [99] * n, [101] * n, [95] * n)
+        f = trade_frame([100] * (n - 1) + [104], [99] * n, [101] * n, [95] * n)
+        f.iloc[MAX_HOLD + 1, f.columns.get_loc('open')] = 103
         t = simulate_kell_trade(f, 0)
-        self.assertEqual((t.reason, t.exit_index), ('time', MAX_HOLD))
+        self.assertEqual((t.reason, t.exit_index, t.exit), ('time', MAX_HOLD + 1, 103))
+        pending = simulate_kell_trade(f.iloc[:MAX_HOLD + 1], 0)
+        self.assertEqual((pending.reason, pending.exit_index, pending.exit), ('time', MAX_HOLD + 1, None))
+
+    def test_one_trade_per_ticker(self):
+        signals = np.array([1, 1, 0, 1, 0, 1, 1, 0], bool)
+        exits = np.array([3, 4, -1, 5, -1, -1, 7, -1])
+        # 0 open until bar 3: 1 ignored; 3 open until 5; 5 skipped (no exit) does not block 6
+        self.assertEqual(np.flatnonzero(one_at_a_time(signals, exits)).tolist(), [0, 3, 6])
 
     def test_vectorised_returns_match_simulation(self):
         rng = np.random.default_rng(4)
         bars = ohlcv(100 * np.exp(np.cumsum(rng.normal(0.0005, 0.02, 900))), rng.uniform(5e5, 3e6, 900))
         frame = kell_frame(bars, **NO_FILTERS)
         fast = kell_trade_returns(frame, cost=0)
-        for i in range(260, len(frame) - MAX_HOLD - 3, 11):
+        _, exits = kell_trade_exits(frame, cost=0)
+        for i in range(260, len(frame) - 1, 7):
             t = simulate_kell_trade(frame, i)
-            if t.reason == 'skipped':
-                self.assertTrue(np.isnan(fast[i]))
-            elif t.exit is not None:
+            if t.reason == 'skipped' or t.exit is None:
+                self.assertTrue(np.isnan(fast[i]), msg=i)
+                self.assertEqual(exits[i], -1)
+            else:
                 self.assertAlmostEqual(fast[i], t.exit / t.entry - 1, places=12, msg=i)
+                self.assertEqual(exits[i], t.exit_index)
 
 
 class PositionsTest(TestCase):
@@ -178,6 +207,12 @@ class PositionsTest(TestCase):
         sold_earlier = trade_frame([100, 100, 101, 97, 98], [98, 97, 96, 95, 96], [100, 102, 94, 96, 97],
                                    [95] * 5)
         self.assertEqual(kell_positions('X', (), sold_earlier), [])
+        n = MAX_HOLD + 1
+        day_30 = trade_frame([100] * n, [99] * n, [101] * n, [95] * n)
+        p, = kell_positions('X', (), day_30)
+        self.assertEqual((p.action, p.sessions), ('sell_time', MAX_HOLD))   # sell at the next open
+        sold_at_open = trade_frame([100] * (n + 1), [99] * (n + 1), [101] * (n + 1), [95] * (n + 1))
+        self.assertEqual(kell_positions('X', (), sold_at_open), [])
 
 
 class ScanAndBacktestTest(TestCase):

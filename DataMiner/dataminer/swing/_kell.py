@@ -14,7 +14,9 @@ Wedge Pop
 EMA Crossback
   advance: within the previous 15 sessions the close was >= 2 ATR above EMA10, EMA10 > EMA20 >
            SMA50, SMA50 above its value 20 sessions ago, close > SMA200;
-  touch  : today's low reaches EMA10 (yesterday's did not) and the close holds above EMA20;
+  touch  : today's low reaches EMA10 for the first time since the last >= 2 ATR extension bar
+           (every low from that bar through yesterday stayed above EMA10) and the close holds
+           above EMA20;
   stop   : min(low, EMA20) - 0.25 ATR.
 
 Filters (validated on S&P 500 + NDX 2000-14, hold-out 2015-26 and unseen Russell 2000 names):
@@ -26,15 +28,17 @@ leaders making new highs while the index lags; the RS-line-high pops did better 
 (S&P 500 + NDX and Russell 2000, 2000-14 and 2015-26) but with wide errors, so it ranks, not filters.
 
 Trade: buy at the next open (skip when it opens within 0.25 ATR of the stop); the stop is hit
-intraday; after a close below EMA20 sell at the next open; sell at the close after MAX_HOLD
-sessions.
+intraday; after a close below EMA20, or at the close of the MAX_HOLD-th session, sell at the next
+open (the email arrives after the close, so the next open is the first executable price). One
+trade per ticker at a time: signals while a trade is open are ignored, in the backtest as in the
+daily tracking.
 
 Base n Break, Exhaustion Extension and a pre-pop ATR-contraction filter were tested and did not
 beat the baseline out of sample (docs/plans/2026-12-01-kell-stages.md).
 """
 from dataclasses import dataclass
 from datetime import date
-from typing import Optional
+from typing import Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -102,7 +106,10 @@ def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Opti
     pop = cross_up & (out['clv'] >= 0.5) & (out['rvol'] >= POP_RVOL)
     advance = ((ext10.shift().rolling(15).max() >= 2) & (e10 > e20) & (e20 > sma50)
                & (sma50 > sma50.shift(20)) & (c > sma200))
-    touch = (lo <= e10) & (c > e20) & (lo.shift() > e10.shift())
+    bar = pd.Series(np.arange(len(out)), index=out.index, dtype=float)
+    last_extension = bar.where(ext10 >= 2).ffill().shift()          # latest extension bar before today
+    last_touch = bar.where(lo <= e10).ffill().shift().fillna(-1)     # latest EMA10 touch before today
+    touch = (lo <= e10) & (c > e20) & (last_touch < last_extension)
 
     history = np.arange(len(out)) >= MIN_HISTORY
     market = out['market_ok'].to_numpy(dtype=bool)
@@ -135,38 +142,58 @@ def simulate_kell_trade(frame: DataFrame, i: int) -> Optional[KellTrade]:
     for j in range(i + 1, min(i + MAX_HOLD, n - 1) + 1):
         if lo[j] <= stop:
             return KellTrade(i, entry, stop, j, float(min(stop, o[j])), 'stop')
-        if c[j] < e20[j]:
+        if c[j] < e20[j] or j == i + MAX_HOLD:
             # sold at the next open; while that bar does not exist yet the exit is pending
-            return KellTrade(i, entry, stop, j + 1, float(o[j + 1]) if j + 1 < n else None, 'trail')
-        if j == i + MAX_HOLD:
-            return KellTrade(i, entry, stop, j, float(c[j]), 'time')
+            return KellTrade(i, entry, stop, j + 1, float(o[j + 1]) if j + 1 < n else None,
+                             'trail' if c[j] < e20[j] else 'time')
     return KellTrade(i, entry, stop, None, None, 'open')
 
 
-def kell_trade_returns(frame: DataFrame, stops: Optional[np.ndarray] = None, cost: float = 0.0005) -> np.ndarray:
-    """Net return of the trade signalled on every bar (NaN when skipped or incomplete).
+def kell_trade_exits(frame: DataFrame, stops: Optional[np.ndarray] = None,
+                     cost: float = 0.0005) -> Tuple[np.ndarray, np.ndarray]:
+    """Net return and exit bar of the trade signalled on every bar.
 
+    Return is NaN and exit -1 when the trade is skipped or not finished by the last bar.
     ``stops`` overrides the per-bar stop (the baseline uses close - 1.25 ATR).
     """
     o, lo, c, e20, atr = (frame[k].to_numpy() for k in ('open', 'low', 'close', 'ema20', 'atr'))
     stop = frame['stop'].to_numpy() if stops is None else np.asarray(stops, dtype=float)
     n = len(c)
-    out = np.full(n, np.nan)
-    for i in range(n - 2):
+    ret, exits = np.full(n, np.nan), np.full(n, -1)
+    for i in range(n - 1):
         entry = o[i + 1]
         if not entry - stop[i] >= MIN_RISK_ATR * atr[i]:
             continue
-        for j in range(i + 1, min(i + MAX_HOLD, n - 2) + 1):
+        for j in range(i + 1, min(i + MAX_HOLD, n - 1) + 1):
             if lo[j] <= stop[i]:
-                out[i] = min(stop[i], o[j]) / entry - 1
+                ret[i], exits[i] = min(stop[i], o[j]) / entry - 1, j
                 break
-            if c[j] < e20[j]:
-                out[i] = o[j + 1] / entry - 1
+            if c[j] < e20[j] or j == i + MAX_HOLD:
+                if j + 1 < n:
+                    ret[i], exits[i] = o[j + 1] / entry - 1, j + 1
                 break
-            if j == i + MAX_HOLD:
-                out[i] = c[j] / entry - 1
-                break
-    return out - 2 * cost
+    return ret - 2 * cost, exits
+
+
+def kell_trade_returns(frame: DataFrame, stops: Optional[np.ndarray] = None, cost: float = 0.0005) -> np.ndarray:
+    """Net return of the trade signalled on every bar (NaN when skipped or incomplete)."""
+    return kell_trade_exits(frame, stops, cost)[0]
+
+
+def one_at_a_time(signals: np.ndarray, exits: np.ndarray) -> np.ndarray:
+    """Signals taken when one trade per ticker is open at a time (as ``kell_positions`` tracks them).
+
+    A signal is ignored while an earlier trade is open, i.e. before that trade's exit bar; a
+    skipped or unfinished signal (exit -1) does not block later ones.
+    """
+    taken = np.zeros(len(signals), bool)
+    busy_until = -1
+    for i in np.flatnonzero(signals):
+        if i < busy_until or exits[i] < 0:
+            continue
+        taken[i] = True
+        busy_until = exits[i]
+    return taken
 
 
 @dataclass(frozen=True)
@@ -177,7 +204,7 @@ class KellSetup:
     signal_date: date
     close: float
     stop: float
-    risk_pct: float          # (close - stop) / close
+    risk_pct: float          # (close - stop) / close; the real risk is set by the next open
     ema20: float             # trail: a close below it ends the trade
     rvol: float
     rs_rank: Optional[float]
@@ -199,7 +226,7 @@ class KellPosition:
     pnl_pct: float
     r_multiple: float        # (last close - entry) / (entry - stop)
     ema20: float
-    action: str              # 'hold', 'sell_trail' (next open), 'sell_time', 'stopped' (today)
+    action: str              # 'hold', 'sell_trail' / 'sell_time' (next open), 'stopped' (today)
 
 
 _ACTIONS = {'open': 'hold', 'trail': 'sell_trail', 'time': 'sell_time', 'stop': 'stopped'}
@@ -216,13 +243,10 @@ def kell_positions(ticker: str, indexes: tuple, frame: DataFrame) -> list:
         trade = simulate_kell_trade(frame, i)
         if trade is None or trade.reason == 'skipped':
             continue
-        pending = trade.reason == 'trail' and trade.exit is None
-        if trade.exit_index is not None and trade.exit_index < last and not pending:
+        pending = trade.reason in ('trail', 'time') and trade.exit is None   # sell at the next open
+        if not pending and trade.exit_index is not None and (trade.exit_index < last or trade.reason != 'stop'):
             busy_until = trade.exit_index
-            continue  # closed before today
-        if trade.reason == 'trail' and not pending:
-            busy_until = trade.exit_index
-            continue  # sold at today's open
+            continue  # closed before today, or sold at today's open
         busy_until = last + 1
         close = float(frame['close'].iat[last])
         mark = trade.exit if trade.reason == 'stop' else close

@@ -47,7 +47,8 @@ def _position_rows(positions: Iterable[Position]) -> List[List[str]]:
 
 
 KELL_STAGE_NAMES = {'wedge_pop': 'Wedge Pop', 'ema_crossback': 'EMA Crossback'}
-KELL_ACTIONS = {'hold': 'Hold', 'sell_trail': 'SELL – closed below EMA20', 'sell_time': f'SELL – {KELL_MAX_HOLD}-session limit',
+KELL_ACTIONS = {'hold': 'Hold', 'sell_trail': 'SELL at next open – closed below EMA20',
+                'sell_time': f'SELL at next open – {KELL_MAX_HOLD}-session limit',
                 'stopped': 'Stopped out today'}
 
 
@@ -74,13 +75,14 @@ def _kell_section(result: ScanResult) -> List[str]:
              f'({len(result.kell_setups)})</h3>',
              f'<p><b>Market: {html.escape(market)}</b></p>',
              '<p>Buy at the next open (skip it if it opens within 0.25 ATR of the stop); the stop is intraday; '
-             f'after a close below EMA20 sell at the next open; at most {KELL_MAX_HOLD} sessions. '
+             f'after a close below EMA20, or after {KELL_MAX_HOLD} sessions, sell at the next open. '
+             'Risk = (close − stop) / close; recompute it from your actual entry at the open. '
              'Wedge Pop: after a drift into the 10/20 EMAs, a close back above both on ≥2× volume in an uptrend '
              '(stop = pop-day low). EMA Crossback: first pullback to EMA10 after an advance, holding EMA20, '
              'RS top 20% only (stop = below EMA20). ▲ = RS line (close / ^SPX) at a 50-session high: those '
              'Wedge Pops did better in every test set. Sorted by stage, ▲ first, then volume.</p>']
     if result.kell_setups:
-        parts.append(_table(['Ticker', 'Stage', 'Index', 'Close', 'Stop', 'Risk', 'Volume', 'RS rank', 'EMA20', 'Note'],
+        parts.append(_table(['Ticker', 'Stage', 'Index', 'Close', 'Stop', 'Risk vs close', 'Volume', 'RS rank', 'EMA20', 'Note'],
                             _kell_setup_rows(result.kell_setups)))
     else:
         parts.append('<p>No Kell setup today.</p>' if result.kell_market == 'up' else '')
@@ -94,7 +96,7 @@ def _kell_section(result: ScanResult) -> List[str]:
         parts.append(f'<p>Holding ({len(holds)}, R since entry): {html.escape(listed)}</p>')
     parts.append('<p style="color:#666;">Trend-following: ~30–35% winners, gains come from the few large ones. '
                  'Backtest 2000–2026 (next-open entry, 5 bp/side), per trade vs the same exit on random uptrend '
-                 'days in the same market regime: Wedge Pop +0.4–0.7%, EMA Crossback (RS top 20%) +0.4–0.7% '
+                 'days in the same market regime: Wedge Pop +0.3–0.8%, EMA Crossback (RS top 20%) +0.5–0.8% '
                  '(S&amp;P 500+NDX and unseen Russell 2000 names; positive in 2000–12, 2013–19 and 2020–26).</p>')
     return parts
 

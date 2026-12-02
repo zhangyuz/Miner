@@ -48,6 +48,7 @@ def result():
                         KellPosition(ticker='RIDE', indexes=(), stage='wedge_pop', signal_date=date(2026, 11, 10),
                                      entry_date=date(2026, 11, 11), entry=20.0, stop=19.0, sessions=14,
                                      last_close=23.0, pnl_pct=15.0, r_multiple=3.0, ema20=21.5, action='hold')]
+    r.kell_market = 'up'
     r.stale = ['OLD']
     r.scanned = 500
     return r
@@ -142,6 +143,16 @@ class EmailTest(TestCase):
         self.assertIn('SELL – closed below EMA20', body)
         self.assertIn('-0.60R', body)
         self.assertIn('Holding (1, R since entry): RIDE +3.0R', body)
+        self.assertIn('Kell setups active', body)
+
+    def test_kell_paused_below_200_day_average(self):
+        from dataminer.swing import tracked_positions
+        r = result()
+        r.kell_market, r.kell_setups = 'down', []
+        body = render_swing_html(r, tracked_positions(r, sp.TOP_N), sp.TOP_N)
+        self.assertIn('below its 200-day average: no new Kell setups', body)
+        self.assertNotIn('No Kell setup today', body)
+        self.assertIn('SELL – closed below EMA20', body)   # open trades still managed
 
 
 class TaskTest(TestCase):

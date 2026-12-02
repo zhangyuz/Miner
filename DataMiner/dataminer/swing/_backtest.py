@@ -87,26 +87,33 @@ def evaluate(frames: Mapping[str, DataFrame], periods: Sequence[Tuple[str, str, 
     return pd.DataFrame(rows)
 
 
-def evaluate_kell(frames: Mapping[str, DataFrame], periods: Sequence[Tuple[str, str, str]] = DEFAULT_PERIODS,
-                  cost: float = 0.0005, start: Optional[str] = None, baseline_every: int = 5) -> DataFrame:
-    """Per-trade statistics for the Kell stages and a matched baseline.
+def evaluate_kell(frames: Mapping[str, DataFrame], market_close: Optional[pd.Series],
+                  periods: Sequence[Tuple[str, str, str]] = DEFAULT_PERIODS, cost: float = 0.0005,
+                  start: Optional[str] = None, baseline_every: int = 5) -> DataFrame:
+    """Per-trade statistics for the Kell stages and matched baselines.
 
-    Baseline: every ``baseline_every``-th uptrend bar (close > SMA200 > ...), stop 1.25 ATR below
-    the close, same entry / trail / time exit.
+    ``market_close``: ^SPX closes for the market filter (``None`` switches it off).
+    Baselines: every ``baseline_every``-th uptrend bar (close > SMA200, SMA50 > SMA200), stop
+    1.25 ATR below the close, same entry / trail / time exit; once on all such days and once
+    only on days that pass the market filter.
     """
-    from ._kell import STAGES, kell_frame, kell_trade_returns  # pylint: disable=import-outside-toplevel
+    from ._kell import STAGES, kell_frame, kell_trade_returns, market_uptrend  # pylint: disable=import-outside-toplevel
+    market_ok = None if market_close is None else market_uptrend(market_close.sort_index())
+    ranks = relative_strength_rank(pd.DataFrame({t: f['close'] for t, f in frames.items()}).sort_index())
     buckets: Dict[str, list] = {}
-    for raw in frames.values():
+    for ticker, raw in frames.items():
         if len(raw) < 260 or 'volume' not in raw:
             continue
-        frame = kell_frame(raw.sort_index())
+        frame = kell_frame(raw.sort_index(), market_ok=market_ok, rs_rank=ranks[ticker])
         dates = frame.index
         usable = np.ones(len(frame), bool) if not start else (dates >= pd.Timestamp(start))
         uptrend = ((frame['close'] > frame['sma200']) & (frame['sma50'] > frame['sma200'])).to_numpy()
         sample = (np.arange(len(frame)) % baseline_every == 0) & (np.arange(len(frame)) >= 250)
         base_ret = kell_trade_returns(frame, stops=(frame['close'] - 1.25 * frame['atr']).to_numpy(), cost=cost)
         stage_ret = kell_trade_returns(frame, cost=cost)
-        masks = {f'baseline (uptrend day, 1.25 ATR stop)': (usable & uptrend & sample, base_ret)}
+        masks = {'baseline (uptrend day, 1.25 ATR stop)': (usable & uptrend & sample, base_ret),
+                 'baseline, market filter on': (usable & uptrend & sample & frame['market_ok'].to_numpy(dtype=bool),
+                                                base_ret)}
         for stage in STAGES:
             masks[stage] = (usable & frame[stage].to_numpy(), stage_ret)
         for name, (mask, ret) in masks.items():

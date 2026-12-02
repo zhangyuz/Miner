@@ -71,11 +71,44 @@ Lift is the average return per trade minus the baseline, with an EMA20 trail and
 
     For small caps, Wedge Pop shows no edge before 2013; its edge comes from 2013 onward.
 
+## Filters added after the deep study (2026-12-01)
+
+Two findings held on S&P 500 + NDX in 2000–14, in 2015–26, and on unseen Russell 2000
+names:
+
+- **Market filter.** Take both stages only while ^SPX closes above its 200-day SMA.
+  - Below that line neither stage beat the baseline. On Russell 2000 names the lift
+    was −0.01% to −0.11%.
+  - The Kell sleeve's 2008 return went from −42.6% to −0.8%. Its max drawdown for
+    2000–14 went from −53% to −28%.
+- **RS filter.** Take EMA Crossback only for the top 20% by relative strength.
+  - For that group the lift was +0.37% in 2000–14 and +0.61% in 2015–26 on
+    Russell 2000 names (3–4 standard errors). For everyone else it was about 0.
+  - Wedge Pop RS buckets were not significant on small caps, so Wedge Pop has no RS
+    filter.
+- **Ordering.** Volume ranks setups within a stage. Lift rose with volume in every
+  test set: Russell 2000 EMA Crossback gained +1.2% to +1.7% above 3× volume.
+
+The production CLI with both filters returns these figures per trade. The lift is
+measured against the baseline with the same market filter.
+
+| | Universe | Avg | Lift | 2000–12 | 2013–19 | 2020–now |
+|---|---|---|---|---|---|---|
+| Wedge Pop | S&P 500 + NDX | +0.89% | +0.74% | +1.01% | +1.18% | +0.34% |
+| Wedge Pop | Russell 2000 | +0.43% | +0.39% | +0.14% | +0.78% | +0.37% |
+| EMA Crossback | S&P 500 + NDX | +0.56% | +0.41% | +0.40% | +0.45% | +0.86% |
+| EMA Crossback | Russell 2000 | +0.76% | +0.72% | +1.02% | +0.44% | +0.79% |
+
+The filtered baseline averages +0.15% per trade on S&P 500 + NDX and +0.04% on
+Russell 2000. EMA Crossback signals fall by about 55–60%.
+
 ## Implementation
 
 - `DataMiner/dataminer/swing/_kell.py` holds the rules, trade simulation and live
   position tracking. The scanner, the backtest and the email all use it.
-- `scan()` adds `kell_setups` and `kell_positions`.
+- `scan()` adds `kell_setups`, `kell_positions` and `kell_market` (`up`, `down` or
+  `unavailable`). New setups are withheld unless the current ^SPX bar is above its
+  200-day SMA.
 - The daily swing email gains a Kell section:
   - setups, with stop, risk %, volume and RS;
   - exits due (closed below EMA20, time limit, stopped);

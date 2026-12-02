@@ -6,7 +6,10 @@ from typing import Dict, List, Mapping, Optional
 import pandas as pd
 from pandas import DataFrame
 
-from ._kell import KellPosition, KellSetup, kell_frame, kell_positions, kell_setup_today
+from ._kell import (KellPosition, KellSetup, kell_frame, kell_positions, kell_setup_today,
+                    market_uptrend)
+
+MARKET_INDEX = '^SPX'
 from ._rules import (MAX_HOLD, STOP_ATR, add_indicators, rs_tier,
                      relative_strength_rank, simulate_trade)
 
@@ -57,6 +60,7 @@ class ScanResult:
     index_positions: List[Position] = field(default_factory=list)
     kell_setups: List[KellSetup] = field(default_factory=list)
     kell_positions: List[KellPosition] = field(default_factory=list)
+    kell_market: str = 'unavailable'  # 'up' / 'down': ^SPX vs its 200-day SMA on as_of
     stale: List[str] = field(default_factory=list)  # tickers whose last bar is older than as_of
     scanned: int = 0  # stock tickers with any data
 
@@ -116,6 +120,7 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
 
     closes = pd.DataFrame({t: b['close'] for t, b in frames.items()}).sort_index()
     ranks = relative_strength_rank(closes)
+    market_ok = _market_state(result, (indexes or {}).get(MARKET_INDEX))
     recent: Dict[date, list] = {}  # signal date -> [(rs rank, ticker)] over the tracking window
     for ticker, raw in frames.items():
         if raw.index[-1].date() != as_of:
@@ -135,7 +140,7 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
             result.setups.append(_setup(ticker, member, bars, rank,
                                         holding=any(p.action == 'hold' for p in positions)))
         if 'volume' in raw:
-            _scan_kell(result, ticker, member, raw, ranks[ticker].iat[-1] if ticker in ranks else None)
+            _scan_kell(result, ticker, member, raw, ranks[ticker] if ticker in ranks else None, market_ok)
 
     places = {(day, t): (k + 1, rank) for day, items in recent.items()
               for k, (rank, t) in enumerate(sorted(items, reverse=True))}
@@ -156,17 +161,29 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
                                               any(p.action == 'hold' for p in positions)))
 
     result.setups.sort(key=lambda s: (-(s.rs_rank if s.rs_rank is not None else -1), s.ticker))
-    result.kell_setups.sort(key=lambda s: (s.stage != 'wedge_pop', -(s.rs_rank if s.rs_rank is not None else -1),
-                                           s.ticker))
+    # by stage, then pop-day / touch-day volume: larger volume did better in every test set
+    result.kell_setups.sort(key=lambda s: (s.stage != 'wedge_pop', -s.rvol, s.ticker))
     result.kell_positions.sort(key=lambda p: (p.action == 'hold', p.ticker))
     result.positions.sort(key=lambda p: (p.action == 'hold', p.ticker))
     return result
 
 
-def _scan_kell(result: ScanResult, ticker: str, member: tuple, raw: DataFrame, rank) -> None:
-    frame = kell_frame(raw)
+def _market_state(result: ScanResult, index_bars: Optional[DataFrame]) -> pd.Series:
+    """^SPX uptrend flags by date. Missing or stale index data blocks new Kell setups."""
+    if index_bars is None or index_bars.empty or index_bars.index.max().date() != result.as_of:
+        result.kell_market = 'unavailable'
+        return pd.Series(dtype=bool)
+    flags = market_uptrend(index_bars.sort_index()['close'])
+    result.kell_market = 'up' if bool(flags.iat[-1]) else 'down'
+    return flags
+
+
+def _scan_kell(result: ScanResult, ticker: str, member: tuple, raw: DataFrame,
+               ranks: Optional[pd.Series], market_ok: pd.Series) -> None:
+    frame = kell_frame(raw, market_ok=market_ok, rs_rank=ranks if ranks is not None else pd.Series(dtype=float))
     positions = kell_positions(ticker, member, frame)
     result.kell_positions += positions
+    rank = frame['rs'].iat[-1]
     setup = kell_setup_today(ticker, member, frame, None if pd.isna(rank) else float(rank),
                              holding=any(p.action == 'hold' for p in positions))
     if setup:

@@ -17,6 +17,10 @@ EMA Crossback
   touch  : today's low reaches EMA10 (yesterday's did not) and the close holds above EMA20;
   stop   : min(low, EMA20) - 0.25 ATR.
 
+Filters (validated on S&P 500 + NDX 2000-14, hold-out 2015-26 and unseen Russell 2000 names):
+  market : both stages only while ^SPX closes above its 200-day SMA (no edge below it);
+  RS     : EMA Crossback only for the top 20% by relative strength (no edge for the rest).
+
 Trade: buy at the next open (skip when it opens within 0.25 ATR of the stop); the stop is hit
 intraday; after a close below EMA20 sell at the next open; sell at the close after MAX_HOLD
 sessions.
@@ -39,6 +43,8 @@ MAX_HOLD = 30
 MIN_HISTORY = 250
 POP_RVOL = 2.0
 MIN_RISK_ATR = 0.25
+MARKET_SMA = 200
+CROSSBACK_MIN_RS = 0.8
 STAGES = ('wedge_pop', 'ema_crossback')
 
 _SLOPE_X = np.arange(10) - 4.5
@@ -52,10 +58,23 @@ def _rolling_slope(series: pd.Series, window: int = 10) -> pd.Series:
     return pd.Series(out, index=series.index)
 
 
-def kell_frame(bars: DataFrame) -> DataFrame:
-    """Indicators, ``wedge_pop`` / ``ema_crossback`` flags and ``stop`` for daily OHLCV bars."""
+def market_uptrend(index_close: pd.Series) -> pd.Series:
+    """True on sessions where the market index closes above its MARKET_SMA-day average."""
+    return index_close > index_close.rolling(MARKET_SMA).mean()
+
+
+def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Optional[pd.Series]) -> DataFrame:
+    """Indicators, ``wedge_pop`` / ``ema_crossback`` flags and ``stop`` for daily OHLCV bars.
+
+    ``market_ok``: ``market_uptrend`` of ^SPX; ``rs_rank``: this ticker's relative-strength
+    percentile. Both are by date; a date missing from either fails the filter. Pass ``None``
+    to switch a filter off (research and tests only; production always passes both).
+    """
     c, h, lo, v = bars['close'], bars['high'], bars['low'], bars['volume']
     out = bars[['open', 'high', 'low', 'close', 'volume']].copy()
+    out['market_ok'] = (True if market_ok is None
+                        else market_ok.reindex(out.index).fillna(False).astype(bool))
+    out['rs'] = np.nan if rs_rank is None else rs_rank.reindex(out.index)
     e10 = out['ema10'] = c.ewm(span=10, adjust=False).mean()
     e20 = out['ema20'] = c.ewm(span=20, adjust=False).mean()
     sma50 = out['sma50'] = c.rolling(50).mean()
@@ -75,8 +94,10 @@ def kell_frame(bars: DataFrame) -> DataFrame:
     touch = (lo <= e10) & (c > e20) & (lo.shift() > e10.shift())
 
     history = np.arange(len(out)) >= MIN_HISTORY
-    out['wedge_pop'] = (wedge & pop & uptrend).to_numpy() & history
-    out['ema_crossback'] = (advance & touch).to_numpy() & history & ~out['wedge_pop'].to_numpy()
+    market = out['market_ok'].to_numpy(dtype=bool)
+    leader = np.ones(len(out), bool) if rs_rank is None else (out['rs'] > CROSSBACK_MIN_RS).to_numpy()
+    out['wedge_pop'] = (wedge & pop & uptrend).to_numpy() & history & market
+    out['ema_crossback'] = (advance & touch).to_numpy() & history & market & leader & ~out['wedge_pop'].to_numpy()
     out['stop'] = np.where(out['wedge_pop'], lo, np.minimum(lo, e20) - 0.25 * atr)
     return out
 

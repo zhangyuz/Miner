@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from pandas import DataFrame
 
-from ._rules import (LEADER_RANK, MAX_HOLD, MIN_HISTORY, STOP_ATR,
+from ._rules import (MAX_HOLD, MIN_HISTORY, STOP_ATR, TIER_RANKS,
                      add_indicators, relative_strength_rank)
 
 DEFAULT_PERIODS: Tuple[Tuple[str, str, str], ...] = (
@@ -51,7 +51,7 @@ def _stats(x: np.ndarray) -> Dict[str, float]:
 def evaluate(frames: Mapping[str, DataFrame], periods: Sequence[Tuple[str, str, str]] = DEFAULT_PERIODS,
              use_stop: bool = False, cost: float = 0.0005, with_rank: bool = True,
              start: Optional[str] = None) -> DataFrame:
-    """Per-trade statistics for baseline, pullback and (optionally) pullback + RS leader."""
+    """Per-trade statistics for baseline, pullback and (optionally) pullback by RS tier."""
     ranks = None
     if with_rank and len(frames) > 1:
         ranks = relative_strength_rank(pd.DataFrame({t: f['close'] for t, f in frames.items()}).sort_index())
@@ -69,8 +69,11 @@ def evaluate(frames: Mapping[str, DataFrame], periods: Sequence[Tuple[str, str, 
         setups = {'baseline (close > EMA200)': uptrend, 'pullback (RSI2 < 10)': usable & bars['setup'].to_numpy()}
         if ranks is not None:
             # rank known at the signal close
-            leader = (ranks[ticker].reindex(dates) > LEADER_RANK).to_numpy()
-            setups['pullback + RS leader'] = setups['pullback (RSI2 < 10)'] & leader
+            rank = ranks[ticker].reindex(dates).to_numpy()
+            for tier, floor in sorted(TIER_RANKS):
+                stars = '★' * tier
+                setups[f'pullback {stars} (RS top {100 - round(100 * floor)}%)'] = \
+                    setups['pullback (RSI2 < 10)'] & (rank > floor)
         for name, mask in setups.items():
             buckets.setdefault(name, []).append((dates[mask], ret[mask]))
     rows = []

@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import reduce
 from io import StringIO
-from typing import Dict, List, Literal, Union
+from typing import Dict, List, Literal, Optional, Union
 
 import pandas as pd
 import pytz
@@ -15,6 +15,7 @@ from pandas import DataFrame
 from yfinance import Ticker as YTicker
 from yfinance import Tickers
 
+from ._bar_closure import drop_incomplete_source_bars, drop_unclosed_bars
 from ._ishares_scraper import IsharesScraper
 from ._trade_cal import TradeCalendarShovel
 from .models import (Bar, IndexTickers, Ticker, TickerDailyInfo,
@@ -600,14 +601,21 @@ class MarketDataShovel(SingletonParent):
 
     def get_intraday_bars(self, tickers: str | List[str],
                           intervals: IntradayInterval,
-                          period: str = 'max') -> Dict[str, Dict[str, DataFrame]]:
+                          period: str = 'max',
+                          live: Optional[bool] = None,
+                          closed_only: bool = False,
+                          now_utc: Optional[datetime] = None) -> Dict[str, Dict[str, DataFrame]]:
         '''
-        Get intraday bars from either local database or remote API, mainly for
+        Get intraday bars: stored 5m bars from the database, plus today's live 5m bars, resampled.
         TODO: this function is like the one in BarsManager, will merge the 2 function as one.
         Args:
             tickers: str | List[str]
             intervals: str = '5m'
             period: str = 'max', not used for now
+            live: fetch today's 5m bars from the live source; None means only while the market is open
+            closed_only: drop bars that have not closed yet, including any bar whose last 5m source
+                bar is still missing (provider lag right after a boundary)
+            now_utc: reference time for closed_only; defaults to now
 
         Returns:
             Dict of List of Dict of ticker:DataFrame map,{"65m":[{"AAPL":DataFrame}, {"30m":DataFrame}], "30m":[{"AAPL":DataFrame}, {"NVDA":DataFrame}]}
@@ -619,10 +627,13 @@ class MarketDataShovel(SingletonParent):
         if isinstance(intervals, str):
             intervals = [intervals]
         tcs = TradeCalendarShovel.get_instance()
+        now_utc = now_utc or datetime.now(timezone.utc)
 
-        # Fetch live bars once if market is open (already per-ticker internally)
+        # Fetch live bars once (already per-ticker internally)
+        if live is None:
+            live = tcs.is_mkt_open()
         live_df: DataFrame = DataFrame()
-        if tcs.is_mkt_open():
+        if live:
             live_df = self.fetch_bars(
                 tickers=tickers, period='1d', interval='5m')
         else:
@@ -641,14 +652,24 @@ class MarketDataShovel(SingletonParent):
                     ticker_bars = pd.concat([ticker_bars, ticker_live])
             if ticker_bars.empty:
                 continue
-            ticker_bars = ticker_bars.sort_values('timestamp')
+            # Stored and live bars overlap for today; the live copy is the most recent one.
+            ticker_bars = (ticker_bars.drop_duplicates(subset='timestamp', keep='last')
+                           .sort_values('timestamp'))
             ticker_bars['timestamp'] = pd.to_datetime(
                 ticker_bars['timestamp'], unit='s')
             ticker_bars = ticker_bars.set_index('timestamp')
+            if closed_only:
+                ticker_bars = drop_incomplete_source_bars(ticker_bars, now_utc)
+                if ticker_bars.empty:
+                    continue
+            source_end = ticker_bars.index.max().tz_localize('UTC') + timedelta(minutes=5)
 
             for interval in intervals:
                 resampled = resample_ohlcv(
                     ticker_bars, f'{interval[:-1]}min')
+                if closed_only:
+                    resampled = drop_unclosed_bars(
+                        resampled, timedelta(minutes=int(interval[:-1])), now_utc, source_end)
                 resampled['interval'] = interval
                 results[interval][ticker] = resampled
 

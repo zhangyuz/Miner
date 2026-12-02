@@ -151,12 +151,55 @@ class TestHtml(TestCase):
         self.assertEqual(summary_row(df, 'MSFT', '65m')['prev_signal'], '-')
 
 
+class MemoryAlertStore:
+    def __init__(self, fail: bool = False):
+        self.seen, self.fail = set(), fail
+
+    def claim(self, key: str) -> bool:
+        if self.fail:
+            raise ConnectionError('redis down')
+        if key in self.seen:
+            return False
+        self.seen.add(key)
+        return True
+
+
 class TestCallbackAndEmail(TestCase):
-    def _integration(self):
+    def _integration(self, store=None):
         with patch('minerservice.services.vegas_tunnel_integration.VegasTunnel'), \
                 patch('minerservice.services.vegas_tunnel_integration.IntradayTaskScheduler'), \
                 patch('minerservice.services.vegas_tunnel_integration.TradeCalendarShovel'):
-            return VegasTunnelIntegration()
+            return VegasTunnelIntegration(alert_store=store or MemoryAlertStore())
+
+    def test_same_signal_is_emailed_once(self):
+        integration = self._integration()
+        bars = make_bars(400)
+        bars.iloc[-1, bars.columns.get_loc('vegas_signal')] = 2
+        with patch('minerservice.services.vegas_tunnel_integration.send_email') as send:
+            integration._default_callback({'30m': {'AAPL': bars}})
+            # Next run: one more closed bar, the signal bar is now second to last.
+            later = pd.concat([bars, make_bars(401).iloc[[-1]].set_axis(
+                [bars.index[-1] + pd.Timedelta(minutes=30)])])
+            integration._default_callback({'30m': {'AAPL': later}})
+        send.assert_called_once()
+
+    def test_signal_on_late_bar_still_sent(self):
+        # A bar that was incomplete on the last run shows up as second to last now.
+        bars = make_bars(400)
+        bars.iloc[-2, bars.columns.get_loc('wedge_signal')] = 1
+        with patch('minerservice.services.vegas_tunnel_integration.send_email') as send:
+            self._integration()._default_callback({'30m': {'AAPL': bars}})
+        send.assert_called_once()
+
+    def test_store_down_falls_back_to_newest_bar(self):
+        integration = self._integration(MemoryAlertStore(fail=True))
+        older = make_bars(400)
+        older.iloc[-2, older.columns.get_loc('vegas_signal')] = 2
+        newest = make_bars(400)
+        newest.iloc[-1, newest.columns.get_loc('vegas_signal')] = -2
+        with patch('minerservice.services.vegas_tunnel_integration.send_email') as send:
+            integration._default_callback({'30m': {'AAPL': older, 'MSFT': newest}})
+        self.assertEqual(send.call_args.args[0], {'30m': ['MSFT']})
 
     def test_callback_sends_html_attachment_and_skips_bad_ticker(self):
         good = make_bars(400)
@@ -195,3 +238,36 @@ class TestCallbackAndEmail(TestCase):
         names = [part.get_filename() for part in parsed.walk() if part.get_filename()]
         self.assertEqual(names, ['vegas.html'])
 
+
+
+class TestScheduledRun(TestCase):
+    def _integration(self):
+        with patch('minerservice.services.vegas_tunnel_integration.VegasTunnel'), \
+                patch('minerservice.services.vegas_tunnel_integration.IntradayTaskScheduler'), \
+                patch('minerservice.services.vegas_tunnel_integration.TradeCalendarShovel'):
+            integration = VegasTunnelIntegration(callback=MagicMock(), alert_store=MemoryAlertStore())
+        integration.trade_calendar = MagicMock()
+        return integration
+
+    def test_waits_then_reads_closed_bars_only(self):
+        integration = self._integration()
+        integration.trade_calendar.is_mkt_open.return_value = True
+        with patch('minerservice.services.vegas_tunnel_integration.MarketDataShovel') as mds, \
+                patch('minerservice.services.vegas_tunnel_integration.time_module.sleep') as sleep:
+            mds.get_instance.return_value.get_latest_index_tickers.return_value.tickers = ['AAPL', 'BRK.B']
+            integration._interval_callback(['30m'])
+        sleep.assert_called_once_with(VegasTunnelIntegration.SETTLE_SECONDS)
+        integration.vegas.update_signals.assert_called_once_with(
+            tickers=['AAPL', 'BRK-B'], intervals=['30m'], live=True, closed_only=True)
+        integration.callback.assert_called_once()
+        # Market state is checked just before the boundary, so the 16:00 run still happens.
+        checked = integration.trade_calendar.is_mkt_open.call_args.args[0]
+        self.assertLess(checked, pd.Timestamp.now(tz='UTC') - pd.Timedelta(seconds=50))
+
+    def test_skips_when_market_was_closed(self):
+        integration = self._integration()
+        integration.trade_calendar.is_mkt_open.return_value = False
+        with patch('minerservice.services.vegas_tunnel_integration.time_module.sleep') as sleep:
+            integration._interval_callback(['30m'])
+        sleep.assert_not_called()
+        integration.vegas.update_signals.assert_not_called()

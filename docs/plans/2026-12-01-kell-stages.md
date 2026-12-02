@@ -189,3 +189,59 @@ done:
   longer out of sample.
 - **Costs.** 5 bp per side is low for illiquid small caps.
 - **Wedge Pop definition.** It does not test for a converging wedge.
+
+## Frozen-rule validation (2026-12-02)
+
+This follows the review's validation points. The rules were frozen at `945e454`, and
+the criteria were written down before the run in
+`DataMiner/examples/kell_validation/validate.py`.
+
+- **Universes:**
+  - *design*: S&P 500 + NDX.
+  - *explored*: Russell 2000 names outside SPX/NDX. These were already used to choose
+    the filters.
+  - *fresh*: names that appear in some index list from 2025–26 but in none today:
+    Russell 1000 mid caps and names dropped from an index. No earlier research used
+    them. 467 of the 492 have no bars after October 2026, so this set leans the opposite
+    way from survivorship.
+- **Controls.** Each signal gets up to 10 other uptrend stocks on the same day, with RS
+  within ±0.10 and the same stop distance in ATR. They are traded with the same rules.
+  Lift = signal minus the mean of its controls.
+- **Costs.** Per side, by 50-day average dollar volume:
+  - at least $50M: 5 bp;
+  - $10–50M: 15 bp;
+  - $2–10M: 30 bp;
+  - under $2M: 60 bp.
+- **Standard errors.** Clustered by month.
+- **Pass rule.** Fresh lift > 0 with t ≥ 2, and positive in at least 2 of the 3 periods.
+
+| Group | design lift (t) | explored lift (t) | fresh lift (t) | fresh by period 00–12 / 13–19 / 20–26 |
+|---|---|---|---|---|
+| Wedge Pop | +0.59 (3.8) | +0.02 (0.1) | +0.04 (0.1) | −0.13 / −0.16 / +0.43 |
+| EMA Crossback | +0.42 (3.6) | +0.49 (2.6) | +0.39 (1.3) | +0.63 / +0.25 / +0.35 |
+| Wedge Pop ▲ (RS-line high) | +1.17 (3.5) | +0.14 (0.3) | +1.80 (1.6) | −0.69 / +1.95 / +3.91 |
+| Wedge Pop without ▲ | +0.41 (2.2) | −0.00 (0.0) | −0.30 (−1.2) | −0.03 / −0.59 / −0.24 |
+| Converging-wedge pops | +0.74 (3.0) | −0.32 (−1.9) | −0.05 (−0.1) | |
+| Other pops | +0.47 (2.7) | +0.36 (1.9) | +0.14 (0.3) | |
+
+Verdict against the pass rule:
+
+- **Neither stage passes.**
+  - The EMA Crossback is positive in every universe and every period, with
+    +0.4–0.5% lift. It misses t ≥ 2 on the fresh set (t = 1.3, n = 3261).
+  - The Wedge Pop has no edge outside the design set once the controls are matched.
+    The earlier Russell 2000 lift (+0.3%) came from comparing against unmatched
+    baselines. Only ▲ pops stay positive on the fresh set, and they are not
+    significant.
+- **Converging wedge.** Pre-registered adoption rule: adopt only if it beats the other
+  pops in both design and fresh. It beats them in design but not in fresh, so it is not
+  adopted. The production Wedge Pop stays defined as "a drift into the EMAs, then a
+  volume reclaim". It does not test for a strict wedge.
+- **What changes.** The email now presents Kell setups as candidates to review and quotes
+  these validated numbers. Making ▲ a filter for Wedge Pops, rather than a ranking, is
+  supported by every non-design set. That would be a change chosen after seeing the
+  fresh data, so it is left as a decision rather than applied.
+- **Survivorship.** Index-membership history only goes back to 2025, so 2000–2024
+  membership cannot be rebuilt. The same-day controls come from the same universe,
+  which cancels the part of the bias shared by all of its names. The fresh set adds
+  dropped names.

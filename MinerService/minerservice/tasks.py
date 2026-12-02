@@ -239,17 +239,54 @@ def update_spx_intraday_bars_task() -> bool:
     return mds.update_intraday_bars_by_idx('spx')
 
 
+SWING_RETRIES = 4
+SWING_RETRY_SECONDS = 30 * 60
+
+
+def _run_swing(as_of: Optional[str] = None) -> dict:
+    from datetime import date, datetime, timezone  # pylint: disable=import-outside-toplevel
+    from .services.swing_pullback import run_daily, session_to_scan  # pylint: disable=import-outside-toplevel
+    day = date.fromisoformat(as_of) if as_of else session_to_scan(datetime.now(timezone.utc))
+    try:
+        return run_daily(as_of=day)
+    except Exception as error:  # pylint: disable=broad-exception-caught
+        _logger.exception('swing pullback scan for %s failed', day)
+        return {'as_of': day.isoformat(), 'error': repr(error)}
+
+
+def _schedule_swing_retry(as_of: str, attempt: int) -> None:
+    try:
+        swing_pullback_retry_task.apply_async((as_of, attempt), countdown=SWING_RETRY_SECONDS)
+        _logger.warning('swing email for %s not sent, retry %d of %d in %d min', as_of, attempt, SWING_RETRIES,
+                        SWING_RETRY_SECONDS // 60)
+    except Exception:  # pylint: disable=broad-exception-caught
+        _logger.exception('could not schedule the swing retry for %s', as_of)
+
+
 @app.task
 def swing_pullback_scan_task() -> dict:
+    """Scan + email after the daily sync; on stale data or a failed send, retry outside the chain."""
     _logger.info('swing_pullback_scan_task')
     # Never raise: this task sits in the middle of the daily chain, and an exception
     # would stop the Russell updates that follow it.
-    try:
-        from .services.swing_pullback import run_daily  # pylint: disable=import-outside-toplevel
-        return run_daily()
-    except Exception as error:  # pylint: disable=broad-exception-caught
-        _logger.exception('swing pullback scan failed')
-        return {'error': repr(error)}
+    from .services.swing_pullback import needs_retry  # pylint: disable=import-outside-toplevel
+    outcome = _run_swing()
+    if needs_retry(outcome) and outcome.get('as_of'):
+        _schedule_swing_retry(outcome['as_of'], 1)
+    return outcome
+
+
+@app.task
+def swing_pullback_retry_task(as_of: str, attempt: int) -> dict:
+    """Retry an unsent session; the last failed attempt raises so the task shows as failed."""
+    from .services.swing_pullback import needs_retry  # pylint: disable=import-outside-toplevel
+    outcome = _run_swing(as_of)
+    if not needs_retry(outcome):
+        return outcome
+    if attempt >= SWING_RETRIES:
+        raise RuntimeError(f'swing email for {as_of} still not sent after {attempt} retries: {outcome}')
+    _schedule_swing_retry(as_of, attempt + 1)
+    return outcome
 
 
 @app.task

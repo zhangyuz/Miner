@@ -173,6 +173,29 @@ class EmailTest(TestCase):
 class TaskTest(TestCase):
     def test_task_never_raises(self):
         from unittest.mock import patch
-        from minerservice.tasks import swing_pullback_scan_task
-        with patch('minerservice.services.swing_pullback.run_daily', side_effect=RuntimeError('boom')):
-            self.assertEqual(swing_pullback_scan_task.run(), {'error': "RuntimeError('boom')"})
+        from minerservice import tasks
+        with patch('minerservice.services.swing_pullback.run_daily', side_effect=RuntimeError('boom')), \
+                patch('minerservice.services.swing_pullback.session_to_scan', return_value=date(2026, 11, 30)), \
+                patch.object(tasks.swing_pullback_retry_task, 'apply_async') as retry:
+            self.assertEqual(tasks.swing_pullback_scan_task.run(),
+                             {'as_of': '2026-11-30', 'error': "RuntimeError('boom')"})
+        retry.assert_called_once_with(('2026-11-30', 1), countdown=tasks.SWING_RETRY_SECONDS)
+
+    def test_retry_until_sent_then_fail_loudly(self):
+        from unittest.mock import patch
+        from minerservice import tasks
+        stale = {'as_of': '2026-11-30', 'skipped': 'stale data'}
+        with patch('minerservice.services.swing_pullback.run_daily', return_value=stale) as run, \
+                patch.object(tasks.swing_pullback_retry_task, 'apply_async') as retry:
+            self.assertEqual(tasks.swing_pullback_retry_task.run('2026-11-30', 1), stale)
+            self.assertEqual(run.call_args.kwargs['as_of'], date(2026, 11, 30))
+            retry.assert_called_once_with(('2026-11-30', 2), countdown=tasks.SWING_RETRY_SECONDS)
+            with self.assertRaises(RuntimeError):
+                tasks.swing_pullback_retry_task.run('2026-11-30', tasks.SWING_RETRIES)
+        sent = {'as_of': '2026-11-30', 'emailed': True}
+        with patch('minerservice.services.swing_pullback.run_daily', return_value=sent), \
+                patch.object(tasks.swing_pullback_retry_task, 'apply_async') as retry:
+            self.assertEqual(tasks.swing_pullback_scan_task.run(), sent)
+            retry.assert_not_called()
+        self.assertFalse(sp.needs_retry({'as_of': 'x', 'skipped': 'already sent'}))
+        self.assertTrue(sp.needs_retry({'as_of': 'x', 'emailed': False, 'error': 'send failed'}))

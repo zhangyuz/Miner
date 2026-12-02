@@ -94,10 +94,12 @@ def _kell_section(result: ScanResult) -> List[str]:
     if holds:
         listed = ', '.join(f'{p.ticker} {p.r_multiple:+.1f}R' for p in sorted(holds, key=lambda p: -p.r_multiple))
         parts.append(f'<p>Holding ({len(holds)}, R since entry): {html.escape(listed)}</p>')
-    parts.append('<p style="color:#666;">Trend-following: ~30–35% winners, gains come from the few large ones. '
-                 'Backtest 2000–2026 (next-open entry, 5 bp/side), per trade vs the same exit on random uptrend '
-                 'days in the same market regime: Wedge Pop +0.3–0.8%, EMA Crossback (RS top 20%) +0.5–0.8% '
-                 '(S&amp;P 500+NDX and unseen Russell 2000 names; positive in 2000–12, 2013–19 and 2020–26).</p>')
+    parts.append('<p style="color:#666;">Candidates to review, not orders. Trend-following: ~30–35% winners, '
+                 'gains come from the few large ones. Validation 2000–2026, per trade net of liquidity-based costs, '
+                 'vs uptrend stocks on the same day with similar RS and the same stop distance: on S&amp;P 500+NDX '
+                 'Wedge Pop +0.6% (▲ +1.2%), EMA Crossback +0.4%. On names never used in research the Crossback '
+                 '(+0.4%) and ▲ Wedge Pops (+1.8%) stayed positive but not statistically significant; Wedge Pops '
+                 'without ▲ showed no edge there.</p>')
     return parts
 
 

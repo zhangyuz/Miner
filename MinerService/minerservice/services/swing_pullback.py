@@ -44,12 +44,17 @@ def run_scan(as_of: date) -> ScanResult:
     return scan(stocks, memberships, indexes=indexes, as_of=as_of)
 
 
+def needs_retry(outcome: Dict) -> bool:
+    """True when a run_daily outcome left the session unsent for a reason that may clear."""
+    return 'error' in outcome or outcome.get('skipped') == 'stale data'
+
+
 def run_daily(now_utc: Optional[datetime] = None,
               scanner: Callable[[date], ScanResult] = run_scan,
-              redis_client=None, mailer: Callable = send_email) -> Dict:
-    """Scan the session that just closed, email it once, and publish the list to Redis."""
+              redis_client=None, mailer: Callable = send_email, as_of: Optional[date] = None) -> Dict:
+    """Scan the session that just closed (or ``as_of``), email it once, and publish the list to Redis."""
     now_utc = now_utc or datetime.now(timezone.utc)
-    as_of = session_to_scan(now_utc)
+    as_of = as_of or session_to_scan(now_utc)
     redis = redis_client or get_redis_client()
     sent_key = SENT_KEY + as_of.isoformat()
     if redis.get(sent_key):

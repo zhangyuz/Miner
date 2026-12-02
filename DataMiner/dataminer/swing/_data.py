@@ -19,7 +19,7 @@ def load_daily_bars(tickers: Iterable[str], start: Optional[date] = None,
                     end: Optional[date] = None) -> Dict[str, DataFrame]:
     """Daily OHLCV per ticker, indexed by session date, invalid rows dropped."""
     tickers = sorted(set(tickers))
-    query: dict = {'ticker': {'$in': tickers}}
+    query: dict = {'ticker': {'$in': tickers}, 'interval': '1d'}
     span = {}
     if start:
         span['$gte'] = _trade_date_key(start)

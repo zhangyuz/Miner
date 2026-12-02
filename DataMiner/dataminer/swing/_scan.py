@@ -7,7 +7,7 @@ import pandas as pd
 from pandas import DataFrame
 
 from ._kell import (KellPosition, KellSetup, kell_frame, kell_positions, kell_setup_today,
-                    market_uptrend, rs_line_high)
+                    market_uptrend)
 
 MARKET_INDEX = '^SPX'
 from ._rules import (MAX_HOLD, STOP_ATR, add_indicators, rs_tier,
@@ -124,7 +124,9 @@ def scan(stocks: Mapping[str, DataFrame], memberships: Mapping[str, tuple],
     closes = pd.DataFrame({t: b['close'] for t, b in frames.items()}).sort_index()
     ranks = relative_strength_rank(closes)
     market_ok = _market_state(result, (indexes or {}).get(MARKET_INDEX))
-    market_close = (indexes or {})[MARKET_INDEX]['close'] if result.kell_market != 'unavailable' else None
+    index_bars = (indexes or {}).get(MARKET_INDEX)
+    # history is kept when today's bar is missing, so open Wedge Pop trades still rebuild
+    market_close = None if index_bars is None or index_bars.empty else index_bars['close'].sort_index()
     recent: Dict[date, list] = {}  # signal date -> [(rs rank, ticker)] over the tracking window
     for ticker, raw in frames.items():
         if raw.index[-1].date() != as_of:
@@ -192,11 +194,12 @@ def _market_state(result: ScanResult, index_bars: Optional[DataFrame]) -> pd.Ser
 
 def _scan_kell(result: ScanResult, ticker: str, member: tuple, raw: DataFrame,
                ranks: Optional[pd.Series], market_ok: pd.Series, market_close: Optional[pd.Series]) -> None:
-    frame = kell_frame(raw, market_ok=market_ok, rs_rank=ranks if ranks is not None else pd.Series(dtype=float))
+    frame = kell_frame(raw, market_ok=market_ok, rs_rank=ranks if ranks is not None else pd.Series(dtype=float),
+                       market_close=market_close if market_close is not None else pd.Series(dtype=float))
     positions = kell_positions(ticker, member, frame)
     result.kell_positions += positions
     rank = frame['rs'].iat[-1]
-    at_high = market_close is not None and bool(rs_line_high(raw['close'], market_close.sort_index()).iat[-1])
+    at_high = bool(frame['rs_line_high'].iat[-1])
     setup = kell_setup_today(ticker, member, frame, None if pd.isna(rank) else float(rank),
                              holding=any(p.action == 'hold' for p in positions), rs_line_at_high=at_high)
     if setup:

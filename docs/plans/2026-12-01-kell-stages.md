@@ -245,3 +245,20 @@ Verdict against the pass rule:
   membership cannot be rebuilt. The same-day controls come from the same universe,
   which cancels the part of the bias shared by all of its names. The fresh set adds
   dropped names.
+
+## Decision: Wedge Pop only at an RS-line high (2026-12-02)
+
+At the user's request, a Wedge Pop now needs the RS line (close / ^SPX) at a 50-session
+high. Before, the ▲ marker only ranked pops; now it filters them.
+
+- **Where the rule lives.** `kell_frame` applies it. The scan, the position tracking and
+  the backtest therefore all see the same pops, and the email no longer tracks or
+  reports exits for pops it never listed.
+- **Monitoring.** `evaluate_kell` keeps a "wedge_pop without RS-line high (not emailed)"
+  row so the dropped pops can still be watched.
+- **Evidence.** This is a post-hoc choice, made after seeing the fresh-universe results,
+  so those results no longer test it. Every set outside S&P 500 + NDX supports it:
+  - Wedge Pops without ▲: Russell 2000 0.00%; fresh names −0.30%; S&P 500 + NDX
+    2020–26 −0.41%.
+  - ▲ pops: +1.17% in design and +1.80% on fresh names (t = 1.6).
+- **Next test.** It can only be judged on data that arrives from now on.

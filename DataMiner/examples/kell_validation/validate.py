@@ -92,7 +92,7 @@ def main(which):
     ranks = relative_strength_rank(pd.DataFrame({t: f.close for t, f in fr.items()}).sort_index())
     data, signals, pool = {}, [], {}
     for t, raw in fr.items():
-        kf = kell_frame(raw, market_ok=market_ok, rs_rank=ranks[t])
+        kf = kell_frame(raw, market_ok=market_ok, rs_rank=ranks[t], market_close=None)  # frozen rules: all pops
         idx = kf.index
         o, lo, c, h = (kf[k].to_numpy() for k in ('open', 'low', 'close', 'high'))
         e20, atr, rs, stop = (kf[k].to_numpy() for k in ('ema20', 'atr', 'rs', 'stop'))

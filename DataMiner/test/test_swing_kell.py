@@ -8,7 +8,7 @@ from dataminer.swing import (KELL_STAGES, evaluate_kell, kell_frame,
 from dataminer.swing._kell import (MAX_HOLD, kell_positions, kell_trade_exits, market_uptrend, one_at_a_time,
                                    rs_line_high)
 
-NO_FILTERS = {'market_ok': None, 'rs_rank': None}
+NO_FILTERS = {'market_ok': None, 'rs_rank': None, 'market_close': None}
 
 
 def ohlcv(closes, volumes=None, start='2023-01-02', spread=0.01):
@@ -60,26 +60,37 @@ def crossback_bars():
 class FilterTest(TestCase):
     def test_market_filter_blocks_both_stages(self):
         pop = wedge_pop_bars()
-        self.assertFalse(kell_frame(pop, market_ok=pd.Series(False, index=pop.index), rs_rank=None)['wedge_pop'].any())
-        self.assertTrue(kell_frame(pop, market_ok=pd.Series(True, index=pop.index), rs_rank=None)['wedge_pop'].iat[-1])
+        self.assertFalse(kell_frame(pop, market_ok=pd.Series(False, index=pop.index), rs_rank=None, market_close=None)['wedge_pop'].any())
+        self.assertTrue(kell_frame(pop, market_ok=pd.Series(True, index=pop.index), rs_rank=None, market_close=None)['wedge_pop'].iat[-1])
         cb = crossback_bars()
-        self.assertFalse(kell_frame(cb, market_ok=pd.Series(False, index=cb.index), rs_rank=None)['ema_crossback'].any())
+        self.assertFalse(kell_frame(cb, market_ok=pd.Series(False, index=cb.index), rs_rank=None, market_close=None)['ema_crossback'].any())
 
     def test_missing_market_dates_fail_the_filter(self):
         pop = wedge_pop_bars()
         partial = pd.Series(True, index=pop.index[:-1])  # no flag for the pop day
-        self.assertFalse(kell_frame(pop, market_ok=partial, rs_rank=None)['wedge_pop'].iat[-1])
+        self.assertFalse(kell_frame(pop, market_ok=partial, rs_rank=None, market_close=None)['wedge_pop'].iat[-1])
 
     def test_crossback_needs_top_20_percent_rs(self):
         cb = crossback_bars()
-        strong = kell_frame(cb, market_ok=None, rs_rank=pd.Series(0.85, index=cb.index))
-        weak = kell_frame(cb, market_ok=None, rs_rank=pd.Series(0.8, index=cb.index))
+        strong = kell_frame(cb, market_ok=None, rs_rank=pd.Series(0.85, index=cb.index), market_close=None)
+        weak = kell_frame(cb, market_ok=None, rs_rank=pd.Series(0.8, index=cb.index), market_close=None)
         self.assertTrue(strong['ema_crossback'].any())
         self.assertFalse(weak['ema_crossback'].any())
 
+    def test_wedge_pop_needs_rs_line_high(self):
+        pop = wedge_pop_bars()
+        flat = pd.Series(100.0, index=pop.index)
+        rising = pd.Series(np.r_[np.full(len(pop) - 60, 100.0), np.linspace(100, 130, 60)], index=pop.index)
+        leader = kell_frame(pop, market_ok=None, rs_rank=None, market_close=flat)
+        lagger = kell_frame(pop, market_ok=None, rs_rank=None, market_close=rising)
+        self.assertTrue(leader['wedge_pop'].iat[-1] and leader['rs_line_high'].iat[-1])
+        self.assertFalse(lagger['wedge_pop'].iat[-1])
+        self.assertFalse(kell_frame(pop, market_ok=None, rs_rank=None,
+                                    market_close=pd.Series(dtype=float))['wedge_pop'].any())  # no ^SPX: no pops
+
     def test_wedge_pop_does_not_need_rs(self):
         pop = wedge_pop_bars()
-        self.assertTrue(kell_frame(pop, market_ok=None, rs_rank=pd.Series(0.1, index=pop.index))['wedge_pop'].iat[-1])
+        self.assertTrue(kell_frame(pop, market_ok=None, rs_rank=pd.Series(0.1, index=pop.index), market_close=None)['wedge_pop'].iat[-1])
 
     def test_rs_line_high(self):
         idx = pd.bdate_range('2024-01-01', periods=80)
@@ -225,7 +236,7 @@ class ScanAndBacktestTest(TestCase):
         stronger_market = bars.copy()
         stronger_market['close'] = bars['close'] * np.r_[np.ones(len(bars) - 60), np.linspace(1, 1.3, 60)]
         lagging = scan({'POP': bars}, {}, indexes={'^SPX': stronger_market})
-        self.assertFalse(lagging.kell_setups[0].rs_line_high)   # market outran the stock: RS line falling
+        self.assertEqual(lagging.kell_setups, [])   # market outran the stock: RS line falling, no Wedge Pop
         flat_market = bars.copy()
         flat_market['close'] = np.r_[bars['close'].iloc[:-60].to_numpy(), np.full(60, bars['close'].iat[-61])]
         leader = scan({'POP': bars}, {}, indexes={'^SPX': flat_market})
@@ -266,8 +277,6 @@ class ScanAndBacktestTest(TestCase):
                               periods=(('a', '2023-01-01', '2025-12-31'), ('b', '2026-01-01', '2100-01-01')))
         self.assertEqual(set(table.setup) - set(KELL_STAGES),
                          {'baseline (uptrend day, 1.25 ATR stop)', 'baseline, market filter on',
-                          'wedge_pop, RS line at 50-day high', 'wedge_pop, RS line not at high'})
-        split = table[table.setup.str.startswith('wedge_pop,') & (table.period == 'all')].n.sum()
-        self.assertEqual(split, table[(table.setup == 'wedge_pop') & (table.period == 'all')].n.iat[0])
+                          'wedge_pop without RS-line high (not emailed)'})
         base = table[(table.setup.str.startswith('baseline')) & (table.period == 'all')].n.iat[0]
         self.assertGreater(base, 0)

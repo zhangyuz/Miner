@@ -23,9 +23,9 @@ Filters (validated on S&P 500 + NDX 2000-14, hold-out 2015-26 and unseen Russell
   market : both stages only while ^SPX closes above its 200-day SMA (no edge below it);
   RS     : EMA Crossback only for the top 20% by relative strength (no edge for the rest).
 
-Ranking: a Wedge Pop whose RS line (close / ^SPX) is at a 50-session high comes first. Kell favours
-leaders making new highs while the index lags; the RS-line-high pops did better in all four test sets
-(S&P 500 + NDX and Russell 2000, 2000-14 and 2015-26) but with wide errors, so it ranks, not filters.
+  RS line: Wedge Pop only while the RS line (close / ^SPX) is at a 50-session high. Kell favours
+           leaders making new highs while the index lags; in the frozen-rule validation the other
+           pops had no edge outside S&P 500 + NDX (Russell 2000 0.00%, fresh names -0.30%).
 
 Trade: buy at the next open (skip when it opens within 0.25 ATR of the stop); the stop is hit
 intraday; after a close below EMA20, or at the close of the MAX_HOLD-th session, sell at the next
@@ -78,12 +78,15 @@ def rs_line_high(close: pd.Series, market_close: pd.Series, window: int = RS_LIN
     return (line >= line.rolling(window).max()).fillna(False)
 
 
-def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Optional[pd.Series]) -> DataFrame:
+def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Optional[pd.Series],
+               market_close: Optional[pd.Series]) -> DataFrame:
     """Indicators, ``wedge_pop`` / ``ema_crossback`` flags and ``stop`` for daily OHLCV bars.
 
     ``market_ok``: ``market_uptrend`` of ^SPX; ``rs_rank``: this ticker's relative-strength
-    percentile. Both are by date; a date missing from either fails the filter. Pass ``None``
-    to switch a filter off (research and tests only; production always passes both).
+    percentile; ``market_close``: ^SPX closes for the RS line (Wedge Pops need it at a
+    50-session high). All are by date; a date missing from ``market_ok`` or ``rs_rank`` fails
+    the filter. Pass ``None`` to switch a filter off (research and tests only; production
+    always passes all three).
     """
     c, h, lo, v = bars['close'], bars['high'], bars['low'], bars['volume']
     out = bars[['open', 'high', 'low', 'close', 'volume']].copy()
@@ -114,7 +117,9 @@ def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Opti
     history = np.arange(len(out)) >= MIN_HISTORY
     market = out['market_ok'].to_numpy(dtype=bool)
     leader = np.ones(len(out), bool) if rs_rank is None else (out['rs'] > CROSSBACK_MIN_RS).to_numpy()
-    out['wedge_pop'] = (wedge & pop & uptrend).to_numpy() & history & market
+    out['rs_line_high'] = (np.ones(len(out), bool) if market_close is None
+                           else rs_line_high(c, market_close.sort_index()).to_numpy(dtype=bool))
+    out['wedge_pop'] = (wedge & pop & uptrend).to_numpy() & history & market & out['rs_line_high'].to_numpy()
     out['ema_crossback'] = (advance & touch).to_numpy() & history & market & leader & ~out['wedge_pop'].to_numpy()
     out['stop'] = np.where(out['wedge_pop'], lo, np.minimum(lo, e20) - 0.25 * atr)
     return out

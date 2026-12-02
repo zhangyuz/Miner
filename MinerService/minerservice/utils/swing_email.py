@@ -77,10 +77,10 @@ def _kell_section(result: ScanResult) -> List[str]:
              '<p>Buy at the next open (skip it if it opens within 0.25 ATR of the stop); the stop is intraday; '
              f'after a close below EMA20, or after {KELL_MAX_HOLD} sessions, sell at the next open. '
              'Risk = (close − stop) / close; recompute it from your actual entry at the open. '
-             'Wedge Pop: after a drift into the 10/20 EMAs, a close back above both on ≥2× volume in an uptrend '
-             '(stop = pop-day low). EMA Crossback: first pullback to EMA10 after an advance, holding EMA20, '
-             'RS top 20% only (stop = below EMA20). ▲ = RS line (close / ^SPX) at a 50-session high: those '
-             'Wedge Pops did better in every test set. Sorted by stage, ▲ first, then volume.</p>']
+             'Wedge Pop ▲: after a drift into the 10/20 EMAs, a close back above both on ≥2× volume in an uptrend, '
+             'only while the RS line (close / ^SPX) is at a 50-session high (stop = pop-day low). '
+             'EMA Crossback: first pullback to EMA10 after an advance, holding EMA20, RS top 20% only '
+             '(stop = below EMA20). Sorted by stage, then volume.</p>']
     if result.kell_setups:
         parts.append(_table(['Ticker', 'Stage', 'Index', 'Close', 'Stop', 'Risk vs close', 'Volume', 'RS rank', 'EMA20', 'Note'],
                             _kell_setup_rows(result.kell_setups)))
@@ -97,9 +97,9 @@ def _kell_section(result: ScanResult) -> List[str]:
     parts.append('<p style="color:#666;">Candidates to review, not orders. Trend-following: ~30–35% winners, '
                  'gains come from the few large ones. Validation 2000–2026, per trade net of liquidity-based costs, '
                  'vs uptrend stocks on the same day with similar RS and the same stop distance: on S&amp;P 500+NDX '
-                 'Wedge Pop +0.6% (▲ +1.2%), EMA Crossback +0.4%. On names never used in research the Crossback '
-                 '(+0.4%) and ▲ Wedge Pops (+1.8%) stayed positive but not statistically significant; Wedge Pops '
-                 'without ▲ showed no edge there.</p>')
+                 'Wedge Pop ▲ +1.2%, EMA Crossback +0.4%. On names never used in research both stayed positive '
+                 '(+1.8%, +0.4%) but not statistically significant; pops without ▲ showed no edge there and '
+                 'are no longer listed.</p>')
     return parts
 
 

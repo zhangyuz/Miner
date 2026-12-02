@@ -99,14 +99,15 @@ def evaluate_kell(frames: Mapping[str, DataFrame], market_close: Optional[pd.Ser
     trade at a time (one per stage set, and one per baseline): signals while it is open are ignored.
     """
     from ._kell import (STAGES, kell_frame, kell_trade_exits, market_uptrend,  # pylint: disable=import-outside-toplevel
-                        one_at_a_time, rs_line_high)
+                        one_at_a_time)
     market_ok = None if market_close is None else market_uptrend(market_close.sort_index())
     ranks = relative_strength_rank(pd.DataFrame({t: f['close'] for t, f in frames.items()}).sort_index())
     buckets: Dict[str, list] = {}
     for ticker, raw in frames.items():
         if len(raw) < 260 or 'volume' not in raw:
             continue
-        frame = kell_frame(raw.sort_index(), market_ok=market_ok, rs_rank=ranks[ticker])
+        index_close = None if market_close is None else market_close.sort_index()
+        frame = kell_frame(raw.sort_index(), market_ok=market_ok, rs_rank=ranks[ticker], market_close=index_close)
         dates = frame.index
         usable = np.ones(len(frame), bool) if not start else (dates >= pd.Timestamp(start))
         uptrend = ((frame['close'] > frame['sma200']) & (frame['sma50'] > frame['sma200'])).to_numpy()
@@ -122,10 +123,12 @@ def evaluate_kell(frames: Mapping[str, DataFrame], market_close: Optional[pd.Ser
         for stage in STAGES:
             masks[stage] = (usable & taken & frame[stage].to_numpy(), stage_ret)
         if market_close is not None:
-            at_high = rs_line_high(frame['close'], market_close.sort_index()).to_numpy(dtype=bool)
-            pops = usable & taken & frame['wedge_pop'].to_numpy()
-            masks['wedge_pop, RS line at 50-day high'] = (pops & at_high, stage_ret)
-            masks['wedge_pop, RS line not at high'] = (pops & ~at_high, stage_ret)
+            # monitor the pops the RS-line filter drops (not emailed), traded the same way
+            loose = kell_frame(raw.sort_index(), market_ok=market_ok, rs_rank=ranks[ticker], market_close=None)
+            loose_ret, loose_exit = kell_trade_exits(loose, cost=cost)
+            dropped = loose['wedge_pop'].to_numpy() & ~loose['rs_line_high'].to_numpy(dtype=bool)
+            masks['wedge_pop without RS-line high (not emailed)'] = (usable & one_at_a_time(dropped, loose_exit),
+                                                                    loose_ret)
         for name, (mask, ret) in masks.items():
             mask = mask & ~np.isnan(ret)
             buckets.setdefault(name, []).append((dates[mask], ret[mask]))

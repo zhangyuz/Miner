@@ -1,5 +1,3 @@
-import json
-import math
 from datetime import datetime, timedelta, timezone
 from functools import reduce
 from io import StringIO
@@ -14,9 +12,7 @@ from detonator import (SingletonParent, add_minus_to_YYYYmmdd,
                        resample_ohlcv, sleep, tomorrow_of)
 from detonator.types import DailyInterval, IntradayInterval
 from pandas import DataFrame
-from pymongo import UpdateOne
 from yfinance import Ticker as YTicker
-from yfinance import download as yf_download
 from yfinance import Tickers
 
 from ._bar_closure import drop_incomplete_source_bars, drop_unclosed_bars
@@ -314,61 +310,13 @@ class MarketDataShovel(SingletonParent):
                 _logger.info(
                     'No update ticker daily info for %s since %s', ticker, earliest_gap_trade_date)
                 return True
-            return self.fetch_ticker_daily_info_to_db(yticker=yticker,
-                                                      start_date=self._refresh_start(ticker, earliest_gap_trade_date),
+            return self.fetch_ticker_daily_info_to_db(yticker=yticker, start_date=earliest_gap_trade_date,
                                                       end_date=tomorrow_of(last_closed_trade_date).strftime(
                                                           '%Y%m%d'))
         else:
             _logger.info(
                 'No update ticker daily info for %s since %s', ticker, tdi.trade_date)
         return True
-
-    # Bars stored right after the close can be preliminary (volume still arriving, late
-    # corrections); every update re-fetches this many stored sessions and overwrites them.
-    DAILY_REFRESH_SESSIONS = 3
-
-    def _refresh_start(self, ticker: str, earliest_gap_trade_date: str) -> str:
-        """First session (YYYYmmdd) to fetch: the gap, or earlier to re-fetch the last stored sessions."""
-        recent = TickerDailyInfo.objects(ticker=ticker, interval='1d').order_by('-trade_date').only(
-            'trade_date').limit(self.DAILY_REFRESH_SESSIONS)
-        stored = [doc.trade_date.strftime('%Y%m%d') for doc in recent if doc.trade_date]
-        return min([earliest_gap_trade_date, *stored])
-
-    @staticmethod
-    def _upsert_daily_bars(his: DataFrame) -> None:
-        """Insert new bars and overwrite stored ones (same ticker, trade_date, interval).
-
-        Only the fetched columns are set, so fields added later (indicators, info) are kept.
-        """
-        records = json.loads(his.to_json(orient='records'))
-        ops = [UpdateOne({'ticker': r['ticker'], 'trade_date': r['trade_date'], 'interval': r['interval']},
-                         {'$set': r}, upsert=True) for r in records]
-        if ops:
-            TickerDailyInfo._get_collection().bulk_write(ops, ordered=False)
-
-    @staticmethod
-    def daily_bar_snapshot(tickers: List[str], trade_date: str) -> Dict[str, List[float]]:
-        """Yahoo's current [close, volume] of each ticker's ``trade_date`` (YYYYmmdd) daily bar.
-
-        Tickers without a complete bar for that session are left out. Two equal snapshots taken a
-        few minutes apart mean the session's bars have settled.
-        """
-        day = datetime.strptime(trade_date, '%Y%m%d')
-        frame = yf_download(list(tickers), start=day.strftime('%Y-%m-%d'),
-                            end=(day + timedelta(days=1)).strftime('%Y-%m-%d'), interval='1d',
-                            group_by='ticker', progress=False, threads=False)
-        out: Dict[str, List[float]] = {}
-        for ticker in tickers:
-            if frame is None or frame.empty or ticker not in frame.columns.get_level_values(0):
-                continue
-            bars = frame[ticker].dropna(how='all')
-            bars = bars[bars.index.strftime('%Y%m%d') == trade_date]
-            if bars.empty:
-                continue
-            close, volume = float(bars['Close'].iat[0]), float(bars['Volume'].iat[0])
-            if math.isfinite(close) and math.isfinite(volume) and volume > 0:
-                out[ticker] = [close, volume]
-        return out
 
     def fetch_ticker_daily_info_to_db(self, yticker: YTicker, start_date: str = None, end_date: str = None,
                                       interval='1d',
@@ -406,7 +354,7 @@ class MarketDataShovel(SingletonParent):
             his['ticker'] = yticker.ticker.replace('-', '.')
             his['interval'] = interval
             make_db_connection()
-            self._upsert_daily_bars(his)
+            df_2_mongo(his, TickerDailyInfo)
             info = yticker.info
             regulated_info = regulate_ticker_daily_info(info)
             tdi: TickerDailyInfo = TickerDailyInfo.objects(

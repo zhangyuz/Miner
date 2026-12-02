@@ -1,0 +1,114 @@
+import json
+from datetime import date, datetime, timezone
+from unittest import TestCase
+from unittest.mock import MagicMock
+
+from dataminer.swing import Position, ScanResult, Setup
+from minerservice.services import swing_pullback as sp
+from minerservice.utils.swing_email import render_swing_html
+
+
+class FakeRedis:
+    def __init__(self):
+        self.data = {}
+
+    def set(self, key, value, nx=False, ex=None):
+        if nx and key in self.data:
+            return None
+        self.data[key] = value
+        return True
+
+    def get(self, key):
+        return self.data.get(key)
+
+
+def setup(ticker, rank, holding=False, indexes=('SPX',)):
+    return Setup(ticker=ticker, indexes=indexes, signal_date=date(2026, 11, 30), close=100.0, rsi2=4.2,
+                 ema5=103.0, ema200=90.0, atr=2.0, stop=94.0, rs_rank=rank,
+                 leader=rank is not None and rank > 0.7, holding=holding)
+
+
+def position(ticker, action, list_rank=1):
+    return Position(ticker=ticker, indexes=('NDX',), signal_date=date(2026, 11, 25), entry_date=date(2026, 11, 26),
+                    entry=50.0, sessions=4, last_close=51.0, pnl_pct=2.0, ema5=50.5, stop=44.0,
+                    action=action, stop_breached=False, list_rank=list_rank)
+
+
+def result():
+    r = ScanResult(as_of=date(2026, 11, 30))
+    r.setups = [setup(f'T{k}', 1 - k / 20) for k in range(17)] + [setup('<X>', None)]
+    r.positions = [position('HOLDME', 'hold'), position('SELLME', 'sell_ema5'), position('DEEP', 'hold', 40)]
+    r.index_setups = [setup('^SPX', None, indexes=('SPY',))]
+    r.stale = ['OLD']
+    return r
+
+
+# 2026-11-30 is a Monday session; 21:30 UTC is 16:30 ET.
+AFTER_CLOSE = datetime(2026, 11, 30, 21, 30, tzinfo=timezone.utc)
+
+
+class SessionTest(TestCase):
+    def test_after_close_on_session(self):
+        self.assertEqual(sp.session_to_scan(AFTER_CLOSE), date(2026, 11, 30))
+
+    def test_before_close(self):
+        self.assertIsNone(sp.session_to_scan(datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)))
+
+    def test_holiday_and_weekend(self):
+        self.assertIsNone(sp.session_to_scan(datetime(2026, 11, 26, 22, 0, tzinfo=timezone.utc)))  # Thanksgiving
+        self.assertIsNone(sp.session_to_scan(datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)))  # Saturday
+
+
+class RunDailyTest(TestCase):
+    def test_emails_once_and_publishes(self):
+        redis, mailer = FakeRedis(), MagicMock()
+        out = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=mailer)
+        self.assertTrue(out['emailed'])
+        mailer.assert_called_once()
+        self.assertIn('18 setups, 1 to sell', mailer.call_args.kwargs['subject'])
+        latest = json.loads(redis.get(sp.LATEST_KEY))
+        self.assertEqual(len(latest['setups']), sp.TOP_N)
+        self.assertEqual(latest['holding'], ['HOLDME'])  # DEEP was not in its day's top N
+        again = sp.run_daily(AFTER_CLOSE, scanner=lambda d: result(), redis_client=redis, mailer=mailer)
+        self.assertFalse(again['emailed'])
+        mailer.assert_called_once()
+
+    def test_skips_without_session(self):
+        scanner, mailer = MagicMock(), MagicMock()
+        sp.run_daily(datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc), scanner=scanner,
+                     redis_client=FakeRedis(), mailer=mailer)
+        scanner.assert_not_called()
+        mailer.assert_not_called()
+
+    def test_load_latest(self):
+        redis = FakeRedis()
+        today = date.today().isoformat()
+        redis.set(sp.LATEST_KEY, json.dumps({'as_of': today, 'setups': ['A'], 'holding': ['A', 'B']}))
+        self.assertEqual(sp.load_latest(redis), {'A': 'setup', 'B': 'holding'})
+        redis.set(sp.LATEST_KEY, json.dumps({'as_of': '2020-01-01', 'setups': ['A'], 'holding': []}))
+        self.assertEqual(sp.load_latest(redis), {})
+        broken = MagicMock()
+        broken.get.side_effect = ConnectionError('down')
+        self.assertEqual(sp.load_latest(broken), {})
+
+
+class EmailTest(TestCase):
+    def test_html(self):
+        r = result()
+        body = render_swing_html(r, [p for p in r.positions if p.list_rank <= sp.TOP_N], sp.TOP_N)
+        self.assertIn('T0 ★', body)
+        self.assertIn('Also: T15, T16, &lt;X&gt;', body)  # beyond top N, escaped
+        self.assertNotIn('<X>', body)
+        self.assertIn('SELL – closed above EMA5', body)
+        self.assertNotIn('DEEP', body)
+        self.assertIn('^SPX', body)
+        self.assertIn('SPY', body)
+        self.assertIn('OLD', body)
+
+
+class TaskTest(TestCase):
+    def test_task_never_raises(self):
+        from unittest.mock import patch
+        from minerservice.tasks import swing_pullback_scan_task
+        with patch('minerservice.services.swing_pullback.run_daily', side_effect=RuntimeError('boom')):
+            self.assertEqual(swing_pullback_scan_task.run(), {'error': "RuntimeError('boom')"})

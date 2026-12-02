@@ -11,6 +11,7 @@ from detonator import (IntradayTaskScheduler, get_logger, get_redis_client,
 from pandas import DataFrame
 
 from ..utils import send_email
+from .swing_pullback import load_latest as load_swing_list
 from ..utils.vegas_chart import (DISPLAY_TZ, build_chart_payload,
                                  render_charts_html, render_summary_html,
                                  summary_row)
@@ -42,7 +43,8 @@ class VegasTunnelIntegration:
     ALERT_LOOKBACK_BARS = 2
 
     def __init__(self, callback: Callable[[Dict[str, Dict[str, DataFrame]]], None] = None,
-                 alert_store: Optional[AlertStore] = None):
+                 alert_store: Optional[AlertStore] = None,
+                 swing_list: Callable[[], Dict[str, str]] = load_swing_list):
         self.callback: Callable[[
             Dict[str, Dict[str, DataFrame]]], None] = callback or self._default_callback
         self.logger = get_logger('VegraTunnelIntegration', logging.DEBUG)
@@ -57,6 +59,7 @@ class VegasTunnelIntegration:
         self.trade_calendar: Optional[TradeCalendarShovel] = TradeCalendarShovel.get_instance(
         )
         self.alert_store: AlertStore = alert_store or RedisAlertStore()
+        self.swing_list = swing_list
 
     def _interval_callback(self, intervals: List[str]) -> Any:
         # The run at a boundary evaluates the bar that just ended, so check the market
@@ -115,6 +118,7 @@ class VegasTunnelIntegration:
     def _default_callback(self, all_bars: Dict[str, Dict[str, DataFrame]]) -> None:
         interval_tickers: Dict[str, List[str]] = {}
         payloads, rows = [], []
+        swing = self.swing_list()
         for interval, ticker_bars in all_bars.items():
             interval_tickers[interval] = []
             for ticker, bars in ticker_bars.items():
@@ -128,7 +132,10 @@ class VegasTunnelIntegration:
                     self.logger.info('New signals: %s', new)
                     # EMAs in `bars` were computed on full history; only slice here.
                     payloads.append(build_chart_payload(bars, ticker, interval))
-                    rows.append(summary_row(bars, ticker, interval))
+                    row = summary_row(bars, ticker, interval)
+                    # intraday tickers use '-' (BRK-B), the daily list uses '.' (BRK.B)
+                    row['swing'] = swing.get(ticker.replace('-', '.'), '')
+                    rows.append(row)
                     interval_tickers[interval].append(ticker)
                 except Exception:  # pylint: disable=broad-exception-caught
                     self.logger.exception('Failed to build chart for %s %s', interval, ticker)

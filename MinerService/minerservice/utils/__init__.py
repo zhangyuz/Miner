@@ -34,13 +34,14 @@ mail_receivers = [r.strip()
 
 
 def send_email(message: Dict[str, Any], html_body: Optional[str] = None,
-               attachments: Optional[List[Tuple[str, str]]] = None):
+               attachments: Optional[List[Tuple[str, str]]] = None, subject: Optional[str] = None):
     """Sends an email using a Gmail account with an App Password.
 
     Args:
         message: Summary payload, sent as JSON in the plain-text part.
         html_body: Optional HTML alternative for the body.
         attachments: Optional ``(filename, html_text)`` pairs attached as text/html files.
+        subject: Optional subject; defaults to ``Signal @ <now>``.
     """
 
     if not message:
@@ -54,7 +55,7 @@ def send_email(message: Dict[str, Any], html_body: Optional[str] = None,
         return
 
     msg = EmailMessage()
-    msg['Subject'] = f'Signal @ {datetime.now()}'
+    msg['Subject'] = subject or f'Signal @ {datetime.now()}'
     msg['From'] = 'Miner'
     msg['To'] = ', '.join(mail_receivers)
     msg.set_content(json.dumps(message))

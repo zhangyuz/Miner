@@ -240,6 +240,19 @@ def update_spx_intraday_bars_task() -> bool:
 
 
 @app.task
+def swing_pullback_scan_task() -> dict:
+    _logger.info('swing_pullback_scan_task')
+    # Never raise: this task sits in the middle of the daily chain, and an exception
+    # would stop the Russell updates that follow it.
+    try:
+        from .services.swing_pullback import run_daily  # pylint: disable=import-outside-toplevel
+        return run_daily()
+    except Exception as error:  # pylint: disable=broad-exception-caught
+        _logger.exception('swing pullback scan failed')
+        return {'error': repr(error)}
+
+
+@app.task
 def run_us_daily_updates_task() -> bool:
     """
     Run all daily update tasks in sequence at 16:30 (with 5 min window)
@@ -268,6 +281,11 @@ def run_us_daily_updates_task() -> bool:
         update_spx_daily_ma_task.si(),
         # update market breadth
         update_spx_market_breadth_task.si(),
+
+        # Index bars, then the swing pullback scan + email. Both need only the NDX/SPX
+        # and index bars, so they run before the long Russell updates below.
+        update_us_idxs_daily_info_task.si(),
+        swing_pullback_scan_task.si(),
         # update spx intraday bars
         # update_spx_intraday_bars_task.si(),
 
@@ -288,10 +306,6 @@ def run_us_daily_updates_task() -> bool:
 
         # update wedge pop/drop for all tickers
         update_wedge_pop_for_index_task.si(),
-
-        # the bellow tasks were not time insensitive
-        # Then update idxs daily info
-        update_us_idxs_daily_info_task.si(),
 
     )
 

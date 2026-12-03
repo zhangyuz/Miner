@@ -48,6 +48,7 @@ class TestDetect(TestCase):
         self.assertAlmostEqual(setup.pivot, b_slice['high'].max())
         self.assertEqual(setup.setup_id, setup_id('X', setup.p, setup.q, CFG.price_basis_version))
         self.assertEqual(setup.rs_max, 0.99)
+        self.assertEqual((setup.atr14, setup.adv20), (bars['atr14'].iloc[-1], bars['adv20'].iloc[-1]))
 
     def test_flat_history_has_no_setup(self):
         flat = np.full(80, 50.0)
@@ -226,7 +227,7 @@ class TestScore(TestCase):
 def fake_setup(ticker, score_, b=20, p='2024-03-01'):
     return Setup(ticker=ticker, t=pd.Timestamp('2024-04-01'), b=b, p=pd.Timestamp(p), q=pd.Timestamp('2024-02-01'),
                  h_p=10.0, l_q=7.0, impulse=0.4, pullback=0.1, contraction=0.5, pivot=10.0, close_t=9.9,
-                 adr20=0.05, rs_max=0.99, score=score_, setup_id=f'id-{ticker}')
+                 adr20=0.05, rs_max=0.99, score=score_, setup_id=f'id-{ticker}', atr14=0.5, adv20=1e6)
 
 
 class TestWatchlist(TestCase):

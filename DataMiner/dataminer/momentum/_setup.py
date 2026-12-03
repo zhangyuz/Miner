@@ -59,6 +59,8 @@ class Setup:
     rs_max: float
     score: float
     setup_id: str
+    atr14: float  # for the portfolio gap-stress term
+    adv20: float  # mean raw shares over 20 sessions, for the 0.001 × ADV20 cap
 
 
 def setup_id(ticker: str, p_date, q_date, price_basis_version: int) -> str:
@@ -159,7 +161,8 @@ def detect_setup(bars: DataFrame, t: int, rs_max: float, cfg: MomentumConfig,
     return Setup(ticker=ticker, t=dates[t], b=w.b, p=dates[w.p], q=dates[w.q], h_p=w.h_p, l_q=w.l_q,
                  impulse=w.impulse, pullback=w.pullback, contraction=w.contraction, pivot=w.pivot,
                  close_t=w.close_t, adr20=w.adr20, rs_max=rs_max, score=s,
-                 setup_id=setup_id(ticker, dates[w.p], dates[w.q], cfg.price_basis_version)), []
+                 setup_id=setup_id(ticker, dates[w.p], dates[w.q], cfg.price_basis_version),
+                 atr14=float(bars['atr14'].iloc[t]), adv20=float(bars['adv20'].iloc[t])), []
 
 
 def build_watchlist(candidates: DataFrame, setups: list[Setup], cfg: MomentumConfig,

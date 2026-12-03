@@ -36,6 +36,7 @@ class Trade:
     r_gross: float = 0.0
     open_at_end: bool = False
     cost_side: float = 0.0
+    marks: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))  # t-scale closes while held
 
 
 @dataclass
@@ -133,9 +134,11 @@ def _hold(trade: Trade, rows: DataFrame, cfg: MomentumConfig) -> None:
         if pos.remaining > 0:
             pos.intraday(when, bar['open'], bar['low'])  # 'low' mode: S < Low_D, so never on the entry day
         if pos.remaining <= 0:
+            trade.marks = rows['close'].iloc[:holding_day]
             break
         pos.on_close(bar['close'], bar['sma10'], holding_day)
     else:
         pos.exits.append((rows.index[-1], float(rows['close'].iloc[-1]), pos.remaining, 'open_at_end'))
         trade.open_at_end = True
+        trade.marks = rows['close']
     trade.exits = [(w, round(float(p), 10), round(float(f), 10), r) for w, p, f, r in pos.exits]

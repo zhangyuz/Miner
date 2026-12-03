@@ -31,7 +31,7 @@ def setup_for(frame, pivot=50.00, adr20=0.05):
     t = frame.index[HIST - 1]
     return Setup(ticker='X', t=t, b=20, p=frame.index[40], q=frame.index[20], h_p=pivot, l_q=40.0, impulse=0.4,
                  pullback=0.1, contraction=0.5, pivot=pivot, close_t=float(frame['close'].iloc[HIST - 1]),
-                 adr20=adr20, rs_max=0.99, score=80.0, setup_id='sid')
+                 adr20=adr20, rs_max=0.99, score=80.0, setup_id='sid', atr14=1.0, adv20=2e6)
 
 
 def run(after, **kw):
@@ -199,6 +199,11 @@ class TestExits(TestCase):
         trade, frame = run([D, (50.3, 51.0, 50.2, 50.8)])
         self.assertTrue(trade.open_at_end)
         self.assertEqual(trade.exits[-1], (day(frame, 2), 50.8, 1.0, 'open_at_end'))
+
+    def test_marks_are_t_scale_closes_while_held(self):
+        trade, frame = run([D, (50.3, 51.0, 50.2, 50.8), (49.0, 49.5, 48.8, 49.2), (49.0, 49.5, 48.8, 49.2)])
+        self.assertEqual(list(trade.marks.index), [day(frame, 1), day(frame, 2), day(frame, 3)])  # stopped day 3
+        self.assertEqual(list(trade.marks), [50.30, 50.8, 49.2])
 
     def test_end_bounds_the_simulation(self):
         frame = bars([D, (50.3, 51.0, 50.2, 50.8), (49.0, 49.5, 48.8, 49.2)])

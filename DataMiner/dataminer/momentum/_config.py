@@ -1,0 +1,49 @@
+"""Frozen parameters for the momentum breakout rules (PRD §15 parameter registry)."""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class MomentumConfig:
+    """Every rule threshold in one place. Defaults are PRD values; changing one changes config_hash."""
+    # SCAN-01 universe
+    min_price: float = 5.0
+    min_addv: float = 5_000_000.0
+    min_history: int = 127
+    min_universe: int = 100
+    # SCAN-02 strength
+    rs_windows: tuple[int, ...] = (21, 63, 126)
+    rs_min: float = 0.98
+    adr_min: float = 0.04
+    # SETUP-01 consolidation
+    base_min: int = 10
+    base_max: int = 42
+    impulse_min: float = 0.30
+    impulse_min_days: int = 3
+    max_pullback: float = 0.25
+    max_contraction: float = 0.75
+    ma_touch: float = 1.03
+    ma_hold: float = 0.97
+    pivot_min_of_high: float = 0.95
+    max_early_break: float = 1.02
+    # ENTRY-03 worst acceptable fill
+    emax_pct: float = 0.005
+    emax_adr_frac: float = 0.2
+    # EXIT-02/03
+    reduce_day: int = 4
+    reduce_frac: float = 0.4
+    trend_sma: int = 10
+    # SCAN-03 / SETUP-03
+    watchlist_max: int = 50
+    price_basis_version: int = 1
+
+
+def config_hash(cfg: MomentumConfig) -> str:
+    """First 16 hex chars of sha256 over the sorted-key JSON of the config."""
+    payload = json.dumps(dataclasses.asdict(cfg), sort_keys=True)
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]

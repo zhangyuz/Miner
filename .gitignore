@@ -435,3 +435,9 @@ nohup.out
 
 # Local feature worktrees
 .worktrees/
+
+# ub-mode quality tool outputs (crapper/dryer/mutator)
+.metrics/
+coverage/lcov.info
+target/mutation-workers/
+target/mutator-backup/

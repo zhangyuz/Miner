@@ -127,8 +127,15 @@ def _minute_entry(minutes: DataFrame, t_price: float, setup: Setup, cfg: Momentu
     if not _risk_ok(emax, stop, setup):
         return None
     touched = np.flatnonzero(l[j:] <= stop)
-    fill = None if not len(touched) else round(min(stop, float(o[j + touched[0]])), 10)
-    return emax, stop, DayOne(stop_fill=fill)
+    stop_fill = None if not len(touched) else round(min(stop, float(o[j + touched[0]])), 10)
+    return _fill_price(t_price, float(o[j]), emax, cfg), stop, DayOne(stop_fill=stop_fill)
+
+
+def _fill_price(t_price: float, minute_open: float, emax: float, cfg: MomentumConfig) -> float:
+    """Buy-stop at T, limit Emax: 'trigger' fills at the first trade through T, 'emax' assumes the worst."""
+    if cfg.fill == 'emax':
+        return emax
+    return round(min(max(t_price, minute_open), emax), 10)
 
 
 def _r(trade: Trade) -> None:

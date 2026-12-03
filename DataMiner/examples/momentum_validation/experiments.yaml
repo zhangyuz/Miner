@@ -11,6 +11,7 @@ ablations:
   no_reduce: {config: {reduce_day: 0}}
   trend_sma20: {config: {trend_sma: 20}}
   no_gap_rule: {config: {gap_rule: false}}
+  fill_trigger: {config: {fill: trigger}}       # minute entries filled at max(T, trigger-minute open), not Emax
   daily_open: {stop_mode: open}                 # v1 daily proxy: stop under the open, low assumed after entry
   stop_low: {stop_mode: low}                    # sensitivity only: contains look-ahead
 cost_mult: [1, 2]

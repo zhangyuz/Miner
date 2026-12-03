@@ -408,3 +408,29 @@ class TestMinuteEntryDay(TestCase):
         trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute',
                                minutes=minute_bars(frame, DIP_FIRST, scale=0.5))
         self.assertEqual((trade.entry_price, trade.stop0), (50.26, 49.59))
+
+
+class TestTriggerFill(TestCase):
+    TRIGGER = dataclasses.replace(CFG, fill='trigger')
+
+    def entry(self, rows, cfg):
+        frame = bars([(49.80, 50.60, 49.60, 50.40), *UP])
+        return simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=minute_bars(frame, rows))
+
+    def test_default_fill_is_emax(self):
+        self.assertEqual(self.entry(DIP_FIRST, CFG).entry_price, 50.26)
+
+    def test_trigger_fill_at_t_when_the_minute_opens_below_it(self):
+        self.assertEqual(self.entry(DIP_FIRST, self.TRIGGER).entry_price, 50.01)
+
+    def test_trigger_fill_at_the_open_when_the_minute_opens_above_t(self):
+        rows = [('09:30', 49.80, 49.90, 49.70, 49.85), ('09:31', 50.10, 50.30, 50.05, 50.20)]
+        self.assertEqual(self.entry(rows, self.TRIGGER).entry_price, 50.10)
+
+    def test_trigger_fill_never_above_emax(self):
+        rows = [('09:30', 49.80, 49.90, 49.70, 49.85), ('09:31', 50.40, 50.50, 50.20, 50.45)]
+        self.assertEqual(self.entry(rows, self.TRIGGER).entry_price, 50.26)
+
+    def test_unknown_fill_rejected(self):
+        with self.assertRaises(ValueError):
+            dataclasses.replace(CFG, fill='mid')

@@ -8,6 +8,9 @@ import json
 from dataclasses import dataclass
 
 
+FILLS = ('emax', 'trigger')
+
+
 @dataclass(frozen=True)
 class MomentumConfig:
     """Every rule threshold in one place. Defaults are PRD values; changing one changes config_hash."""
@@ -39,6 +42,11 @@ class MomentumConfig:
     reduce_frac: float = 0.4
     trend_sma: int = 10
     gap_rule: bool = True  # ENTRY-05 gap > 1×ADR20 rejects; False only for the no_gap_rule ablation
+    fill: str = 'emax'  # minute entries: 'emax' (worst fill) or 'trigger' (max(T, trigger-minute open), ≤ Emax)
+
+    def __post_init__(self) -> None:
+        if self.fill not in FILLS:
+            raise ValueError(f'fill must be one of {FILLS}')
     # SCAN-03 / SETUP-03
     watchlist_max: int = 50
     price_basis_version: int = 1

@@ -38,6 +38,7 @@ class MomentumConfig:
     reduce_day: int = 4
     reduce_frac: float = 0.4
     trend_sma: int = 10
+    gap_rule: bool = True  # ENTRY-05 gap > 1×ADR20 rejects; False only for the no_gap_rule ablation
     # SCAN-03 / SETUP-03
     watchlist_max: int = 50
     price_basis_version: int = 1

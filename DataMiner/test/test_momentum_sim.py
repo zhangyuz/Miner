@@ -1,4 +1,5 @@
 """Momentum breakout: daily-proxy single-trade simulation (spec §6.4). No database."""
+import dataclasses
 from unittest import TestCase
 
 import numpy as np
@@ -24,6 +25,7 @@ def bars(after, history_top=49.0):
     frame = pd.DataFrame({'open': o, 'high': h, 'low': l, 'close': c, 'volume': 2e6,
                           'raw_close': c, 'raw_volume': 2e6}, index=idx)
     frame['sma10'] = frame['close'].rolling(10).mean()
+    frame['sma20'] = frame['close'].rolling(20).mean()
     return frame
 
 
@@ -281,3 +283,36 @@ class TestMarkAt(TestCase):
     def test_trade_closed_before_the_boundary_is_unchanged(self):
         trade, frame = run([(49.80, 50.50, 49.50, 50.30), (50.3, 51.0, 50.2, 50.8)])
         self.assertIs(mark_at(trade, day(frame, 2)), trade)
+
+
+class TestAblationSwitches(TestCase):
+    def test_trend_exit_uses_configured_sma(self):
+        after = [D, (50.0, 50.4, 49.9, 50.2), (50.2, 50.6, 50.0, 50.4)]
+        frame = bars(after, history_top=52.0)
+        frame['sma20'] = 40.0  # far below every close: an SMA20 exit never fires
+        setup = setup_for(frame, 50.0)
+        sma10 = simulate_trade(frame, setup, CFG)
+        sma20 = simulate_trade(frame, setup, dataclasses.replace(CFG, trend_sma=20))
+        self.assertEqual(sma10.exits[0][3], 'trend')
+        self.assertEqual(sma20.exits, [(day(frame, 3), 50.4, 1.0, 'open_at_end')])
+
+    def test_trend_ma_is_in_the_signal_day_scale(self):
+        after = [D, (50.0, 50.4, 49.9, 50.2), (50.2, 50.6, 50.0, 50.4)]
+        frame = bars(after, history_top=52.0)
+        frame['raw_close'] = frame['close'] * 2  # a later 2:1 split: traded prices were twice the stored ones
+        trade = simulate_trade(frame, setup_for(frame, 50.0), CFG)  # pivot is stored-scale; the sim scales by k
+        self.assertEqual(trade.exits[0][3], 'trend')
+        self.assertEqual(trade.exits[0][1], 100.0)  # traded at 2 × the stored close
+
+    def test_gap_rule_can_be_switched_off(self):
+        gap = [(51.46, 53.5, 51.46, 53.2)]  # above C_t × (1 + ADR20) = 51.45
+        self.assertIsNone(run(gap, pivot=53.00)[0])
+        frame = bars(gap)
+        off = simulate_trade(frame, setup_for(frame, 53.00), dataclasses.replace(CFG, gap_rule=False))
+        self.assertIsNotNone(off)
+
+    def test_reduce_day_zero_never_reduces(self):
+        after = [D, *UP, (51.6, 52.0, 51.4, 51.8), (51.8, 52.2, 51.6, 52.0)]
+        frame = bars(after)
+        trade = simulate_trade(frame, setup_for(frame), dataclasses.replace(CFG, reduce_day=0))
+        self.assertEqual([e[3] for e in trade.exits], ['open_at_end'])

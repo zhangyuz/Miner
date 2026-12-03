@@ -23,6 +23,8 @@ def segments(sessions: pd.DatetimeIndex, embargo: int = 126) -> dict[str, tuple[
     """60/20/20 split of the 2010-01..2026-11 sessions; `embargo` sessions dropped before validation and final."""
     s = sessions[(sessions >= SAMPLE_START) & (sessions <= SAMPLE_END)]
     a, b = int(len(s) * SPLITS[0]), int(len(s) * SPLITS[1])
+    if b + embargo >= len(s):
+        raise ValueError(f'{len(s)} sessions are too few for a {embargo}-session embargo before each segment')
     return {'train': (s[0], s[a - 1]), 'validation': (s[a + embargo], s[b - 1]), 'final': (s[b + embargo], s[-1])}
 
 
@@ -52,8 +54,13 @@ def _interval(values: np.ndarray) -> tuple[float, float]:
     return float(lo), float(hi)
 
 
+NAN_STATS = {'mean': float('nan'), 'lo95': float('nan'), 'hi95': float('nan')}
+
+
 def block_bootstrap(r: DataFrame, n_boot: int = 10_000, seed: int = 0) -> dict:
     """Mean net R with a percentile 95% interval from resampling whole calendar months."""
+    if r.empty:
+        return NAN_STATS | {'months': 0, 'trades': 0}
     months = sorted(r['month'].unique())
     sums, counts = _month_totals(r, months)
     idx = _draws(len(months), n_boot, seed)
@@ -64,6 +71,8 @@ def block_bootstrap(r: DataFrame, n_boot: int = 10_000, seed: int = 0) -> dict:
 def paired_diff(main: DataFrame, control: DataFrame, n_boot: int = 10_000, seed: int = 0) -> dict:
     """Mean R difference (main − control) over the same resampled months, with its percentile interval."""
     months = sorted(set(main['month']) | set(control['month']))
+    if main.empty or control.empty:
+        return NAN_STATS | {'months': len(months)}
     m_sum, m_cnt = _month_totals(main, months)
     c_sum, c_cnt = _month_totals(control, months)
     idx = _draws(len(months), n_boot, seed)

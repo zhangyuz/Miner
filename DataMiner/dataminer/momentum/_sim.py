@@ -67,25 +67,27 @@ class _Position:
         if low <= self.stop:
             self._exit(when, min(self.stop, open_), self.remaining, 'stop')
 
-    def on_close(self, close: float, sma10: float, holding_day: int) -> None:
+    def on_close(self, close: float, trend_ma: float, holding_day: int) -> None:
         if holding_day == self.cfg.reduce_day and close > self.entry:  # checked once: day 4 happens once
             self.pending = 'reduce'
-        if close < sma10:
+        if close < trend_ma:
             self.pending = 'trend'  # full exit overrides a queued reduction
 
 
-def _scaled(bars: DataFrame, t: int) -> DataFrame:
-    """Bars in the signal day's traded price scale."""
+def _scaled(bars: DataFrame, t: int, cfg: MomentumConfig) -> DataFrame:
+    """Bars in the signal day's traded price scale, with the configured trend MA as `trend_ma`."""
     k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
-    cols = ['open', 'high', 'low', 'close', 'sma10']
-    return bars[cols] * k
+    scaled = bars[['open', 'high', 'low', 'close']] * k
+    scaled['trend_ma'] = bars[f'sma{cfg.trend_sma}'] * k
+    return scaled
 
 
 def _entry(day: pd.Series, setup: Setup, close_t: float, cfg: MomentumConfig,
            stop_mode: str, k: float) -> tuple[float, float] | None:
     """(entry price, initial stop) for day D, or None when the entry table says no trade."""
     t_price = trigger_price(setup.pivot * k)
-    if day['open'] >= t_price or day['open'] > close_t * (1 + setup.adr20) or day['high'] < t_price:
+    gapped = cfg.gap_rule and day['open'] > close_t * (1 + setup.adr20)
+    if day['open'] >= t_price or gapped or day['high'] < t_price:
         return None
     emax = emax_price(t_price, setup.adr20, cfg)
     stop = round(round_down_tick(day['open'] if stop_mode == 'open' else day['low']) - TICK, 10)
@@ -112,7 +114,7 @@ def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode
     if t + 1 > last or bars.index[t + 1].date() in half_days or np.isnan(bars['open'].iloc[t + 1]):
         return None
     k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
-    entered = _entry(_scaled(bars, t).iloc[t + 1], setup, bars['raw_close'].iloc[t], cfg, stop_mode, k)
+    entered = _entry(_scaled(bars, t, cfg).iloc[t + 1], setup, bars['raw_close'].iloc[t], cfg, stop_mode, k)
     if entered is None:
         return None
     return simulate_from_entry(bars, t, entered[0], entered[1], cfg, ticker=setup.ticker, setup_id=setup.setup_id,
@@ -127,7 +129,7 @@ def simulate_from_entry(bars: DataFrame, t: int, entry: float, stop: float, cfg:
     cost_side = cost_per_side(dollar_vol) * cost_mult
     trade = Trade(ticker=ticker, setup_id=setup_id, signal_date=bars.index[t], entry_date=entry_date,
                   entry_price=entry, stop0=stop, shares_frac=1.0, cost_side=cost_side)
-    prices = _scaled(bars, t).iloc[t + 1:]
+    prices = _scaled(bars, t, cfg).iloc[t + 1:]
     _hold(trade, prices if end is None else prices.loc[:end], cfg)
     _r(trade)
     return trade
@@ -156,7 +158,7 @@ def _hold(trade: Trade, rows: DataFrame, cfg: MomentumConfig) -> None:
         if pos.remaining <= 0:
             trade.marks = rows['close'].iloc[:holding_day]
             break
-        pos.on_close(bar['close'], bar['sma10'], holding_day)
+        pos.on_close(bar['close'], bar['trend_ma'], holding_day)
     else:
         pos.exits.append((rows.index[-1], float(rows['close'].iloc[-1]), pos.remaining, 'open_at_end'))
         trade.open_at_end = True

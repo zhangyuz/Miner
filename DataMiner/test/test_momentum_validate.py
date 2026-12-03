@@ -1,4 +1,5 @@
 """Momentum breakout: segments, month-block bootstrap, controls and veto rules (spec §6.6). No database."""
+import warnings
 from unittest import TestCase
 
 import numpy as np
@@ -35,6 +36,15 @@ class TestSegments(TestCase):
         self.assertEqual(segs['train'], (IN_RANGE[0], IN_RANGE[A - 1]))
         self.assertEqual(segs['validation'], (IN_RANGE[A + 126], IN_RANGE[B - 1]))
         self.assertEqual(segs['final'], (IN_RANGE[B + 126], IN_RANGE[-1]))
+
+    def test_too_short_for_the_embargo_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, 'embargo'):
+            segments(pd.bdate_range('2016-01-01', periods=420))
+
+    def test_final_segment_needs_at_least_one_session(self):
+        with self.assertRaisesRegex(ValueError, 'embargo'):
+            segments(pd.bdate_range('2016-01-01', periods=630))  # 630 − int(0.8 × 630) = 126 → final empty
+        self.assertIn('final', segments(pd.bdate_range('2016-01-01', periods=631)))
 
     def test_embargo_is_a_parameter(self):
         self.assertEqual(segments(SESSIONS, embargo=0)['validation'][0], IN_RANGE[A])
@@ -83,6 +93,17 @@ class TestBootstrap(TestCase):
         data = r_frame({'2020-01': [1, -1], '2020-02': [3], '2020-03': [-2, 0, 1]})
         self.assertEqual(block_bootstrap(data, 300, seed=5), block_bootstrap(data, 300, seed=5))
         self.assertNotEqual(block_bootstrap(data, 300, seed=5)['lo95'], block_bootstrap(data, 300, seed=6)['lo95'])
+
+    def test_empty_inputs_give_nan(self):
+        empty = r_frame({})
+        out = block_bootstrap(empty, n_boot=10)
+        self.assertEqual((out['months'], out['trades']), (0, 0))
+        self.assertTrue(np.isnan(out['mean']) and np.isnan(out['lo95']) and np.isnan(out['hi95']))
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')  # no empty-mean RuntimeWarnings
+            diff = paired_diff(r_frame({'2020-01': [1.0]}), empty, n_boot=10)
+            block_bootstrap(empty, n_boot=10)
+        self.assertTrue(np.isnan(diff['mean']) and np.isnan(diff['lo95']))
 
     def test_paired_diff_uses_same_months(self):
         main = r_frame({'2020-01': [3, 1], '2020-02': [-1], '2020-03': [5, 0, 0]})

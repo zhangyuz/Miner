@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "DMRA",
-    "open": 15.4499998093,
-    "high": 16.75,
-    "low": 15.0,
-    "close": 15.5749998093,
-    "volume": 4920.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,05,00,00,00,000000",
     "ticker": "DMRA",
     "open": 15.5,

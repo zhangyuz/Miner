@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "CARS",
-    "open": 18.5,
-    "high": 19.0300006866,
-    "low": 18.5,
-    "close": 19.0,
-    "volume": 286800.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,05,00,00,00,000000",
     "ticker": "CARS",
     "open": 18.8199996948,

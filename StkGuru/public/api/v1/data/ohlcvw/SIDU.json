@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "SIDU",
-    "open": 5.5,
-    "high": 6.4000000954,
-    "low": 5.5,
-    "close": 6.0,
-    "volume": 52383.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,05,00,00,00,000000",
     "ticker": "SIDU",
     "open": 6.3000001907,

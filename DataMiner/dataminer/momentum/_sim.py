@@ -6,7 +6,7 @@ Exit prices in `Trade.exits` are gross fills; the per-side cost (= slippage tier
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 import numpy as np
@@ -112,18 +112,38 @@ def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode
     if t + 1 > last or bars.index[t + 1].date() in half_days or np.isnan(bars['open'].iloc[t + 1]):
         return None
     k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
-    prices = _scaled(bars, t)
-    entered = _entry(prices.iloc[t + 1], setup, bars['raw_close'].iloc[t], cfg, stop_mode, k)
+    entered = _entry(_scaled(bars, t).iloc[t + 1], setup, bars['raw_close'].iloc[t], cfg, stop_mode, k)
     if entered is None:
         return None
+    return simulate_from_entry(bars, t, entered[0], entered[1], cfg, ticker=setup.ticker, setup_id=setup.setup_id,
+                               cost_mult=cost_mult, end=end)
+
+
+def simulate_from_entry(bars: DataFrame, t: int, entry: float, stop: float, cfg: MomentumConfig, *, ticker: str,
+                        setup_id: str, cost_mult: float = 1.0, end: pd.Timestamp | None = None) -> Trade:
+    """Hold a position entered on session t+1 at `entry` with initial `stop` (t-scale) under the exit rules."""
     dollar_vol = (bars['raw_close'] * bars['raw_volume']).iloc[max(0, t - COST_WINDOW + 1):t + 1].mean()
     entry_date = bars.index[t + 1]
     cost_side = cost_per_side(dollar_vol) * cost_mult
-    trade = Trade(ticker=setup.ticker, setup_id=setup.setup_id, signal_date=bars.index[t], entry_date=entry_date,
-                  entry_price=entered[0], stop0=entered[1], shares_frac=1.0, cost_side=cost_side)
-    _hold(trade, prices.iloc[t + 1:last + 1], cfg)
+    trade = Trade(ticker=ticker, setup_id=setup_id, signal_date=bars.index[t], entry_date=entry_date,
+                  entry_price=entry, stop0=stop, shares_frac=1.0, cost_side=cost_side)
+    prices = _scaled(bars, t).iloc[t + 1:]
+    _hold(trade, prices if end is None else prices.loc[:end], cfg)
     _r(trade)
     return trade
+
+
+def mark_at(trade: Trade, end: pd.Timestamp) -> Trade:
+    """The trade as seen at the close of `end`: later exits replaced by a mark-to-market at that close."""
+    if trade.exits[-1][0] <= end:
+        return trade
+    kept = [e for e in trade.exits if e[0] <= end]
+    marks = trade.marks.loc[:end]
+    remaining = round(1.0 - sum(f for _, _, f, _ in kept), 10)
+    cut = replace(trade, exits=[*kept, (marks.index[-1], float(marks.iloc[-1]), remaining, 'open_at_end')],
+                  open_at_end=True, marks=marks)
+    _r(cut)
+    return cut
 
 
 def _hold(trade: Trade, rows: DataFrame, cfg: MomentumConfig) -> None:

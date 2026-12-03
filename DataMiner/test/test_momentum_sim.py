@@ -3,7 +3,7 @@ from unittest import TestCase
 
 import numpy as np
 import pandas as pd
-from dataminer.momentum import MomentumConfig, Setup, cost_per_side, simulate_trade
+from dataminer.momentum import MomentumConfig, Setup, cost_per_side, mark_at, simulate_from_entry, simulate_trade
 
 CFG = MomentumConfig()
 HIST = 60
@@ -249,3 +249,35 @@ class TestAccounting(TestCase):
         setup = setup_for(frame, pivot=25.00)
         trade = simulate_trade(frame, setup, CFG)
         self.assertEqual((trade.entry_price, trade.stop0), (50.26, 49.79))
+
+
+class TestFromEntry(TestCase):
+    def test_given_entry_and_stop_use_the_same_exit_engine(self):
+        frame = bars([D, (50.3, 51.0, 50.2, 50.8), (49.0, 49.5, 48.8, 49.2)])
+        trade = simulate_from_entry(frame, HIST - 1, 49.80, 48.00, CFG, ticker='Y', setup_id='ctl')
+        self.assertEqual((trade.ticker, trade.setup_id, trade.entry_price, trade.stop0), ('Y', 'ctl', 49.80, 48.00))
+        self.assertEqual(trade.entry_date, day(frame, 1))
+        self.assertEqual(trade.exits, [(day(frame, 3), 49.2, 1.0, 'open_at_end')])
+        self.assertEqual(trade.cost_side, CS)
+
+
+class TestMarkAt(TestCase):
+    def test_exits_after_the_boundary_are_replaced_by_a_mark(self):
+        after = [D, *UP, (51.6, 52.0, 51.4, 51.8), (51.0, 51.2, 50.20, 50.5)]
+        trade, frame = run(after)  # reduce on day 5, stop on day 6
+        cut = mark_at(trade, day(frame, 5))
+        self.assertEqual(cut.exits, [(day(frame, 5), 51.6, 0.4, 'reduce'), (day(frame, 5), 51.8, 0.6, 'open_at_end')])
+        self.assertTrue(cut.open_at_end)
+        r0 = 50.26 - 49.79 + 2 * CS * 50.26
+        gross = 0.4 * (51.6 - 50.26) + 0.6 * (51.8 - 50.26)
+        self.assertAlmostEqual(cut.r_net, (gross - CS * (50.26 + 0.4 * 51.6 + 0.6 * 51.8)) / r0)
+        self.assertEqual(list(cut.marks.index), [day(frame, n) for n in range(1, 6)])
+        self.assertEqual(len(trade.exits), 2)  # original untouched
+
+    def test_boundary_on_the_last_exit_day_is_unchanged(self):
+        trade, frame = run([(49.80, 50.50, 49.50, 50.30), (50.3, 51.0, 50.2, 50.8)])
+        self.assertIs(mark_at(trade, day(frame, 1)), trade)
+
+    def test_trade_closed_before_the_boundary_is_unchanged(self):
+        trade, frame = run([(49.80, 50.50, 49.50, 50.30), (50.3, 51.0, 50.2, 50.8)])
+        self.assertIs(mark_at(trade, day(frame, 2)), trade)

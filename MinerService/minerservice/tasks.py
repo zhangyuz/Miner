@@ -145,12 +145,15 @@ def update_tickers_daily_info_task(tickers: List[str]) -> bool:
     return not mds.update_tickers_daily_info(tickers)
 
 
+INDEX_DAILY_TICKERS = ('^SPX', '^NDX', '^RUT', 'SPY', 'QQQ')  # SPY/QQQ: momentum REGIME-01
+
+
 @app.task
 def update_us_idxs_daily_info_task() -> bool:
     _logger.debug('update_us_idxs_daily_info_task')
     mds: MarketDataShovel = MarketDataShovel.get_instance()
-    return mds.update_ticker_daily_info('^SPX') & mds.update_ticker_daily_info('^NDX') & mds.update_ticker_daily_info(
-        '^RUT')
+    results = [mds.update_ticker_daily_info(t) for t in INDEX_DAILY_TICKERS]  # fetch all, even after a failure
+    return all(results)
 
 
 @app.task

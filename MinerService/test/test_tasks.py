@@ -27,6 +27,21 @@ class DailyUpdatesTaskTestCase(TestCase):
         self.assertEqual(order[2], order[1] + 1)
         workflow.apply_async.assert_called_once_with()
 
+    @patch('minerservice.tasks.MarketDataShovel.get_instance')
+    def test_index_step_fetches_spy_and_qqq(self, mock_instance):
+        mds = mock_instance.return_value
+        mds.update_ticker_daily_info.return_value = True
+
+        self.assertTrue(tasks.update_us_idxs_daily_info_task.run())
+
+        called = [c.args[0] for c in mds.update_ticker_daily_info.call_args_list]
+        self.assertEqual(called, ['^SPX', '^NDX', '^RUT', 'SPY', 'QQQ'])
+
+    @patch('minerservice.tasks.MarketDataShovel.get_instance')
+    def test_index_step_reports_any_failure(self, mock_instance):
+        mock_instance.return_value.update_ticker_daily_info.side_effect = lambda t: t != 'QQQ'
+        self.assertFalse(tasks.update_us_idxs_daily_info_task.run())
+
     @patch('minerservice.api.v1.tasks.analyze_wedge_pop_task.delay')
     def test_manual_wedge_pop_analysis_remains_available(self, mock_delay):
         self.assertEqual(asyncio.run(api_tasks.analyze_wedge_pop()), 'GOOD')

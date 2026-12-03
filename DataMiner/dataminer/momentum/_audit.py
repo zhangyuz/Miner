@@ -119,14 +119,29 @@ def audit_frame(raw: DataFrame, calendar: pd.DatetimeIndex) -> tuple[DataFrame, 
 # ---------------------------------------------------------------- restoration
 
 def _between(event_dates: np.ndarray, multipliers: np.ndarray, start: np.ndarray, end: np.ndarray) -> np.ndarray:
-    """Product of multipliers of events dated in (start, end] per bar; NaN if any of them is NaN."""
-    logs = np.log(np.where(np.isnan(multipliers), 1.0, multipliers))
-    log_cum = np.concatenate([[0.0], np.cumsum(logs)])
-    nan_cum = np.concatenate([[0], np.cumsum(np.isnan(multipliers))])
+    """Product of the multipliers of events dated in (start, end], per bar."""
+    log_cum = np.concatenate([[0.0], np.cumsum(np.log(multipliers))])
     lo = np.searchsorted(event_dates, start, side='right')
     hi = np.searchsorted(event_dates, end, side='right')
-    product = np.exp(log_cum[hi] - log_cum[lo])
-    return np.where(nan_cum[hi] - nan_cum[lo] > 0, np.nan, product)
+    return np.exp(log_cum[hi] - log_cum[lo])
+
+
+def _dividend_multipliers(dates: np.ndarray, fetched: np.ndarray, close: np.ndarray, dividends: np.ndarray,
+                          split_mult: np.ndarray) -> np.ndarray:
+    """Yahoo's m = 1 - d / raw prior close, solved from stored (adjusted) prior closes, latest event first.
+
+    The prior bar was stored as raw × m × P, where P is the product of the other events Yahoo had applied
+    to it (those in (prior date, its fetch time]); hence m = stored / (stored + d × P).
+    """
+    mult = split_mult.copy()
+    for i in np.flatnonzero(dividends > 0)[::-1]:
+        if i == 0:
+            continue  # no prior bar in the sample: nothing earlier to restore
+        known = mult.copy()
+        known[i] = split_mult[i]  # this dividend itself is the unknown
+        rest = _between(dates, known, dates[i - 1:i], fetched[i - 1:i])[0]
+        mult[i] = split_mult[i] * close[i - 1] / (close[i - 1] + dividends[i] * rest)
+    return mult
 
 
 def _restore_ticker(g: DataFrame) -> DataFrame:
@@ -134,9 +149,9 @@ def _restore_ticker(g: DataFrame) -> DataFrame:
     dates = g['date'].to_numpy('datetime64[ns]')
     fetched = g['fetched_at'].dt.normalize().to_numpy('datetime64[ns]')
     splits = g['stock_splits'].where(g['stock_splits'] > 0, 1.0).to_numpy(float)
-    div_mult = (1 - g['dividends'] / g['close'].shift(1)).where(g['dividends'] > 0, 1.0)
-    div_mult = div_mult.where(div_mult > 0).to_numpy(float)  # impossible dividend → NaN → restore_failed
-    price_factor = _between(dates, div_mult / splits, dates, fetched)
+    price_mult = _dividend_multipliers(dates, fetched, g['close'].to_numpy(float),
+                                       g['dividends'].to_numpy(float), 1 / splits)
+    price_factor = _between(dates, price_mult, dates, fetched)
     vol_factor = _between(dates, splits, dates, fetched)
     to_end = _between(dates, splits, dates, np.full(len(dates), dates[-1]))  # Π splits in (d, sample end]
     out = g.copy()
@@ -149,15 +164,8 @@ def _restore_ticker(g: DataFrame) -> DataFrame:
 
 
 def restore_prices(clean: DataFrame) -> DataFrame:
-    """Add raw_* (as traded) and split-only-adjusted OHLCV; drop bars that cannot be restored.
-
-    `out.attrs['restore_failed']` counts dropped bars.
-    """
-    restored = pd.concat([_restore_ticker(g) for _, g in clean.groupby('ticker')], ignore_index=True)
-    failed = restored['raw_close'].isna()
-    out = restored[~failed].reset_index(drop=True)
-    out.attrs['restore_failed'] = int(failed.sum())
-    return out
+    """Add raw_* (as traded) and split-only-adjusted OHLCV, per ticker."""
+    return pd.concat([_restore_ticker(g) for _, g in clean.groupby('ticker')], ignore_index=True)
 
 
 # ---------------------------------------------------------------- windows and snapshots

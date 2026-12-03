@@ -149,29 +149,40 @@ class TestRestore(TestCase):
         self.assertAlmostEqual(out['close'].iloc[6], 101.0)
 
     def test_dividend_factor_restores_raw(self):
-        # $1 dividend ex day 5 with prior close 100 → Yahoo multiplies earlier bars by 0.99
+        # raw 100 before a $1 dividend ex day 5 → Yahoo multiplies earlier bars by 1 - 1/100 = 0.99
         stored = [99.0] * 5 + [100.0] * 5
         divs = [0.0] * 5 + [1.0] + [0.0] * 4
         out = restore_prices(raw_rows(stored, dividends=divs, fetched=[CAL[9]] * 10))
-        self.assertAlmostEqual(out['raw_close'].iloc[4], 99.0 / (1 - 1.0 / 99.0), places=9)
+        self.assertAlmostEqual(out['raw_close'].iloc[4], 100.0, places=9)
         self.assertAlmostEqual(out['close'].iloc[4], out['raw_close'].iloc[4])  # no dividend re-adjustment
 
-    def test_impossible_dividend_marks_restore_failed(self):
-        stored = [1.0] * 5 + [1.0] * 5
-        divs = [0.0] * 5 + [5.0] + [0.0] * 4  # dividend larger than the prior close
+    def test_two_dividends_use_raw_prior_closes(self):
+        # raw 100 → $1 div ex day 3 → raw 100 → $2 div ex day 6 → raw 100; fetched after both.
+        # Yahoo: m6 = 1 - 2/100 = 0.98, m3 = 1 - 1/100 = 0.99 (raw prior close, not the adjusted 98)
+        stored = [100 * 0.99 * 0.98] * 3 + [100 * 0.98] * 3 + [100.0] * 4
+        divs = [0.0] * 10
+        divs[3], divs[6] = 1.0, 2.0
         out = restore_prices(raw_rows(stored, dividends=divs, fetched=[CAL[9]] * 10))
-        self.assertEqual(list(out['date']), list(CAL[5:10]))
-        self.assertEqual(out.attrs['restore_failed'], 5)
+        self.assertTrue(np.allclose(out['raw_close'], 100.0, rtol=0, atol=1e-9), out['raw_close'].tolist())
 
+    def test_dividend_on_second_bar_restores_first(self):
+        stored = [99.0] + [100.0] * 4
+        divs = [0.0, 1.0, 0.0, 0.0, 0.0]
+        out = restore_prices(raw_rows(stored, dividends=divs, fetched=[CAL[4]] * 5))
+        self.assertAlmostEqual(out['raw_close'].iloc[0], 100.0, places=9)
+
+    def test_dividend_on_first_bar_is_ignored(self):
+        divs = [1.0, 0.0, 0.0]
+        out = restore_prices(raw_rows([100.0] * 3, dividends=divs, fetched=[CAL[2]] * 3))
+        self.assertTrue(np.allclose(out['raw_close'], 100.0))
+
+    def test_dividend_after_fetch_is_not_undone(self):
+        stored = [100.0] * 10
+        divs = [0.0] * 5 + [1.0] + [0.0] * 4
+        out = restore_prices(raw_rows(stored, dividends=divs, fetched=list(CAL[:10])))  # each bar stored same day
+        self.assertTrue(np.allclose(out['raw_close'], 100.0))
 
 class TestRestoreMore(TestCase):
-    def test_dividend_equal_to_prior_close_fails_restore(self):
-        stored = [2.0] * 10
-        divs = [0.0] * 5 + [2.0] + [0.0] * 4
-        out = restore_prices(raw_rows(stored, dividends=divs, fetched=[CAL[9]] * 10))
-        self.assertEqual(out.attrs['restore_failed'], 5)
-        self.assertTrue(np.isfinite(out['raw_close']).all())
-
     def test_reverse_split_restores_raw(self):
         # 1:10 reverse split on day 5 (ratio 0.1): raw 1.0 before, 10.1 after; stored after backfill
         stored = [10.0] * 5 + [10.1] * 5
@@ -180,7 +191,6 @@ class TestRestoreMore(TestCase):
         self.assertAlmostEqual(out['raw_close'].iloc[4], 1.0)
         self.assertAlmostEqual(out['raw_volume'].iloc[4], 10_000.0)
         self.assertNotIn('index', out.columns)
-        self.assertEqual(out.attrs['restore_failed'], 0)
 
     def test_two_tickers_restored_independently(self):
         a = raw_rows([100.0] * 5 + [101.0] * 5, ticker='A', splits=[0.0] * 5 + [10.0] + [0.0] * 4)

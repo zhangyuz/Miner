@@ -40,24 +40,18 @@ def calendar(db) -> pd.DatetimeIndex:
 
 def build(db) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     cal, names = calendar(db), universe(db)
-    frames, issues, failed_dv, total_dv = [], [], 0.0, 0.0
+    frames, issues = [], []
     for i in range(0, len(names), BATCH):
         raw = read_raw_docs(db, names[i:i + BATCH], START, END)
         if raw.empty:
             continue
         clean, batch_issues = audit_frame(raw, cal)
-        restored = restore_prices(clean)
-        kept = set(zip(restored['ticker'], restored['date']))
-        lost = clean[[k not in kept for k in zip(clean['ticker'], clean['date'])]]
-        failed_dv += float((lost['close'] * lost['volume']).sum())
-        total_dv += float((clean['close'] * clean['volume']).sum())
-        issues.append(pd.concat([batch_issues, lost[['ticker', 'date']].assign(code='restore_failed')]))
-        frames.append(restored)
+        issues.append(batch_issues)
+        frames.append(restore_prices(clean))
         print(f'{min(i + BATCH, len(names))}/{len(names)} tickers', flush=True)
     frame, issue_frame = pd.concat(frames, ignore_index=True), pd.concat(issues, ignore_index=True)
     summary = {'tickers_requested': len(names), 'tickers_with_bars': int(frame['ticker'].nunique()),
                'rows': len(frame), 'issues': issue_frame['code'].value_counts().to_dict(),
-               'restore_failed_dollar_volume_share': failed_dv / total_dv if total_dv else None,
                'coverage_99pct': 'untestable (no point-in-time universe)',
                'range': [str(START), str(END)], 'sessions': len(cal)}
     return frame, issue_frame, summary

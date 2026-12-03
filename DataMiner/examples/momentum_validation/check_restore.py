@@ -1,7 +1,10 @@
-"""Spot-check restored raw closes against Yahoo's unadjusted closes (spec §6.2 step 5).
+"""Spot-check restored closes against Yahoo's dividend-unadjusted closes (spec §6.2 step 5).
+
+Yahoo's auto_adjust=False "Close" is still split-adjusted to today, so it is compared with our
+`close` (raw, split-adjusted to the sample end) — equal as long as no split happened after it.
 
 Samples 30 tickers that had a split or dividend after 2015, fetches Yahoo with auto_adjust=False,
-and reports the absolute relative error of raw_close vs Close on common dates. Writes the result
+and reports the absolute relative error of close vs Close on common dates. Writes the result
 into the snapshot's JSON summary under "restore_check".
 
     python DataMiner/examples/momentum_validation/check_restore.py ~/miner-data/momentum/snapshot-<hash>.parquet
@@ -25,12 +28,15 @@ SAMPLE, SEED, SINCE = 30, 0, pd.Timestamp('2015-01-01')
 def sample_tickers(frame: pd.DataFrame) -> list[str]:
     events = frame[(frame['date'] >= SINCE) & ((frame['stock_splits'] > 0) | (frame['dividends'] > 0))]
     names = sorted(set(events['ticker']) - {'^SPX'})
-    return list(np.random.default_rng(SEED).choice(names, size=min(SAMPLE, len(names)), replace=False))
+    return list(np.random.default_rng(SEED).permutation(names))  # caller takes the first SAMPLE that Yahoo serves
 
 
 def errors_for(frame: pd.DataFrame, ticker: str) -> np.ndarray:
-    ours = frame[(frame['ticker'] == ticker) & (frame['date'] >= SINCE)].set_index('date')['raw_close']
-    theirs = yf.Ticker(ticker).history(start=str(SINCE.date()), auto_adjust=False)['Close']
+    ours = frame[(frame['ticker'] == ticker) & (frame['date'] >= SINCE)].set_index('date')['close']
+    history = yf.Ticker(ticker).history(start=str(SINCE.date()), auto_adjust=False)
+    if history.empty:  # delisted: Yahoo no longer serves it
+        return np.array([])
+    theirs = history['Close']
     theirs.index = theirs.index.tz_localize(None).normalize()
     common = ours.index.intersection(theirs.index)
     return np.abs(ours.loc[common].to_numpy() / theirs.loc[common].to_numpy() - 1)
@@ -40,6 +46,8 @@ def main(path: Path) -> None:
     frame = read_snapshot(path)
     per_ticker = {}
     for ticker in sample_tickers(frame):
+        if len(per_ticker) == SAMPLE:
+            break
         err = errors_for(frame, ticker)
         if len(err):
             per_ticker[ticker] = {'median': float(np.median(err)), 'max': float(err.max()), 'n': len(err)}

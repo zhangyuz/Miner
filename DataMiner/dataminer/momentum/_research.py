@@ -100,14 +100,27 @@ def find_setups(u: Universe, cfg: MomentumConfig, lo, hi) -> tuple[list[Setup], 
     return setups, funnel
 
 
+MinuteLookup = Callable[[str, pd.Timestamp], DataFrame | None]
+
+
+def _entry_minutes(bars: DataFrame, s: Setup, stop_mode: str, minutes: MinuteLookup | None) -> DataFrame | None:
+    t = bars.index.get_loc(s.t)
+    if stop_mode != 'minute' or minutes is None or t + 1 >= len(bars):
+        return None
+    return minutes(s.ticker, bars.index[t + 1])
+
+
 def simulate_all(setups: list[Setup], panel: dict[str, DataFrame], cfg: MomentumConfig, *, stop_mode: str = 'open',
-                 cost_mult: float = 1.0, regime: Callable[[pd.Timestamp], bool]) -> Pairs:
+                 cost_mult: float = 1.0, regime: Callable[[pd.Timestamp], bool],
+                 minutes: MinuteLookup | None = None) -> Pairs:
     """One trade per setup that enters; a setup_id triggers once and a name is not re-entered while held."""
     busy_until, used, out = {}, set(), []
     for s in sorted(setups, key=lambda s: (s.t, -s.score, s.ticker)):
         if s.setup_id in used or busy_until.get(s.ticker, pd.Timestamp.min) > s.t or not regime(s.t):
             continue
-        trade = simulate_trade(panel[s.ticker], s, cfg, stop_mode=stop_mode, cost_mult=cost_mult)
+        bars = panel[s.ticker]
+        trade = simulate_trade(bars, s, cfg, stop_mode=stop_mode, cost_mult=cost_mult,
+                               minutes=_entry_minutes(bars, s, stop_mode, minutes))
         if trade is not None:
             used.add(s.setup_id)
             busy_until[s.ticker] = trade.exits[-1][0]
@@ -130,14 +143,16 @@ def control_setups(u: Universe, signals: dict[str, list[int]], window: int, cfg:
     return out
 
 
-META_COLUMNS = ['ticker', 'entry_date', 'adr20', 'cost_side', 'signal_date', 'hold_days', 'same_day_stop']
+META_COLUMNS = ['ticker', 'entry_date', 'adr20', 'cost_side', 'signal_date', 'hold_days', 'same_day_stop',
+                'entry_basis']
 
 
 def _trade_meta(s: Setup, t: Trade) -> dict:
     first = t.exits[0]
     same_day_stop = first[0] == t.entry_date and first[3] == 'stop'
     return {'ticker': t.ticker, 'entry_date': t.entry_date, 'adr20': s.adr20, 'cost_side': t.cost_side,
-            'signal_date': t.signal_date, 'hold_days': len(t.marks), 'same_day_stop': same_day_stop}
+            'signal_date': t.signal_date, 'hold_days': len(t.marks), 'same_day_stop': same_day_stop,
+            'entry_basis': t.entry_basis}
 
 
 def r_frame(pairs: Pairs, segs: dict, segment: str, u: Universe) -> DataFrame:
@@ -171,7 +186,8 @@ def trade_metrics(r: DataFrame) -> dict:
     return {'win_rate': _ratio(len(wins), len(r)), 'avg_win_r': _mean(wins), 'avg_loss_r': _mean(losses),
             'profit_factor': _ratio(wins.sum(), -losses.sum()), 'top5pct_share': _ratio(top, r_net.sum()),
             'avg_hold_days': _mean(r['hold_days']), 'open_at_end': int(r['open_at_end'].sum()),
-            'same_day_stop': _mean(r['same_day_stop'])}  # entry-day stop share
+            'same_day_stop': _mean(r['same_day_stop']),  # entry-day stop share
+            'minute_share': _mean(r['entry_basis'] == 'minute')}  # entry day resolved from minute bars
 
 
 def equity_metrics(equity: pd.Series) -> dict:
@@ -193,15 +209,13 @@ def _rule(pairs: Pairs, segs, segment, u, registry) -> dict:
             'metrics': trade_metrics(r)}
 
 
-def _control_pairs(name: str, u: Universe, cfg, lo, hi, regime) -> Pairs | None:
+def _control_setups(name: str, u: Universe, cfg, lo, hi) -> list[Setup] | None:
     if name.startswith('donchian_'):
         n = int(name.split('_')[1])
-        setups = control_setups(u, donchian_signals(u.panel, n), n, cfg, lo, hi)
-    elif name == 'rs_trend':
-        setups = control_setups(u, rs_trend_signals(u.panel, _in(lo, hi, u.scans)), RS_TREND_WINDOW, cfg, lo, hi)
-    else:
-        return None  # portfolio-level benchmark
-    return simulate_all(setups, u.panel, cfg, regime=regime)
+        return control_setups(u, donchian_signals(u.panel, n), n, cfg, lo, hi)
+    if name == 'rs_trend':
+        return control_setups(u, rs_trend_signals(u.panel, _in(lo, hi, u.scans)), RS_TREND_WINDOW, cfg, lo, hi)
+    return None  # portfolio-level benchmark
 
 
 def _benchmarks(u: Universe, lo, hi) -> dict:
@@ -226,26 +240,35 @@ def _worst_diff(main: DataFrame, controls: list[DataFrame], registry) -> dict:
     return min(valid, key=lambda d: d['mean']) if valid else {'mean': np.nan, 'lo95': np.nan, 'hi95': np.nan}
 
 
-def run_segment(u: Universe, segs: dict, segment: str, cfg: MomentumConfig, registry: dict) -> dict:
-    """All registered rules on one segment; signal days are the segment's sessions."""
-    lo, hi = segs[segment]
+def rule_pairs(u: Universe, cfg: MomentumConfig, registry: dict, lo, hi,
+               minutes: MinuteLookup | None = None) -> tuple[dict[str, Pairs], dict]:
+    """Trades of every registered signal-level rule over signal days lo..hi, plus the SETUP funnel.
+    Controls share the main rule's regime filter and entry mode, so paired differences compare like with like."""
     setups, funnel = find_setups(u, cfg, lo, hi)
     main = registry['main']
-    main_regime = regime_filter(u, main.get('regime', 'both'))
-    rules = {'main': _rule(simulate_all(setups, u.panel, cfg, stop_mode=main['stop_mode'], regime=main_regime),
-                           segs, segment, u, registry)}
+    mode, regime = main['stop_mode'], main.get('regime', 'both')
+    main_regime = regime_filter(u, regime)
+    pairs = {'main': simulate_all(setups, u.panel, cfg, stop_mode=mode, regime=main_regime, minutes=minutes)}
     if 2 in registry['cost_mult']:
-        doubled = simulate_all(setups, u.panel, cfg, stop_mode=main['stop_mode'], cost_mult=2.0, regime=main_regime)
-        rules['main_cost2x'] = _rule(doubled, segs, segment, u, registry)
+        pairs['main_cost2x'] = simulate_all(setups, u.panel, cfg, stop_mode=mode, cost_mult=2.0, regime=main_regime,
+                                            minutes=minutes)
     for name in registry['controls']:
-        pairs = _control_pairs(name, u, cfg, lo, hi, main_regime)
-        if pairs is not None:
-            rules[name] = _rule(pairs, segs, segment, u, registry)
+        control = _control_setups(name, u, cfg, lo, hi)
+        if control is not None:
+            pairs[name] = simulate_all(control, u.panel, cfg, stop_mode=mode, regime=main_regime, minutes=minutes)
     for name, spec in registry.get('ablations', {}).items():
         cfg_a = dataclasses.replace(cfg, **spec.get('config', {}))
-        pairs = simulate_all(setups, u.panel, cfg_a, stop_mode=spec.get('stop_mode', main['stop_mode']),
-                             regime=regime_filter(u, spec.get('regime', main.get('regime', 'both'))))
-        rules[name] = _rule(pairs, segs, segment, u, registry)
+        pairs[name] = simulate_all(setups, u.panel, cfg_a, stop_mode=spec.get('stop_mode', mode),
+                                   regime=regime_filter(u, spec.get('regime', regime)), minutes=minutes)
+    return pairs, funnel
+
+
+def run_segment(u: Universe, segs: dict, segment: str, cfg: MomentumConfig, registry: dict,
+                minutes: MinuteLookup | None = None) -> dict:
+    """All registered rules on one segment; signal days are the segment's sessions."""
+    lo, hi = segs[segment]
+    pairs, funnel = rule_pairs(u, cfg, registry, lo, hi, minutes)
+    rules = {name: _rule(p, segs, segment, u, registry) for name, p in pairs.items()}
     donchians = [rules[n]['r'] for n in rules if n.startswith('donchian_')]
     paired = {'vs_donchian': _worst_diff(rules['main']['r'], donchians, registry),
               'vs_rs_trend': _worst_diff(rules['main']['r'], [rules['rs_trend']['r']] if 'rs_trend' in rules else [],

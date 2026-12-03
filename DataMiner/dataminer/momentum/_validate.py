@@ -19,9 +19,10 @@ SEGMENT_COLUMNS = ['segment', 'ticker', 'entry_date', 'r_net', 'open_at_end', 'm
 MATCH_COLUMNS = ['ticker', 'entry_date', 'r_net', 'matched_to']
 
 
-def segments(sessions: pd.DatetimeIndex, embargo: int = 126) -> dict[str, tuple[pd.Timestamp, pd.Timestamp]]:
-    """60/20/20 split of the 2010-01..2026-11 sessions; `embargo` sessions dropped before validation and final."""
-    s = sessions[(sessions >= SAMPLE_START) & (sessions <= SAMPLE_END)]
+def segments(sessions: pd.DatetimeIndex, embargo: int = 126,
+             start: pd.Timestamp = SAMPLE_START) -> dict[str, tuple[pd.Timestamp, pd.Timestamp]]:
+    """60/20/20 split of the start..2026-11 sessions; `embargo` sessions dropped before validation and final."""
+    s = sessions[(sessions >= start) & (sessions <= SAMPLE_END)]
     a, b = int(len(s) * SPLITS[0]), int(len(s) * SPLITS[1])
     if b + embargo >= len(s):
         raise ValueError(f'{len(s)} sessions are too few for a {embargo}-session embargo before each segment')

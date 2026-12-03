@@ -16,12 +16,14 @@ import pandas as pd
 import yaml
 
 from dataminer.momentum import MomentumConfig, config_hash, read_snapshot, segments
+from dataminer.momentum._minute import MinuteSource, MinuteStore
 from dataminer.momentum._research import build_universe, run_segment, summarise
 from dataminer.momentum._runner import RunGuardError, check_can_run, freeze, write_final_done
 from report import write_report
 
 HERE = Path(__file__).resolve().parent
 OUT = Path.home() / 'miner-data' / 'momentum'
+MINUTES = Path.home() / 'miner-data' / 'minute'
 
 
 def commit() -> str:
@@ -45,6 +47,7 @@ def main() -> int:
     parser.add_argument('--freeze', action='store_true')
     parser.add_argument('--registry', type=Path, default=HERE / 'experiments.yaml')
     parser.add_argument('--out', type=Path, default=OUT)
+    parser.add_argument('--minutes', type=Path, default=MINUTES)
     args = parser.parse_args()
     cfg = MomentumConfig()
     cfg_hash, runs, lock = config_hash(cfg), args.out / 'runs', args.out / 'registry.lock'
@@ -61,7 +64,14 @@ def main() -> int:
     registry = yaml.safe_load(args.registry.read_text())
     snapshot_sha = json.loads(args.snapshot.with_suffix('.json').read_text())['sha256']
     universe = build_universe(read_snapshot(args.snapshot), cfg)
-    result = run_segment(universe, segments(universe.sessions), args.segment, cfg, registry)
+    segs = segments(universe.sessions, start=pd.Timestamp(registry.get('sample_start', '2010-01-01')))
+    source = MinuteSource(MinuteStore(args.minutes))
+    result = run_segment(universe, segs, args.segment, cfg, registry, minutes=source)
+    missing = sum(len(v) for v in source.wants.values())
+    if missing:
+        print(f'{missing} entry days have no stored minute bars: run fetch_minutes.py first', file=sys.stderr)
+        if args.segment != 'train':
+            return 3  # nothing written: a guarded segment must not run on the daily fallback
     meta = {'segment': args.segment, 'snapshot_sha256': snapshot_sha, 'config_hash': cfg_hash, 'commit': commit()}
     run_dir = runs / f'{args.segment}-{cfg_hash}'
     save(run_dir, result, meta)

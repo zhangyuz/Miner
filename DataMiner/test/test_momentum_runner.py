@@ -145,15 +145,17 @@ def synthetic_snapshot(n_names=110, n_days=420, seed=3):
 class TestMetrics(TestCase):
     def test_trade_metrics(self):
         r = pd.DataFrame({'r_net': [3.0, -1.0, -1.0, 1.0], 'open_at_end': [False, False, True, False],
-                          'hold_days': [10, 1, 3, 6], 'same_day_stop': [False, True, False, False]})
+                          'hold_days': [10, 1, 3, 6], 'same_day_stop': [False, True, False, False],
+                          'entry_basis': ['minute', 'daily', 'minute', 'daily']})
         m = trade_metrics(r)
         self.assertEqual((m['win_rate'], m['avg_win_r'], m['avg_loss_r']), (0.5, 2.0, -1.0))
         self.assertEqual((m['profit_factor'], m['top5pct_share'], m['avg_hold_days']), (2.0, 1.5, 5.0))
         self.assertEqual((m['open_at_end'], m['same_day_stop']), (1, 0.25))
+        self.assertEqual(m['minute_share'], 0.5)
 
     def test_zero_r_is_a_loss_and_small_totals_still_count(self):
         m = trade_metrics(pd.DataFrame({'r_net': [0.6, 0.0, -0.4], 'open_at_end': False, 'hold_days': 1,
-                                        'same_day_stop': False}))
+                                        'same_day_stop': False, 'entry_basis': 'daily'}))
         self.assertAlmostEqual(m['win_rate'], 1 / 3)
         self.assertAlmostEqual(m['avg_loss_r'], -0.2)
         self.assertAlmostEqual(m['profit_factor'], 1.5)
@@ -162,11 +164,12 @@ class TestMetrics(TestCase):
     def test_top_share_undefined_without_positive_total(self):
         for r_net in ([0.5, -0.5], [-1.0, 0.5]):
             m = trade_metrics(pd.DataFrame({'r_net': r_net, 'open_at_end': False, 'hold_days': 1,
-                                            'same_day_stop': False}))
+                                            'same_day_stop': False, 'entry_basis': 'daily'}))
             self.assertTrue(np.isnan(m['top5pct_share']), r_net)
 
     def test_trade_metrics_empty(self):
-        m = trade_metrics(pd.DataFrame(columns=['r_net', 'open_at_end', 'hold_days', 'same_day_stop']))
+        m = trade_metrics(pd.DataFrame(columns=['r_net', 'open_at_end', 'hold_days', 'same_day_stop',
+                                                  'entry_basis']))
         self.assertTrue(np.isnan(m['win_rate']) and np.isnan(m['profit_factor']))
         self.assertEqual(m['open_at_end'], 0)
 
@@ -250,6 +253,25 @@ class TestSimulateAll(TestCase):
     def test_reentry_allowed_on_the_exit_day(self):
         frame = sim.bars(STOP_THEN_RISE)
         self.assertEqual(self.ids(frame, [sim.setup_for(frame), rerun_setup(frame)]), ['sid', 's2'])
+
+    def test_minute_mode_uses_the_entry_day_minutes(self):
+        frame = sim.bars([(49.80, 50.50, 49.60, 50.30), *sim.UP])
+        minutes = sim.minute_bars(frame, sim.DIP_FIRST)
+        asked = []
+
+        def source(ticker, day):
+            asked.append((ticker, day))
+            return minutes
+
+        pairs = simulate_all([sim.setup_for(frame)], {'X': frame}, sim.CFG, stop_mode='minute', regime=ALWAYS,
+                             minutes=source)
+        self.assertEqual(asked, [('X', sim.day(frame, 1))])
+        self.assertEqual((pairs[0][1].entry_basis, pairs[0][1].stop0), ('minute', 49.59))
+
+    def test_minute_mode_without_a_source_uses_the_daily_proxy(self):
+        frame = sim.bars(TWO_EXITS)
+        pairs = simulate_all([sim.setup_for(frame)], {'X': frame}, sim.CFG, stop_mode='minute', regime=ALWAYS)
+        self.assertEqual(pairs[0][1].entry_basis, 'daily')
 
     def test_regime_off_blocks_entries(self):
         frame = sim.bars(TWO_EXITS)
@@ -338,6 +360,21 @@ class TestPipeline(TestCase):
         json.dumps(summary)  # JSON-able
         for name, rule in result['rules'].items():
             self.assertEqual(set(rule['boot']), {'mean', 'lo95', 'hi95', 'months', 'trades'}, name)
+
+    def test_minute_mode_reaches_main_ablations_and_controls(self):
+        cfg = MomentumConfig()
+        universe = build_universe(synthetic_snapshot(), cfg)
+        segs = {'train': (universe.sessions[200], universe.sessions[-1])}
+        asked = []
+        registry = {'main': {'stop_mode': 'minute', 'regime': 'off'}, 'controls': ['donchian_20'],
+                    'ablations': {'daily_open': {'stop_mode': 'open'}}, 'cost_mult': [1], 'n_boot': 50, 'seed': 0}
+        result = run_segment(universe, segs, 'train', cfg, registry,
+                             minutes=lambda ticker, day: asked.append((ticker, day)))
+        main_days = {(t.ticker, t.entry_date) for _, t in result['rules']['main']['pairs']}
+        control_days = {(t.ticker, t.entry_date) for _, t in result['rules']['donchian_20']['pairs']}
+        self.assertTrue(main_days and main_days <= set(asked))
+        self.assertTrue(control_days and control_days <= set(asked))
+        self.assertEqual(result['rules']['main']['metrics']['minute_share'], 0.0)  # source had no bars
 
     def test_rule_without_trades_gives_empty_frame(self):
         universe = build_universe(synthetic_snapshot(n_names=5, n_days=60), MomentumConfig())

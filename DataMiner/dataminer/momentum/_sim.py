@@ -19,7 +19,7 @@ from ._prices import TICK, emax_price, round_down_tick, trigger_price
 from ._setup import Setup
 
 COST_WINDOW = 50
-STOP_MODES = ('open', 'low')
+STOP_MODES = ('open', 'low', 'minute')  # minute: entry day from 1-minute bars, else falls back to open
 
 
 @dataclass
@@ -37,6 +37,13 @@ class Trade:
     open_at_end: bool = False
     cost_side: float = 0.0
     marks: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))  # t-scale closes while held
+    entry_basis: str = 'daily'  # 'minute' when the entry day was resolved from 1-minute bars
+
+
+@dataclass(frozen=True)
+class DayOne:
+    """Entry day already resolved from minute bars: the same-day stop fill, or None if the stop held."""
+    stop_fill: float | None
 
 
 @dataclass
@@ -82,18 +89,46 @@ def _scaled(bars: DataFrame, t: int, cfg: MomentumConfig) -> DataFrame:
     return scaled
 
 
-def _entry(day: pd.Series, setup: Setup, close_t: float, cfg: MomentumConfig,
-           stop_mode: str, k: float) -> tuple[float, float] | None:
-    """(entry price, initial stop) for day D, or None when the entry table says no trade."""
+def _trigger(day: pd.Series, setup: Setup, close_t: float, cfg: MomentumConfig, k: float) -> float | None:
+    """T for day D, or None when the daily entry table already says no trade (open ≥ T, gap, high < T)."""
     t_price = trigger_price(setup.pivot * k)
     gapped = cfg.gap_rule and day['open'] > close_t * (1 + setup.adr20)
     if day['open'] >= t_price or gapped or day['high'] < t_price:
         return None
+    return t_price
+
+
+def _risk_ok(emax: float, stop: float, setup: Setup) -> bool:
+    return stop > 0 and (emax - stop) / emax <= setup.adr20  # ENTRY-03
+
+
+def _entry(day: pd.Series, setup: Setup, close_t: float, cfg: MomentumConfig,
+           stop_mode: str, k: float) -> tuple[float, float] | None:
+    """(entry price, initial stop) for day D from the daily bar, or None when there is no trade."""
+    t_price = _trigger(day, setup, close_t, cfg, k)
+    if t_price is None:
+        return None
     emax = emax_price(t_price, setup.adr20, cfg)
     stop = round(round_down_tick(day['open'] if stop_mode == 'open' else day['low']) - TICK, 10)
-    if stop <= 0 or (emax - stop) / emax > setup.adr20:
+    return (emax, stop) if _risk_ok(emax, stop, setup) else None
+
+
+def _minute_entry(minutes: DataFrame, t_price: float, setup: Setup, cfg: MomentumConfig,
+                  factor: float) -> tuple[float, float, DayOne] | None:
+    """Entry at Emax in the first minute that trades through T at or below Emax; S = low known before that
+    minute (including its open) − tick; the entry minute's own low counts against the position."""
+    emax = emax_price(t_price, setup.adr20, cfg)
+    o, h, l = (minutes[c].to_numpy(float) * factor for c in ('open', 'high', 'low'))
+    hit = np.flatnonzero((h >= t_price) & (l <= emax))
+    if not len(hit):
         return None
-    return emax, stop
+    j = hit[0]
+    stop = round(round_down_tick(float(np.min(np.r_[l[:j], o[j]]))) - TICK, 10)
+    if not _risk_ok(emax, stop, setup):
+        return None
+    touched = np.flatnonzero(l[j:] <= stop)
+    fill = None if not len(touched) else round(min(stop, float(o[j + touched[0]])), 10)
+    return emax, stop, DayOne(stop_fill=fill)
 
 
 def _r(trade: Trade) -> None:
@@ -103,9 +138,23 @@ def _r(trade: Trade) -> None:
     trade.r_gross, trade.r_net = gross / r0, (gross - costs) / r0
 
 
+def _resolve_entry(bars: DataFrame, t: int, setup: Setup, cfg: MomentumConfig, stop_mode: str,
+                   minutes: DataFrame | None) -> tuple[float, float, DayOne | None] | None:
+    """(entry, stop, resolved entry day) — from minute bars in 'minute' mode when given, else the daily bar."""
+    k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
+    day = _scaled(bars, t, cfg).iloc[t + 1]
+    close_t = bars['raw_close'].iloc[t]
+    if stop_mode == 'minute' and minutes is not None:
+        t_price = _trigger(day, setup, close_t, cfg, k)
+        factor = k / (bars['raw_close'].iloc[t + 1] / bars['close'].iloc[t + 1])  # D's raw prices → t scale
+        return None if t_price is None else _minute_entry(minutes, t_price, setup, cfg, factor)
+    entered = _entry(day, setup, close_t, cfg, 'open' if stop_mode == 'minute' else stop_mode, k)
+    return None if entered is None else (*entered, None)
+
+
 def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode: str = 'open',
                    cost_mult: float = 1.0, end: pd.Timestamp | None = None,
-                   half_days: set[date] = frozenset()) -> Trade | None:
+                   half_days: set[date] = frozenset(), minutes: DataFrame | None = None) -> Trade | None:
     """Simulate the trade signalled by `setup` on the next session; None when there is no entry."""
     if stop_mode not in STOP_MODES:
         raise ValueError(f'stop_mode must be one of {STOP_MODES}')
@@ -113,24 +162,25 @@ def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode
     last = len(bars) - 1 if end is None else bars.index.get_indexer([end], method='ffill')[0]
     if t + 1 > last or bars.index[t + 1].date() in half_days or np.isnan(bars['open'].iloc[t + 1]):
         return None
-    k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
-    entered = _entry(_scaled(bars, t, cfg).iloc[t + 1], setup, bars['raw_close'].iloc[t], cfg, stop_mode, k)
+    entered = _resolve_entry(bars, t, setup, cfg, stop_mode, minutes)
     if entered is None:
         return None
     return simulate_from_entry(bars, t, entered[0], entered[1], cfg, ticker=setup.ticker, setup_id=setup.setup_id,
-                               cost_mult=cost_mult, end=end)
+                               cost_mult=cost_mult, end=end, day_one=entered[2])
 
 
 def simulate_from_entry(bars: DataFrame, t: int, entry: float, stop: float, cfg: MomentumConfig, *, ticker: str,
-                        setup_id: str, cost_mult: float = 1.0, end: pd.Timestamp | None = None) -> Trade:
+                        setup_id: str, cost_mult: float = 1.0, end: pd.Timestamp | None = None,
+                        day_one: DayOne | None = None) -> Trade:
     """Hold a position entered on session t+1 at `entry` with initial `stop` (t-scale) under the exit rules."""
     dollar_vol = (bars['raw_close'] * bars['raw_volume']).iloc[max(0, t - COST_WINDOW + 1):t + 1].mean()
     entry_date = bars.index[t + 1]
     cost_side = cost_per_side(dollar_vol) * cost_mult
     trade = Trade(ticker=ticker, setup_id=setup_id, signal_date=bars.index[t], entry_date=entry_date,
-                  entry_price=entry, stop0=stop, shares_frac=1.0, cost_side=cost_side)
+                  entry_price=entry, stop0=stop, shares_frac=1.0, cost_side=cost_side,
+                  entry_basis='daily' if day_one is None else 'minute')
     prices = _scaled(bars, t, cfg).iloc[t + 1:]
-    _hold(trade, prices if end is None else prices.loc[:end], cfg)
+    _hold(trade, prices if end is None else prices.loc[:end], cfg, day_one)
     _r(trade)
     return trade
 
@@ -148,12 +198,19 @@ def mark_at(trade: Trade, end: pd.Timestamp) -> Trade:
     return cut
 
 
-def _hold(trade: Trade, rows: DataFrame, cfg: MomentumConfig) -> None:
+def _resolved_day_one(pos: _Position, when, day_one: DayOne) -> None:
+    if day_one.stop_fill is not None:
+        pos._exit(when, day_one.stop_fill, pos.remaining, 'stop')
+
+
+def _hold(trade: Trade, rows: DataFrame, cfg: MomentumConfig, day_one: DayOne | None = None) -> None:
     pos = _Position(entry=trade.entry_price, stop=trade.stop0, cfg=cfg)
     rows = rows.dropna(subset=['open', 'high', 'low', 'close'])  # missing sessions are not holding days
     for holding_day, (when, bar) in enumerate(rows.iterrows(), start=1):
         pos.on_open(when, bar['open'])  # nothing is pending on the entry day
-        if pos.remaining > 0:
+        if holding_day == 1 and day_one is not None:
+            _resolved_day_one(pos, when, day_one)
+        elif pos.remaining > 0:
             pos.intraday(when, bar['open'], bar['low'])  # 'low' mode: S < Low_D, so never on the entry day
         if pos.remaining <= 0:
             trade.marks = rows['close'].iloc[:holding_day]

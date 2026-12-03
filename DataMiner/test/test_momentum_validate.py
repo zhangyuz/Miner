@@ -46,6 +46,10 @@ class TestSegments(TestCase):
             segments(pd.bdate_range('2016-01-01', periods=630))  # 630 − int(0.8 × 630) = 126 → final empty
         self.assertIn('final', segments(pd.bdate_range('2016-01-01', periods=631)))
 
+    def test_start_is_a_parameter(self):
+        segs = segments(SESSIONS, start=pd.Timestamp('2018-05-01'))
+        self.assertEqual(segs['train'][0], SESSIONS[SESSIONS >= '2018-05-01'][0])
+
     def test_embargo_is_a_parameter(self):
         self.assertEqual(segments(SESSIONS, embargo=0)['validation'][0], IN_RANGE[A])
 

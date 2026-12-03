@@ -316,3 +316,95 @@ class TestAblationSwitches(TestCase):
         frame = bars(after)
         trade = simulate_trade(frame, setup_for(frame), dataclasses.replace(CFG, reduce_day=0))
         self.assertEqual([e[3] for e in trade.exits], ['open_at_end'])
+
+
+def minute_bars(frame, rows, scale=1.0):
+    """Entry-day (day 1) 1-minute bars from (hh:mm, o, h, l, c) rows, in raw prices × `scale`."""
+    d = day(frame, 1).date()
+    idx = pd.DatetimeIndex([pd.Timestamp(f'{d} {m}', tz='America/New_York') for m, *_ in rows])
+    vals = [[x * scale for x in r[1:]] for r in rows]
+    return pd.DataFrame(vals, columns=['open', 'high', 'low', 'close'], index=idx)
+
+
+DIP_FIRST = [('09:30', 49.80, 49.85, 49.70, 49.75), ('09:35', 49.75, 49.76, 49.60, 49.70),
+             ('10:00', 49.90, 50.10, 49.88, 50.05), ('10:01', 50.05, 50.50, 50.00, 50.40),
+             ('15:59', 50.30, 50.35, 50.25, 50.30)]  # low 49.60 before the breakout through T = 50.01
+
+
+class TestMinuteEntryDay(TestCase):
+    def daily(self, after=(D,)):
+        return bars(list(after) + UP)
+
+    def test_dip_before_breakout_is_not_a_stop(self):
+        frame = self.daily([(49.80, 50.50, 49.60, 50.30)])
+        assert simulate_trade(frame, setup_for(frame), CFG).exits[0][3] == 'stop'  # daily proxy: stopped
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, DIP_FIRST))
+        self.assertEqual((trade.entry_price, trade.stop0, trade.entry_basis), (50.26, 49.59, 'minute'))
+        self.assertNotEqual(trade.exits[0][3], 'stop')
+
+    def test_low_after_entry_stops_at_the_minute_stop(self):
+        frame = self.daily([(49.80, 50.50, 49.40, 50.30)])
+        rows = [('09:30', 49.80, 49.90, 49.75, 49.85), ('09:31', 49.85, 50.20, 49.84, 50.10),
+                ('11:00', 50.00, 50.00, 49.40, 49.50), ('15:59', 50.20, 50.35, 50.10, 50.30)]
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
+        self.assertEqual(trade.stop0, 49.74)  # min(low 49.75 before entry, entry-minute open 49.85) − tick
+        self.assertEqual(trade.exits, [(day(frame, 1), 49.74, 1.0, 'stop')])
+
+    def test_entry_minute_low_counts_against_us(self):
+        frame = self.daily([(49.80, 50.50, 49.50, 50.30)])
+        rows = [('09:30', 49.95, 50.20, 49.50, 50.10), ('15:59', 50.20, 50.35, 50.10, 50.30)]
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
+        self.assertEqual((trade.stop0, trade.exits[0][1:]), (49.94, (49.94, 1.0, 'stop')))
+
+    def test_touching_t_exactly_enters(self):
+        frame = self.daily([(49.80, 50.50, 49.85, 50.30)])
+        rows = [('09:30', 49.95, 50.01, 49.85, 50.00), ('09:31', 50.00, 50.40, 50.00, 50.30)]
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
+        self.assertEqual((trade.entry_price, trade.stop0), (50.26, 49.94))  # entered in 09:30: S from its open
+
+    def test_minute_that_never_trades_at_or_below_emax_is_skipped(self):
+        frame = self.daily([(49.80, 50.60, 49.80, 50.40)])
+        rows = [('09:30', 49.80, 49.90, 49.80, 49.85), ('09:31', 50.27, 50.40, 50.27, 50.35),
+                ('09:32', 50.30, 50.40, 50.26, 50.30), ('15:59', 50.30, 50.45, 50.30, 50.40)]
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
+        self.assertEqual(trade.stop0, 49.79)  # filled in 09:32 (low = Emax 50.26): known low 49.80 → S = 49.79
+
+    def test_low_equal_to_the_stop_stops(self):
+        frame = self.daily([(49.80, 50.50, 49.79, 50.30)])
+        rows = [('09:30', 49.80, 50.20, 49.80, 50.10), ('12:00', 50.00, 50.00, 49.79, 49.90),
+                ('15:59', 50.20, 50.35, 50.10, 50.30)]
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
+        self.assertEqual(trade.exits[0][1:], (49.79, 1.0, 'stop'))
+
+    def test_gap_through_the_stop_fills_at_that_minutes_open(self):
+        frame = self.daily([(49.80, 50.50, 49.20, 50.30)])
+        rows = [('09:30', 49.80, 50.20, 49.80, 50.10), ('10:00', 50.10, 50.15, 50.00, 50.05),
+                ('12:00', 49.50, 49.60, 49.20, 49.30), ('15:00', 50.10, 50.20, 50.00, 50.10),
+                ('15:59', 50.20, 50.35, 50.10, 50.30)]
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
+        self.assertEqual(trade.exits[0][1:], (49.50, 1.0, 'stop'))
+
+    def test_no_minute_through_the_trigger_means_no_entry(self):
+        frame = self.daily()
+        rows = [('09:30', 49.80, 50.00, 49.80, 49.95), ('15:59', 49.95, 50.00, 49.90, 50.00)]
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute',
+                                         minutes=minute_bars(frame, rows)))
+
+    def test_minute_stop_too_wide_skips_the_trade(self):
+        frame = self.daily([(49.80, 50.50, 47.00, 50.30)])
+        rows = [('09:30', 49.80, 49.80, 47.00, 47.50), ('10:00', 49.90, 50.10, 49.90, 50.05)]
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute',
+                                         minutes=minute_bars(frame, rows)))  # (50.26 − 46.99) / 50.26 > ADR 5%
+
+    def test_without_minutes_falls_back_to_the_daily_proxy(self):
+        frame = self.daily()
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=None)
+        daily = simulate_trade(frame, setup_for(frame), CFG)
+        self.assertEqual((trade.entry_basis, trade.exits, trade.stop0), ('daily', daily.exits, daily.stop0))
+
+    def test_split_on_the_entry_day_is_rescaled(self):
+        frame = self.daily([(49.80, 50.50, 49.60, 50.30)])
+        frame.loc[frame.index[HIST:], 'raw_close'] = frame['close'].iloc[HIST:] / 2  # 2:1 split effective day 1
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute',
+                               minutes=minute_bars(frame, DIP_FIRST, scale=0.5))
+        self.assertEqual((trade.entry_price, trade.stop0), (50.26, 49.59))

@@ -1,7 +1,8 @@
 # Phase-A experiment registry (spec §6.6). Frozen with `run.py --freeze` before the validation segment;
 # validation and final refuse to run if this file or the config hash changes afterwards.
-version: 1
-main: {stop_mode: open, regime: both}          # default MomentumConfig
+version: 2
+sample_start: 2018-05-01                       # first day of XNAS.ITCH 1-minute history (Databento)
+main: {stop_mode: minute, regime: both}        # entry day from 1-minute bars; default MomentumConfig
 controls: [donchian_20, donchian_55, rs_trend, spy_buy_hold, cash]
 ablations:
   regime_off: {regime: 'off'}
@@ -10,6 +11,7 @@ ablations:
   no_reduce: {config: {reduce_day: 0}}
   trend_sma20: {config: {trend_sma: 20}}
   no_gap_rule: {config: {gap_rule: false}}
+  daily_open: {stop_mode: open}                 # v1 daily proxy: stop under the open, low assumed after entry
   stop_low: {stop_mode: low}                    # sensitivity only: contains look-ahead
 cost_mult: [1, 2]
 n_boot: 10000

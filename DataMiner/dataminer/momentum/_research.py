@@ -42,11 +42,11 @@ class Universe:
 
 
 def build_universe(frame: DataFrame, cfg: MomentumConfig) -> Universe:
-    """Everything derived once from a snapshot; ^SPX sessions are the calendar."""
+    """Everything derived once from a snapshot; the calendar is every date any index ticker has a bar."""
     missing = [t for t in INDEX_TICKERS if t not in set(frame['ticker'])]
     if missing:
         raise ValueError(f'{", ".join(missing)} missing from the snapshot: backfill and rebuild it first')
-    sessions = pd.DatetimeIndex(sorted(frame.loc[frame['ticker'] == '^SPX', 'date'].unique()))
+    sessions = pd.DatetimeIndex(sorted(frame.loc[frame['ticker'].isin(INDEX_TICKERS), 'date'].unique()))
     latest = frame.sort_values('date').groupby('ticker').last()
     quote_type = latest['quote_type'].dropna().to_dict()
     sectors = latest['sector'].fillna('').to_dict()

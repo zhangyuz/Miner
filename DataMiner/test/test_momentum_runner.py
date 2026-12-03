@@ -345,12 +345,18 @@ class TestPipeline(TestCase):
         self.assertTrue(r.empty)
         self.assertTrue({'year', 'regime', 'sector', 'adr_bucket', 'liquidity', 'same_day_stop'} <= set(r.columns))
 
-    def test_sessions_come_from_spx(self):
+    def test_sessions_survive_a_dropped_index_bar(self):
         snap = synthetic_snapshot(n_names=3, n_days=80)
-        spx = snap['ticker'] == '^SPX'
-        snap = snap[~(spx & snap['date'].isin(snap['date'].unique()[:5]))]
-        u = build_universe(snap, MomentumConfig())
-        self.assertEqual(len(u.sessions), 75)
+        days = snap['date'].unique()
+        snap = snap[~((snap['ticker'] == '^SPX') & snap['date'].isin(days[10:13]))]  # audit dropped 3 ^SPX bars
+        snap = snap[~((snap['ticker'] == 'SPY') & snap['date'].isin(days[20:22]))]
+        self.assertEqual(len(build_universe(snap, MomentumConfig()).sessions), 80)
+
+    def test_sessions_are_index_dates_only(self):
+        snap = synthetic_snapshot(n_names=3, n_days=80)
+        days = snap['date'].unique()
+        snap = snap[~((snap['ticker'].isin(['^SPX', 'SPY', 'QQQ'])) & snap['date'].isin(days[:5]))]
+        self.assertEqual(len(build_universe(snap, MomentumConfig()).sessions), 75)
 
     def test_missing_index_rows_are_an_error(self):
         snap = synthetic_snapshot(n_names=5, n_days=60)

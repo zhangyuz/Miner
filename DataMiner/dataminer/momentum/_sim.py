@@ -1,0 +1,141 @@
+"""Daily-proxy simulation of one breakout trade (spec §6.4, deliberate deviation from PRD §06).
+
+Prices are converted to the signal day's traded scale (k = raw_close_t / close_t) and rounded to ticks.
+Exit prices in `Trade.exits` are gross fills; the per-side cost (= slippage tier) is charged in R terms.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+
+import numpy as np
+import pandas as pd
+from pandas import DataFrame
+
+from ._config import MomentumConfig
+from ._costs import cost_per_side
+from ._prices import TICK, emax_price, round_down_tick, trigger_price
+from ._setup import Setup
+
+COST_WINDOW = 50
+STOP_MODES = ('open', 'low')
+
+
+@dataclass
+class Trade:
+    ticker: str
+    setup_id: str
+    signal_date: pd.Timestamp
+    entry_date: pd.Timestamp
+    entry_price: float
+    stop0: float
+    shares_frac: float
+    exits: list[tuple[pd.Timestamp, float, float, str]] = field(default_factory=list)
+    r_net: float = 0.0
+    r_gross: float = 0.0
+    open_at_end: bool = False
+    cost_side: float = 0.0
+
+
+@dataclass
+class _Position:
+    """Open position between bars: remaining fraction, current stop and the action queued for the next open."""
+    entry: float
+    stop: float
+    cfg: MomentumConfig
+    remaining: float = 1.0
+    pending: str | None = None  # 'reduce' or 'trend', executed at the next open
+    exits: list = field(default_factory=list)
+
+    def _exit(self, when, price: float, fraction: float, reason: str) -> None:
+        self.exits.append((when, price, fraction, reason))
+        self.remaining -= fraction
+
+    def on_open(self, when, open_: float) -> None:
+        if self.pending and open_ <= self.stop:  # stop has priority over planned exits
+            self._exit(when, open_, self.remaining, 'stop')
+        elif self.pending == 'trend':
+            self._exit(when, open_, self.remaining, 'trend')
+        elif self.pending == 'reduce':
+            self._exit(when, open_, self.remaining * self.cfg.reduce_frac, 'reduce')
+            self.stop = max(self.stop, round_down_tick(self.entry))
+        self.pending = None
+
+    def intraday(self, when, open_: float, low: float) -> None:
+        if low <= self.stop:
+            self._exit(when, min(self.stop, open_), self.remaining, 'stop')
+
+    def on_close(self, close: float, sma10: float, holding_day: int) -> None:
+        if holding_day == self.cfg.reduce_day and close > self.entry:  # checked once: day 4 happens once
+            self.pending = 'reduce'
+        if close < sma10:
+            self.pending = 'trend'  # full exit overrides a queued reduction
+
+
+def _scaled(bars: DataFrame, t: int) -> DataFrame:
+    """Bars in the signal day's traded price scale."""
+    k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
+    cols = ['open', 'high', 'low', 'close', 'sma10']
+    return bars[cols] * k
+
+
+def _entry(day: pd.Series, setup: Setup, close_t: float, cfg: MomentumConfig,
+           stop_mode: str, k: float) -> tuple[float, float] | None:
+    """(entry price, initial stop) for day D, or None when the entry table says no trade."""
+    t_price = trigger_price(setup.pivot * k)
+    if day['open'] >= t_price or day['open'] > close_t * (1 + setup.adr20) or day['high'] < t_price:
+        return None
+    emax = emax_price(t_price, setup.adr20, cfg)
+    stop = round(round_down_tick(day['open'] if stop_mode == 'open' else day['low']) - TICK, 10)
+    if stop <= 0 or (emax - stop) / emax > setup.adr20:
+        return None
+    return emax, stop
+
+
+def _r(trade: Trade) -> None:
+    r0 = trade.entry_price - trade.stop0 + 2 * trade.cost_side * trade.entry_price
+    gross = sum(f * (px - trade.entry_price) for _, px, f, _ in trade.exits)
+    costs = trade.cost_side * (trade.entry_price + sum(f * px for _, px, f, _ in trade.exits))
+    trade.r_gross, trade.r_net = gross / r0, (gross - costs) / r0
+
+
+def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode: str = 'open',
+                   cost_mult: float = 1.0, end: pd.Timestamp | None = None,
+                   half_days: set[date] = frozenset()) -> Trade | None:
+    """Simulate the trade signalled by `setup` on the next session; None when there is no entry."""
+    if stop_mode not in STOP_MODES:
+        raise ValueError(f'stop_mode must be one of {STOP_MODES}')
+    t = bars.index.get_loc(setup.t)
+    last = len(bars) - 1 if end is None else bars.index.get_indexer([end], method='ffill')[0]
+    if t + 1 > last or bars.index[t + 1].date() in half_days or np.isnan(bars['open'].iloc[t + 1]):
+        return None
+    k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
+    prices = _scaled(bars, t)
+    entered = _entry(prices.iloc[t + 1], setup, bars['raw_close'].iloc[t], cfg, stop_mode, k)
+    if entered is None:
+        return None
+    dollar_vol = (bars['raw_close'] * bars['raw_volume']).iloc[max(0, t - COST_WINDOW + 1):t + 1].mean()
+    entry_date = bars.index[t + 1]
+    cost_side = cost_per_side(dollar_vol) * cost_mult
+    trade = Trade(ticker=setup.ticker, setup_id=setup.setup_id, signal_date=bars.index[t], entry_date=entry_date,
+                  entry_price=entered[0], stop0=entered[1], shares_frac=1.0, cost_side=cost_side)
+    _hold(trade, prices.iloc[t + 1:last + 1], cfg)
+    _r(trade)
+    return trade
+
+
+def _hold(trade: Trade, rows: DataFrame, cfg: MomentumConfig) -> None:
+    pos = _Position(entry=trade.entry_price, stop=trade.stop0, cfg=cfg)
+    rows = rows.dropna(subset=['open', 'high', 'low', 'close'])  # missing sessions are not holding days
+    for holding_day, (when, bar) in enumerate(rows.iterrows(), start=1):
+        pos.on_open(when, bar['open'])  # nothing is pending on the entry day
+        if pos.remaining > 0:
+            pos.intraday(when, bar['open'], bar['low'])  # 'low' mode: S < Low_D, so never on the entry day
+        if pos.remaining <= 0:
+            break
+        pos.on_close(bar['close'], bar['sma10'], holding_day)
+    else:
+        pos.exits.append((rows.index[-1], float(rows['close'].iloc[-1]), pos.remaining, 'open_at_end'))
+        trade.open_at_end = True
+    trade.exits = [(w, round(float(p), 10), round(float(f), 10), r) for w, p, f, r in pos.exits]

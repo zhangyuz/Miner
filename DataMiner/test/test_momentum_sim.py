@@ -1,0 +1,246 @@
+"""Momentum breakout: daily-proxy single-trade simulation (spec §6.4). No database."""
+from unittest import TestCase
+
+import numpy as np
+import pandas as pd
+from dataminer.momentum import MomentumConfig, Setup, cost_per_side, simulate_trade
+
+CFG = MomentumConfig()
+HIST = 60
+CS = 5e-4  # ~$90M/day traded → top cost tier
+
+# D: opens below T=50.01, trades through it, low stays above S=49.79 → entry at Emax=50.26
+D = (49.80, 50.50, 49.80, 50.30)
+UP = [(50.3, 51.0, 50.2, 50.8), (50.8, 51.4, 50.6, 51.2), (51.2, 51.8, 51.0, 51.5)]  # days 2-4, day 4 in profit
+
+
+def bars(after, history_top=49.0):
+    """60 rising history bars ending at C_t=history_top (t = index 59), then the given (o, h, l, c) rows."""
+    c = np.r_[np.linspace(40.0, history_top, HIST), [r[3] for r in after]]
+    o = np.r_[c[:HIST], [r[0] for r in after]]
+    h = np.r_[c[:HIST] * 1.01, [r[1] for r in after]]
+    l = np.r_[c[:HIST] * 0.99, [r[2] for r in after]]
+    idx = pd.bdate_range('2024-01-02', periods=len(c))
+    frame = pd.DataFrame({'open': o, 'high': h, 'low': l, 'close': c, 'volume': 2e6,
+                          'raw_close': c, 'raw_volume': 2e6}, index=idx)
+    frame['sma10'] = frame['close'].rolling(10).mean()
+    return frame
+
+
+def setup_for(frame, pivot=50.00, adr20=0.05):
+    t = frame.index[HIST - 1]
+    return Setup(ticker='X', t=t, b=20, p=frame.index[40], q=frame.index[20], h_p=pivot, l_q=40.0, impulse=0.4,
+                 pullback=0.1, contraction=0.5, pivot=pivot, close_t=float(frame['close'].iloc[HIST - 1]),
+                 adr20=adr20, rs_max=0.99, score=80.0, setup_id='sid')
+
+
+def run(after, **kw):
+    frame = bars(after, kw.pop('history_top', 49.0))
+    setup = setup_for(frame, kw.pop('pivot', 50.00), kw.pop('adr20', 0.05))
+    return simulate_trade(frame, setup, CFG, **kw), frame
+
+
+def day(frame, n):
+    """Holding day n (entry day = 1)."""
+    return frame.index[HIST - 1 + n]
+
+
+class TestCosts(TestCase):
+    def test_cost_tiers(self):
+        self.assertEqual(cost_per_side(50e6), 5e-4)
+        self.assertEqual(cost_per_side(49.9e6), 15e-4)
+        self.assertEqual(cost_per_side(10e6), 15e-4)
+        self.assertEqual(cost_per_side(2e6), 30e-4)
+        self.assertEqual(cost_per_side(1.99e6), 60e-4)
+        np.testing.assert_array_equal(cost_per_side(np.array([60e6, 1e6])), [5e-4, 60e-4])
+
+
+class TestEntry(TestCase):
+    def test_open_at_or_above_T_no_trade(self):
+        for open_ in (50.01, 50.02):
+            trade, _ = run([(open_, 50.6, open_, 50.4)])
+            self.assertIsNone(trade, open_)
+
+    def test_high_below_T_no_trade(self):
+        self.assertIsNone(run([(49.8, 50.00, 49.8, 49.9)])[0])
+
+    def test_gap_above_adr_no_trade(self):
+        # C_t = 49.00, ADR 5% → gap limit 51.45; pivot 53 → T = 53.01
+        self.assertIsNone(run([(51.46, 53.5, 51.46, 53.2)], pivot=53.00)[0])
+        trade, _ = run([(51.45, 53.5, 51.45, 53.2)], pivot=53.00)
+        self.assertIsNotNone(trade)
+
+    def test_fill_at_emax_when_crossing(self):
+        trade, frame = run([D])
+        self.assertEqual(trade.entry_price, 50.26)
+        self.assertEqual(trade.stop0, 49.79)
+        self.assertEqual(trade.entry_date, day(frame, 1))
+        self.assertEqual(trade.signal_date, frame.index[HIST - 1])
+        self.assertEqual((trade.ticker, trade.setup_id, trade.shares_frac), ('X', 'sid', 1.0))
+
+    def test_stop_too_wide_rejected(self):
+        # ADR ≥ 2.5% keeps Emax at T×1.005 = 50.26; open 49.00 → S = 48.99
+        ratio = (50.26 - 48.99) / 50.26
+        d = (49.00, 50.50, 49.00, 50.30)
+        self.assertIsNotNone(run([d], adr20=ratio)[0])
+        self.assertIsNone(run([d], adr20=ratio - 0.001)[0])
+
+    def test_half_day_no_entry(self):
+        frame = bars([D])
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), CFG, half_days={day(frame, 1).date()}))
+
+    def test_no_bar_after_signal_no_trade(self):
+        frame = bars([])
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), CFG))
+
+
+class TestEntryBoundaries(TestCase):
+    def test_high_exactly_T_trades(self):
+        self.assertIsNotNone(run([(49.80, 50.01, 49.80, 50.0)])[0])
+
+    def test_missing_entry_day_no_trade(self):
+        frame = bars([D, (50.3, 51.0, 50.2, 50.8)])
+        frame.iloc[HIST, :4] = np.nan
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), CFG))
+
+    def test_stop_must_be_positive(self):
+        # huge ADR so only the S > 0 rule can reject; open 0.01 → S = 0.00
+        self.assertIsNone(run([(0.01, 0.03, 0.01, 0.02)], history_top=0.01, pivot=0.01, adr20=1.5)[0])
+        trade, _ = run([(0.60, 1.20, 0.60, 1.10)], history_top=0.5, pivot=1.00, adr20=1.5)
+        self.assertEqual(trade.stop0, 0.59)
+
+    def test_unknown_stop_mode_raises(self):
+        frame = bars([D])
+        with self.assertRaises(ValueError):
+            simulate_trade(frame, setup_for(frame), CFG, stop_mode='close')
+
+
+class TestCostWindow(TestCase):
+    def cost(self, volumes):
+        frame = bars([(49.80, 50.50, 49.50, 50.30)])
+        frame['raw_volume'] = 1e5  # ~$4.5M/day → 30 bp
+        for i, v in volumes.items():
+            frame.iloc[i, frame.columns.get_loc('raw_volume')] = v
+        return simulate_trade(frame, setup_for(frame), CFG).cost_side
+
+    def test_window_is_the_50_sessions_ending_at_t(self):
+        self.assertEqual(self.cost({}), 30e-4)
+        self.assertEqual(self.cost({i: 1e8 for i in range(10)}), 30e-4)  # older than 50 sessions: ignored
+        self.assertEqual(self.cost({HIST - 1: 1e8}), 5e-4)                # signal day counts
+        self.assertEqual(self.cost({HIST: 1e8}), 30e-4)                   # entry day does not
+
+
+class TestExits(TestCase):
+    def test_low_touching_stop_exactly_stops(self):
+        trade, frame = run([D, (50.0, 50.5, 49.79, 50.2)])
+        self.assertEqual(trade.exits, [(day(frame, 2), 49.79, 1.0, 'stop')])
+
+    def test_open_exactly_at_stop_on_reduce_morning_stops_all(self):
+        trade, frame = run([D, *UP, (49.79, 50.5, 49.79, 50.3)])
+        self.assertEqual(trade.exits, [(day(frame, 5), 49.79, 1.0, 'stop')])
+
+    def test_day4_close_equal_to_entry_does_not_reduce(self):
+        trade, frame = run([D, *UP[:2], (50.5, 50.6, 50.1, 50.26), (50.4, 50.9, 50.3, 50.8)])
+        self.assertEqual(trade.exits, [(day(frame, 5), 50.8, 1.0, 'open_at_end')])
+
+    def test_close_equal_to_sma10_is_not_a_trend_exit(self):
+        frame = bars([D, (50.3, 51.0, 50.2, 50.8), (50.8, 51.4, 50.6, 51.2)])
+        frame.iloc[HIST + 1, frame.columns.get_loc('sma10')] = 50.8
+        trade = simulate_trade(frame, setup_for(frame), CFG)
+        self.assertEqual(trade.exits, [(day(frame, 3), 51.2, 1.0, 'open_at_end')])
+
+    def test_no_actions_after_full_exit(self):
+        # stopped on day 2; day 2 closes below SMA10 and later bars exist: nothing more may happen
+        trade, frame = run([D, (50.0, 50.1, 49.0, 45.0), (44.0, 45.0, 43.0, 44.0)])
+        self.assertEqual(trade.exits, [(day(frame, 2), 49.79, 1.0, 'stop')])
+
+    def test_same_day_stop_out_in_open_mode(self):
+        trade, frame = run([(49.80, 50.50, 49.50, 50.30)])
+        self.assertEqual(trade.exits, [(day(frame, 1), 49.79, 1.0, 'stop')])
+        self.assertFalse(trade.open_at_end)
+
+    def test_low_mode_no_same_day_stop(self):
+        trade, frame = run([(49.80, 50.50, 49.50, 50.30), (50.3, 50.9, 50.1, 50.6)], stop_mode='low')
+        self.assertEqual(trade.stop0, 49.49)
+        self.assertEqual(trade.exits, [(day(frame, 2), 50.6, 1.0, 'open_at_end')])
+
+    def test_day4_reduce_once_and_breakeven(self):
+        after = [D, *UP, (51.6, 52.0, 51.4, 51.8), (51.0, 51.2, 50.20, 50.5)]
+        trade, frame = run(after)
+        self.assertEqual(trade.exits, [(day(frame, 5), 51.6, 0.4, 'reduce'), (day(frame, 6), 50.26, 0.6, 'stop')])
+
+    def test_day4_not_profitable_never_reduces(self):
+        flat4 = UP[:2] + [(50.3, 50.6, 50.0, 50.20)]
+        after = [D, *flat4, (50.3, 51.5, 50.2, 51.4), (51.4, 52.5, 51.3, 52.4), (52.4, 53.0, 52.2, 52.9)]
+        trade, frame = run(after)
+        self.assertEqual(trade.exits, [(day(frame, 7), 52.9, 1.0, 'open_at_end')])
+
+    def test_gap_below_stop_on_reduce_morning_stops_all(self):
+        trade, frame = run([D, *UP, (49.50, 50.0, 49.40, 49.9)])
+        self.assertEqual(trade.exits, [(day(frame, 5), 49.50, 1.0, 'stop')])
+
+    def test_trend_exit_next_open_overrides_reduce(self):
+        # days 2-3 spike to 70 so SMA10 sits above the profitable day-4 close of 51.5
+        spike = [(50.3, 70.5, 50.2, 70.0), (70.0, 70.5, 69.5, 70.0), (70.0, 70.0, 51.0, 51.5)]
+        trade, frame = run([D, *spike, (51.2, 51.5, 50.9, 51.0)])
+        self.assertGreater(frame['sma10'].iloc[HIST + 3], 51.5)
+        self.assertEqual(trade.exits, [(day(frame, 5), 51.2, 1.0, 'trend')])
+
+    def test_trend_check_includes_entry_day(self):
+        trade, frame = run([(49.80, 50.50, 49.80, 50.30), (50.0, 50.4, 49.9, 50.2)], history_top=52.0, pivot=50.0)
+        self.assertGreater(frame['sma10'].iloc[HIST], 50.30)
+        self.assertEqual(trade.exits, [(day(frame, 2), 50.0, 1.0, 'trend')])
+
+    def test_stop_gap_fills_at_open(self):
+        trade, frame = run([D, (49.00, 49.5, 48.8, 49.2)])
+        self.assertEqual(trade.exits, [(day(frame, 2), 49.00, 1.0, 'stop')])
+
+    def test_open_at_end_marked(self):
+        trade, frame = run([D, (50.3, 51.0, 50.2, 50.8)])
+        self.assertTrue(trade.open_at_end)
+        self.assertEqual(trade.exits[-1], (day(frame, 2), 50.8, 1.0, 'open_at_end'))
+
+    def test_end_bounds_the_simulation(self):
+        frame = bars([D, (50.3, 51.0, 50.2, 50.8), (49.0, 49.5, 48.8, 49.2)])
+        trade = simulate_trade(frame, setup_for(frame), CFG, end=day(frame, 2))
+        self.assertEqual(trade.exits, [(day(frame, 2), 50.8, 1.0, 'open_at_end')])
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), CFG, end=frame.index[HIST - 1]))
+
+    def test_missing_session_is_skipped(self):
+        frame = bars([D, (50.3, 51.0, 50.2, 50.8), (50.8, 51.4, 50.6, 51.2)])
+        frame.iloc[HIST + 1, :4] = np.nan  # day 2 missing
+        trade = simulate_trade(frame, setup_for(frame), CFG)
+        self.assertEqual(trade.exits, [(day(frame, 3), 51.2, 1.0, 'open_at_end')])
+
+
+class TestAccounting(TestCase):
+    def test_r_accounting_exact(self):
+        trade, _ = run([(49.80, 50.50, 49.50, 50.30)])
+        r0 = 50.26 - 49.79 + 2 * CS * 50.26
+        self.assertEqual(trade.cost_side, CS)
+        self.assertAlmostEqual(trade.r_gross, (49.79 - 50.26) / r0)
+        self.assertAlmostEqual(trade.r_net, (49.79 - 50.26) / r0 - CS * (50.26 + 49.79) / r0)
+
+    def test_partial_exits_are_weighted(self):
+        after = [D, *UP, (51.6, 52.0, 51.4, 51.8), (51.0, 51.2, 50.20, 50.5)]
+        trade, _ = run(after)
+        r0 = 50.26 - 49.79 + 2 * CS * 50.26
+        gross = (0.4 * (51.6 - 50.26) + 0.6 * (50.26 - 50.26)) / r0
+        self.assertAlmostEqual(trade.r_gross, gross)
+        self.assertAlmostEqual(trade.r_net, gross - CS * (50.26 + 0.4 * 51.6 + 0.6 * 50.26) / r0)
+
+    def test_cost_mult_doubles_costs(self):
+        one, _ = run([(49.80, 50.50, 49.50, 50.30)])
+        two, _ = run([(49.80, 50.50, 49.50, 50.30)], cost_mult=2.0)
+        self.assertEqual(two.cost_side, 2 * CS)
+        r0 = 50.26 - 49.79 + 4 * CS * 50.26
+        self.assertAlmostEqual(two.r_net, (49.79 - 50.26) / r0 - 2 * CS * (50.26 + 49.79) / r0)
+        self.assertAlmostEqual(two.r_gross, (49.79 - 50.26) / r0)
+        self.assertEqual(one.exits, two.exits)
+
+    def test_prices_use_signal_day_raw_scale(self):
+        frame = bars([D])
+        frame[['open', 'high', 'low', 'close', 'sma10']] /= 2  # split-adjusted series half of the traded price
+        setup = setup_for(frame, pivot=25.00)
+        trade = simulate_trade(frame, setup, CFG)
+        self.assertEqual((trade.entry_price, trade.stop0), (50.26, 49.79))

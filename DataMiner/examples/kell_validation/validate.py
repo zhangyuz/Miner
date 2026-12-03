@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 from pymongo import MongoClient
 
+from dataminer.momentum import cost_per_side
 from dataminer.swing import kell_frame, relative_strength_rank
 from dataminer.swing._kell import (MAX_HOLD, MIN_RISK_ATR, STAGES, _rolling_slope, kell_trade_exits,
                                    market_uptrend, one_at_a_time, rs_line_high)
@@ -63,10 +64,6 @@ def frames(tickers):
         if len(f) > 400:
             out[t] = f
     return out
-
-
-def cost_per_side(dollar_vol):
-    return np.select([dollar_vol >= 50e6, dollar_vol >= 10e6, dollar_vol >= 2e6], [5e-4, 15e-4, 30e-4], 60e-4)
 
 
 def one_trade(o, lo, c, e20, atr, i, stop):

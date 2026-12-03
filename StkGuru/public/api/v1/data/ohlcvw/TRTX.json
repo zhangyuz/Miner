@@ -7508,5 +7508,15 @@
     "close": 6.5100002289,
     "volume": 1145300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TRTX",
+    "open": 6.5199999809,
+    "high": 6.5500001907,
+    "low": 6.4025001526,
+    "close": 6.4099998474,
+    "volume": 933670.0,
+    "wedge_status": "none"
   }
 ]

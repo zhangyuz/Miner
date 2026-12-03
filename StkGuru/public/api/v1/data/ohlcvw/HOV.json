@@ -7508,5 +7508,15 @@
     "close": 86.1800003052,
     "volume": 119400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "HOV",
+    "open": 86.0,
+    "high": 86.0,
+    "low": 83.0930023193,
+    "close": 83.8399963379,
+    "volume": 127527.0,
+    "wedge_status": "none"
   }
 ]

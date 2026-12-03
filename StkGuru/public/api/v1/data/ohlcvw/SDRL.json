@@ -7508,5 +7508,15 @@
     "close": 42.8300018311,
     "volume": 694800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "SDRL",
+    "open": 43.25,
+    "high": 43.2999992371,
+    "low": 41.9000015259,
+    "close": 41.9000015259,
+    "volume": 637448.0,
+    "wedge_status": "none"
   }
 ]

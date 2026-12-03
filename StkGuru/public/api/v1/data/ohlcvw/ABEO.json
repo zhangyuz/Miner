@@ -7508,5 +7508,15 @@
     "close": 2.8900001049,
     "volume": 1244378.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ABEO",
+    "open": 2.8699998856,
+    "high": 2.9349999428,
+    "low": 2.7200000286,
+    "close": 2.7400000095,
+    "volume": 901720.0,
+    "wedge_status": "none"
   }
 ]

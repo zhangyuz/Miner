@@ -7508,5 +7508,15 @@
     "close": 56.5,
     "volume": 68800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "UNTY",
+    "open": 56.4500007629,
+    "high": 56.9000015259,
+    "low": 56.0,
+    "close": 56.1300010681,
+    "volume": 61045.0,
+    "wedge_status": "none"
   }
 ]

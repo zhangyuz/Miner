@@ -7508,5 +7508,15 @@
     "close": 76.5199966431,
     "volume": 621100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ROAD",
+    "open": 76.0199966431,
+    "high": 77.25,
+    "low": 75.2799987793,
+    "close": 75.5899963379,
+    "volume": 412261.0,
+    "wedge_status": "none"
   }
 ]

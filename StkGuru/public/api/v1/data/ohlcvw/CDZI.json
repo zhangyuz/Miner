@@ -7508,5 +7508,15 @@
     "close": 3.6800000668,
     "volume": 692200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "CDZI",
+    "open": 3.6600000858,
+    "high": 3.7597999573,
+    "low": 3.4700000286,
+    "close": 3.4800000191,
+    "volume": 724627.0,
+    "wedge_status": "none"
   }
 ]

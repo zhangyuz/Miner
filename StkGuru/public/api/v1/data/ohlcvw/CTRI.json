@@ -6128,5 +6128,15 @@
     "close": 22.3500003815,
     "volume": 3944400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "CTRI",
+    "open": 22.25,
+    "high": 23.0799999237,
+    "low": 21.8899993896,
+    "close": 22.7099990845,
+    "volume": 2053755.0,
+    "wedge_status": "none"
   }
 ]

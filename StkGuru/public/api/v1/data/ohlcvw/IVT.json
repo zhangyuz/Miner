@@ -7508,5 +7508,15 @@
     "close": 31.0400009155,
     "volume": 531700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "IVT",
+    "open": 31.0699996948,
+    "high": 31.2700004578,
+    "low": 30.8500003815,
+    "close": 31.25,
+    "volume": 399935.0,
+    "wedge_status": "none"
   }
 ]

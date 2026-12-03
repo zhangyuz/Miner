@@ -7508,5 +7508,15 @@
     "close": 676.9600219727,
     "volume": 2036371.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TMO",
+    "open": 676.0,
+    "high": 706.5999755859,
+    "low": 676.9000244141,
+    "close": 702.5,
+    "volume": 2042907.0,
+    "wedge_status": "none"
   }
 ]

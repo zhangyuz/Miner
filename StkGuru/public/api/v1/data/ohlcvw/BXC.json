@@ -7508,5 +7508,15 @@
     "close": 59.4399986267,
     "volume": 107000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BXC",
+    "open": 59.6199989319,
+    "high": 60.4099998474,
+    "low": 58.0,
+    "close": 59.0699996948,
+    "volume": 108853.0,
+    "wedge_status": "none"
   }
 ]

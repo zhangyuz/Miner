@@ -7468,5 +7468,15 @@
     "close": 4.2100000381,
     "volume": 276200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "FBYD",
+    "open": 4.1900000572,
+    "high": 4.8699998856,
+    "low": 4.1900000572,
+    "close": 4.3099999428,
+    "volume": 178430.0,
+    "wedge_status": "none"
   }
 ]

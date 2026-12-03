@@ -7508,5 +7508,15 @@
     "close": 39.1100006104,
     "volume": 1047835.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "AVA",
+    "open": 39.3199996948,
+    "high": 39.4599990845,
+    "low": 38.9749984741,
+    "close": 39.25,
+    "volume": 602004.0,
+    "wedge_status": "none"
   }
 ]

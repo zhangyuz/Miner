@@ -7508,5 +7508,15 @@
     "close": 9.1199998856,
     "volume": 244600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "NPCE",
+    "open": 9.1199998856,
+    "high": 9.3400001526,
+    "low": 9.0050001144,
+    "close": 9.279999733,
+    "volume": 140334.0,
+    "wedge_status": "none"
   }
 ]

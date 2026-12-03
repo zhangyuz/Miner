@@ -7508,5 +7508,15 @@
     "close": 79.0400009155,
     "volume": 5145267.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ZTS",
+    "open": 79.8099975586,
+    "high": 80.0,
+    "low": 77.9250030518,
+    "close": 78.0,
+    "volume": 5004011.0,
+    "wedge_status": "none"
   }
 ]

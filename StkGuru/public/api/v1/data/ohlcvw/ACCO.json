@@ -7508,5 +7508,15 @@
     "close": 5.4400000572,
     "volume": 1355391.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ACCO",
+    "open": 5.4499998093,
+    "high": 5.5549998283,
+    "low": 5.3850002289,
+    "close": 5.5199999809,
+    "volume": 978063.0,
+    "wedge_status": "none"
   }
 ]

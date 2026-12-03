@@ -7508,5 +7508,15 @@
     "close": 18.1900005341,
     "volume": 5986014.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BBWI",
+    "open": 18.2000007629,
+    "high": 18.6000003815,
+    "low": 17.8199996948,
+    "close": 18.0,
+    "volume": 6358353.0,
+    "wedge_status": "none"
   }
 ]

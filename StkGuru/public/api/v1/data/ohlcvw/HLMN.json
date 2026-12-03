@@ -7508,5 +7508,15 @@
     "close": 8.2100000381,
     "volume": 1370000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "HLMN",
+    "open": 8.1599998474,
+    "high": 8.2299995422,
+    "low": 8.0850000381,
+    "close": 8.1300001144,
+    "volume": 871601.0,
+    "wedge_status": "none"
   }
 ]

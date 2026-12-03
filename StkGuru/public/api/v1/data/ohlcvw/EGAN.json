@@ -7508,5 +7508,15 @@
     "close": 5.75,
     "volume": 218800.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "EGAN",
+    "open": 5.75,
+    "high": 6.0799999237,
+    "low": 5.6799998283,
+    "close": 5.9899997711,
+    "volume": 196696.0,
+    "wedge_status": "none"
   }
 ]

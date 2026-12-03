@@ -7508,5 +7508,15 @@
     "close": 70.0,
     "volume": 726283.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "PB",
+    "open": 70.1399993896,
+    "high": 70.4599990845,
+    "low": 69.75,
+    "close": 69.8399963379,
+    "volume": 628283.0,
+    "wedge_status": "none"
   }
 ]

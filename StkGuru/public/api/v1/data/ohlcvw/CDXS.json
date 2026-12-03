@@ -7508,5 +7508,15 @@
     "close": 1.2799999714,
     "volume": 1568100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "CDXS",
+    "open": 1.2699999809,
+    "high": 1.2699999809,
+    "low": 1.1799999475,
+    "close": 1.25,
+    "volume": 1503144.0,
+    "wedge_status": "none"
   }
 ]

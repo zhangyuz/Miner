@@ -7508,5 +7508,15 @@
     "close": 60.8600006104,
     "volume": 257100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "MTX",
+    "open": 61.0,
+    "high": 61.1899986267,
+    "low": 58.7799987793,
+    "close": 59.3499984741,
+    "volume": 314418.0,
+    "wedge_status": "none"
   }
 ]

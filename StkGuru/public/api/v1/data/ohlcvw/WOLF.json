@@ -6928,5 +6928,15 @@
     "close": 22.2900009155,
     "volume": 5075300.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "WOLF",
+    "open": 21.75,
+    "high": 22.25,
+    "low": 20.7900009155,
+    "close": 21.3500003815,
+    "volume": 1962598.0,
+    "wedge_status": "none"
   }
 ]

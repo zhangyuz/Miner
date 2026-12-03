@@ -7508,5 +7508,15 @@
     "close": 4.5500001907,
     "volume": 10410800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "UAA",
+    "open": 4.5500001907,
+    "high": 4.6550002098,
+    "low": 4.5,
+    "close": 4.5700001717,
+    "volume": 9608027.0,
+    "wedge_status": "none"
   }
 ]

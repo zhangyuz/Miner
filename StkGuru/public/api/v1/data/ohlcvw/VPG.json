@@ -7508,5 +7508,15 @@
     "close": 53.75,
     "volume": 525600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "VPG",
+    "open": 52.2299995422,
+    "high": 53.75,
+    "low": 51.5999984741,
+    "close": 51.9700012207,
+    "volume": 193467.0,
+    "wedge_status": "none"
   }
 ]

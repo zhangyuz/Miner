@@ -7508,5 +7508,15 @@
     "close": 85.0899963379,
     "volume": 1641653.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ACM",
+    "open": 85.3700027466,
+    "high": 86.0,
+    "low": 83.6500015259,
+    "close": 83.7300033569,
+    "volume": 1618971.0,
+    "wedge_status": "none"
   }
 ]

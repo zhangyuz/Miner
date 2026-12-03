@@ -7508,5 +7508,15 @@
     "close": 336.0,
     "volume": 2657798.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "MDB",
+    "open": 295.4100036621,
+    "high": 304.0,
+    "low": 270.2699890137,
+    "close": 270.8800048828,
+    "volume": 8063087.0,
+    "wedge_status": "drop"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 20.7900009155,
     "volume": 162900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "RJET",
+    "open": 20.404499054,
+    "high": 21.0,
+    "low": 20.2800006866,
+    "close": 20.8999996185,
+    "volume": 135611.0,
+    "wedge_status": "none"
   }
 ]

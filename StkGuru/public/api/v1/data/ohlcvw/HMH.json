@@ -1248,5 +1248,15 @@
     "close": 12.5799999237,
     "volume": 265700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "HMH",
+    "open": 12.5900001526,
+    "high": 13.2899999619,
+    "low": 12.5900001526,
+    "close": 12.75,
+    "volume": 223918.0,
+    "wedge_status": "none"
   }
 ]

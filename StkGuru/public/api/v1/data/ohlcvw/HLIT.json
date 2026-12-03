@@ -7508,5 +7508,15 @@
     "close": 10.8599996567,
     "volume": 1003900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "HLIT",
+    "open": 10.75,
+    "high": 10.8199996948,
+    "low": 10.6499996185,
+    "close": 10.6599998474,
+    "volume": 1113477.0,
+    "wedge_status": "none"
   }
 ]

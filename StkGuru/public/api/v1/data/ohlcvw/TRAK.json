@@ -7508,5 +7508,15 @@
     "close": 5.9699997902,
     "volume": 78400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TRAK",
+    "open": 5.9400000572,
+    "high": 6.0599999428,
+    "low": 5.8499999046,
+    "close": 5.9299998283,
+    "volume": 166894.0,
+    "wedge_status": "none"
   }
 ]

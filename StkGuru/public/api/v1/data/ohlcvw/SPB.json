@@ -7508,5 +7508,15 @@
     "close": 77.4300003052,
     "volume": 465400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "SPB",
+    "open": 77.8899993896,
+    "high": 79.0983963013,
+    "low": 74.9649963379,
+    "close": 75.25,
+    "volume": 356432.0,
+    "wedge_status": "none"
   }
 ]

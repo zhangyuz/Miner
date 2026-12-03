@@ -7508,5 +7508,15 @@
     "close": 2.8199999332,
     "volume": 4643300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "NB",
+    "open": 2.7899999619,
+    "high": 2.9597001076,
+    "low": 2.75,
+    "close": 2.7899999619,
+    "volume": 2282870.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 163.0700073242,
     "volume": 995333.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "EPAM",
+    "open": 165.8099975586,
+    "high": 168.0,
+    "low": 164.7700042725,
+    "close": 165.5500030518,
+    "volume": 979313.0,
+    "wedge_status": "none"
   }
 ]

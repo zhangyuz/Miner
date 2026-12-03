@@ -7508,5 +7508,15 @@
     "close": 8.0,
     "volume": 517800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "OIS",
+    "open": 8.0799999237,
+    "high": 8.1700000763,
+    "low": 7.9899997711,
+    "close": 8.0100002289,
+    "volume": 598650.0,
+    "wedge_status": "none"
   }
 ]

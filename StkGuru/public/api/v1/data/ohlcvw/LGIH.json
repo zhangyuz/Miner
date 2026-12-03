@@ -7508,5 +7508,15 @@
     "close": 40.7000007629,
     "volume": 263600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "LGIH",
+    "open": 40.9900016785,
+    "high": 41.4449996948,
+    "low": 39.75,
+    "close": 40.9399986267,
+    "volume": 223525.0,
+    "wedge_status": "none"
   }
 ]

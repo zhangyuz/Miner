@@ -7508,5 +7508,15 @@
     "close": 5.8200001717,
     "volume": 608800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "XPER",
+    "open": 5.8099999428,
+    "high": 5.9099998474,
+    "low": 5.6700000763,
+    "close": 5.7199997902,
+    "volume": 424853.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 8.8599996567,
     "volume": 1672200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TLS",
+    "open": 8.8500003815,
+    "high": 8.9600000381,
+    "low": 8.625,
+    "close": 8.7100000381,
+    "volume": 1069395.0,
+    "wedge_status": "none"
   }
 ]

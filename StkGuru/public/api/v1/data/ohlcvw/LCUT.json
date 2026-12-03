@@ -7508,5 +7508,15 @@
     "close": 7.4699997902,
     "volume": 123600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "LCUT",
+    "open": 7.5749998093,
+    "high": 7.5749998093,
+    "low": 6.8499999046,
+    "close": 6.9899997711,
+    "volume": 429974.0,
+    "wedge_status": "none"
   }
 ]

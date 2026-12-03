@@ -7508,5 +7508,15 @@
     "close": 16.3199996948,
     "volume": 2352823.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BANC",
+    "open": 16.5,
+    "high": 16.6289997101,
+    "low": 16.25,
+    "close": 16.4200000763,
+    "volume": 2193024.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 35.25,
     "volume": 9453024.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TOST",
+    "open": 35.3300018311,
+    "high": 35.7999992371,
+    "low": 34.5,
+    "close": 35.0800018311,
+    "volume": 9336774.0,
+    "wedge_status": "none"
   }
 ]

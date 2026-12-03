@@ -7508,5 +7508,15 @@
     "close": 161.0200042725,
     "volume": 353000.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ENVA",
+    "open": 161.6699981689,
+    "high": 164.5,
+    "low": 160.9100036621,
+    "close": 162.9700012207,
+    "volume": 213828.0,
+    "wedge_status": "none"
   }
 ]

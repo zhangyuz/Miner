@@ -7508,5 +7508,15 @@
     "close": 2.2599999905,
     "volume": 409900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "FHTX",
+    "open": 2.2599999905,
+    "high": 2.3299999237,
+    "low": 2.2049999237,
+    "close": 2.2699999809,
+    "volume": 438000.0,
+    "wedge_status": "none"
   }
 ]

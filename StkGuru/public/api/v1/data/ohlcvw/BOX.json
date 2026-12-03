@@ -7508,5 +7508,15 @@
     "close": 45.6699981689,
     "volume": 4745200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BOX",
+    "open": 48.5,
+    "high": 50.8050003052,
+    "low": 46.8499984741,
+    "close": 49.5400009155,
+    "volume": 7165972.0,
+    "wedge_status": "none"
   }
 ]

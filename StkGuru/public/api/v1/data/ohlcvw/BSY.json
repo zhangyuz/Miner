@@ -7508,5 +7508,15 @@
     "close": 42.2799987793,
     "volume": 3071129.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BSY",
+    "open": 42.5,
+    "high": 43.7999992371,
+    "low": 42.0600013733,
+    "close": 43.7299995422,
+    "volume": 2884806.0,
+    "wedge_status": "none"
   }
 ]

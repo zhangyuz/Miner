@@ -7508,5 +7508,15 @@
     "close": 3.0199999809,
     "volume": 14262213.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "AMC",
+    "open": 3.0,
+    "high": 3.1099998951,
+    "low": 2.9600000381,
+    "close": 2.9800000191,
+    "volume": 17732778.0,
+    "wedge_status": "none"
   }
 ]

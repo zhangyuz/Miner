@@ -7508,5 +7508,15 @@
     "close": 3.9500000477,
     "volume": 2517800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BGS",
+    "open": 4.0,
+    "high": 4.127699852,
+    "low": 3.9300000668,
+    "close": 4.0599999428,
+    "volume": 2577224.0,
+    "wedge_status": "none"
   }
 ]

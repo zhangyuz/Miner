@@ -708,5 +708,15 @@
     "close": 13.2600002289,
     "volume": 73600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "FCBM",
+    "open": 13.2399997711,
+    "high": 13.4149999619,
+    "low": 13.1999998093,
+    "close": 13.3199996948,
+    "volume": 70799.0,
+    "wedge_status": "none"
   }
 ]

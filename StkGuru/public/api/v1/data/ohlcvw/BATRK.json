@@ -7508,5 +7508,15 @@
     "close": 53.0600013733,
     "volume": 643495.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BATRK",
+    "open": 53.0,
+    "high": 53.1100006104,
+    "low": 52.1300010681,
+    "close": 52.1899986267,
+    "volume": 473993.0,
+    "wedge_status": "drop"
   }
 ]

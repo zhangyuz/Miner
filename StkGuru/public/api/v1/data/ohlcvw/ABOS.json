@@ -7508,5 +7508,15 @@
     "close": 0.184799999,
     "volume": 1760590.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ABOS",
+    "open": 0.1817999929,
+    "high": 0.1890899986,
+    "low": 0.1727000028,
+    "close": 0.1727000028,
+    "volume": 874433.0,
+    "wedge_status": "none"
   }
 ]

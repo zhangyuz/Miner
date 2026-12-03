@@ -7508,5 +7508,15 @@
     "close": 51.2599983215,
     "volume": 1967338.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "OGE",
+    "open": 51.5,
+    "high": 52.1100006104,
+    "low": 51.3899993896,
+    "close": 51.9000015259,
+    "volume": 1629355.0,
+    "wedge_status": "none"
   }
 ]

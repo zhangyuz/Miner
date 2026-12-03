@@ -7508,5 +7508,15 @@
     "close": 30.2199993134,
     "volume": 4488647.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BRX",
+    "open": 30.3199996948,
+    "high": 30.5,
+    "low": 30.0799999237,
+    "close": 30.4500007629,
+    "volume": 2658847.0,
+    "wedge_status": "none"
   }
 ]

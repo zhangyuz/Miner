@@ -7508,5 +7508,15 @@
     "close": 71.0,
     "volume": 3305500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "SEI",
+    "open": 70.2900009155,
+    "high": 75.5598983765,
+    "low": 69.2800979614,
+    "close": 74.2699966431,
+    "volume": 2768994.0,
+    "wedge_status": "none"
   }
 ]

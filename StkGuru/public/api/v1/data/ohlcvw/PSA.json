@@ -7508,5 +7508,15 @@
     "close": 328.5700073242,
     "volume": 775217.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "PSA",
+    "open": 330.0,
+    "high": 334.0,
+    "low": 327.3099975586,
+    "close": 333.9599914551,
+    "volume": 785788.0,
+    "wedge_status": "none"
   }
 ]

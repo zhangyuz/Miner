@@ -7508,5 +7508,15 @@
     "close": 18.2600002289,
     "volume": 230327.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "AVNW",
+    "open": 17.75,
+    "high": 19.1299991608,
+    "low": 17.6149997711,
+    "close": 18.8500003815,
+    "volume": 229852.0,
+    "wedge_status": "none"
   }
 ]

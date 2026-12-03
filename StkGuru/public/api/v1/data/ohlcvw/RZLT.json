@@ -7508,5 +7508,15 @@
     "close": 4.7899999619,
     "volume": 2584900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "RZLT",
+    "open": 4.7800002098,
+    "high": 4.9099998474,
+    "low": 4.75,
+    "close": 4.8000001907,
+    "volume": 1299216.0,
+    "wedge_status": "none"
   }
 ]

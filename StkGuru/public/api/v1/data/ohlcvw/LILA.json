@@ -7508,5 +7508,15 @@
     "close": 9.9399995804,
     "volume": 423200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "LILA",
+    "open": 9.9899997711,
+    "high": 10.1199998856,
+    "low": 9.8079004288,
+    "close": 9.9300003052,
+    "volume": 239517.0,
+    "wedge_status": "none"
   }
 ]

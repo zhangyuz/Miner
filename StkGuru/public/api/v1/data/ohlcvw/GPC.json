@@ -7508,5 +7508,15 @@
     "close": 123.9800033569,
     "volume": 846378.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "GPC",
+    "open": 124.75,
+    "high": 124.8750686646,
+    "low": 121.7099990845,
+    "close": 122.0,
+    "volume": 810490.0,
+    "wedge_status": "none"
   }
 ]

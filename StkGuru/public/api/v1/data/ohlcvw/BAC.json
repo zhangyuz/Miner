@@ -7508,5 +7508,15 @@
     "close": 48.7249984741,
     "volume": 23675660.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BAC",
+    "open": 49.0900001526,
+    "high": 49.3499984741,
+    "low": 48.5,
+    "close": 48.5,
+    "volume": 34684796.0,
+    "wedge_status": "none"
   }
 ]

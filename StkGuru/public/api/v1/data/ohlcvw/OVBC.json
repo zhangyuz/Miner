@@ -7508,5 +7508,15 @@
     "close": 43.8100013733,
     "volume": 6300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "OVBC",
+    "open": 44.5299987793,
+    "high": 44.5299987793,
+    "low": 42.7200012207,
+    "close": 42.9700012207,
+    "volume": 9495.0,
+    "wedge_status": "none"
   }
 ]

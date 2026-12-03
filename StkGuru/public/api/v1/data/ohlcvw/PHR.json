@@ -7508,5 +7508,15 @@
     "close": 12.3800001144,
     "volume": 1139300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "PHR",
+    "open": 12.3500003815,
+    "high": 12.5600004196,
+    "low": 12.1499996185,
+    "close": 12.5,
+    "volume": 781280.0,
+    "wedge_status": "none"
   }
 ]

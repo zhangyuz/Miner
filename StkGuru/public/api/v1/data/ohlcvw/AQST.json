@@ -7508,5 +7508,15 @@
     "close": 3.7300000191,
     "volume": 2265427.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "AQST",
+    "open": 3.7200000286,
+    "high": 3.948499918,
+    "low": 3.6900000572,
+    "close": 3.9100000858,
+    "volume": 2136976.0,
+    "wedge_status": "none"
   }
 ]

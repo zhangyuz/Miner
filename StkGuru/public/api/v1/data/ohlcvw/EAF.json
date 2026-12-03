@@ -7508,5 +7508,15 @@
     "close": 8.3400001526,
     "volume": 241500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "EAF",
+    "open": 8.25,
+    "high": 8.6000003815,
+    "low": 7.9800000191,
+    "close": 8.1000003815,
+    "volume": 291593.0,
+    "wedge_status": "none"
   }
 ]

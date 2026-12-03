@@ -7508,5 +7508,15 @@
     "close": 19.4099998474,
     "volume": 3333653.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "LKQ",
+    "open": 19.4500007629,
+    "high": 19.5400009155,
+    "low": 19.0,
+    "close": 19.0400009155,
+    "volume": 2360546.0,
+    "wedge_status": "none"
   }
 ]

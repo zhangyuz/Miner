@@ -7508,5 +7508,15 @@
     "close": 1.6000000238,
     "volume": 1008000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "LFMD",
+    "open": 1.6000000238,
+    "high": 1.6698999405,
+    "low": 1.5599999428,
+    "close": 1.6200000048,
+    "volume": 548904.0,
+    "wedge_status": "none"
   }
 ]

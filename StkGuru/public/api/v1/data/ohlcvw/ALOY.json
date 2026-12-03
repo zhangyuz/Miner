@@ -7508,5 +7508,15 @@
     "close": 4.8699998856,
     "volume": 1806503.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ALOY",
+    "open": 4.7950000763,
+    "high": 5.2600002289,
+    "low": 4.75,
+    "close": 5.0,
+    "volume": 1574405.0,
+    "wedge_status": "none"
   }
 ]

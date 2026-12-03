@@ -7508,5 +7508,15 @@
     "close": 1.4199999571,
     "volume": 1390300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "VUZI",
+    "open": 1.4500000477,
+    "high": 1.4500000477,
+    "low": 1.2799999714,
+    "close": 1.2799999714,
+    "volume": 689030.0,
+    "wedge_status": "none"
   }
 ]

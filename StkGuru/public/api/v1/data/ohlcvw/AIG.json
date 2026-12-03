@@ -7508,5 +7508,15 @@
     "close": 80.8000030518,
     "volume": 2101031.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "AIG",
+    "open": 81.25,
+    "high": 81.875,
+    "low": 80.9749984741,
+    "close": 81.4800033569,
+    "volume": 3196095.0,
+    "wedge_status": "none"
   }
 ]

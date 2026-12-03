@@ -2488,5 +2488,15 @@
     "close": 32.5999984741,
     "volume": 36580.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "CBK",
+    "open": 33.0,
+    "high": 33.0,
+    "low": 32.3199996948,
+    "close": 32.3199996948,
+    "volume": 18660.0,
+    "wedge_status": "none"
   }
 ]

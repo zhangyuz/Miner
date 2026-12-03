@@ -7508,5 +7508,15 @@
     "close": 85.1600036621,
     "volume": 1899128.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TIGO",
+    "open": 84.8600006104,
+    "high": 86.2200012207,
+    "low": 83.4499969482,
+    "close": 83.5,
+    "volume": 3803285.0,
+    "wedge_status": "none"
   }
 ]

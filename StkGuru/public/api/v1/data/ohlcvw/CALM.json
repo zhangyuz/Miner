@@ -7508,5 +7508,15 @@
     "close": 64.4599990845,
     "volume": 1187800.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "CALM",
+    "open": 65.0,
+    "high": 66.3600006104,
+    "low": 64.1600036621,
+    "close": 65.4400024414,
+    "volume": 835294.0,
+    "wedge_status": "none"
   }
 ]

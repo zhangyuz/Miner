@@ -7508,5 +7508,15 @@
     "close": 69.8000030518,
     "volume": 3364152.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "RPRX",
+    "open": 70.4199981689,
+    "high": 72.4000015259,
+    "low": 70.25,
+    "close": 72.0400009155,
+    "volume": 4494268.0,
+    "wedge_status": "none"
   }
 ]

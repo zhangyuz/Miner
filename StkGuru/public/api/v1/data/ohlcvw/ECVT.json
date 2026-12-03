@@ -7508,5 +7508,15 @@
     "close": 9.8400001526,
     "volume": 1500500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ECVT",
+    "open": 9.8299999237,
+    "high": 9.9849996567,
+    "low": 9.7650003433,
+    "close": 9.8999996185,
+    "volume": 889020.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 31.0900001526,
     "volume": 3314517.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "KTOS",
+    "open": 30.75,
+    "high": 31.5939998627,
+    "low": 30.6000003815,
+    "close": 31.3299999237,
+    "volume": 2605117.0,
+    "wedge_status": "none"
   }
 ]

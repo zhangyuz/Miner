@@ -7508,5 +7508,15 @@
     "close": 43.3499984741,
     "volume": 93543.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "PGC",
+    "open": 43.7900009155,
+    "high": 43.7999992371,
+    "low": 42.75,
+    "close": 42.7900009155,
+    "volume": 106947.0,
+    "wedge_status": "none"
   }
 ]

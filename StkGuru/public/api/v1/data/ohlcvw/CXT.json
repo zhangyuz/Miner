@@ -7508,5 +7508,15 @@
     "close": 54.5,
     "volume": 752600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "CXT",
+    "open": 54.0499992371,
+    "high": 55.4199981689,
+    "low": 53.2200012207,
+    "close": 54.9700012207,
+    "volume": 661774.0,
+    "wedge_status": "none"
   }
 ]

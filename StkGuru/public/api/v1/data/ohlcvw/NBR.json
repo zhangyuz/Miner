@@ -7508,5 +7508,15 @@
     "close": 81.5,
     "volume": 211100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "NBR",
+    "open": 82.4000015259,
+    "high": 83.1399993896,
+    "low": 80.9700012207,
+    "close": 81.4000015259,
+    "volume": 142078.0,
+    "wedge_status": "none"
   }
 ]

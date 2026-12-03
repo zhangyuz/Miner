@@ -7508,5 +7508,15 @@
     "close": 30.6299991608,
     "volume": 342300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "CNOB",
+    "open": 30.6599998474,
+    "high": 31.0,
+    "low": 30.1599998474,
+    "close": 30.1700000763,
+    "volume": 251960.0,
+    "wedge_status": "none"
   }
 ]

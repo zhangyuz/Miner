@@ -7508,5 +7508,15 @@
     "close": 64.0299987793,
     "volume": 797300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ESNT",
+    "open": 64.5,
+    "high": 65.5500030518,
+    "low": 64.2200012207,
+    "close": 65.0500030518,
+    "volume": 1133222.0,
+    "wedge_status": "none"
   }
 ]

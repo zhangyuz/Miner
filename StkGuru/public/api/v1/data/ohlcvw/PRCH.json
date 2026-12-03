@@ -7508,5 +7508,15 @@
     "close": 22.0400009155,
     "volume": 1274700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "PRCH",
+    "open": 21.8199996948,
+    "high": 22.3099994659,
+    "low": 21.8199996948,
+    "close": 22.25,
+    "volume": 652884.0,
+    "wedge_status": "none"
   }
 ]

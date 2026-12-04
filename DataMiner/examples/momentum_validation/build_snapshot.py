@@ -17,6 +17,7 @@ import pandas as pd
 from pymongo import MongoClient
 
 from dataminer.momentum import audit_frame, read_raw_docs, restore_prices, write_snapshot
+from dataminer.momentum._audit import restore_failures
 
 START, END = date(2009, 1, 1), date(2026, 11, 30)
 EXTRA = ('^SPX', 'SPY', 'QQQ')
@@ -49,9 +50,11 @@ def build(db) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         issues.append(batch_issues)
         frames.append(restore_prices(clean))
         print(f'{min(i + BATCH, len(names))}/{len(names)} tickers', flush=True)
-    frame, issue_frame = pd.concat(frames, ignore_index=True), pd.concat(issues, ignore_index=True)
+    frame, failed, failed_share = restore_failures(pd.concat(frames, ignore_index=True))
+    issue_frame = pd.concat([*issues, failed], ignore_index=True)
     summary = {'tickers_requested': len(names), 'tickers_with_bars': int(frame['ticker'].nunique()),
                'rows': len(frame), 'issues': issue_frame['code'].value_counts().to_dict(),
+               'restore_failed_dollar_share': failed_share,
                'coverage_99pct': 'untestable (no point-in-time universe)',
                'range': [str(START), str(END)], 'sessions': len(cal)}
     return frame, issue_frame, summary

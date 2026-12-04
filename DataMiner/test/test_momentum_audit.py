@@ -251,3 +251,39 @@ class TestReadRawDocs(TestCase):
         self.assertEqual(rows['fetched_at'].iloc[0], pd.Timestamp('2024-03-01'))
         self.assertEqual(set(rows['quote_type']), {'EQUITY'})
         self.assertEqual(set(rows['sector']), {'Technology'})
+
+
+from dataminer.momentum._audit import restore_failures  # noqa: E402
+
+
+def restored(ticker, closes, splits=None, volume=1000.0):
+    n = len(closes)
+    return pd.DataFrame({'ticker': ticker, 'date': pd.bdate_range('2020-01-01', periods=n),
+                         'raw_close': np.asarray(closes, float), 'raw_volume': volume,
+                         'stock_splits': np.zeros(n) if splits is None else np.asarray(splits, float)})
+
+
+class TestRestoreFailures(TestCase):
+    def test_split_with_a_continuous_raw_price_is_a_failed_restoration(self):
+        frame = restored('PHNT', [10.0] * 5, [0, 0, 2.0, 0, 0])  # recorded 2:1, raw never halved
+        kept, issues, _ = restore_failures(frame, span=3)
+        self.assertEqual(list(kept['date']), list(frame['date'].drop(2)))
+        self.assertEqual(issues.to_dict('records'), [{'ticker': 'PHNT', 'date': frame['date'][2],
+                                                      'code': 'restore_failed'}])
+
+    def test_genuine_splits_and_small_ratios_are_kept(self):
+        frame = pd.concat([restored('REAL', [10, 10, 5, 5], [0, 0, 2.0, 0]),
+                           restored('REV', [1, 1, 10, 10], [0, 0, 0.1, 0]),
+                           restored('STK', [10, 10, 10, 10], [0, 0, 1.05, 0])], ignore_index=True)
+        kept, issues, share = restore_failures(frame, span=3)
+        self.assertEqual((len(kept), len(issues), share), (len(frame), 0, 0.0))
+
+    def test_excluded_share_is_the_dollar_volume_of_the_failed_interval(self):
+        frame = pd.concat([restored('PHNT', [10.0] * 6, [0, 0, 2.0, 0, 0, 0]),
+                           restored('OK', [10.0] * 6)], ignore_index=True)
+        _, _, share = restore_failures(frame, span=3)  # PHNT rows 2..4 = 3 of 12 equal-dollar rows
+        self.assertAlmostEqual(share, 0.25)
+
+    def test_a_split_on_the_first_bar_cannot_be_judged(self):
+        kept, issues, _ = restore_failures(restored('NEW', [10.0] * 3, [2.0, 0, 0]), span=3)
+        self.assertEqual((len(kept), len(issues)), (3, 0))

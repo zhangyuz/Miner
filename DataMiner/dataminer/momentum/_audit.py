@@ -168,6 +168,33 @@ def restore_prices(clean: DataFrame) -> DataFrame:
     return pd.concat([_restore_ticker(g) for _, g in clean.groupby('ticker')], ignore_index=True)
 
 
+SPLIT_MIN_RATIO = 1.5  # smaller ratios (stock dividends) move the price too little to judge against daily noise
+FAILED_SPAN = 127  # sessions whose windows reach back across a failed event (MomentumConfig.min_history)
+
+
+def _failed_events(g: DataFrame) -> np.ndarray:
+    """Split events where the restored raw close did not jump by the split ratio (phantom or mis-encoded)."""
+    split = g['stock_splits'].to_numpy(float)
+    step = (g['raw_close'] / g['raw_close'].shift(1)).to_numpy(float)
+    big = (split >= SPLIT_MIN_RATIO) | ((split > 0) & (split <= 1 / SPLIT_MIN_RATIO))
+    with np.errstate(divide='ignore', invalid='ignore'):
+        miss = np.abs(np.log(step) + np.log(split)) > 0.5 * np.abs(np.log(split))
+    return np.flatnonzero(big & miss)
+
+
+def restore_failures(frame: DataFrame, span: int = FAILED_SPAN) -> tuple[DataFrame, DataFrame, float]:
+    """Drop the bar of each failed split restoration (spec 6.2). The gap invalidates every window across it, so the
+    name leaves the ranking for `span` sessions; returns (kept, issues, dollar-volume share of those intervals)."""
+    drop, excluded = [], []
+    for _, g in frame.sort_values(['ticker', 'date']).groupby('ticker'):
+        for pos in _failed_events(g):
+            drop.append(g.index[pos])
+            excluded.extend(g.index[pos:pos + span])
+    dollars = frame['raw_close'] * frame['raw_volume']
+    share = float(dollars.loc[sorted(set(excluded))].sum() / dollars.sum()) if excluded else 0.0
+    return frame.drop(index=drop), _issues(frame.loc[drop], 'restore_failed')[ISSUE_COLUMNS], share
+
+
 # ---------------------------------------------------------------- windows and snapshots
 
 def valid_window(dates: pd.DatetimeIndex, calendar: pd.DatetimeIndex, end: pd.Timestamp, n: int) -> bool:

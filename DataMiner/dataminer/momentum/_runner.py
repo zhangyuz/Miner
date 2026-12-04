@@ -21,8 +21,8 @@ COVER_ITEMS = [
     '(restoration spot-checked against Yahoo on 30 tickers)',
     'Data: point-in-time coverage of 99% is untestable without a point-in-time universe',
     'Strategy: no earnings filter — the ENTRY-05 / EXIT-05 earnings rules are untested',
-    'Strategy: intraday rules untested (ORH, 1-minute trigger, RVOL, spread, quote age, 15 s cancel) — '
-    'daily proxy per spec §6.4',
+    'Strategy: entry day resolved from XNAS 1-minute bars (Nasdaq venue only; daily-open proxy when bars are '
+    'missing); ORH and RVOL only as registered variants; spread, quote age and 15 s cancel untested',
     'Portfolio: not modelled — 0.05 × last-minute volume, broker settlement; half-day sessions not applied',
 ]
 

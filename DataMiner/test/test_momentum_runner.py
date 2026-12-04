@@ -113,7 +113,7 @@ class TestReport(TestCase):
                               'segment': 'train'}, [('Main', 'body text')], ['negative_ci'])
         for item in COVER_ITEMS:
             self.assertIn(item, text)
-        for needle in ('survivorship', '2025-03-18', 'dividend', '99%', 'earnings', 'intraday', 'not modelled'):
+        for needle in ('survivorship', '2025-03-18', 'dividend', '99%', 'earnings', '1-minute', 'not modelled'):
             self.assertIn(needle, text.lower())
         self.assertIn('s' * 64, text)
         self.assertIn('## Main', text)

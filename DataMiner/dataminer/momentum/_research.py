@@ -7,6 +7,8 @@ Signal-level rules (main, ablations, controls) apply the same regime filter, ent
 from __future__ import annotations
 
 import dataclasses
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
 
@@ -99,6 +101,28 @@ def find_setups(u: Universe, cfg: MomentumConfig, lo, hi) -> tuple[list[Setup], 
         funnel['watchlist'] += len(keep)
         setups += [s for s in found if s.ticker in keep]
     return setups, funnel
+
+
+SEARCH_WORKERS = 4  # forked processes share the universe copy-on-write; ~3 GB each at most on real data
+_FORKED: Universe | None = None
+
+
+def _find_in_child(request: tuple) -> list[Setup]:
+    return find_setups(_FORKED, *request)[0]
+
+
+def find_setups_many(u: Universe, requests: list[tuple], workers: int = SEARCH_WORKERS) -> list[list[Setup]]:
+    """find_setups(u, cfg, lo, hi)[0] for each (cfg, lo, hi) request, in forked processes when workers > 1.
+    Setup search dominates run time (minutes per sample pass); simulation takes seconds."""
+    if workers <= 1 or len(requests) <= 1:
+        return [find_setups(u, *r)[0] for r in requests]
+    global _FORKED
+    _FORKED = u
+    try:
+        with ProcessPoolExecutor(min(workers, len(requests)), mp_context=multiprocessing.get_context('fork')) as pool:
+            return list(pool.map(_find_in_child, requests))
+    finally:
+        _FORKED = None
 
 
 MinuteLookup = Callable[[str, pd.Timestamp], DataFrame | None]

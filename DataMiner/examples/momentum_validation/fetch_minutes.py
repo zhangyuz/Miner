@@ -75,13 +75,14 @@ def program_main(args) -> int:
         sessions = universe.sessions[universe.sessions >= pd.Timestamp(program.folds.train_start)]
         spent += _venue_round(vendor, venue, sorted(tickers), sessions, args, spent)
         plan = plan_requests(wants, store)
-        total = sum(c for c in estimate(vendor, plan).values() if c is not None)
+        costs = estimate(vendor, plan)
+        total = sum(c for c in costs.values() if c is not None)
         print(f'round {round_no}: {len(plan)} days, {sum(map(len, plan.values()))} ticker-days, '
               f'estimated ${total:.2f}; spent so far ${spent:.2f}', flush=True)
         if not plan or not args.buy:
             return 0
         try:
-            spent += fetch(vendor, plan, store, budget=args.budget - spent)
+            spent += fetch(vendor, plan, store, budget=args.budget - spent, costs=costs)
         except BudgetExceeded as refused:
             print(f'refused: {refused}', file=sys.stderr)
             return 2
@@ -118,7 +119,7 @@ def main() -> int:
         if not plan or not args.buy:
             return 0
         try:
-            spent += fetch(vendor, plan, store, budget=args.budget - spent)
+            spent += fetch(vendor, plan, store, budget=args.budget - spent, costs=costs)
         except BudgetExceeded as refused:
             print(f'refused: {refused}', file=sys.stderr)
             return 2

@@ -7,6 +7,7 @@ the vendor had no data for, so a re-run never pays twice. The client is injected
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -257,23 +258,31 @@ def _cost(client, symbols: list[str], window: dict) -> float | None:
         raise
 
 
-def estimate(client, plan: dict[date, list[str]]) -> dict[date, float | None]:
+WORKERS = 8  # concurrent vendor requests: billing is per symbol-day, so concurrency costs nothing extra
+
+
+def estimate(client, plan: dict[date, list[str]], workers: int = WORKERS) -> dict[date, float | None]:
     """Vendor cost estimate (free call) per day; None for days with no resolvable symbol."""
-    return {day: _day_cost(client, day, symbols) for day, symbols in plan.items()}
+    with ThreadPoolExecutor(workers) as pool:
+        costs = pool.map(lambda item: _day_cost(client, *item), plan.items())
+        return dict(zip(plan, costs))
 
 
-def fetch(client, plan: dict[date, list[str]], store: MinuteStore, budget: float) -> float:
-    """Buy the planned days if their estimated total is within budget; return the estimated amount spent."""
-    costs = estimate(client, plan)
+def fetch(client, plan: dict[date, list[str]], store: MinuteStore, budget: float,
+          costs: dict[date, float | None] | None = None, workers: int = WORKERS) -> float:
+    """Buy the planned days if their estimated total (`costs`, estimated here when not given) is within budget;
+    return that total. Days are downloaded concurrently and stored one at a time, as each arrives."""
+    costs = estimate(client, plan, workers) if costs is None else costs
     total = sum(c for c in costs.values() if c is not None)
     if total > budget:
         raise BudgetExceeded(f'estimated ${total:.2f} for {len(plan)} days is above the ${budget:.2f} budget')
-    for day, symbols in plan.items():
-        if costs[day] is None:
-            store.add(day, symbols, _empty_minutes())
-            continue
-        frame = client.timeseries.get_range(symbols=symbols, **_window(day)).to_df()
-        store.add(day, symbols, rth(frame))
+    for day in (d for d in plan if costs[d] is None):
+        store.add(day, plan[day], _empty_minutes())
+    buy = [d for d in plan if costs[d] is not None]
+    with ThreadPoolExecutor(workers) as pool:
+        frames = pool.map(lambda d: client.timeseries.get_range(symbols=plan[d], **_window(d)).to_df(), buy)
+        for day, frame in zip(buy, frames):
+            store.add(day, plan[day], rth(frame))
     return total
 
 

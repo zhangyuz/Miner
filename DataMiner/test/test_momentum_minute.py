@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import TestCase
 
 import pandas as pd
-from dataminer.momentum._minute import (DATA_START, BudgetExceeded, MinuteSource, MinuteStore, VenueDaily, fetch,
+from dataminer.momentum._minute import (DATA_START, BudgetExceeded, MinuteSource, MinuteStore, VenueDaily, estimate, fetch,
                                        fetch_venue_daily, plan_requests, rth, to_vendor, volume_profile)
 import numpy as np
 
@@ -345,3 +345,50 @@ class TestMergeWants(TestCase):
         self.assertEqual(merge_wants(a, b), {date(2024, 3, 1): {'AAPL', 'NVDA'}, date(2024, 3, 4): {'MSFT'}})
         self.assertEqual(merge_wants(), {})
         self.assertEqual(a.wants[date(2024, 3, 1)], {'AAPL'})  # sources untouched
+
+
+class CountingClient(FakeClient):
+    """FakeClient that records the most calls in flight at once (each call waits a little)."""
+
+    def __init__(self, frames):
+        super().__init__(frames)
+        import threading
+        self.lock, self.now, self.peak = threading.Lock(), 0, 0
+
+    def _enter(self):
+        import time
+        with self.lock:
+            self.now += 1
+            self.peak = max(self.peak, self.now)
+        time.sleep(0.05)
+        with self.lock:
+            self.now -= 1
+
+    def get_cost(self, **kw):
+        self._enter()
+        return super().get_cost(**kw)
+
+    def get_range(self, **kw):
+        self._enter()
+        return super().get_range(**kw)
+
+
+class TestConcurrentFetch(StoreCase):
+    DAYS = [date(2024, 3, d) for d in (4, 5, 6, 7, 8, 11, 12, 13)]
+
+    def test_days_are_requested_concurrently_and_all_stored(self):
+        client = CountingClient({'AAPL': vendor_frame('AAPL')})
+        plan = {d: ['AAPL'] for d in self.DAYS}
+        self.assertAlmostEqual(fetch(client, plan, self.store, budget=1.0, workers=8), 0.08)
+        self.assertGreater(client.peak, 1)
+        self.assertEqual(len(client.range_calls), 8)
+        self.assertTrue(all(self.store.requested(d) == {'AAPL'} for d in self.DAYS))
+
+    def test_estimate_is_not_repeated_when_given(self):
+        client = FakeClient({'AAPL': vendor_frame('AAPL')})
+        plan = {d: ['AAPL'] for d in self.DAYS[:3]}
+        costs = estimate(client, plan, workers=4)
+        self.assertEqual(len(client.cost_calls), 3)
+        fetch(client, plan, self.store, budget=1.0, costs=costs)
+        self.assertEqual(len(client.cost_calls), 3)  # fetch reused the estimate
+        self.assertEqual(len(client.range_calls), 3)

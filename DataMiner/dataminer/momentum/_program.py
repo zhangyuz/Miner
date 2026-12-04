@@ -15,7 +15,7 @@ import yaml
 from pandas import DataFrame
 
 from ._config import MomentumConfig
-from ._research import MinuteLookup, Pairs, Universe, find_setups, regime_filter, simulate_all
+from ._research import MinuteLookup, Pairs, Universe, find_setups, find_setups_many, regime_filter, simulate_all
 from ._setup import Setup
 from ._sim import minute_matches, r_net_at
 
@@ -190,14 +190,14 @@ def trade_table(program: Program, u: Universe, minutes: MinuteLookup | None, lo,
     """Every grid point simulated once over signal days lo..hi. Setups are found once per setup_key; `u` must be
     built with the loosest scan (lowest rs_min on the grid, the base adr_min) so that every point's setups exist."""
     regime = regime_filter(u, program.base_regime)
-    found: dict[tuple, tuple[list[Setup], set[str]]] = {}
+    keys = list(dict.fromkeys(p.setup_key for p in program.grid))
+    first = {key: next(p for p in program.grid if p.setup_key == key) for key in keys}
+    searched = find_setups_many(u, [(first[k].config(program.base), lo, hi) for k in keys])
+    found = {k: (setups, covered_setups(setups, u.panel, minutes)) for k, setups in zip(keys, searched)}
     rows = []
     for point_id, point in enumerate(program.grid):
-        cfg = point.config(program.base)
-        if point.setup_key not in found:
-            setups, _ = find_setups(u, cfg, lo, hi)
-            found[point.setup_key] = setups, covered_setups(setups, u.panel, minutes)
         setups, covered = found[point.setup_key]
-        pairs = simulate_all(setups, u.panel, cfg, stop_mode='minute', regime=regime, minutes=minutes)
+        pairs = simulate_all(setups, u.panel, point.config(program.base), stop_mode='minute', regime=regime,
+                             minutes=minutes)
         rows += table_rows(pairs, covered, point_id=point_id)
     return pd.DataFrame(rows, columns=TABLE_COLUMNS)

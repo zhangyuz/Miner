@@ -15,7 +15,7 @@ from pandas import DataFrame
 
 from ._program import (AXES, TABLE_COLUMNS, FoldSpec, GridPoint, Program, Thresholds, covered_setups,
                        neighbours, table_rows)
-from ._research import MinuteLookup, Universe, find_setups, regime_filter, simulate_all
+from ._research import MinuteLookup, Universe, find_setups_many, regime_filter, simulate_all
 from ._validate import block_bootstrap, paired_test
 
 
@@ -96,27 +96,38 @@ def plateau_pick(train: DataFrame, grid: list[GridPoint], b0: GridPoint,
 FILTER_COLUMNS = ['fold_id', 'filter', *TABLE_COLUMNS]
 
 
+def _arms(program: Program, point: GridPoint) -> dict[str, tuple]:
+    """The chosen point alone ('none') and with each filter added alone: name → (config, regime)."""
+    cfg = point.config(program.base)
+    return {'none': (cfg, program.base_regime)} | {name: spec.apply(cfg, program.base_regime)
+                                                   for name, spec in program.filters.items()}
+
+
+def _setup_key(fold_id: int, cfg) -> tuple:
+    """Setups depend only on these among the settings the grid and the filters vary."""
+    return fold_id, cfg.rs_min, cfg.impulse_min, cfg.adr_min
+
+
 def filter_table(program: Program, u: Universe, folds: list[Fold], picks: dict[int, GridPoint],
                  minutes_for: Callable[[Fold], MinuteLookup | None]) -> DataFrame:
     """Each fold's test window traded by its chosen point alone ('none') and with each filter added alone.
     Every arm is simulated afresh over the same window, so arms differ only by the filter. `minutes_for(fold)`
     supplies bars whose RVOL profile is fitted on data up to the fold's cutoff."""
-    rows, found = [], {}
+    arms = {fold.fold_id: _arms(program, picks[fold.fold_id]) for fold in folds}
+    keys = list(dict.fromkeys(_setup_key(fold.fold_id, cfg) for fold in folds for cfg, _ in arms[fold.fold_id].values()))
+    window = {fold.fold_id: (fold.test_lo, fold.test_hi) for fold in folds}
+    requests = [(next(cfg for cfg, _ in arms[k[0]].values() if _setup_key(k[0], cfg) == k), *window[k[0]])
+                for k in keys]
+    found = dict(zip(keys, find_setups_many(u, requests)))
+    rows = []
     for fold in folds:
-        point, minutes = picks[fold.fold_id], minutes_for(fold)
-        cfg = point.config(program.base)
-        arms = {'none': (cfg, program.base_regime)}
-        arms |= {name: spec.apply(cfg, program.base_regime) for name, spec in program.filters.items()}
-        for name, (arm_cfg, regime) in arms.items():
-            # setups depend only on these among the settings the grid and the filters vary
-            key = (fold.fold_id, arm_cfg.rs_min, arm_cfg.impulse_min, arm_cfg.adr_min)
-            if key not in found:
-                found[key] = find_setups(u, arm_cfg, fold.test_lo, fold.test_hi)[0]
-            setups = found[key]
+        minutes, point_id = minutes_for(fold), program.grid.index(picks[fold.fold_id])
+        for name, (arm_cfg, regime) in arms[fold.fold_id].items():
+            setups = found[_setup_key(fold.fold_id, arm_cfg)]
             pairs = simulate_all(setups, u.panel, arm_cfg, stop_mode='minute', regime=regime_filter(u, regime),
                                  minutes=minutes)
             rows += table_rows(pairs, covered_setups(setups, u.panel, minutes), fold_id=fold.fold_id, filter=name,
-                               point_id=program.grid.index(point))
+                               point_id=point_id)
     return pd.DataFrame(rows, columns=FILTER_COLUMNS)
 
 

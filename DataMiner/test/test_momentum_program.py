@@ -134,9 +134,13 @@ class TestTradeTable(TestCase):
     def test_table_has_one_block_per_point(self):
         program, u = small_universe()
         lo, hi = u.sessions[200], u.sessions[-1]
-        with mock.patch('dataminer.momentum._program.find_setups', wraps=find_setups) as found:
+        from dataminer.momentum._research import find_setups_many
+        with mock.patch('dataminer.momentum._program.find_setups_many', wraps=find_setups_many) as found:
             table = trade_table(program, u, None, lo, hi)
-        self.assertEqual(sorted((c.args[1].rs_min, c.args[1].impulse_min) for c in found.call_args_list), [(0.98, 0.3), (0.98, 0.5), (0.99, 0.3), (0.99, 0.5)])
+        found.assert_called_once()
+        requests = found.call_args.args[1]
+        self.assertEqual(sorted((cfg.rs_min, cfg.impulse_min) for cfg, *_ in requests),
+                         [(0.98, 0.3), (0.98, 0.5), (0.99, 0.3), (0.99, 0.5)])
         self.assertEqual(list(table.columns), TABLE_COLUMNS)
         self.assertLessEqual(set(table['point_id']), set(range(144)))
         loose = table[table['point_id'] == program.grid.index(program.b0)]
@@ -217,3 +221,17 @@ class TestRegistryEdges(TestCase):
         trade = sim.simulate_trade(frame, s, sim.CFG)
         self.assertEqual(len(trade.exits), 1)
         self.assertEqual(table_rows([(s, trade)], set(), point_id=0)[0]['exit_date'], trade.exits[0][0])
+
+
+class TestParallelSetups(TestCase):
+    def test_forked_search_matches_the_serial_one(self):
+        from dataminer.momentum._research import find_setups_many
+        program, u = small_universe()
+        lo, hi = u.sessions[200], u.sessions[-1]
+        cfgs = [p.config(program.base) for p in (program.b0, dataclasses.replace(program.b0, rs_min=0.99))]
+        requests = [(cfg, lo, hi) for cfg in cfgs]
+        serial = [[s.setup_id for s in found] for found in find_setups_many(u, requests, workers=1)]
+        forked = [[s.setup_id for s in found] for found in find_setups_many(u, requests, workers=2)]
+        self.assertEqual(serial, forked)
+        self.assertEqual(serial, [[s.setup_id for s in find_setups(u, cfg, lo, hi)[0]] for cfg in cfgs])
+        self.assertGreater(len(serial[0]), len(serial[1]))

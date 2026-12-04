@@ -338,11 +338,12 @@ class TestThresholdEdges(TestCase):
 class TestFilterSetupCache(TestCase):
     def test_setups_found_once_per_fold_and_setup_parameters(self):
         from unittest import mock
-        from dataminer.momentum._research import find_setups as real
+        from dataminer.momentum._research import find_setups_many as real
         program = dataclasses.replace(SMALL, filters={'noop': FilterSpec('noop', {}), 'regime': FilterSpec('regime', {}, 'both'),
                                                       'adr4': FilterSpec('adr4', {'adr_min': 0.04})})
         u = universe(synthetic_snapshot(n_names=20))
         folds = fold_calendar(u.sessions, SYN_FOLDS)
-        with mock.patch('dataminer.momentum._walkforward.find_setups', wraps=real) as found:
+        with mock.patch('dataminer.momentum._walkforward.find_setups_many', wraps=real) as found:
             filter_table(program, u, folds, {f.fold_id: program.b0 for f in folds}, lambda fold: None)
-        self.assertEqual(found.call_count, 2 * len(folds))  # bare setups and the ADR-filtered ones
+        found.assert_called_once()  # one parallel batch
+        self.assertEqual(len(found.call_args.args[1]), 2 * len(folds))  # bare setups and the ADR-filtered ones

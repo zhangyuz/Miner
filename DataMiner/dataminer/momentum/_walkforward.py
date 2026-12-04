@@ -54,17 +54,18 @@ def fold_calendar(sessions: pd.DatetimeIndex, spec: FoldSpec) -> list[Fold]:
     return folds
 
 
+def _covered_signals(table: DataFrame, lo: pd.Timestamp, hi: pd.Timestamp) -> pd.Series:
+    return table['covered'] & table['signal_date'].between(lo, hi)
+
+
 def training_view(table: DataFrame, fold: Fold) -> DataFrame:
     """Covered trades signalled in [train_lo, cutoff] and closed by the cutoff (purged)."""
-    keep = (table['covered'] & (table['signal_date'] >= fold.train_lo) & (table['signal_date'] <= fold.cutoff)
-            & (table['exit_date'] <= fold.cutoff))
-    return table[keep]
+    return table[_covered_signals(table, fold.train_lo, fold.cutoff) & (table['exit_date'] <= fold.cutoff)]
 
 
 def test_view(table: DataFrame, fold: Fold) -> DataFrame:
     """Covered trades signalled inside the test window, held to their real exit."""
-    keep = table['covered'] & (table['signal_date'] >= fold.test_lo) & (table['signal_date'] <= fold.test_hi)
-    return table[keep]
+    return table[_covered_signals(table, fold.test_lo, fold.test_hi)]
 
 
 test_view.__test__ = False  # not a unittest/pytest test despite the name
@@ -163,19 +164,25 @@ def program_verdict(trades: DataFrame, months, envs: dict[pd.Period, str], th: T
         codes.append('negative_lo95')
     if not trades['r_net_2x'].mean() > 0:
         codes.append('cost_2x')
+    counted, env_codes = _environment_codes(trades, months, envs, th)
+    codes += env_codes
+    if codes:
+        return 'fail', codes
+    return ('inconclusive', ['too_few_environments']) if counted < 2 else ('pass', [])
+
+
+def _environment_codes(trades: DataFrame, months, envs: dict[pd.Period, str], th: Thresholds) -> tuple[int, list[str]]:
+    """How many environments have enough months and trades to count, and which of those lose money."""
     env_of = trades['month'].map(envs)
-    counted = 0
+    counted, codes = 0, []
     for env in ('bull', 'bear', 'range'):
-        n_months = sum(1 for m in months if envs.get(m) == env)
         rows = trades[env_of == env]
-        if n_months < th.env_min_months or len(rows) < th.env_min_trades:
+        if sum(envs.get(m) == env for m in months) < th.env_min_months or len(rows) < th.env_min_trades:
             continue
         counted += 1
         if not rows['r_net'].mean() > 0:
             codes.append(f'negative_in_{env}')
-    if codes:
-        return 'fail', codes
-    return ('inconclusive', ['too_few_environments']) if counted < 2 else ('pass', [])
+    return counted, codes
 
 
 def concentration(trades: DataFrame, months) -> dict:

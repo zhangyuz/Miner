@@ -50,6 +50,12 @@ def oos_trades(table: DataFrame, folds: list[Fold], picks: dict[int, GridPoint],
     return pd.concat(parts, ignore_index=True)
 
 
+def proxy_count(table: DataFrame, folds: list[Fold], picks: dict[int, GridPoint], grid: list[GridPoint]) -> int:
+    """Chosen-rule test-window trades without matching minute bars (excluded from every comparison)."""
+    uncovered = table[~table['covered']].assign(covered=True)  # test_view keeps covered rows only
+    return len(oos_trades(uncovered, folds, picks, grid))
+
+
 def holdout_pick(table: DataFrame, sessions: pd.DatetimeIndex, program: Program) -> GridPoint:
     """Plateau choice on all development data, purged `embargo_sessions` before the holdout starts."""
     cutoff = sessions[-(program.folds.embargo_sessions + 1)]
@@ -121,7 +127,7 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
         'filters': {k: v | {'holm_pass': passed[k]} for k, v in increments.items()},
         'filters_development': filter_increments(arms, program.filters, months['development'], program.n_boot, program.seed),
         'controls': _control_diffs(selected, controls, months['confirmatory'], program),
-        'proxy_trades': int((~selected['covered']).sum()) if len(selected) else 0,
+        'proxy_trades': proxy_count(table, folds, picks, program.grid),
         'holdout_point': asdict(holdout_pick(table, u.sessions, program)),
         'holdout_filters': sorted(k for k, ok in passed.items() if ok),
         'interpretations': INTERPRETATIONS, 'survivorship': SURVIVORSHIP, 'data_end': str(u.sessions[-1].date()),

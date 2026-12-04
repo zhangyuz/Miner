@@ -59,3 +59,12 @@ class TestTrendLeader(TestCase):
 
     def test_missing_session_in_window_is_not_a_leader(self):
         self.assertFalse(is_trend_leader(daily(300, gap_at=200), 299))
+
+
+class TestTrendLeaderBoundaries(TestCase):
+    def test_first_session_with_a_lagged_sma200(self):
+        self.assertTrue(is_trend_leader(rows(), 21))  # SMA200 21 sessions back is row 0
+
+    def test_equalities_are_not_a_leader(self):
+        self.assertFalse(is_trend_leader(rows(close=90.0, hi252=110.0, lo252=60.0), N - 1))  # close = SMA50
+        self.assertFalse(is_trend_leader(rows(sma50=80.0), N - 1))  # SMA50 = SMA200

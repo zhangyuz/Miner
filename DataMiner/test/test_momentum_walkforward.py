@@ -273,3 +273,63 @@ class TestVerdict(TestCase):
         r = pd.DataFrame({'month': months_of('2020-01', 4), 'r_net': [10.0, 5.0, -1.0, 0.0]})
         out = concentration(r, months_of('2020-01', 10))
         self.assertEqual(out, {'mean': 3.5, 'mean_without_top2': -0.5, 'r_per_month': 1.4, 'trades': 4})
+
+
+from dataminer.momentum._walkforward import _tier
+
+
+class TestBoundaries(TestCase):
+    def test_tier_boundaries(self):
+        spec = replace(PROGRAM.folds, confirmatory_from=dt.date(2023, 7, 4))
+        ts = pd.Timestamp
+        self.assertEqual(_tier(ts('2023-07-04'), ts('2023-12-29'), spec), 'confirmatory')
+        self.assertEqual(_tier(ts('2023-07-03'), ts('2023-12-29'), spec), 'split')
+        self.assertEqual(_tier(ts('2023-01-03'), ts('2023-07-04'), spec), 'split')
+        self.assertEqual(_tier(ts('2023-01-03'), ts('2023-07-03'), spec), 'development')
+        folds = fold_calendar(SESSIONS, spec)
+        self.assertEqual(folds[6].tier, 'split')  # first session 2023-07-03 < 2023-07-04 ≤ second session
+
+    def test_last_window_may_be_a_single_day(self):
+        spec = replace(PROGRAM.folds, last_test_end=dt.date(2025, 7, 1))
+        last = fold_calendar(SESSIONS, spec)[-1]
+        self.assertEqual((str(last.test_lo.date()), str(last.test_hi.date())), ('2025-07-01', '2025-07-01'))
+
+    def test_holm_passes_at_exactly_the_threshold(self):
+        self.assertEqual(holm({'a': 0.025, 'b': 0.05}, 0.05), {'a': True, 'b': True})
+
+    def test_zero_r_fails_every_bar(self):
+        bull, bear = months_of('2020-01', 12), months_of('2021-01', 12)
+        envs = {m: 'bull' for m in bull} | {m: 'bear' for m in bear}
+        flat = pd.concat([trades_in(bull, 0.0), trades_in(bear, 0.0)])
+        self.assertEqual(program_verdict(flat, bull + bear, envs, TH, 200, 0),
+                         ('fail', ['negative_lo95', 'cost_2x', 'negative_in_bull', 'negative_in_bear']))
+
+    def test_flat_spy_is_range_and_the_month_end_is_the_session_before(self):
+        days = pd.bdate_range('2019-01-01', periods=400)
+        flat = pd.DataFrame({'close': 100.0}, index=days)
+        month = days[300].to_period('M') + 1
+        self.assertEqual(environment_by_month(flat, [month])[month], 'range')  # close = SMA, SMA flat
+        k = next(i for i in range(300, 400) if days[i].month != days[i - 1].month)  # first session of a month
+        path = np.r_[np.linspace(100, 200, k), np.full(400 - k, 50.0)]  # the crash is that month's first session
+        crash = pd.DataFrame({'close': path}, index=days)
+        self.assertEqual(environment_by_month(crash, [days[k].to_period('M')])[days[k].to_period('M')], 'bull')
+
+
+class TestThresholdEdges(TestCase):
+    def test_an_environment_counts_at_exactly_the_minimums(self):
+        bull, bear, rng = months_of('2020-01', 4), months_of('2021-01', 6), months_of('2022-01', 10)
+        envs = {m: 'bull' for m in bull} | {m: 'bear' for m in bear} | {m: 'range' for m in rng}
+        trades = pd.concat([trades_in(bull, 1.0, per_month=5), trades_in(bear[:5], 1.0)])  # bear: 6 months, 15 trades
+        months = bull + bear + rng
+        self.assertEqual(program_verdict(trades, months, envs, TH, 200, 0), ('inconclusive', ['too_few_environments']))
+        with_range = pd.concat([trades, trades_in(rng[:5], 1.0)])  # range now counts too: 10 months, 15 trades
+        self.assertEqual(program_verdict(with_range, months, envs, TH, 200, 0), ('pass', []))
+
+    def test_filter_increments_compare_each_filter_with_the_bare_rule(self):
+        months = months_of('2020-01', 3)
+        arms = pd.concat([trades_in(months, 0.0).assign(filter='none', covered=True),
+                          trades_in(months, 1.0).assign(filter='f', covered=True),
+                          trades_in(months, 5.0).assign(filter='g', covered=False)])
+        inc = filter_increments(arms, ['f', 'g'], months, n_boot=100, seed=0)
+        self.assertAlmostEqual(inc['f']['mean'], 1.0)
+        self.assertTrue(np.isnan(inc['g']['mean']))  # uncovered trades never count

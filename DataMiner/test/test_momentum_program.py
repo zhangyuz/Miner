@@ -171,3 +171,49 @@ class TestLooseUniverse(TestCase):
         from_tight, _ = find_setups(tight_u, tight, lo, hi)
         self.assertEqual([s.setup_id for s in from_loose], [s.setup_id for s in from_tight])
         self.assertTrue(all(s.rs_max >= 0.99 and s.adr20 >= 0.04 for s in from_loose))
+
+
+class TestCoverageEdges(TestCase):
+    def test_setup_on_the_last_session_is_not_covered(self):
+        frame = sim.bars([(49.80, 50.60, 49.60, 50.40)])
+        last = dataclasses.replace(sim.setup_for(frame), t=frame.index[-1])
+        self.assertEqual(covered_setups([last], {'X': frame}, lambda tk, day: 1 / 0), set())
+
+    def test_minutes_are_asked_for_the_entry_day(self):
+        frame = sim.bars([(49.80, 50.60, 49.60, 50.40), *sim.UP])
+        s = sim.setup_for(frame)
+        good = sim.minute_bars(frame, sim.DIP_FIRST)
+        lookup = lambda tk, day: good if day == sim.day(frame, 1) else None
+        self.assertEqual(covered_setups([s], {'X': frame}, lookup), {'sid'})
+
+
+class TestTableRows(TestCase):
+    def test_exit_date_is_the_last_exit(self):
+        from dataminer.momentum._program import table_rows
+        frame = sim.bars([sim.D, *sim.UP, (51.5, 52.0, 51.4, 51.9), (51.9, 52.0, 49.0, 49.5)])  # sell part day 5, stop day 6
+        s = sim.setup_for(frame)
+        trade = sim.simulate_trade(frame, s, sim.CFG)
+        self.assertGreater(len(trade.exits), 1)  # a partial sale, then the rest
+        row, = table_rows([(s, trade)], {'sid'}, point_id=7)
+        self.assertEqual((row['exit_date'], row['entry_date'], row['point_id'], row['covered']),
+                         (trade.exits[-1][0], trade.entry_date, 7, True))
+        self.assertNotEqual(trade.exits[0][0], trade.exits[-1][0])
+
+
+class TestRegistryEdges(TestCase):
+    def test_missing_axis_is_refused(self):
+        raw = yaml.safe_load(REGISTRY.read_text())
+        del raw['grid']['trend_sma']
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'p.yaml'
+            path.write_text(yaml.safe_dump(raw))
+            with self.assertRaisesRegex(ValueError, 'missing axes.*trend_sma'):
+                load_program(path)
+
+    def test_single_exit_trade_row(self):
+        from dataminer.momentum._program import table_rows
+        frame = sim.bars([(49.80, 50.50, 49.00, 49.10)])  # stopped on the entry day
+        s = sim.setup_for(frame)
+        trade = sim.simulate_trade(frame, s, sim.CFG)
+        self.assertEqual(len(trade.exits), 1)
+        self.assertEqual(table_rows([(s, trade)], set(), point_id=0)[0]['exit_date'], trade.exits[0][0])

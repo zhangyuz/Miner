@@ -101,14 +101,18 @@ def filter_table(program: Program, u: Universe, folds: list[Fold], picks: dict[i
     """Each fold's test window traded by its chosen point alone ('none') and with each filter added alone.
     Every arm is simulated afresh over the same window, so arms differ only by the filter. `minutes_for(fold)`
     supplies bars whose RVOL profile is fitted on data up to the fold's cutoff."""
-    rows = []
+    rows, found = [], {}
     for fold in folds:
         point, minutes = picks[fold.fold_id], minutes_for(fold)
         cfg = point.config(program.base)
         arms = {'none': (cfg, program.base_regime)}
         arms |= {name: spec.apply(cfg, program.base_regime) for name, spec in program.filters.items()}
         for name, (arm_cfg, regime) in arms.items():
-            setups, _ = find_setups(u, arm_cfg, fold.test_lo, fold.test_hi)
+            # setups depend only on these among the settings the grid and the filters vary
+            key = (fold.fold_id, arm_cfg.rs_min, arm_cfg.impulse_min, arm_cfg.adr_min)
+            if key not in found:
+                found[key] = find_setups(u, arm_cfg, fold.test_lo, fold.test_hi)[0]
+            setups = found[key]
             pairs = simulate_all(setups, u.panel, arm_cfg, stop_mode='minute', regime=regime_filter(u, regime),
                                  minutes=minutes)
             rows += table_rows(pairs, covered_setups(setups, u.panel, minutes), fold_id=fold.fold_id, filter=name,

@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass
 
 
-FILLS = ('emax', 'trigger')
+FILLS = ('emax', 'trigger', 'stop_market')
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,10 @@ class MomentumConfig:
     reduce_frac: float = 0.4
     trend_sma: int = 10
     gap_rule: bool = True  # ENTRY-05 gap > 1×ADR20 rejects; False only for the no_gap_rule ablation
-    fill: str = 'emax'  # minute entries: 'emax' (worst fill) or 'trigger' (max(T, trigger-minute open), ≤ Emax)
+    fill: str = 'emax'  # minute entries: 'emax' (worst fill), 'trigger' (max(T, trigger-minute open), ≤ Emax) or
+    # 'stop_market' (max(T, trigger-minute open), no limit; risk measured from the fill)
+    emax_cap: bool = False  # 'stop_market' only: skip a fill above Emax (research program filter)
+    trend_filter: bool = False  # trade only trend leaders (_trend.is_trend_leader on the signal day)
     orh_minutes: int = 0  # minute entries: also require a break of the first N-minute opening range high (0 = off)
     entry_cutoff_min: int = 0  # minute entries: no entry N or more minutes after 09:30 (0 = off)
     rvol_min: float = 0.0  # minute entries: cumulative venue volume ≥ rvol_min × expected by then (0 = off)

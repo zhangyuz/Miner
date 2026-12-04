@@ -10,7 +10,8 @@ from ._config import MomentumConfig
 
 ATR_PERIOD = 14
 RANGE_WINDOW = 20  # ADR20, ADDV20, ADV20
-SMA_WINDOWS = (10, 20, 50)
+SMA_WINDOWS = (10, 20, 50, 200)
+YEAR = 252  # sessions in the 52-week high/low
 
 
 def _wilder(values: np.ndarray, period: int) -> np.ndarray:
@@ -30,7 +31,7 @@ def _wilder(values: np.ndarray, period: int) -> np.ndarray:
 
 
 def add_features(bars: DataFrame, cfg: MomentumConfig) -> DataFrame:
-    """Return a copy of `bars` with r_n, adr20, tr, atr14, addv20, adv20 and sma10/20/50 added.
+    """Return a copy of `bars` with r_n, adr20, tr, atr14, addv20, adv20 sma10/20/50/200 and hi252/lo252 added.
 
     `bars` holds split-adjusted open/high/low/close/volume plus raw_close/raw_volume (as traded that day).
     """
@@ -47,6 +48,7 @@ def add_features(bars: DataFrame, cfg: MomentumConfig) -> DataFrame:
     out['adv20'] = out['raw_volume'].rolling(RANGE_WINDOW).mean()
     for n in SMA_WINDOWS:
         out[f'sma{n}'] = close.rolling(n).mean()
+    out['hi252'], out['lo252'] = high.rolling(YEAR).max(), low.rolling(YEAR).min()
     return out
 
 

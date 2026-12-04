@@ -595,3 +595,54 @@ class TestMinuteDailyMatchEdges(TestCase):
         rows = [*half[:-1], ('15:58', 25.15, 26.00, 25.10, 25.15), half[-1]]  # 26.00 × 2 = 52.00 > 50.50 × 1.02
         trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
         self.assertEqual(trade.entry_basis, 'mismatch')
+
+
+GAP_ROWS = [('09:30', 49.80, 49.90, 49.70, 49.85), ('09:31', 51.00, 51.20, 50.90, 51.10)]  # gaps over T and Emax
+
+
+class TestStopMarketFill(TestCase):
+    """Research program B0: a stop-market buy with no upper limit (spec resolution 2)."""
+    STOP_MARKET = dataclasses.replace(CFG, fill='stop_market')
+
+    def entry(self, rows, cfg, adr20=0.05):
+        frame = bars([(49.80, 51.30, 49.60, 51.00), *UP])
+        setup = setup_for(frame, adr20=adr20)
+        return simulate_trade(frame, setup, cfg, stop_mode='minute', minutes=minute_bars(frame, rows))
+
+    def test_uncapped_fill_takes_the_gap(self):
+        trade = self.entry(GAP_ROWS, self.STOP_MARKET)
+        self.assertEqual((trade.entry_price, trade.stop0, trade.entry_basis), (51.00, 49.69, 'minute'))
+
+    def test_stop_market_fills_at_t_when_the_minute_opens_below_it(self):
+        self.assertEqual(self.entry(DIP_FIRST, self.STOP_MARKET).entry_price, 50.01)
+
+    def test_uncapped_risk_is_measured_from_the_fill(self):
+        # (51.00 − 49.69)/51.00 = 2.6% > ADR 2%; measured from Emax 50.26 it would be 1.1% and pass
+        self.assertIsNone(self.entry(GAP_ROWS, self.STOP_MARKET, adr20=0.02))
+
+    def test_emax_cap_skips_a_fill_above_emax(self):
+        self.assertIsNone(self.entry(GAP_ROWS, dataclasses.replace(self.STOP_MARKET, emax_cap=True)))
+
+    def test_emax_cap_keeps_a_fill_within_emax(self):
+        self.assertEqual(self.entry(DIP_FIRST, dataclasses.replace(self.STOP_MARKET, emax_cap=True)).entry_price,
+                         50.01)
+
+    def test_phase_a_fills_unchanged(self):
+        self.assertIsNone(self.entry(GAP_ROWS, dataclasses.replace(CFG, fill='trigger')))  # limit at Emax
+        self.assertEqual(self.entry(DIP_FIRST, CFG).entry_price, 50.26)
+
+
+class TestTrendFilter(TestCase):
+    def frame(self, leader):
+        f = bars([D, *UP])
+        f['sma50'], f['hi252'], f['lo252'] = 1.0, f['close'], 1.0
+        f['sma200'] = np.linspace(0.1, 0.5, len(f)) if leader else 0.5
+        return f
+
+    def test_trend_filter_skips_a_non_leader(self):
+        f = self.frame(leader=False)
+        self.assertIsNone(simulate_trade(f, setup_for(f), dataclasses.replace(CFG, trend_filter=True)))
+
+    def test_trend_filter_keeps_a_leader(self):
+        f = self.frame(leader=True)
+        self.assertIsNotNone(simulate_trade(f, setup_for(f), dataclasses.replace(CFG, trend_filter=True)))

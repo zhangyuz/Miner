@@ -17,6 +17,7 @@ from ._config import MomentumConfig
 from ._costs import cost_per_side
 from ._prices import TICK, emax_price, round_down_tick, trigger_price
 from ._setup import Setup
+from ._trend import is_trend_leader
 
 COST_WINDOW = 50
 STOP_MODES = ('open', 'low', 'minute')  # minute: entry day from 1-minute bars, else falls back to open
@@ -150,23 +151,27 @@ def _minute_entry(minutes: DataFrame, t_price: float, setup: Setup, cfg: Momentu
     t_price, allowed = window
     emax = emax_price(t_price, setup.adr20, cfg)
     o, h, l = (minutes[c].to_numpy(float) * factor for c in ('open', 'high', 'low'))
-    hit = np.flatnonzero(allowed & (h >= t_price) & (l <= emax))
+    limited = cfg.fill != 'stop_market'
+    hit = np.flatnonzero(allowed & (h >= t_price) & ((l <= emax) if limited else True))
     if not len(hit):
         return None
     j = hit[0]
+    fill = _fill_price(t_price, float(o[j]), emax, cfg)
     stop = round(round_down_tick(float(np.min(np.r_[l[:j], o[j]]))) - TICK, 10)
-    if not _risk_ok(emax, stop, setup):
+    if not _risk_ok(emax if limited else fill, stop, setup) or (cfg.emax_cap and fill > emax):
         return None
     touched = np.flatnonzero(l[j:] <= stop)
     stop_fill = None if not len(touched) else round(min(stop, float(o[j + touched[0]])), 10)
-    return _fill_price(t_price, float(o[j]), emax, cfg), stop, DayOne(stop_fill=stop_fill)
+    return fill, stop, DayOne(stop_fill=stop_fill)
 
 
 def _fill_price(t_price: float, minute_open: float, emax: float, cfg: MomentumConfig) -> float:
-    """Buy-stop at T, limit Emax: 'trigger' fills at the first trade through T, 'emax' assumes the worst."""
+    """Buy-stop at T: 'emax' assumes the worst; 'trigger' fills at the first trade through T, at most Emax;
+    'stop_market' fills there with no limit."""
     if cfg.fill == 'emax':
         return emax
-    return round(min(max(t_price, minute_open), emax), 10)
+    first = max(t_price, minute_open)
+    return round(first if cfg.fill == 'stop_market' else min(first, emax), 10)
 
 
 def _r(trade: Trade) -> None:
@@ -213,6 +218,8 @@ def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode
     t = bars.index.get_loc(setup.t)
     last = len(bars) - 1 if end is None else bars.index.get_indexer([end], method='ffill')[0]
     if t + 1 > last or bars.index[t + 1].date() in half_days or np.isnan(bars['open'].iloc[t + 1]):
+        return None
+    if cfg.trend_filter and not is_trend_leader(bars, t):
         return None
     entered = _resolve_entry(bars, t, setup, cfg, stop_mode, minutes)
     if entered is None:

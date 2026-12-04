@@ -16,7 +16,9 @@ and email) is not built.
   (first Databento XNAS 1-minute date), 60/20/20 split with a 126-session embargo; train = 2018-05 … 2023-07.
 - Entry day resolved from XNAS.ITCH 1-minute bars (97.7% of main-rule trades; the rest fall back to the daily open
   proxy). Databento spend: $43.07 of the $45 approved.
-- Registry `experiments.yaml` v3; final run `train-3e9f9ad6d55b4070`.
+- Registry `experiments.yaml` v3; final run `train-3e9f9ad6d55b4070`, re-run after the final-review fixes (RVOL
+  look-ahead removed; minute bars must match the daily bar). orh5, rvol15, qm_combo and regime_off_trigger moved; the first three's earlier
+  figures (+0.01, −0.04, +0.14) were optimistic.
 
 ## Train results (net R per trade, month-block bootstrap 95% interval)
 
@@ -32,13 +34,13 @@ and email) is not built.
 | trend_sma20 | −0.42 | −0.67 | −0.09 | 131 | 21% | 37% |
 | regime_off | −0.28 | −0.56 | +0.06 | 193 | 23% | 38% |
 | fill_trigger | −0.20 | −0.54 | +0.20 | 131 | 23% | 37% |
-| orh5 | +0.01 | −0.40 | +0.49 | 131 | 25% | 31% |
+| orh5 | +0.00 | −0.40 | +0.48 | 132 | 25% | 31% |
 | orh30 | +0.03 | −0.32 | +0.46 | 102 | 31% | 18% |
 | cutoff60 | −0.27 | −0.69 | +0.27 | 97 | 16% | 53% |
 | cutoff90 | −0.31 | −0.68 | +0.18 | 107 | 17% | 52% |
-| rvol15 | −0.04 | −0.65 | +0.77 | 55 | 20% | 55% |
-| regime_off_trigger | −0.13 | −0.50 | +0.30 | 193 | 24% | 38% |
-| qm_combo (orh5 + rvol 1.5 + regime off) | +0.14 | −0.54 | +0.95 | 75 | 24% | 47% |
+| rvol15 | −0.14 | −0.76 | +0.73 | 54 | 17% | 56% |
+| regime_off_trigger | −0.14 | −0.50 | +0.28 | 195 | 24% | 39% |
+| qm_combo (orh5 + rvol 1.5 + regime off) | +0.06 | −0.61 | +0.92 | 76 | 22% | 50% |
 
 Paired, same resampled months: main − donchian_20 +0.21 [−0.04, +0.50]; main − rs_trend −0.06 [−0.26, +0.12];
 orh5 − main +0.36 [+0.11, +0.69]; orh30 − main +0.38 [+0.12, +0.78]; orh5 − fill_trigger +0.22 [−0.02, +0.54];
@@ -54,7 +56,7 @@ orh30 − fill_trigger +0.23 [−0.06, +0.66]. Portfolio (main): CAGR −2.2%, m
    (+0.36 / +0.38R), mostly through fewer same-day stops (37% → 18% for orh30). It is not significantly better than
    simply filling at the trigger price, and on its own it is only break-even.
 4. **The edge, where it shows, is two trades.** Without their best two trades orh5 is −0.28R, orh30 −0.20R and
-   qm_combo −0.36R. That is the shape the method describes (25–30% winners, a few 10–20R outliers), but ~25 trades a
+   qm_combo is negative too. That is the shape the method describes (25–30% winners, a few 10–20R outliers), but ~25 trades a
    year cannot tell such a tail from luck.
 5. **Time cutoffs hurt and RVOL ≥ 1.5× starves the sample** (55 trades). The index regime filter barely binds; the
    gap-up rule never bound on this sample (no_gap_rule identical to main).

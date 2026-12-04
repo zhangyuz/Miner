@@ -646,3 +646,21 @@ class TestTrendFilter(TestCase):
     def test_trend_filter_keeps_a_leader(self):
         f = self.frame(leader=True)
         self.assertIsNotNone(simulate_trade(f, setup_for(f), dataclasses.replace(CFG, trend_filter=True)))
+
+
+class TestCoverageAndCostMultiple(TestCase):
+    def test_minute_matches_follows_the_daily_bar(self):
+        from dataminer.momentum._sim import minute_matches
+        frame = bars([(49.80, 50.60, 49.60, 50.40), *UP])
+        t = HIST - 1
+        self.assertTrue(minute_matches(frame, t, minute_bars(frame, DIP_FIRST)))
+        self.assertFalse(minute_matches(frame, t, minute_bars(frame, DIP_FIRST, scale=2.0)))  # another company
+        self.assertFalse(minute_matches(frame, t, minute_bars(frame, DIP_FIRST).iloc[:0]))  # no bars
+
+    def test_r_net_at_matches_a_rerun_at_that_cost(self):
+        from dataminer.momentum._sim import r_net_at
+        frame = bars([D, *UP])
+        once = simulate_trade(frame, setup_for(frame), CFG)
+        twice = simulate_trade(frame, setup_for(frame), CFG, cost_mult=2.0)
+        self.assertAlmostEqual(r_net_at(once, 2.0), twice.r_net, places=12)
+        self.assertAlmostEqual(r_net_at(once, 1.0), once.r_net, places=12)

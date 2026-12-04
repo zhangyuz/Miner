@@ -82,6 +82,7 @@ def _in(lo, hi, rows: DataFrame) -> DataFrame:
 def find_setups(u: Universe, cfg: MomentumConfig, lo, hi) -> tuple[list[Setup], dict]:
     """Daily watchlists (≤ 50 setups) over the segment's signal days, plus the funnel counts."""
     rows = _in(lo, hi, u.scans)
+    rows = rows[(rows['rs_max'] >= cfg.rs_min) & (rows['adr20'] >= cfg.adr_min)]  # u may be scanned looser
     setups, funnel = [], {'scan_rows': len(rows), 'setups': 0, 'watchlist': 0}
     for day, day_rows in rows.groupby('date'):
         found, reasons = [], {}

@@ -174,11 +174,20 @@ def _fill_price(t_price: float, minute_open: float, emax: float, cfg: MomentumCo
     return round(first if cfg.fill == 'stop_market' else min(first, emax), 10)
 
 
-def _r(trade: Trade) -> None:
-    r0 = trade.entry_price - trade.stop0 + 2 * trade.cost_side * trade.entry_price
+def _r_values(trade: Trade, cost_side: float) -> tuple[float, float]:
+    r0 = trade.entry_price - trade.stop0 + 2 * cost_side * trade.entry_price
     gross = sum(f * (px - trade.entry_price) for _, px, f, _ in trade.exits)
-    costs = trade.cost_side * (trade.entry_price + sum(f * px for _, px, f, _ in trade.exits))
-    trade.r_gross, trade.r_net = gross / r0, (gross - costs) / r0
+    costs = cost_side * (trade.entry_price + sum(f * px for _, px, f, _ in trade.exits))
+    return gross / r0, (gross - costs) / r0
+
+
+def _r(trade: Trade) -> None:
+    trade.r_gross, trade.r_net = _r_values(trade, trade.cost_side)
+
+
+def r_net_at(trade: Trade, cost_mult: float) -> float:
+    """Net R had costs been `cost_mult` × the trade's own (exits do not depend on costs)."""
+    return _r_values(trade, trade.cost_side * cost_mult)[1]
 
 
 MATCH_TOL = 0.02  # venue minute prints may sit this far outside the consolidated daily range
@@ -190,6 +199,18 @@ def _matches_daily(minutes: DataFrame, day: pd.Series, factor: float) -> bool:
     return bool(high <= day['high'] * (1 + MATCH_TOL) and low >= day['low'] * (1 - MATCH_TOL))
 
 
+def _minute_factor(bars: DataFrame, t: int) -> float:
+    """Entry day's raw prices → the signal day's price scale."""
+    k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
+    return k / (bars['raw_close'].iloc[t + 1] / bars['close'].iloc[t + 1])
+
+
+def minute_matches(bars: DataFrame, t: int, minutes: DataFrame) -> bool:
+    """True when `minutes` can be this stock's bars for session t+1 (inside its daily range, within MATCH_TOL)."""
+    k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
+    return _matches_daily(minutes, bars[['high', 'low']].iloc[t + 1] * k, _minute_factor(bars, t))
+
+
 def _resolve_entry(bars: DataFrame, t: int, setup: Setup, cfg: MomentumConfig, stop_mode: str,
                    minutes: DataFrame | None) -> tuple[float, float, DayOne | None, str] | None:
     """(entry, stop, resolved entry day, basis) — from minute bars in 'minute' mode when they match the daily bar,
@@ -199,10 +220,10 @@ def _resolve_entry(bars: DataFrame, t: int, setup: Setup, cfg: MomentumConfig, s
     close_t = bars['raw_close'].iloc[t]
     basis = 'daily'
     if stop_mode == 'minute' and minutes is not None:
-        factor = k / (bars['raw_close'].iloc[t + 1] / bars['close'].iloc[t + 1])  # D's raw prices → t scale
-        if _matches_daily(minutes, day, factor):
+        if minute_matches(bars, t, minutes):
             t_price = _trigger(day, setup, close_t, cfg, k)
-            entered = None if t_price is None else _minute_entry(minutes, t_price, setup, cfg, factor)
+            entered = None if t_price is None else _minute_entry(minutes, t_price, setup, cfg,
+                                                                  _minute_factor(bars, t))
             return None if entered is None else (*entered, 'minute')
         basis = 'mismatch'
     entered = _entry(day, setup, close_t, cfg, 'open' if stop_mode == 'minute' else stop_mode, k)

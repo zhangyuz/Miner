@@ -10,9 +10,14 @@ from dataclasses import asdict, dataclass, fields, replace
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
 import yaml
+from pandas import DataFrame
 
 from ._config import MomentumConfig
+from ._research import MinuteLookup, Pairs, Universe, find_setups, regime_filter, simulate_all
+from ._setup import Setup
+from ._sim import minute_matches, r_net_at
 
 REGIMES = ('off', 'spy', 'qqq', 'both')
 
@@ -151,3 +156,48 @@ def neighbours(point: GridPoint, grid: list[GridPoint]) -> list[GridPoint]:
                 if candidate in members:
                     out.append(candidate)
     return out
+
+
+TABLE_COLUMNS = ['point_id', 'setup_id', 'ticker', 'signal_date', 'entry_date', 'exit_date', 'month', 'r_net',
+                 'r_net_2x', 'entry_basis', 'covered', 'open_at_end']
+
+
+def covered_setups(setups: list[Setup], panel: dict[str, DataFrame], minutes: MinuteLookup | None) -> set[str]:
+    """setup_ids whose entry day has 1-minute bars matching the daily bar. Depends on no rule parameter, so every
+    arm of a comparison is restricted to the same setups (spec resolution 3)."""
+    out = set()
+    for s in setups:
+        bars = panel[s.ticker]
+        t = bars.index.get_loc(s.t)
+        if minutes is None or t + 1 >= len(bars):
+            continue
+        bars_d = minutes(s.ticker, bars.index[t + 1])
+        if bars_d is not None and len(bars_d) and minute_matches(bars, t, bars_d):
+            out.add(s.setup_id)
+    return out
+
+
+def table_rows(pairs: Pairs, covered: set[str], **tags) -> list[dict]:
+    """One row per trade; month = the signal day's month (a trade belongs to the window of its signal day)."""
+    return [tags | {'setup_id': s.setup_id, 'ticker': t.ticker, 'signal_date': t.signal_date,
+                    'entry_date': t.entry_date, 'exit_date': t.exits[-1][0], 'month': t.signal_date.to_period('M'),
+                    'r_net': t.r_net, 'r_net_2x': r_net_at(t, 2.0), 'entry_basis': t.entry_basis,
+                    'covered': s.setup_id in covered, 'open_at_end': t.open_at_end}
+            for s, t in pairs]
+
+
+def trade_table(program: Program, u: Universe, minutes: MinuteLookup | None, lo, hi) -> DataFrame:
+    """Every grid point simulated once over signal days lo..hi. Setups are found once per setup_key; `u` must be
+    built with the loosest scan (lowest rs_min on the grid, the base adr_min) so that every point's setups exist."""
+    regime = regime_filter(u, program.base_regime)
+    found: dict[tuple, tuple[list[Setup], set[str]]] = {}
+    rows = []
+    for point_id, point in enumerate(program.grid):
+        cfg = point.config(program.base)
+        if point.setup_key not in found:
+            setups, _ = find_setups(u, cfg, lo, hi)
+            found[point.setup_key] = setups, covered_setups(setups, u.panel, minutes)
+        setups, covered = found[point.setup_key]
+        pairs = simulate_all(setups, u.panel, cfg, stop_mode='minute', regime=regime, minutes=minutes)
+        rows += table_rows(pairs, covered, point_id=point_id)
+    return pd.DataFrame(rows, columns=TABLE_COLUMNS)

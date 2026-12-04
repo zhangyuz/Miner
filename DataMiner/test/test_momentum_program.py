@@ -96,3 +96,78 @@ class TestProgramRegistry(TestCase):
         base = MomentumConfig()
         cfg = GridPoint(30, 3, 1 / 3, 20, 0.99, 0.50).config(base)
         self.assertEqual((cfg.orh_minutes, cfg.reduce_day, cfg.trend_sma, cfg.fill), (30, 3, 20, base.fill))
+
+
+import dataclasses
+from unittest import mock
+
+import pandas as pd
+import test_momentum_sim as sim
+from test_momentum_runner import synthetic_snapshot
+from dataminer.momentum._program import TABLE_COLUMNS, covered_setups, trade_table
+from dataminer.momentum._research import build_universe, find_setups, regime_filter, simulate_all
+
+
+def small_universe():
+    program = load_program(REGISTRY)
+    loose = dataclasses.replace(program.base, rs_min=0.98, adr_min=0.0)
+    return program, build_universe(synthetic_snapshot(), loose)
+
+
+class TestCoverage(TestCase):
+    def test_coverage_ignores_parameters(self):
+        frame = sim.bars([(49.80, 50.60, 49.60, 50.40), *sim.UP])
+        s = sim.setup_for(frame)
+        other = dataclasses.replace(s, setup_id='other', ticker='Y')
+        none = dataclasses.replace(s, setup_id='none', ticker='Z')
+        good, bad = sim.minute_bars(frame, sim.DIP_FIRST), sim.minute_bars(frame, sim.DIP_FIRST, scale=2.0)
+        lookup = {'X': good, 'Y': bad, 'Z': None}
+        got = covered_setups([s, other, none], {'X': frame, 'Y': frame, 'Z': frame}, lambda tk, day: lookup[tk])
+        self.assertEqual(got, {'sid'})
+
+    def test_no_minute_source_covers_nothing(self):
+        frame = sim.bars([(49.80, 50.60, 49.60, 50.40), *sim.UP])
+        self.assertEqual(covered_setups([sim.setup_for(frame)], {'X': frame}, None), set())
+
+
+class TestTradeTable(TestCase):
+    def test_table_has_one_block_per_point(self):
+        program, u = small_universe()
+        lo, hi = u.sessions[200], u.sessions[-1]
+        with mock.patch('dataminer.momentum._program.find_setups', wraps=find_setups) as found:
+            table = trade_table(program, u, None, lo, hi)
+        self.assertEqual(sorted((c.args[1].rs_min, c.args[1].impulse_min) for c in found.call_args_list), [(0.98, 0.3), (0.98, 0.5), (0.99, 0.3), (0.99, 0.5)])
+        self.assertEqual(list(table.columns), TABLE_COLUMNS)
+        self.assertLessEqual(set(table['point_id']), set(range(144)))
+        loose = table[table['point_id'] == program.grid.index(program.b0)]
+        self.assertGreater(len(loose), 0)
+        # orh_minutes only matters with minute bars: without a source every orh value gives the same trades
+        twin = program.grid.index(dataclasses.replace(program.b0, orh_minutes=30))
+        self.assertEqual(list(loose['r_net']), list(table[table['point_id'] == twin]['r_net']))
+        self.assertFalse(table['covered'].any())
+
+    def test_exit_date_and_costs_recorded(self):
+        program, u = small_universe()
+        small = dataclasses.replace(program, grid=[program.b0])
+        table = trade_table(small, u, None, u.sessions[200], u.sessions[-1])
+        self.assertTrue((table['exit_date'] >= table['entry_date']).all())
+        self.assertTrue((table['entry_date'] > table['signal_date']).all())
+        regime = regime_filter(u, small.base_regime)
+        setups, _ = find_setups(u, small.b0.config(small.base), u.sessions[200], u.sessions[-1])
+        rerun = simulate_all(setups, u.panel, small.b0.config(small.base), stop_mode='minute', cost_mult=2.0,
+                             regime=regime)
+        self.assertEqual([round(t.r_net, 12) for _, t in rerun], [round(x, 12) for x in table['r_net_2x']])
+        self.assertEqual(list(table['month']), [d.to_period('M') for d in table['signal_date']])
+        self.assertEqual(set(table['entry_basis']), {'daily'})
+
+
+class TestLooseUniverse(TestCase):
+    def test_tighter_point_sees_only_its_own_scan_rows(self):
+        program, loose_u = small_universe()
+        tight = dataclasses.replace(program.base, rs_min=0.99, adr_min=0.04)
+        tight_u = build_universe(synthetic_snapshot(), tight)
+        lo, hi = loose_u.sessions[200], loose_u.sessions[-1]
+        from_loose, _ = find_setups(loose_u, tight, lo, hi)
+        from_tight, _ = find_setups(tight_u, tight, lo, hi)
+        self.assertEqual([s.setup_id for s in from_loose], [s.setup_id for s in from_tight])
+        self.assertTrue(all(s.rs_max >= 0.99 and s.adr20 >= 0.04 for s in from_loose))

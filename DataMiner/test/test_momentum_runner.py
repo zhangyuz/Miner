@@ -8,7 +8,7 @@ from unittest import TestCase
 import numpy as np
 import pandas as pd
 from dataminer.momentum import MomentumConfig, config_hash
-from dataminer.momentum._research import (Universe, _group_rows, _in, _portfolio, _worst_diff, build_universe, control_setups,
+from dataminer.momentum._research import (fallback_count, Universe, _group_rows, _in, _portfolio, _worst_diff, build_universe, control_setups,
                                           equity_metrics, find_setups, r_frame, regime_filter, run_segment,
                                           simulate_all, summarise, trade_metrics)
 
@@ -399,3 +399,18 @@ class TestPipeline(TestCase):
         snap = synthetic_snapshot(n_names=5, n_days=60)
         with self.assertRaisesRegex(ValueError, 'SPY'):
             build_universe(snap[snap.ticker != 'SPY'], MomentumConfig())
+
+
+class TestFallbackCount(TestCase):
+    def test_counts_non_minute_entries_in_minute_mode_rules_only(self):
+        r = lambda *basis: pd.DataFrame({'entry_basis': list(basis), 'r_net': 0.0})
+        result = {'rules': {'main': {'r': r('minute', 'daily')}, 'main_cost2x': {'r': r('minute', 'daily')},
+                            'donchian_20': {'r': r('mismatch', 'minute')}, 'daily_open': {'r': r('daily', 'daily')},
+                            'orh5': {'r': r('minute')}}}
+        registry = {'main': {'stop_mode': 'minute'},
+                    'ablations': {'daily_open': {'stop_mode': 'open'}, 'orh5': {'config': {'orh_minutes': 5}}}}
+        self.assertEqual(fallback_count(result, registry), 3)
+
+    def test_daily_main_counts_nothing(self):
+        result = {'rules': {'main': {'r': pd.DataFrame({'entry_basis': ['daily'], 'r_net': 0.0})}}}
+        self.assertEqual(fallback_count(result, {'main': {'stop_mode': 'open'}, 'ablations': {}}), 0)

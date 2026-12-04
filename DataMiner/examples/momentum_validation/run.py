@@ -17,7 +17,7 @@ import yaml
 
 from dataminer.momentum import MomentumConfig, config_hash, read_snapshot, segments
 from dataminer.momentum._minute import MinuteSource, MinuteStore, VenueDaily, volume_profile
-from dataminer.momentum._research import build_universe, run_segment, summarise
+from dataminer.momentum._research import fallback_count, build_universe, run_segment, summarise
 from dataminer.momentum._runner import RunGuardError, check_can_run, freeze, write_final_done
 from report import write_report
 
@@ -71,11 +71,14 @@ def main() -> int:
                           profile=volume_profile(store, train[0].date(), train[1].date()))  # train days only
     result = run_segment(universe, segs, args.segment, cfg, registry, minutes=source)
     missing = sum(len(v) for v in source.wants.values())
-    if missing:
-        print(f'{missing} entry days have no stored minute bars: run fetch_minutes.py first', file=sys.stderr)
+    fallbacks = fallback_count(result, registry)  # bought-but-empty days and ticker mismatches included
+    if missing or fallbacks:
+        print(f'{missing} entry days never bought (run fetch_minutes.py); {fallbacks} minute-mode trades on the '
+              f'daily fallback', file=sys.stderr)
         if args.segment != 'train':
             return 3  # nothing written: a guarded segment must not run on the daily fallback
-    meta = {'segment': args.segment, 'snapshot_sha256': snapshot_sha, 'config_hash': cfg_hash, 'commit': commit()}
+    meta = {'segment': args.segment, 'snapshot_sha256': snapshot_sha, 'config_hash': cfg_hash, 'commit': commit(),
+            'minute_fallbacks': fallbacks}
     run_dir = runs / f'{args.segment}-{cfg_hash}'
     save(run_dir, result, meta)
     if args.segment == 'final':

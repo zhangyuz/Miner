@@ -538,3 +538,36 @@ class TestEntryCutoffAndRvol(TestCase):
         cfg = dataclasses.replace(CFG, rvol_min=1.5)
         m = timed(frame, rows, volume=[1e9])
         self.assertIsNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m))
+
+
+class TestMinuteDailyMatch(TestCase):
+    """Minute bars bought under today's ticker may belong to another company (renamed or reused symbols)."""
+
+    def setUp(self):
+        self.frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        self.setup = setup_for(self.frame)
+
+    def trade(self, scale):
+        return simulate_trade(self.frame, self.setup, CFG, stop_mode='minute',
+                              minutes=minute_bars(self.frame, DIP_FIRST, scale=scale))
+
+    def test_another_companys_bars_fall_back_to_the_daily_entry(self):
+        daily = simulate_trade(self.frame, self.setup, CFG)
+        trade = self.trade(3.0)
+        self.assertEqual((trade.entry_price, trade.stop0, trade.entry_basis),
+                         (daily.entry_price, daily.stop0, 'mismatch'))
+
+    def test_bars_far_below_the_daily_range_mismatch(self):
+        self.assertEqual(self.trade(0.5).entry_basis, 'mismatch')
+
+    def test_venue_noise_within_two_percent_is_kept(self):
+        for late in (('15:58', 50.30, 51.25, 50.20, 50.30), ('15:58', 50.30, 50.30, 48.87, 50.00)):  # ±1.5%
+            rows = [*DIP_FIRST[:-1], late, DIP_FIRST[-1]]
+            trade = simulate_trade(self.frame, self.setup, CFG, stop_mode='minute',
+                                   minutes=minute_bars(self.frame, rows))
+            self.assertEqual(trade.entry_basis, 'minute')
+
+    def test_a_print_beyond_two_percent_mismatches(self):
+        rows = [*DIP_FIRST[:-1], ('15:58', 50.30, 51.60, 50.20, 50.30), DIP_FIRST[-1]]  # +2.2% over the daily high
+        trade = simulate_trade(self.frame, self.setup, CFG, stop_mode='minute', minutes=minute_bars(self.frame, rows))
+        self.assertEqual(trade.entry_basis, 'mismatch')

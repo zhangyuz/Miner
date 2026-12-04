@@ -37,7 +37,7 @@ class Trade:
     open_at_end: bool = False
     cost_side: float = 0.0
     marks: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))  # t-scale closes while held
-    entry_basis: str = 'daily'  # 'minute' when the entry day was resolved from 1-minute bars
+    entry_basis: str = 'daily'  # 'minute': resolved from 1-minute bars; 'mismatch': bars disagreed with the daily bar
 
 
 @dataclass(frozen=True)
@@ -176,18 +176,32 @@ def _r(trade: Trade) -> None:
     trade.r_gross, trade.r_net = gross / r0, (gross - costs) / r0
 
 
+MATCH_TOL = 0.02  # venue minute prints may sit this far outside the consolidated daily range
+
+
+def _matches_daily(minutes: DataFrame, day: pd.Series, factor: float) -> bool:
+    """False when the minute bars cannot be this stock's entry day (another company under a reused ticker)."""
+    high, low = minutes['high'].max() * factor, minutes['low'].min() * factor
+    return bool(high <= day['high'] * (1 + MATCH_TOL) and low >= day['low'] * (1 - MATCH_TOL))
+
+
 def _resolve_entry(bars: DataFrame, t: int, setup: Setup, cfg: MomentumConfig, stop_mode: str,
-                   minutes: DataFrame | None) -> tuple[float, float, DayOne | None] | None:
-    """(entry, stop, resolved entry day) — from minute bars in 'minute' mode when given, else the daily bar."""
+                   minutes: DataFrame | None) -> tuple[float, float, DayOne | None, str] | None:
+    """(entry, stop, resolved entry day, basis) — from minute bars in 'minute' mode when they match the daily bar,
+    else from the daily bar."""
     k = bars['raw_close'].iloc[t] / bars['close'].iloc[t]
     day = _scaled(bars, t, cfg).iloc[t + 1]
     close_t = bars['raw_close'].iloc[t]
+    basis = 'daily'
     if stop_mode == 'minute' and minutes is not None:
-        t_price = _trigger(day, setup, close_t, cfg, k)
         factor = k / (bars['raw_close'].iloc[t + 1] / bars['close'].iloc[t + 1])  # D's raw prices → t scale
-        return None if t_price is None else _minute_entry(minutes, t_price, setup, cfg, factor)
+        if _matches_daily(minutes, day, factor):
+            t_price = _trigger(day, setup, close_t, cfg, k)
+            entered = None if t_price is None else _minute_entry(minutes, t_price, setup, cfg, factor)
+            return None if entered is None else (*entered, 'minute')
+        basis = 'mismatch'
     entered = _entry(day, setup, close_t, cfg, 'open' if stop_mode == 'minute' else stop_mode, k)
-    return None if entered is None else (*entered, None)
+    return None if entered is None else (*entered, None, basis)
 
 
 def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode: str = 'open',
@@ -203,8 +217,10 @@ def simulate_trade(bars: DataFrame, setup: Setup, cfg: MomentumConfig, stop_mode
     entered = _resolve_entry(bars, t, setup, cfg, stop_mode, minutes)
     if entered is None:
         return None
-    return simulate_from_entry(bars, t, entered[0], entered[1], cfg, ticker=setup.ticker, setup_id=setup.setup_id,
-                               cost_mult=cost_mult, end=end, day_one=entered[2])
+    trade = simulate_from_entry(bars, t, entered[0], entered[1], cfg, ticker=setup.ticker, setup_id=setup.setup_id,
+                                cost_mult=cost_mult, end=end, day_one=entered[2])
+    trade.entry_basis = entered[3]
+    return trade
 
 
 def simulate_from_entry(bars: DataFrame, t: int, entry: float, stop: float, cfg: MomentumConfig, *, ticker: str,

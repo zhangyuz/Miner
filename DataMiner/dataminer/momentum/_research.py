@@ -281,6 +281,17 @@ def run_segment(u: Universe, segs: dict, segment: str, cfg: MomentumConfig, regi
             'veto': veto(rules['main']['boot'], cost2x, paired['vs_donchian'], paired['vs_rs_trend'])}
 
 
+def fallback_count(result: dict, registry: dict) -> int:
+    """Trades of minute-mode rules whose entry day was not resolved from matching minute bars."""
+    main_mode = registry['main'].get('stop_mode', 'open')
+    ablations = registry.get('ablations', {})
+    total = 0
+    for name, rule in result['rules'].items():
+        if ablations.get(name, {}).get('stop_mode', main_mode) == 'minute':
+            total += int((rule['r']['entry_basis'] != 'minute').sum())
+    return total
+
+
 GROUP_BY = ('year', 'regime', 'sector', 'adr_bucket', 'liquidity')
 
 

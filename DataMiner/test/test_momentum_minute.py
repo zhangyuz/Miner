@@ -5,8 +5,9 @@ from pathlib import Path
 from unittest import TestCase
 
 import pandas as pd
-from dataminer.momentum._minute import (DATA_START, BudgetExceeded, MinuteSource, MinuteStore, fetch, plan_requests,
-                                       rth, to_vendor)
+from dataminer.momentum._minute import (DATA_START, BudgetExceeded, MinuteSource, MinuteStore, VenueDaily, fetch,
+                                       fetch_venue_daily, plan_requests, rth, to_vendor, volume_profile)
+import numpy as np
 
 DAY = date(2024, 3, 1)
 
@@ -87,6 +88,20 @@ class TestStore(StoreCase):
         store.add(DAY, ['AAPL'], rth(vendor_frame('AAPL')))
         self.assertEqual(store.requested(DAY), {'AAPL'})
 
+    def test_empty_adds_keep_a_time_index(self):
+        client = FakeClient({})
+        fetch(client, {DAY: ['GONE1']}, self.store, budget=1.0)  # nothing resolves: stored empty
+        self.store.add(DAY, ['AAPL'], rth(vendor_frame('AAPL')))
+        fetch(client, {DAY: ['GONE2']}, self.store, budget=1.0)  # empty after real bars
+        frame = MinuteStore(Path(self.tmp.name))._frame(DAY)
+        self.assertEqual(str(frame.index.tz), 'America/New_York')
+        self.assertEqual(len(frame), 3)
+
+    def test_profile_skips_days_without_bars(self):
+        fetch(FakeClient({}), {date(2024, 3, 4): ['GONE1']}, self.store, budget=1.0)
+        self.store.add(DAY, ['AAPL'], rth(vendor_frame('AAPL')))
+        self.assertEqual(len(volume_profile(self.store, DAY, date(2024, 3, 4))), 390)
+
     def test_plan_skips_what_was_already_requested(self):
         self.store.add(DAY, ['AAPL'], rth(vendor_frame('AAPL')))
         plan = plan_requests({DAY: {'AAPL', 'BRK-B'}, date(2024, 3, 4): {'MSFT'}}, self.store)
@@ -148,3 +163,105 @@ class TestMinuteSource(StoreCase):
         self.assertEqual(source.wants, {})
         source('AAPL', pd.Timestamp(DATA_START))
         self.assertEqual(source.wants, {DATA_START: {'AAPL'}})
+
+
+def daily_vendor(symbol, days, volume):
+    idx = pd.DatetimeIndex([pd.Timestamp(d, tz='UTC') for d in days], name='ts_event')
+    return pd.DataFrame({'open': 1.0, 'high': 1.0, 'low': 1.0, 'close': 1.0, 'volume': volume, 'symbol': symbol},
+                        index=idx)
+
+
+class TestVenueDaily(StoreCase):
+    def setUp(self):
+        super().setUp()
+        self.venue = VenueDaily(Path(self.tmp.name))
+        days = pd.bdate_range('2024-01-01', periods=25)
+        self.venue.add(['AAPL', 'GONE'], daily_vendor('AAPL', days, np.arange(1, 26) * 100.0))
+        self.days = days
+
+    def test_adv_is_the_mean_of_the_prior_sessions(self):
+        self.assertEqual(self.venue.adv('AAPL', self.days[21].date()), np.mean(np.arange(2, 22) * 100.0))
+
+    def test_adv_needs_enough_history(self):
+        self.assertIsNone(self.venue.adv('AAPL', self.days[5].date()))
+        self.assertIsNone(self.venue.adv('GONE', self.days[21].date()))
+
+    def test_requested_and_reopen(self):
+        again = VenueDaily(Path(self.tmp.name))
+        self.assertEqual(again.requested(), {'AAPL', 'GONE'})
+        self.assertIsNotNone(again.adv('AAPL', self.days[21].date()))
+
+    def test_fetch_estimates_buys_missing_symbols_in_chunks(self):
+        client = FakeClient({'MSFT': daily_vendor('MSFT', self.days, 5.0)})
+        spent = fetch_venue_daily(client, ['AAPL', 'MSFT', 'GONE2'], date(2024, 1, 1), date(2024, 3, 1), self.venue,
+                                  budget=1.0, chunk=1)
+        self.assertAlmostEqual(spent, 0.01)  # AAPL already requested; GONE2 resolves to nothing
+        self.assertEqual([c['symbols'] for c in client.range_calls], [['MSFT']])
+        self.assertEqual(client.range_calls[0]['schema'], 'ohlcv-1d')
+        self.assertTrue({'MSFT', 'GONE2'} <= self.venue.requested())
+        self.assertEqual(self.venue.adv('MSFT', self.days[21].date()), 5.0)
+
+    def test_creates_a_missing_root(self):
+        venue = VenueDaily(Path(self.tmp.name) / 'x' / 'y')
+        self.assertEqual(venue.requested(), set())
+
+    def test_fetch_spending_exactly_the_budget_is_allowed(self):
+        spent = fetch_venue_daily(FakeClient({}), ['X', 'Y'], date(2024, 1, 1), date(2024, 3, 1), self.venue,
+                                  budget=0.02, chunk=5)
+        self.assertAlmostEqual(spent, 0.02)
+
+    def test_fetch_refuses_over_budget(self):
+        with self.assertRaises(BudgetExceeded):
+            fetch_venue_daily(FakeClient({}), ['X', 'Y'], date(2024, 1, 1), date(2024, 3, 1), self.venue,
+                              budget=0.01, chunk=5)
+
+
+class TestVolumeProfile(StoreCase):
+    def test_median_cumulative_share_by_minute(self):
+        for day, vols in ((date(2024, 3, 1), [10, 30, 60]), (date(2024, 3, 4), [20, 20, 60])):
+            f = vendor_frame('AAPL', day, minutes=('09:30', '09:31', '15:59'))
+            f['volume'] = vols
+            self.store.add(day, ['AAPL'], rth(f))
+        prof = volume_profile(self.store, date(2024, 3, 1), date(2024, 3, 4))
+        self.assertEqual(len(prof), 390)
+        self.assertAlmostEqual(prof[0], 0.15)  # median of 0.1 and 0.2
+        self.assertAlmostEqual(prof[1], 0.4)
+        self.assertAlmostEqual(prof[389], 1.0)
+        self.assertAlmostEqual(prof[200], 0.4)  # minutes without bars carry the last share forward
+
+    def test_profile_skips_zero_volume_but_keeps_tiny_volume(self):
+        day = date(2024, 3, 1)
+        frames = []
+        for sym, vols in (('A', [10, 30, 60]), ('B', [1, 0, 0]), ('C', [0, 0, 0])):
+            f = vendor_frame(sym, day, minutes=('09:30', '09:31', '15:59'))
+            f['volume'] = vols
+            frames.append(rth(f))
+        self.store.add(day, ['A', 'B', 'C'], pd.concat(frames))
+        self.assertAlmostEqual(volume_profile(self.store, day, day)[0], 0.55)  # median of A 0.1 and B 1.0
+
+
+class TestSourceRvol(StoreCase):
+    def test_attaches_expected_cumulative_volume(self):
+        days = pd.bdate_range('2024-01-01', periods=25)
+        venue = VenueDaily(Path(self.tmp.name))
+        venue.add(['AAPL'], daily_vendor('AAPL', days, 1000.0))
+        day = days[22].date()
+        self.store.add(day, ['AAPL'], rth(vendor_frame('AAPL', day)))
+        profile = np.linspace(0.01, 1.0, 390)
+        bars = MinuteSource(self.store, venue=venue, profile=profile)('AAPL', pd.Timestamp(day))
+        np.testing.assert_allclose(bars.attrs['expected_cum'], 1000.0 * profile[[0, 1, 389]])
+        self.assertNotIn('expected_cum', self.store.bars('AAPL', day).attrs)  # the store's frame is untouched
+
+    def test_venue_without_profile_no_attrs(self):
+        days = pd.bdate_range('2024-01-01', periods=25)
+        venue = VenueDaily(Path(self.tmp.name))
+        venue.add(['AAPL'], daily_vendor('AAPL', days, 1000.0))
+        day = days[22].date()
+        self.store.add(day, ['AAPL'], rth(vendor_frame('AAPL', day)))
+        self.assertNotIn('expected_cum', MinuteSource(self.store, venue=venue)('AAPL', pd.Timestamp(day)).attrs)
+
+    def test_no_baseline_no_attrs(self):
+        self.store.add(DAY, ['AAPL'], rth(vendor_frame('AAPL')))
+        venue = VenueDaily(Path(self.tmp.name))
+        bars = MinuteSource(self.store, venue=venue, profile=np.ones(390))('AAPL', pd.Timestamp(DAY))
+        self.assertNotIn('expected_cum', bars.attrs)

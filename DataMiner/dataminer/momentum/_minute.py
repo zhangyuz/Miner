@@ -12,6 +12,7 @@ import os
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from pandas import DataFrame
 
@@ -37,6 +38,10 @@ def rth(frame: DataFrame) -> DataFrame:
     minutes = out.index.hour * 60 + out.index.minute
     out = out[(minutes >= 9 * 60 + 30) & (minutes < 16 * 60)]
     return out[COLUMNS].rename_axis('ts')
+
+
+def _empty_minutes() -> DataFrame:
+    return DataFrame(columns=COLUMNS, index=pd.DatetimeIndex([], tz=NY, name='ts'))
 
 
 def _write_atomic(path: Path, write) -> None:
@@ -67,7 +72,8 @@ class MinuteStore:
     def _frame(self, day: date) -> DataFrame:
         if day not in self._cache:
             bars = self._paths(day)[0]
-            self._cache[day] = pd.read_parquet(bars) if bars.exists() else pd.DataFrame(columns=COLUMNS)
+            frame = pd.read_parquet(bars) if bars.exists() else _empty_minutes()
+            self._cache[day] = frame if len(frame) else _empty_minutes()
         return self._cache[day]
 
     def bars(self, ticker: str, day: date) -> DataFrame | None:
@@ -78,7 +84,8 @@ class MinuteStore:
     def add(self, day: date, symbols: list[str], frame: DataFrame) -> None:
         """Merge new bars, then record the symbols as requested (the marker is written last)."""
         bars_path, marker = self._paths(day)
-        merged = pd.concat([self._frame(day), frame]) if len(self._frame(day)) else frame
+        old = self._frame(day)
+        merged = frame if not len(old) else old if not len(frame) else pd.concat([old, frame])
         _write_atomic(bars_path, lambda p: merged.to_parquet(p, engine='pyarrow'))
         self._cache[day] = merged
         names = self.requested(day) | set(symbols)
@@ -86,11 +93,95 @@ class MinuteStore:
         self._requested[day] = names
 
 
-class MinuteSource:
-    """Callable (ticker, day) → stored minute bars or None; records days/tickers never requested as `wants`."""
+ADV_SESSIONS = 20
+SESSION_MINUTES = 390
 
-    def __init__(self, store: MinuteStore):
-        self.store, self.wants = store, {}
+
+class VenueDaily:
+    """Daily venue volume (same venue as the minute bars), the RVOL baseline: root/<dataset>/daily.{parquet,json}."""
+
+    def __init__(self, root: Path, dataset: str = DATASET):
+        folder = Path(root) / dataset
+        folder.mkdir(parents=True, exist_ok=True)
+        self._bars, self._marker = folder / 'daily.parquet', folder / 'daily.json'
+        self._frame = pd.read_parquet(self._bars) if self._bars.exists() else pd.DataFrame(
+            {'symbol': pd.Series(dtype=str), 'date': pd.Series(dtype='datetime64[ns]'), 'volume': pd.Series(dtype=float)})
+        self._requested = set(json.loads(self._marker.read_text())) if self._marker.exists() else set()
+        self._by_symbol: dict[str, pd.Series] = {}
+
+    def requested(self) -> set[str]:
+        return set(self._requested)
+
+    def add(self, symbols: list[str], frame: DataFrame) -> None:
+        rows = pd.DataFrame({'symbol': frame['symbol'].to_numpy(),
+                             'date': frame.index.tz_convert(None).normalize() if frame.index.tz is not None
+                             else frame.index.normalize(), 'volume': frame['volume'].to_numpy(float)})
+        self._frame = pd.concat([self._frame, rows], ignore_index=True) if len(self._frame) else rows
+        _write_atomic(self._bars, lambda p: self._frame.to_parquet(p, engine='pyarrow'))
+        self._requested |= set(symbols)
+        _write_atomic(self._marker, lambda p: p.write_text(json.dumps(sorted(self._requested))))
+        self._by_symbol.clear()
+
+    def adv(self, ticker: str, day: date, n: int = ADV_SESSIONS) -> float | None:
+        """Mean venue volume of the n sessions before `day`; None without n sessions of history."""
+        symbol = to_vendor(ticker)
+        if symbol not in self._by_symbol:
+            rows = self._frame[self._frame['symbol'] == symbol]
+            self._by_symbol[symbol] = rows.set_index('date')['volume'].sort_index()
+        prior = self._by_symbol[symbol].loc[:pd.Timestamp(day) - pd.Timedelta(days=1)].tail(n)
+        return float(prior.mean()) if len(prior) == n else None
+
+
+def fetch_venue_daily(client, tickers: list[str], start: date, end: date, venue: VenueDaily, budget: float,
+                      chunk: int = 200) -> float:
+    """Buy daily venue bars start..end for tickers not requested before, in symbol chunks, within budget."""
+    missing = sorted({to_vendor(t) for t in tickers} - venue.requested())
+    window = {'dataset': DATASET, 'schema': 'ohlcv-1d', 'stype_in': 'raw_symbol', 'start': start.isoformat(),
+              'end': end.isoformat()}
+    batches = [missing[i:i + chunk] for i in range(0, len(missing), chunk)]
+    costs = [_cost(client, batch, window) for batch in batches]
+    total = sum(c for c in costs if c is not None)
+    if total > budget:
+        raise BudgetExceeded(f'estimated ${total:.2f} for {len(missing)} symbols is above the ${budget:.2f} budget')
+    for batch, cost in zip(batches, costs):
+        frame = DataFrame(columns=COLUMNS) if cost is None else client.timeseries.get_range(
+            symbols=batch, **window).to_df()
+        venue.add(batch, frame if len(frame) else _empty_daily())
+    return total
+
+
+def _empty_daily() -> DataFrame:
+    return DataFrame({'volume': [], 'symbol': []}, index=pd.DatetimeIndex([], tz='UTC'))
+
+
+def volume_profile(store: MinuteStore, start: date, end: date) -> np.ndarray:
+    """Median cumulative share of the day's venue volume reached by each session minute, over stored days
+    start..end; minutes without a bar carry the previous share."""
+    shares = []
+    for path in sorted(store.dir.glob('*.parquet')):
+        day = date.fromisoformat(path.stem)
+        if not start <= day <= end:
+            continue
+        frame = store._frame(day)
+        if not len(frame):
+            continue
+        mins = frame.index.hour * 60 + frame.index.minute - (9 * 60 + 30)
+        for _, g in frame.assign(m=mins).groupby('symbol'):
+            total = g['volume'].sum()
+            if total <= 0:
+                continue
+            share = np.full(SESSION_MINUTES, np.nan, dtype=np.float32)
+            share[g['m'].to_numpy()] = (g['volume'].cumsum() / total).to_numpy()
+            shares.append(pd.Series(share).ffill().fillna(0.0).to_numpy(np.float32))
+    return np.median(np.vstack(shares), axis=0).astype(float)
+
+
+class MinuteSource:
+    """Callable (ticker, day) → stored minute bars or None; records days/tickers never requested as `wants`.
+    With a venue-volume store and a profile, bars carry attrs['expected_cum'] (the RVOL denominator)."""
+
+    def __init__(self, store: MinuteStore, venue: VenueDaily | None = None, profile: np.ndarray | None = None):
+        self.store, self.wants, self.venue, self.profile = store, {}, venue, profile
 
     def __call__(self, ticker: str, when: pd.Timestamp) -> DataFrame | None:
         day = when.date()
@@ -99,7 +190,17 @@ class MinuteSource:
         if to_vendor(ticker) not in self.store.requested(day):
             self.wants.setdefault(day, set()).add(ticker)
             return None
-        return self.store.bars(ticker, day)
+        bars = self.store.bars(ticker, day)
+        return bars if bars is None else self._with_expected(ticker, day, bars)
+
+    def _with_expected(self, ticker: str, day: date, bars: DataFrame) -> DataFrame:
+        base = None if self.venue is None or self.profile is None else self.venue.adv(ticker, day)
+        if base is None:
+            return bars
+        out = bars.copy()
+        mins = bars.index.hour * 60 + bars.index.minute - (9 * 60 + 30)
+        out.attrs['expected_cum'] = base * self.profile[np.asarray(mins)]
+        return out
 
 
 def plan_requests(wants: dict[date, set[str]], store: MinuteStore) -> dict[date, list[str]]:
@@ -123,8 +224,12 @@ UNRESOLVED = 'symbology_invalid_request'  # vendor 422: none of the day's symbol
 
 def _day_cost(client, day: date, symbols: list[str]) -> float | None:
     """Estimated cost, or None when no symbol resolves (nothing to buy)."""
+    return _cost(client, symbols, _window(day))
+
+
+def _cost(client, symbols: list[str], window: dict) -> float | None:
     try:
-        return float(client.metadata.get_cost(symbols=symbols, **_window(day)))
+        return float(client.metadata.get_cost(symbols=symbols, **window))
     except Exception as err:  # the client is injected; its error type is not imported here
         if UNRESOLVED in str(err):
             return None
@@ -144,7 +249,7 @@ def fetch(client, plan: dict[date, list[str]], store: MinuteStore, budget: float
         raise BudgetExceeded(f'estimated ${total:.2f} for {len(plan)} days is above the ${budget:.2f} budget')
     for day, symbols in plan.items():
         if costs[day] is None:
-            store.add(day, symbols, pd.DataFrame(columns=COLUMNS))
+            store.add(day, symbols, _empty_minutes())
             continue
         frame = client.timeseries.get_range(symbols=symbols, **_window(day)).to_df()
         store.add(day, symbols, rth(frame))

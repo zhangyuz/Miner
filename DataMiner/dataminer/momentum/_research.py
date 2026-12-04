@@ -241,7 +241,7 @@ def _worst_diff(main: DataFrame, controls: list[DataFrame], registry) -> dict:
 
 
 def rule_pairs(u: Universe, cfg: MomentumConfig, registry: dict, lo, hi,
-               minutes: MinuteLookup | None = None) -> tuple[dict[str, Pairs], dict]:
+               minutes: MinuteLookup | None = None) -> tuple[dict[str, Pairs], dict, list[Setup]]:
     """Trades of every registered signal-level rule over signal days lo..hi, plus the SETUP funnel.
     Controls share the main rule's regime filter and entry mode, so paired differences compare like with like."""
     setups, funnel = find_setups(u, cfg, lo, hi)
@@ -260,14 +260,14 @@ def rule_pairs(u: Universe, cfg: MomentumConfig, registry: dict, lo, hi,
         cfg_a = dataclasses.replace(cfg, **spec.get('config', {}))
         pairs[name] = simulate_all(setups, u.panel, cfg_a, stop_mode=spec.get('stop_mode', mode),
                                    regime=regime_filter(u, spec.get('regime', regime)), minutes=minutes)
-    return pairs, funnel
+    return pairs, funnel, setups
 
 
 def run_segment(u: Universe, segs: dict, segment: str, cfg: MomentumConfig, registry: dict,
                 minutes: MinuteLookup | None = None) -> dict:
     """All registered rules on one segment; signal days are the segment's sessions."""
     lo, hi = segs[segment]
-    pairs, funnel = rule_pairs(u, cfg, registry, lo, hi, minutes)
+    pairs, funnel, _ = rule_pairs(u, cfg, registry, lo, hi, minutes)
     rules = {name: _rule(p, segs, segment, u, registry) for name, p in pairs.items()}
     donchians = [rules[n]['r'] for n in rules if n.startswith('donchian_')]
     paired = {'vs_donchian': _worst_diff(rules['main']['r'], donchians, registry),

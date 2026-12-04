@@ -16,7 +16,7 @@ import pandas as pd
 import yaml
 
 from dataminer.momentum import MomentumConfig, config_hash, read_snapshot, segments
-from dataminer.momentum._minute import MinuteSource, MinuteStore
+from dataminer.momentum._minute import MinuteSource, MinuteStore, VenueDaily, volume_profile
 from dataminer.momentum._research import build_universe, run_segment, summarise
 from dataminer.momentum._runner import RunGuardError, check_can_run, freeze, write_final_done
 from report import write_report
@@ -65,7 +65,10 @@ def main() -> int:
     snapshot_sha = json.loads(args.snapshot.with_suffix('.json').read_text())['sha256']
     universe = build_universe(read_snapshot(args.snapshot), cfg)
     segs = segments(universe.sessions, start=pd.Timestamp(registry.get('sample_start', '2010-01-01')))
-    source = MinuteSource(MinuteStore(args.minutes))
+    store = MinuteStore(args.minutes)
+    train = segs['train']
+    source = MinuteSource(store, venue=VenueDaily(args.minutes),
+                          profile=volume_profile(store, train[0].date(), train[1].date()))  # train days only
     result = run_segment(universe, segs, args.segment, cfg, registry, minutes=source)
     missing = sum(len(v) for v in source.wants.values())
     if missing:

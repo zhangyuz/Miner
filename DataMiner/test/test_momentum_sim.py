@@ -434,3 +434,94 @@ class TestTriggerFill(TestCase):
     def test_unknown_fill_rejected(self):
         with self.assertRaises(ValueError):
             dataclasses.replace(CFG, fill='mid')
+
+
+def timed(frame, rows, volume=None, expected=None):
+    """minute_bars plus optional volume column and expected cumulative volume (attrs) per row."""
+    m = minute_bars(frame, rows)
+    if volume is not None:
+        m['volume'] = volume
+    if expected is not None:
+        m.attrs['expected_cum'] = np.asarray(expected, dtype=float)
+    return m
+
+
+OPEN_ABOVE_PIVOT = [('09:30', 50.10, 50.30, 50.00, 50.20), ('09:34', 50.20, 50.40, 50.05, 50.30),
+                    ('09:35', 50.30, 50.45, 50.30, 50.40), ('09:36', 50.40, 50.60, 50.35, 50.55)]
+
+
+class TestOpeningRangeEntry(TestCase):
+    ORH5 = dataclasses.replace(CFG, orh_minutes=5, fill='trigger')
+
+    def daily(self, d=(50.10, 50.70, 50.00, 50.50)):
+        return bars([d, *UP])
+
+    def test_orh_allows_an_open_above_the_pivot(self):
+        frame = self.daily()
+        assert simulate_trade(frame, setup_for(frame), CFG) is None  # PRD table: Open_D ≥ T, no cross
+        trade = simulate_trade(frame, setup_for(frame), self.ORH5, stop_mode='minute',
+                               minutes=timed(frame, OPEN_ABOVE_PIVOT))
+        self.assertEqual((trade.entry_price, trade.stop0), (50.41, 49.99))  # T' = ORH 50.40 + tick; S = LOD − tick
+
+    def test_opening_range_is_rescaled_on_a_split_day(self):
+        frame = self.daily()
+        frame.loc[frame.index[HIST:], 'raw_close'] = frame['close'].iloc[HIST:] / 2  # 2:1 split effective day 1
+        half = [(m, *(x / 2 for x in r)) for m, *r in OPEN_ABOVE_PIVOT]
+        trade = simulate_trade(frame, setup_for(frame), self.ORH5, stop_mode='minute', minutes=timed(frame, half))
+        self.assertEqual((trade.entry_price, trade.stop0), (50.41, 49.99))
+
+    def test_no_entry_inside_the_opening_range(self):
+        frame = self.daily()
+        rows = OPEN_ABOVE_PIVOT[:2]  # the range's own highs are not a break of it
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), self.ORH5, stop_mode='minute',
+                                         minutes=timed(frame, rows)))
+
+    def test_pivot_still_binds_when_above_the_range(self):
+        frame = self.daily((49.50, 50.70, 49.40, 50.50))
+        rows = [('09:30', 49.50, 49.70, 49.40, 49.60), ('09:35', 49.60, 49.90, 49.60, 49.85),
+                ('09:40', 49.85, 50.05, 49.80, 50.00)]
+        trade = simulate_trade(frame, setup_for(frame), self.ORH5, stop_mode='minute', minutes=timed(frame, rows))
+        self.assertEqual(trade.entry_price, 50.01)  # T = 50.01 > ORH 49.70 + tick
+
+    def test_no_opening_range_bars_means_no_entry(self):
+        frame = self.daily()
+        rows = [('09:40', 50.40, 50.60, 50.35, 50.55)]
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), self.ORH5, stop_mode='minute',
+                                         minutes=timed(frame, rows)))
+
+
+class TestEntryCutoffAndRvol(TestCase):
+    def test_cutoff_rejects_late_breaks(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        late = [('09:30', 49.80, 49.90, 49.60, 49.85), ('11:00', 49.90, 50.20, 49.90, 50.10)]
+        cfg = dataclasses.replace(CFG, entry_cutoff_min=60)
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=timed(frame, late)))
+        at_cutoff = [('09:30', 49.80, 49.90, 49.60, 49.85), ('10:30', 49.90, 50.20, 49.90, 50.10)]
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute',
+                                         minutes=timed(frame, at_cutoff)))
+        early = [('09:30', 49.80, 49.90, 49.60, 49.85), ('10:29', 49.90, 50.20, 49.90, 50.10)]
+        self.assertIsNotNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute',
+                                            minutes=timed(frame, early)))
+
+    def test_rvol_waits_for_enough_volume(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        rows = [('09:30', 49.80, 49.90, 49.70, 49.85), ('09:31', 49.90, 50.20, 49.88, 50.10),
+                ('09:32', 50.10, 50.20, 50.05, 50.15)]
+        cfg = dataclasses.replace(CFG, rvol_min=1.5, fill='trigger')
+        m = timed(frame, rows, volume=[100, 100, 300], expected=[100, 200, 300])  # cum RVOL 1.0, 1.0, 1.67
+        trade = simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m)
+        self.assertEqual((trade.entry_price, trade.stop0), (50.10, 49.69))  # entered 09:32 at its open
+
+    def test_rvol_exactly_at_the_threshold_passes(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        rows = [('09:30', 49.80, 50.20, 49.70, 50.10)]
+        cfg = dataclasses.replace(CFG, rvol_min=1.5)
+        m = timed(frame, rows, volume=[150], expected=[100])
+        self.assertIsNotNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m))
+
+    def test_rvol_without_a_volume_baseline_means_no_entry(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        rows = [('09:30', 49.80, 50.20, 49.70, 50.10)]
+        cfg = dataclasses.replace(CFG, rvol_min=1.5)
+        m = timed(frame, rows, volume=[1e9])
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m))

@@ -93,7 +93,8 @@ def _trigger(day: pd.Series, setup: Setup, close_t: float, cfg: MomentumConfig, 
     """T for day D, or None when the daily entry table already says no trade (open ≥ T, gap, high < T)."""
     t_price = trigger_price(setup.pivot * k)
     gapped = cfg.gap_rule and day['open'] > close_t * (1 + setup.adr20)
-    if day['open'] >= t_price or gapped or day['high'] < t_price:
+    opened_above = day['open'] >= t_price and not cfg.orh_minutes  # with ORH the break is of the opening range
+    if opened_above or gapped or day['high'] < t_price:
         return None
     return t_price
 
@@ -113,13 +114,42 @@ def _entry(day: pd.Series, setup: Setup, close_t: float, cfg: MomentumConfig,
     return (emax, stop) if _risk_ok(emax, stop, setup) else None
 
 
+def _minute_of_session(minutes: DataFrame) -> np.ndarray:
+    return np.asarray(minutes.index.hour * 60 + minutes.index.minute - (9 * 60 + 30))
+
+
+def _entry_window(minutes: DataFrame, t_price: float, cfg: MomentumConfig,
+                  factor: float) -> tuple[float, np.ndarray] | None:
+    """(trigger, minutes allowed to fill): the opening-range break, time cutoff and RVOL conditions."""
+    mins = _minute_of_session(minutes)
+    allowed = np.ones(len(minutes), dtype=bool)
+    if cfg.orh_minutes:
+        in_range = mins < cfg.orh_minutes
+        if not in_range.any():
+            return None
+        t_price = max(t_price, trigger_price(float(minutes['high'].to_numpy(float)[in_range].max() * factor)))
+        allowed &= ~in_range
+    if cfg.entry_cutoff_min:
+        allowed &= mins < cfg.entry_cutoff_min
+    if cfg.rvol_min:
+        expected = minutes.attrs.get('expected_cum')
+        if expected is None:
+            return None
+        allowed &= np.cumsum(minutes['volume'].to_numpy(float)) >= cfg.rvol_min * np.asarray(expected)
+    return t_price, allowed
+
+
 def _minute_entry(minutes: DataFrame, t_price: float, setup: Setup, cfg: MomentumConfig,
                   factor: float) -> tuple[float, float, DayOne] | None:
-    """Entry at Emax in the first minute that trades through T at or below Emax; S = low known before that
+    """Entry at the first allowed minute that trades through T at or below Emax; S = low known before that
     minute (including its open) − tick; the entry minute's own low counts against the position."""
+    window = _entry_window(minutes, t_price, cfg, factor)
+    if window is None:
+        return None
+    t_price, allowed = window
     emax = emax_price(t_price, setup.adr20, cfg)
     o, h, l = (minutes[c].to_numpy(float) * factor for c in ('open', 'high', 'low'))
-    hit = np.flatnonzero((h >= t_price) & (l <= emax))
+    hit = np.flatnonzero(allowed & (h >= t_price) & (l <= emax))
     if not len(hit):
         return None
     j = hit[0]

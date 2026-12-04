@@ -43,6 +43,9 @@ class MomentumConfig:
     trend_sma: int = 10
     gap_rule: bool = True  # ENTRY-05 gap > 1×ADR20 rejects; False only for the no_gap_rule ablation
     fill: str = 'emax'  # minute entries: 'emax' (worst fill) or 'trigger' (max(T, trigger-minute open), ≤ Emax)
+    orh_minutes: int = 0  # minute entries: also require a break of the first N-minute opening range high (0 = off)
+    entry_cutoff_min: int = 0  # minute entries: no entry N or more minutes after 09:30 (0 = off)
+    rvol_min: float = 0.0  # minute entries: cumulative venue volume ≥ rvol_min × expected by then (0 = off)
 
     def __post_init__(self) -> None:
         if self.fill not in FILLS:

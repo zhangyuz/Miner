@@ -16,8 +16,9 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from dataminer.momentum import MomentumConfig, read_snapshot
-from dataminer.momentum._minute import BudgetExceeded, MinuteSource, MinuteStore, estimate, fetch, plan_requests
+from dataminer.momentum import MomentumConfig, read_snapshot, segments
+from dataminer.momentum._minute import (DATA_START, BudgetExceeded, MinuteSource, MinuteStore, VenueDaily, estimate, fetch,
+                                       fetch_venue_daily, plan_requests, volume_profile)
 from dataminer.momentum._research import build_universe, rule_pairs
 
 HERE = Path(__file__).resolve().parent
@@ -31,6 +32,16 @@ def client():
     return databento.Historical(key)
 
 
+def _venue_round(vendor, venue, tickers, sessions, args, spent) -> float:
+    """Daily venue volume (RVOL baseline) for every setup ticker, from 45 days before the sample or DATA_START."""
+    start = max(DATA_START, (sessions[0] - pd.Timedelta(days=45)).date())  # vendor history begins at DATA_START
+    missing = sorted(set(tickers) - venue.requested())
+    print(f'venue daily: {len(missing)} new symbols', flush=True)
+    if not missing or not args.buy:
+        return 0.0
+    return fetch_venue_daily(vendor, missing, start, sessions[-1].date(), venue, budget=args.budget - spent)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--snapshot', type=Path, required=True)
@@ -42,10 +53,13 @@ def main() -> int:
     registry, cfg = yaml.safe_load(args.registry.read_text()), MomentumConfig()
     universe = build_universe(read_snapshot(args.snapshot), cfg)
     sessions = universe.sessions[universe.sessions >= pd.Timestamp(registry['sample_start'])]
-    store, vendor, spent = MinuteStore(args.minutes), client(), 0.0
+    store, venue, vendor, spent = MinuteStore(args.minutes), VenueDaily(args.minutes), client(), 0.0
+    train = segments(universe.sessions, start=sessions[0])['train']
+    profile = volume_profile(store, train[0].date(), train[1].date()) if any(store.dir.glob('*.parquet')) else None
     for round_no in range(1, MAX_ROUNDS + 1):
-        source = MinuteSource(store)
-        rule_pairs(universe, cfg, registry, sessions[0], sessions[-1], source)
+        source = MinuteSource(store, venue=venue, profile=profile)
+        _, _, setups = rule_pairs(universe, cfg, registry, sessions[0], sessions[-1], source)
+        spent += _venue_round(vendor, venue, sorted({s.ticker for s in setups}), sessions, args, spent)
         plan = plan_requests(source.wants, store)
         costs = estimate(vendor, plan)
         total = sum(c for c in costs.values() if c is not None)

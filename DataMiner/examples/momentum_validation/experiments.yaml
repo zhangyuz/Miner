@@ -1,6 +1,6 @@
 # Phase-A experiment registry (spec §6.6). Frozen with `run.py --freeze` before the validation segment;
 # validation and final refuse to run if this file or the config hash changes afterwards.
-version: 2
+version: 3
 sample_start: 2018-05-01                       # first day of XNAS.ITCH 1-minute history (Databento)
 main: {stop_mode: minute, regime: both}        # entry day from 1-minute bars; default MomentumConfig
 controls: [donchian_20, donchian_55, rs_trend, spy_buy_hold, cash]
@@ -12,6 +12,14 @@ ablations:
   trend_sma20: {config: {trend_sma: 20}}
   no_gap_rule: {config: {gap_rule: false}}
   fill_trigger: {config: {fill: trigger}}       # minute entries filled at max(T, trigger-minute open), not Emax
+  # batch 2026-12-03 (qullamaggie.com breakout entry), registered before any result; promote only if train lo95 > 0
+  orh5: {config: {orh_minutes: 5, fill: trigger}}                 # break of the first 5-minute range high
+  orh30: {config: {orh_minutes: 30, fill: trigger}}               # his "first 60-minute candle" = 09:30-10:00
+  cutoff60: {config: {entry_cutoff_min: 60, fill: trigger}}       # no entry after 10:30
+  cutoff90: {config: {entry_cutoff_min: 90, fill: trigger}}       # no entry after 11:00
+  rvol15: {config: {rvol_min: 1.5, fill: trigger}}                # cumulative venue volume ≥ 1.5 × expected
+  regime_off_trigger: {regime: 'off', config: {fill: trigger}}    # he states no index filter
+  qm_combo: {regime: 'off', config: {orh_minutes: 5, rvol_min: 1.5, fill: trigger}}
   daily_open: {stop_mode: open}                 # v1 daily proxy: stop under the open, low assumed after entry
   stop_low: {stop_mode: low}                    # sensitivity only: contains look-ahead
 cost_mult: [1, 2]

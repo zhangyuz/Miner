@@ -275,3 +275,12 @@ def fetch(client, plan: dict[date, list[str]], store: MinuteStore, budget: float
         frame = client.timeseries.get_range(symbols=symbols, **_window(day)).to_df()
         store.add(day, symbols, rth(frame))
     return total
+
+
+def merge_wants(*sources: MinuteSource) -> dict[date, set[str]]:
+    """Union of the entry days (and tickers) several sources were asked for and could not serve."""
+    out: dict[date, set[str]] = {}
+    for source in sources:
+        for day, tickers in source.wants.items():
+            out.setdefault(day, set()).update(tickers)
+    return out

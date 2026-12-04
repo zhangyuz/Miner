@@ -334,3 +334,14 @@ class TestDigestTimes(StoreCase):
                 source('AAPL', pd.Timestamp(DAY))
                 digests.append(source.digest())
         self.assertNotEqual(*digests)
+
+
+class TestMergeWants(TestCase):
+    def test_union_per_day(self):
+        from dataminer.momentum._minute import merge_wants
+        a, b = MinuteSource(None), MinuteSource(None)
+        a.wants = {date(2024, 3, 1): {'AAPL'}, date(2024, 3, 4): {'MSFT'}}
+        b.wants = {date(2024, 3, 1): {'NVDA', 'AAPL'}}
+        self.assertEqual(merge_wants(a, b), {date(2024, 3, 1): {'AAPL', 'NVDA'}, date(2024, 3, 4): {'MSFT'}})
+        self.assertEqual(merge_wants(), {})
+        self.assertEqual(a.wants[date(2024, 3, 1)], {'AAPL'})  # sources untouched

@@ -1,0 +1,87 @@
+"""Walk-forward folds over whole-sample trade tables: calendar, purged training views, plateau selection.
+
+Spec: docs/superpowers/specs/2026-12-03-momentum-research-program-design.md (resolutions 1, 5, 6, 10).
+A trade belongs to the window of its signal day; training uses only trades already closed at the cutoff.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from statistics import median
+
+import pandas as pd
+from pandas import DataFrame
+
+from ._program import AXES, FoldSpec, GridPoint, neighbours
+
+
+@dataclass(frozen=True)
+class Fold:
+    fold_id: int
+    train_lo: pd.Timestamp
+    cutoff: pd.Timestamp  # last training session; `embargo_sessions` sessions lie between it and test_lo
+    test_lo: pd.Timestamp
+    test_hi: pd.Timestamp
+    tier: str  # 'development' | 'confirmatory' | 'split' (straddles confirmatory_from; months decide)
+
+
+def month_tier(month: pd.Period, spec: FoldSpec) -> str:
+    return 'confirmatory' if month.start_time >= pd.Timestamp(spec.confirmatory_from) else 'development'
+
+
+def _tier(lo: pd.Timestamp, hi: pd.Timestamp, spec: FoldSpec) -> str:
+    start = pd.Timestamp(spec.confirmatory_from)
+    return 'confirmatory' if lo >= start else 'development' if hi < start else 'split'
+
+
+def fold_calendar(sessions: pd.DatetimeIndex, spec: FoldSpec) -> list[Fold]:
+    """Anchored training from train_start; test windows of `months` calendar months from first_test to
+    last_test_end, each trimmed to the sessions it contains."""
+    end = pd.Timestamp(spec.last_test_end)
+    folds, start = [], pd.Timestamp(spec.first_test)
+    while start <= end:
+        stop = min(start + pd.DateOffset(months=spec.months) - pd.Timedelta(days=1), end)
+        inside = sessions[(sessions >= start) & (sessions <= stop)]
+        i = sessions.get_loc(inside[0])
+        folds.append(Fold(len(folds), sessions[sessions >= pd.Timestamp(spec.train_start)][0],
+                          sessions[i - spec.embargo_sessions - 1], inside[0], inside[-1],
+                          _tier(inside[0], inside[-1], spec)))
+        start += pd.DateOffset(months=spec.months)
+    return folds
+
+
+def training_view(table: DataFrame, fold: Fold) -> DataFrame:
+    """Covered trades signalled in [train_lo, cutoff] and closed by the cutoff (purged)."""
+    keep = (table['covered'] & (table['signal_date'] >= fold.train_lo) & (table['signal_date'] <= fold.cutoff)
+            & (table['exit_date'] <= fold.cutoff))
+    return table[keep]
+
+
+def test_view(table: DataFrame, fold: Fold) -> DataFrame:
+    """Covered trades signalled inside the test window, held to their real exit."""
+    keep = table['covered'] & (table['signal_date'] >= fold.test_lo) & (table['signal_date'] <= fold.test_hi)
+    return table[keep]
+
+
+test_view.__test__ = False  # not a unittest/pytest test despite the name
+
+
+def _distance(point: GridPoint, b0: GridPoint) -> int:
+    return sum(getattr(point, a) != getattr(b0, a) for a in AXES)
+
+
+def plateau_pick(train: DataFrame, grid: list[GridPoint], b0: GridPoint,
+                 min_trades: int) -> tuple[GridPoint, dict[int, float]]:
+    """The eligible cell (≥ min_trades trades) with the highest median mean-R over itself and its eligible
+    neighbours; ties → fewest axes different from B0 → lowest grid index. No eligible cell → B0.
+    Returns the choice and every eligible cell's score by grid index."""
+    stats = train.groupby('point_id')['r_net'].agg(['mean', 'count'])
+    mean = {int(i): float(row['mean']) for i, row in stats.iterrows() if row['count'] >= min_trades}
+    index = {p: i for i, p in enumerate(grid)}
+    scores = {}
+    for i in mean:
+        around = [index[n] for n in neighbours(grid[i], grid) if index[n] in mean]
+        scores[i] = median([mean[i], *(mean[j] for j in around)])
+    if not scores:
+        return b0, {}
+    best = min(scores, key=lambda i: (-scores[i], _distance(grid[i], b0), i))
+    return grid[best], scores

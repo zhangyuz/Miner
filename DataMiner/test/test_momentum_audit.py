@@ -287,3 +287,24 @@ class TestRestoreFailures(TestCase):
     def test_a_split_on_the_first_bar_cannot_be_judged(self):
         kept, issues, _ = restore_failures(restored('NEW', [10.0] * 3, [2.0, 0, 0]), span=3)
         self.assertEqual((len(kept), len(issues)), (3, 0))
+
+
+class TestRestoreFailureBoundaries(TestCase):
+    def flagged(self, closes, splits):
+        return len(restore_failures(restored('X', closes, splits), span=3)[1])
+
+    def test_ratio_exactly_one_and_a_half_is_judged(self):
+        self.assertEqual(self.flagged([10, 10, 10], [0, 1.5, 0]), 1)
+        self.assertEqual(self.flagged([10, 10, 10], [0, 1 / 1.5, 0]), 1)
+
+    def test_reverse_split_phantom_is_flagged(self):
+        self.assertEqual(self.flagged([1, 1, 1], [0, 0.1, 0]), 1)
+
+    def test_a_jump_of_exactly_half_the_ratio_is_accepted(self):
+        self.assertEqual(self.flagged([10, 10, 5], [0, 0, 4.0]), 0)  # |log 0.5 + log 4| == ½ log 4
+
+    def test_share_weights_by_price_times_volume(self):
+        frame = restored('PHNT', [10.0, 10.0, 10.0, 10.0], [0, 0, 2.0, 0])
+        frame['raw_volume'] = [1.0, 1.0, 3.0, 5.0]
+        frame.loc[3, 'raw_close'] = 20.0  # dollars 10, 10, 30, 100; failed interval = rows 2..3
+        self.assertAlmostEqual(restore_failures(frame, span=2)[2], 130 / 150)

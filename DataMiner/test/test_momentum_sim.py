@@ -571,3 +571,27 @@ class TestMinuteDailyMatch(TestCase):
         rows = [*DIP_FIRST[:-1], ('15:58', 50.30, 51.60, 50.20, 50.30), DIP_FIRST[-1]]  # +2.2% over the daily high
         trade = simulate_trade(self.frame, self.setup, CFG, stop_mode='minute', minutes=minute_bars(self.frame, rows))
         self.assertEqual(trade.entry_basis, 'mismatch')
+
+
+class TestMinuteDailyMatchEdges(TestCase):
+    def test_bounds_are_inclusive_at_two_percent(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        edge = [*DIP_FIRST[:-1], ('15:58', 50.30, 50.50 * 1.02, 49.60 * 0.98, 50.30), DIP_FIRST[-1]]
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, edge))
+        self.assertEqual(trade.entry_basis, 'minute')
+
+    def test_split_day_bars_are_compared_in_the_daily_scale(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        frame.loc[frame.index[HIST:], 'raw_close'] = frame['close'].iloc[HIST:] / 2  # 2:1 split effective day 1
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute',
+                               minutes=minute_bars(frame, DIP_FIRST, scale=0.5))
+        self.assertEqual(trade.entry_basis, 'minute')
+
+
+    def test_split_day_high_beyond_the_bound_mismatches(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        frame.loc[frame.index[HIST:], 'raw_close'] = frame['close'].iloc[HIST:] / 2  # factor 2 on day 1
+        half = [(m, *(x / 2 for x in r)) for m, *r in DIP_FIRST]
+        rows = [*half[:-1], ('15:58', 25.15, 26.00, 25.10, 25.15), half[-1]]  # 26.00 × 2 = 52.00 > 50.50 × 1.02
+        trade = simulate_trade(frame, setup_for(frame), CFG, stop_mode='minute', minutes=minute_bars(frame, rows))
+        self.assertEqual(trade.entry_basis, 'mismatch')

@@ -309,3 +309,19 @@ class TestSourceDigest(StoreCase):
         b = MinuteSource(a.store)
         b('MSFT', pd.Timestamp(DAY))
         self.assertNotEqual(before, b.digest())
+
+
+class TestDigestTimes(StoreCase):
+    def test_bar_times_are_part_of_the_digest(self):
+        early = vendor_frame('AAPL', DAY, minutes=('09:30', '09:31', '09:32'))
+        late = vendor_frame('AAPL', DAY, minutes=('10:30', '10:31', '10:32'))
+        assert early.reset_index(drop=True).equals(late.reset_index(drop=True))  # only the times differ
+        digests = []
+        for frame in (early, late):
+            with tempfile.TemporaryDirectory() as root:
+                store = MinuteStore(Path(root))
+                store.add(DAY, ['AAPL'], rth(frame))
+                source = MinuteSource(store)
+                source('AAPL', pd.Timestamp(DAY))
+                digests.append(source.digest())
+        self.assertNotEqual(*digests)

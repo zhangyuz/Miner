@@ -114,6 +114,11 @@ class TestReport(TestCase):
         text = render_report(meta, [], [])
         self.assertIn('minute data sha256: `' + 'm' * 64 + '` (3 minute-mode trades on the daily fallback)', text)
 
+    def test_report_header_without_a_fallback_count_says_zero(self):
+        meta = {'snapshot_sha256': 's' * 64, 'config_hash': 'c' * 16, 'commit': 'abc', 'segment': 'train',
+                'minute_sha256': 'm' * 64}
+        self.assertIn('(0 minute-mode trades on the daily fallback)', render_report(meta, [], []))
+
     def test_report_cover_lists_unmet_prd_items(self):
         text = render_report({'snapshot_sha256': 's' * 64, 'config_hash': 'c' * 16, 'commit': 'abc',
                               'segment': 'train'}, [('Main', 'body text')], ['negative_ci'])

@@ -115,12 +115,12 @@ def filter_table(program: Program, u: Universe, folds: list[Fold], picks: dict[i
     return pd.DataFrame(rows, columns=FILTER_COLUMNS)
 
 
-def filter_increments(arms: DataFrame, months, n_boot: int, seed: int) -> dict[str, dict]:
-    """Per filter: paired test of (rule + filter) − rule over `months`, covered trades only."""
+def filter_increments(arms: DataFrame, names, months, n_boot: int, seed: int) -> dict[str, dict]:
+    """Per filter in `names`: paired test of (rule + filter) − rule over `months`, covered trades only
+    (NaN statistics when an arm has no covered trades)."""
     covered = arms[arms['covered'] & arms['month'].isin(months)]
     base = covered[covered['filter'] == 'none']
-    return {name: paired_test(g, base, months, n_boot, seed)
-            for name, g in covered[covered['filter'] != 'none'].groupby('filter')}
+    return {name: paired_test(covered[covered['filter'] == name], base, months, n_boot, seed) for name in names}
 
 
 def holm(pvalues: dict[str, float], alpha: float) -> dict[str, bool]:

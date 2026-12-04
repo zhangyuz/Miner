@@ -114,3 +114,86 @@ def report_sections(summary: dict) -> list[tuple[str, str]]:
         sections.append((f'Main rule by {by}', md_table(rows)))
     sections.append(('Matched controls — descriptive only, not used in the verdict', md_table([summary['matched']])))
     return sections
+
+
+# --- research program (docs/superpowers/specs/2026-12-03-momentum-research-program-design.md) ---
+
+def freeze_program(lock_path: Path, registry_path: Path, cfg_hash: str, commit: str, minute_sha256: str,
+                   develop_summary: dict, done_path: Path) -> None:
+    """Lock the registry, config, code and minute data with the rule the holdout will run; refused afterwards."""
+    if done_path.exists():
+        raise RunGuardError('the holdout already ran: the program can no longer be frozen')
+    lock_path.write_text(json.dumps({'registry_sha256': _sha256(registry_path), 'config_hash': cfg_hash,
+                                     'commit': commit, 'minute_sha256': minute_sha256,
+                                     'holdout_point': develop_summary['holdout_point'],
+                                     'holdout_filters': develop_summary['holdout_filters']}, indent=2))
+
+
+def check_holdout(lock_path: Path, registry_path: Path, cfg_hash: str, done_path: Path) -> dict:
+    """The frozen lock, or RunGuardError unless the holdout may run now."""
+    if not lock_path.exists():
+        raise RunGuardError('the holdout needs a frozen program: run with --freeze first')
+    lock = json.loads(lock_path.read_text())
+    if lock['registry_sha256'] != _sha256(registry_path):
+        raise RunGuardError('program registry changed since it was frozen')
+    if lock['config_hash'] != cfg_hash:
+        raise RunGuardError('config hash differs from the frozen one')
+    if done_path.exists():
+        raise RunGuardError('the holdout runs once and already has results')
+    return lock
+
+
+def write_holdout_done(done_path: Path, result: dict) -> None:
+    done_path.write_text(json.dumps(result, default=str))
+
+
+def _boot_cell(boot: dict) -> str:
+    return f"{_cell(boot['mean'])} [{_cell(boot['lo95'])}, {_cell(boot['hi95'])}] ({boot['months']} months)"
+
+
+def _tier_rows(tiers: dict) -> list[dict]:
+    rows = []
+    for tier, rules in tiers.items():
+        for rule, ev in rules.items():
+            conc = ev.get('concentration') or {}
+            rows.append({'tier': tier, 'rule': rule, 'outcome': ev['outcome'], 'codes': ', '.join(ev['codes']),
+                         'mean R [95%]': _boot_cell(ev['boot']), 'trades': conc.get('trades', 0),
+                         'without top 2': conc.get('mean_without_top2', float('nan')),
+                         'R per month': conc.get('r_per_month', float('nan'))})
+    return rows
+
+
+def _env_rows(tiers: dict) -> list[dict]:
+    return [{'tier': tier, 'environment': env, **v} for tier, rules in tiers.items()
+            for env, v in rules['selected']['environments'].items()]
+
+
+def _filter_rows(filters: dict) -> list[dict]:
+    return [{'filter': k, 'mean diff': v['mean'], 'lo95': v['lo95'], 'hi95': v['hi95'], 'p': v['p'],
+             'Holm pass': v.get('holm_pass', '')} for k, v in filters.items()]
+
+
+def render_program_report(summary: dict, meta: dict) -> str:
+    """The development report: tiers labelled, every grid point, filters with Holm, environments, caveats."""
+    head = ['# Momentum breakout — research program, development run', '',
+            f"- snapshot sha256: `{meta['snapshot_sha256']}`", f"- config hash: `{meta['config_hash']}`",
+            f"- commit: `{meta['commit']}`", f"- minute data sha256: `{meta['minute_sha256']}`",
+            f"- trades without matching minute bars (excluded from every comparison): {summary['proxy_trades']}", '',
+            'Evidence tiers: **development** = test months before 2023-08 (inspected in Phase A; reported, never '
+            'decisive); **confirmatory** = later test months (and the holdout).', '', f"_{summary['survivorship']}_"]
+    sections = [
+        ('Verdict by tier (chosen rule and B0)', md_table(_tier_rows(summary['tiers']))),
+        ('Market environments (chosen rule)', md_table(_env_rows(summary['tiers']))),
+        ('Fold picks (plateau, training data only)', md_table([{'fold': f['fold_id'], 'test': f"{f['test_lo'][:10]}"
+                                                               f" … {f['test_hi'][:10]}", 'tier': f['tier'],
+                                                               **f['pick']} for f in summary['folds']])),
+        ('Filters, confirmatory months (Holm)', md_table(_filter_rows(summary['filters']))),
+        ('Filters, development months (not decisive)', md_table(_filter_rows(summary['filters_development']))),
+        ('Controls vs chosen rule, confirmatory months', md_table(_filter_rows(summary['controls']))),
+        ('Every grid point, out of sample', md_table(summary['grid'])),
+        ('Frozen for the holdout', f"holdout point: `{summary['holdout_point']}`; filters: "
+                                   f"{summary['holdout_filters'] or 'none'}"),
+        ('Interpretations (ours, not quoted)', '\n'.join(f'- {i}' for i in summary['interpretations'])),
+    ]
+    body = [part for title, text in sections for part in ('', f'## {title}', '', text)]
+    return '\n'.join(head + body + [''])

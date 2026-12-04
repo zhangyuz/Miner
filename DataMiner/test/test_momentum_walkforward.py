@@ -151,7 +151,7 @@ class TestFilterArms(TestCase):
         self.assertGreater(len(none), 0)
         pd.testing.assert_frame_equal(none, noop)
         months = sorted(set(arms['month']))
-        inc = filter_increments(arms.assign(covered=True), months, n_boot=200, seed=0)
+        inc = filter_increments(arms.assign(covered=True), ['noop', 'regime'], months, n_boot=200, seed=0)
         self.assertEqual(set(inc), {'noop', 'regime'})
         self.assertEqual((inc['noop']['mean'], inc['noop']['p']), (0.0, 1.0))
 

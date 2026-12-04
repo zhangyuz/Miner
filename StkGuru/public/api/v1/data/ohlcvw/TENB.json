@@ -7508,5 +7508,15 @@
     "close": 49.8899993896,
     "volume": 2279752.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "TENB",
+    "open": 51.0400009155,
+    "high": 56.7900009155,
+    "low": 51.0,
+    "close": 55.9700012207,
+    "volume": 7832866.0,
+    "wedge_status": "none"
   }
 ]

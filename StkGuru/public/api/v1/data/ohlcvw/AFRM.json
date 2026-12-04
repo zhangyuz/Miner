@@ -7508,5 +7508,15 @@
     "close": 66.8000030518,
     "volume": 5325797.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "AFRM",
+    "open": 65.0100021362,
+    "high": 65.2399978638,
+    "low": 62.5,
+    "close": 64.1100006104,
+    "volume": 4544915.0,
+    "wedge_status": "none"
   }
 ]

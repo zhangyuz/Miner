@@ -7508,5 +7508,15 @@
     "close": 58.3899993896,
     "volume": 6802.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "TAYD",
+    "open": 59.9000015259,
+    "high": 60.0800018311,
+    "low": 58.9199981689,
+    "close": 59.75,
+    "volume": 8609.0,
+    "wedge_status": "none"
   }
 ]

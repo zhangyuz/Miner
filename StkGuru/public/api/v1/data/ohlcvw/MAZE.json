@@ -4178,5 +4178,15 @@
     "close": 37.0800018311,
     "volume": 342312.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "MAZE",
+    "open": 37.0800018311,
+    "high": 37.5,
+    "low": 36.25,
+    "close": 37.1300010681,
+    "volume": 387702.0,
+    "wedge_status": "none"
   }
 ]

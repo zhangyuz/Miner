@@ -7508,5 +7508,15 @@
     "close": 88.1399993896,
     "volume": 271256.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "AAMI",
+    "open": 86.8899993896,
+    "high": 90.1800003052,
+    "low": 86.1299972534,
+    "close": 89.75,
+    "volume": 274945.0,
+    "wedge_status": "none"
   }
 ]

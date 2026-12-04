@@ -7508,5 +7508,15 @@
     "close": 2.6300001144,
     "volume": 8230109.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "CADL",
+    "open": 2.6800000668,
+    "high": 3.0,
+    "low": 2.5399999619,
+    "close": 2.9700000286,
+    "volume": 4353331.0,
+    "wedge_status": "none"
   }
 ]

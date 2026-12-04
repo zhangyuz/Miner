@@ -7508,5 +7508,15 @@
     "close": 2.0899999142,
     "volume": 4460725.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "RXT",
+    "open": 2.0399999619,
+    "high": 2.2000000477,
+    "low": 2.0,
+    "close": 2.0699999332,
+    "volume": 5068556.0,
+    "wedge_status": "none"
   }
 ]

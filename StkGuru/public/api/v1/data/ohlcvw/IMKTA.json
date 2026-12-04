@@ -7508,5 +7508,15 @@
     "close": 69.0,
     "volume": 157606.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "IMKTA",
+    "open": 68.6500015259,
+    "high": 70.6399993896,
+    "low": 68.6500015259,
+    "close": 70.0699996948,
+    "volume": 119801.0,
+    "wedge_status": "none"
   }
 ]

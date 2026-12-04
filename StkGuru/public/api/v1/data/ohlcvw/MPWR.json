@@ -7508,5 +7508,15 @@
     "close": 1371.5999755859,
     "volume": 533339.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "MPWR",
+    "open": 1379.5,
+    "high": 1464.0,
+    "low": 1375.1999511719,
+    "close": 1458.0899658203,
+    "volume": 735293.0,
+    "wedge_status": "none"
   }
 ]

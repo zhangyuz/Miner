@@ -7508,5 +7508,15 @@
     "close": 50.5600013733,
     "volume": 209339.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "PRSU",
+    "open": 50.4500007629,
+    "high": 50.75,
+    "low": 49.3499984741,
+    "close": 50.6300010681,
+    "volume": 172552.0,
+    "wedge_status": "none"
   }
 ]

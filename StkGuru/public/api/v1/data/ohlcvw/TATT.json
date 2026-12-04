@@ -7508,5 +7508,15 @@
     "close": 40.3899993896,
     "volume": 138529.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "TATT",
+    "open": 41.0400009155,
+    "high": 43.5,
+    "low": 40.9799995422,
+    "close": 42.6399993896,
+    "volume": 133282.0,
+    "wedge_status": "none"
   }
 ]

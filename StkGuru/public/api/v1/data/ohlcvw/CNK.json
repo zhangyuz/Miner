@@ -7508,5 +7508,15 @@
     "close": 37.2400016785,
     "volume": 1371549.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "CNK",
+    "open": 37.0,
+    "high": 38.4399986267,
+    "low": 36.625,
+    "close": 38.3499984741,
+    "volume": 2671089.0,
+    "wedge_status": "none"
   }
 ]

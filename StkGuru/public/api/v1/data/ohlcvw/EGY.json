@@ -7508,5 +7508,15 @@
     "close": 4.75,
     "volume": 1791934.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "EGY",
+    "open": 4.6199998856,
+    "high": 4.6810002327,
+    "low": 4.4699997902,
+    "close": 4.4899997711,
+    "volume": 1640248.0,
+    "wedge_status": "none"
   }
 ]

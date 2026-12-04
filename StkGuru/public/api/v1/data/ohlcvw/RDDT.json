@@ -6338,5 +6338,15 @@
     "close": 97.1800003052,
     "volume": 3191859.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "RDDT",
+    "open": 96.0,
+    "high": 97.6999969482,
+    "low": 94.2855987549,
+    "close": 97.5699996948,
+    "volume": 2674016.0,
+    "wedge_status": "none"
   }
 ]

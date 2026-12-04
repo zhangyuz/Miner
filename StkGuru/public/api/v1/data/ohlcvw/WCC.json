@@ -7508,5 +7508,15 @@
     "close": 328.5199890137,
     "volume": 584106.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "WCC",
+    "open": 328.5,
+    "high": 343.1499938965,
+    "low": 331.0,
+    "close": 334.2600097656,
+    "volume": 556956.0,
+    "wedge_status": "none"
   }
 ]

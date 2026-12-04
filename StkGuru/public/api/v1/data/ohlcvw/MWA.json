@@ -7508,5 +7508,15 @@
     "close": 23.6399993896,
     "volume": 1063079.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "MWA",
+    "open": 23.5,
+    "high": 23.9150009155,
+    "low": 23.2304000854,
+    "close": 23.8500003815,
+    "volume": 1015490.0,
+    "wedge_status": "none"
   }
 ]

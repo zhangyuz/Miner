@@ -7508,5 +7508,15 @@
     "close": 0.8507000208,
     "volume": 686376.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ORGO",
+    "open": 0.8496999741,
+    "high": 0.8827499747,
+    "low": 0.8100000024,
+    "close": 0.867299974,
+    "volume": 755227.0,
+    "wedge_status": "none"
   }
 ]

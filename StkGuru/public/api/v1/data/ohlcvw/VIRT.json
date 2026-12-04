@@ -7508,5 +7508,15 @@
     "close": 57.0299987793,
     "volume": 2599245.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "VIRT",
+    "open": 56.5,
+    "high": 60.7599983215,
+    "low": 55.9300003052,
+    "close": 59.5999984741,
+    "volume": 2360543.0,
+    "wedge_status": "none"
   }
 ]

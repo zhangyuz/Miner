@@ -7508,5 +7508,15 @@
     "close": 136.5700073242,
     "volume": 798954.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "OSK",
+    "open": 136.0,
+    "high": 141.25,
+    "low": 135.899307251,
+    "close": 140.7899932861,
+    "volume": 527325.0,
+    "wedge_status": "none"
   }
 ]

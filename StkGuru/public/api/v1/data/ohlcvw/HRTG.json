@@ -7508,5 +7508,15 @@
     "close": 31.9300003052,
     "volume": 162461.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "HRTG",
+    "open": 31.5100002289,
+    "high": 32.0600013733,
+    "low": 31.1399993896,
+    "close": 32.0,
+    "volume": 203955.0,
+    "wedge_status": "none"
   }
 ]

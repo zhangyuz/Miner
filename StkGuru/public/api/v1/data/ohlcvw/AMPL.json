@@ -7508,5 +7508,15 @@
     "close": 19.5900001526,
     "volume": 2332294.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "AMPL",
+    "open": 19.4099998474,
+    "high": 19.9699001312,
+    "low": 18.875,
+    "close": 19.4099998474,
+    "volume": 2513248.0,
+    "wedge_status": "none"
   }
 ]

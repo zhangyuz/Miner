@@ -7508,5 +7508,15 @@
     "close": 4.2199997902,
     "volume": 118383.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ACTG",
+    "open": 4.2199997902,
+    "high": 4.2750000954,
+    "low": 4.1114997864,
+    "close": 4.2300000191,
+    "volume": 81254.0,
+    "wedge_status": "none"
   }
 ]

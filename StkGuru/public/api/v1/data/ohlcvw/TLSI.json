@@ -7508,5 +7508,15 @@
     "close": 2.4700000286,
     "volume": 263659.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "TLSI",
+    "open": 2.4800000191,
+    "high": 2.5945999622,
+    "low": 2.4400000572,
+    "close": 2.4900000095,
+    "volume": 184357.0,
+    "wedge_status": "none"
   }
 ]

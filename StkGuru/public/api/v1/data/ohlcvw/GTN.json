@@ -7508,5 +7508,15 @@
     "close": 6.8200001717,
     "volume": 1720966.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "GTN",
+    "open": 6.75,
+    "high": 6.7979998589,
+    "low": 6.5503997803,
+    "close": 6.7699999809,
+    "volume": 1392836.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 24.3299999237,
     "volume": 172448.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ASMB",
+    "open": 24.3400001526,
+    "high": 24.5,
+    "low": 23.8250007629,
+    "close": 24.25,
+    "volume": 168622.0,
+    "wedge_status": "none"
   }
 ]

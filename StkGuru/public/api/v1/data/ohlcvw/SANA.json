@@ -7508,5 +7508,15 @@
     "close": 2.75,
     "volume": 8987272.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "SANA",
+    "open": 2.7444999218,
+    "high": 2.9100000858,
+    "low": 2.6800000668,
+    "close": 2.7699999809,
+    "volume": 5067334.0,
+    "wedge_status": "none"
   }
 ]

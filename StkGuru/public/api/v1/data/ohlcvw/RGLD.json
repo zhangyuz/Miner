@@ -7508,5 +7508,15 @@
     "close": 252.9299926758,
     "volume": 615920.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "RGLD",
+    "open": 259.9049987793,
+    "high": 262.5,
+    "low": 257.3800048828,
+    "close": 259.1600036621,
+    "volume": 477056.0,
+    "wedge_status": "none"
   }
 ]

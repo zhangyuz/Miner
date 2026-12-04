@@ -5128,5 +5128,15 @@
     "close": 64.1100006104,
     "volume": 324822.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "MBX",
+    "open": 64.6600036621,
+    "high": 65.3799972534,
+    "low": 60.0,
+    "close": 60.7099990845,
+    "volume": 605089.0,
+    "wedge_status": "none"
   }
 ]

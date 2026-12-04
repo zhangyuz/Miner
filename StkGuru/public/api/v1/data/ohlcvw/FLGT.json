@@ -7508,5 +7508,15 @@
     "close": 25.3799991608,
     "volume": 297775.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "FLGT",
+    "open": 25.25,
+    "high": 25.4099998474,
+    "low": 24.6000003815,
+    "close": 24.7099990845,
+    "volume": 333972.0,
+    "wedge_status": "none"
   }
 ]

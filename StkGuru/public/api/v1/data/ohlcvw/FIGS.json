@@ -7508,5 +7508,15 @@
     "close": 22.4699993134,
     "volume": 1679730.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "FIGS",
+    "open": 22.4400005341,
+    "high": 22.4599990845,
+    "low": 21.5,
+    "close": 21.5599994659,
+    "volume": 2957463.0,
+    "wedge_status": "none"
   }
 ]

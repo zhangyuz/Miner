@@ -7508,5 +7508,15 @@
     "close": 113.1100006104,
     "volume": 290668.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "MZTI",
+    "open": 111.6999969482,
+    "high": 114.0,
+    "low": 110.9600982666,
+    "close": 113.6399993896,
+    "volume": 278667.0,
+    "wedge_status": "none"
   }
 ]

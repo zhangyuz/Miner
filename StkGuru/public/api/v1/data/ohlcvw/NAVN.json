@@ -2298,5 +2298,15 @@
     "close": 29.6599998474,
     "volume": 3601082.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "NAVN",
+    "open": 29.3799991608,
+    "high": 30.5300006866,
+    "low": 29.25,
+    "close": 30.1800003052,
+    "volume": 3849295.0,
+    "wedge_status": "none"
   }
 ]

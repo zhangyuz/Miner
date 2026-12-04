@@ -7508,5 +7508,15 @@
     "close": 171.5500030518,
     "volume": 166760.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ICUI",
+    "open": 170.5,
+    "high": 170.7899932861,
+    "low": 167.7599945068,
+    "close": 168.3200073242,
+    "volume": 196048.0,
+    "wedge_status": "none"
   }
 ]

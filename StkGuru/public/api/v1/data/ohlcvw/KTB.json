@@ -7508,5 +7508,15 @@
     "close": 82.9000015259,
     "volume": 593671.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "KTB",
+    "open": 82.1200027466,
+    "high": 83.6750030518,
+    "low": 82.0,
+    "close": 82.9599990845,
+    "volume": 519222.0,
+    "wedge_status": "none"
   }
 ]

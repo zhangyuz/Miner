@@ -5058,5 +5058,15 @@
     "close": 24.3799991608,
     "volume": 3339563.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "AMTM",
+    "open": 24.25,
+    "high": 25.2000007629,
+    "low": 24.3050003052,
+    "close": 24.9699993134,
+    "volume": 4764492.0,
+    "wedge_status": "none"
   }
 ]

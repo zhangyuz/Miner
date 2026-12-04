@@ -7508,5 +7508,15 @@
     "close": 58.25,
     "volume": 98595.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "MBWM",
+    "open": 57.1199989319,
+    "high": 57.5299987793,
+    "low": 56.5099983215,
+    "close": 57.4399986267,
+    "volume": 154564.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 40.3600006104,
     "volume": 3263079.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "LIND",
+    "open": 40.4000015259,
+    "high": 40.5,
+    "low": 40.3600006104,
+    "close": 40.4099998474,
+    "volume": 4977358.0,
+    "wedge_status": "none"
   }
 ]

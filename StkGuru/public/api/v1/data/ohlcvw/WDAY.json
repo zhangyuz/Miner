@@ -7508,5 +7508,15 @@
     "close": 176.1499938965,
     "volume": 1849054.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "WDAY",
+    "open": 169.7400054932,
+    "high": 172.0,
+    "low": 166.0,
+    "close": 170.5500030518,
+    "volume": 2492059.0,
+    "wedge_status": "none"
   }
 ]

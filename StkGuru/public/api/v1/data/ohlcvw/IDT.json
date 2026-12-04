@@ -7508,5 +7508,15 @@
     "close": 74.3899993896,
     "volume": 213777.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "IDT",
+    "open": 73.4800033569,
+    "high": 73.75,
+    "low": 72.3499984741,
+    "close": 73.6600036621,
+    "volume": 189804.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 0.9470999837,
     "volume": 22637128.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ABR",
+    "open": 0.9240000248,
+    "high": 1.0,
+    "low": 0.9200000167,
+    "close": 0.9550999999,
+    "volume": 27685481.0,
+    "wedge_status": "none"
   }
 ]

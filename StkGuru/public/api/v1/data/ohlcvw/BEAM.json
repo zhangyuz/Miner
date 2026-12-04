@@ -7508,5 +7508,15 @@
     "close": 27.7800006866,
     "volume": 1780496.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "BEAM",
+    "open": 27.5,
+    "high": 28.5599994659,
+    "low": 27.0100002289,
+    "close": 28.5100002289,
+    "volume": 2199202.0,
+    "wedge_status": "none"
   }
 ]

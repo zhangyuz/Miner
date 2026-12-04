@@ -7508,5 +7508,15 @@
     "close": 17.25,
     "volume": 1153345.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "OCFC",
+    "open": 16.7199993134,
+    "high": 16.9400005341,
+    "low": 16.6000003815,
+    "close": 16.8299999237,
+    "volume": 1299224.0,
+    "wedge_status": "none"
   }
 ]

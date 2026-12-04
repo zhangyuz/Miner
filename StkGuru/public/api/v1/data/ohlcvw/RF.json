@@ -7508,5 +7508,15 @@
     "close": 27.0900001526,
     "volume": 10727045.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "RF",
+    "open": 26.2900009155,
+    "high": 26.625,
+    "low": 26.2099990845,
+    "close": 26.5,
+    "volume": 13442583.0,
+    "wedge_status": "none"
   }
 ]

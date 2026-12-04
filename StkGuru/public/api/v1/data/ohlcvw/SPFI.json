@@ -7508,5 +7508,15 @@
     "close": 40.1599998474,
     "volume": 73385.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "SPFI",
+    "open": 39.6199989319,
+    "high": 39.7400016785,
+    "low": 39.0,
+    "close": 39.3199996948,
+    "volume": 165365.0,
+    "wedge_status": "none"
   }
 ]

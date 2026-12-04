@@ -7508,5 +7508,15 @@
     "close": 35.3600006104,
     "volume": 118496.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "HBT",
+    "open": 34.5099983215,
+    "high": 35.0,
+    "low": 34.1399993896,
+    "close": 34.6300010681,
+    "volume": 148568.0,
+    "wedge_status": "none"
   }
 ]

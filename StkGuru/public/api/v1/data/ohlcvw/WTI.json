@@ -7508,5 +7508,15 @@
     "close": 3.0599999428,
     "volume": 3278520.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "WTI",
+    "open": 3.0,
+    "high": 3.0350000858,
+    "low": 2.9149999619,
+    "close": 2.9300000668,
+    "volume": 3122810.0,
+    "wedge_status": "none"
   }
 ]

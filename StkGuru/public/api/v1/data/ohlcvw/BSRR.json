@@ -7508,5 +7508,15 @@
     "close": 40.2000007629,
     "volume": 48105.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "BSRR",
+    "open": 39.6599998474,
+    "high": 40.3694992065,
+    "low": 39.5,
+    "close": 40.1899986267,
+    "volume": 103135.0,
+    "wedge_status": "none"
   }
 ]

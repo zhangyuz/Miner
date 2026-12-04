@@ -7508,5 +7508,15 @@
     "close": 24.0200004578,
     "volume": 331084.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "OSBC",
+    "open": 23.25,
+    "high": 23.5900001526,
+    "low": 23.2000007629,
+    "close": 23.5599994659,
+    "volume": 609698.0,
+    "wedge_status": "none"
   }
 ]

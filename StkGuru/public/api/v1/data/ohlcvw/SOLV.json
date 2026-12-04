@@ -6278,5 +6278,15 @@
     "close": 84.7600021362,
     "volume": 899570.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "SOLV",
+    "open": 85.0599975586,
+    "high": 85.5199966431,
+    "low": 83.4499969482,
+    "close": 85.5,
+    "volume": 1656820.0,
+    "wedge_status": "none"
   }
 ]

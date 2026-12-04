@@ -7508,5 +7508,15 @@
     "close": 2.9300000668,
     "volume": 4887093.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ALEC",
+    "open": 2.9300000668,
+    "high": 3.375,
+    "low": 2.8900001049,
+    "close": 3.2799999714,
+    "volume": 4693689.0,
+    "wedge_status": "none"
   }
 ]

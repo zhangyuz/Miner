@@ -7508,5 +7508,15 @@
     "close": 44.0200004578,
     "volume": 852560.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "RRR",
+    "open": 43.4399986267,
+    "high": 45.5999984741,
+    "low": 43.0,
+    "close": 45.5600013733,
+    "volume": 969637.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 49.3199996948,
     "volume": 1693474.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "FBIN",
+    "open": 48.75,
+    "high": 49.7400016785,
+    "low": 48.3250007629,
+    "close": 49.4099998474,
+    "volume": 2578083.0,
+    "wedge_status": "none"
   }
 ]

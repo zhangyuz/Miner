@@ -788,5 +788,15 @@
     "close": 26.4799995422,
     "volume": 205895.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "WHK",
+    "open": 26.2099990845,
+    "high": 26.5799999237,
+    "low": 25.7677001953,
+    "close": 26.0,
+    "volume": 139624.0,
+    "wedge_status": "none"
   }
 ]

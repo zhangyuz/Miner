@@ -7508,5 +7508,15 @@
     "close": 86.3000030518,
     "volume": 144843.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "SRCE",
+    "open": 84.75,
+    "high": 85.9000015259,
+    "low": 83.7799987793,
+    "close": 85.4100036621,
+    "volume": 229034.0,
+    "wedge_status": "none"
   }
 ]

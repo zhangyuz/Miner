@@ -7508,5 +7508,15 @@
     "close": 30.4400005341,
     "volume": 701681.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "AMPH",
+    "open": 30.1299991608,
+    "high": 30.3700008392,
+    "low": 29.0900001526,
+    "close": 29.5,
+    "volume": 587964.0,
+    "wedge_status": "none"
   }
 ]

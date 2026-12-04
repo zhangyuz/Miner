@@ -7508,5 +7508,15 @@
     "close": 17.0499992371,
     "volume": 3241157.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "UPST",
+    "open": 16.5,
+    "high": 17.0231990814,
+    "low": 16.3500003815,
+    "close": 16.8600006104,
+    "volume": 4024221.0,
+    "wedge_status": "none"
   }
 ]

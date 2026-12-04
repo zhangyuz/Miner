@@ -4278,5 +4278,15 @@
     "close": 21.9099998474,
     "volume": 686435.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "FLOC",
+    "open": 21.7600002289,
+    "high": 22.25,
+    "low": 21.8400001526,
+    "close": 21.9899997711,
+    "volume": 521755.0,
+    "wedge_status": "none"
   }
 ]

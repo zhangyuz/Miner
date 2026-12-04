@@ -7508,5 +7508,15 @@
     "close": 2.1300001144,
     "volume": 1744867.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "NXDR",
+    "open": 2.0999999046,
+    "high": 2.1900000572,
+    "low": 2.040199995,
+    "close": 2.1500000954,
+    "volume": 3356499.0,
+    "wedge_status": "none"
   }
 ]

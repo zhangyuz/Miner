@@ -7508,5 +7508,15 @@
     "close": 30.4699993134,
     "volume": 49340.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "HBB",
+    "open": 29.9699993134,
+    "high": 30.5900001526,
+    "low": 30.0,
+    "close": 30.5,
+    "volume": 45722.0,
+    "wedge_status": "none"
   }
 ]

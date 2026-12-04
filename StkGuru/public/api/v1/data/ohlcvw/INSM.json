@@ -7508,5 +7508,15 @@
     "close": 170.6000061035,
     "volume": 8301319.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "INSM",
+    "open": 170.75,
+    "high": 170.8500061035,
+    "low": 170.5,
+    "close": 170.5,
+    "volume": 11343731.0,
+    "wedge_status": "none"
   }
 ]

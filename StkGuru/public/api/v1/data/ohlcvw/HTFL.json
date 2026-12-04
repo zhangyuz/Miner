@@ -2868,5 +2868,15 @@
     "close": 45.1899986267,
     "volume": 1637598.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "HTFL",
+    "open": 44.4700012207,
+    "high": 46.1650009155,
+    "low": 44.4199981689,
+    "close": 45.0,
+    "volume": 1015294.0,
+    "wedge_status": "none"
   }
 ]

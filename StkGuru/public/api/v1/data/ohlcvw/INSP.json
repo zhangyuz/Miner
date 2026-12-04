@@ -7508,5 +7508,15 @@
     "close": 56.9399986267,
     "volume": 533579.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "INSP",
+    "open": 56.0400009155,
+    "high": 57.0,
+    "low": 53.7849998474,
+    "close": 56.6100006104,
+    "volume": 597224.0,
+    "wedge_status": "none"
   }
 ]

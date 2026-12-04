@@ -7508,5 +7508,15 @@
     "close": 56.4300003052,
     "volume": 76006.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "CAC",
+    "open": 55.2400016785,
+    "high": 55.8499984741,
+    "low": 54.125,
+    "close": 55.7099990845,
+    "volume": 124750.0,
+    "wedge_status": "none"
   }
 ]

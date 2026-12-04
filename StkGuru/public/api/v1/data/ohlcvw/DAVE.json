@@ -7508,5 +7508,15 @@
     "close": 251.8399963379,
     "volume": 205744.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "DAVE",
+    "open": 242.6600036621,
+    "high": 246.0,
+    "low": 237.25,
+    "close": 241.7799987793,
+    "volume": 263185.0,
+    "wedge_status": "none"
   }
 ]

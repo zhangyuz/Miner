@@ -7508,5 +7508,15 @@
     "close": 43.6699981689,
     "volume": 9578308.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "MNST",
+    "open": 43.0299987793,
+    "high": 43.8849983215,
+    "low": 42.75,
+    "close": 43.7599983215,
+    "volume": 9844160.0,
+    "wedge_status": "none"
   }
 ]

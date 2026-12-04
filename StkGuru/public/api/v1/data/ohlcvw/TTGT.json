@@ -7508,5 +7508,15 @@
     "close": 1.9099999666,
     "volume": 383608.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "TTGT",
+    "open": 1.8799999952,
+    "high": 1.8849999905,
+    "low": 1.7000000477,
+    "close": 1.7200000286,
+    "volume": 813008.0,
+    "wedge_status": "none"
   }
 ]

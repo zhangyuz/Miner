@@ -7508,5 +7508,15 @@
     "close": 33.3300018311,
     "volume": 3761966.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "SIRI",
+    "open": 32.75,
+    "high": 33.5900001526,
+    "low": 32.5499992371,
+    "close": 33.3699989319,
+    "volume": 3009408.0,
+    "wedge_status": "none"
   }
 ]

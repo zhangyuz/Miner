@@ -7508,5 +7508,15 @@
     "close": 280.5100097656,
     "volume": 760620.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ASND",
+    "open": 282.0,
+    "high": 282.5700073242,
+    "low": 279.3900146484,
+    "close": 280.4700012207,
+    "volume": 445294.0,
+    "wedge_status": "none"
   }
 ]

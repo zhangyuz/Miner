@@ -7508,5 +7508,15 @@
     "close": 223.6499938965,
     "volume": 2946362.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "CTAS",
+    "open": 216.0,
+    "high": 220.0,
+    "low": 214.5399932861,
+    "close": 218.3899993896,
+    "volume": 3688114.0,
+    "wedge_status": "drop"
   }
 ]

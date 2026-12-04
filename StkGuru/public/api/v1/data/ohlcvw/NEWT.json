@@ -7508,5 +7508,15 @@
     "close": 10.1099996567,
     "volume": 245534.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "NEWT",
+    "open": 9.8699998856,
+    "high": 10.0150003433,
+    "low": 9.8000001907,
+    "close": 9.970000267,
+    "volume": 257330.0,
+    "wedge_status": "none"
   }
 ]

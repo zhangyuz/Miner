@@ -7508,5 +7508,15 @@
     "close": 14.6000003815,
     "volume": 1800180.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "GDYN",
+    "open": 14.75,
+    "high": 15.2599000931,
+    "low": 14.5,
+    "close": 14.720000267,
+    "volume": 3378616.0,
+    "wedge_status": "none"
   }
 ]

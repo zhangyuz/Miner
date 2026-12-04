@@ -7508,5 +7508,15 @@
     "close": 62.5,
     "volume": 357449.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "BJRI",
+    "open": 62.0900001526,
+    "high": 64.8399963379,
+    "low": 60.6450004578,
+    "close": 64.6800003052,
+    "volume": 374942.0,
+    "wedge_status": "none"
   }
 ]

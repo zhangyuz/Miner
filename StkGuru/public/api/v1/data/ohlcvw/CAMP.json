@@ -4928,5 +4928,15 @@
     "close": 4.5500001907,
     "volume": 589291.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "CAMP",
+    "open": 4.5199999809,
+    "high": 5.0999999046,
+    "low": 4.5199999809,
+    "close": 4.75,
+    "volume": 226767.0,
+    "wedge_status": "none"
   }
 ]

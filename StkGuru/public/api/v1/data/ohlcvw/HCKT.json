@@ -7508,5 +7508,15 @@
     "close": 12.6899995804,
     "volume": 171886.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "HCKT",
+    "open": 12.5,
+    "high": 12.7700004578,
+    "low": 12.3000001907,
+    "close": 12.7100000381,
+    "volume": 120215.0,
+    "wedge_status": "none"
   }
 ]

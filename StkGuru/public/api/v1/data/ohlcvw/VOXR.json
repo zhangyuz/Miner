@@ -7508,5 +7508,15 @@
     "close": 4.2600002289,
     "volume": 467816.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "VOXR",
+    "open": 4.3600001335,
+    "high": 4.3849000931,
+    "low": 4.2750000954,
+    "close": 4.3200001717,
+    "volume": 440629.0,
+    "wedge_status": "none"
   }
 ]

@@ -1858,5 +1858,15 @@
     "close": 4.25,
     "volume": 4682325.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "VISN",
+    "open": 4.2350001335,
+    "high": 4.3600001335,
+    "low": 4.2049999237,
+    "close": 4.3499999046,
+    "volume": 5202829.0,
+    "wedge_status": "none"
   }
 ]

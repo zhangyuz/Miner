@@ -7508,5 +7508,15 @@
     "close": 53.8300018311,
     "volume": 1786819.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "AEHR",
+    "open": 54.7299995422,
+    "high": 59.25,
+    "low": 54.3300018311,
+    "close": 57.1800003052,
+    "volume": 1698668.0,
+    "wedge_status": "none"
   }
 ]

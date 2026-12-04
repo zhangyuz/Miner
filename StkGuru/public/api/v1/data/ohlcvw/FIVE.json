@@ -7508,5 +7508,15 @@
     "close": 207.2599945068,
     "volume": 2629807.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "FIVE",
+    "open": 217.0,
+    "high": 226.9898986816,
+    "low": 212.0,
+    "close": 213.9700012207,
+    "volume": 3075855.0,
+    "wedge_status": "none"
   }
 ]

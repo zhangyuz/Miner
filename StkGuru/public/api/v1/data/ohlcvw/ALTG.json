@@ -7508,5 +7508,15 @@
     "close": 7.6300001144,
     "volume": 395376.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ALTG",
+    "open": 7.5399999619,
+    "high": 7.8699998856,
+    "low": 7.3400001526,
+    "close": 7.3699998856,
+    "volume": 443957.0,
+    "wedge_status": "none"
   }
 ]

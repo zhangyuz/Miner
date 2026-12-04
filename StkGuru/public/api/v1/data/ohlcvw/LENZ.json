@@ -7508,5 +7508,15 @@
     "close": 3.2599999905,
     "volume": 393212.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "LENZ",
+    "open": 3.2899999619,
+    "high": 3.3350000381,
+    "low": 3.1600000858,
+    "close": 3.2899999619,
+    "volume": 404273.0,
+    "wedge_status": "none"
   }
 ]

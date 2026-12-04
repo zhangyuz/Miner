@@ -6348,5 +6348,15 @@
     "close": 207.5399932861,
     "volume": 9747397.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ALAB",
+    "open": 209.8300018311,
+    "high": 222.4499969482,
+    "low": 206.50050354,
+    "close": 217.5,
+    "volume": 4455422.0,
+    "wedge_status": "none"
   }
 ]

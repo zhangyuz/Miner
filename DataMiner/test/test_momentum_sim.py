@@ -506,18 +506,31 @@ class TestEntryCutoffAndRvol(TestCase):
     def test_rvol_waits_for_enough_volume(self):
         frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
         rows = [('09:30', 49.80, 49.90, 49.70, 49.85), ('09:31', 49.90, 50.20, 49.88, 50.10),
-                ('09:32', 50.10, 50.20, 50.05, 50.15)]
+                ('09:32', 50.10, 50.20, 50.05, 50.15), ('09:33', 50.10, 50.20, 50.05, 50.15)]
         cfg = dataclasses.replace(CFG, rvol_min=1.5, fill='trigger')
-        m = timed(frame, rows, volume=[100, 100, 300], expected=[100, 200, 300])  # cum RVOL 1.0, 1.0, 1.67
+        m = timed(frame, rows, volume=[100, 100, 400, 10], expected=[100, 200, 300, 400])  # RVOL by end: 1.0, 1.0, 2.0
         trade = simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m)
-        self.assertEqual((trade.entry_price, trade.stop0), (50.10, 49.69))  # entered 09:32 at its open
+        self.assertEqual((trade.entry_price, trade.stop0), (50.10, 49.69))  # 09:33 at its open, after 09:32 qualified
+
+    def test_rvol_ignores_the_entry_minutes_own_volume(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        rows = [('09:30', 49.80, 49.90, 49.70, 49.85), ('09:31', 49.90, 50.20, 49.88, 50.10)]
+        cfg = dataclasses.replace(CFG, rvol_min=1.5)
+        m = timed(frame, rows, volume=[100, 10_000], expected=[100, 200])  # the spike prints during the fill minute
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m))
 
     def test_rvol_exactly_at_the_threshold_passes(self):
         frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
-        rows = [('09:30', 49.80, 50.20, 49.70, 50.10)]
+        rows = [('09:30', 49.80, 49.90, 49.70, 49.85), ('09:31', 49.90, 50.20, 49.88, 50.10)]
         cfg = dataclasses.replace(CFG, rvol_min=1.5)
-        m = timed(frame, rows, volume=[150], expected=[100])
+        m = timed(frame, rows, volume=[150, 0], expected=[100, 200])
         self.assertIsNotNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m))
+
+    def test_rvol_never_allows_the_first_minute(self):
+        frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])
+        cfg = dataclasses.replace(CFG, rvol_min=1.5)
+        m = timed(frame, [('09:30', 49.80, 50.20, 49.70, 50.10)], volume=[1e9], expected=[1.0])
+        self.assertIsNone(simulate_trade(frame, setup_for(frame), cfg, stop_mode='minute', minutes=m))
 
     def test_rvol_without_a_volume_baseline_means_no_entry(self):
         frame = bars([(49.80, 50.50, 49.60, 50.30), *UP])

@@ -135,7 +135,8 @@ def _entry_window(minutes: DataFrame, t_price: float, cfg: MomentumConfig,
         expected = minutes.attrs.get('expected_cum')
         if expected is None:
             return None
-        allowed &= np.cumsum(minutes['volume'].to_numpy(float)) >= cfg.rvol_min * np.asarray(expected)
+        known = np.cumsum(minutes['volume'].to_numpy(float)) >= cfg.rvol_min * np.asarray(expected)
+        allowed &= np.r_[False, known[:-1]]  # judged on minutes already closed: the fill minute's own volume is unknown
     return t_price, allowed
 
 

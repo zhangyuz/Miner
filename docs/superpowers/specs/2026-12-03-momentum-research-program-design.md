@@ -144,3 +144,10 @@ user to check:
 11. **Interpretations labelled.** Our translations of the quote — "any of 1/3/6-month top 2%", the 25% pullback
     ceiling, pivot gates, the rising-SMA20 scan gate, MA surfing as proximity to max(SMA10, SMA20) — are listed in
     every report as interpretations, not quotes.
+
+## User decisions (2026-12-04)
+
+12. **Minute-data budget:** more budget approved. Executor's reading: estimate first; buy up to **$15** for this
+    program without asking again; above $15, ask.
+13. **Survivorship:** accepted. The universe stays today's index names; every report states that results are
+    conditional on the retained universe (no point-in-time membership, delisted names absent), holdout included.

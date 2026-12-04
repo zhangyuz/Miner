@@ -1,4 +1,4 @@
-# Momentum breakout — Phase B: trend leaders
+# Momentum breakout — Phase B: trend leaders (SUPERSEDED by 2026-12-03-momentum-research-program-design.md)
 
 Date: 2026-12-03 · Builds on Phase A (`docs/plans/2026-12-03-momentum-phase-a-results.md`,
 spec `docs/superpowers/specs/2026-12-02-momentum-breakout-design.md`, which stays authoritative for

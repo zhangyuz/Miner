@@ -108,6 +108,12 @@ class TestReport(TestCase):
         self.assertEqual(md_table(rows), '| rule | mean | lo95 | trades |\n|---|---|---|---|\n| main | 0.1235 | n/a | 7 |')
         self.assertEqual(md_table([]), '_none_')
 
+    def test_report_header_shows_minute_provenance(self):
+        meta = {'snapshot_sha256': 's' * 64, 'config_hash': 'c' * 16, 'commit': 'abc', 'segment': 'train',
+                'minute_sha256': 'm' * 64, 'minute_fallbacks': 3}
+        text = render_report(meta, [], [])
+        self.assertIn('minute data sha256: `' + 'm' * 64 + '` (3 minute-mode trades on the daily fallback)', text)
+
     def test_report_cover_lists_unmet_prd_items(self):
         text = render_report({'snapshot_sha256': 's' * 64, 'config_hash': 'c' * 16, 'commit': 'abc',
                               'segment': 'train'}, [('Main', 'body text')], ['negative_ci'])

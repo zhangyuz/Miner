@@ -78,7 +78,7 @@ def main() -> int:
         if args.segment != 'train':
             return 3  # nothing written: a guarded segment must not run on the daily fallback
     meta = {'segment': args.segment, 'snapshot_sha256': snapshot_sha, 'config_hash': cfg_hash, 'commit': commit(),
-            'minute_fallbacks': fallbacks}
+            'minute_fallbacks': fallbacks, 'minute_sha256': source.digest()}  # minute data and RVOL baseline used
     run_dir = runs / f'{args.segment}-{cfg_hash}'
     save(run_dir, result, meta)
     if args.segment == 'final':

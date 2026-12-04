@@ -7,6 +7,7 @@ the vendor had no data for, so a re-run never pays twice. The client is injected
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import date
@@ -182,9 +183,15 @@ class MinuteSource:
 
     def __init__(self, store: MinuteStore, venue: VenueDaily | None = None, profile: np.ndarray | None = None):
         self.store, self.wants, self.venue, self.profile = store, {}, venue, profile
+        self._served: dict[tuple[str, date], str] = {}
 
     def __call__(self, ticker: str, when: pd.Timestamp) -> DataFrame | None:
         day = when.date()
+        bars = self._lookup(ticker, day)
+        self._served[(ticker, day)] = _fingerprint(bars)
+        return bars
+
+    def _lookup(self, ticker: str, day: date) -> DataFrame | None:
         if day < DATA_START:
             return None
         if to_vendor(ticker) not in self.store.requested(day):
@@ -192,6 +199,12 @@ class MinuteSource:
             return None
         bars = self.store.bars(ticker, day)
         return bars if bars is None else self._with_expected(ticker, day, bars)
+
+    def digest(self) -> str:
+        """sha256 over every (ticker, day) served and what was served for it (bars and RVOL baseline): the
+        provenance of a minute-mode run, independent of call order."""
+        lines = '\n'.join(f'{t}|{d}|{fp}' for (t, d), fp in sorted(self._served.items()))
+        return hashlib.sha256(lines.encode()).hexdigest()
 
     def _with_expected(self, ticker: str, day: date, bars: DataFrame) -> DataFrame:
         base = None if self.venue is None or self.profile is None else self.venue.adv(ticker, day)
@@ -201,6 +214,14 @@ class MinuteSource:
         mins = bars.index.hour * 60 + bars.index.minute - (9 * 60 + 30)
         out.attrs['expected_cum'] = base * self.profile[np.asarray(mins)]
         return out
+
+
+def _fingerprint(bars: DataFrame | None) -> str:
+    if bars is None:
+        return 'none'
+    h = hashlib.sha256(pd.util.hash_pandas_object(bars, index=True).to_numpy().tobytes())
+    h.update(np.asarray(bars.attrs.get('expected_cum', []), dtype=float).tobytes())
+    return h.hexdigest()
 
 
 def plan_requests(wants: dict[date, set[str]], store: MinuteStore) -> dict[date, list[str]]:

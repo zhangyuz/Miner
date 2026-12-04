@@ -91,7 +91,11 @@ def render_report(meta: dict, sections: list[tuple[str, str]], veto_codes: list[
     """Cover (unmet PRD §13 items and provenance), body sections, and the verdict as the last line."""
     head = [f"# Momentum breakout — phase A, {meta['segment']} segment", '',
             f"- snapshot sha256: `{meta['snapshot_sha256']}`", f"- config hash: `{meta['config_hash']}`",
-            f"- commit: `{meta['commit']}`", '', '## PRD §13 items not satisfied', '']
+            f"- commit: `{meta['commit']}`"]
+    if 'minute_sha256' in meta:
+        head.append(f"- minute data sha256: `{meta['minute_sha256']}` ({meta.get('minute_fallbacks', 0)} minute-mode "
+                    f"trades on the daily fallback)")
+    head += ['', '## PRD §13 items not satisfied', '']
     head += [f'- {item}' for item in COVER_ITEMS]
     body = [part for title, text in sections for part in ('', f'## {title}', '', text)]
     return '\n'.join(head + body + ['', verdict_line(veto_codes), ''])

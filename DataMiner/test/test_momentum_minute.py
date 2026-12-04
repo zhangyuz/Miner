@@ -270,3 +270,42 @@ class TestSourceRvol(StoreCase):
         venue = VenueDaily(Path(self.tmp.name))
         bars = MinuteSource(self.store, venue=venue, profile=np.ones(390))('AAPL', pd.Timestamp(DAY))
         self.assertNotIn('expected_cum', bars.attrs)
+
+
+class TestSourceDigest(StoreCase):
+    def source(self, root, volume=100.0, profile=None):
+        store = MinuteStore(Path(root))
+        f = vendor_frame('AAPL')
+        f['volume'] = volume
+        store.add(DAY, ['AAPL'], rth(f))
+        venue = VenueDaily(Path(root))
+        venue.add(['AAPL'], daily_vendor('AAPL', pd.bdate_range(end=DAY - pd.Timedelta(days=1), periods=20), 1000.0))
+        return MinuteSource(store, venue=venue, profile=profile)
+
+    def test_same_bars_any_order_same_digest(self):
+        a = self.source(self.tmp.name)
+        b = MinuteSource(a.store, venue=a.venue, profile=a.profile)
+        a('AAPL', pd.Timestamp(DAY)); a('MSFT', pd.Timestamp(DAY))
+        b('MSFT', pd.Timestamp(DAY)); b('AAPL', pd.Timestamp(DAY)); b('AAPL', pd.Timestamp(DAY))
+        self.assertEqual(a.digest(), b.digest())
+
+    def test_different_bars_different_digest(self):
+        with tempfile.TemporaryDirectory() as other:
+            a, b = self.source(self.tmp.name), self.source(other, volume=101.0)
+            a('AAPL', pd.Timestamp(DAY)); b('AAPL', pd.Timestamp(DAY))
+            self.assertNotEqual(a.digest(), b.digest())
+
+    def test_rvol_baseline_is_part_of_the_digest(self):
+        with tempfile.TemporaryDirectory() as other:
+            a, b = self.source(self.tmp.name, profile=np.ones(390)), self.source(other, profile=np.full(390, 0.5))
+            a('AAPL', pd.Timestamp(DAY)); b('AAPL', pd.Timestamp(DAY))
+            self.assertNotEqual(a.digest(), b.digest())
+
+    def test_a_later_purchase_changes_the_digest(self):
+        a = self.source(self.tmp.name)
+        a('MSFT', pd.Timestamp(DAY))
+        before = a.digest()
+        a.store.add(DAY, ['MSFT'], rth(vendor_frame('MSFT')))
+        b = MinuteSource(a.store)
+        b('MSFT', pd.Timestamp(DAY))
+        self.assertNotEqual(before, b.digest())

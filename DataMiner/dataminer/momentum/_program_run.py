@@ -88,18 +88,19 @@ def evaluate(trades: DataFrame, months: list, envs: dict, program: Program) -> d
             'concentration': concentration(trades, months) if len(trades) else {}, 'environments': by_env}
 
 
-def control_table(program: Program, u: Universe, folds: list[Fold], picks: dict[int, GridPoint],
-                  minutes: MinuteLookup | None) -> DataFrame:
-    """Walk-forward controls (donchian_20, rs_trend) traded with each fold's chosen entry/exit rules."""
+def control_table(program: Program, u: Universe, folds: list[Fold], picks: dict[int, GridPoint]) -> DataFrame:
+    """Walk-forward controls (donchian_20, rs_trend) and their baseline 'selected' (each fold's chosen rule),
+    all entered from daily bars: the controls signal on most of the universe, and a non-gating benchmark is not
+    worth buying minute bars for. Every arm is daily, so every trade is comparable (covered)."""
     rows = []
+    regime = regime_filter(u, program.base_regime)
     for fold in folds:
         cfg = picks[fold.fold_id].config(program.base)
-        for name in program.controls:
-            setups = _control_setups(name, u, cfg, fold.test_lo, fold.test_hi) or []
-            pairs = simulate_all(setups, u.panel, cfg, stop_mode='minute', regime=regime_filter(u, program.base_regime),
-                                 minutes=minutes)
-            rows += table_rows(pairs, covered_setups(setups, u.panel, minutes), fold_id=fold.fold_id, control=name,
-                               point_id=-1)
+        arms = {'selected': find_setups(u, cfg, fold.test_lo, fold.test_hi)[0]}
+        arms |= {name: _control_setups(name, u, cfg, fold.test_lo, fold.test_hi) or [] for name in program.controls}
+        for name, setups in arms.items():
+            pairs = simulate_all(setups, u.panel, cfg, stop_mode='open', regime=regime)
+            rows += table_rows(pairs, {s.setup_id for s, _ in pairs}, fold_id=fold.fold_id, control=name, point_id=-1)
     return pd.DataFrame(rows)
 
 
@@ -114,7 +115,7 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
     selected = oos_trades(table, folds, picks, program.grid)
     b0 = oos_trades(table, folds, {f.fold_id: program.b0 for f in folds}, program.grid)
     arms = filter_table(program, u, folds, picks, minutes_for)
-    controls = control_table(program, u, folds, picks, minutes)
+    controls = control_table(program, u, folds, picks)
     months = {tier: tier_months(folds, program, tier) for tier in TIERS}
     envs = environment_by_month(u.spy, months['development'] + months['confirmatory'])
     increments = filter_increments(arms, program.filters, months['confirmatory'], program.n_boot, program.seed)
@@ -126,7 +127,7 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
                       'b0': evaluate(b0, months[t], envs, program)} for t in TIERS},
         'filters': {k: v | {'holm_pass': passed[k]} for k, v in increments.items()},
         'filters_development': filter_increments(arms, program.filters, months['development'], program.n_boot, program.seed),
-        'controls': _control_diffs(selected, controls, months['confirmatory'], program),
+        'controls': _control_diffs(controls, months['confirmatory'], program),
         'proxy_trades': proxy_count(table, folds, picks, program.grid),
         'holdout_point': asdict(holdout_pick(table, u.sessions, program)),
         'holdout_filters': sorted(k for k, ok in passed.items() if ok),
@@ -135,12 +136,14 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
     return summary, {'grid_trades': table, 'filter_trades': arms, 'control_trades': controls}
 
 
-def _control_diffs(selected: DataFrame, controls: DataFrame, months, program: Program) -> dict:
+def _control_diffs(controls: DataFrame, months, program: Program) -> dict:
+    """Chosen rule minus each control, both on daily-bar entries, over `months`."""
     if controls.empty:
         return {}
-    sel = selected[selected['covered'] & selected['month'].isin(months)]
-    return {name: paired_test(sel, g[g['covered'] & g['month'].isin(months)], months, program.n_boot, program.seed)
-            for name, g in controls.groupby('control')}
+    arms = controls[controls['month'].isin(months)]
+    selected = arms[arms['control'] == 'selected']
+    return {name: paired_test(selected, g, months, program.n_boot, program.seed)
+            for name, g in arms.groupby('control') if name != 'selected'}
 
 
 def holdout_config(program: Program, point: GridPoint, filters: list[str]):

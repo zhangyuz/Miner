@@ -189,7 +189,7 @@ def render_program_report(summary: dict, meta: dict) -> str:
                                                                **f['pick']} for f in summary['folds']])),
         ('Filters, confirmatory months (Holm)', md_table(_filter_rows(summary['filters']))),
         ('Filters, development months (not decisive)', md_table(_filter_rows(summary['filters_development']))),
-        ('Controls vs chosen rule, confirmatory months', md_table(_filter_rows(summary['controls']))),
+        ('Controls vs chosen rule, both entered on daily bars, confirmatory months', md_table(_filter_rows(summary['controls']))),
         ('Every grid point, out of sample', md_table(summary['grid'])),
         ('Frozen for the holdout', f"holdout point: `{summary['holdout_point']}`; filters: "
                                    f"{summary['holdout_filters'] or 'none'}"),

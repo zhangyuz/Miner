@@ -53,7 +53,7 @@ class TestDevelop(TestCase):
         self.assertEqual(len(s['grid']), len(SMALL.grid) * 2)
         self.assertEqual(set(s['tiers']), {'development', 'confirmatory'})
         self.assertEqual(set(s['filters']), {'regime', 'adr4'})
-        self.assertEqual(set(self.tables['control_trades']['control']), {'donchian_20', 'rs_trend'})
+        self.assertEqual(set(self.tables['control_trades']['control']), {'selected', 'donchian_20', 'rs_trend'})
         self.assertTrue(all('holm_pass' in v for v in s['filters'].values()))
         self.assertIn(s['holdout_point'], [dataclasses.asdict(p) for p in SMALL.grid])
         self.assertIn(s['tiers']['confirmatory']['selected']['outcome'], {'pass', 'fail', 'inconclusive'})
@@ -188,3 +188,17 @@ class TestDevelopHelpers(TestCase):
         self.assertEqual(out['environments']['bear'], {'months': 1, 'trades': 1, 'mean_r': -1.0})
         self.assertEqual(out['environments']['range'], {'months': 0, 'trades': 0, 'mean_r': None})
         self.assertEqual(out['concentration']['trades'], 2)
+
+
+class TestDailyControls(TestCase):
+    def test_controls_and_their_baseline_trade_on_daily_bars(self):
+        from dataminer.momentum._program_run import control_table
+        from dataminer.momentum._research import build_universe
+        from dataminer.momentum._program_run import scan_config
+        u = build_universe(synthetic_snapshot(), scan_config(SMALL))
+        folds = fold_calendar(u.sessions, FOLDS)
+        picks = {f.fold_id: SMALL.b0 for f in folds}
+        table = control_table(SMALL, u, folds, picks)  # no minute source: none is needed
+        self.assertEqual(set(table['control']), {'selected', 'donchian_20', 'rs_trend'})
+        self.assertEqual(set(table['entry_basis']), {'daily'})
+        self.assertTrue(table['covered'].all())  # every arm is daily, so every trade is comparable

@@ -158,7 +158,7 @@ def volume_profile(store: MinuteStore, start: date, end: date) -> np.ndarray:
     """Median cumulative share of the day's venue volume reached by each session minute, over stored days
     start..end; minutes without a bar carry the previous share."""
     shares = []
-    for path in sorted(store.dir.glob('*.parquet')):
+    for path in sorted(store.dir.glob('????-??-??.parquet')):  # day files only, not daily.parquet
         day = date.fromisoformat(path.stem)
         if not start <= day <= end:
             continue

@@ -229,6 +229,11 @@ class TestVolumeProfile(StoreCase):
         self.assertAlmostEqual(prof[389], 1.0)
         self.assertAlmostEqual(prof[200], 0.4)  # minutes without bars carry the last share forward
 
+    def test_profile_ignores_the_venue_daily_file(self):
+        self.store.add(DAY, ['AAPL'], rth(vendor_frame('AAPL')))
+        VenueDaily(Path(self.tmp.name)).add(['AAPL'], daily_vendor('AAPL', pd.bdate_range('2024-01-01', periods=3), 1.0))
+        self.assertEqual(len(volume_profile(self.store, DAY, DAY)), 390)
+
     def test_profile_skips_zero_volume_but_keeps_tiny_volume(self):
         day = date(2024, 3, 1)
         frames = []

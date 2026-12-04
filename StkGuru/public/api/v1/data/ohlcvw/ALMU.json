@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.5780000687,
-    "high": 2.5780000687,
-    "low": 2.5,
-    "close": 2.5,
-    "volume": 500.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,06,00,00,00,000000",
     "ticker": "ALMU",
     "open": 2.7599999905,

@@ -86,3 +86,95 @@ class TestPlateau(TestCase):
         self.assertEqual((chosen, scores), (self.b0, {}))
         chosen, _ = plateau_pick(cells({}), self.grid, self.b0, 20)
         self.assertEqual(chosen, self.b0)
+
+
+import dataclasses
+import datetime as dt
+
+import numpy as np
+from test_momentum_runner import synthetic_snapshot
+from dataminer.momentum._program import FilterSpec, FoldSpec, trade_table
+from dataminer.momentum._research import build_universe
+from dataminer.momentum._validate import paired_test
+from dataminer.momentum._walkforward import filter_increments, filter_table, holm
+
+SYN_FOLDS = FoldSpec(train_start=dt.date(2009, 1, 2), first_test=dt.date(2010, 1, 1), months=6, embargo_sessions=63,
+                     confirmatory_from=dt.date(2010, 1, 1), last_test_end=dt.date(2010, 8, 31))
+SMALL = dataclasses.replace(PROGRAM, grid=[replace(PROGRAM.b0, reduce_day=d) for d in (3, 4, 5)],
+                            folds=SYN_FOLDS, filters={'noop': FilterSpec('noop', {}),
+                                                      'regime': FilterSpec('regime', {}, 'both')})
+
+
+def universe(frame):
+    return build_universe(frame, dataclasses.replace(SMALL.base, rs_min=0.98, adr_min=0.0))
+
+
+def everything_covered(table):
+    return table.assign(covered=True)  # synthetic data has no minute bars
+
+
+class TestHolm(TestCase):
+    def test_holm_known_case(self):
+        # thresholds α/4, α/3, α/2, α: 0.01 ≤ 0.0125 passes, 0.02 > 0.0167 stops the procedure
+        self.assertEqual(holm({'a': 0.01, 'b': 0.02, 'c': 0.03, 'd': 0.2}, 0.05),
+                         {'a': True, 'b': False, 'c': False, 'd': False})
+        self.assertEqual(holm({'a': 0.04, 'b': 0.012, 'c': 0.013}, 0.05), {'a': True, 'b': True, 'c': True})
+        self.assertEqual(holm({'a': 0.04, 'b': 0.012, 'c': 0.03}, 0.05), {'a': False, 'b': True, 'c': False})
+        self.assertEqual(holm({'a': float('nan'), 'b': 0.001}, 0.05), {'a': False, 'b': True})
+        self.assertEqual(holm({}, 0.05), {})
+
+
+class TestPairedTest(TestCase):
+    def test_zero_trade_months_count_and_p_is_one_sided(self):
+        months = [pd.Period(m, 'M') for m in ('2020-01', '2020-02', '2020-03')]
+        main = pd.DataFrame({'month': months[:2], 'r_net': [2.0, 1.0]})
+        control = pd.DataFrame({'month': months[:2], 'r_net': [1.0, 0.0]})
+        out = paired_test(main, control, months, n_boot=500, seed=0)
+        self.assertEqual(out['months'], 3)
+        self.assertAlmostEqual(out['mean'], 1.0)
+        self.assertEqual(out['p'], 0.0)  # every resample with trades has main ahead
+        same = paired_test(main, main, months, n_boot=200, seed=0)
+        self.assertEqual((same['mean'], same['p']), (0.0, 1.0))
+
+
+class TestFilterArms(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.u = universe(synthetic_snapshot())
+        cls.folds = fold_calendar(cls.u.sessions, SYN_FOLDS)
+
+    def test_increment_uses_the_same_setups(self):
+        picks = {f.fold_id: SMALL.b0 for f in self.folds}
+        arms = filter_table(SMALL, self.u, self.folds, picks, lambda fold: None)
+        self.assertEqual(set(arms['filter']), {'none', 'noop', 'regime'})
+        none, noop = (arms[arms['filter'] == n].drop(columns='filter').reset_index(drop=True) for n in ('none', 'noop'))
+        self.assertGreater(len(none), 0)
+        pd.testing.assert_frame_equal(none, noop)
+        months = sorted(set(arms['month']))
+        inc = filter_increments(arms.assign(covered=True), months, n_boot=200, seed=0)
+        self.assertEqual(set(inc), {'noop', 'regime'})
+        self.assertEqual((inc['noop']['mean'], inc['noop']['p']), (0.0, 1.0))
+
+    def test_post_cutoff_data_cannot_change_selection(self):
+        first = everything_covered(trade_table(SMALL, self.u, None, self.u.sessions[0], self.u.sessions[-1]))
+        trade = first.sort_values('signal_date').iloc[0]
+        # cut after its exit (it is in training) and on its signal day (it straddles the cutoff and must be purged)
+        for cutoff, n_train in ((trade['exit_date'], len(first[first['exit_date'] <= trade['exit_date']])),
+                                (trade['signal_date'], 0)):
+            with self.subTest(cutoff=cutoff):
+                fold = dataclasses.replace(self.folds[-1], cutoff=cutoff)
+                picks = [self.pick_after_shock(fold, shocked) for shocked in (False, True)]
+                self.assertEqual(picks[0][0], picks[1][0])
+                pd.testing.assert_frame_equal(picks[0][1], picks[1][1])
+                self.assertEqual(len(picks[0][1]), n_train)
+
+    def pick_after_shock(self, fold, shocked):
+        frame = synthetic_snapshot()
+        if shocked:
+            later = frame['date'] > fold.cutoff
+            shock = np.random.default_rng(9).uniform(0.7, 1.3, later.sum())
+            for col in ('open', 'high', 'low', 'close', 'raw_open', 'raw_high', 'raw_low', 'raw_close'):
+                frame.loc[later, col] = frame.loc[later, col] * shock
+        u = universe(frame)
+        train = training_view(everything_covered(trade_table(SMALL, u, None, u.sessions[0], u.sessions[-1])), fold)
+        return plateau_pick(train, SMALL.grid, SMALL.b0, 1), train.reset_index(drop=True).astype({'point_id': int})

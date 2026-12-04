@@ -7,11 +7,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from statistics import median
+from typing import Callable
 
+import numpy as np
 import pandas as pd
 from pandas import DataFrame
 
-from ._program import AXES, FoldSpec, GridPoint, neighbours
+from ._program import AXES, TABLE_COLUMNS, FoldSpec, GridPoint, Program, covered_setups, neighbours, table_rows
+from ._research import MinuteLookup, Universe, find_setups, regime_filter, simulate_all
+from ._validate import paired_test
 
 
 @dataclass(frozen=True)
@@ -85,3 +89,45 @@ def plateau_pick(train: DataFrame, grid: list[GridPoint], b0: GridPoint,
         return b0, {}
     best = min(scores, key=lambda i: (-scores[i], _distance(grid[i], b0), i))
     return grid[best], scores
+
+
+FILTER_COLUMNS = ['fold_id', 'filter', *TABLE_COLUMNS]
+
+
+def filter_table(program: Program, u: Universe, folds: list[Fold], picks: dict[int, GridPoint],
+                 minutes_for: Callable[[Fold], MinuteLookup | None]) -> DataFrame:
+    """Each fold's test window traded by its chosen point alone ('none') and with each filter added alone.
+    Every arm is simulated afresh over the same window, so arms differ only by the filter. `minutes_for(fold)`
+    supplies bars whose RVOL profile is fitted on data up to the fold's cutoff."""
+    rows = []
+    for fold in folds:
+        point, minutes = picks[fold.fold_id], minutes_for(fold)
+        cfg = point.config(program.base)
+        arms = {'none': (cfg, program.base_regime)}
+        arms |= {name: spec.apply(cfg, program.base_regime) for name, spec in program.filters.items()}
+        for name, (arm_cfg, regime) in arms.items():
+            setups, _ = find_setups(u, arm_cfg, fold.test_lo, fold.test_hi)
+            pairs = simulate_all(setups, u.panel, arm_cfg, stop_mode='minute', regime=regime_filter(u, regime),
+                                 minutes=minutes)
+            rows += table_rows(pairs, covered_setups(setups, u.panel, minutes), fold_id=fold.fold_id, filter=name,
+                               point_id=program.grid.index(point))
+    return pd.DataFrame(rows, columns=FILTER_COLUMNS)
+
+
+def filter_increments(arms: DataFrame, months, n_boot: int, seed: int) -> dict[str, dict]:
+    """Per filter: paired test of (rule + filter) − rule over `months`, covered trades only."""
+    covered = arms[arms['covered'] & arms['month'].isin(months)]
+    base = covered[covered['filter'] == 'none']
+    return {name: paired_test(g, base, months, n_boot, seed)
+            for name, g in covered[covered['filter'] != 'none'].groupby('filter')}
+
+
+def holm(pvalues: dict[str, float], alpha: float) -> dict[str, bool]:
+    """Holm step-down at family-wise level alpha; a NaN p-value never passes."""
+    ordered = sorted(pvalues, key=lambda k: (np.isnan(pvalues[k]), pvalues[k]))
+    out, m = {k: False for k in pvalues}, len(pvalues)
+    for rank, name in enumerate(ordered):
+        if not pvalues[name] <= alpha / (m - rank):
+            break
+        out[name] = True
+    return out

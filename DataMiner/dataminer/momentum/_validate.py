@@ -69,19 +69,34 @@ def block_bootstrap(r: DataFrame, n_boot: int = 10_000, seed: int = 0) -> dict:
     return {'mean': float(r['r_net'].mean()), 'lo95': lo, 'hi95': hi, 'months': len(months), 'trades': len(r)}
 
 
+def _boot_diffs(main: DataFrame, control: DataFrame, months, n_boot: int, seed: int) -> np.ndarray:
+    """Per resample of whole months: main's mean R minus control's (NaN where an arm has no trades)."""
+    m_sum, m_cnt = _month_totals(main, months)
+    c_sum, c_cnt = _month_totals(control, months)
+    idx = _draws(len(months), n_boot, seed)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        return m_sum[idx].sum(axis=1) / m_cnt[idx].sum(axis=1) - c_sum[idx].sum(axis=1) / c_cnt[idx].sum(axis=1)
+
+
 def paired_diff(main: DataFrame, control: DataFrame, n_boot: int = 10_000, seed: int = 0) -> dict:
     """Mean R difference (main − control) over the same resampled months, with its percentile interval."""
     months = sorted(set(main['month']) | set(control['month']))
     if main.empty or control.empty:
         return NAN_STATS | {'months': len(months)}
-    m_sum, m_cnt = _month_totals(main, months)
-    c_sum, c_cnt = _month_totals(control, months)
-    idx = _draws(len(months), n_boot, seed)
-    with np.errstate(invalid='ignore', divide='ignore'):
-        diffs = m_sum[idx].sum(axis=1) / m_cnt[idx].sum(axis=1) - c_sum[idx].sum(axis=1) / c_cnt[idx].sum(axis=1)
-    lo, hi = _interval(diffs)
+    lo, hi = _interval(_boot_diffs(main, control, months, n_boot, seed))
     return {'mean': float(main['r_net'].mean() - control['r_net'].mean()), 'lo95': lo, 'hi95': hi,
             'months': len(months)}
+
+
+def paired_test(main: DataFrame, control: DataFrame, months, n_boot: int = 10_000, seed: int = 0) -> dict:
+    """paired_diff over an explicit month list (zero-trade months included), plus the one-sided bootstrap
+    p-value: the share of resamples in which main does not beat control."""
+    if main.empty or control.empty:
+        return NAN_STATS | {'months': len(months), 'p': float('nan')}
+    diffs = _boot_diffs(main, control, months, n_boot, seed)
+    lo, hi = _interval(diffs)
+    return {'mean': float(main['r_net'].mean() - control['r_net'].mean()), 'lo95': lo, 'hi95': hi,
+            'months': len(months), 'p': float(np.mean(diffs[~np.isnan(diffs)] <= 0))}
 
 
 def donchian_signals(panel: dict[str, DataFrame], n: int) -> dict[str, list[int]]:

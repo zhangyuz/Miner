@@ -229,6 +229,15 @@ class TestVolumeProfile(StoreCase):
         self.assertAlmostEqual(prof[389], 1.0)
         self.assertAlmostEqual(prof[200], 0.4)  # minutes without bars carry the last share forward
 
+    def test_profile_ignores_days_after_its_end(self):
+        early, late = date(2024, 3, 1), date(2024, 3, 4)
+        for day, vols in ((early, [10, 30, 60]), (late, [90, 5, 5])):
+            f = vendor_frame('AAPL', day, minutes=('09:30', '09:31', '15:59'))
+            f['volume'] = vols
+            self.store.add(day, ['AAPL'], rth(f))
+        self.assertAlmostEqual(volume_profile(self.store, early, early)[0], 0.1)  # the fold-local fit (cutoff early)
+        self.assertAlmostEqual(volume_profile(self.store, early, late)[0], 0.5)
+
     def test_profile_ignores_the_venue_daily_file(self):
         self.store.add(DAY, ['AAPL'], rth(vendor_frame('AAPL')))
         VenueDaily(Path(self.tmp.name)).add(['AAPL'], daily_vendor('AAPL', pd.bdate_range('2024-01-01', periods=3), 1.0))

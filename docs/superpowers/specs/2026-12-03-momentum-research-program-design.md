@@ -151,3 +151,8 @@ user to check:
     program without asking again; above $15, ask.
 13. **Survivorship:** accepted. The universe stays today's index names; every report states that results are
     conditional on the retained universe (no point-in-time membership, delisted names absent), holdout included.
+14. **Budget, revised (2026-12-04):** the user accepts any price for the program's minute data ("接受任何价格
+    直接跑吧"); purchases run without a further estimate step (a technical cap of $1000 per invocation remains).
+15. **No freeze (2026-12-04):** after the development run (confirmatory inconclusive, development fail, no edge over
+    the daily controls) the user chose not to freeze ("不冻结"). The holdout 2025-12-01..2026-11-30 stays unused and
+    reserved for a revised rule. Next: research Qullamaggie's own material for improvements.

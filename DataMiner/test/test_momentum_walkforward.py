@@ -178,3 +178,98 @@ class TestFilterArms(TestCase):
         u = universe(frame)
         train = training_view(everything_covered(trade_table(SMALL, u, None, u.sessions[0], u.sessions[-1])), fold)
         return plateau_pick(train, SMALL.grid, SMALL.b0, 1), train.reset_index(drop=True).astype({'point_id': int})
+
+
+from dataminer.momentum._program import Thresholds
+from dataminer.momentum._validate import block_bootstrap
+from dataminer.momentum._walkforward import concentration, environment_by_month, program_verdict
+
+TH = Thresholds(min_cell_trades=20, holm_alpha=0.05, env_min_months=6, env_min_trades=15, min_minute_share=0.9)
+
+
+def months_of(start, n):
+    return list(pd.period_range(start, periods=n, freq='M'))
+
+
+def trades_in(months, r, per_month=3, r2x=None):
+    rows = [(m, r, r if r2x is None else r2x) for m in months for _ in range(per_month)]
+    return pd.DataFrame(rows, columns=['month', 'r_net', 'r_net_2x'])
+
+
+class TestCalendarBootstrap(TestCase):
+    def test_zero_trade_months_dilute_the_interval(self):
+        busy = months_of('2020-01', 6)
+        r = pd.DataFrame({'month': busy, 'r_net': [3.0, -1.0, 2.0, -1.0, 1.0, -0.5]})
+        tight = block_bootstrap(r, n_boot=2000, seed=0)
+        wide = block_bootstrap(r, n_boot=2000, seed=0, months=months_of('2020-01', 24))
+        self.assertEqual((tight['months'], wide['months']), (6, 24))
+        self.assertEqual(tight['mean'], wide['mean'])
+        self.assertGreater(wide['hi95'] - wide['lo95'], tight['hi95'] - tight['lo95'])
+
+
+class TestEnvironments(TestCase):
+    def spy(self, path):
+        days = pd.bdate_range('2019-01-01', periods=len(path))
+        return pd.DataFrame({'close': path}, index=days)
+
+    def test_environment_rules(self):
+        n = 400
+        up = self.spy(np.linspace(100, 200, n))
+        down = self.spy(np.linspace(200, 100, n))
+        month = up.index[300].to_period('M') + 1
+        self.assertEqual(environment_by_month(up, [month])[month], 'bull')
+        self.assertEqual(environment_by_month(down, [month])[month], 'bear')
+        dip = up.copy()
+        dip.iloc[295:] = 140.0  # below a still-rising SMA200 (≈150, up from ≈146)
+        self.assertEqual(environment_by_month(dip, [month])[month], 'range')
+        early = up.index[50].to_period('M')
+        self.assertEqual(environment_by_month(up, [early])[early], 'unknown')  # no SMA200 yet
+
+    def test_uses_the_prior_month_end(self):
+        path = np.r_[np.linspace(100, 200, 300), np.full(100, 50.0)]  # crash starts on session 300
+        spy = self.spy(path)
+        crash_month = spy.index[300].to_period('M')
+        month_after = crash_month + 1
+        envs = environment_by_month(spy, [crash_month, month_after])
+        self.assertEqual(envs[crash_month], 'bull')  # judged at the end of the month before the crash
+        self.assertNotEqual(envs[month_after], 'bull')
+
+
+class TestVerdict(TestCase):
+    def setUp(self):
+        self.bull, self.bear = months_of('2020-01', 12), months_of('2021-01', 12)
+        self.envs = {m: 'bull' for m in self.bull} | {m: 'bear' for m in self.bear}
+        self.months = self.bull + self.bear
+
+    def verdict(self, trades, envs=None, months=None):
+        return program_verdict(trades, months or self.months, envs or self.envs, TH, n_boot=500, seed=0)
+
+    def test_pass_needs_all_counted_envs_positive(self):
+        good = pd.concat([trades_in(self.bull, 1.0), trades_in(self.bear, 0.5)])
+        self.assertEqual(self.verdict(good), ('pass', []))
+        mixed = pd.concat([trades_in(self.bull, 2.0), trades_in(self.bear, -0.2)])
+        outcome, codes = self.verdict(mixed)
+        self.assertEqual(outcome, 'fail')
+        self.assertIn('negative_in_bear', codes)
+
+    def test_one_counted_environment_is_inconclusive(self):
+        short = self.bull + self.bear[:5]  # bear: 5 calendar months < 6
+        thin = pd.concat([trades_in(self.bull, 1.0), trades_in(self.bear[:5], 1.0)])
+        self.assertEqual(self.verdict(thin, months=short), ('inconclusive', ['too_few_environments']))
+        sparse = pd.concat([trades_in(self.bull, 1.0), trades_in(self.bear, 1.0, per_month=1)])  # 12 < 15 trades
+        self.assertEqual(self.verdict(sparse), ('inconclusive', ['too_few_environments']))
+
+    def test_negative_lo95_fails_even_with_good_envs(self):
+        noisy = pd.concat([trades_in(self.bull[:6], 3.0), trades_in(self.bull[6:], -2.5),
+                           trades_in(self.bear[:6], 3.0), trades_in(self.bear[6:], -2.5)])
+        outcome, codes = self.verdict(noisy)
+        self.assertEqual((outcome, codes), ('fail', ['negative_lo95']))
+
+    def test_cost_at_twice_fails(self):
+        costly = pd.concat([trades_in(self.bull, 1.0, r2x=-0.1), trades_in(self.bear, 1.0, r2x=-0.1)])
+        self.assertEqual(self.verdict(costly), ('fail', ['cost_2x']))
+
+    def test_concentration(self):
+        r = pd.DataFrame({'month': months_of('2020-01', 4), 'r_net': [10.0, 5.0, -1.0, 0.0]})
+        out = concentration(r, months_of('2020-01', 10))
+        self.assertEqual(out, {'mean': 3.5, 'mean_without_top2': -0.5, 'r_per_month': 1.4, 'trades': 4})

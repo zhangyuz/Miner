@@ -58,14 +58,16 @@ def _interval(values: np.ndarray) -> tuple[float, float]:
 NAN_STATS = {'mean': float('nan'), 'lo95': float('nan'), 'hi95': float('nan')}
 
 
-def block_bootstrap(r: DataFrame, n_boot: int = 10_000, seed: int = 0) -> dict:
-    """Mean net R with a percentile 95% interval from resampling whole calendar months."""
+def block_bootstrap(r: DataFrame, n_boot: int = 10_000, seed: int = 0, months=None) -> dict:
+    """Mean net R with a percentile 95% interval from resampling whole calendar months: the months with trades,
+    or every month in `months` (zero-trade months included)."""
     if r.empty:
-        return NAN_STATS | {'months': 0, 'trades': 0}
-    months = sorted(r['month'].unique())
+        return NAN_STATS | {'months': 0 if months is None else len(months), 'trades': 0}
+    months = sorted(r['month'].unique()) if months is None else list(months)
     sums, counts = _month_totals(r, months)
     idx = _draws(len(months), n_boot, seed)
-    lo, hi = _interval(sums[idx].sum(axis=1) / counts[idx].sum(axis=1))
+    with np.errstate(invalid='ignore', divide='ignore'):
+        lo, hi = _interval(sums[idx].sum(axis=1) / counts[idx].sum(axis=1))
     return {'mean': float(r['r_net'].mean()), 'lo95': lo, 'hi95': hi, 'months': len(months), 'trades': len(r)}
 
 

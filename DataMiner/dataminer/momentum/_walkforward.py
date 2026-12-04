@@ -13,9 +13,10 @@ import numpy as np
 import pandas as pd
 from pandas import DataFrame
 
-from ._program import AXES, TABLE_COLUMNS, FoldSpec, GridPoint, Program, covered_setups, neighbours, table_rows
+from ._program import (AXES, TABLE_COLUMNS, FoldSpec, GridPoint, Program, Thresholds, covered_setups,
+                       neighbours, table_rows)
 from ._research import MinuteLookup, Universe, find_setups, regime_filter, simulate_all
-from ._validate import paired_test
+from ._validate import block_bootstrap, paired_test
 
 
 @dataclass(frozen=True)
@@ -131,3 +132,54 @@ def holm(pvalues: dict[str, float], alpha: float) -> dict[str, bool]:
             break
         out[name] = True
     return out
+
+
+ENV_SMA, ENV_SLOPE = 200, 21  # SPY vs its SMA200, slope over 21 sessions
+
+
+def environment_by_month(spy: DataFrame, months) -> dict[pd.Period, str]:
+    """Market environment of each month from SPY at the prior month end: 'bull' (above a rising SMA200), 'bear'
+    (below a falling one), 'range' otherwise, 'unknown' before SMA200 exists."""
+    close = spy['close'].dropna()
+    sma = close.rolling(ENV_SMA).mean()
+    out = {}
+    for month in months:
+        i = close.index.searchsorted(month.start_time) - 1  # last session before the month
+        if i < ENV_SLOPE or np.isnan(sma.iloc[i - ENV_SLOPE]):
+            out[month] = 'unknown'
+            continue
+        c, s, rising = close.iloc[i], sma.iloc[i], sma.iloc[i] > sma.iloc[i - ENV_SLOPE]
+        out[month] = 'bull' if c > s and rising else 'bear' if c < s and not rising else 'range'
+    return out
+
+
+def program_verdict(trades: DataFrame, months, envs: dict[pd.Period, str], th: Thresholds, n_boot: int,
+                    seed: int) -> tuple[str, list[str]]:
+    """Step-4 bar over every calendar month of the tier (spec resolution 8): lo95 > 0, mean at 2x cost > 0 and
+    the mean positive in every counted environment (>= env_min_months months and >= env_min_trades trades), with
+    at least two counted. Evidence against (any failure) outranks too little evidence ('inconclusive')."""
+    codes = []
+    if not block_bootstrap(trades, n_boot, seed, months=months)['lo95'] > 0:
+        codes.append('negative_lo95')
+    if not trades['r_net_2x'].mean() > 0:
+        codes.append('cost_2x')
+    env_of = trades['month'].map(envs)
+    counted = 0
+    for env in ('bull', 'bear', 'range'):
+        n_months = sum(1 for m in months if envs.get(m) == env)
+        rows = trades[env_of == env]
+        if n_months < th.env_min_months or len(rows) < th.env_min_trades:
+            continue
+        counted += 1
+        if not rows['r_net'].mean() > 0:
+            codes.append(f'negative_in_{env}')
+    if codes:
+        return 'fail', codes
+    return ('inconclusive', ['too_few_environments']) if counted < 2 else ('pass', [])
+
+
+def concentration(trades: DataFrame, months) -> dict:
+    """Reported, not gating: mean R, mean without the two best trades, and R per calendar month."""
+    r = trades['r_net'].sort_values(ascending=False)
+    return {'mean': float(r.mean()), 'mean_without_top2': float(r.iloc[2:].mean()),
+            'r_per_month': float(r.sum() / len(months)), 'trades': len(r)}

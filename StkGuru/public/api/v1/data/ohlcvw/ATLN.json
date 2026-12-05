@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "ATLN",
-    "open": 4.0,
-    "high": 4.4800000191,
-    "low": 4.0,
-    "close": 4.0,
-    "volume": 2700.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "ATLN",
     "open": 4.0,

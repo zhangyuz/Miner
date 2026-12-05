@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "RZLV",
-    "open": 10.75,
-    "high": 10.75,
-    "low": 10.75,
-    "close": 10.75,
-    "volume": 100000.0,
-    "wedge_status": "drop"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "RZLV",
     "open": 10.7600002289,

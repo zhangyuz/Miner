@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "FCEL",
-    "open": 39.0,
-    "high": 39.0,
-    "low": 35.7000007629,
-    "close": 36.0,
-    "volume": 498117.0,
-    "wedge_status": "drop"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "FCEL",
     "open": 36.5999984741,

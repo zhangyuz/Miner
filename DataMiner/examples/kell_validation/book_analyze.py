@@ -95,6 +95,7 @@ def main(suffix: str, out: str) -> None:
                   'mid kept>0': m_kept > 0, f'Holm@{ALPHA:.0%}': holm_ok[name]}
         if name.startswith('1 '):
             up = {u: per[u][name][1].lift_r.mean() for u in ('design', 'mid') if u in per}
+            checks['uptrend pops > 0'] = all(up[u] > 0 for u in up)
             checks['>= half uptrend pops'] = all(info[u][1] >= 0.5 * up[u] for u in up)
         if m_n < MIN_MID:
             verdict = f'too few to judge (mid n={m_n})'
@@ -102,6 +103,16 @@ def main(suffix: str, out: str) -> None:
             verdict = 'ADOPT' if all(checks.values()) else 'reject'
         failed = [k for k, v in checks.items() if not v]
         print(f'{name:32s} pooled t={t_pool:5.2f} p={pvals[name]:.4f}  {verdict:12s} failed: {failed}')
+
+    print('\n== Per stage for decisions 4 and 5a (report only; not in the Holm family): kept - other, R (t)')
+    for name in ('4 early (<2 extensions)', '5a liquid (>=$10, >=1M sh)'):
+        for stage in ('wedge_pop', 'ema_crossback'):
+            cells = []
+            for u in data:
+                kept, other, kind = per[u][name]
+                eff, t = effect(kept[kept.stage == stage], other[other.stage == stage], kind)
+                cells.append(f'{u} {eff:+.3f} ({t:.1f}) n={int((kept.stage == stage).sum())}/{int((other.stage == stage).sum())}')
+            print(f'{name:28s} {stage:13s} ' + ' | '.join(cells))
 
     print('\n== Overlap (decisions 3 and 6): mean lift R and n by bar membership')
     for u, d in data.items():

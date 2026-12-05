@@ -107,7 +107,7 @@ def book_frame(bars: DataFrame, *, rs_rank: Optional[pd.Series], market_close: O
     last_touch = bar.where(lo <= e10).ffill().shift().fillna(-1)                       # before today
     since = bar - last_reclaim
     out['crossback_book'] = ((since >= 1) & (since <= CROSSBACK_WINDOW) & (last_touch <= last_reclaim)
-                             & (lo <= e10) & (c > e20))
+                             & (lo <= e10) & (c > e20) & history)
     out['ema_pullback'] = out['ema_crossback']
     out['extensions'] = extension_count(c.to_numpy(), lo.to_numpy(), e10.to_numpy(), out['atr'].to_numpy(),
                                         out['sma50'].to_numpy())

@@ -287,15 +287,20 @@ The definitions were checked against the book itself (*Victory in Stock Trading*
 |---|---|---|---|---|
 | 1 | Wedge Pop without the uptrend requirement (bottoming pops; first reclaim) | bottoming pops' own lift: −0.05 / +0.19 / +0.19 / −0.09 | 0.5 | reject: negative on design; below half the uptrend pops' lift |
 | 2 | EMA10/20 converging before the pop (gap in the stock's own bottom 20%) | −0.19 / +0.05 / +0.02 / +0.37 | −0.6 | reject |
-| 3 | Crossback = first EMA10 touch within 15 sessions of a reclaim (vs today's "pullback after an extension") | −0.05 / +0.03 / −0.02 / −0.00 | −0.6 | reject |
+| 3 | Crossback = first EMA10 touch within 15 sessions of a reclaim (vs today's "pullback after an extension") | −0.06 / +0.03 / −0.03 / −0.00 | −0.9 | reject |
 | 4 | Early in the trend (< 2 extension episodes) vs late | +0.04 / +0.04 / +0.01 / +0.02 | 0.8 | reject (Holm): right sign everywhere, too small to separate from noise |
 | 5a | Price ≥ $10 and ≥ 1M shares/day | −0.12 / −0.12 / −0.01 / +0.14 | −2.0 | reject: the liquid names do *worse* (as H6 found) |
 | 5b | QQQ > EMA20 instead of ^SPX > SMA200 | −0.01 / +0.02 / −0.01 / −0.02 | −0.1 | reject: no difference |
 | 6 | Pop volume vs the 50-day median instead of the mean | −0.01 / −0.04 / +0.01 / −0.03 | −0.9 | reject |
 
+Per stage (report only), early − late: Wedge Pops +0.25 / −0.08 / +0.44 / −0.35 (few late
+pops; the signs flip), Crossbacks +0.02 / +0.02 / −0.00 / +0.03. Liquid − illiquid
+Crossbacks: −0.11 (t −2.0) / −0.14 (t −2.0) / −0.00 / +0.16.
+
 Dose-response (diagnostic): no measure shows a consistent trend in both design and mid. The
 EMA gap, the extension count, RS and distance from SMA200 are all flat. Pop volume rises with
-lift on `mid` (rho +0.12, p 0.04) but not on design.
+lift on `mid` (rho +0.12, p 0.04) but not on design. Lift in R is heavy-tailed (the median
+lift is negative for every definition), so the averages come from a minority of large winners.
 
 **The current production rules hold up on the unseen `mid` names.** This is the first
 out-of-sample read of the rules as they ship: the Wedge Pop needs an RS-line high, and the
@@ -325,7 +330,8 @@ Caveats:
 
 - `mid` is today's members, so it carries survivorship bias. The same-day controls come from
   the same universe and cancel the shared part.
-- Decisions 3 and 5b compare overlapping signal sets. The overlap tables are in the
+- Decisions 3 and 5b compare overlapping signal sets. In decision 6, `pop_median` contains
+  every `pop_book` trade, so that test rests on the 40–60 pops only the median rule adds. The overlap tables are in the
   analysis output.
 
 No production change follows from this test. The next candidates are the book's exits:

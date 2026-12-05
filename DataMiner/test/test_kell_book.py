@@ -132,6 +132,12 @@ class BookCrossbackTest(TestCase):
         hits = list(np.flatnonzero(book(bars)['crossback_book'].to_numpy()))
         self.assertEqual(hits, [t1])
 
+    def test_needs_250_bars_of_history_like_production(self):
+        bars, r, (t,) = reclaim_then_touch(5)
+        young = bars.iloc[150:]                      # the touch now sits at bar t - 150 < 250
+        self.assertLess(t - 150, 250)
+        self.assertFalse(book(young)['crossback_book'].any())
+
     def test_pullback_rule_is_production_crossback_without_rs(self):
         bars = crossback_bars()
         rs = pd.Series(0.1, index=bars.index)   # bottom of the RS ranks: production would drop it

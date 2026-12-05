@@ -22,6 +22,11 @@ class IsharesScraper(SingletonParent):
         'iwm': 'https://www.ishares.com/us/products/239710/ishares-russell-2000-etf'
     }
 
+    # Names are cut at 34 characters, so a warrant may end 'EQUITY WA' or 'WARRAN', or carry 'EXP ...'.
+    # Rights and CVRs only as the last word: 'CVR ENERGY INC' is a stock.
+    NON_STOCK_NAME = (r'\bWARRANTS?\b|\bWARR[ANTS]*$|\bEQUITY W[ARNTS]*$'
+                      r'|\b(?:RIGHTS?|CVRS?)\s*$')
+
     def __init__(self):
         pass
 
@@ -103,6 +108,8 @@ class IsharesScraper(SingletonParent):
             if 'Type' in data.columns:
                 data = data[data['Type'] == 'EQUITY']
             data = data.dropna(subset=['Ticker', 'Name'])
+            # iShares lists distributed warrants/rights as 'Equity' (e.g. ENVXW in IWM): not stocks.
+            data = data[~data['Name'].str.contains(IsharesScraper.NON_STOCK_NAME, case=False, regex=True)]
             data = data[['Ticker', 'Name']]
             data['Ticker'] = data['Ticker'].str.replace(r' ([A-Z])$', r'-\1', regex=True)
             data.sort_values(by=['Ticker'], ascending=True,

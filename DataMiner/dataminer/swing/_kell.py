@@ -78,6 +78,18 @@ def rs_line_high(close: pd.Series, market_close: pd.Series, window: int = RS_LIN
     return (line >= line.rolling(window).max()).fillna(False)
 
 
+def wedge_drift(frame: DataFrame) -> pd.Series:
+    """Before today: at least 3 of the last 5 closes below EMA10 and the last 10 highs not rising."""
+    c, e10, atr = frame['close'], frame['ema10'], frame['atr']
+    return ((c < e10).shift().rolling(5).sum() >= 3) & (_rolling_slope(frame['high'].shift()) / atr.shift() <= 0)
+
+
+def reclaim(frame: DataFrame) -> pd.Series:
+    """Close above EMA10 and EMA20 after the previous close was below either."""
+    c, e10, e20 = frame['close'], frame['ema10'], frame['ema20']
+    return (c > e10) & (c > e20) & ((c.shift() < e10.shift()) | (c.shift() < e20.shift()))
+
+
 def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Optional[pd.Series],
                market_close: Optional[pd.Series]) -> DataFrame:
     """Indicators, ``wedge_pop`` / ``ema_crossback`` flags and ``stop`` for daily OHLCV bars.
@@ -104,8 +116,8 @@ def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Opti
     ext10 = (c - e10) / atr
 
     uptrend = (c > sma200) & (sma50 > sma200)
-    wedge = ((c < e10).shift().rolling(5).sum() >= 3) & (_rolling_slope(h.shift()) / atr.shift() <= 0)
-    cross_up = (c > e10) & (c > e20) & ((c.shift() < e10.shift()) | (c.shift() < e20.shift()))
+    wedge = wedge_drift(out)
+    cross_up = reclaim(out)
     pop = cross_up & (out['clv'] >= 0.5) & (out['rvol'] >= POP_RVOL)
     advance = ((ext10.shift().rolling(15).max() >= 2) & (e10 > e20) & (e20 > sma50)
                & (sma50 > sma50.shift(20)) & (c > sma200))

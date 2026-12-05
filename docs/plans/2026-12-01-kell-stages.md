@@ -262,3 +262,71 @@ high. Before, the ▲ marker only ranked pops; now it filters them.
     2020–26 −0.41%.
   - ▲ pops: +1.17% in design and +1.80% on fresh names (t = 1.6).
 - **Next test.** It can only be judged on data that arrives from now on.
+
+## Book rules test (2026-12-05)
+
+The definitions were checked against the book itself (*Victory in Stock Trading*, 2021).
+
+- **Rules and pass criteria.** All rules and adoption criteria were fixed before any run in
+  `docs/superpowers/specs/2026-12-05-kell-book-rules-design.md`.
+- **Verdict universe.** `mid` = the 480 of 510 current Russell 1000 names outside
+  SPX/NDX/IWM with at least 400 bars. No Kell research had read them.
+- **Measurement.** As on 12-02: matched same-day controls and liquidity costs. Outcomes are
+  in R. The difference test is month-clustered and pools design+mid, with Holm over 7
+  decisions at 10%. A date-fixed-effects regression, clustered by date and ticker, is the
+  cross-check.
+- **Scripts:**
+  - `examples/kell_validation/book_rules.py` reproduces `validate.py`'s lift exactly on a
+    40-name sample;
+  - `examples/kell_validation/book_analyze.py` makes the decisions.
+- **Outputs** are in `~/miner-data/research/kell_book/`.
+
+**Every change was rejected.**
+
+| # | Book rule | Effect in R: design / mid / explored / fresh | pooled t | Verdict |
+|---|---|---|---|---|
+| 1 | Wedge Pop without the uptrend requirement (bottoming pops; first reclaim) | bottoming pops' own lift: −0.05 / +0.19 / +0.19 / −0.09 | 0.5 | reject: negative on design; below half the uptrend pops' lift |
+| 2 | EMA10/20 converging before the pop (gap in the stock's own bottom 20%) | −0.19 / +0.05 / +0.02 / +0.37 | −0.6 | reject |
+| 3 | Crossback = first EMA10 touch within 15 sessions of a reclaim (vs today's "pullback after an extension") | −0.05 / +0.03 / −0.02 / −0.00 | −0.6 | reject |
+| 4 | Early in the trend (< 2 extension episodes) vs late | +0.04 / +0.04 / +0.01 / +0.02 | 0.8 | reject (Holm): right sign everywhere, too small to separate from noise |
+| 5a | Price ≥ $10 and ≥ 1M shares/day | −0.12 / −0.12 / −0.01 / +0.14 | −2.0 | reject: the liquid names do *worse* (as H6 found) |
+| 5b | QQQ > EMA20 instead of ^SPX > SMA200 | −0.01 / +0.02 / −0.01 / −0.02 | −0.1 | reject: no difference |
+| 6 | Pop volume vs the 50-day median instead of the mean | −0.01 / −0.04 / +0.01 / −0.03 | −0.9 | reject |
+
+Dose-response (diagnostic): no measure shows a consistent trend in both design and mid. The
+EMA gap, the extension count, RS and distance from SMA200 are all flat. Pop volume rises with
+lift on `mid` (rho +0.12, p 0.04) but not on design.
+
+**The current production rules hold up on the unseen `mid` names.** This is the first
+out-of-sample read of the rules as they ship: the Wedge Pop needs an RS-line high, and the
+Crossback needs RS in the top 20%.
+
+| Universe | Wedge Pop: n, lift R (t), lift % | EMA Crossback: n, lift R (t), lift % |
+|---|---|---|
+| design | 719, +0.25 (3.4), +1.18% | 6554, +0.09 (3.5), +0.39% |
+| **mid** | **530, +0.16 (1.9), +1.41%** | **4798, +0.06 (1.3), +0.14%** |
+| explored | 1518, +0.08 (1.6), +0.42% | 15115, +0.08 (3.7), +0.43% |
+| fresh | 386, +0.15 (1.5), +1.78% | 3531, +0.07 (1.9), +0.39% |
+
+- The Wedge Pop is positive in all three periods on `mid`: +0.19, +0.14 and +0.16 R. The
+  fixed-effects regression gives t = 2.0 on `mid`.
+- The Crossback is positive on `mid` but weak. It is negative in 2013–19 (−0.07 R).
+- Both stay positive in every universe.
+
+What this means:
+
+- The production stages already capture what the book's rules add. The book's literal
+  definitions (rule J, rule M, the liquidity floor, the QQQ line) do not improve them on any
+  universe that was not used to write them.
+- The book's strongest claim, that late-trend entries do worse, shows the right sign
+  everywhere but is too small to act on (about +0.03 R).
+
+Caveats:
+
+- `mid` is today's members, so it carries survivorship bias. The same-day controls come from
+  the same universe and cancel the shared part.
+- Decisions 3 and 5b compare overlapping signal sets. The overlap tables are in the
+  analysis output.
+
+No production change follows from this test. The next candidates are the book's exits:
+ignition-bar stops, the reconfirmation stop, and the adaptive 10/20 EMA trail.

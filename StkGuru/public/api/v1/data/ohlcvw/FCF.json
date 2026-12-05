@@ -7508,5 +7508,15 @@
     "close": 19.5,
     "volume": 1015625.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "FCF",
+    "open": 19.7399997711,
+    "high": 19.7950000763,
+    "low": 19.4549999237,
+    "close": 19.4799995422,
+    "volume": 936674.0,
+    "wedge_status": "none"
   }
 ]

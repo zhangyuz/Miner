@@ -7508,5 +7508,15 @@
     "close": 55.0,
     "volume": 5565073.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "OXY",
+    "open": 54.8300018311,
+    "high": 54.8699989319,
+    "low": 53.7750015259,
+    "close": 54.5600013733,
+    "volume": 7688912.0,
+    "wedge_status": "none"
   }
 ]

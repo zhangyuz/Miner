@@ -7508,5 +7508,15 @@
     "close": 55.5,
     "volume": 785351.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "NJR",
+    "open": 56.1399993896,
+    "high": 56.1749992371,
+    "low": 55.5449981689,
+    "close": 55.8400001526,
+    "volume": 439822.0,
+    "wedge_status": "none"
   }
 ]

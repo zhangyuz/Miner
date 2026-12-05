@@ -7508,5 +7508,15 @@
     "close": 12.0,
     "volume": 8524648.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ACI",
+    "open": 12.2399997711,
+    "high": 12.6149997711,
+    "low": 12.0901002884,
+    "close": 12.3999996185,
+    "volume": 7664853.0,
+    "wedge_status": "none"
   }
 ]

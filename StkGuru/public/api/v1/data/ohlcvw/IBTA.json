@@ -6148,5 +6148,15 @@
     "close": 58.4500007629,
     "volume": 728627.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "IBTA",
+    "open": 58.5,
+    "high": 58.9900016785,
+    "low": 56.3400001526,
+    "close": 56.8699989319,
+    "volume": 358672.0,
+    "wedge_status": "none"
   }
 ]

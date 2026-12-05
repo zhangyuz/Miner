@@ -7508,5 +7508,15 @@
     "close": 68.0,
     "volume": 2008970.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "FTV",
+    "open": 68.4199981689,
+    "high": 68.8799972534,
+    "low": 68.1399993896,
+    "close": 68.4300003052,
+    "volume": 2770966.0,
+    "wedge_status": "none"
   }
 ]

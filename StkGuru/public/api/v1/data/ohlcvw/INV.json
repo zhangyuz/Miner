@@ -7508,5 +7508,15 @@
     "close": 0.275000006,
     "volume": 1573077084.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "INV",
+    "open": 0.150000006,
+    "high": 0.1817000061,
+    "low": 0.125,
+    "close": 0.1307000071,
+    "volume": 85250052.0,
+    "wedge_status": "none"
   }
 ]

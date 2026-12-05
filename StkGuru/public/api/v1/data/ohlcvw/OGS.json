@@ -7508,5 +7508,15 @@
     "close": 85.5500030518,
     "volume": 809364.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "OGS",
+    "open": 86.25,
+    "high": 86.8499984741,
+    "low": 85.4800033569,
+    "close": 85.8000030518,
+    "volume": 595617.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 102.9000015259,
     "volume": 4168774.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "NRG",
+    "open": 99.0,
+    "high": 100.9899978638,
+    "low": 98.0,
+    "close": 99.3899993896,
+    "volume": 6971672.0,
+    "wedge_status": "none"
   }
 ]

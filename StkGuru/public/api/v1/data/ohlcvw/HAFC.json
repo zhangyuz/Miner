@@ -7508,5 +7508,15 @@
     "close": 29.6599998474,
     "volume": 285068.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "HAFC",
+    "open": 30.0300006866,
+    "high": 30.0400009155,
+    "low": 29.3999996185,
+    "close": 29.5,
+    "volume": 150100.0,
+    "wedge_status": "none"
   }
 ]

@@ -2998,5 +2998,15 @@
     "close": 20.0,
     "volume": 1739012.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ARX",
+    "open": 20.0300006866,
+    "high": 20.0499992371,
+    "low": 19.9899997711,
+    "close": 20.0100002289,
+    "volume": 903095.0,
+    "wedge_status": "none"
   }
 ]

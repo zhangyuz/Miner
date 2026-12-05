@@ -7508,5 +7508,15 @@
     "close": 249.6999969482,
     "volume": 6393383.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ACN",
+    "open": 254.0,
+    "high": 265.049987793,
+    "low": 250.0,
+    "close": 256.6300048828,
+    "volume": 5712825.0,
+    "wedge_status": "none"
   }
 ]

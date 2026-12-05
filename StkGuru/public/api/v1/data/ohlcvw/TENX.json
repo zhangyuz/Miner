@@ -7508,5 +7508,15 @@
     "close": 1.3999999762,
     "volume": 722779.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "TENX",
+    "open": 1.4199999571,
+    "high": 1.4199999571,
+    "low": 1.3300000429,
+    "close": 1.3300000429,
+    "volume": 551014.0,
+    "wedge_status": "none"
   }
 ]

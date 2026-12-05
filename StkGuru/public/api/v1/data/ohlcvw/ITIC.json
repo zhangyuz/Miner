@@ -7508,5 +7508,15 @@
     "close": 240.0500030518,
     "volume": 21749.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ITIC",
+    "open": 243.9550018311,
+    "high": 247.3699035645,
+    "low": 239.5,
+    "close": 240.0899963379,
+    "volume": 34206.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 6.8200001717,
     "volume": 941897.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "RXST",
+    "open": 6.8800001144,
+    "high": 7.1100001335,
+    "low": 6.4699997902,
+    "close": 6.9699997902,
+    "volume": 913631.0,
+    "wedge_status": "none"
   }
 ]

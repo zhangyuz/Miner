@@ -838,5 +838,15 @@
     "close": 8.6499996185,
     "volume": 1329928.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "AADX",
+    "open": 8.5600004196,
+    "high": 8.7160997391,
+    "low": 8.1149997711,
+    "close": 8.1800003052,
+    "volume": 1482840.0,
+    "wedge_status": "none"
   }
 ]

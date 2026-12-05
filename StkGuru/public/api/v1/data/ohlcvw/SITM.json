@@ -7508,5 +7508,15 @@
     "close": 472.5,
     "volume": 681841.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SITM",
+    "open": 441.0,
+    "high": 448.5150146484,
+    "low": 423.3900146484,
+    "close": 424.3099975586,
+    "volume": 739516.0,
+    "wedge_status": "none"
   }
 ]

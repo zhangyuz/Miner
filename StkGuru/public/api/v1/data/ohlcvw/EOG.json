@@ -7508,5 +7508,15 @@
     "close": 149.75,
     "volume": 2937198.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "EOG",
+    "open": 149.9799957275,
+    "high": 150.625,
+    "low": 148.7700042725,
+    "close": 149.9100036621,
+    "volume": 2861825.0,
+    "wedge_status": "none"
   }
 ]

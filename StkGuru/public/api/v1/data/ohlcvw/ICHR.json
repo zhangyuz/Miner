@@ -7508,5 +7508,15 @@
     "close": 29.0400009155,
     "volume": 928672.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ICHR",
+    "open": 27.3099994659,
+    "high": 28.0,
+    "low": 26.2649993896,
+    "close": 27.1299991608,
+    "volume": 962468.0,
+    "wedge_status": "none"
   }
 ]

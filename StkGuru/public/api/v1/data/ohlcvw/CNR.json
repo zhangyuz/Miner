@@ -7508,5 +7508,15 @@
     "close": 77.6500015259,
     "volume": 802362.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CNR",
+    "open": 76.5,
+    "high": 76.8199996948,
+    "low": 73.8899993896,
+    "close": 74.3399963379,
+    "volume": 691093.0,
+    "wedge_status": "none"
   }
 ]

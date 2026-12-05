@@ -7508,5 +7508,15 @@
     "close": 3.2000000477,
     "volume": 691239.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "WHWK",
+    "open": 3.2000000477,
+    "high": 3.2799999714,
+    "low": 3.1199998856,
+    "close": 3.2300000191,
+    "volume": 266646.0,
+    "wedge_status": "none"
   }
 ]

@@ -5048,5 +5048,15 @@
     "close": 5.9000000954,
     "volume": 514246.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "BIOA",
+    "open": 5.9000000954,
+    "high": 6.0900001526,
+    "low": 5.4699997902,
+    "close": 5.4800000191,
+    "volume": 566538.0,
+    "wedge_status": "none"
   }
 ]

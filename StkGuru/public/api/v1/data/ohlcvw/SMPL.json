@@ -7508,5 +7508,15 @@
     "close": 12.75,
     "volume": 1807952.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SMPL",
+    "open": 12.779999733,
+    "high": 13.1999998093,
+    "low": 12.7437000275,
+    "close": 12.8100004196,
+    "volume": 1549499.0,
+    "wedge_status": "none"
   }
 ]

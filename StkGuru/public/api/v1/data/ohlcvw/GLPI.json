@@ -7508,5 +7508,15 @@
     "close": 37.5,
     "volume": 3438891.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "GLPI",
+    "open": 37.0299987793,
+    "high": 37.2150001526,
+    "low": 36.7449989319,
+    "close": 37.0400009155,
+    "volume": 2332116.0,
+    "wedge_status": "none"
   }
 ]

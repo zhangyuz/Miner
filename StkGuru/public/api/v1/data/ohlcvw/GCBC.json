@@ -7508,5 +7508,15 @@
     "close": 33.8600006104,
     "volume": 18807.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "GCBC",
+    "open": 33.7249984741,
+    "high": 34.0,
+    "low": 33.7050018311,
+    "close": 33.8800010681,
+    "volume": 17197.0,
+    "wedge_status": "none"
   }
 ]

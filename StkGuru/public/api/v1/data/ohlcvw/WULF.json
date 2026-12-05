@@ -7508,5 +7508,15 @@
     "close": 12.8999996185,
     "volume": 38750127.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "WULF",
+    "open": 12.1099996567,
+    "high": 12.25,
+    "low": 10.9200000763,
+    "close": 11.029999733,
+    "volume": 62295387.0,
+    "wedge_status": "none"
   }
 ]

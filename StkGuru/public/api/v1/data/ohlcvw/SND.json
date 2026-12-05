@@ -7508,5 +7508,15 @@
     "close": 4.5300002098,
     "volume": 121120.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SND",
+    "open": 4.5,
+    "high": 4.6599998474,
+    "low": 4.4485001564,
+    "close": 4.6199998856,
+    "volume": 172661.0,
+    "wedge_status": "pop"
   }
 ]

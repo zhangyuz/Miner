@@ -7508,5 +7508,15 @@
     "close": 39.3699989319,
     "volume": 87458.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CBNK",
+    "open": 39.9300003052,
+    "high": 39.9300003052,
+    "low": 39.25,
+    "close": 39.3100013733,
+    "volume": 41440.0,
+    "wedge_status": "none"
   }
 ]

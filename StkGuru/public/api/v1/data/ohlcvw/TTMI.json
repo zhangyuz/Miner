@@ -7508,5 +7508,15 @@
     "close": 73.4800033569,
     "volume": 2207632.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "TTMI",
+    "open": 69.2600021362,
+    "high": 70.0,
+    "low": 64.9003982544,
+    "close": 65.4300003052,
+    "volume": 3091465.0,
+    "wedge_status": "none"
   }
 ]

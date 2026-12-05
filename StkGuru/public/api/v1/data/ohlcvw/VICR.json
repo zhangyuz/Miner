@@ -7508,5 +7508,15 @@
     "close": 156.9900054932,
     "volume": 832162.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "VICR",
+    "open": 146.9799957275,
+    "high": 148.0,
+    "low": 138.2599945068,
+    "close": 140.75,
+    "volume": 778176.0,
+    "wedge_status": "none"
   }
 ]

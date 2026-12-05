@@ -7508,5 +7508,15 @@
     "close": 180.3000030518,
     "volume": 227794.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "HURN",
+    "open": 185.0,
+    "high": 188.0,
+    "low": 184.1401062012,
+    "close": 185.5899963379,
+    "volume": 179935.0,
+    "wedge_status": "none"
   }
 ]

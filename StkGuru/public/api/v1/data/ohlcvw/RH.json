@@ -7508,5 +7508,15 @@
     "close": 98.3899993896,
     "volume": 1107823.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "RH",
+    "open": 100.5599975586,
+    "high": 103.25,
+    "low": 96.25,
+    "close": 97.8700027466,
+    "volume": 1570306.0,
+    "wedge_status": "none"
   }
 ]

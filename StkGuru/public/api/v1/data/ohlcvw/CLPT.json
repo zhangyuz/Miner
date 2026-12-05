@@ -7508,5 +7508,15 @@
     "close": 7.5900001526,
     "volume": 649916.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CLPT",
+    "open": 7.5399999619,
+    "high": 7.6999001503,
+    "low": 7.3299999237,
+    "close": 7.4200000763,
+    "volume": 443622.0,
+    "wedge_status": "none"
   }
 ]

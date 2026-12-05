@@ -7508,5 +7508,15 @@
     "close": 0.9115999937,
     "volume": 1026078.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "AMTX",
+    "open": 0.9169999957,
+    "high": 0.939899981,
+    "low": 0.8700500131,
+    "close": 0.8899999857,
+    "volume": 1017963.0,
+    "wedge_status": "none"
   }
 ]

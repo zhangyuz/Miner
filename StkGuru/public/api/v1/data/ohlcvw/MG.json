@@ -7508,5 +7508,15 @@
     "close": 20.2700004578,
     "volume": 480457.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "MG",
+    "open": 20.2800006866,
+    "high": 20.2900009155,
+    "low": 20.25,
+    "close": 20.25,
+    "volume": 436259.0,
+    "wedge_status": "none"
   }
 ]

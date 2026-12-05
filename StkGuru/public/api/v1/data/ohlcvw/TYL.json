@@ -7508,5 +7508,15 @@
     "close": 418.0,
     "volume": 455811.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "TYL",
+    "open": 426.049987793,
+    "high": 437.3599853516,
+    "low": 425.0,
+    "close": 426.1900024414,
+    "volume": 542864.0,
+    "wedge_status": "none"
   }
 ]

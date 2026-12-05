@@ -7508,5 +7508,15 @@
     "close": 187.8099975586,
     "volume": 258140.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ENSG",
+    "open": 189.5,
+    "high": 193.5800018311,
+    "low": 188.6000061035,
+    "close": 193.4199981689,
+    "volume": 326198.0,
+    "wedge_status": "none"
   }
 ]

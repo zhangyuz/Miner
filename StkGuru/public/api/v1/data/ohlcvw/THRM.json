@@ -7508,5 +7508,15 @@
     "close": 30.6599998474,
     "volume": 610905.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "THRM",
+    "open": 30.5400009155,
+    "high": 30.9699993134,
+    "low": 30.3999996185,
+    "close": 30.75,
+    "volume": 495191.0,
+    "wedge_status": "none"
   }
 ]

@@ -3328,5 +3328,15 @@
     "close": 45.6100006104,
     "volume": 23939174.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CRCL",
+    "open": 45.0699996948,
+    "high": 46.25,
+    "low": 43.5999984741,
+    "close": 44.7000007629,
+    "volume": 12839548.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 1889.9899902344,
     "volume": 36143.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "BH.A",
+    "open": 1868.8100585938,
+    "high": 2031.0,
+    "low": 1879.0,
+    "close": 2030.8299560547,
+    "volume": 17452.0,
+    "wedge_status": "none"
   }
 ]

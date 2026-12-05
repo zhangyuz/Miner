@@ -7508,5 +7508,15 @@
     "close": 4.1500000954,
     "volume": 3659878.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CLOV",
+    "open": 4.1700000763,
+    "high": 4.25,
+    "low": 4.0450000763,
+    "close": 4.0599999428,
+    "volume": 2903653.0,
+    "wedge_status": "none"
   }
 ]

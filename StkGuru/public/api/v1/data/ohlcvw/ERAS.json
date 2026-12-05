@@ -7508,5 +7508,15 @@
     "close": 18.7099990845,
     "volume": 2735586.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ERAS",
+    "open": 18.5200004578,
+    "high": 19.5,
+    "low": 18.5200004578,
+    "close": 19.1000003815,
+    "volume": 6660789.0,
+    "wedge_status": "none"
   }
 ]

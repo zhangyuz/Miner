@@ -7508,5 +7508,15 @@
     "close": 2.0,
     "volume": 1942902.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "TBLA",
+    "open": 2.0199999809,
+    "high": 2.0599999428,
+    "low": 1.9550000429,
+    "close": 1.9800000191,
+    "volume": 2153314.0,
+    "wedge_status": "none"
   }
 ]

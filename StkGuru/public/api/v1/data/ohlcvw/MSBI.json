@@ -7508,5 +7508,15 @@
     "close": 28.6399993896,
     "volume": 194329.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "MSBI",
+    "open": 28.8700008392,
+    "high": 29.0,
+    "low": 28.0200004578,
+    "close": 28.3500003815,
+    "volume": 149261.0,
+    "wedge_status": "none"
   }
 ]

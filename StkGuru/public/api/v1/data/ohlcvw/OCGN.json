@@ -7508,5 +7508,15 @@
     "close": 0.9681000113,
     "volume": 8502716.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "OCGN",
+    "open": 1.0,
+    "high": 1.1299999952,
+    "low": 0.9894999862,
+    "close": 1.1100000143,
+    "volume": 15785965.0,
+    "wedge_status": "none"
   }
 ]

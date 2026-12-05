@@ -7508,5 +7508,15 @@
     "close": 3.9400000572,
     "volume": 135048.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ORMP",
+    "open": 3.9400000572,
+    "high": 4.0100002289,
+    "low": 3.8900001049,
+    "close": 3.8900001049,
+    "volume": 109278.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 245.9600067139,
     "volume": 8299237.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "MRNA",
+    "open": 246.3999938965,
+    "high": 260.0,
+    "low": 240.5,
+    "close": 253.3399963379,
+    "volume": 7754730.0,
+    "wedge_status": "none"
   }
 ]

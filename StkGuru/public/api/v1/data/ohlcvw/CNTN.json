@@ -7508,5 +7508,15 @@
     "close": 1.2350000143,
     "volume": 664231.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CNTN",
+    "open": 1.2300000191,
+    "high": 1.25,
+    "low": 1.131000042,
+    "close": 1.1950000525,
+    "volume": 752743.0,
+    "wedge_status": "none"
   }
 ]

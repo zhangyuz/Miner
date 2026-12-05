@@ -7508,5 +7508,15 @@
     "close": 93.9400024414,
     "volume": 1415571.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "PNFP",
+    "open": 95.0,
+    "high": 94.5500030518,
+    "low": 93.0849990845,
+    "close": 93.5199966431,
+    "volume": 1904525.0,
+    "wedge_status": "none"
   }
 ]

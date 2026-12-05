@@ -7508,5 +7508,15 @@
     "close": 81.7600021362,
     "volume": 73576.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "IRMD",
+    "open": 82.0,
+    "high": 83.2900009155,
+    "low": 81.3099975586,
+    "close": 81.7900009155,
+    "volume": 72728.0,
+    "wedge_status": "none"
   }
 ]

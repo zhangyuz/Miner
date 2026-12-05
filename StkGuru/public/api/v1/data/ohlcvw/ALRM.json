@@ -7508,5 +7508,15 @@
     "close": 67.1399993896,
     "volume": 501842.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ALRM",
+    "open": 67.625,
+    "high": 68.8399963379,
+    "low": 67.1399993896,
+    "close": 68.4300003052,
+    "volume": 368633.0,
+    "wedge_status": "none"
   }
 ]

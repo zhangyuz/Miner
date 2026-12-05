@@ -7508,5 +7508,15 @@
     "close": 0.6606000066,
     "volume": 266233.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CVRX",
+    "open": 0.6607000232,
+    "high": 0.6776000261,
+    "low": 0.6313999891,
+    "close": 0.659799993,
+    "volume": 167791.0,
+    "wedge_status": "none"
   }
 ]

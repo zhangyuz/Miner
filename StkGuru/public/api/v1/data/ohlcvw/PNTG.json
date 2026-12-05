@@ -7508,5 +7508,15 @@
     "close": 35.5,
     "volume": 323657.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "PNTG",
+    "open": 35.9500007629,
+    "high": 38.1599998474,
+    "low": 35.9500007629,
+    "close": 36.1800003052,
+    "volume": 264276.0,
+    "wedge_status": "none"
   }
 ]

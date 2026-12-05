@@ -7508,5 +7508,15 @@
     "close": 30.8999996185,
     "volume": 90791.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "FCCO",
+    "open": 31.0,
+    "high": 31.1949996948,
+    "low": 30.8500003815,
+    "close": 30.9699993134,
+    "volume": 54719.0,
+    "wedge_status": "none"
   }
 ]

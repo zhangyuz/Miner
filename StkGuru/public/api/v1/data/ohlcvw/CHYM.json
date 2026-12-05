@@ -3278,5 +3278,15 @@
     "close": 35.5099983215,
     "volume": 9786883.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CHYM",
+    "open": 35.7900009155,
+    "high": 36.2900009155,
+    "low": 35.0,
+    "close": 35.2400016785,
+    "volume": 7010685.0,
+    "wedge_status": "none"
   }
 ]

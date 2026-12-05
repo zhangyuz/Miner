@@ -7508,5 +7508,15 @@
     "close": 21.5,
     "volume": 34126.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "OFLX",
+    "open": 21.4099998474,
+    "high": 21.448299408,
+    "low": 21.0100002289,
+    "close": 21.1000003815,
+    "volume": 33632.0,
+    "wedge_status": "none"
   }
 ]

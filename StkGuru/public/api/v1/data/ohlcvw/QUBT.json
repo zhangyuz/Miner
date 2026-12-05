@@ -7508,5 +7508,15 @@
     "close": 6.2100000381,
     "volume": 28010736.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "QUBT",
+    "open": 6.0199999809,
+    "high": 6.3600001335,
+    "low": 5.5,
+    "close": 5.6300001144,
+    "volume": 15448480.0,
+    "wedge_status": "none"
   }
 ]

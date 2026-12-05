@@ -7508,5 +7508,15 @@
     "close": 3.4200000763,
     "volume": 484600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "INSE",
+    "open": 3.4400000572,
+    "high": 3.5009999275,
+    "low": 3.2049999237,
+    "close": 3.2200000286,
+    "volume": 317560.0,
+    "wedge_status": "none"
   }
 ]

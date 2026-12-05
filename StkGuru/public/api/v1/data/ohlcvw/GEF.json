@@ -7508,5 +7508,15 @@
     "close": 67.7699966431,
     "volume": 329275.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "GEF",
+    "open": 68.3000030518,
+    "high": 68.8030014038,
+    "low": 67.1900024414,
+    "close": 67.5,
+    "volume": 243918.0,
+    "wedge_status": "none"
   }
 ]

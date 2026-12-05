@@ -7508,5 +7508,15 @@
     "close": 82.5500030518,
     "volume": 115358.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "GHM",
+    "open": 80.5299987793,
+    "high": 82.0498962402,
+    "low": 80.0,
+    "close": 81.5400009155,
+    "volume": 91750.0,
+    "wedge_status": "none"
   }
 ]

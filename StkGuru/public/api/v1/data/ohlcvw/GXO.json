@@ -7508,5 +7508,15 @@
     "close": 59.8300018311,
     "volume": 1547254.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "GXO",
+    "open": 60.0,
+    "high": 60.8400001526,
+    "low": 59.6199989319,
+    "close": 59.7000007629,
+    "volume": 1002163.0,
+    "wedge_status": "none"
   }
 ]

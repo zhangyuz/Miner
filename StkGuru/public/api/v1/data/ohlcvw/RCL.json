@@ -7508,5 +7508,15 @@
     "close": 333.1000061035,
     "volume": 1199042.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "RCL",
+    "open": 334.5,
+    "high": 336.0,
+    "low": 329.0,
+    "close": 329.6199951172,
+    "volume": 1248461.0,
+    "wedge_status": "none"
   }
 ]

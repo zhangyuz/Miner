@@ -7508,5 +7508,15 @@
     "close": 0.396299988,
     "volume": 13591923.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SLNH",
+    "open": 0.3799999952,
+    "high": 0.3899999857,
+    "low": 0.349999994,
+    "close": 0.3529999852,
+    "volume": 5588271.0,
+    "wedge_status": "none"
   }
 ]

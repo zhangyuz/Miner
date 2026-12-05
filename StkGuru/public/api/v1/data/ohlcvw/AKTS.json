@@ -1828,5 +1828,15 @@
     "close": 18.2000007629,
     "volume": 272878.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "AKTS",
+    "open": 18.25,
+    "high": 18.9200000763,
+    "low": 17.8299999237,
+    "close": 18.1000003815,
+    "volume": 194901.0,
+    "wedge_status": "none"
   }
 ]

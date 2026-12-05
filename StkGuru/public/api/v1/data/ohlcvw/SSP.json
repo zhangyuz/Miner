@@ -7508,5 +7508,15 @@
     "close": 4.0,
     "volume": 727400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SSP",
+    "open": 4.0199999809,
+    "high": 4.2399997711,
+    "low": 3.9400000572,
+    "close": 3.9700000286,
+    "volume": 731831.0,
+    "wedge_status": "none"
   }
 ]

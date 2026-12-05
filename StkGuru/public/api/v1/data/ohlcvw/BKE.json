@@ -7508,5 +7508,15 @@
     "close": 41.4099998474,
     "volume": 388138.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "BKE",
+    "open": 41.75,
+    "high": 41.6699981689,
+    "low": 40.4799995422,
+    "close": 40.8400001526,
+    "volume": 501919.0,
+    "wedge_status": "none"
   }
 ]

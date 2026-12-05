@@ -7508,5 +7508,15 @@
     "close": 79.6500015259,
     "volume": 341233.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SPSC",
+    "open": 80.6399993896,
+    "high": 82.0,
+    "low": 79.3600006104,
+    "close": 80.1100006104,
+    "volume": 287302.0,
+    "wedge_status": "none"
   }
 ]

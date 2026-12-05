@@ -7508,5 +7508,15 @@
     "close": 210.5700073242,
     "volume": 222401.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "APPF",
+    "open": 211.3200073242,
+    "high": 221.5,
+    "low": 210.820098877,
+    "close": 218.9499969482,
+    "volume": 269930.0,
+    "wedge_status": "none"
   }
 ]

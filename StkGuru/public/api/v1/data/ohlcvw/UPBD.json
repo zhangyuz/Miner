@@ -7508,5 +7508,15 @@
     "close": 29.6200008392,
     "volume": 1415316.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "UPBD",
+    "open": 30.0,
+    "high": 30.7000007629,
+    "low": 29.7199993134,
+    "close": 30.3099994659,
+    "volume": 1530130.0,
+    "wedge_status": "none"
   }
 ]

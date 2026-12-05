@@ -7508,5 +7508,15 @@
     "close": 25.6900005341,
     "volume": 2588588.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "REPL",
+    "open": 25.75,
+    "high": 27.0,
+    "low": 25.5800991058,
+    "close": 26.6200008392,
+    "volume": 1904827.0,
+    "wedge_status": "none"
   }
 ]

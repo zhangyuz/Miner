@@ -7508,5 +7508,15 @@
     "close": 14.4099998474,
     "volume": 1658389.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "HAPN",
+    "open": 14.5,
+    "high": 14.8299999237,
+    "low": 14.3599996567,
+    "close": 14.5,
+    "volume": 1375981.0,
+    "wedge_status": "none"
   }
 ]

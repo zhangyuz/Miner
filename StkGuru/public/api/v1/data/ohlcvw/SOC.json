@@ -7508,5 +7508,15 @@
     "close": 0.7609000206,
     "volume": 15335976.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SOC",
+    "open": 0.75,
+    "high": 0.7541999817,
+    "low": 0.6608999968,
+    "close": 0.6751000285,
+    "volume": 7476922.0,
+    "wedge_status": "none"
   }
 ]

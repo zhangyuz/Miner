@@ -6108,5 +6108,15 @@
     "close": 118.7399978638,
     "volume": 6986898.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "RBRK",
+    "open": 115.0,
+    "high": 122.6500015259,
+    "low": 113.0,
+    "close": 122.6500015259,
+    "volume": 5111141.0,
+    "wedge_status": "none"
   }
 ]

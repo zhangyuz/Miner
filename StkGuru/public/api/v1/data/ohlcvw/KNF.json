@@ -7508,5 +7508,15 @@
     "close": 53.5800018311,
     "volume": 1064113.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "KNF",
+    "open": 54.1599998474,
+    "high": 54.4337005615,
+    "low": 53.1150016785,
+    "close": 53.5,
+    "volume": 620596.0,
+    "wedge_status": "none"
   }
 ]

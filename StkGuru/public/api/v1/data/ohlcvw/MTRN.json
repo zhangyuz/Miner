@@ -7508,5 +7508,15 @@
     "close": 217.5500030518,
     "volume": 119108.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "MTRN",
+    "open": 209.0,
+    "high": 211.9600067139,
+    "low": 204.0,
+    "close": 209.4600067139,
+    "volume": 105864.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 8.8999996185,
     "volume": 449215.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "OPTX",
+    "open": 8.6999998093,
+    "high": 8.8800001144,
+    "low": 8.2950000763,
+    "close": 8.6199998856,
+    "volume": 509122.0,
+    "wedge_status": "none"
   }
 ]

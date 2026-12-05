@@ -7508,5 +7508,15 @@
     "close": 16.9500007629,
     "volume": 3382864.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "BRBR",
+    "open": 17.0400009155,
+    "high": 17.3600006104,
+    "low": 16.5,
+    "close": 16.7800006866,
+    "volume": 3292214.0,
+    "wedge_status": "none"
   }
 ]

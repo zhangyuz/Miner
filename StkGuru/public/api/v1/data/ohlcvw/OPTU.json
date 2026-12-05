@@ -7508,5 +7508,15 @@
     "close": 0.7972000241,
     "volume": 5963835.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "OPTU",
+    "open": 0.7900000215,
+    "high": 0.853399992,
+    "low": 0.7016000152,
+    "close": 0.7268000245,
+    "volume": 2542070.0,
+    "wedge_status": "none"
   }
 ]

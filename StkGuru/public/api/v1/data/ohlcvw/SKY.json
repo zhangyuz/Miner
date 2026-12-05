@@ -7508,5 +7508,15 @@
     "close": 96.5999984741,
     "volume": 433346.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "SKY",
+    "open": 97.5100021362,
+    "high": 99.8499984741,
+    "low": 97.3649978638,
+    "close": 99.0,
+    "volume": 344474.0,
+    "wedge_status": "none"
   }
 ]

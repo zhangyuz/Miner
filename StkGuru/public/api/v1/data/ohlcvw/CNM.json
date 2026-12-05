@@ -7508,5 +7508,15 @@
     "close": 41.2400016785,
     "volume": 4066821.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CNM",
+    "open": 41.0,
+    "high": 41.4599990845,
+    "low": 39.7299995422,
+    "close": 40.2700004578,
+    "volume": 4104753.0,
+    "wedge_status": "none"
   }
 ]

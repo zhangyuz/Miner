@@ -7508,5 +7508,15 @@
     "close": 11.7299995422,
     "volume": 38050.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CRD.A",
+    "open": 12.0,
+    "high": 12.2299995422,
+    "low": 11.710100174,
+    "close": 11.9099998474,
+    "volume": 27964.0,
+    "wedge_status": "none"
   }
 ]

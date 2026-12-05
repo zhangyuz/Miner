@@ -7508,5 +7508,15 @@
     "close": 96.4400024414,
     "volume": 4403912.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "CRH",
+    "open": 96.7699966431,
+    "high": 98.2098999023,
+    "low": 95.5,
+    "close": 96.0699996948,
+    "volume": 4275409.0,
+    "wedge_status": "none"
   }
 ]

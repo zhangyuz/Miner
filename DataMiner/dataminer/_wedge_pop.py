@@ -40,14 +40,16 @@ class WedgePop(SingletonParent):
                 last_closed_trade_date, '%Y%m%d')
             ticker_info = TickerDailyInfo.objects(
                 ticker=ticker, interval='1d', wedge_status__exists=True, trade_date__lte=last_closed_trade_date)
-            if ticker_info.count() == 0:
+            first_run = ticker_info.count() == 0
+            if first_run:
                 # Get all records ordered by trade_date for new tickers
                 ticker_daily_info_list = TickerDailyInfo.objects(
-                    ticker=ticker, interval='1d').order_by('trade_date')
+                    ticker=ticker, interval='1d', trade_date__lte=last_closed_trade_date).order_by('trade_date')
             else:
                 # Get the latest record with wedge_status
                 latest_with_wedge = TickerDailyInfo.objects(
-                    ticker=ticker, interval='1d', wedge_status__exists=True).order_by('-trade_date').limit(1).first()
+                    ticker=ticker, interval='1d', wedge_status__exists=True,
+                    trade_date__lte=last_closed_trade_date).order_by('-trade_date').limit(1).first()
                 if latest_with_wedge is None:
                     _l.error(f"No latest with wedge found for ticker {ticker}")
                     return DataFrame()
@@ -66,6 +68,7 @@ class WedgePop(SingletonParent):
                 return DataFrame()
             data = data[['_id', 'trade_date', 'ticker', 'open', 'high',
                          'low', 'close', 'volume', 'ema10', 'ema20']]
+            data.attrs['first_run'] = first_run  # never processed: a short history is a recent listing
             return data
         except Exception as e:
             _l.error(f"Error preparing data for ticker {ticker}: {str(e)}")
@@ -131,10 +134,15 @@ class WedgePop(SingletonParent):
         data: DataFrame = self._prepare_data(ticker)
         if data.empty:  # no rows at all, or the read failed: a real failure
             return False
-        if len(data) < 2*WedgeConfig.VOLUME_ROLLING_WINDOW:
-            # A recent listing: nothing to compute until it has the history; not a failure.
-            _l.info(f"Skipping {ticker}: {len(data)} days of history, need {2*WedgeConfig.VOLUME_ROLLING_WINDOW}")
-            return True
+        need = 2*WedgeConfig.VOLUME_ROLLING_WINDOW
+        if len(data) < need:
+            if data.attrs.get('first_run'):
+                # A recent listing: nothing to compute until it has the history; not a failure.
+                _l.warning(f"Skipping {ticker}: {len(data)} days of history, need {need}")
+                return True
+            # A processed ticker always gets its full look-back; short means missing or misdated rows.
+            _l.error(f"Only {len(data)} rows for processed ticker {ticker}, need {need}")
+            return False
         data: DataFrame = self._preprocess_data(data)
         for i in range(2*WedgeConfig.VOLUME_ROLLING_WINDOW, len(data)):
             _l.debug(

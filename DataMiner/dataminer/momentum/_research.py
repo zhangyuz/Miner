@@ -17,6 +17,7 @@ import pandas as pd
 from pandas import DataFrame
 
 from ._config import MomentumConfig
+from ._gates import breakout_health, qqq_fast_ok
 from ._portfolio import PortfolioLimits, regime_ok, run_portfolio
 from ._scan import eligible_mask, prepare_panel, scan_all
 from ._setup import Setup, build_watchlist, detect_setup
@@ -41,6 +42,7 @@ class Universe:
     qqq: DataFrame
     scans: DataFrame
     eligible: DataFrame
+    health: pd.Series | None = None  # breakout health by session (program v2); see with_health
 
 
 def build_universe(frame: DataFrame, cfg: MomentumConfig) -> Universe:
@@ -64,15 +66,26 @@ def build_universe(frame: DataFrame, cfg: MomentumConfig) -> Universe:
 
 
 def regime_filter(u: Universe, mode: str) -> Callable[[pd.Timestamp], bool]:
-    """REGIME-01 variants: both (SPY and QQQ), spy, qqq, off; cached per day."""
+    """REGIME-01 variants: both (SPY and QQQ), spy, qqq, off; program-v2 gates: health (breakout health > 0,
+    needs with_health), qqq_fast (QQQ SMA10 > SMA20, both rising). Cached per day."""
     if mode == 'off':
         return lambda day: True
+    if mode == 'health':
+        if u.health is None:
+            raise ValueError("regime 'health' needs the universe's breakout health: use with_health first")
+        return lambda day: bool(u.health.get(day, np.nan) > 0)
+    if mode == 'qqq_fast':
+        return _cached(lambda day: qqq_fast_ok(u.qqq, day))
     a, b = {'both': (u.spy, u.qqq), 'spy': (u.spy, u.spy), 'qqq': (u.qqq, u.qqq)}[mode]
+    return _cached(lambda day: regime_ok(a, b, day))
+
+
+def _cached(gate: Callable[[pd.Timestamp], bool]) -> Callable[[pd.Timestamp], bool]:
     cache: dict = {}
 
     def ok(day: pd.Timestamp) -> bool:
         if day not in cache:
-            cache[day] = regime_ok(a, b, day)
+            cache[day] = gate(day)
         return cache[day]
     return ok
 
@@ -151,6 +164,14 @@ def simulate_all(setups: list[Setup], panel: dict[str, DataFrame], cfg: Momentum
             busy_until[s.ticker] = trade.exits[-1][0]
             out.append((s, trade))
     return out
+
+
+def with_health(u: Universe, cfg: MomentumConfig, lo, hi) -> Universe:
+    """`u` with breakout health over sessions lo..hi: B0 setups (`cfg`), daily entries, no index gate."""
+    setups = find_setups(u, cfg, lo, hi)[0]
+    pairs = simulate_all(setups, u.panel, cfg, stop_mode='open', regime=lambda day: True)
+    sessions = u.sessions[(u.sessions >= lo) & (u.sessions <= hi)]
+    return dataclasses.replace(u, health=breakout_health(pairs, sessions))
 
 
 def control_setups(u: Universe, signals: dict[str, list[int]], window: int, cfg: MomentumConfig, lo, hi) -> list[Setup]:

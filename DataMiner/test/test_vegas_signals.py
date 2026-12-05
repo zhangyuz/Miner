@@ -183,7 +183,7 @@ class IntradayBarsTest(TestCase):
     @staticmethod
     def five_min(start: str, periods: int, close: float) -> pd.DataFrame:
         ts = pd.date_range(start, periods=periods, freq='5min')
-        return pd.DataFrame({'timestamp': (ts.astype('int64') // 10**9).astype(int), 'ticker': 'AAPL',
+        return pd.DataFrame({'timestamp': ts.as_unit('s').astype('int64'), 'ticker': 'AAPL',
                              'open': close, 'high': close, 'low': close, 'close': close, 'volume': 100.0})
 
     def run_bars(self, stored, live, now):

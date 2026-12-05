@@ -129,13 +129,13 @@ class WedgePop(SingletonParent):
     def update_wedge_pop(self, ticker: str) -> bool:
         _l.info(f"Updating wedge pop for ticker {ticker}")
         data: DataFrame = self._prepare_data(ticker)
-        if data.empty or len(data) < 2*WedgeConfig.VOLUME_ROLLING_WINDOW:
-            _l.error(f"No enough data found for ticker {ticker}")
+        if data.empty:  # no rows at all, or the read failed: a real failure
             return False
+        if len(data) < 2*WedgeConfig.VOLUME_ROLLING_WINDOW:
+            # A recent listing: nothing to compute until it has the history; not a failure.
+            _l.info(f"Skipping {ticker}: {len(data)} days of history, need {2*WedgeConfig.VOLUME_ROLLING_WINDOW}")
+            return True
         data: DataFrame = self._preprocess_data(data)
-        if data.empty or len(data) < 2*WedgeConfig.VOLUME_ROLLING_WINDOW:
-            _l.error(f"No valid data for ticker {ticker}")
-            return False
         for i in range(2*WedgeConfig.VOLUME_ROLLING_WINDOW, len(data)):
             _l.debug(
                 f'i: {data.iloc[i]["ticker"]} on {data.iloc[i]["trade_date"]}')

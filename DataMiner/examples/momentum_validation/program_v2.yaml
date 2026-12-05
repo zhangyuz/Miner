@@ -1,0 +1,28 @@
+# Research-program registry v2 (docs/superpowers/specs/2026-12-04-momentum-breakout-health-design.md).
+# Same as program.yaml except the filters (two pre-registered entry gates) and filter_test.
+# Everything pre-registered lives here; `program.py --freeze` locks this file before the holdout.
+version: 2
+sample_start: 2018-05-01
+holdout: {start: 2025-12-01, end: 2026-11-30}
+base: {fill: stop_market, adr_min: 0.0, gap_rule: false}   # B0: no ADR floor, gap rule, Emax cap, RVOL, trend filter
+base_regime: 'off'                                          # B0: no index filter
+grid:                                                       # axis order = grid index order
+  orh_minutes: [1, 5, 30]
+  reduce_day: [3, 4, 5]
+  reduce_frac: [0.3333333333333333, 0.5]
+  trend_sma: [10, 20]
+  rs_min: [0.98, 0.99]
+  impulse_min: [0.30, 0.50]
+b0: {orh_minutes: 5, reduce_day: 4, reduce_frac: 0.5, trend_sma: 10, rs_min: 0.98, impulse_min: 0.30}
+filters:                                                    # each added alone; Holm over both
+  health: {regime: health}                                  # mean marked R of B0 entries of the last 20 sessions > 0
+  qqq_fast: {regime: qqq_fast}                              # QQQ SMA10 > SMA20, both above their values 5 sessions ago
+filter_test: {months: all, metric: per_month}               # every walk-forward month is development evidence now
+folds: {first_test: 2020-07-01, months: 6, embargo_sessions: 63, confirmatory_from: 2023-08-01,
+        last_test_end: 2025-11-30}
+thresholds: {min_cell_trades: 20, holm_alpha: 0.05, env_min_months: 6, env_min_trades: 15, min_minute_share: 0.9}
+controls: [donchian_20, rs_trend]
+cost_mult: [1, 2]
+n_boot: 10000
+seed: 0
+budget_usd: 15

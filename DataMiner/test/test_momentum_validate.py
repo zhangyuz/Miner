@@ -227,3 +227,28 @@ class TestVeto(TestCase):
     def test_nan_counts_as_failure(self):
         self.assertIn('nonpositive_mean', veto(GOOD | {'mean': float('nan')}, {'mean': 0.1}, {'mean': 0.1},
                                                {'mean': 0.1}))
+
+
+class TestPairedMonthTest(TestCase):
+    MONTHS = [pd.Period(m, 'M') for m in ('2024-01', '2024-02', '2024-03')]
+
+    @staticmethod
+    def rows(*pairs):
+        return pd.DataFrame([(pd.Period(m, 'M'), r) for m, r in pairs], columns=['month', 'r_net'])
+
+    def test_r_per_month_counts_empty_months_as_zero(self):
+        from dataminer.momentum._validate import paired_month_test
+        main = self.rows(('2024-01', 1.5), ('2024-01', 1.0))  # sum 2.5 ≠ 2 trades
+        control = self.rows(('2024-01', 0.5), ('2024-02', -1.0))
+        out = paired_month_test(main, control, self.MONTHS, n_boot=4000, seed=0)
+        self.assertAlmostEqual(out['month_mean'], (2.0 + 1.0 + 0.0) / 3)
+        self.assertEqual(out['month_lo95'], 0.0)  # an all-March resample is exactly 0
+        self.assertGreater(out['month_hi95'], 1.0)
+        self.assertAlmostEqual(out['month_p'], 1 / 27, delta=0.012)  # only all-March resamples (ties count) are ≤ 0
+
+    def test_a_gate_that_blocks_everything_is_still_measured(self):
+        from dataminer.momentum._validate import paired_month_test
+        control = self.rows(('2024-01', 3.0))
+        out = paired_month_test(self.rows(), control, self.MONTHS, n_boot=500, seed=0)
+        self.assertAlmostEqual(out['month_mean'], -1.0)
+        self.assertGreater(out['month_p'], 0.5)

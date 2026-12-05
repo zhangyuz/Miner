@@ -101,6 +101,17 @@ def paired_test(main: DataFrame, control: DataFrame, months, n_boot: int = 10_00
             'months': len(months), 'p': float(np.mean(diffs[~np.isnan(diffs)] <= 0))}
 
 
+def paired_month_test(main: DataFrame, control: DataFrame, months, n_boot: int = 10_000, seed: int = 0) -> dict:
+    """R per month, main − control: per-month sums of net R (a month without trades is 0), averaged over
+    `months`; percentile interval and one-sided p (share of resamples ≤ 0) from resampling whole months.
+    Unlike R per trade it stays defined, and honest, when a gate removes trades."""
+    diffs = _month_totals(main, months)[0] - _month_totals(control, months)[0]
+    boot = diffs[_draws(len(months), n_boot, seed)].mean(axis=1)
+    lo, hi = _interval(boot)
+    return {'month_mean': float(diffs.mean()), 'month_lo95': lo, 'month_hi95': hi,
+            'month_p': float(np.mean(boot <= 0))}
+
+
 def donchian_signals(panel: dict[str, DataFrame], n: int) -> dict[str, list[int]]:
     """Positions where the close is above the high of the n sessions before it."""
     out = {}

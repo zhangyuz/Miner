@@ -202,3 +202,46 @@ class TestDailyControls(TestCase):
         self.assertEqual(set(table['control']), {'selected', 'donchian_20', 'rs_trend'})
         self.assertEqual(set(table['entry_basis']), {'daily'})
         self.assertTrue(table['covered'].all())  # every arm is daily, so every trade is comparable
+
+
+class TestGatedDevelop(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from dataminer.momentum._program import FilterTest
+        cls.program = dataclasses.replace(SMALL, filters={'health': FilterSpec('health', {}, 'health'),
+                                                          'qqq_fast': FilterSpec('qqq_fast', {}, 'qqq_fast')},
+                                          filter_test=FilterTest('all', 'per_month'))
+        cls.summary, cls.tables = develop(cls.program, synthetic_snapshot(), None, lambda fold: None)
+
+    def test_gates_are_tested_per_month_over_every_month(self):
+        from dataminer.momentum._walkforward import holm
+        filters = self.summary['filters']
+        self.assertEqual(set(filters), {'health', 'qqq_fast'})
+        self.assertTrue(all(v['months'] == 6 for v in filters.values()))  # both former tiers
+        passed = holm({k: v['month_p'] for k, v in filters.items()}, SMALL.thresholds.holm_alpha)
+        self.assertEqual({k: v['holm_pass'] for k, v in filters.items()}, passed)
+
+    def test_health_gated_trades_were_signalled_on_healthy_days(self):
+        health = self.tables['breakout_health'].set_index('date')['health']
+        self.assertTrue(health.notna().any())
+        arms = self.tables['filter_trades']
+        gated = arms[arms['filter'] == 'health']
+        self.assertTrue((health.reindex(gated['signal_date']) > 0).all())
+
+    def test_each_arm_reports_r_per_month_by_environment(self):
+        env = self.summary['filters_env']
+        self.assertEqual(set(env), {'none', 'health', 'qqq_fast'})
+        self.assertEqual(set(env['none']), {'all', 'bull', 'bear', 'range'})
+        arms = self.tables['filter_trades']
+        none = arms[(arms['filter'] == 'none') & arms['covered']]  # no minute source here: nothing is covered
+        self.assertAlmostEqual(env['none']['all'], none['r_net'].sum() / 6)
+
+    def test_report_shows_r_per_month(self):
+        meta = {'snapshot_sha256': 's', 'config_hash': 'c', 'commit': 'k', 'minute_sha256': 'm'}
+        text = render_program_report(self.summary, meta)
+        self.assertIn('R/month diff', text)
+        self.assertIn('Filters, all walk-forward months (Holm on R per month)', text)
+
+    def test_holdout_with_the_health_gate_builds_its_own_health(self):
+        result, _ = holdout(self.program, synthetic_snapshot(), SMALL.b0, ['health'], None)
+        self.assertIn('result', result)

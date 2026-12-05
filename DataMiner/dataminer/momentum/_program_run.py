@@ -9,10 +9,11 @@ from dataclasses import asdict, replace
 import pandas as pd
 from pandas import DataFrame
 
+from ._gates import HEALTH_WINDOW
 from ._program import GridPoint, Program, covered_setups, table_rows, trade_table
 from ._research import (MinuteLookup, Universe, _control_setups, build_universe, find_setups, regime_filter,
-                        simulate_all)
-from ._walkforward import (Fold, concentration, environment_by_month, filter_increments, filter_table, fold_calendar,
+                        simulate_all, with_health)
+from ._walkforward import (Fold, arm_month_r, concentration, environment_by_month, filter_increments, filter_table, fold_calendar,
                            holm, month_tier, plateau_pick, program_verdict, test_view, training_view)
 from ._validate import block_bootstrap, paired_test
 
@@ -104,10 +105,26 @@ def control_table(program: Program, u: Universe, folds: list[Fold], picks: dict[
     return pd.DataFrame(rows)
 
 
+def uses_health(program: Program, regimes) -> bool:
+    return 'health' in regimes
+
+
+def health_universe(program: Program, u: Universe, lo) -> Universe:
+    """`u` with breakout health from B0's setups, signal days lo..the last session."""
+    return with_health(u, program.b0.config(program.base), lo, u.sessions[-1])
+
+
+def filter_months(program: Program, months: dict[str, list]) -> list:
+    return months['confirmatory'] if program.filter_test.months == 'confirmatory' else \
+        months['development'] + months['confirmatory']
+
+
 def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
             minutes_for) -> tuple[dict, dict[str, DataFrame]]:
     """Steps 2–4 on data up to the last test window. Returns (JSON-able summary, tables to store)."""
     u = build_universe(develop_frame(frame, program), scan_config(program))
+    if uses_health(program, [f.regime for f in program.filters.values()] + [program.base_regime]):
+        u = health_universe(program, u, pd.Timestamp(program.folds.train_start))
     folds = fold_calendar(u.sessions, program.folds)
     table = trade_table(program, u, minutes, pd.Timestamp(program.folds.train_start), u.sessions[-1])
     min_trades = program.thresholds.min_cell_trades
@@ -118,14 +135,18 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
     controls = control_table(program, u, folds, picks)
     months = {tier: tier_months(folds, program, tier) for tier in TIERS}
     envs = environment_by_month(u.spy, months['development'] + months['confirmatory'])
-    increments = filter_increments(arms, program.filters, months['confirmatory'], program.n_boot, program.seed)
-    passed = holm({k: v['p'] for k, v in increments.items()}, program.thresholds.holm_alpha)
+    tested = filter_months(program, months)
+    increments = filter_increments(arms, program.filters, tested, program.n_boot, program.seed)
+    p_key = 'p' if program.filter_test.metric == 'per_trade' else 'month_p'
+    passed = holm({k: v[p_key] for k, v in increments.items()}, program.thresholds.holm_alpha)
     summary = {
         'folds': [{**{k: str(v) for k, v in asdict(f).items()}, 'pick': asdict(picks[f.fold_id])} for f in folds],
         'grid': grid_summary(table, folds, program),
         'tiers': {t: {'selected': evaluate(selected, months[t], envs, program),
                       'b0': evaluate(b0, months[t], envs, program)} for t in TIERS},
+        'filter_test': asdict(program.filter_test),
         'filters': {k: v | {'holm_pass': passed[k]} for k, v in increments.items()},
+        'filters_env': arm_month_r(arms, program.filters, tested, envs),
         'filters_development': filter_increments(arms, program.filters, months['development'], program.n_boot, program.seed),
         'controls': _control_diffs(controls, months['confirmatory'], program),
         'proxy_trades': proxy_count(table, folds, picks, program.grid),
@@ -133,7 +154,10 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
         'holdout_filters': sorted(k for k, ok in passed.items() if ok),
         'interpretations': INTERPRETATIONS, 'survivorship': SURVIVORSHIP, 'data_end': str(u.sessions[-1].date()),
     }
-    return summary, {'grid_trades': table, 'filter_trades': arms, 'control_trades': controls}
+    tables = {'grid_trades': table, 'filter_trades': arms, 'control_trades': controls}
+    if u.health is not None:
+        tables['breakout_health'] = u.health.rename_axis('date').rename('health').reset_index()
+    return summary, tables
 
 
 def _control_diffs(controls: DataFrame, months, program: Program) -> dict:
@@ -160,6 +184,8 @@ def holdout(program: Program, frame: DataFrame, point: GridPoint, filters: list[
     u = build_universe(frame, scan_config(program))
     lo, hi = (pd.Timestamp(d) for d in program.holdout)
     cfg, regime = holdout_config(program, point, filters)
+    if uses_health(program, [regime]):  # entries of the sessions before lo count towards health at lo
+        u = health_universe(program, u, u.sessions[u.sessions.searchsorted(lo) - 2 * HEALTH_WINDOW])
     setups, _ = find_setups(u, cfg, lo, hi)
     pairs = simulate_all(setups, u.panel, cfg, stop_mode='minute', regime=regime_filter(u, regime), minutes=minutes)
     trades = pd.DataFrame(table_rows(pairs, covered_setups(setups, u.panel, minutes), point_id=-1))

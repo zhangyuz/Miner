@@ -235,3 +235,26 @@ class TestParallelSetups(TestCase):
         self.assertEqual(serial, forked)
         self.assertEqual(serial, [[s.setup_id for s in find_setups(u, cfg, lo, hi)[0]] for cfg in cfgs])
         self.assertGreater(len(serial[0]), len(serial[1]))
+
+
+class TestFilterTest(TestCase):
+    def test_v1_defaults_to_per_trade_on_confirmatory_months(self):
+        from dataminer.momentum._program import FilterTest
+        self.assertEqual(load_program(REGISTRY).filter_test, FilterTest('confirmatory', 'per_trade'))
+
+    def test_v2_registry_tests_the_two_gates_per_month_on_all_months(self):
+        from dataminer.momentum._program import FilterTest
+        v2 = load_program(REGISTRY.with_name('program_v2.yaml'))
+        self.assertEqual({k: f.regime for k, f in v2.filters.items()}, {'health': 'health', 'qqq_fast': 'qqq_fast'})
+        self.assertEqual(v2.filter_test, FilterTest('all', 'per_month'))
+        v1 = load_program(REGISTRY)
+        self.assertEqual((v2.grid, v2.b0, v2.folds, v2.holdout), (v1.grid, v1.b0, v1.folds, v1.holdout))
+
+    def test_bad_filter_test_is_refused(self):
+        raw = yaml.safe_load(REGISTRY.read_text())
+        for bad in [{'months': 'some'}, {'metric': 'sharpe'}, {'nope': 1}]:
+            with self.subTest(bad), tempfile.TemporaryDirectory() as d:
+                path = Path(d) / 'p.yaml'
+                path.write_text(yaml.safe_dump(raw | {'filter_test': bad}))
+                with self.assertRaisesRegex(ValueError, 'filter_test'):
+                    load_program(path)

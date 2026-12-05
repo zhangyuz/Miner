@@ -19,7 +19,7 @@ from ._research import MinuteLookup, Pairs, Universe, find_setups, find_setups_m
 from ._setup import Setup
 from ._sim import minute_matches, r_net_at
 
-REGIMES = ('off', 'spy', 'qqq', 'both')
+REGIMES = ('off', 'spy', 'qqq', 'both', 'health', 'qqq_fast')
 
 
 @dataclass(frozen=True)
@@ -75,6 +75,16 @@ class Thresholds:
 
 
 @dataclass(frozen=True)
+class FilterTest:
+    """Which walk-forward months the filter tests use, and which metric Holm decides on."""
+    months: str = 'confirmatory'  # 'confirmatory' | 'all'
+    metric: str = 'per_trade'  # 'per_trade' | 'per_month'
+
+
+FILTER_TEST_VALUES = {'months': ('confirmatory', 'all'), 'metric': ('per_trade', 'per_month')}
+
+
+@dataclass(frozen=True)
 class Program:
     base: MomentumConfig
     base_regime: str
@@ -89,10 +99,11 @@ class Program:
     n_boot: int
     seed: int
     budget_usd: float
+    filter_test: FilterTest = FilterTest()
 
 
 TOP = {'version', 'sample_start', 'holdout', 'base', 'base_regime', 'grid', 'b0', 'filters', 'folds', 'thresholds',
-       'controls', 'cost_mult', 'n_boot', 'seed', 'budget_usd'}
+       'controls', 'cost_mult', 'n_boot', 'seed', 'budget_usd', 'filter_test'}
 CONFIG_FIELDS = {f.name for f in fields(MomentumConfig)}
 
 
@@ -113,6 +124,14 @@ def _filter(name: str, raw: dict) -> FilterSpec:
     config = raw.get('config', {})
     _only(config, CONFIG_FIELDS, f'filters.{name}.config')
     return FilterSpec(name, dict(config), _regime(raw['regime']) if 'regime' in raw else None)
+
+
+def _filter_test(raw: dict) -> FilterTest:
+    _only(raw, FILTER_TEST_VALUES, 'filter_test')
+    for key, value in raw.items():
+        if value not in FILTER_TEST_VALUES[key]:
+            raise ValueError(f'filter_test.{key} must be one of {FILTER_TEST_VALUES[key]}, got {value!r}')
+    return FilterTest(**raw)
 
 
 def _grid(raw: dict) -> list[GridPoint]:
@@ -139,7 +158,7 @@ def load_program(path: Path | str) -> Program:
                    thresholds=Thresholds(**raw['thresholds']),
                    holdout=(raw['holdout']['start'], raw['holdout']['end']), controls=list(raw['controls']),
                    cost_mult=list(raw['cost_mult']), n_boot=raw['n_boot'], seed=raw['seed'],
-                   budget_usd=raw['budget_usd'])
+                   budget_usd=raw['budget_usd'], filter_test=_filter_test(raw.get('filter_test', {})))
 
 
 def neighbours(point: GridPoint, grid: list[GridPoint]) -> list[GridPoint]:

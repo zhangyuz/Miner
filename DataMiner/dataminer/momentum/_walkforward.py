@@ -16,7 +16,7 @@ from pandas import DataFrame
 from ._program import (AXES, TABLE_COLUMNS, FoldSpec, GridPoint, Program, Thresholds, covered_setups,
                        neighbours, table_rows)
 from ._research import MinuteLookup, Universe, find_setups_many, regime_filter, simulate_all
-from ._validate import block_bootstrap, paired_test
+from ._validate import block_bootstrap, paired_month_test, paired_test
 
 
 @dataclass(frozen=True)
@@ -132,11 +132,27 @@ def filter_table(program: Program, u: Universe, folds: list[Fold], picks: dict[i
 
 
 def filter_increments(arms: DataFrame, names, months, n_boot: int, seed: int) -> dict[str, dict]:
-    """Per filter in `names`: paired test of (rule + filter) − rule over `months`, covered trades only
-    (NaN statistics when an arm has no covered trades)."""
+    """Per filter in `names`: paired tests of (rule + filter) − rule over `months`, covered trades only — R per
+    trade (NaN statistics when an arm has no covered trades) and R per month (`month_*`)."""
     covered = arms[arms['covered'] & arms['month'].isin(months)]
     base = covered[covered['filter'] == 'none']
-    return {name: paired_test(covered[covered['filter'] == name], base, months, n_boot, seed) for name in names}
+    return {name: paired_test(arm := covered[covered['filter'] == name], base, months, n_boot, seed)
+            | paired_month_test(arm, base, months, n_boot, seed) for name in names}
+
+
+def arm_month_r(arms: DataFrame, names, months, envs: dict) -> dict[str, dict]:
+    """R per month of the rule alone ('none') and of each filter arm: over `months` ('all') and within the
+    months of each environment (NaN for an environment without months). Covered trades only."""
+    covered = arms[arms['covered'] & arms['month'].isin(months)]
+    out = {}
+    for name in ['none', *names]:
+        arm = covered[covered['filter'] == name]
+        out[name] = {'all': float(arm['r_net'].sum() / len(months))}
+        for env in ('bull', 'bear', 'range'):
+            env_months = [m for m in months if envs.get(m) == env]
+            total = arm.loc[arm['month'].isin(env_months), 'r_net'].sum()
+            out[name][env] = float(total / len(env_months)) if env_months else float('nan')
+    return out
 
 
 def holm(pvalues: dict[str, float], alpha: float) -> dict[str, bool]:

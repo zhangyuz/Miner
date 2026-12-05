@@ -347,3 +347,18 @@ class TestFilterSetupCache(TestCase):
             filter_table(program, u, folds, {f.fold_id: program.b0 for f in folds}, lambda fold: None)
         found.assert_called_once()  # one parallel batch
         self.assertEqual(len(found.call_args.args[1]), 2 * len(folds))  # bare setups and the ADR-filtered ones
+
+
+class TestArmMonthR(TestCase):
+    def test_r_per_month_overall_and_by_environment(self):
+        from dataminer.momentum._walkforward import arm_month_r
+        jan, feb, mar = (pd.Period(m, 'M') for m in ('2024-01', '2024-02', '2024-03'))
+        arms = pd.DataFrame([('none', jan, 2.0, True), ('none', feb, -1.0, True), ('none', mar, 5.0, False),
+                             ('g', jan, 4.0, True), ('none', pd.Period('2024-04', 'M'), 9.0, True)],
+                            columns=['filter', 'month', 'r_net', 'covered'])
+        out = arm_month_r(arms, ['g'], [jan, feb, mar], {jan: 'bull', feb: 'bull', mar: 'bear'})
+        self.assertEqual(out['none']['all'], 1.0 / 3)  # uncovered and out-of-window trades ignored
+        self.assertEqual(out['none']['bull'], 0.5)
+        self.assertEqual(out['none']['bear'], 0.0)
+        self.assertTrue(np.isnan(out['none']['range']))
+        self.assertEqual(out['g'], {'all': 4.0 / 3, 'bull': 2.0, 'bear': 0.0, 'range': out['g']['range']})

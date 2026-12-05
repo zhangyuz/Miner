@@ -170,7 +170,14 @@ def _env_rows(tiers: dict) -> list[dict]:
 
 def _filter_rows(filters: dict) -> list[dict]:
     return [{'filter': k, 'mean diff': v['mean'], 'lo95': v['lo95'], 'hi95': v['hi95'], 'p': v['p'],
+             **({'R/month diff': v['month_mean'], 'R/month lo95': v['month_lo95'], 'R/month hi95': v['month_hi95'],
+                 'R/month p': v['month_p']} if 'month_mean' in v else {}),
              'Holm pass': v.get('holm_pass', '')} for k, v in filters.items()]
+
+
+def _filters_title(test: dict) -> str:
+    months = 'all walk-forward' if test['months'] == 'all' else 'confirmatory'
+    return f"Filters, {months} months (Holm on {'R per month' if test['metric'] == 'per_month' else 'R per trade'})"
 
 
 def render_program_report(summary: dict, meta: dict) -> str:
@@ -187,7 +194,10 @@ def render_program_report(summary: dict, meta: dict) -> str:
         ('Fold picks (plateau, training data only)', md_table([{'fold': f['fold_id'], 'test': f"{f['test_lo'][:10]}"
                                                                f" … {f['test_hi'][:10]}", 'tier': f['tier'],
                                                                **f['pick']} for f in summary['folds']])),
-        ('Filters, confirmatory months (Holm)', md_table(_filter_rows(summary['filters']))),
+        (_filters_title(summary.get('filter_test', {'months': 'confirmatory', 'metric': 'per_trade'})),
+         md_table(_filter_rows(summary['filters']))),
+        ('R per month by environment, each arm (same months)',
+         md_table([{'arm': k, **v} for k, v in summary.get('filters_env', {}).items()])),
         ('Filters, development months (not decisive)', md_table(_filter_rows(summary['filters_development']))),
         ('Controls vs chosen rule, both entered on daily bars, confirmatory months', md_table(_filter_rows(summary['controls']))),
         ('Every grid point, out of sample', md_table(summary['grid'])),

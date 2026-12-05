@@ -7,7 +7,7 @@ the vendor had no data for, so a re-run never pays twice. The client is injected
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
 import os
@@ -278,11 +278,18 @@ def fetch(client, plan: dict[date, list[str]], store: MinuteStore, budget: float
         raise BudgetExceeded(f'estimated ${total:.2f} for {len(plan)} days is above the ${budget:.2f} budget')
     for day in (d for d in plan if costs[d] is None):
         store.add(day, plan[day], _empty_minutes())
-    buy = [d for d in plan if costs[d] is not None]
+    failed = None
     with ThreadPoolExecutor(workers) as pool:
-        frames = pool.map(lambda d: client.timeseries.get_range(symbols=plan[d], **_window(d)).to_df(), buy)
-        for day, frame in zip(buy, frames):
-            store.add(day, plan[day], rth(frame))
+        pending = {pool.submit(lambda d: client.timeseries.get_range(symbols=plan[d], **_window(d)).to_df(), day): day
+                   for day in plan if costs[day] is not None}
+        for done in as_completed(pending):  # store each paid day as it arrives, even when another day fails
+            day = pending[done]
+            if done.exception() is not None:
+                failed = failed or done.exception()
+                continue
+            store.add(day, plan[day], rth(done.result()))
+    if failed is not None:
+        raise failed
     return total
 
 

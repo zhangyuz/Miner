@@ -47,6 +47,8 @@ def fold_calendar(sessions: pd.DatetimeIndex, spec: FoldSpec) -> list[Fold]:
         stop = min(start + pd.DateOffset(months=spec.months) - pd.Timedelta(days=1), end)
         inside = sessions[(sessions >= start) & (sessions <= stop)]
         i = sessions.get_loc(inside[0])
+        if i - spec.embargo_sessions - 1 < 0:  # a negative index would wrap to the sample's end: training on the future
+            raise ValueError(f'too little history before {inside[0].date()} for a {spec.embargo_sessions}-session embargo')
         folds.append(Fold(len(folds), sessions[sessions >= pd.Timestamp(spec.train_start)][0],
                           sessions[i - spec.embargo_sessions - 1], inside[0], inside[-1],
                           _tier(inside[0], inside[-1], spec)))

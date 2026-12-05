@@ -384,6 +384,18 @@ class TestConcurrentFetch(StoreCase):
         self.assertEqual(len(client.range_calls), 8)
         self.assertTrue(all(self.store.requested(d) == {'AAPL'} for d in self.DAYS))
 
+    def test_a_failed_day_keeps_every_other_paid_day(self):
+        class FailsFirst(FakeClient):
+            def get_range(self, **kw):
+                if kw['start'].startswith('2024-03-04'):
+                    raise RuntimeError('network')
+                return super().get_range(**kw)
+        plan = {d: ['AAPL'] for d in self.DAYS}
+        with self.assertRaisesRegex(RuntimeError, 'network'):
+            fetch(FailsFirst({'AAPL': vendor_frame('AAPL')}), plan, self.store, budget=1.0, workers=4)
+        self.assertEqual(self.store.requested(self.DAYS[0]), set())
+        self.assertTrue(all(self.store.requested(d) == {'AAPL'} for d in self.DAYS[1:]))  # paid: never re-bought
+
     def test_estimate_is_not_repeated_when_given(self):
         client = FakeClient({'AAPL': vendor_frame('AAPL')})
         plan = {d: ['AAPL'] for d in self.DAYS[:3]}

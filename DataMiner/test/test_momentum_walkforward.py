@@ -362,3 +362,10 @@ class TestArmMonthR(TestCase):
         self.assertEqual(out['none']['bear'], 0.0)
         self.assertTrue(np.isnan(out['none']['range']))
         self.assertEqual(out['g'], {'all': 4.0 / 3, 'bull': 2.0, 'bear': 0.0, 'range': out['g']['range']})
+
+
+class TestCalendarGuards(TestCase):
+    def test_too_little_history_before_the_first_test_is_refused(self):
+        spec = replace(PROGRAM.folds, first_test=SESSIONS[30].date())  # 63-session embargo does not fit
+        with self.assertRaisesRegex(ValueError, 'embargo'):
+            fold_calendar(SESSIONS, spec)

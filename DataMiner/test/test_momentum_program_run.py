@@ -260,3 +260,44 @@ class TestGatedDevelop(TestCase):
         frame = synthetic_snapshot()
         result, _ = holdout(self.program, frame, SMALL.b0, ['health'], path_minutes(frame))
         self.assertIn('result', result)
+
+
+class TestFreezeAndHoldoutWiring(TestCase):
+    def test_per_month_freeze_needs_bear_and_range_not_worse(self):
+        from dataminer.momentum._program import FilterTest
+        from dataminer.momentum._program_run import freeze_filters
+        filters = {'a': {'holm_pass': True}, 'b': {'holm_pass': True}, 'c': {'holm_pass': False}}
+        env = {'none': {'bear': 1.0, 'range': 2.0}, 'a': {'bear': 1.0, 'range': float('nan')},
+               'b': {'bear': 0.5, 'range': 3.0}, 'c': {'bear': 9.0, 'range': 9.0}}
+        v2 = dataclasses.replace(SMALL, filter_test=FilterTest('all', 'per_month'))
+        self.assertEqual(freeze_filters(v2, filters, env), ['a'])  # b loses in bear months; c failed Holm
+        self.assertEqual(freeze_filters(SMALL, filters, env), ['a', 'b'])  # v1: Holm alone
+
+    def test_health_start_refuses_a_short_history(self):
+        from dataminer.momentum._program_run import health_start
+        sessions = pd.bdate_range('2024-01-01', periods=100)
+        self.assertEqual(health_start(sessions, sessions[50]), sessions[10])
+        with self.assertRaises(ValueError):
+            health_start(sessions, sessions[39])
+
+    def test_holdout_cutoff_is_the_one_the_holdout_point_was_picked_with(self):
+        from dataminer.momentum._program_run import develop_frame, holdout_cutoff, scan_config
+        from dataminer.momentum._research import build_universe
+        frame = synthetic_snapshot()
+        u = build_universe(develop_frame(frame, SMALL), scan_config(SMALL))
+        self.assertEqual(holdout_cutoff(frame, SMALL), u.sessions[-(SMALL.folds.embargo_sessions + 1)])
+
+    def test_fetch_plans_every_day_a_health_holdout_asks_for(self):
+        from dataminer.momentum._program import FilterTest
+        from dataminer.momentum._program_run import ask_holdout_days, scan_config
+        from dataminer.momentum._research import build_universe
+        program = dataclasses.replace(SMALL, holdout=(dt.date(2010, 3, 1), dt.date(2010, 5, 31)),
+                                      filters={'health': FilterSpec('health', {}, 'health')},
+                                      filter_test=FilterTest('all', 'per_month'))
+        frame = synthetic_snapshot()
+        planned, used = set(), set()
+        ask_holdout_days(program, build_universe(frame, scan_config(program)),
+                         lambda ticker, day: planned.add((ticker, day)))
+        holdout(program, frame, program.b0, ['health'], lambda ticker, day: used.add((ticker, day)))
+        self.assertTrue(used)
+        self.assertLessEqual(used, planned)

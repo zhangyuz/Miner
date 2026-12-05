@@ -16,7 +16,7 @@ from pathlib import Path
 from dataminer.momentum import config_hash, read_snapshot
 from dataminer.momentum._minute import MinuteSource, MinuteStore, VenueDaily, volume_profile
 from dataminer.momentum._program import GridPoint, load_program
-from dataminer.momentum._program_run import develop, holdout
+from dataminer.momentum._program_run import develop, holdout, holdout_cutoff
 from dataminer.momentum._runner import (RunGuardError, check_holdout, freeze_program, render_program_report,
                                         write_holdout_done, write_tables)
 
@@ -72,9 +72,10 @@ def run_freeze(args, cfg_hash: str) -> int:
 
 def run_holdout(args, program, cfg_hash: str) -> int:
     lock = check_holdout(args.out / 'program.lock', args.registry, cfg_hash, args.out / 'holdout.done')
-    minutes = MinuteSource(MinuteStore(args.minutes))
-    result, trades = holdout(program, read_snapshot(args.snapshot), GridPoint(**lock['holdout_point']),
-                             lock['holdout_filters'], minutes)
+    frame, store = read_snapshot(args.snapshot), MinuteStore(args.minutes)
+    profile = volume_profile(store, program.folds.train_start, holdout_cutoff(frame, program).date())  # as the folds
+    minutes = MinuteSource(store, venue=VenueDaily(args.minutes), profile=profile)
+    result, trades = holdout(program, frame, GridPoint(**lock['holdout_point']), lock['holdout_filters'], minutes)
     if never_bought(minutes) or not result['minute_share'] >= program.thresholds.min_minute_share:
         print(f"refused: minute coverage {result['minute_share']:.2%}, {never_bought(minutes)} days never bought; "
               f'nothing written, buy the data and run again', file=sys.stderr)

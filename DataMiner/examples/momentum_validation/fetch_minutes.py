@@ -23,8 +23,8 @@ from dataminer.momentum import MomentumConfig, read_snapshot, segments
 from dataminer.momentum._minute import (DATA_START, BudgetExceeded, MinuteSource, MinuteStore, VenueDaily, estimate, fetch,
                                        fetch_venue_daily, plan_requests, volume_profile)
 from dataminer.momentum._minute import merge_wants
-from dataminer.momentum._program import load_program, trade_table
-from dataminer.momentum._program_run import develop, scan_config
+from dataminer.momentum._program import load_program
+from dataminer.momentum._program_run import ask_holdout_days, develop, scan_config
 from dataminer.momentum._research import build_universe, rule_pairs
 
 HERE = Path(__file__).resolve().parent
@@ -61,9 +61,8 @@ def _program_wants(program, frame, store, venue) -> tuple[dict, set[str], object
     _, tables = develop(program, frame, minutes, minutes_for)
     universe = build_universe(frame, scan_config(program))
     hold = MinuteSource(store)
-    lo, hi = (pd.Timestamp(d) for d in program.holdout)
-    held = trade_table(program, universe, hold, lo, hi)
-    tickers = set(held['ticker']).union(*(set(t['ticker']) for t in tables.values() if len(t)))
+    tickers = ask_holdout_days(program, universe, hold).union(*(set(t['ticker']) for t in tables.values()
+                                                                if 'ticker' in t))
     return merge_wants(minutes, hold, *sources), tickers, universe
 
 

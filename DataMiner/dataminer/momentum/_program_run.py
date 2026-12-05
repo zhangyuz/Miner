@@ -11,7 +11,7 @@ from pandas import DataFrame
 
 from ._gates import HEALTH_WINDOW
 from ._program import GridPoint, Program, covered_setups, table_rows, trade_table
-from ._research import (MinuteLookup, Universe, _control_setups, build_universe, find_setups, regime_filter,
+from ._research import (INDEX_TICKERS, MinuteLookup, Universe, _control_setups, build_universe, find_setups, regime_filter,
                         simulate_all, with_health)
 from ._walkforward import (Fold, arm_month_r, concentration, environment_by_month, filter_increments, filter_table, fold_calendar,
                            holm, month_tier, plateau_pick, program_verdict, test_view, training_view)
@@ -57,9 +57,21 @@ def proxy_count(table: DataFrame, folds: list[Fold], picks: dict[int, GridPoint]
     return len(oos_trades(uncovered, folds, picks, grid))
 
 
+def _holdout_cutoff(sessions: pd.DatetimeIndex, program: Program) -> pd.Timestamp:
+    """The last development session the holdout rule may learn from: `embargo_sessions` before the data end."""
+    return sessions[-(program.folds.embargo_sessions + 1)]
+
+
+def holdout_cutoff(frame: DataFrame, program: Program) -> pd.Timestamp:
+    """_holdout_cutoff over the development sessions of a snapshot (the holdout's RVOL profile ends here)."""
+    dev = develop_frame(frame, program)
+    return _holdout_cutoff(pd.DatetimeIndex(sorted(dev.loc[dev['ticker'].isin(INDEX_TICKERS), 'date'].unique())),
+                           program)
+
+
 def holdout_pick(table: DataFrame, sessions: pd.DatetimeIndex, program: Program) -> GridPoint:
     """Plateau choice on all development data, purged `embargo_sessions` before the holdout starts."""
-    cutoff = sessions[-(program.folds.embargo_sessions + 1)]
+    cutoff = _holdout_cutoff(sessions, program)
     last = Fold(-1, sessions[0], cutoff, sessions[-1], sessions[-1], 'holdout')
     return plateau_pick(training_view(table, last), program.grid, program.b0, program.thresholds.min_cell_trades)[0]
 
@@ -105,8 +117,37 @@ def control_table(program: Program, u: Universe, folds: list[Fold], picks: dict[
     return pd.DataFrame(rows)
 
 
-def uses_health(program: Program, regimes) -> bool:
-    return 'health' in regimes
+def uses_health(program: Program) -> bool:
+    """Whether any regime the program can trade under (base or a filter) is the breakout-health gate."""
+    return 'health' in [program.base_regime, *(f.regime for f in program.filters.values())]
+
+
+def health_start(sessions: pd.DatetimeIndex, lo) -> pd.Timestamp:
+    """First signal day whose B0 entries count towards health at `lo` (two windows back, for slack)."""
+    i = sessions.searchsorted(lo) - 2 * HEALTH_WINDOW
+    if i < 0:  # a negative index would wrap to the sample's end
+        raise ValueError(f'too little history before {pd.Timestamp(lo).date()} for breakout health')
+    return sessions[i]
+
+
+def ask_holdout_days(program: Program, u: Universe, minutes: MinuteLookup) -> set[str]:
+    """Make every minute lookup a holdout run of any frozen rule can make (so fetch can plan those days): every
+    grid point over the holdout window, plus B0's health entries before it when a gate uses health. Returns the
+    tickers the grid traded (they need venue volume for RVOL)."""
+    lo, hi = (pd.Timestamp(d) for d in program.holdout)
+    traded = set(trade_table(program, u, minutes, lo, hi)['ticker'])
+    if uses_health(program):
+        health_universe(program, u, health_start(u.sessions, lo), minutes)
+    return traded
+
+
+def freeze_filters(program: Program, filters: dict, env: dict) -> list[str]:
+    """Filters the holdout rule takes: Holm passes; on R per month also not below the rule alone in bear or range
+    months (spec 2026-12-04 decision bar; an environment without months does not count against)."""
+    def holds_up(name: str) -> bool:
+        return all(not env[name][e] < env['none'][e] for e in ('bear', 'range'))
+    return sorted(k for k, v in filters.items()
+                  if v['holm_pass'] and (program.filter_test.metric == 'per_trade' or holds_up(k)))
 
 
 def health_universe(program: Program, u: Universe, lo, minutes: MinuteLookup | None) -> Universe:
@@ -123,7 +164,7 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
             minutes_for) -> tuple[dict, dict[str, DataFrame]]:
     """Steps 2–4 on data up to the last test window. Returns (JSON-able summary, tables to store)."""
     u = build_universe(develop_frame(frame, program), scan_config(program))
-    if uses_health(program, [f.regime for f in program.filters.values()] + [program.base_regime]):
+    if uses_health(program):
         u = health_universe(program, u, pd.Timestamp(program.folds.train_start), minutes)
     folds = fold_calendar(u.sessions, program.folds)
     table = trade_table(program, u, minutes, pd.Timestamp(program.folds.train_start), u.sessions[-1])
@@ -145,13 +186,13 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
         'tiers': {t: {'selected': evaluate(selected, months[t], envs, program),
                       'b0': evaluate(b0, months[t], envs, program)} for t in TIERS},
         'filter_test': asdict(program.filter_test),
-        'filters': {k: v | {'holm_pass': passed[k]} for k, v in increments.items()},
-        'filters_env': arm_month_r(arms, program.filters, tested, envs),
+        'filters': (tested_filters := {k: v | {'holm_pass': passed[k]} for k, v in increments.items()}),
+        'filters_env': (env := arm_month_r(arms, program.filters, tested, envs)),
         'filters_development': filter_increments(arms, program.filters, months['development'], program.n_boot, program.seed),
         'controls': _control_diffs(controls, months['confirmatory'], program),
         'proxy_trades': proxy_count(table, folds, picks, program.grid),
         'holdout_point': asdict(holdout_pick(table, u.sessions, program)),
-        'holdout_filters': sorted(k for k, ok in passed.items() if ok),
+        'holdout_filters': freeze_filters(program, tested_filters, env),
         'interpretations': INTERPRETATIONS, 'survivorship': SURVIVORSHIP, 'data_end': str(u.sessions[-1].date()),
     }
     tables = {'grid_trades': table, 'filter_trades': arms, 'control_trades': controls}
@@ -184,8 +225,8 @@ def holdout(program: Program, frame: DataFrame, point: GridPoint, filters: list[
     u = build_universe(frame, scan_config(program))
     lo, hi = (pd.Timestamp(d) for d in program.holdout)
     cfg, regime = holdout_config(program, point, filters)
-    if uses_health(program, [regime]):  # entries of the sessions before lo count towards health at lo
-        u = health_universe(program, u, u.sessions[u.sessions.searchsorted(lo) - 2 * HEALTH_WINDOW], minutes)
+    if regime == 'health':  # entries of the sessions before lo count towards health at lo
+        u = health_universe(program, u, health_start(u.sessions, lo), minutes)
     setups, _ = find_setups(u, cfg, lo, hi)
     pairs = simulate_all(setups, u.panel, cfg, stop_mode='minute', regime=regime_filter(u, regime), minutes=minutes)
     trades = pd.DataFrame(table_rows(pairs, covered_setups(setups, u.panel, minutes), point_id=-1))

@@ -67,6 +67,14 @@ class MatchControlsTest(TestCase):
         self.assertAlmostEqual(row['lift'], row['net'] - row['ctrl_net'])
         self.assertAlmostEqual(row['lift_r'], row['net_r'] - row['ctrl_net_r'])
 
+    def test_control_rows_are_kept_for_the_regression(self):
+        kept = []
+        out = match_controls(self.signals(False), self.pool, self.data, controls=kept)
+        self.assertEqual(sorted(r['ticker'] for r in kept), ['NEAR_DOWN', 'NEAR_UP'])
+        self.assertEqual(set(kept[0]), {'ticker', 'date', 'net_r', 'rs', 'd_atr', 'atr_pct', 'signal_ticker'})
+        self.assertAlmostEqual(np.mean([r['net_r'] for r in kept]), out['ctrl_net_r'].iat[0])
+        self.assertAlmostEqual(kept[0]['atr_pct'], 0.01)
+
     def test_signal_without_controls_is_dropped(self):
         pool = {self.date: [('FAR_UP', 2, 0.80, True)]}
         self.assertTrue(match_controls(self.signals(True), pool, self.data).empty)

@@ -14,7 +14,7 @@ Pre-registered before running (2026-12-02):
   Wedge      converging-wedge variant of Wedge Pop: slope of the previous 10 lows > slope of the previous
              10 highs (range narrowing) and the close above the upper line projected to today. Adopt only if
              its lift beats the other pops in design AND fresh.
-Read-only Mongo. Usage: python validate.py design|explored|fresh
+Read-only Mongo. Usage: python validate.py design|explored|fresh|mid [--limit N] [--out DIR]
 """
 import sys
 import zlib
@@ -42,6 +42,8 @@ def universe(which):
         return spx | ndx
     if which == 'explored':
         return iwm - spx - ndx
+    if which == 'mid':   # R1000 names outside SPX/NDX/IWM: never read by Kell research before 2026-12-05
+        return (latest('iwd') | latest('iwf')) - spx - ndx - iwm
     ever = set()
     for d in db['index_tickers'].find({}, {'tickers': 1}):
         ever |= set(d['tickers'])
@@ -82,8 +84,9 @@ def one_trade(o, lo, c, e20, atr, i, stop):
     return np.nan
 
 
-def main(which):
-    fr = frames(universe(which))
+def main(which, limit=None, out='.'):
+    tickers = sorted(universe(which))
+    fr = frames(tickers[:limit] if limit else tickers)
     spx = frames({'^SPX'})['^SPX']['close']
     market_ok = market_uptrend(spx)
     ranks = relative_strength_rank(pd.DataFrame({t: f.close for t, f in fr.items()}).sort_index())
@@ -130,11 +133,17 @@ def main(which):
             rows.append({**s, 'net': net, 'ctrl_net': np.mean(np.array(ctrl) - 2 * np.array(ccost)), 'n_ctrl': len(ctrl)})
     df = pd.DataFrame(rows)
     df['lift'] = df.net - df.ctrl_net
-    df.to_pickle(f'val_{which}.pkl')
+    df.to_pickle(f"{out}/val_{which}{f'_limit{limit}' if limit else ''}.pkl")
     last = pd.Series({t: f.index[-1] for t, f in fr.items()})
     print(which, len(fr), 'tickers;', int((last < '2026-11-01').sum()), 'stopped trading before Nov 2026;',
           len(df), 'signals with controls')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('which', choices=('design', 'explored', 'fresh', 'mid'))
+    ap.add_argument('--limit', type=int)
+    ap.add_argument('--out', default='.')
+    a = ap.parse_args()
+    main(a.which, a.limit, a.out)

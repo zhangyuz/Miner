@@ -6,7 +6,7 @@ Outcomes are in R = (exit - entry) / (entry - stop), net of a per-side cost. Eac
 with up to ``k`` same-day controls of similar RS traded with the same stop distance in ATR.
 """
 import zlib
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -43,12 +43,13 @@ Pool = Dict[pd.Timestamp, List[Tuple[str, int, float, bool]]]
 
 
 def match_controls(signals: DataFrame, pool: Pool, data: Dict[str, tuple], k: int = 10,
-                   rs_band: float = 0.10) -> DataFrame:
+                   rs_band: float = 0.10, controls: Optional[list] = None) -> DataFrame:
     """Signals with their matched-control outcomes; signals without any control are dropped.
 
     ``signals``: ticker, i, date, rs, d_atr, uptrend, ret, risk, dv. ``pool[date]``: (ticker, bar,
     rs, in_uptrend) of non-signalling names. ``data[ticker]``: (open, low, close, ema20, atr,
-    50-day dollar volume) arrays. Uptrend signals take uptrend controls only.
+    50-day dollar volume) arrays. Uptrend signals take uptrend controls only. When ``controls`` is
+    a list, one dict per control trade is appended to it (for the fixed-effects regression).
     """
     rows = []
     for s in signals.to_dict('records'):
@@ -56,18 +57,22 @@ def match_controls(signals: DataFrame, pool: Pool, data: Dict[str, tuple], k: in
                  if p[0] != s['ticker'] and abs(p[2] - s['rs']) <= rs_band and (p[3] or not s['uptrend'])]
         rng = np.random.default_rng(zlib.crc32(f"{s['ticker']}{s['date']}".encode()))
         rng.shuffle(cands)
-        net, nr = [], []
-        for t, i, _, _ in cands:
+        net, nr, used = [], [], []
+        for t, i, rs, _ in cands:
             o, lo, c, e20, atr, dv = data[t]
             ret, risk = trade_r(o, lo, c, e20, atr, i, c[i] - s['d_atr'] * atr[i])
             if not np.isnan(ret):
                 cost = cost_per_side(dv[i])
                 net.append(ret - 2 * cost)
                 nr.append(net_r(ret, risk, cost))
+                used.append({'ticker': t, 'date': s['date'], 'net_r': nr[-1], 'rs': rs, 'd_atr': s['d_atr'],
+                             'atr_pct': atr[i] / c[i], 'signal_ticker': s['ticker']})
             if len(net) == k:
                 break
         if not net:
             continue
+        if controls is not None:
+            controls.extend(used)
         cost = cost_per_side(s['dv'])
         rec = {**s, 'net': s['ret'] - 2 * cost, 'net_r': net_r(s['ret'], s['risk'], cost),
                'ctrl_net': float(np.mean(net)), 'ctrl_net_r': float(np.mean(nr)), 'n_ctrl': len(net)}

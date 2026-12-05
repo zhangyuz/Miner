@@ -25,3 +25,20 @@ def to_long(panel_bars: dict) -> pd.DataFrame:
     """dict[ticker -> bars] → long snapshot-like frame with a date column."""
     rows = [b.assign(ticker=t).rename_axis('date').reset_index() for t, b in panel_bars.items()]
     return pd.concat(rows, ignore_index=True)
+
+
+def path_minutes(frame: pd.DataFrame):
+    """A minute lookup built from a long snapshot's daily bars (raw prices): open, a dip to the low by 09:35,
+    the high by 10:00, the close at 15:59 — so opening-range breakouts can trigger after the dip."""
+    rows = frame.set_index(['ticker', 'date'])[['raw_open', 'raw_high', 'raw_low', 'raw_close']]
+
+    def lookup(ticker, day):
+        if (ticker, day) not in rows.index:
+            return None
+        o, h, lo, c = rows.loc[(ticker, day)]
+        d = day.date()
+        idx = pd.DatetimeIndex([pd.Timestamp(f'{d} {m}', tz='America/New_York')
+                                for m in ('09:30', '09:35', '10:00', '15:59')])
+        return pd.DataFrame([[o, o, o, o], [o, o, lo, lo], [lo, h, lo, h], [h, h, c, c]],
+                            columns=['open', 'high', 'low', 'close'], index=idx)
+    return lookup

@@ -8,6 +8,7 @@ from dataminer.momentum._gates import HEALTH_WINDOW, breakout_health, qqq_fast_o
 from dataminer.momentum._research import regime_filter
 from dataminer.momentum._sim import Trade, _r
 
+from momentum_fixtures import path_minutes
 from test_momentum_runner import fake_universe, sim, TWO_EXITS
 
 SESSIONS = pd.bdate_range('2024-01-01', periods=40)
@@ -111,3 +112,18 @@ class TestGateModes(TestCase):
         up, down = closes(np.linspace(100, 130, 40)), closes(np.linspace(130, 100, 40))
         self.assertTrue(regime_filter(replace(u, qqq=up), 'qqq_fast')(up.index[-1]))
         self.assertFalse(regime_filter(replace(u, qqq=down), 'qqq_fast')(down.index[-1]))
+
+
+class TestWithHealth(TestCase):
+    def test_only_trades_entered_on_minute_bars_count(self):
+        """The daily-bar proxy stops most entries on day one (stop just under the open): it would read every
+        market as unhealthy, so without minute bars there is no health at all."""
+        from dataminer.momentum._program_run import scan_config
+        from dataminer.momentum._research import build_universe, with_health
+        from test_momentum_runner import synthetic_snapshot
+        from test_momentum_walkforward import PROGRAM
+        u = build_universe(synthetic_snapshot(), scan_config(PROGRAM))
+        cfg, lo, hi = PROGRAM.b0.config(PROGRAM.base), u.sessions[0], u.sessions[-1]  # synthetic setups are early
+        self.assertTrue(with_health(u, cfg, lo, hi, minutes=None).health.isna().all())
+        health = with_health(u, cfg, lo, hi, minutes=path_minutes(synthetic_snapshot())).health
+        self.assertTrue(health.notna().any())

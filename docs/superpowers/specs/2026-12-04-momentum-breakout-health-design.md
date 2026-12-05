@@ -17,7 +17,8 @@ run once, after a freeze the user approves.
 ## Hypotheses (pre-registered, nothing tuned)
 
 1. **health** (primary): breakout health at the close of day d is the mean mark-to-market net R, at d's close,
-   of every B0 breakout (daily entry, no filter, no index gate) whose entry day lies in the last 20 sessions up
+   of every B0 breakout (entered on matching 1-minute bars, as the rule itself trades; no filter, no index
+   gate) whose entry day lies in the last 20 sessions up
    to d. Closed trades count at their realised R. New entries signalled on d are allowed only if health > 0.
    With no such breakouts the gate is closed. Positions already held are unaffected (the gate only skips entries,
    as the existing regime gate does).
@@ -51,3 +52,11 @@ No new axes, no threshold or window tuning, no portfolio sizing, no other candid
 - Registry gains optional `filter_test: {months: all|confirmatory, metric: per_trade|per_month}`; defaults
   reproduce v1 exactly.
 - Health is computed once per universe from B0 setups over the whole sample (one extra setup search).
+
+## Amendment (2026-12-04, before any health result was usable)
+
+The first build measured health on daily-bar entries. The daily proxy puts the stop just under the open, so
+88% of those entries were stopped on day one at about −1R; health sat at −1 on most days and the gate was open
+on 1.1% of days (no trades). That is a measurement defect, not a market reading: health now uses only B0
+entries resolved on matching 1-minute bars (already bought, as B0 is a grid point). Window, threshold and
+everything else are unchanged. The qqq_fast result of that first run was seen and is unaffected.

@@ -166,10 +166,12 @@ def simulate_all(setups: list[Setup], panel: dict[str, DataFrame], cfg: Momentum
     return out
 
 
-def with_health(u: Universe, cfg: MomentumConfig, lo, hi) -> Universe:
-    """`u` with breakout health over sessions lo..hi: B0 setups (`cfg`), daily entries, no index gate."""
+def with_health(u: Universe, cfg: MomentumConfig, lo, hi, minutes: MinuteLookup | None) -> Universe:
+    """`u` with breakout health over sessions lo..hi: B0 setups (`cfg`), no index gate, only trades entered on
+    matching 1-minute bars — the daily proxy stops most entries on day one and would read every market as bad."""
     setups = find_setups(u, cfg, lo, hi)[0]
-    pairs = simulate_all(setups, u.panel, cfg, stop_mode='open', regime=lambda day: True)
+    pairs = [(s, t) for s, t in simulate_all(setups, u.panel, cfg, stop_mode='minute', regime=lambda day: True,
+                                             minutes=minutes) if t.entry_basis == 'minute']
     sessions = u.sessions[(u.sessions >= lo) & (u.sessions <= hi)]
     return dataclasses.replace(u, health=breakout_health(pairs, sessions))
 

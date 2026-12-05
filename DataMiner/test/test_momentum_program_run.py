@@ -8,6 +8,7 @@ from unittest import TestCase
 
 import numpy as np
 import pandas as pd
+from momentum_fixtures import path_minutes
 from test_momentum_runner import synthetic_snapshot
 from test_momentum_walkforward import PROGRAM
 from dataminer.momentum._program import FilterSpec, FoldSpec
@@ -211,7 +212,9 @@ class TestGatedDevelop(TestCase):
         cls.program = dataclasses.replace(SMALL, filters={'health': FilterSpec('health', {}, 'health'),
                                                           'qqq_fast': FilterSpec('qqq_fast', {}, 'qqq_fast')},
                                           filter_test=FilterTest('all', 'per_month'))
-        cls.summary, cls.tables = develop(cls.program, synthetic_snapshot(), None, lambda fold: None)
+        frame = synthetic_snapshot()
+        minutes = path_minutes(frame)
+        cls.summary, cls.tables = develop(cls.program, frame, minutes, lambda fold: minutes)
 
     def test_gates_are_tested_per_month_over_every_month(self):
         from dataminer.momentum._walkforward import holm
@@ -233,7 +236,8 @@ class TestGatedDevelop(TestCase):
         self.assertEqual(set(env), {'none', 'health', 'qqq_fast'})
         self.assertEqual(set(env['none']), {'all', 'bull', 'bear', 'range'})
         arms = self.tables['filter_trades']
-        none = arms[(arms['filter'] == 'none') & arms['covered']]  # no minute source here: nothing is covered
+        none = arms[(arms['filter'] == 'none') & arms['covered']]
+        self.assertGreater(len(none), 0)
         self.assertAlmostEqual(env['none']['all'], none['r_net'].sum() / 6)
 
     def test_report_shows_r_per_month(self):
@@ -253,5 +257,6 @@ class TestGatedDevelop(TestCase):
             self.assertEqual(list(back.columns), ['date', 'health'])
 
     def test_holdout_with_the_health_gate_builds_its_own_health(self):
-        result, _ = holdout(self.program, synthetic_snapshot(), SMALL.b0, ['health'], None)
+        frame = synthetic_snapshot()
+        result, _ = holdout(self.program, frame, SMALL.b0, ['health'], path_minutes(frame))
         self.assertIn('result', result)

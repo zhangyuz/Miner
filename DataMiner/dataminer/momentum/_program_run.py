@@ -109,9 +109,9 @@ def uses_health(program: Program, regimes) -> bool:
     return 'health' in regimes
 
 
-def health_universe(program: Program, u: Universe, lo) -> Universe:
+def health_universe(program: Program, u: Universe, lo, minutes: MinuteLookup | None) -> Universe:
     """`u` with breakout health from B0's setups, signal days lo..the last session."""
-    return with_health(u, program.b0.config(program.base), lo, u.sessions[-1])
+    return with_health(u, program.b0.config(program.base), lo, u.sessions[-1], minutes)
 
 
 def filter_months(program: Program, months: dict[str, list]) -> list:
@@ -124,7 +124,7 @@ def develop(program: Program, frame: DataFrame, minutes: MinuteLookup | None,
     """Steps 2–4 on data up to the last test window. Returns (JSON-able summary, tables to store)."""
     u = build_universe(develop_frame(frame, program), scan_config(program))
     if uses_health(program, [f.regime for f in program.filters.values()] + [program.base_regime]):
-        u = health_universe(program, u, pd.Timestamp(program.folds.train_start))
+        u = health_universe(program, u, pd.Timestamp(program.folds.train_start), minutes)
     folds = fold_calendar(u.sessions, program.folds)
     table = trade_table(program, u, minutes, pd.Timestamp(program.folds.train_start), u.sessions[-1])
     min_trades = program.thresholds.min_cell_trades
@@ -185,7 +185,7 @@ def holdout(program: Program, frame: DataFrame, point: GridPoint, filters: list[
     lo, hi = (pd.Timestamp(d) for d in program.holdout)
     cfg, regime = holdout_config(program, point, filters)
     if uses_health(program, [regime]):  # entries of the sessions before lo count towards health at lo
-        u = health_universe(program, u, u.sessions[u.sessions.searchsorted(lo) - 2 * HEALTH_WINDOW])
+        u = health_universe(program, u, u.sessions[u.sessions.searchsorted(lo) - 2 * HEALTH_WINDOW], minutes)
     setups, _ = find_setups(u, cfg, lo, hi)
     pairs = simulate_all(setups, u.panel, cfg, stop_mode='minute', regime=regime_filter(u, regime), minutes=minutes)
     trades = pd.DataFrame(table_rows(pairs, covered_setups(setups, u.panel, minutes), point_id=-1))

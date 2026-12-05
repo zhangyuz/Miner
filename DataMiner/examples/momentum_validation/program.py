@@ -18,7 +18,7 @@ from dataminer.momentum._minute import MinuteSource, MinuteStore, VenueDaily, vo
 from dataminer.momentum._program import GridPoint, load_program
 from dataminer.momentum._program_run import develop, holdout
 from dataminer.momentum._runner import (RunGuardError, check_holdout, freeze_program, render_program_report,
-                                        write_holdout_done)
+                                        write_holdout_done, write_tables)
 
 HERE = Path(__file__).resolve().parent
 OUT = Path.home() / 'miner-data' / 'momentum-program'
@@ -52,9 +52,7 @@ def run_develop(args, program, cfg_hash: str) -> int:
             'config_hash': cfg_hash, 'commit': commit(), 'minute_sha256': minutes.digest(), 'never_bought': missing}
     out = args.out / 'develop'
     out.mkdir(parents=True, exist_ok=True)
-    for name, frame in tables.items():
-        if len(frame):
-            frame.astype({'month': str}).to_parquet(out / f'{name}.parquet', index=False)
+    write_tables(tables, out)
     (out / 'summary.json').write_text(json.dumps({'meta': meta, **summary}, indent=2, default=str))
     (out / 'report.md').write_text(render_program_report(summary, meta))
     print(out / 'report.md')

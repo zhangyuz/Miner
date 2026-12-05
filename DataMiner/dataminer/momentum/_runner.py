@@ -180,6 +180,13 @@ def _filters_title(test: dict) -> str:
     return f"Filters, {months} months (Holm on {'R per month' if test['metric'] == 'per_month' else 'R per trade'})"
 
 
+def write_tables(tables: dict, out: Path) -> None:
+    """Each non-empty table as <name>.parquet; Period months stored as text (parquet has no Period type)."""
+    for name, frame in tables.items():
+        if len(frame):
+            frame.astype({'month': str} if 'month' in frame else {}).to_parquet(out / f'{name}.parquet', index=False)
+
+
 def render_program_report(summary: dict, meta: dict) -> str:
     """The development report: tiers labelled, every grid point, filters with Holm, environments, caveats."""
     head = ['# Momentum breakout — research program, development run', '',

@@ -242,6 +242,16 @@ class TestGatedDevelop(TestCase):
         self.assertIn('R/month diff', text)
         self.assertIn('Filters, all walk-forward months (Holm on R per month)', text)
 
+    def test_every_table_is_written_including_health(self):
+        from dataminer.momentum._runner import write_tables
+        with tempfile.TemporaryDirectory() as d:
+            write_tables(self.tables, Path(d))
+            written = {p.stem for p in Path(d).glob('*.parquet')}
+            self.assertIn('breakout_health', written)
+            self.assertEqual(written, {k for k, v in self.tables.items() if len(v)})
+            back = pd.read_parquet(Path(d) / 'breakout_health.parquet')
+            self.assertEqual(list(back.columns), ['date', 'health'])
+
     def test_holdout_with_the_health_gate_builds_its_own_health(self):
         result, _ = holdout(self.program, synthetic_snapshot(), SMALL.b0, ['health'], None)
         self.assertIn('result', result)

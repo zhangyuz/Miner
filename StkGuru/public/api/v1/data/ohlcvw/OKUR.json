@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,07,00,00,00,000000",
-    "ticker": "OKUR",
-    "open": 70.5,
-    "high": 73.5999984741,
-    "low": 69.3000030518,
-    "close": 70.0,
-    "volume": 66430.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,08,00,00,00,000000",
     "ticker": "OKUR",
     "open": 70.0,

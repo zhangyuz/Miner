@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,07,00,00,00,000000",
-    "ticker": "SABS",
-    "open": 8.970000267,
-    "high": 9.0,
-    "low": 8.5,
-    "close": 8.8800001144,
-    "volume": 4110.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,08,00,00,00,000000",
     "ticker": "SABS",
     "open": 8.8999996185,

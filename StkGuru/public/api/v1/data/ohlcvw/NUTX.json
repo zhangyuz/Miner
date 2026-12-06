@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 50.8499984741,
-    "high": 52.5,
-    "low": 48.75,
-    "close": 51.75,
-    "volume": 9529.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 52.5,
-    "high": 52.5,
-    "low": 46.5,
-    "close": 49.5,
-    "volume": 17882.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 51.0,
-    "high": 58.5,
-    "low": 50.25,
-    "close": 57.0,
-    "volume": 18594.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 59.25,
-    "high": 59.25,
-    "low": 49.9500007629,
-    "close": 50.4000015259,
-    "volume": 15097.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 49.3499984741,
-    "high": 51.9000015259,
-    "low": 48.0,
-    "close": 51.75,
-    "volume": 7134.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 51.75,
-    "high": 51.75,
-    "low": 46.7999992371,
-    "close": 49.5,
-    "volume": 6213.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 48.0,
-    "high": 49.5,
-    "low": 44.4000015259,
-    "close": 45.0,
-    "volume": 17220.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 45.0,
-    "high": 47.0999984741,
-    "low": 45.0,
-    "close": 45.5999984741,
-    "volume": 6040.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 45.75,
-    "high": 50.25,
-    "low": 45.75,
-    "close": 46.6500015259,
-    "volume": 7650.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 48.4500007629,
-    "high": 48.4500007629,
-    "low": 45.75,
-    "close": 46.9500007629,
-    "volume": 3290.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 48.0,
-    "high": 48.0,
-    "low": 43.5,
-    "close": 45.0,
-    "volume": 8179.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 45.0,
-    "high": 45.75,
-    "low": 38.5499992371,
-    "close": 41.7000007629,
-    "volume": 12731.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 41.5499992371,
-    "high": 43.2000007629,
-    "low": 39.75,
-    "close": 41.7000007629,
-    "volume": 11181.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 40.6500015259,
-    "high": 44.8499984741,
-    "low": 40.6500015259,
-    "close": 42.5999984741,
-    "volume": 5375.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 42.4500007629,
-    "high": 49.5,
-    "low": 42.4500007629,
-    "close": 44.25,
-    "volume": 16667.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 48.5999984741,
-    "high": 49.0499992371,
-    "low": 43.5,
-    "close": 46.7999992371,
-    "volume": 12005.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 46.0499992371,
-    "high": 46.5,
-    "low": 40.6500015259,
-    "close": 41.5499992371,
-    "volume": 11068.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 41.25,
-    "high": 42.9000015259,
-    "low": 40.0499992371,
-    "close": 41.5499992371,
-    "volume": 31996.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 42.5999984741,
-    "high": 45.0,
-    "low": 40.6500015259,
-    "close": 45.0,
-    "volume": 25119.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 42.75,
-    "high": 43.5,
-    "low": 40.2000007629,
-    "close": 40.2000007629,
-    "volume": 14121.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 39.75,
-    "high": 42.2999992371,
-    "low": 38.5499992371,
-    "close": 42.0,
-    "volume": 24339.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 40.5,
-    "high": 42.75,
-    "low": 39.1500015259,
-    "close": 39.9000015259,
-    "volume": 6945.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 40.6500015259,
-    "high": 40.9500007629,
-    "low": 37.5,
-    "close": 38.5499992371,
-    "volume": 14575.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 38.5499992371,
-    "high": 39.4500007629,
-    "low": 32.25,
-    "close": 32.8499984741,
-    "volume": 35665.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 34.2000007629,
-    "high": 34.2000007629,
-    "low": 31.5,
-    "close": 31.9500007629,
-    "volume": 18984.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 32.25,
-    "high": 32.5499992371,
-    "low": 31.2000007629,
-    "close": 31.6499996185,
-    "volume": 19059.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 32.25,
-    "high": 34.3499984741,
-    "low": 31.2000007629,
-    "close": 33.5999984741,
-    "volume": 87283.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 33.75,
-    "high": 37.9500007629,
-    "low": 32.5499992371,
-    "close": 36.0,
-    "volume": 26739.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 36.0,
-    "high": 36.0,
-    "low": 31.0499992371,
-    "close": 31.9500007629,
-    "volume": 18849.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 32.5499992371,
-    "high": 33.4500007629,
-    "low": 30.75,
-    "close": 31.5,
-    "volume": 10511.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 31.9500007629,
-    "high": 31.9500007629,
-    "low": 29.25,
-    "close": 30.0,
-    "volume": 20176.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.0,
-    "high": 30.0,
-    "low": 27.75,
-    "close": 29.8500003815,
-    "volume": 11554.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 29.8500003815,
-    "high": 29.8500003815,
-    "low": 27.75,
-    "close": 28.5,
-    "volume": 8323.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.6499996185,
-    "high": 29.5499992371,
-    "low": 28.0499992371,
-    "close": 29.25,
-    "volume": 7930.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.5,
-    "high": 30.0,
-    "low": 28.2000007629,
-    "close": 28.6499996185,
-    "volume": 4409.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.5,
-    "high": 29.7000007629,
-    "low": 28.5,
-    "close": 28.9500007629,
-    "volume": 3828.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.5,
-    "high": 30.6000003815,
-    "low": 28.5,
-    "close": 30.4500007629,
-    "volume": 9195.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 31.2000007629,
-    "high": 31.3500003815,
-    "low": 30.1499996185,
-    "close": 31.0499992371,
-    "volume": 5027.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.5,
-    "high": 31.9500007629,
-    "low": 28.5,
-    "close": 29.3999996185,
-    "volume": 7667.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 29.7000007629,
-    "high": 30.0,
-    "low": 29.25,
-    "close": 29.25,
-    "volume": 4097.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 29.5499992371,
-    "high": 31.0499992371,
-    "low": 28.9500007629,
-    "close": 29.25,
-    "volume": 6553.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.0,
-    "high": 30.0,
-    "low": 27.75,
-    "close": 28.3500003815,
-    "volume": 11256.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 27.6000003815,
-    "high": 29.5499992371,
-    "low": 27.0,
-    "close": 28.5,
-    "volume": 6850.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.0499992371,
-    "high": 29.5499992371,
-    "low": 28.0499992371,
-    "close": 28.2000007629,
-    "volume": 9226.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 29.1000003815,
-    "high": 29.1000003815,
-    "low": 28.0499992371,
-    "close": 28.3500003815,
-    "volume": 3951.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.0,
-    "high": 30.0,
-    "low": 27.8999996185,
-    "close": 28.2000007629,
-    "volume": 5367.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 29.1000003815,
-    "high": 29.1000003815,
-    "low": 27.8999996185,
-    "close": 28.9500007629,
-    "volume": 8374.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 29.25,
-    "high": 33.0,
-    "low": 28.7999992371,
-    "close": 31.5,
-    "volume": 12431.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.5,
-    "high": 33.0,
-    "low": 28.5,
-    "close": 29.25,
-    "volume": 8723.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 29.25,
-    "high": 30.75,
-    "low": 29.25,
-    "close": 30.4500007629,
-    "volume": 3417.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.6000003815,
-    "high": 31.5,
-    "low": 29.25,
-    "close": 30.4500007629,
-    "volume": 3628.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.0,
-    "high": 30.75,
-    "low": 29.25,
-    "close": 30.0,
-    "volume": 3461.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.75,
-    "high": 30.75,
-    "low": 27.2999992371,
-    "close": 28.2000007629,
-    "volume": 4358.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.5,
-    "high": 30.4500007629,
-    "low": 28.2000007629,
-    "close": 30.0,
-    "volume": 3045.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.6499996185,
-    "high": 29.8500003815,
-    "low": 27.75,
-    "close": 28.5,
-    "volume": 3361.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.3500003815,
-    "high": 28.7999992371,
-    "low": 27.0,
-    "close": 28.3500003815,
-    "volume": 6891.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.3500003815,
-    "high": 28.3500003815,
-    "low": 27.0,
-    "close": 27.2999992371,
-    "volume": 3856.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 27.75,
-    "high": 29.8500003815,
-    "low": 27.4500007629,
-    "close": 29.1000003815,
-    "volume": 3601.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 28.5,
-    "high": 31.6499996185,
-    "low": 28.5,
-    "close": 31.0499992371,
-    "volume": 6841.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 31.7999992371,
-    "high": 35.25,
-    "low": 30.6000003815,
-    "close": 35.25,
-    "volume": 5438.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 34.7999992371,
-    "high": 42.0,
-    "low": 34.3499984741,
-    "close": 42.0,
-    "volume": 11719.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 43.5,
-    "high": 45.0,
-    "low": 37.5,
-    "close": 38.5499992371,
-    "volume": 11702.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 42.75,
-    "high": 42.75,
-    "low": 39.0,
-    "close": 39.1500015259,
-    "volume": 5139.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 42.0,
-    "high": 42.0,
-    "low": 37.5,
-    "close": 38.0999984741,
-    "volume": 4378.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 38.4000015259,
-    "high": 38.4000015259,
-    "low": 36.2999992371,
-    "close": 37.5,
-    "volume": 2694.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 37.5,
-    "high": 37.9500007629,
-    "low": 36.0,
-    "close": 37.5,
-    "volume": 6525.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 41.7000007629,
-    "high": 41.7000007629,
-    "low": 34.6500015259,
-    "close": 36.0,
-    "volume": 8701.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 34.9500007629,
-    "high": 39.9000015259,
-    "low": 34.9500007629,
-    "close": 37.6500015259,
-    "volume": 5479.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 37.5,
-    "high": 37.5,
-    "low": 34.7999992371,
-    "close": 35.25,
-    "volume": 3482.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 36.9000015259,
-    "high": 37.5,
-    "low": 32.7000007629,
-    "close": 36.75,
-    "volume": 5982.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 37.5,
-    "high": 38.25,
-    "low": 34.5,
-    "close": 34.9500007629,
-    "volume": 7631.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 35.0999984741,
-    "high": 36.0,
-    "low": 32.5499992371,
-    "close": 34.6500015259,
-    "volume": 7903.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 35.8499984741,
-    "high": 35.8499984741,
-    "low": 33.0,
-    "close": 33.0,
-    "volume": 6007.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 34.3499984741,
-    "high": 37.5,
-    "low": 32.8499984741,
-    "close": 35.8499984741,
-    "volume": 11534.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 37.5,
-    "high": 38.25,
-    "low": 33.75,
-    "close": 35.25,
-    "volume": 10197.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 33.0,
-    "high": 39.4500007629,
-    "low": 33.0,
-    "close": 35.5499992371,
-    "volume": 6124.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 35.0999984741,
-    "high": 36.5999984741,
-    "low": 32.7000007629,
-    "close": 32.7000007629,
-    "volume": 7763.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 33.0,
-    "high": 33.9000015259,
-    "low": 31.2000007629,
-    "close": 32.25,
-    "volume": 5768.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 32.4000015259,
-    "high": 33.9000015259,
-    "low": 32.4000015259,
-    "close": 32.8499984741,
-    "volume": 4050.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 33.0,
-    "high": 33.9000015259,
-    "low": 28.5,
-    "close": 28.5,
-    "volume": 34241.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.0,
-    "high": 30.8999996185,
-    "low": 29.5499992371,
-    "close": 30.8999996185,
-    "volume": 10107.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 32.5499992371,
-    "high": 32.5499992371,
-    "low": 29.5499992371,
-    "close": 30.6000003815,
-    "volume": 8052.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 30.8999996185,
-    "high": 31.9500007629,
-    "low": 30.0,
-    "close": 30.4500007629,
-    "volume": 4943.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "NUTX",
-    "open": 31.2000007629,
-    "high": 31.5,
-    "low": 29.7000007629,
-    "close": 30.0,
-    "volume": 8191.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "NUTX",
     "open": 30.0,
@@ -7517,6 +6677,836 @@
     "low": 152.3760070801,
     "close": 162.0700073242,
     "volume": 292471.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 162.6399993896,
+    "high": 200.0,
+    "low": 162.0700073242,
+    "close": 197.5099945068,
+    "volume": 379362.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 196.1399993896,
+    "high": 200.0,
+    "low": 160.8699951172,
+    "close": 166.4499969482,
+    "volume": 255401.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 166.5700073242,
+    "high": 174.5599975586,
+    "low": 166.5700073242,
+    "close": 172.4499969482,
+    "volume": 173472.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 175.0399932861,
+    "high": 189.9998931885,
+    "low": 174.2299957275,
+    "close": 186.8099975586,
+    "volume": 187166.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 186.8099975586,
+    "high": 195.0,
+    "low": 182.3204956055,
+    "close": 187.4199981689,
+    "volume": 149450.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 189.9900054932,
+    "high": 192.6150054932,
+    "low": 185.9100036621,
+    "close": 188.4100036621,
+    "volume": 142272.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 185.0099945068,
+    "high": 192.1950073242,
+    "low": 184.8800048828,
+    "close": 187.6600036621,
+    "volume": 125703.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 188.0,
+    "high": 193.9969024658,
+    "low": 188.0,
+    "close": 190.6199951172,
+    "volume": 91758.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 188.3300018311,
+    "high": 195.0675964355,
+    "low": 186.0901031494,
+    "close": 188.5399932861,
+    "volume": 92336.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 189.3999938965,
+    "high": 190.4400024414,
+    "low": 185.0,
+    "close": 185.8399963379,
+    "volume": 114860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 186.8500061035,
+    "high": 190.3000030518,
+    "low": 181.9199981689,
+    "close": 187.6000061035,
+    "volume": 167026.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 188.4400024414,
+    "high": 189.4799957275,
+    "low": 176.75,
+    "close": 188.1000061035,
+    "volume": 177360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 188.1000061035,
+    "high": 200.0,
+    "low": 188.1000061035,
+    "close": 195.9199981689,
+    "volume": 182167.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 195.9199981689,
+    "high": 195.9199981689,
+    "low": 188.0700073242,
+    "close": 193.8999938965,
+    "volume": 105269.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 190.9900054932,
+    "high": 196.4389953613,
+    "low": 188.9499969482,
+    "close": 189.25,
+    "volume": 130300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 190.1999969482,
+    "high": 193.9799957275,
+    "low": 184.0500030518,
+    "close": 188.7599945068,
+    "volume": 154700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 189.9900054932,
+    "high": 191.0,
+    "low": 182.6600036621,
+    "close": 187.3399963379,
+    "volume": 232300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 188.6499938965,
+    "high": 195.2899932861,
+    "low": 186.2799987793,
+    "close": 192.0,
+    "volume": 135700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 194.22000122070312,
+    "high": 198.17999267578125,
+    "low": 190.38999938964844,
+    "close": 197.67999267578125,
+    "volume": 160573.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 198.6999969482,
+    "high": 200.0,
+    "low": 190.6600036621,
+    "close": 193.2400054932,
+    "volume": 142244.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 193.0,
+    "high": 196.2700042725,
+    "low": 185.5299987793,
+    "close": 190.6600036621,
+    "volume": 201898.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 191.0099945068,
+    "high": 200.0,
+    "low": 184.0001068115,
+    "close": 197.6799926758,
+    "volume": 184185.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 197.2100067139,
+    "high": 198.5099945068,
+    "low": 190.0,
+    "close": 195.1999969482,
+    "volume": 90525.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 196.0,
+    "high": 202.5,
+    "low": 195.5899963379,
+    "close": 200.2400054932,
+    "volume": 136970.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 199.4700012207,
+    "high": 219.0,
+    "low": 198.2799987793,
+    "close": 217.0200042725,
+    "volume": 244200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 218.0,
+    "high": 218.0,
+    "low": 208.0,
+    "close": 215.3300018311,
+    "volume": 126400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 216.0399932861,
+    "high": 224.2799987793,
+    "low": 214.2749938965,
+    "close": 217.3249969482,
+    "volume": 146800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 216.8300018311,
+    "high": 220.9199981689,
+    "low": 212.9700012207,
+    "close": 214.3200073242,
+    "volume": 108400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 213.9400024414,
+    "high": 216.9499969482,
+    "low": 203.8699951172,
+    "close": 208.7899932861,
+    "volume": 246700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 209.6100006104,
+    "high": 212.0,
+    "low": 201.1000061035,
+    "close": 201.4799957275,
+    "volume": 115442.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 201.9199981689,
+    "high": 212.1000061035,
+    "low": 201.9199981689,
+    "close": 208.8200073242,
+    "volume": 158198.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 206.1399993896,
+    "high": 210.0249938965,
+    "low": 199.9199981689,
+    "close": 201.8600006104,
+    "volume": 110380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 201.0099945068,
+    "high": 205.9900054932,
+    "low": 198.25,
+    "close": 204.5899963379,
+    "volume": 136816.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 205.0,
+    "high": 222.0,
+    "low": 205.0,
+    "close": 220.1100006104,
+    "volume": 208854.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 218.1499938965,
+    "high": 222.1300048828,
+    "low": 209.0,
+    "close": 212.7350006104,
+    "volume": 163439.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 215.1000061035,
+    "high": 215.1000061035,
+    "low": 206.3399963379,
+    "close": 210.1000061035,
+    "volume": 147656.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 210.0,
+    "high": 213.5899963379,
+    "low": 209.4868011475,
+    "close": 211.6600036621,
+    "volume": 147827.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 211.5700073242,
+    "high": 219.9398956299,
+    "low": 210.1950073242,
+    "close": 212.3099975586,
+    "volume": 122529.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 217.3800048828,
+    "high": 221.0099945068,
+    "low": 212.9700012207,
+    "close": 216.5,
+    "volume": 297113.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 216.3500061035,
+    "high": 225.6600036621,
+    "low": 214.1799926758,
+    "close": 225.0,
+    "volume": 155897.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 225.0,
+    "high": 225.9949951172,
+    "low": 217.4600067139,
+    "close": 218.3999938965,
+    "volume": 122455.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 214.1799926758,
+    "high": 222.0,
+    "low": 210.6849975586,
+    "close": 213.0200042725,
+    "volume": 237102.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 210.3899993896,
+    "high": 214.7100067139,
+    "low": 204.4600067139,
+    "close": 205.0099945068,
+    "volume": 177750.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 204.6900024414,
+    "high": 210.4499969482,
+    "low": 203.6150054932,
+    "close": 206.2899932861,
+    "volume": 171185.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 206.1799926758,
+    "high": 212.0,
+    "low": 199.0700073242,
+    "close": 206.1499938965,
+    "volume": 122451.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 206.1499938965,
+    "high": 208.5800018311,
+    "low": 203.0700073242,
+    "close": 204.3600006104,
+    "volume": 141011.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 199.5899963379,
+    "high": 206.8000030518,
+    "low": 194.2299957275,
+    "close": 196.9100036621,
+    "volume": 124912.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 192.6399993896,
+    "high": 203.6399993896,
+    "low": 182.8999938965,
+    "close": 200.8000030518,
+    "volume": 141313.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 200.5,
+    "high": 200.5,
+    "low": 185.4600067139,
+    "close": 186.1000061035,
+    "volume": 121038.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 190.6300048828,
+    "high": 192.8899993896,
+    "low": 188.0899963379,
+    "close": 191.25,
+    "volume": 78637.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 189.4499969482,
+    "high": 200.0,
+    "low": 189.4499969482,
+    "close": 198.9900054932,
+    "volume": 101809.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 199.75,
+    "high": 200.3350067139,
+    "low": 195.4600067139,
+    "close": 197.6100006104,
+    "volume": 73579.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 194.2299957275,
+    "high": 206.75,
+    "low": 194.2299957275,
+    "close": 206.0899963379,
+    "volume": 129770.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 206.0,
+    "high": 213.8150024414,
+    "low": 203.7696075439,
+    "close": 209.5899963379,
+    "volume": 128901.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 213.6900024414,
+    "high": 225.0,
+    "low": 208.3600006104,
+    "close": 209.0050048828,
+    "volume": 197300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 210.2599945068,
+    "high": 212.4299926758,
+    "low": 203.8899993896,
+    "close": 208.25,
+    "volume": 128100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 209.4900054932,
+    "high": 215.5299987793,
+    "low": 207.5899963379,
+    "close": 212.6300048828,
+    "volume": 120200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 212.9499969482,
+    "high": 215.9700012207,
+    "low": 209.7299957275,
+    "close": 210.1000061035,
+    "volume": 79548.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 208.3200073242,
+    "high": 210.1699981689,
+    "low": 195.1999969482,
+    "close": 200.1499938965,
+    "volume": 119542.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 206.1600036621,
+    "high": 206.1600036621,
+    "low": 178.9850006104,
+    "close": 185.6000061035,
+    "volume": 257794.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 188.8999938965,
+    "high": 193.1300048828,
+    "low": 179.0099945068,
+    "close": 179.5800018311,
+    "volume": 180208.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 184.7100067139,
+    "high": 206.5249938965,
+    "low": 179.9904022217,
+    "close": 205.2200012207,
+    "volume": 163859.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 205.0,
+    "high": 206.5,
+    "low": 189.0,
+    "close": 193.6399993896,
+    "volume": 148171.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 175.5,
+    "high": 190.0,
+    "low": 170.0,
+    "close": 180.5599975586,
+    "volume": 167920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 186.6000061035,
+    "high": 196.5099945068,
+    "low": 181.5899963379,
+    "close": 194.1600036621,
+    "volume": 153905.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 194.6300048828,
+    "high": 194.6300048828,
+    "low": 186.25,
+    "close": 186.25,
+    "volume": 96176.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 189.8999938965,
+    "high": 196.6849975586,
+    "low": 187.0001068115,
+    "close": 189.1900024414,
+    "volume": 98627.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 187.0200042725,
+    "high": 187.3249969482,
+    "low": 166.1699981689,
+    "close": 171.4100036621,
+    "volume": 197000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 175.9499969482,
+    "high": 175.9499969482,
+    "low": 171.0950012207,
+    "close": 173.6699981689,
+    "volume": 79900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 173.4499969482,
+    "high": 178.1950073242,
+    "low": 166.0800933838,
+    "close": 169.6999969482,
+    "volume": 101148.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 173.6499938965,
+    "high": 175.5,
+    "low": 168.0,
+    "close": 174.5099945068,
+    "volume": 175126.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 174.5099945068,
+    "high": 180.4400024414,
+    "low": 169.8300018311,
+    "close": 172.7400054932,
+    "volume": 157380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 174.4400024414,
+    "high": 176.1049957275,
+    "low": 161.6699981689,
+    "close": 162.1000061035,
+    "volume": 105019.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 157.6100006104,
+    "high": 165.1399993896,
+    "low": 155.0355987549,
+    "close": 162.6399993896,
+    "volume": 157523.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 166.3800048828,
+    "high": 175.1900024414,
+    "low": 166.3800048828,
+    "close": 170.5,
+    "volume": 119353.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 167.3999938965,
+    "high": 171.4400024414,
+    "low": 164.6049957275,
+    "close": 168.1750030518,
+    "volume": 92582.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 163.7299957275,
+    "high": 166.0,
+    "low": 155.1600036621,
+    "close": 165.9499969482,
+    "volume": 143500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 165.3000030518,
+    "high": 170.7899932861,
+    "low": 164.9799957275,
+    "close": 169.6499938965,
+    "volume": 50400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 167.6000061035,
+    "high": 173.3000030518,
+    "low": 162.9649963379,
+    "close": 171.5899963379,
+    "volume": 129944.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 171.7100067139,
+    "high": 174.0,
+    "low": 163.1199951172,
+    "close": 164.1499938965,
+    "volume": 82200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 163.4900054932,
+    "high": 166.4400024414,
+    "low": 162.3099975586,
+    "close": 166.0099945068,
+    "volume": 78360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 163.5200042725,
+    "high": 173.9499969482,
+    "low": 163.5099945068,
+    "close": 167.6399993896,
+    "volume": 119844.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 167.3300018311,
+    "high": 174.0,
+    "low": 167.3300018311,
+    "close": 173.5,
+    "volume": 108306.0,
     "wedge_status": "none"
   }
 ]

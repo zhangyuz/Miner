@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.5500001907,
-    "high": 9.5500001907,
-    "low": 9.5500001907,
-    "close": 9.5500001907,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.5,
-    "high": 9.6000003815,
-    "low": 8.8249998093,
-    "close": 9.0,
-    "volume": 3200.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.0,
-    "high": 9.0,
-    "low": 8.9849996567,
-    "close": 8.9849996567,
-    "volume": 600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.5649995804,
-    "high": 9.5649995804,
-    "low": 8.7650003433,
-    "close": 9.0,
-    "volume": 9000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.0,
-    "high": 9.0749998093,
-    "low": 8.6750001907,
-    "close": 9.0749998093,
-    "volume": 7400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.0,
-    "high": 9.6999998093,
-    "low": 9.0,
-    "close": 9.2899999619,
-    "volume": 5600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.1499996185,
-    "high": 9.4499998093,
-    "low": 8.875,
-    "close": 8.8999996185,
-    "volume": 9400.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.0,
-    "high": 9.125,
-    "low": 9.0,
-    "close": 9.125,
-    "volume": 12800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.125,
-    "high": 9.1649999619,
-    "low": 9.0,
-    "close": 9.0,
-    "volume": 10600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.0500001907,
-    "high": 9.0699996948,
-    "low": 8.6649999619,
-    "close": 9.0,
-    "volume": 11600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.1499996185,
-    "high": 9.1499996185,
-    "low": 8.9750003815,
-    "close": 9.0,
-    "volume": 3400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.875,
-    "high": 9.2449998856,
-    "low": 8.875,
-    "close": 9.2449998856,
-    "volume": 2200.0,
-    "wedge_status": "pop"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.0,
-    "high": 9.0,
-    "low": 9.0,
-    "close": 9.0,
-    "volume": 400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.9799995422,
-    "high": 8.9799995422,
-    "low": 8.9250001907,
-    "close": 8.9250001907,
-    "volume": 1800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.8999996185,
-    "high": 8.9250001907,
-    "low": 8.6649999619,
-    "close": 8.7250003815,
-    "volume": 8000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.75,
-    "high": 8.8500003815,
-    "low": 8.75,
-    "close": 8.8500003815,
-    "volume": 2200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.6999998093,
-    "high": 8.6999998093,
-    "low": 8.6999998093,
-    "close": 8.6999998093,
-    "volume": 800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.5500001907,
-    "high": 9.0,
-    "low": 8.5500001907,
-    "close": 9.0,
-    "volume": 3800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.75,
-    "high": 8.75,
-    "low": 8.5749998093,
-    "close": 8.75,
-    "volume": 4400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.6999998093,
-    "high": 8.6999998093,
-    "low": 8.6499996185,
-    "close": 8.6499996185,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.5249996185,
-    "high": 8.5249996185,
-    "low": 8.2749996185,
-    "close": 8.470000267,
-    "volume": 6400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.5,
-    "high": 8.5,
-    "low": 8.5,
-    "close": 8.5,
-    "volume": 1200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.5,
-    "high": 8.5,
-    "low": 7.8249998093,
-    "close": 8.0,
-    "volume": 30000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 7.8550000191,
-    "high": 8.0,
-    "low": 7.8249998093,
-    "close": 8.0,
-    "volume": 8600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.0,
-    "high": 8.0,
-    "low": 8.0,
-    "close": 8.0,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.5,
-    "high": 8.75,
-    "low": 7.9949998856,
-    "close": 8.2749996185,
-    "volume": 56200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.0749998093,
-    "high": 8.2150001526,
-    "low": 8.0500001907,
-    "close": 8.2150001526,
-    "volume": 9000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.4750003815,
-    "high": 8.5249996185,
-    "low": 7.875,
-    "close": 8.1450004578,
-    "volume": 12400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.0,
-    "high": 8.0,
-    "low": 7.6050000191,
-    "close": 7.75,
-    "volume": 24000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 7.9499998093,
-    "high": 7.9499998093,
-    "low": 7.8000001907,
-    "close": 7.8000001907,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 7.7899999619,
-    "high": 7.7899999619,
-    "low": 7.6900000572,
-    "close": 7.6900000572,
-    "volume": 5600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 7.7049999237,
-    "high": 7.7049999237,
-    "low": 7.7049999237,
-    "close": 7.7049999237,
-    "volume": 400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 7.7300000191,
-    "high": 7.75,
-    "low": 7.6999998093,
-    "close": 7.6999998093,
-    "volume": 5400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 7.6050000191,
-    "high": 7.6399998665,
-    "low": 7.5949997902,
-    "close": 7.6399998665,
-    "volume": 10600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 7.6999998093,
-    "high": 8.8900003433,
-    "low": 7.5250000954,
-    "close": 8.6450004578,
-    "volume": 69600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 8.75,
-    "high": 9.7600002289,
-    "low": 8.75,
-    "close": 9.4250001907,
-    "volume": 84600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.0100002289,
-    "high": 9.4250001907,
-    "low": 9.0,
-    "close": 9.1300001144,
-    "volume": 44800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.220000267,
-    "high": 9.9750003815,
-    "low": 9.0200004578,
-    "close": 9.9350004196,
-    "volume": 54400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.0,
-    "high": 10.0,
-    "low": 9.5,
-    "close": 9.5249996185,
-    "volume": 6400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.5,
-    "high": 10.0,
-    "low": 9.2650003433,
-    "close": 9.3100004196,
-    "volume": 14800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.7650003433,
-    "high": 9.7650003433,
-    "low": 9.5749998093,
-    "close": 9.625,
-    "volume": 32400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.625,
-    "high": 9.75,
-    "low": 9.5450000763,
-    "close": 9.7449998856,
-    "volume": 5600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.6649999619,
-    "high": 9.9949998856,
-    "low": 9.5200004578,
-    "close": 9.8100004196,
-    "volume": 19000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.8199996948,
-    "high": 10.0,
-    "low": 9.6350002289,
-    "close": 9.875,
-    "volume": 4000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.9250001907,
-    "high": 9.9250001907,
-    "low": 9.5749998093,
-    "close": 9.6599998474,
-    "volume": 16400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.8149995804,
-    "high": 9.9200000763,
-    "low": 9.6300001144,
-    "close": 9.75,
-    "volume": 3200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.625,
-    "high": 10.0,
-    "low": 9.625,
-    "close": 9.779999733,
-    "volume": 9200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.9849996567,
-    "high": 10.2049999237,
-    "low": 9.9849996567,
-    "close": 10.0150003433,
-    "volume": 15800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.8050003052,
-    "high": 10.125,
-    "low": 9.5799999237,
-    "close": 10.125,
-    "volume": 15800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.75,
-    "high": 10.1000003815,
-    "low": 9.75,
-    "close": 9.9799995422,
-    "volume": 6800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.0,
-    "high": 10.2349996567,
-    "low": 10.0,
-    "close": 10.1949996948,
-    "volume": 53400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.1000003815,
-    "high": 10.2749996185,
-    "low": 10.1000003815,
-    "close": 10.1999998093,
-    "volume": 4200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.3199996948,
-    "high": 10.8299999237,
-    "low": 10.2049999237,
-    "close": 10.8299999237,
-    "volume": 41400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.875,
-    "high": 11.3699998856,
-    "low": 10.3549995422,
-    "close": 10.9499998093,
-    "volume": 99200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.9499998093,
-    "high": 11.1949996948,
-    "low": 10.9499998093,
-    "close": 11.125,
-    "volume": 8600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 11.125,
-    "high": 11.125,
-    "low": 10.6700000763,
-    "close": 10.9799995422,
-    "volume": 5600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 11.1949996948,
-    "high": 11.2749996185,
-    "low": 10.5649995804,
-    "close": 11.125,
-    "volume": 7400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 11.154999733,
-    "high": 11.2250003815,
-    "low": 11.0,
-    "close": 11.2250003815,
-    "volume": 3000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.7749996185,
-    "high": 11.2449998856,
-    "low": 10.7749996185,
-    "close": 11.0100002289,
-    "volume": 2000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 11.0,
-    "high": 11.2449998856,
-    "low": 10.75,
-    "close": 11.0450000763,
-    "volume": 19400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 11.2449998856,
-    "high": 11.2449998856,
-    "low": 11.0500001907,
-    "close": 11.1400003433,
-    "volume": 16400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 11.1000003815,
-    "high": 11.1000003815,
-    "low": 10.8500003815,
-    "close": 11.0249996185,
-    "volume": 12400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.8100004196,
-    "high": 11.2449998856,
-    "low": 10.8100004196,
-    "close": 11.0500001907,
-    "volume": 4000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.7550001144,
-    "high": 11.2349996567,
-    "low": 10.7550001144,
-    "close": 11.1400003433,
-    "volume": 6000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.9750003815,
-    "high": 10.9750003815,
-    "low": 10.9750003815,
-    "close": 10.9750003815,
-    "volume": 1600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.9750003815,
-    "high": 10.9750003815,
-    "low": 10.9750003815,
-    "close": 10.9750003815,
-    "volume": 600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 10.9799995422,
-    "high": 11.1400003433,
-    "low": 10.75,
-    "close": 11.0,
-    "volume": 5800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 11.0,
-    "high": 11.0,
-    "low": 9.5050001144,
-    "close": 10.0,
-    "volume": 34400.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.7700004578,
-    "high": 10.0,
-    "low": 9.0,
-    "close": 9.5450000763,
-    "volume": 47800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.7349996567,
-    "high": 10.2849998474,
-    "low": 9.5749998093,
-    "close": 10.1850004196,
-    "volume": 6400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.9200000763,
-    "high": 9.9200000763,
-    "low": 9.9200000763,
-    "close": 9.9200000763,
-    "volume": 1600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.6400003433,
-    "high": 10.0,
-    "low": 9.4300003052,
-    "close": 10.0,
-    "volume": 15800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.9899997711,
-    "high": 10.0,
-    "low": 9.9499998093,
-    "close": 9.9499998093,
-    "volume": 6200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.9750003815,
-    "high": 9.9750003815,
-    "low": 9.5249996185,
-    "close": 9.9499998093,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.6750001907,
-    "high": 9.9750003815,
-    "low": 9.4449996948,
-    "close": 9.8000001907,
-    "volume": 5600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.75,
-    "high": 9.9750003815,
-    "low": 9.625,
-    "close": 9.75,
-    "volume": 3400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.7550001144,
-    "high": 9.875,
-    "low": 9.6000003815,
-    "close": 9.6000003815,
-    "volume": 5200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.779999733,
-    "high": 9.9750003815,
-    "low": 9.5500001907,
-    "close": 9.9399995804,
-    "volume": 25200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.5249996185,
-    "high": 9.9499998093,
-    "low": 9.5249996185,
-    "close": 9.5649995804,
-    "volume": 13800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.529999733,
-    "high": 9.6000003815,
-    "low": 9.5050001144,
-    "close": 9.5850000381,
-    "volume": 8200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.5749998093,
-    "high": 9.8999996185,
-    "low": 9.5100002289,
-    "close": 9.8999996185,
-    "volume": 4600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.8999996185,
-    "high": 9.8999996185,
-    "low": 9.5799999237,
-    "close": 9.5799999237,
-    "volume": 21800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.7449998856,
-    "high": 9.8950004578,
-    "low": 9.6649999619,
-    "close": 9.6649999619,
-    "volume": 18400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "FTLF",
-    "open": 9.6350002289,
-    "high": 9.8999996185,
-    "low": 9.6350002289,
-    "close": 9.8999996185,
-    "volume": 23200.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "FTLF",
     "open": 10.0699996948,
@@ -7517,6 +6677,386 @@
     "low": 9.9799995422,
     "close": 10.029999733,
     "volume": 9016.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.0,
+    "high": 10.1499996185,
+    "low": 9.8999996185,
+    "close": 9.9600000381,
+    "volume": 6662.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.6000003815,
+    "high": 9.8000001907,
+    "low": 9.5900001526,
+    "close": 9.6999998093,
+    "volume": 7319.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.8100004196,
+    "high": 10.2600002289,
+    "low": 9.6999998093,
+    "close": 10.2600002289,
+    "volume": 7377.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.2899999619,
+    "high": 11.5500001907,
+    "low": 10.2800998688,
+    "close": 11.1899995804,
+    "volume": 26489.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.9519996643,
+    "high": 11.2600002289,
+    "low": 10.6000003815,
+    "close": 10.8000001907,
+    "volume": 8999.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.7600002289,
+    "high": 11.0,
+    "low": 9.720000267,
+    "close": 9.720000267,
+    "volume": 9978.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.720000267,
+    "high": 10.3000001907,
+    "low": 9.720000267,
+    "close": 10.1599998474,
+    "volume": 20067.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.25,
+    "high": 10.569899559,
+    "low": 9.9219999313,
+    "close": 10.2349996567,
+    "volume": 6268.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.1904001236,
+    "high": 10.1904001236,
+    "low": 9.8000001907,
+    "close": 10.0900001526,
+    "volume": 10276.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.1499996185,
+    "high": 10.4200000763,
+    "low": 9.8999996185,
+    "close": 10.0200004578,
+    "volume": 14274.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.0150003433,
+    "high": 10.1199998856,
+    "low": 9.9200000763,
+    "close": 10.0,
+    "volume": 9942.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.087100029,
+    "high": 10.0900001526,
+    "low": 9.8999996185,
+    "close": 10.0500001907,
+    "volume": 4672.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.0,
+    "high": 10.1199998856,
+    "low": 9.75,
+    "close": 10.1199998856,
+    "volume": 11058.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.029999733,
+    "high": 10.2299995422,
+    "low": 9.9849996567,
+    "close": 10.1000003815,
+    "volume": 16115.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.0500001907,
+    "high": 10.0799999237,
+    "low": 9.6999998093,
+    "close": 9.7899999619,
+    "volume": 7400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.8999996185,
+    "high": 10.1499996185,
+    "low": 9.7600002289,
+    "close": 10.0500001907,
+    "volume": 21400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.8500003815,
+    "high": 9.8599996567,
+    "low": 9.6899995804,
+    "close": 9.6899995804,
+    "volume": 9500.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.8199996948,
+    "high": 10.5200004578,
+    "low": 9.8199996948,
+    "close": 10.1000003815,
+    "volume": 19800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 10.199999809265137,
+    "high": 10.300000190734863,
+    "low": 9.630000114440918,
+    "close": 9.800000190734863,
+    "volume": 5601.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.8100004196,
+    "high": 10.0,
+    "low": 9.6499996185,
+    "close": 9.8199996948,
+    "volume": 19789.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.8599996567,
+    "high": 9.970000267,
+    "low": 9.6999998093,
+    "close": 9.7700004578,
+    "volume": 7612.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.7700004578,
+    "high": 9.7700004578,
+    "low": 9.5100002289,
+    "close": 9.5100002289,
+    "volume": 9015.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.3801002502,
+    "high": 9.470000267,
+    "low": 9.1099996567,
+    "close": 9.220000267,
+    "volume": 16083.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.220000267,
+    "high": 9.5349998474,
+    "low": 9.1800003052,
+    "close": 9.2100000381,
+    "volume": 14387.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.3299999237,
+    "high": 9.4200000763,
+    "low": 9.0699996948,
+    "close": 9.1499996185,
+    "volume": 16300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.1899995804,
+    "high": 9.3400001526,
+    "low": 9.1599998474,
+    "close": 9.3000001907,
+    "volume": 19300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.1999998093,
+    "high": 9.4099998474,
+    "low": 9.1499996185,
+    "close": 9.3199996948,
+    "volume": 9200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.2899999619,
+    "high": 9.5399999619,
+    "low": 9.279999733,
+    "close": 9.5399999619,
+    "volume": 6800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.4200000763,
+    "high": 9.6000003815,
+    "low": 9.25,
+    "close": 9.3199996948,
+    "volume": 21200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.2600002289,
+    "high": 9.5050001144,
+    "low": 9.0699996948,
+    "close": 9.279999733,
+    "volume": 17461.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.25,
+    "high": 9.3641004562,
+    "low": 9.25,
+    "close": 9.3100004196,
+    "volume": 7070.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.3999996185,
+    "high": 9.4225997925,
+    "low": 9.279999733,
+    "close": 9.3900003433,
+    "volume": 7687.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.3500003815,
+    "high": 9.4300003052,
+    "low": 9.0850000381,
+    "close": 9.279999733,
+    "volume": 11029.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.2000999451,
+    "high": 9.2550001144,
+    "low": 9.1999998093,
+    "close": 9.2550001144,
+    "volume": 2856.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.3000001907,
+    "high": 9.3599996567,
+    "low": 9.1300001144,
+    "close": 9.2899999619,
+    "volume": 8414.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.2899999619,
+    "high": 9.3100004196,
+    "low": 9.0200996399,
+    "close": 9.0900001526,
+    "volume": 4706.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.1300001144,
+    "high": 9.3199996948,
+    "low": 9.1300001144,
+    "close": 9.3000001907,
+    "volume": 3646.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "FTLF",
+    "open": 9.3000001907,
+    "high": 9.3000001907,
+    "low": 9.0200004578,
+    "close": 9.279999733,
+    "volume": 19003.0,
     "wedge_status": "none"
   }
 ]

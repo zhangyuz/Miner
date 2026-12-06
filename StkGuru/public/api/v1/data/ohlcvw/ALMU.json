@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.75,
-    "high": 3.75,
-    "low": 3.5099999905,
-    "close": 3.6779999733,
-    "volume": 500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4500000477,
-    "high": 3.7799999714,
-    "low": 3.4500000477,
-    "close": 3.7799999714,
-    "volume": 1800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.7699999809,
-    "high": 3.7999999523,
-    "low": 3.7599999905,
-    "close": 3.7599999905,
-    "volume": 8500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.8050000668,
-    "high": 3.8050000668,
-    "low": 3.3599998951,
-    "close": 3.7599999905,
-    "volume": 600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.7599999905,
-    "high": 3.7599999905,
-    "low": 3.7599999905,
-    "close": 3.7599999905,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.7599999905,
-    "high": 3.7599999905,
-    "low": 3.7599999905,
-    "close": 3.7599999905,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.75,
-    "high": 3.75,
-    "low": 3.3900001049,
-    "close": 3.3900001049,
-    "volume": 600.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.3900001049,
-    "high": 3.3900001049,
-    "low": 3.3900001049,
-    "close": 3.3900001049,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.3900001049,
-    "high": 3.3900001049,
-    "low": 3.3900001049,
-    "close": 3.3900001049,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.3900001049,
-    "high": 3.3900001049,
-    "low": 3.3900001049,
-    "close": 3.3900001049,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4349999428,
-    "high": 3.75,
-    "low": 3.4349999428,
-    "close": 3.75,
-    "volume": 1000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.7200000286,
-    "high": 3.7699999809,
-    "low": 3.5099999905,
-    "close": 3.5099999905,
-    "volume": 6900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.6500000954,
-    "high": 3.7999999523,
-    "low": 3.6500000954,
-    "close": 3.7999999523,
-    "volume": 300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.7799999714,
-    "high": 3.7799999714,
-    "low": 3.5,
-    "close": 3.5,
-    "volume": 1000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4800000191,
-    "high": 3.7000000477,
-    "low": 3.4800000191,
-    "close": 3.7000000477,
-    "volume": 1100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.7000000477,
-    "high": 3.7000000477,
-    "low": 3.7000000477,
-    "close": 3.7000000477,
-    "volume": 200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.7000000477,
-    "high": 3.7000000477,
-    "low": 3.7000000477,
-    "close": 3.7000000477,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.5499999523,
-    "high": 3.7000000477,
-    "low": 3.5499999523,
-    "close": 3.5599999428,
-    "volume": 1400.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.5099999905,
-    "high": 3.5099999905,
-    "low": 3.5099999905,
-    "close": 3.5099999905,
-    "volume": 800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.5999999046,
-    "high": 3.5999999046,
-    "low": 3.5,
-    "close": 3.5,
-    "volume": 2300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.5,
-    "high": 3.5,
-    "low": 3.5,
-    "close": 3.5,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.5,
-    "high": 3.5,
-    "low": 3.5,
-    "close": 3.5,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.3599998951,
-    "high": 3.3599998951,
-    "low": 3.3599998951,
-    "close": 3.3599998951,
-    "volume": 300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.5,
-    "high": 3.5,
-    "low": 3.4500000477,
-    "close": 3.4500000477,
-    "volume": 200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4500000477,
-    "high": 3.4500000477,
-    "low": 3.4500000477,
-    "close": 3.4500000477,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4500000477,
-    "high": 3.4879999161,
-    "low": 3.1879999638,
-    "close": 3.25,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0499999523,
-    "high": 3.1500000954,
-    "low": 2.9749999046,
-    "close": 3.0099999905,
-    "volume": 8600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.2999999523,
-    "high": 3.2999999523,
-    "low": 3.2999999523,
-    "close": 3.2999999523,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0099999905,
-    "high": 3.0099999905,
-    "low": 2.9830000401,
-    "close": 3.0099999905,
-    "volume": 2800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0099999905,
-    "high": 3.0099999905,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 1500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 1000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.9900000095,
-    "high": 2.9900000095,
-    "low": 2.8410000801,
-    "close": 2.9049999714,
-    "volume": 5900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.9000000954,
-    "high": 2.9500000477,
-    "low": 2.9000000954,
-    "close": 2.9000000954,
-    "volume": 2200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.8499999046,
-    "high": 2.9000000954,
-    "low": 2.8129999638,
-    "close": 2.9000000954,
-    "volume": 5200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0099999905,
-    "high": 3.1199998856,
-    "low": 3.0099999905,
-    "close": 3.1199998856,
-    "volume": 1700.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.25,
-    "high": 3.2999999523,
-    "low": 3.25,
-    "close": 3.2999999523,
-    "volume": 1200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.2999999523,
-    "high": 3.2999999523,
-    "low": 3.2999999523,
-    "close": 3.2999999523,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0999999046,
-    "high": 3.0999999046,
-    "low": 3.0999999046,
-    "close": 3.0999999046,
-    "volume": 10000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 1100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 3.0,
-    "close": 3.0,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.9000000954,
-    "high": 3.0,
-    "low": 2.8680000305,
-    "close": 3.0,
-    "volume": 4400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7999999523,
-    "high": 2.9500000477,
-    "low": 2.3800001144,
-    "close": 2.9500000477,
-    "volume": 4500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.9500000477,
-    "high": 2.9800000191,
-    "low": 2.4200000763,
-    "close": 2.9800000191,
-    "volume": 12000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.9800000191,
-    "high": 2.9800000191,
-    "low": 2.9800000191,
-    "close": 2.9800000191,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.8380000591,
-    "high": 2.8380000591,
-    "low": 2.8380000591,
-    "close": 2.8380000591,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7699999809,
-    "high": 2.9800000191,
-    "low": 2.5099999905,
-    "close": 2.9800000191,
-    "volume": 3600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.8199999332,
-    "high": 2.8650000095,
-    "low": 2.6300001144,
-    "close": 2.7230000496,
-    "volume": 2700.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7230000496,
-    "high": 2.7230000496,
-    "low": 2.7230000496,
-    "close": 2.7230000496,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.5,
-    "low": 3.0,
-    "close": 3.4279999733,
-    "volume": 900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4279999733,
-    "high": 3.4279999733,
-    "low": 3.4279999733,
-    "close": 3.4279999733,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4279999733,
-    "high": 3.4279999733,
-    "low": 3.4279999733,
-    "close": 3.4279999733,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.4279999733,
-    "high": 3.4279999733,
-    "low": 3.4279999733,
-    "close": 3.4279999733,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0750000477,
-    "high": 3.0750000477,
-    "low": 3.0750000477,
-    "close": 3.0750000477,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0750000477,
-    "high": 3.0750000477,
-    "low": 3.0750000477,
-    "close": 3.0750000477,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0750000477,
-    "high": 3.0750000477,
-    "low": 3.0750000477,
-    "close": 3.0750000477,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0999999046,
-    "high": 3.3080000877,
-    "low": 3.0999999046,
-    "close": 3.3080000877,
-    "volume": 1700.0,
-    "wedge_status": "pop"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 2.9100000858,
-    "close": 3.0,
-    "volume": 4000.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 3.0,
-    "high": 3.0,
-    "low": 2.9000000954,
-    "close": 2.9000000954,
-    "volume": 2700.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.75,
-    "high": 2.75,
-    "low": 2.75,
-    "close": 2.75,
-    "volume": 1800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.75,
-    "high": 2.75,
-    "low": 2.75,
-    "close": 2.75,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.5,
-    "high": 2.8800001144,
-    "low": 2.5,
-    "close": 2.5,
-    "volume": 4500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.8499999046,
-    "high": 2.8499999046,
-    "low": 2.4430000782,
-    "close": 2.5,
-    "volume": 8200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.5,
-    "high": 2.5,
-    "low": 2.5,
-    "close": 2.5,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.5999999046,
-    "high": 2.5999999046,
-    "low": 2.5999999046,
-    "close": 2.5999999046,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7799999714,
-    "high": 2.7799999714,
-    "low": 2.2379999161,
-    "close": 2.2479999065,
-    "volume": 17300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.4600000381,
-    "high": 2.5,
-    "low": 2.4249999523,
-    "close": 2.5,
-    "volume": 1200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.4900000095,
-    "high": 2.4900000095,
-    "low": 2.2000000477,
-    "close": 2.25,
-    "volume": 39800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.25,
-    "high": 2.25,
-    "low": 2.1199998856,
-    "close": 2.1649999619,
-    "volume": 8800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.25,
-    "high": 2.25,
-    "low": 2.2300000191,
-    "close": 2.2300000191,
-    "volume": 300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.4900000095,
-    "high": 2.5999999046,
-    "low": 2.2449998856,
-    "close": 2.3399999142,
-    "volume": 1900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7400000095,
-    "high": 2.7400000095,
-    "low": 2.4500000477,
-    "close": 2.4500000477,
-    "volume": 500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.25,
-    "high": 2.753000021,
-    "low": 2.1679999828,
-    "close": 2.5499999523,
-    "volume": 4400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7200000286,
-    "high": 2.7200000286,
-    "low": 2.6500000954,
-    "close": 2.6530001163,
-    "volume": 300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.757999897,
-    "high": 2.757999897,
-    "low": 2.7100000381,
-    "close": 2.7100000381,
-    "volume": 2500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7999999523,
-    "high": 2.7999999523,
-    "low": 2.4800000191,
-    "close": 2.4800000191,
-    "volume": 500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.5,
-    "high": 2.7650001049,
-    "low": 2.5,
-    "close": 2.5899999142,
-    "volume": 700.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.6700000763,
-    "high": 2.6700000763,
-    "low": 2.4200000763,
-    "close": 2.4200000763,
-    "volume": 1300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.4200000763,
-    "high": 2.4200000763,
-    "low": 2.4200000763,
-    "close": 2.4200000763,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.5,
-    "high": 2.5,
-    "low": 2.5,
-    "close": 2.5,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.5780000687,
-    "high": 2.5780000687,
-    "low": 2.5,
-    "close": 2.5,
-    "volume": 500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "ALMU",
-    "open": 2.7599999905,
-    "high": 2.7599999905,
-    "low": 2.6500000954,
-    "close": 2.6500000954,
-    "volume": 200.0,
-    "wedge_status": "pop"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "ALMU",
     "open": 2.7999999523,
@@ -7517,6 +6677,836 @@
     "low": 17.4599990845,
     "close": 18.2999992371,
     "volume": 446981.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 18.4699993134,
+    "high": 18.6800003052,
+    "low": 17.1599998474,
+    "close": 17.25,
+    "volume": 363455.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 17.4300003052,
+    "high": 18.3400001526,
+    "low": 17.4200000763,
+    "close": 18.1900005341,
+    "volume": 325954.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 18.5400009155,
+    "high": 18.8990001678,
+    "low": 17.9799995422,
+    "close": 18.0499992371,
+    "volume": 442380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 17.7800006866,
+    "high": 18.5699005127,
+    "low": 17.5499992371,
+    "close": 17.6000003815,
+    "volume": 366031.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 17.7700004578,
+    "high": 18.6499996185,
+    "low": 17.6900005341,
+    "close": 18.4200000763,
+    "volume": 363314.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 18.5699996948,
+    "high": 18.6000003815,
+    "low": 17.7243003845,
+    "close": 17.7800006866,
+    "volume": 367111.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 16.8050003052,
+    "high": 17.4650001526,
+    "low": 16.0100002289,
+    "close": 16.0699996948,
+    "volume": 510623.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 16.0,
+    "high": 16.4899997711,
+    "low": 15.2299995422,
+    "close": 15.4399995804,
+    "volume": 483195.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 15.2100000381,
+    "high": 15.3299999237,
+    "low": 14.6300001144,
+    "close": 14.9200000763,
+    "volume": 581171.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 15.1400003433,
+    "high": 15.2899999619,
+    "low": 14.6000003815,
+    "close": 14.7700004578,
+    "volume": 497195.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 14.3900003433,
+    "high": 14.3900003433,
+    "low": 13.5799999237,
+    "close": 13.6499996185,
+    "volume": 636745.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.9099998474,
+    "high": 14.4600000381,
+    "low": 13.8999996185,
+    "close": 14.220000267,
+    "volume": 469441.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 14.1000003815,
+    "high": 14.4449996948,
+    "low": 13.529999733,
+    "close": 13.8199996948,
+    "volume": 438394.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 14.25,
+    "high": 14.5900001526,
+    "low": 13.5315999985,
+    "close": 13.9200000763,
+    "volume": 521381.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.7700004578,
+    "high": 13.8000001907,
+    "low": 13.0310001373,
+    "close": 13.1400003433,
+    "volume": 424700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.1099996567,
+    "high": 13.3000001907,
+    "low": 12.8000001907,
+    "close": 13.1000003815,
+    "volume": 394100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.779999733,
+    "high": 12.8400001526,
+    "low": 12.4300003052,
+    "close": 12.4600000381,
+    "volume": 488200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.6300001144,
+    "high": 13.1800003052,
+    "low": 12.6000003815,
+    "close": 12.8500003815,
+    "volume": 367600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.850000381469727,
+    "high": 12.949999809265137,
+    "low": 12.460000038146973,
+    "close": 12.829999923706055,
+    "volume": 313244.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.0200004578,
+    "high": 13.1599998474,
+    "low": 12.6499996185,
+    "close": 12.9399995804,
+    "volume": 285810.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.2399997711,
+    "high": 13.6499996185,
+    "low": 12.9499998093,
+    "close": 13.3100004196,
+    "volume": 546635.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.2100000381,
+    "high": 13.4399995804,
+    "low": 12.970000267,
+    "close": 13.3000001907,
+    "volume": 293971.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.0,
+    "high": 13.595000267,
+    "low": 12.9799995422,
+    "close": 13.2399997711,
+    "volume": 342294.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.5200004578,
+    "high": 13.7498998642,
+    "low": 13.3100004196,
+    "close": 13.4099998474,
+    "volume": 297391.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.875,
+    "high": 12.875,
+    "low": 12.25,
+    "close": 12.5399999619,
+    "volume": 591300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.9899997711,
+    "high": 13.3100004196,
+    "low": 12.5579996109,
+    "close": 13.1300001144,
+    "volume": 636400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.75,
+    "high": 13.8500003815,
+    "low": 13.0399999619,
+    "close": 13.4300003052,
+    "volume": 1473000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 11.2100000381,
+    "high": 12.1949996948,
+    "low": 11.0819997787,
+    "close": 11.5450000763,
+    "volume": 1826800.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 11.6400003433,
+    "high": 12.8299999237,
+    "low": 11.5699996948,
+    "close": 12.7250003815,
+    "volume": 1622500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.125,
+    "high": 13.75,
+    "low": 12.7000999451,
+    "close": 13.6099996567,
+    "volume": 1036139.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.4300003052,
+    "high": 13.9399995804,
+    "low": 13.0500001907,
+    "close": 13.8999996185,
+    "volume": 648124.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.8199996948,
+    "high": 13.8999996185,
+    "low": 13.0799999237,
+    "close": 13.1800003052,
+    "volume": 477777.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.9600000381,
+    "high": 13.404999733,
+    "low": 12.454199791,
+    "close": 13.3599996567,
+    "volume": 502039.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.767999649,
+    "high": 13.767999649,
+    "low": 13.1700000763,
+    "close": 13.2899999619,
+    "volume": 366327.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.0900001526,
+    "high": 13.470000267,
+    "low": 12.6499996185,
+    "close": 12.7600002289,
+    "volume": 265079.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.0349998474,
+    "high": 13.2342996597,
+    "low": 12.3699998856,
+    "close": 12.75,
+    "volume": 328108.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.9499998093,
+    "high": 13.1198997498,
+    "low": 12.3000001907,
+    "close": 12.3599996567,
+    "volume": 368128.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.4499998093,
+    "high": 12.8050003052,
+    "low": 12.220000267,
+    "close": 12.5799999237,
+    "volume": 298618.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.0,
+    "high": 13.5399999619,
+    "low": 12.9099998474,
+    "close": 13.1199998856,
+    "volume": 397740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.1800003052,
+    "high": 13.1800003052,
+    "low": 12.3950004578,
+    "close": 13.0799999237,
+    "volume": 454199.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 13.2399997711,
+    "high": 13.6899995804,
+    "low": 13.0,
+    "close": 13.1199998856,
+    "volume": 492310.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.7100000381,
+    "high": 12.9499998093,
+    "low": 12.5600004196,
+    "close": 12.8999996185,
+    "volume": 295955.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.7100000381,
+    "high": 12.7100000381,
+    "low": 11.7100000381,
+    "close": 11.9300003052,
+    "volume": 749437.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 12.1599998474,
+    "high": 12.3999996185,
+    "low": 11.3531999588,
+    "close": 11.3999996185,
+    "volume": 529263.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 11.2600002289,
+    "high": 11.3100004196,
+    "low": 10.3100004196,
+    "close": 10.4200000763,
+    "volume": 1016775.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 10.0380001068,
+    "high": 10.1499996185,
+    "low": 9.5500001907,
+    "close": 9.8100004196,
+    "volume": 1185216.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 9.5699996948,
+    "high": 9.5799999237,
+    "low": 8.9200000763,
+    "close": 9.1199998856,
+    "volume": 645728.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 8.7299995422,
+    "high": 8.9499998093,
+    "low": 8.5200004578,
+    "close": 8.8500003815,
+    "volume": 721155.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 8.8100004196,
+    "high": 8.8599996567,
+    "low": 7.5949997902,
+    "close": 7.9499998093,
+    "volume": 1991931.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 8.3900003433,
+    "high": 8.4354000092,
+    "low": 7.6050000191,
+    "close": 7.8000001907,
+    "volume": 735323.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.5700001717,
+    "high": 7.9050002098,
+    "low": 7.3819999695,
+    "close": 7.6799998283,
+    "volume": 479924.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.9299998283,
+    "high": 8.0532999039,
+    "low": 7.6177000999,
+    "close": 7.7100000381,
+    "volume": 472773.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.3200001717,
+    "high": 7.4699997902,
+    "low": 7.0199999809,
+    "close": 7.1700000763,
+    "volume": 748937.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.1300001144,
+    "high": 7.1300001144,
+    "low": 6.8949999809,
+    "close": 6.9099998474,
+    "volume": 559366.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.0,
+    "high": 7.0599999428,
+    "low": 6.5900001526,
+    "close": 6.6100001335,
+    "volume": 652500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.8800001144,
+    "high": 7.9099998474,
+    "low": 6.7800002098,
+    "close": 7.75,
+    "volume": 1471300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.8499999046,
+    "high": 7.9400000572,
+    "low": 7.5999999046,
+    "close": 7.8699998856,
+    "volume": 649900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.6900000572,
+    "high": 8.3000001907,
+    "low": 7.5250000954,
+    "close": 8.0399999619,
+    "volume": 588921.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.4000000954,
+    "high": 7.6300001144,
+    "low": 7.0601000786,
+    "close": 7.5399999619,
+    "volume": 737502.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.7899999619,
+    "high": 8.3319997787,
+    "low": 7.4000000954,
+    "close": 7.5199999809,
+    "volume": 791499.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.7199997902,
+    "high": 8.0600004196,
+    "low": 7.3600001335,
+    "close": 7.5,
+    "volume": 604567.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.5500001907,
+    "high": 7.7234997749,
+    "low": 7.0500001907,
+    "close": 7.2600002289,
+    "volume": 395079.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.0,
+    "high": 6.9600000381,
+    "low": 5.8698000908,
+    "close": 6.0,
+    "volume": 1014447.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.25,
+    "high": 7.0,
+    "low": 6.2199997902,
+    "close": 6.9899997711,
+    "volume": 725620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.0500001907,
+    "high": 7.7449998856,
+    "low": 7.0,
+    "close": 7.4699997902,
+    "volume": 581846.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.2600002289,
+    "high": 7.5700001717,
+    "low": 7.0539999008,
+    "close": 7.3499999046,
+    "volume": 380531.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.8000001907,
+    "high": 7.9173998833,
+    "low": 7.1300001144,
+    "close": 7.2100000381,
+    "volume": 453358.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.0,
+    "high": 7.6500000954,
+    "low": 6.8099999428,
+    "close": 7.5799999237,
+    "volume": 802800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 7.2300000191,
+    "high": 7.4800000191,
+    "low": 6.3600001335,
+    "close": 6.5500001907,
+    "volume": 1033300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.2199997902,
+    "high": 6.4099998474,
+    "low": 5.8210000992,
+    "close": 6.1849999428,
+    "volume": 840076.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.3499999046,
+    "high": 6.3550000191,
+    "low": 5.5904998779,
+    "close": 5.6799998283,
+    "volume": 508847.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.8000001907,
+    "high": 5.8699998856,
+    "low": 5.4899997711,
+    "close": 5.6100001335,
+    "volume": 508534.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.8499999046,
+    "high": 5.9409999847,
+    "low": 5.3400001526,
+    "close": 5.4000000954,
+    "volume": 503919.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.2199997902,
+    "high": 5.3600001335,
+    "low": 4.6999998093,
+    "close": 4.8699998856,
+    "volume": 1816338.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.6500000954,
+    "high": 5.9200000763,
+    "low": 5.2249999046,
+    "close": 5.3600001335,
+    "volume": 830431.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.2600002289,
+    "high": 5.2600002289,
+    "low": 4.9099998474,
+    "close": 5.0199999809,
+    "volume": 401696.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 4.7300000191,
+    "high": 5.1900000572,
+    "low": 4.5999999046,
+    "close": 5.1500000954,
+    "volume": 490700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.3899998665,
+    "high": 5.5,
+    "low": 5.2109999657,
+    "close": 5.3499999046,
+    "volume": 333400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.3880000114,
+    "high": 6.4200000763,
+    "low": 5.3880000114,
+    "close": 6.0700001717,
+    "volume": 648476.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.2600002289,
+    "high": 6.8200001717,
+    "low": 6.1900000572,
+    "close": 6.4899997711,
+    "volume": 753821.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.25,
+    "high": 6.3000001907,
+    "low": 5.8000001907,
+    "close": 6.0650000572,
+    "volume": 601707.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.0799999237,
+    "high": 6.7164001465,
+    "low": 5.8400001526,
+    "close": 6.5199999809,
+    "volume": 478883.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 6.1900000572,
+    "high": 6.2199997902,
+    "low": 5.5199999809,
+    "close": 5.5599999428,
+    "volume": 367320.0,
     "wedge_status": "none"
   }
 ]

@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 4.9499998093,
-    "high": 5.4000000954,
-    "low": 4.9499998093,
-    "close": 5.0999999046,
-    "volume": 7920.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 5.0999999046,
-    "high": 5.25,
-    "low": 4.8000001907,
-    "close": 5.0999999046,
-    "volume": 12120.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 5.0999999046,
-    "high": 5.0999999046,
-    "low": 4.8000001907,
-    "close": 5.0999999046,
-    "volume": 5847.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 5.0999999046,
-    "high": 5.5500001907,
-    "low": 4.9499998093,
-    "close": 5.25,
-    "volume": 10573.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 5.4000000954,
-    "high": 5.6999998093,
-    "low": 5.4000000954,
-    "close": 5.5500001907,
-    "volume": 21980.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 5.6999998093,
-    "high": 6.75,
-    "low": 5.6999998093,
-    "close": 6.5999999046,
-    "volume": 64507.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.0500001907,
-    "high": 7.9499998093,
-    "low": 6.75,
-    "close": 7.1999998093,
-    "volume": 86487.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.5,
-    "high": 8.3999996185,
-    "low": 7.3499999046,
-    "close": 8.1000003815,
-    "volume": 80313.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.8500003815,
-    "high": 9.1499996185,
-    "low": 7.9499998093,
-    "close": 8.1000003815,
-    "volume": 119567.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.8500003815,
-    "high": 9.0,
-    "low": 8.3999996185,
-    "close": 8.6999998093,
-    "volume": 40753.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.1499996185,
-    "high": 11.1000003815,
-    "low": 9.0,
-    "close": 9.75,
-    "volume": 109353.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 10.3500003815,
-    "high": 10.3500003815,
-    "low": 7.8000001907,
-    "close": 7.8000001907,
-    "volume": 64247.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.0,
-    "high": 9.1499996185,
-    "low": 8.1000003815,
-    "close": 8.8500003815,
-    "volume": 64100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.3000001907,
-    "high": 9.8999996185,
-    "low": 8.3999996185,
-    "close": 8.6999998093,
-    "volume": 59347.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.3000001907,
-    "high": 9.3000001907,
-    "low": 8.5500001907,
-    "close": 8.6999998093,
-    "volume": 25900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.3999996185,
-    "high": 9.0,
-    "low": 8.3999996185,
-    "close": 8.3999996185,
-    "volume": 20267.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.5500001907,
-    "high": 8.8500003815,
-    "low": 8.25,
-    "close": 8.3999996185,
-    "volume": 16993.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.25,
-    "high": 8.25,
-    "low": 6.3000001907,
-    "close": 6.75,
-    "volume": 77540.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.6500000954,
-    "high": 8.5500001907,
-    "low": 7.5,
-    "close": 8.25,
-    "volume": 36147.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.1000003815,
-    "high": 8.5500001907,
-    "low": 7.5,
-    "close": 8.1000003815,
-    "volume": 31553.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.1000003815,
-    "high": 8.25,
-    "low": 7.6500000954,
-    "close": 7.9499998093,
-    "volume": 7287.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.6500000954,
-    "high": 7.8000001907,
-    "low": 7.0500001907,
-    "close": 7.3499999046,
-    "volume": 24793.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.1999998093,
-    "high": 7.5,
-    "low": 6.9000000954,
-    "close": 7.0500001907,
-    "volume": 13753.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.0500001907,
-    "high": 7.3499999046,
-    "low": 7.0500001907,
-    "close": 7.1999998093,
-    "volume": 4933.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.5,
-    "high": 7.8000001907,
-    "low": 7.1999998093,
-    "close": 7.6500000954,
-    "volume": 11527.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.8000001907,
-    "high": 8.3999996185,
-    "low": 7.8000001907,
-    "close": 8.3999996185,
-    "volume": 20267.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.3999996185,
-    "high": 8.3999996185,
-    "low": 8.25,
-    "close": 8.25,
-    "volume": 7787.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.25,
-    "high": 8.25,
-    "low": 7.1999998093,
-    "close": 7.5,
-    "volume": 13407.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.3499999046,
-    "high": 8.3999996185,
-    "low": 7.3499999046,
-    "close": 8.25,
-    "volume": 10960.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.9499998093,
-    "high": 8.25,
-    "low": 7.8000001907,
-    "close": 8.25,
-    "volume": 13167.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.9499998093,
-    "high": 7.9499998093,
-    "low": 7.0500001907,
-    "close": 7.3499999046,
-    "volume": 24993.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.5,
-    "high": 7.8000001907,
-    "low": 7.3499999046,
-    "close": 7.3499999046,
-    "volume": 6940.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.5,
-    "high": 7.6500000954,
-    "low": 7.5,
-    "close": 7.5,
-    "volume": 6693.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.6500000954,
-    "high": 7.8000001907,
-    "low": 7.3499999046,
-    "close": 7.5,
-    "volume": 3640.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.6500000954,
-    "high": 7.6500000954,
-    "low": 7.3499999046,
-    "close": 7.5,
-    "volume": 6147.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.5,
-    "high": 7.6500000954,
-    "low": 7.3499999046,
-    "close": 7.3499999046,
-    "volume": 6053.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.5,
-    "high": 7.5,
-    "low": 7.0500001907,
-    "close": 7.1999998093,
-    "volume": 7967.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.3499999046,
-    "high": 7.3499999046,
-    "low": 7.1999998093,
-    "close": 7.3499999046,
-    "volume": 8180.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.1999998093,
-    "high": 7.3499999046,
-    "low": 6.75,
-    "close": 6.75,
-    "volume": 10207.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.9000000954,
-    "high": 6.9000000954,
-    "low": 6.4499998093,
-    "close": 6.75,
-    "volume": 14180.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.5999999046,
-    "high": 6.9000000954,
-    "low": 6.4499998093,
-    "close": 6.4499998093,
-    "volume": 5193.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.5999999046,
-    "high": 6.75,
-    "low": 6.4499998093,
-    "close": 6.5999999046,
-    "volume": 7167.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.75,
-    "high": 6.75,
-    "low": 6.4499998093,
-    "close": 6.4499998093,
-    "volume": 3380.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.75,
-    "high": 6.75,
-    "low": 6.4499998093,
-    "close": 6.5999999046,
-    "volume": 4013.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.5999999046,
-    "high": 6.75,
-    "low": 6.4499998093,
-    "close": 6.4499998093,
-    "volume": 6360.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.4499998093,
-    "high": 6.5999999046,
-    "low": 5.8499999046,
-    "close": 6.1500000954,
-    "volume": 9747.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 4.9499998093,
-    "high": 5.5500001907,
-    "low": 4.8000001907,
-    "close": 5.0999999046,
-    "volume": 60887.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 5.25,
-    "high": 6.3000001907,
-    "low": 5.25,
-    "close": 6.3000001907,
-    "volume": 26627.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.4499998093,
-    "high": 6.5999999046,
-    "low": 6.1500000954,
-    "close": 6.3000001907,
-    "volume": 9307.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.4499998093,
-    "high": 6.5999999046,
-    "low": 6.1500000954,
-    "close": 6.3000001907,
-    "volume": 4947.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.3000001907,
-    "high": 6.4499998093,
-    "low": 6.0,
-    "close": 6.0,
-    "volume": 3773.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.1999998093,
-    "high": 8.8500003815,
-    "low": 6.75,
-    "close": 7.5,
-    "volume": 193127.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.0500001907,
-    "high": 7.5,
-    "low": 6.9000000954,
-    "close": 7.0500001907,
-    "volume": 20207.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.75,
-    "high": 7.3499999046,
-    "low": 5.5500001907,
-    "close": 6.4499998093,
-    "volume": 28220.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.5999999046,
-    "high": 8.3999996185,
-    "low": 6.4499998093,
-    "close": 7.9499998093,
-    "volume": 28673.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.1000003815,
-    "high": 8.6999998093,
-    "low": 7.5,
-    "close": 8.1000003815,
-    "volume": 23673.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.9499998093,
-    "high": 8.6999998093,
-    "low": 7.9499998093,
-    "close": 7.9499998093,
-    "volume": 13373.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.5500001907,
-    "high": 8.6999998093,
-    "low": 7.1999998093,
-    "close": 7.6500000954,
-    "volume": 31980.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.0,
-    "high": 7.3499999046,
-    "low": 5.8800001144,
-    "close": 6.7300000191,
-    "volume": 37900.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.9000000954,
-    "high": 7.7300000191,
-    "low": 6.2899999619,
-    "close": 6.2899999619,
-    "volume": 49500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.1500000954,
-    "high": 6.6799998283,
-    "low": 6.0300002098,
-    "close": 6.3499999046,
-    "volume": 31000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.4000000954,
-    "high": 6.5500001907,
-    "low": 6.3200001717,
-    "close": 6.4600000381,
-    "volume": 12000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 6.7300000191,
-    "high": 7.3499999046,
-    "low": 6.6999998093,
-    "close": 7.2300000191,
-    "volume": 36800.0,
-    "wedge_status": "pop"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 7.4499998093,
-    "high": 8.1800003052,
-    "low": 7.4499998093,
-    "close": 8.0500001907,
-    "volume": 29800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 8.1899995804,
-    "high": 9.3500003815,
-    "low": 8.1899995804,
-    "close": 9.1999998093,
-    "volume": 61200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.5699996948,
-    "high": 10.2700004578,
-    "low": 8.5,
-    "close": 8.7399997711,
-    "volume": 75500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.5100002289,
-    "high": 9.5100002289,
-    "low": 8.3199996948,
-    "close": 8.6999998093,
-    "volume": 31900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.0,
-    "high": 9.3000001907,
-    "low": 8.6999998093,
-    "close": 9.0,
-    "volume": 21500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.1999998093,
-    "high": 9.5,
-    "low": 8.9899997711,
-    "close": 9.5,
-    "volume": 25300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 9.5,
-    "high": 12.8999996185,
-    "low": 9.5,
-    "close": 12.3699998856,
-    "volume": 85000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 12.6000003815,
-    "high": 13.8699998856,
-    "low": 12.6000003815,
-    "close": 12.970000267,
-    "volume": 147800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 13.0,
-    "high": 14.7100000381,
-    "low": 13.0,
-    "close": 14.7100000381,
-    "volume": 100100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 15.6999998093,
-    "high": 17.4099998474,
-    "low": 14.25,
-    "close": 14.6800003052,
-    "volume": 207200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 14.6800003052,
-    "high": 14.6800003052,
-    "low": 11.8500003815,
-    "close": 12.7299995422,
-    "volume": 145800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 13.2399997711,
-    "high": 16.5799999237,
-    "low": 13.1199998856,
-    "close": 16.1100006104,
-    "volume": 211600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 17.2099990845,
-    "high": 19.9599990845,
-    "low": 16.9500007629,
-    "close": 19.4099998474,
-    "volume": 268500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 19.7999992371,
-    "high": 20.9500007629,
-    "low": 17.5799999237,
-    "close": 20.9300003052,
-    "volume": 164400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 21.3999996185,
-    "high": 26.5499992371,
-    "low": 21.0100002289,
-    "close": 24.2099990845,
-    "volume": 370500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 26.0,
-    "high": 27.3899993896,
-    "low": 24.0499992371,
-    "close": 26.2999992371,
-    "volume": 188100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 26.0300006866,
-    "high": 26.0300006866,
-    "low": 21.4799995422,
-    "close": 23.5200004578,
-    "volume": 255100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 22.5200004578,
-    "high": 25.0900001526,
-    "low": 21.7000007629,
-    "close": 23.3999996185,
-    "volume": 97700.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 24.4300003052,
-    "high": 25.8400001526,
-    "low": 16.0599994659,
-    "close": 16.0599994659,
-    "volume": 391000.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 18.0,
-    "high": 19.4300003052,
-    "low": 17.3999996185,
-    "close": 17.6800003052,
-    "volume": 162300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "GYRE",
-    "open": 18.4400005341,
-    "high": 19.4200000763,
-    "low": 18.1200008392,
-    "close": 18.5,
-    "volume": 70300.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "GYRE",
     "open": 18.5,
@@ -7517,6 +6677,836 @@
     "low": 6.2800002098,
     "close": 6.6700000763,
     "volume": 67598.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6700000763,
+    "high": 6.7199997902,
+    "low": 6.3099999428,
+    "close": 6.7199997902,
+    "volume": 52103.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.7600002289,
+    "high": 6.9250001907,
+    "low": 6.5799999237,
+    "close": 6.6399998665,
+    "volume": 50175.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6799998283,
+    "high": 6.9800000191,
+    "low": 6.6199998856,
+    "close": 6.6599998474,
+    "volume": 94521.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6999998093,
+    "high": 6.7699999809,
+    "low": 6.4749999046,
+    "close": 6.5399999619,
+    "volume": 48954.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.5500001907,
+    "high": 6.7199997902,
+    "low": 6.4699997902,
+    "close": 6.6799998283,
+    "volume": 52091.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6199998856,
+    "high": 6.8299999237,
+    "low": 6.5500001907,
+    "close": 6.8099999428,
+    "volume": 47649.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.7300000191,
+    "high": 7.0,
+    "low": 6.7300000191,
+    "close": 6.9800000191,
+    "volume": 49546.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.0599999428,
+    "high": 7.2699999809,
+    "low": 7.0300002098,
+    "close": 7.1500000954,
+    "volume": 87796.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.1500000954,
+    "high": 7.2899999619,
+    "low": 6.7699999809,
+    "close": 7.0199999809,
+    "volume": 54974.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.0799999237,
+    "high": 7.1199998856,
+    "low": 6.8600001335,
+    "close": 6.9099998474,
+    "volume": 65993.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8899998665,
+    "high": 6.8899998665,
+    "low": 6.4299998283,
+    "close": 6.4400000572,
+    "volume": 53275.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.5300002098,
+    "high": 6.7199997902,
+    "low": 6.5,
+    "close": 6.6799998283,
+    "volume": 44548.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.7100000381,
+    "high": 6.8099999428,
+    "low": 6.6100001335,
+    "close": 6.6500000954,
+    "volume": 38819.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6300001144,
+    "high": 6.7699999809,
+    "low": 6.6300001144,
+    "close": 6.6799998283,
+    "volume": 25343.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6999998093,
+    "high": 6.6999998093,
+    "low": 6.5399999619,
+    "close": 6.5900001526,
+    "volume": 43200.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.5999999046,
+    "high": 6.6399998665,
+    "low": 6.4299998283,
+    "close": 6.5700001717,
+    "volume": 41700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.5100002289,
+    "high": 6.5700001717,
+    "low": 6.3200001717,
+    "close": 6.4699997902,
+    "volume": 54500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.4099998474,
+    "high": 6.6700000763,
+    "low": 6.3400001526,
+    "close": 6.3600001335,
+    "volume": 58100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.369999885559082,
+    "high": 6.539999961853027,
+    "low": 6.360000133514404,
+    "close": 6.440000057220459,
+    "volume": 41203.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.4400000572,
+    "high": 6.8899998665,
+    "low": 6.4099998474,
+    "close": 6.8600001335,
+    "volume": 56021.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8499999046,
+    "high": 7.1999998093,
+    "low": 6.8499999046,
+    "close": 7.1700000763,
+    "volume": 239709.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.1700000763,
+    "high": 7.2649998665,
+    "low": 6.9400000572,
+    "close": 6.9499998093,
+    "volume": 104716.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.9299998283,
+    "high": 6.9600000381,
+    "low": 6.7399997711,
+    "close": 6.7399997711,
+    "volume": 83101.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8600001335,
+    "high": 6.9499998093,
+    "low": 6.7300000191,
+    "close": 6.7300000191,
+    "volume": 69802.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8200001717,
+    "high": 7.0399999619,
+    "low": 6.6900000572,
+    "close": 6.6900000572,
+    "volume": 104100.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6900000572,
+    "high": 6.7199997902,
+    "low": 6.4600000381,
+    "close": 6.6900000572,
+    "volume": 97800.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6999998093,
+    "high": 6.8600001335,
+    "low": 6.5900001526,
+    "close": 6.6999998093,
+    "volume": 126400.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8000001907,
+    "high": 7.1999998093,
+    "low": 6.8000001907,
+    "close": 7.1799998283,
+    "volume": 143200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.1199998856,
+    "high": 7.5599999428,
+    "low": 7.0999999046,
+    "close": 7.5500001907,
+    "volume": 1203600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.5500001907,
+    "high": 7.5700001717,
+    "low": 7.2199997902,
+    "close": 7.4299998283,
+    "volume": 364867.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.4000000954,
+    "high": 7.6100001335,
+    "low": 7.2600002289,
+    "close": 7.4899997711,
+    "volume": 226990.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.5,
+    "high": 7.5,
+    "low": 7.0399999619,
+    "close": 7.4000000954,
+    "volume": 164516.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.4000000954,
+    "high": 7.4400000572,
+    "low": 6.8099999428,
+    "close": 7.3299999237,
+    "volume": 327686.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.3899998665,
+    "high": 7.4200000763,
+    "low": 7.1350002289,
+    "close": 7.3499999046,
+    "volume": 134831.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.3000001907,
+    "high": 7.5599999428,
+    "low": 7.3000001907,
+    "close": 7.4899997711,
+    "volume": 137048.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.5199999809,
+    "high": 7.7350001335,
+    "low": 7.3099999428,
+    "close": 7.3200001717,
+    "volume": 115115.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.3200001717,
+    "high": 7.3800001144,
+    "low": 7.1300001144,
+    "close": 7.3299999237,
+    "volume": 159787.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.3499999046,
+    "high": 7.3800001144,
+    "low": 7.0,
+    "close": 7.0,
+    "volume": 139996.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.0900001526,
+    "high": 7.3200001717,
+    "low": 7.0799999237,
+    "close": 7.1100001335,
+    "volume": 163746.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.1700000763,
+    "high": 7.4299998283,
+    "low": 7.0854997635,
+    "close": 7.3499999046,
+    "volume": 181343.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.4200000763,
+    "high": 7.4200000763,
+    "low": 7.0300002098,
+    "close": 7.0799999237,
+    "volume": 133217.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.0300002098,
+    "high": 7.1449999809,
+    "low": 6.9899997711,
+    "close": 7.0399999619,
+    "volume": 99187.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.0399999619,
+    "high": 7.0399999619,
+    "low": 6.7399997711,
+    "close": 6.7600002289,
+    "volume": 82837.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8000001907,
+    "high": 7.0900001526,
+    "low": 6.7600002289,
+    "close": 7.0399999619,
+    "volume": 76632.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 7.0,
+    "high": 7.0650000572,
+    "low": 6.8499999046,
+    "close": 6.8649997711,
+    "volume": 81952.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8899998665,
+    "high": 6.9200000763,
+    "low": 6.7100000381,
+    "close": 6.7100000381,
+    "volume": 85052.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.6900000572,
+    "high": 6.7513999939,
+    "low": 6.4419999123,
+    "close": 6.4699997902,
+    "volume": 162848.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.5100002289,
+    "high": 6.6500000954,
+    "low": 6.4000000954,
+    "close": 6.4000000954,
+    "volume": 108762.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.4099998474,
+    "high": 6.4313998222,
+    "low": 6.0399999619,
+    "close": 6.0799999237,
+    "volume": 142874.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.0999999046,
+    "high": 6.2395000458,
+    "low": 6.0500001907,
+    "close": 6.0900001526,
+    "volume": 119222.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.0799999237,
+    "high": 6.3400001526,
+    "low": 6.0799999237,
+    "close": 6.1700000763,
+    "volume": 242073.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.2100000381,
+    "high": 6.2100000381,
+    "low": 5.8600001335,
+    "close": 5.9000000954,
+    "volume": 131359.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 5.9099998474,
+    "high": 6.0,
+    "low": 5.8000001907,
+    "close": 5.8600001335,
+    "volume": 66575.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 5.8499999046,
+    "high": 5.9000000954,
+    "low": 5.7049999237,
+    "close": 5.8499999046,
+    "volume": 151482.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 5.7699999809,
+    "high": 6.0999999046,
+    "low": 5.7699999809,
+    "close": 6.0700001717,
+    "volume": 93400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.0999999046,
+    "high": 6.5500001907,
+    "low": 6.0100002289,
+    "close": 6.5300002098,
+    "volume": 126400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.5300002098,
+    "high": 7.0999999046,
+    "low": 6.3299999237,
+    "close": 7.0900001526,
+    "volume": 125100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.8600001335,
+    "high": 6.9850001335,
+    "low": 6.3699998856,
+    "close": 6.4099998474,
+    "volume": 185320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 6.2699999809,
+    "high": 6.3000001907,
+    "low": 4.5149998665,
+    "close": 4.5549998283,
+    "volume": 393771.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.7649998665,
+    "high": 5.1107997894,
+    "low": 4.2649998665,
+    "close": 4.7300000191,
+    "volume": 389772.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.6100001335,
+    "high": 4.7133002281,
+    "low": 4.4000000954,
+    "close": 4.4400000572,
+    "volume": 239505.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.5700001717,
+    "high": 4.6500000954,
+    "low": 4.3299999237,
+    "close": 4.4400000572,
+    "volume": 256353.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.5,
+    "high": 4.5,
+    "low": 4.0,
+    "close": 4.0100002289,
+    "volume": 266440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.5599999428,
+    "high": 4.7899999619,
+    "low": 4.0799999237,
+    "close": 4.7600002289,
+    "volume": 359716.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.8000001907,
+    "high": 4.8000001907,
+    "low": 4.5199999809,
+    "close": 4.6500000954,
+    "volume": 224593.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.6300001144,
+    "high": 4.6300001144,
+    "low": 4.2151999474,
+    "close": 4.2300000191,
+    "volume": 140873.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.2600002289,
+    "high": 4.3798999786,
+    "low": 4.2199997902,
+    "close": 4.2600002289,
+    "volume": 130505.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.1999998093,
+    "high": 4.3600001335,
+    "low": 4.0900001526,
+    "close": 4.3000001907,
+    "volume": 174000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.6599998474,
+    "high": 4.75,
+    "low": 4.1500000954,
+    "close": 4.3099999428,
+    "volume": 281300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.4699997902,
+    "high": 4.7699999809,
+    "low": 4.3499999046,
+    "close": 4.3899998665,
+    "volume": 577140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.3899998665,
+    "high": 4.5999999046,
+    "low": 4.3200001717,
+    "close": 4.5599999428,
+    "volume": 215956.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.5199999809,
+    "high": 4.7182002068,
+    "low": 4.3400001526,
+    "close": 4.3400001526,
+    "volume": 466591.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.4699997902,
+    "high": 4.6999998093,
+    "low": 4.3400001526,
+    "close": 4.5199999809,
+    "volume": 268927.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.4000000954,
+    "high": 4.5100002289,
+    "low": 4.1300001144,
+    "close": 4.2100000381,
+    "volume": 240136.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.3400001526,
+    "high": 4.4499998093,
+    "low": 4.1199998856,
+    "close": 4.2399997711,
+    "volume": 314606.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.2399997711,
+    "high": 4.4499998093,
+    "low": 3.9000000954,
+    "close": 4.4499998093,
+    "volume": 344084.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.3600001335,
+    "high": 4.3600001335,
+    "low": 4.0500001907,
+    "close": 4.1399998665,
+    "volume": 263800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.1199998856,
+    "high": 4.4000000954,
+    "low": 4.0199999809,
+    "close": 4.3299999237,
+    "volume": 170300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.3299999237,
+    "high": 4.5500001907,
+    "low": 4.3099999428,
+    "close": 4.5,
+    "volume": 263676.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.5,
+    "high": 4.7199997902,
+    "low": 4.4499998093,
+    "close": 4.5,
+    "volume": 295100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.5599999428,
+    "high": 4.7800002098,
+    "low": 4.5599999428,
+    "close": 4.6900000572,
+    "volume": 329760.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.75,
+    "high": 4.7550001144,
+    "low": 4.4899997711,
+    "close": 4.5,
+    "volume": 319246.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.5,
+    "high": 4.75,
+    "low": 4.4400000572,
+    "close": 4.4600000381,
+    "volume": 225801.0,
     "wedge_status": "none"
   }
 ]

@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.875,
-    "high": 5.0999999046,
-    "low": 4.875,
-    "close": 4.875,
-    "volume": 720.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.875,
-    "high": 6.0,
-    "low": 4.75,
-    "close": 6.0,
-    "volume": 12400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.375,
-    "high": 6.125,
-    "low": 5.375,
-    "close": 5.9749999046,
-    "volume": 2160.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.125,
-    "high": 6.125,
-    "low": 5.1050000191,
-    "close": 5.6999998093,
-    "volume": 5080.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.3000001907,
-    "high": 6.1999998093,
-    "low": 5.0574998856,
-    "close": 5.5275001526,
-    "volume": 12120.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.5500001907,
-    "high": 8.7250003815,
-    "low": 5.3625001907,
-    "close": 8.6850004196,
-    "volume": 56960.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.3249998093,
-    "high": 9.2250003815,
-    "low": 7.8000001907,
-    "close": 8.0,
-    "volume": 38720.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.9749999046,
-    "high": 11.8000001907,
-    "low": 7.9749999046,
-    "close": 11.5500001907,
-    "volume": 70880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 11.625,
-    "high": 12.4750003815,
-    "low": 11.0749998093,
-    "close": 11.9750003815,
-    "volume": 34800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 12.0249996185,
-    "high": 12.6000003815,
-    "low": 9.6750001907,
-    "close": 10.3249998093,
-    "volume": 25880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 9.8999996185,
-    "high": 10.1499996185,
-    "low": 8.8474998474,
-    "close": 9.1999998093,
-    "volume": 11720.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.8249998093,
-    "high": 10.0,
-    "low": 8.8249998093,
-    "close": 9.25,
-    "volume": 5400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 9.25,
-    "high": 9.4750003815,
-    "low": 8.5850000381,
-    "close": 9.375,
-    "volume": 18920.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 10.0,
-    "high": 10.0,
-    "low": 8.9750003815,
-    "close": 8.9750003815,
-    "volume": 880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.6750001907,
-    "high": 10.6499996185,
-    "low": 8.6750001907,
-    "close": 9.2749996185,
-    "volume": 21240.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 9.1000003815,
-    "high": 9.8999996185,
-    "low": 9.1000003815,
-    "close": 9.8249998093,
-    "volume": 3480.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 9.8000001907,
-    "high": 9.8249998093,
-    "low": 7.7750000954,
-    "close": 8.4750003815,
-    "volume": 21040.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.3500003815,
-    "high": 8.3500003815,
-    "low": 7.0749998093,
-    "close": 7.5,
-    "volume": 17520.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.3499999046,
-    "high": 7.625,
-    "low": 6.7249999046,
-    "close": 7.3000001907,
-    "volume": 2960.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.125,
-    "high": 7.5625,
-    "low": 7.125,
-    "close": 7.5500001907,
-    "volume": 3280.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.625,
-    "high": 7.6999998093,
-    "low": 7.625,
-    "close": 7.6999998093,
-    "volume": 880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.9749999046,
-    "high": 8.2449998856,
-    "low": 7.9749999046,
-    "close": 8.1274995804,
-    "volume": 760.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.125,
-    "high": 8.125,
-    "low": 8.125,
-    "close": 8.125,
-    "volume": 320.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.9000000954,
-    "high": 8.75,
-    "low": 7.7750000954,
-    "close": 8.5749998093,
-    "volume": 2720.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.5749998093,
-    "high": 9.8199996948,
-    "low": 7.125,
-    "close": 7.6500000954,
-    "volume": 11520.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.4250001907,
-    "high": 7.4250001907,
-    "low": 6.9000000954,
-    "close": 7.0999999046,
-    "volume": 1640.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.0999999046,
-    "high": 8.8500003815,
-    "low": 6.7750000954,
-    "close": 8.8500003815,
-    "volume": 6400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.5749998093,
-    "high": 8.6750001907,
-    "low": 8.0749998093,
-    "close": 8.1000003815,
-    "volume": 880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 8.1999998093,
-    "high": 9.2250003815,
-    "low": 7.2750000954,
-    "close": 7.625,
-    "volume": 9360.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 7.3499999046,
-    "high": 7.3499999046,
-    "low": 6.625,
-    "close": 6.9000000954,
-    "volume": 2280.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.0,
-    "high": 7.125,
-    "low": 5.75,
-    "close": 6.625,
-    "volume": 11880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.7375001907,
-    "high": 7.0875000954,
-    "low": 6.7375001907,
-    "close": 6.7750000954,
-    "volume": 440.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.7750000954,
-    "high": 6.7750000954,
-    "low": 6.7750000954,
-    "close": 6.7750000954,
-    "volume": 160.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.5500001907,
-    "high": 6.5749998093,
-    "low": 6.5500001907,
-    "close": 6.5749998093,
-    "volume": 640.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.6725001335,
-    "high": 7.0,
-    "low": 6.5875000954,
-    "close": 6.5875000954,
-    "volume": 1320.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.5799999237,
-    "high": 6.5799999237,
-    "low": 5.6750001907,
-    "close": 5.6999998093,
-    "volume": 3200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.1500000954,
-    "high": 6.875,
-    "low": 5.9000000954,
-    "close": 6.7274999619,
-    "volume": 4840.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.4499998093,
-    "high": 6.8000001907,
-    "low": 5.6750001907,
-    "close": 5.875,
-    "volume": 2560.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.7249999046,
-    "high": 6.4499998093,
-    "low": 5.7249999046,
-    "close": 5.875,
-    "volume": 6280.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.9250001907,
-    "high": 5.9250001907,
-    "low": 5.9250001907,
-    "close": 5.9250001907,
-    "volume": 200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.2249999046,
-    "high": 6.2249999046,
-    "low": 6.2249999046,
-    "close": 6.2249999046,
-    "volume": 320.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.7750000954,
-    "high": 5.7750000954,
-    "low": 5.4499998093,
-    "close": 5.4499998093,
-    "volume": 1720.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.7750000954,
-    "high": 5.625,
-    "low": 4.7750000954,
-    "close": 5.625,
-    "volume": 760.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.75,
-    "high": 6.9749999046,
-    "low": 5.0250000954,
-    "close": 5.2750000954,
-    "volume": 2840.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.1024999619,
-    "high": 5.9000000954,
-    "low": 5.1024999619,
-    "close": 5.25,
-    "volume": 1800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.5,
-    "high": 5.5,
-    "low": 5.0250000954,
-    "close": 5.0974998474,
-    "volume": 520.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.0,
-    "high": 6.0,
-    "low": 5.1900000572,
-    "close": 5.1900000572,
-    "volume": 760.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.0,
-    "high": 5.6500000954,
-    "low": 4.75,
-    "close": 4.9250001907,
-    "volume": 2320.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.5250000954,
-    "high": 5.5250000954,
-    "low": 4.9499998093,
-    "close": 4.9499998093,
-    "volume": 1560.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.8000001907,
-    "high": 6.3499999046,
-    "low": 4.8000001907,
-    "close": 5.0250000954,
-    "volume": 1200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.0,
-    "high": 5.625,
-    "low": 4.8499999046,
-    "close": 4.8499999046,
-    "volume": 1040.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.8000001907,
-    "high": 4.9749999046,
-    "low": 4.6125001907,
-    "close": 4.6125001907,
-    "volume": 1040.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.625,
-    "high": 4.625,
-    "low": 4.3699998856,
-    "close": 4.3699998856,
-    "volume": 360.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.5,
-    "high": 4.5675001144,
-    "low": 4.3249998093,
-    "close": 4.5500001907,
-    "volume": 1120.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.6500000954,
-    "high": 5.8499999046,
-    "low": 4.5,
-    "close": 5.25,
-    "volume": 7920.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.875,
-    "high": 5.375,
-    "low": 4.75,
-    "close": 5.375,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.1975002289,
-    "high": 5.1975002289,
-    "low": 5.1975002289,
-    "close": 5.1975002289,
-    "volume": 400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.6125001907,
-    "high": 6.4499998093,
-    "low": 4.5250000954,
-    "close": 5.75,
-    "volume": 7680.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 6.0,
-    "high": 6.0,
-    "low": 4.5824999809,
-    "close": 4.9875001907,
-    "volume": 2160.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.5749998093,
-    "high": 5.25,
-    "low": 4.5749998093,
-    "close": 5.1125001907,
-    "volume": 480.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.75,
-    "high": 5.4574999809,
-    "low": 4.5250000954,
-    "close": 4.875,
-    "volume": 1920.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.0999999046,
-    "high": 5.0999999046,
-    "low": 3.9500000477,
-    "close": 4.1999998093,
-    "volume": 5680.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.3499999046,
-    "high": 4.9000000954,
-    "low": 3.75,
-    "close": 4.4499998093,
-    "volume": 1840.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.8874998093,
-    "high": 4.9749999046,
-    "low": 4.1750001907,
-    "close": 4.4299998283,
-    "volume": 4360.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.4499998093,
-    "high": 4.4499998093,
-    "low": 4.4000000954,
-    "close": 4.4000000954,
-    "volume": 400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.875,
-    "high": 5.1750001907,
-    "low": 4.0500001907,
-    "close": 4.6125001907,
-    "volume": 5040.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.625,
-    "high": 5.0250000954,
-    "low": 4.0,
-    "close": 5.0250000954,
-    "volume": 1120.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.8499999046,
-    "high": 4.8499999046,
-    "low": 4.8499999046,
-    "close": 4.8499999046,
-    "volume": 520.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 5.5999999046,
-    "high": 5.75,
-    "low": 4.3375000954,
-    "close": 4.8000001907,
-    "volume": 5720.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.9250001907,
-    "high": 4.9250001907,
-    "low": 4.5500001907,
-    "close": 4.5500001907,
-    "volume": 1240.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.1500000954,
-    "high": 4.6125001907,
-    "low": 4.1500000954,
-    "close": 4.5999999046,
-    "volume": 480.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.5675001144,
-    "high": 4.75,
-    "low": 4.5675001144,
-    "close": 4.75,
-    "volume": 640.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.3499999046,
-    "high": 4.8249998093,
-    "low": 4.25,
-    "close": 4.6500000954,
-    "volume": 2720.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.8499999046,
-    "high": 5.2750000954,
-    "low": 4.4875001907,
-    "close": 4.75,
-    "volume": 3560.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.5925002098,
-    "high": 4.6999998093,
-    "low": 4.4250001907,
-    "close": 4.6999998093,
-    "volume": 880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.6750001907,
-    "high": 4.8850002289,
-    "low": 4.4000000954,
-    "close": 4.8850002289,
-    "volume": 680.0,
-    "wedge_status": "pop"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.7249999046,
-    "high": 5.2024998665,
-    "low": 4.5500001907,
-    "close": 4.5500001907,
-    "volume": 880.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.2750000954,
-    "high": 4.5999999046,
-    "low": 4.2125000954,
-    "close": 4.5,
-    "volume": 2360.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.3499999046,
-    "high": 4.5999999046,
-    "low": 3.75,
-    "close": 4.1725001335,
-    "volume": 6400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.0749998093,
-    "high": 5.0625,
-    "low": 4.0749998093,
-    "close": 4.4250001907,
-    "volume": 3200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.2750000954,
-    "high": 4.6999998093,
-    "low": 4.1750001907,
-    "close": 4.2750000954,
-    "volume": 840.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.3499999046,
-    "high": 4.6300001144,
-    "low": 3.8499999046,
-    "close": 4.25,
-    "volume": 6280.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.8499999046,
-    "high": 4.8499999046,
-    "low": 4.3800001144,
-    "close": 4.3800001144,
-    "volume": 1000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.875,
-    "high": 5.0250000954,
-    "low": 4.6374998093,
-    "close": 5.0,
-    "volume": 1880.0,
-    "wedge_status": "pop"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "NXXT",
     "open": 4.9250001907,
@@ -7517,6 +6677,376 @@
     "low": 0.2666999996,
     "close": 0.2901000082,
     "volume": 2402324.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2949999869,
+    "high": 0.3000000119,
+    "low": 0.2657000124,
+    "close": 0.2664999962,
+    "volume": 2135117.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2745000124,
+    "high": 0.2824999988,
+    "low": 0.264200002,
+    "close": 0.2797999978,
+    "volume": 2309075.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2800000012,
+    "high": 0.2910000086,
+    "low": 0.2671000063,
+    "close": 0.2790000141,
+    "volume": 2296384.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2955000103,
+    "high": 0.3289000094,
+    "low": 0.2833000124,
+    "close": 0.3221000135,
+    "volume": 5301174.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.3000000119,
+    "high": 0.3109999895,
+    "low": 0.2597999871,
+    "close": 0.2671999931,
+    "volume": 6958858.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2675000131,
+    "high": 0.2680999935,
+    "low": 0.25,
+    "close": 0.2517000139,
+    "volume": 2010323.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2509999871,
+    "high": 0.2533000112,
+    "low": 0.2300000042,
+    "close": 0.2379000038,
+    "volume": 2793479.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2351000011,
+    "high": 0.2450000048,
+    "low": 0.2175000012,
+    "close": 0.2220000029,
+    "volume": 2627274.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2199999988,
+    "high": 0.2317000031,
+    "low": 0.2182999998,
+    "close": 0.2273000032,
+    "volume": 1518385.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2300000042,
+    "high": 0.2389000058,
+    "low": 0.2275000066,
+    "close": 0.2334000021,
+    "volume": 1428450.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.232099995,
+    "high": 0.2328000069,
+    "low": 0.2176000029,
+    "close": 0.2206999958,
+    "volume": 1081255.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2249000072,
+    "high": 0.233099997,
+    "low": 0.2217999995,
+    "close": 0.2275999933,
+    "volume": 1002130.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2448000014,
+    "high": 0.2574000061,
+    "low": 0.2301000059,
+    "close": 0.2379000038,
+    "volume": 3859947.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2412,
+    "high": 0.2448000014,
+    "low": 0.2316000015,
+    "close": 0.2358999997,
+    "volume": 1211650.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2399999946,
+    "high": 0.2419999987,
+    "low": 0.2269999981,
+    "close": 0.2310000062,
+    "volume": 899800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2399999946,
+    "high": 0.2430000007,
+    "low": 0.2230000049,
+    "close": 0.2300000042,
+    "volume": 1725600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2220000029,
+    "high": 0.2290000021,
+    "low": 0.2140000015,
+    "close": 0.2199999988,
+    "volume": 1028600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2129999995,
+    "high": 0.224999994,
+    "low": 0.2060000002,
+    "close": 0.2060000002,
+    "volume": 1490600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 21.0,
+    "high": 22.600000381469727,
+    "low": 20.600000381469727,
+    "close": 21.600000381469727,
+    "volume": 1466851.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2216999978,
+    "high": 0.2269999981,
+    "low": 0.2129999995,
+    "close": 0.2206999958,
+    "volume": 1230412.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2206999958,
+    "high": 0.2220000029,
+    "low": 0.208100006,
+    "close": 0.2081999928,
+    "volume": 928337.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.2096000016,
+    "high": 0.2096000016,
+    "low": 0.1888000071,
+    "close": 0.1932000071,
+    "volume": 2423123.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.1809999943,
+    "high": 0.1863999963,
+    "low": 0.1508000046,
+    "close": 0.1534000039,
+    "volume": 5944604.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.1550000012,
+    "high": 0.1596000046,
+    "low": 0.1420000046,
+    "close": 0.1458999962,
+    "volume": 3448320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 1.3999999762,
+    "high": 1.4450000525,
+    "low": 1.1200000048,
+    "close": 1.1299999952,
+    "volume": 653000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 1.1100000143,
+    "high": 1.2100000381,
+    "low": 1.0499999523,
+    "close": 1.1399999857,
+    "volume": 341900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 1.1399999857,
+    "high": 1.25,
+    "low": 1.1299999952,
+    "close": 1.1599999666,
+    "volume": 269900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 1.2200000286,
+    "high": 1.2300000191,
+    "low": 1.1399999857,
+    "close": 1.1399999857,
+    "volume": 340500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.9416999817,
+    "high": 0.9603000283,
+    "low": 0.8159999847,
+    "close": 0.9032999873,
+    "volume": 696591.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.8955000043,
+    "high": 0.8971999884,
+    "low": 0.8519999981,
+    "close": 0.8623999953,
+    "volume": 181577.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.8927999735,
+    "high": 0.9819999933,
+    "low": 0.8927999735,
+    "close": 0.9078000188,
+    "volume": 430741.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.9200000167,
+    "high": 0.9498999715,
+    "low": 0.8600000143,
+    "close": 0.8766000271,
+    "volume": 219505.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.8655999899,
+    "high": 0.8909000158,
+    "low": 0.8399999738,
+    "close": 0.8508999944,
+    "volume": 156796.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.8809999824,
+    "high": 0.8974000216,
+    "low": 0.8399999738,
+    "close": 0.8815000057,
+    "volume": 203159.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.8896999955,
+    "high": 0.8896999955,
+    "low": 0.8399999738,
+    "close": 0.8622999787,
+    "volume": 171250.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.8485999703,
+    "high": 0.8798999786,
+    "low": 0.8199999928,
+    "close": 0.841899991,
+    "volume": 160915.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "NXXT",
+    "open": 0.8370000124,
+    "high": 0.8454999924,
+    "low": 0.7102000117,
+    "close": 0.7414000034,
+    "volume": 391571.0,
     "wedge_status": "none"
   }
 ]

@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 2091.0,
-    "high": 2434.0,
-    "low": 2005.0,
-    "close": 2025.0,
-    "volume": 3738.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 2003.5,
-    "high": 2170.0,
-    "low": 1925.5,
-    "close": 2010.5,
-    "volume": 1896.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1822.0,
-    "high": 1887.8000488281,
-    "low": 1700.0,
-    "close": 1793.5,
-    "volume": 1428.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1321.5,
-    "high": 1328.8499755859,
-    "low": 1080.9000244141,
-    "close": 1148.5,
-    "volume": 2076.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1196.5,
-    "high": 1749.5,
-    "low": 1063.0,
-    "close": 1250.5,
-    "volume": 3888.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1361.0,
-    "high": 1650.0,
-    "low": 1350.0,
-    "close": 1607.5,
-    "volume": 5212.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1495.0,
-    "high": 1518.5,
-    "low": 1300.0,
-    "close": 1338.5,
-    "volume": 2432.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1290.0,
-    "high": 1350.0,
-    "low": 1186.0,
-    "close": 1193.5,
-    "volume": 1116.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1056.0,
-    "high": 1200.0,
-    "low": 1025.0,
-    "close": 1099.0,
-    "volume": 1372.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1151.5,
-    "high": 1246.0,
-    "low": 987.5,
-    "close": 1227.5,
-    "volume": 1758.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 1100.0,
-    "high": 1150.0,
-    "low": 850.5,
-    "close": 872.1500244141,
-    "volume": 2252.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 99.0,
-    "high": 99.0,
-    "low": 38.5499992371,
-    "close": 57.5,
-    "volume": 966494.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 64.0,
-    "high": 67.0,
-    "low": 55.0,
-    "close": 59.5,
-    "volume": 1190038.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 60.0,
-    "high": 61.0,
-    "low": 50.0,
-    "close": 51.0,
-    "volume": 510912.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 49.9500007629,
-    "high": 50.0,
-    "low": 40.5,
-    "close": 42.4500007629,
-    "volume": 449052.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 44.0,
-    "high": 47.5,
-    "low": 43.0,
-    "close": 43.5,
-    "volume": 349380.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 46.2000007629,
-    "high": 50.0,
-    "low": 43.5499992371,
-    "close": 46.25,
-    "volume": 364034.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 43.5,
-    "high": 46.0999984741,
-    "low": 39.5,
-    "close": 40.25,
-    "volume": 379984.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 41.25,
-    "high": 44.0,
-    "low": 38.0,
-    "close": 40.5,
-    "volume": 172724.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 40.5,
-    "high": 41.0,
-    "low": 38.0,
-    "close": 38.4500007629,
-    "volume": 110230.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 37.5,
-    "high": 37.6500015259,
-    "low": 30.25,
-    "close": 31.4500007629,
-    "volume": 281618.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 32.0,
-    "high": 32.0499992371,
-    "low": 26.1499996185,
-    "close": 29.2000007629,
-    "volume": 226106.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 29.0,
-    "high": 34.5499992371,
-    "low": 28.5,
-    "close": 32.0499992371,
-    "volume": 103404.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 32.1500015259,
-    "high": 36.2999992371,
-    "low": 29.0,
-    "close": 34.5499992371,
-    "volume": 118146.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 35.0,
-    "high": 37.25,
-    "low": 33.0999984741,
-    "close": 33.7999992371,
-    "volume": 98454.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 34.0499992371,
-    "high": 34.0499992371,
-    "low": 31.5,
-    "close": 32.2000007629,
-    "volume": 67360.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 31.25,
-    "high": 34.5,
-    "low": 29.0,
-    "close": 32.0999984741,
-    "volume": 95934.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 32.0,
-    "high": 33.9500007629,
-    "low": 30.2000007629,
-    "close": 33.25,
-    "volume": 50374.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 32.5,
-    "high": 34.0,
-    "low": 32.0,
-    "close": 32.5,
-    "volume": 61934.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 32.0,
-    "high": 33.5999984741,
-    "low": 31.0,
-    "close": 31.2000007629,
-    "volume": 36390.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 31.0,
-    "high": 31.0,
-    "low": 27.5,
-    "close": 28.2000007629,
-    "volume": 105968.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 28.5499992371,
-    "high": 28.8999996185,
-    "low": 26.75,
-    "close": 27.25,
-    "volume": 48982.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 26.5,
-    "high": 27.0,
-    "low": 25.5,
-    "close": 25.8500003815,
-    "volume": 56490.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 25.5,
-    "high": 25.75,
-    "low": 23.0,
-    "close": 23.5,
-    "volume": 79124.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 24.2000007629,
-    "high": 24.25,
-    "low": 22.5,
-    "close": 23.0,
-    "volume": 51170.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 22.8999996185,
-    "high": 23.25,
-    "low": 22.0,
-    "close": 22.75,
-    "volume": 43842.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 22.5,
-    "high": 24.75,
-    "low": 22.5,
-    "close": 23.9500007629,
-    "volume": 45228.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 23.3999996185,
-    "high": 23.6000003815,
-    "low": 22.5499992371,
-    "close": 23.1499996185,
-    "volume": 29372.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 23.0499992371,
-    "high": 23.0499992371,
-    "low": 21.3500003815,
-    "close": 21.9500007629,
-    "volume": 36076.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 22.0,
-    "high": 22.1499996185,
-    "low": 20.5,
-    "close": 21.0499992371,
-    "volume": 34074.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.3999996185,
-    "high": 22.2000007629,
-    "low": 20.6000003815,
-    "close": 21.2999992371,
-    "volume": 27352.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.25,
-    "high": 22.2000007629,
-    "low": 20.75,
-    "close": 21.2999992371,
-    "volume": 24766.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.5499992371,
-    "high": 21.2000007629,
-    "low": 20.25,
-    "close": 20.5,
-    "volume": 31110.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.9500007629,
-    "high": 21.1499996185,
-    "low": 20.5,
-    "close": 20.6000003815,
-    "volume": 36958.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.7999992371,
-    "high": 21.4500007629,
-    "low": 20.5,
-    "close": 20.5499992371,
-    "volume": 26552.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.0,
-    "high": 21.0,
-    "low": 19.8500003815,
-    "close": 19.8500003815,
-    "volume": 23710.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 19.3999996185,
-    "high": 20.5,
-    "low": 17.0499992371,
-    "close": 19.8999996185,
-    "volume": 97928.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 19.5499992371,
-    "high": 19.75,
-    "low": 18.0,
-    "close": 18.3500003815,
-    "volume": 50170.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 19.0,
-    "high": 21.0,
-    "low": 19.0,
-    "close": 20.25,
-    "volume": 42484.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.1499996185,
-    "high": 20.6499996185,
-    "low": 19.5499992371,
-    "close": 20.5,
-    "volume": 24132.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.5,
-    "high": 22.5,
-    "low": 21.2999992371,
-    "close": 22.0,
-    "volume": 31228.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 22.0,
-    "high": 23.0499992371,
-    "low": 20.5,
-    "close": 21.0,
-    "volume": 24430.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.4500007629,
-    "high": 21.8999996185,
-    "low": 20.5499992371,
-    "close": 21.25,
-    "volume": 12328.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.0499992371,
-    "high": 21.2000007629,
-    "low": 20.0,
-    "close": 21.0,
-    "volume": 15916.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.5,
-    "high": 21.1000003815,
-    "low": 20.1000003815,
-    "close": 21.0,
-    "volume": 15450.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.8500003815,
-    "high": 21.5,
-    "low": 20.5,
-    "close": 21.5,
-    "volume": 13884.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.5,
-    "high": 23.2999992371,
-    "low": 20.7999992371,
-    "close": 23.2000007629,
-    "volume": 25420.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 22.5,
-    "high": 24.3500003815,
-    "low": 22.3500003815,
-    "close": 23.9500007629,
-    "volume": 32008.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 24.0499992371,
-    "high": 24.4500007629,
-    "low": 23.3500003815,
-    "close": 23.6000003815,
-    "volume": 11722.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 24.1000003815,
-    "high": 24.1000003815,
-    "low": 22.7999992371,
-    "close": 23.2999992371,
-    "volume": 6826.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 23.0499992371,
-    "high": 23.9500007629,
-    "low": 22.1000003815,
-    "close": 23.5499992371,
-    "volume": 14900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 24.0,
-    "high": 24.2999992371,
-    "low": 23.0,
-    "close": 24.0,
-    "volume": 15128.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 24.25,
-    "high": 24.25,
-    "low": 22.75,
-    "close": 23.5499992371,
-    "volume": 15956.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 23.4500007629,
-    "high": 23.4500007629,
-    "low": 21.4500007629,
-    "close": 22.2000007629,
-    "volume": 26962.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 22.0,
-    "high": 23.4500007629,
-    "low": 21.75,
-    "close": 22.25,
-    "volume": 14818.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 23.3500003815,
-    "high": 23.3500003815,
-    "low": 21.4500007629,
-    "close": 22.0,
-    "volume": 13766.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.9500007629,
-    "high": 22.25,
-    "low": 20.75,
-    "close": 21.8500003815,
-    "volume": 13344.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.8999996185,
-    "high": 23.25,
-    "low": 21.2000007629,
-    "close": 23.2000007629,
-    "volume": 18228.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.5499992371,
-    "high": 22.8500003815,
-    "low": 20.25,
-    "close": 21.3999996185,
-    "volume": 52562.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.0,
-    "high": 22.5499992371,
-    "low": 21.0,
-    "close": 22.0,
-    "volume": 17896.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.5,
-    "high": 22.1000003815,
-    "low": 20.5,
-    "close": 21.8999996185,
-    "volume": 14150.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 22.0,
-    "high": 22.2000007629,
-    "low": 21.1000003815,
-    "close": 21.5499992371,
-    "volume": 10146.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.5,
-    "high": 21.9500007629,
-    "low": 20.1499996185,
-    "close": 20.6499996185,
-    "volume": 14986.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.0499992371,
-    "high": 21.0499992371,
-    "low": 19.25,
-    "close": 20.1499996185,
-    "volume": 23340.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.1499996185,
-    "high": 20.5,
-    "low": 19.0499992371,
-    "close": 20.1000003815,
-    "volume": 18008.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.2000007629,
-    "high": 21.5499992371,
-    "low": 20.1000003815,
-    "close": 21.3500003815,
-    "volume": 9828.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.5499992371,
-    "high": 22.5,
-    "low": 20.5499992371,
-    "close": 22.2000007629,
-    "volume": 22346.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.8999996185,
-    "high": 22.0,
-    "low": 20.75,
-    "close": 21.5,
-    "volume": 16068.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 20.8500003815,
-    "high": 24.0,
-    "low": 20.5,
-    "close": 22.5499992371,
-    "volume": 38142.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.0,
-    "high": 23.1000003815,
-    "low": 21.0,
-    "close": 22.8999996185,
-    "volume": 12416.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 21.7999992371,
-    "high": 23.5,
-    "low": 21.7999992371,
-    "close": 22.6499996185,
-    "volume": 15990.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 23.5,
-    "high": 26.6499996185,
-    "low": 22.8999996185,
-    "close": 24.3500003815,
-    "volume": 71244.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 25.0,
-    "high": 25.0,
-    "low": 23.1499996185,
-    "close": 23.7000007629,
-    "volume": 27900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 23.4500007629,
-    "high": 24.8999996185,
-    "low": 21.1499996185,
-    "close": 22.5,
-    "volume": 59372.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "BETR",
     "open": 22.3500003815,
@@ -7517,6 +6677,836 @@
     "low": 14.6599998474,
     "close": 15.4600000381,
     "volume": 1219149.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.8299999237,
+    "high": 18.1800003052,
+    "low": 15.5,
+    "close": 18.0499992371,
+    "volume": 832656.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 17.6299991608,
+    "high": 17.6700000763,
+    "low": 15.3599996567,
+    "close": 15.529999733,
+    "volume": 847309.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.6199998856,
+    "high": 15.6499996185,
+    "low": 14.8000001907,
+    "close": 14.8350000381,
+    "volume": 589104.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.8699998856,
+    "high": 15.3999996185,
+    "low": 13.6099996567,
+    "close": 15.0,
+    "volume": 762265.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 14.8000001907,
+    "high": 15.1499996185,
+    "low": 13.4600000381,
+    "close": 13.7299995422,
+    "volume": 1346354.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.6700000763,
+    "high": 14.4119997025,
+    "low": 13.1800003052,
+    "close": 13.5399999619,
+    "volume": 993501.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.1999998093,
+    "high": 13.6999998093,
+    "low": 12.9300003052,
+    "close": 13.0500001907,
+    "volume": 635615.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.029999733,
+    "high": 13.779999733,
+    "low": 12.6000003815,
+    "close": 13.029999733,
+    "volume": 643977.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.9499998093,
+    "high": 13.2051000595,
+    "low": 11.4307003021,
+    "close": 11.6000003815,
+    "volume": 921181.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 11.6999998093,
+    "high": 12.0,
+    "low": 11.111000061,
+    "close": 11.6800003052,
+    "volume": 620918.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.0799999237,
+    "high": 12.5600004196,
+    "low": 11.3569002151,
+    "close": 11.7299995422,
+    "volume": 700154.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 11.7100000381,
+    "high": 12.4600000381,
+    "low": 11.220000267,
+    "close": 12.3000001907,
+    "volume": 952151.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.4200000763,
+    "high": 13.7100000381,
+    "low": 12.1800003052,
+    "close": 13.4099998474,
+    "volume": 728979.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.5399999619,
+    "high": 15.2950000763,
+    "low": 13.2531995773,
+    "close": 14.5900001526,
+    "volume": 936014.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 14.470000267,
+    "high": 15.2299995422,
+    "low": 13.8000001907,
+    "close": 13.8500003815,
+    "volume": 531600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 14.5600004196,
+    "high": 14.75,
+    "low": 13.3400001526,
+    "close": 13.8400001526,
+    "volume": 564400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.529999733,
+    "high": 13.5850000381,
+    "low": 12.154999733,
+    "close": 12.2299995422,
+    "volume": 713600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.1999998093,
+    "high": 12.6199998856,
+    "low": 11.9899997711,
+    "close": 12.3000001907,
+    "volume": 374500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.3100004196167,
+    "high": 13.460000038146973,
+    "low": 12.3100004196167,
+    "close": 13.199999809265137,
+    "volume": 362945.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.9200000763,
+    "high": 14.7700004578,
+    "low": 12.6599998474,
+    "close": 14.4750003815,
+    "volume": 725147.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 14.3999996185,
+    "high": 14.6120004654,
+    "low": 13.3387002945,
+    "close": 13.6000003815,
+    "volume": 454693.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.7700004578,
+    "high": 14.3900003433,
+    "low": 13.345000267,
+    "close": 13.4600000381,
+    "volume": 242529.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.3199996948,
+    "high": 13.5200004578,
+    "low": 13.0,
+    "close": 13.2100000381,
+    "volume": 284366.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.3900003433,
+    "high": 13.8400001526,
+    "low": 12.9399995804,
+    "close": 12.9499998093,
+    "volume": 312729.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.7399997711,
+    "high": 13.1400003433,
+    "low": 12.3999996185,
+    "close": 12.7650003433,
+    "volume": 329700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.6199998856,
+    "high": 12.8000001907,
+    "low": 12.0200004578,
+    "close": 12.7700004578,
+    "volume": 513500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.7100000381,
+    "high": 12.7600002289,
+    "low": 11.8299999237,
+    "close": 12.3599996567,
+    "volume": 513600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.6599998474,
+    "high": 12.75,
+    "low": 12.1000003815,
+    "close": 12.3199996948,
+    "volume": 292400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.220000267,
+    "high": 12.6599998474,
+    "low": 12.029999733,
+    "close": 12.0600004196,
+    "volume": 463800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.3699998856,
+    "high": 12.7600002289,
+    "low": 12.0901002884,
+    "close": 12.4200000763,
+    "volume": 391591.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.5200004578,
+    "high": 13.1999998093,
+    "low": 12.0530004501,
+    "close": 13.1400003433,
+    "volume": 439536.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.0100002289,
+    "high": 13.0100002289,
+    "low": 12.0200004578,
+    "close": 12.1599998474,
+    "volume": 464274.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 11.9499998093,
+    "high": 11.9499998093,
+    "low": 10.7600002289,
+    "close": 10.8400001526,
+    "volume": 1238982.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.8000001907,
+    "high": 11.1400003433,
+    "low": 10.2399997711,
+    "close": 10.4499998093,
+    "volume": 592241.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.3500003815,
+    "high": 10.4600000381,
+    "low": 9.9499998093,
+    "close": 10.0799999237,
+    "volume": 487350.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.1300001144,
+    "high": 10.4499998093,
+    "low": 9.8299999237,
+    "close": 10.2299995422,
+    "volume": 446537.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.3800001144,
+    "high": 12.5,
+    "low": 10.1700000763,
+    "close": 11.0,
+    "volume": 1868653.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 11.0699996948,
+    "high": 11.3999996185,
+    "low": 10.3142004013,
+    "close": 11.1899995804,
+    "volume": 525283.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.3800001144,
+    "high": 13.2028999329,
+    "low": 11.6049995422,
+    "close": 11.7899999619,
+    "volume": 1018464.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 11.7899999619,
+    "high": 11.9149999619,
+    "low": 10.6750001907,
+    "close": 11.1300001144,
+    "volume": 562255.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 11.3500003815,
+    "high": 11.6394996643,
+    "low": 10.8199996948,
+    "close": 11.2100000381,
+    "volume": 688509.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.6499996185,
+    "high": 10.8060998917,
+    "low": 9.6038999557,
+    "close": 9.9200000763,
+    "volume": 1174453.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.1099996567,
+    "high": 10.7250003815,
+    "low": 9.4499998093,
+    "close": 10.1499996185,
+    "volume": 1125572.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.0699996948,
+    "high": 10.4799995422,
+    "low": 9.7399997711,
+    "close": 9.8599996567,
+    "volume": 518398.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 9.5900001526,
+    "high": 9.7700004578,
+    "low": 8.720000267,
+    "close": 9.1999998093,
+    "volume": 911211.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 9.0100002289,
+    "high": 9.2299995422,
+    "low": 8.75,
+    "close": 8.970000267,
+    "volume": 736479.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 8.7600002289,
+    "high": 8.8021001816,
+    "low": 7.5124998093,
+    "close": 8.1199998856,
+    "volume": 1874919.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 8.0500001907,
+    "high": 11.3699998856,
+    "low": 8.0500001907,
+    "close": 10.7600002289,
+    "volume": 3368564.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.6800003052,
+    "high": 10.7550001144,
+    "low": 9.7299995422,
+    "close": 9.9499998093,
+    "volume": 1034209.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.0900001526,
+    "high": 10.8599996567,
+    "low": 10.0,
+    "close": 10.529999733,
+    "volume": 802432.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 10.5100002289,
+    "high": 12.4709997177,
+    "low": 10.1199998856,
+    "close": 11.970000267,
+    "volume": 1896147.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.4289999008,
+    "high": 15.9449996948,
+    "low": 12.2899999619,
+    "close": 15.5799999237,
+    "volume": 2391256.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.3000001907,
+    "high": 17.3600006104,
+    "low": 14.8800001144,
+    "close": 16.5799999237,
+    "volume": 1773144.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 16.25,
+    "high": 17.4899997711,
+    "low": 15.4200000763,
+    "close": 16.7199993134,
+    "volume": 808902.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 16.8899993896,
+    "high": 18.0,
+    "low": 16.0200004578,
+    "close": 17.7199993134,
+    "volume": 765900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 17.8899993896,
+    "high": 21.8899993896,
+    "low": 17.8099994659,
+    "close": 20.7999992371,
+    "volume": 1310600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 20.3799991608,
+    "high": 22.0499992371,
+    "low": 19.6700000763,
+    "close": 21.5400009155,
+    "volume": 815500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 21.3500003815,
+    "high": 23.6299991608,
+    "low": 20.6900005341,
+    "close": 22.9500007629,
+    "volume": 747909.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 21.8600006104,
+    "high": 23.1900005341,
+    "low": 20.5599994659,
+    "close": 20.8400001526,
+    "volume": 926548.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 20.4599990845,
+    "high": 21.8400001526,
+    "low": 19.4599990845,
+    "close": 21.0100002289,
+    "volume": 652569.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 20.6000003815,
+    "high": 21.5,
+    "low": 17.8899993896,
+    "close": 19.0349998474,
+    "volume": 812204.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 18.9500007629,
+    "high": 20.9654998779,
+    "low": 18.6700000763,
+    "close": 20.1900005341,
+    "volume": 535772.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 20.4500007629,
+    "high": 20.4899997711,
+    "low": 18.4400005341,
+    "close": 18.9699993134,
+    "volume": 607780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 19.1299991608,
+    "high": 19.4300003052,
+    "low": 17.7350006104,
+    "close": 19.2399997711,
+    "volume": 320092.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 19.2399997711,
+    "high": 20.5,
+    "low": 18.871799469,
+    "close": 20.1499996185,
+    "volume": 377068.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 17.7700004578,
+    "high": 19.2900009155,
+    "low": 16.7099990845,
+    "close": 18.5100002289,
+    "volume": 561319.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 18.5300006866,
+    "high": 18.6900005341,
+    "low": 15.3100004196,
+    "close": 15.3950004578,
+    "volume": 757332.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.0,
+    "high": 15.8900003433,
+    "low": 15.0,
+    "close": 15.6800003052,
+    "volume": 328300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.7100000381,
+    "high": 15.875,
+    "low": 15.0,
+    "close": 15.4399995804,
+    "volume": 311700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.1800003052,
+    "high": 15.8800001144,
+    "low": 14.5900001526,
+    "close": 15.5,
+    "volume": 433433.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.1899995804,
+    "high": 16.1949996948,
+    "low": 14.7150001526,
+    "close": 15.6999998093,
+    "volume": 512146.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.9899997711,
+    "high": 16.3299999237,
+    "low": 14.7700004578,
+    "close": 15.029999733,
+    "volume": 261661.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.1300001144,
+    "high": 16.0699996948,
+    "low": 14.9549999237,
+    "close": 15.6099996567,
+    "volume": 408070.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 14.8299999237,
+    "high": 15.3299999237,
+    "low": 13.7600002289,
+    "close": 14.1499996185,
+    "volume": 745176.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 15.0,
+    "high": 15.5500001907,
+    "low": 13.9099998474,
+    "close": 13.9399995804,
+    "volume": 290622.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.7299995422,
+    "high": 14.2600002289,
+    "low": 12.6199998856,
+    "close": 13.8100004196,
+    "volume": 430987.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.3100004196,
+    "high": 13.8900003433,
+    "low": 12.2299995422,
+    "close": 13.7399997711,
+    "volume": 317600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.8599996567,
+    "high": 14.6000003815,
+    "low": 13.5600004196,
+    "close": 14.3599996567,
+    "volume": 240200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 14.3100004196,
+    "high": 15.0500001907,
+    "low": 13.4099998474,
+    "close": 13.7600002289,
+    "volume": 496184.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.9799995422,
+    "high": 14.4610004425,
+    "low": 13.0100002289,
+    "close": 13.1899995804,
+    "volume": 479600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 13.0900001526,
+    "high": 13.4799995422,
+    "low": 11.9300003052,
+    "close": 12.1700000763,
+    "volume": 515118.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 11.9799995422,
+    "high": 12.6979999542,
+    "low": 11.4750003815,
+    "close": 12.3000001907,
+    "volume": 385431.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 12.1400003433,
+    "high": 12.6499996185,
+    "low": 10.6800003052,
+    "close": 10.7100000381,
+    "volume": 331256.0,
     "wedge_status": "none"
   }
 ]

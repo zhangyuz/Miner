@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.2700004578,
-    "high": 29.2700004578,
-    "low": 29.2700004578,
-    "close": 29.2700004578,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.2700004578,
-    "high": 29.2700004578,
-    "low": 29.2700004578,
-    "close": 29.2700004578,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3500003815,
-    "high": 29.3500003815,
-    "low": 29.3500003815,
-    "close": 29.3500003815,
-    "volume": 700.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.0,
-    "high": 30.0,
-    "low": 30.0,
-    "close": 30.0,
-    "volume": 1200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3500003815,
-    "high": 29.3500003815,
-    "low": 29.3500003815,
-    "close": 29.3500003815,
-    "volume": 200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3600006104,
-    "high": 29.3600006104,
-    "low": 29.3600006104,
-    "close": 29.3600006104,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3600006104,
-    "high": 29.3600006104,
-    "low": 29.3600006104,
-    "close": 29.3600006104,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3999996185,
-    "high": 29.3999996185,
-    "low": 29.3999996185,
-    "close": 29.3999996185,
-    "volume": 3100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4699993134,
-    "high": 29.4699993134,
-    "low": 29.3999996185,
-    "close": 29.3999996185,
-    "volume": 300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3999996185,
-    "high": 29.4500007629,
-    "low": 29.3999996185,
-    "close": 29.4500007629,
-    "volume": 500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3999996185,
-    "high": 29.5,
-    "low": 29.25,
-    "close": 29.5,
-    "volume": 15600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.25,
-    "high": 29.4500007629,
-    "low": 29.0499992371,
-    "close": 29.4500007629,
-    "volume": 50000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4500007629,
-    "high": 29.4500007629,
-    "low": 29.4500007629,
-    "close": 29.4500007629,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4500007629,
-    "high": 29.4500007629,
-    "low": 29.4500007629,
-    "close": 29.4500007629,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4500007629,
-    "high": 29.4500007629,
-    "low": 29.4500007629,
-    "close": 29.4500007629,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.2999992371,
-    "high": 29.4500007629,
-    "low": 29.2999992371,
-    "close": 29.4500007629,
-    "volume": 1300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4500007629,
-    "high": 29.4500007629,
-    "low": 29.4500007629,
-    "close": 29.4500007629,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3999996185,
-    "high": 30.0,
-    "low": 29.3999996185,
-    "close": 30.0,
-    "volume": 19800.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.6000003815,
-    "high": 29.7999992371,
-    "low": 29.0100002289,
-    "close": 29.75,
-    "volume": 9400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.75,
-    "high": 29.75,
-    "low": 29.75,
-    "close": 29.75,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.75,
-    "high": 29.75,
-    "low": 29.75,
-    "close": 29.75,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.5,
-    "high": 29.75,
-    "low": 29.5,
-    "close": 29.75,
-    "volume": 22600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.75,
-    "high": 29.75,
-    "low": 29.75,
-    "close": 29.75,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.5,
-    "high": 29.75,
-    "low": 29.5,
-    "close": 29.75,
-    "volume": 18200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.75,
-    "high": 29.75,
-    "low": 29.6499996185,
-    "close": 29.6499996185,
-    "volume": 3500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4500007629,
-    "high": 29.5,
-    "low": 29.4500007629,
-    "close": 29.5,
-    "volume": 7300.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.5,
-    "high": 29.6499996185,
-    "low": 29.4500007629,
-    "close": 29.6499996185,
-    "volume": 5500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.6499996185,
-    "high": 29.6499996185,
-    "low": 29.6499996185,
-    "close": 29.6499996185,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.6499996185,
-    "high": 29.6499996185,
-    "low": 29.6499996185,
-    "close": 29.6499996185,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.5,
-    "high": 29.6499996185,
-    "low": 29.1000003815,
-    "close": 29.5,
-    "volume": 6500.0,
-    "wedge_status": "drop"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4379997253,
-    "high": 29.4799995422,
-    "low": 29.2999992371,
-    "close": 29.4500007629,
-    "volume": 5500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.4500007629,
-    "high": 29.4500007629,
-    "low": 29.4500007629,
-    "close": 29.4500007629,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.2999992371,
-    "high": 29.2999992371,
-    "low": 29.0499992371,
-    "close": 29.2999992371,
-    "volume": 24300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.0499992371,
-    "high": 29.3199996948,
-    "low": 29.0,
-    "close": 29.0,
-    "volume": 41300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.0,
-    "high": 29.0,
-    "low": 29.0,
-    "close": 29.0,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 28.9599990845,
-    "high": 29.0499992371,
-    "low": 28.9599990845,
-    "close": 29.0499992371,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.0499992371,
-    "high": 29.2000007629,
-    "low": 28.9899997711,
-    "close": 29.2000007629,
-    "volume": 2900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.2000007629,
-    "high": 29.2000007629,
-    "low": 29.2000007629,
-    "close": 29.2000007629,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.0,
-    "high": 29.0,
-    "low": 28.9599990845,
-    "close": 28.9599990845,
-    "volume": 300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 28.9599990845,
-    "high": 28.9899997711,
-    "low": 28.7000007629,
-    "close": 28.9899997711,
-    "volume": 1000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 28.7999992371,
-    "high": 28.9899997711,
-    "low": 28.7999992371,
-    "close": 28.9899997711,
-    "volume": 5500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 28.9899997711,
-    "high": 28.9899997711,
-    "low": 28.9899997711,
-    "close": 28.9899997711,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 28.7999992371,
-    "high": 29.0,
-    "low": 28.7999992371,
-    "close": 29.0,
-    "volume": 2900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.0,
-    "high": 29.2000007629,
-    "low": 29.0,
-    "close": 29.1749992371,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.1749992371,
-    "high": 29.1749992371,
-    "low": 29.1749992371,
-    "close": 29.1749992371,
-    "volume": 0.0,
-    "wedge_status": "pop"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.2000007629,
-    "high": 29.25,
-    "low": 29.2000007629,
-    "close": 29.25,
-    "volume": 6100.0,
-    "wedge_status": "pop"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.1000003815,
-    "high": 29.25,
-    "low": 29.1000003815,
-    "close": 29.25,
-    "volume": 3200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.25,
-    "high": 29.25,
-    "low": 29.25,
-    "close": 29.25,
-    "volume": 7300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.25,
-    "high": 29.3999996185,
-    "low": 29.25,
-    "close": 29.3999996185,
-    "volume": 16600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3999996185,
-    "high": 29.3999996185,
-    "low": 29.3999996185,
-    "close": 29.3999996185,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.25,
-    "high": 29.3500003815,
-    "low": 29.25,
-    "close": 29.3500003815,
-    "volume": 600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.25,
-    "high": 29.3999996185,
-    "low": 29.25,
-    "close": 29.3999996185,
-    "volume": 3000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.25,
-    "high": 29.3400001526,
-    "low": 29.25,
-    "close": 29.3400001526,
-    "volume": 1100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3400001526,
-    "high": 29.3400001526,
-    "low": 29.3400001526,
-    "close": 29.3400001526,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.1000003815,
-    "high": 29.3500003815,
-    "low": 29.1000003815,
-    "close": 29.3500003815,
-    "volume": 900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.1499996185,
-    "high": 29.3500003815,
-    "low": 29.1499996185,
-    "close": 29.3500003815,
-    "volume": 6100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3500003815,
-    "high": 29.3500003815,
-    "low": 29.3500003815,
-    "close": 29.3500003815,
-    "volume": 0.0,
-    "wedge_status": "pop"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.3500003815,
-    "high": 29.75,
-    "low": 29.3299999237,
-    "close": 29.75,
-    "volume": 16100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.6000003815,
-    "high": 29.8999996185,
-    "low": 29.5499992371,
-    "close": 29.7000007629,
-    "volume": 2400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.8999996185,
-    "high": 29.8999996185,
-    "low": 29.8999996185,
-    "close": 29.8999996185,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.8999996185,
-    "high": 30.5,
-    "low": 29.8999996185,
-    "close": 30.0,
-    "volume": 19600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.0,
-    "high": 30.5,
-    "low": 30.0,
-    "close": 30.5,
-    "volume": 400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.2999992371,
-    "high": 30.5,
-    "low": 29.6000003815,
-    "close": 30.2999992371,
-    "volume": 11900.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.0,
-    "high": 30.4899997711,
-    "low": 30.0,
-    "close": 30.4899997711,
-    "volume": 3300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.2999992371,
-    "high": 30.4500007629,
-    "low": 30.2999992371,
-    "close": 30.2999992371,
-    "volume": 6600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.2999992371,
-    "high": 30.2999992371,
-    "low": 30.2999992371,
-    "close": 30.2999992371,
-    "volume": 6000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.2999992371,
-    "high": 30.5,
-    "low": 30.2999992371,
-    "close": 30.2999992371,
-    "volume": 1400.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 30.1000003815,
-    "high": 30.2999992371,
-    "low": 30.0,
-    "close": 30.2999992371,
-    "volume": 9600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 29.5100002289,
-    "high": 32.0,
-    "low": 29.5100002289,
-    "close": 32.0,
-    "volume": 3600.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 32.0,
-    "high": 32.0,
-    "low": 32.0,
-    "close": 32.0,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.0,
-    "high": 31.9899997711,
-    "low": 31.0,
-    "close": 31.9899997711,
-    "volume": 3100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.9899997711,
-    "high": 31.9899997711,
-    "low": 31.9899997711,
-    "close": 31.9899997711,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.1469993591,
-    "high": 31.4899997711,
-    "low": 31.0,
-    "close": 31.4899997711,
-    "volume": 1100.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.0,
-    "high": 32.0,
-    "low": 31.0,
-    "close": 32.0,
-    "volume": 1000.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.25,
-    "high": 31.6000003815,
-    "low": 31.25,
-    "close": 31.6000003815,
-    "volume": 8200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.6000003815,
-    "high": 31.6000003815,
-    "low": 31.6000003815,
-    "close": 31.6000003815,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.75,
-    "high": 32.5,
-    "low": 31.75,
-    "close": 32.5,
-    "volume": 300.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 32.5,
-    "high": 32.5,
-    "low": 32.5,
-    "close": 32.5,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 32.5,
-    "high": 32.5,
-    "low": 32.5,
-    "close": 32.5,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 32.5,
-    "high": 32.5,
-    "low": 32.5,
-    "close": 32.5,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.6000003815,
-    "high": 32.5,
-    "low": 31.5,
-    "close": 32.5,
-    "volume": 5500.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 31.8099994659,
-    "high": 32.5,
-    "low": 31.8099994659,
-    "close": 32.5,
-    "volume": 1200.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 32.5,
-    "high": 32.5,
-    "low": 32.5,
-    "close": 32.5,
-    "volume": 0.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "FSUN",
-    "open": 32.4000015259,
-    "high": 32.5,
-    "low": 32.4000015259,
-    "close": 32.5,
-    "volume": 900.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "FSUN",
     "open": 32.5,
@@ -7517,6 +6677,836 @@
     "low": 39.4599990845,
     "close": 39.6800003052,
     "volume": 184024.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.4300003052,
+    "high": 39.7966995239,
+    "low": 39.1300010681,
+    "close": 39.6699981689,
+    "volume": 178843.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.6699981689,
+    "high": 40.8899993896,
+    "low": 39.6100006104,
+    "close": 40.6100006104,
+    "volume": 244120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.6399993896,
+    "high": 40.9550018311,
+    "low": 40.0999984741,
+    "close": 40.7200012207,
+    "volume": 166911.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.9399986267,
+    "high": 41.0996017456,
+    "low": 40.4000015259,
+    "close": 40.8800010681,
+    "volume": 607611.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 41.0400009155,
+    "high": 41.3349990845,
+    "low": 40.8849983215,
+    "close": 41.1100006104,
+    "volume": 220620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.9199981689,
+    "high": 41.1241989136,
+    "low": 40.6699981689,
+    "close": 40.9799995422,
+    "volume": 148670.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.9000015259,
+    "high": 41.1549987793,
+    "low": 40.1899986267,
+    "close": 40.4399986267,
+    "volume": 266313.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.6899986267,
+    "high": 40.9650001526,
+    "low": 39.7999992371,
+    "close": 39.9199981689,
+    "volume": 244573.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.8250007629,
+    "high": 40.0200004578,
+    "low": 39.3800010681,
+    "close": 39.9199981689,
+    "volume": 207873.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.25,
+    "high": 40.3549995422,
+    "low": 39.8899993896,
+    "close": 40.0,
+    "volume": 198378.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.1599998474,
+    "high": 40.7599983215,
+    "low": 40.1599998474,
+    "close": 40.5600013733,
+    "volume": 271052.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.7400016785,
+    "high": 40.9049987793,
+    "low": 40.2900009155,
+    "close": 40.2900009155,
+    "volume": 216870.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.3300018311,
+    "high": 40.6699981689,
+    "low": 40.0800018311,
+    "close": 40.3499984741,
+    "volume": 180388.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.0099983215,
+    "high": 40.7000007629,
+    "low": 39.7599983215,
+    "close": 40.1300010681,
+    "volume": 209999.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.9799995422,
+    "high": 40.6800003052,
+    "low": 39.9799995422,
+    "close": 40.0699996948,
+    "volume": 198300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.8199996948,
+    "high": 40.1699981689,
+    "low": 39.6850013733,
+    "close": 40.0099983215,
+    "volume": 297100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.0099983215,
+    "high": 40.2900009155,
+    "low": 39.2050018311,
+    "close": 39.3800010681,
+    "volume": 348800.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.3800010681,
+    "high": 40.5400009155,
+    "low": 39.3800010681,
+    "close": 40.1699981689,
+    "volume": 294300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.4900016784668,
+    "high": 41.099998474121094,
+    "low": 40.4900016784668,
+    "close": 40.63999938964844,
+    "volume": 248676.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.5299987793,
+    "high": 41.0499992371,
+    "low": 40.5299987793,
+    "close": 40.9199981689,
+    "volume": 248957.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.9799995422,
+    "high": 41.1100006104,
+    "low": 40.5,
+    "close": 40.6699981689,
+    "volume": 353294.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.3800010681,
+    "high": 40.6100006104,
+    "low": 39.6150016785,
+    "close": 39.9099998474,
+    "volume": 319427.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.8499984741,
+    "high": 40.1699981689,
+    "low": 39.5099983215,
+    "close": 40.1300010681,
+    "volume": 295097.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.5600013733,
+    "high": 40.8250007629,
+    "low": 39.9700012207,
+    "close": 40.1599998474,
+    "volume": 344866.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.0,
+    "high": 40.7000007629,
+    "low": 39.9599990845,
+    "close": 40.2299995422,
+    "volume": 336400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.0800018311,
+    "high": 40.5750007629,
+    "low": 39.8899993896,
+    "close": 40.0800018311,
+    "volume": 303900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.9500007629,
+    "high": 40.25,
+    "low": 38.7449989319,
+    "close": 39.1100006104,
+    "volume": 358300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.5800018311,
+    "high": 39.7900009155,
+    "low": 39.4300003052,
+    "close": 39.4449996948,
+    "volume": 297000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.1699981689,
+    "high": 39.6949996948,
+    "low": 39.0400009155,
+    "close": 39.3400001526,
+    "volume": 1884200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.4000015259,
+    "high": 39.9300003052,
+    "low": 39.2999992371,
+    "close": 39.5200004578,
+    "volume": 371351.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.6899986267,
+    "high": 39.9799995422,
+    "low": 39.0849990845,
+    "close": 39.3499984741,
+    "volume": 440632.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.1699981689,
+    "high": 39.4399986267,
+    "low": 38.3100013733,
+    "close": 38.3699989319,
+    "volume": 370605.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.5200004578,
+    "high": 39.2999992371,
+    "low": 38.4099998474,
+    "close": 39.2400016785,
+    "volume": 287304.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.25,
+    "high": 39.875,
+    "low": 39.25,
+    "close": 39.7400016785,
+    "volume": 272874.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.4550018311,
+    "high": 39.5750007629,
+    "low": 39.1300010681,
+    "close": 39.2700004578,
+    "volume": 298235.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.2700004578,
+    "high": 39.5699996948,
+    "low": 38.5,
+    "close": 38.6199989319,
+    "volume": 347591.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.6599998474,
+    "high": 39.0349998474,
+    "low": 38.3400001526,
+    "close": 38.6100006104,
+    "volume": 374451.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.4199981689,
+    "high": 39.0200004578,
+    "low": 37.7099990845,
+    "close": 38.7999992371,
+    "volume": 414269.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.3100013733,
+    "high": 39.8499984741,
+    "low": 39.0250015259,
+    "close": 39.5200004578,
+    "volume": 335419.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.5400009155,
+    "high": 39.6500015259,
+    "low": 38.7599983215,
+    "close": 39.4500007629,
+    "volume": 232420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.6399993896,
+    "high": 39.7599983215,
+    "low": 39.0900001526,
+    "close": 39.1899986267,
+    "volume": 257050.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.7000007629,
+    "high": 38.9399986267,
+    "low": 38.3199996948,
+    "close": 38.4799995422,
+    "volume": 286738.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.3699989319,
+    "high": 39.0999984741,
+    "low": 38.2099990845,
+    "close": 38.9000015259,
+    "volume": 322630.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.8400001526,
+    "high": 38.8400001526,
+    "low": 38.4099998474,
+    "close": 38.4900016785,
+    "volume": 163253.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.4000015259,
+    "high": 38.9900016785,
+    "low": 38.2849998474,
+    "close": 38.8100013733,
+    "volume": 201379.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.1100006104,
+    "high": 39.1800003052,
+    "low": 38.2900009155,
+    "close": 38.3400001526,
+    "volume": 257909.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 37.7099990845,
+    "high": 38.4700012207,
+    "low": 37.5750007629,
+    "close": 37.6699981689,
+    "volume": 306035.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.0099983215,
+    "high": 38.6199989319,
+    "low": 37.7299995422,
+    "close": 38.0499992371,
+    "volume": 358768.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.1199989319,
+    "high": 38.9150009155,
+    "low": 37.8800010681,
+    "close": 37.9500007629,
+    "volume": 197779.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 37.8699989319,
+    "high": 38.0900001526,
+    "low": 37.4300003052,
+    "close": 37.5400009155,
+    "volume": 204726.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 37.7299995422,
+    "high": 38.8499984741,
+    "low": 37.5999984741,
+    "close": 38.3400001526,
+    "volume": 306952.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.5800018311,
+    "high": 38.7050018311,
+    "low": 38.0900001526,
+    "close": 38.4799995422,
+    "volume": 168611.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.4599990845,
+    "high": 39.6399993896,
+    "low": 38.4599990845,
+    "close": 39.5299987793,
+    "volume": 291636.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.5099983215,
+    "high": 39.9799995422,
+    "low": 39.2599983215,
+    "close": 39.8100013733,
+    "volume": 311644.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.9700012207,
+    "high": 40.3699989319,
+    "low": 39.6800003052,
+    "close": 39.7999992371,
+    "volume": 319100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.9099998474,
+    "high": 40.75,
+    "low": 39.7999992371,
+    "close": 40.0900001526,
+    "volume": 1095400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.8199996948,
+    "high": 40.1549987793,
+    "low": 38.75,
+    "close": 39.0800018311,
+    "volume": 489600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.5600013733,
+    "high": 39.9449996948,
+    "low": 39.0699996948,
+    "close": 39.3499984741,
+    "volume": 288723.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.3499984741,
+    "high": 39.5400009155,
+    "low": 38.9850006104,
+    "close": 39.1699981689,
+    "volume": 282688.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.6399993896,
+    "high": 40.4900016785,
+    "low": 39.6399993896,
+    "close": 40.1399993896,
+    "volume": 349238.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.2200012207,
+    "high": 40.2900009155,
+    "low": 39.7400016785,
+    "close": 40.0,
+    "volume": 308985.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 40.9799995422,
+    "high": 41.5800018311,
+    "low": 40.3349990845,
+    "close": 40.7200012207,
+    "volume": 446674.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 41.3600006104,
+    "high": 42.0,
+    "low": 39.4099998474,
+    "close": 39.6599998474,
+    "volume": 253216.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.7099990845,
+    "high": 39.9850006104,
+    "low": 38.7000007629,
+    "close": 38.9099998474,
+    "volume": 1213556.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.6500015259,
+    "high": 39.7799987793,
+    "low": 39.2200012207,
+    "close": 39.3499984741,
+    "volume": 403269.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.3600006104,
+    "high": 39.6800003052,
+    "low": 39.0800018311,
+    "close": 39.4799995422,
+    "volume": 533919.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.5,
+    "high": 39.7000007629,
+    "low": 39.2449989319,
+    "close": 39.4799995422,
+    "volume": 212305.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.7000007629,
+    "high": 39.7550010681,
+    "low": 38.9399986267,
+    "close": 39.0499992371,
+    "volume": 217200.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.0499992371,
+    "high": 39.3549995422,
+    "low": 38.8300018311,
+    "close": 39.0400009155,
+    "volume": 248400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 39.2000007629,
+    "high": 39.4500007629,
+    "low": 38.4249992371,
+    "close": 38.6199989319,
+    "volume": 332655.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 38.2799987793,
+    "high": 39.1800003052,
+    "low": 37.2700004578,
+    "close": 37.4399986267,
+    "volume": 322042.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 37.4650001526,
+    "high": 37.9199981689,
+    "low": 36.8450012207,
+    "close": 36.9099998474,
+    "volume": 282217.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 37.0299987793,
+    "high": 37.6100006104,
+    "low": 36.1800003052,
+    "close": 36.4500007629,
+    "volume": 395145.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 36.3699989319,
+    "high": 37.0999984741,
+    "low": 35.9500007629,
+    "close": 36.0099983215,
+    "volume": 315163.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 36.5600013733,
+    "high": 36.7799987793,
+    "low": 36.2401008606,
+    "close": 36.5800018311,
+    "volume": 254662.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 36.5800018311,
+    "high": 37.1100006104,
+    "low": 36.4799995422,
+    "close": 36.7700004578,
+    "volume": 262536.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 36.3899993896,
+    "high": 37.1699981689,
+    "low": 36.2949981689,
+    "close": 36.8800010681,
+    "volume": 206300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 37.0600013733,
+    "high": 37.2980003357,
+    "low": 36.8499984741,
+    "close": 37.0699996948,
+    "volume": 95300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 37.2200012207,
+    "high": 37.2200012207,
+    "low": 36.3400001526,
+    "close": 36.4300003052,
+    "volume": 244721.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 36.4300003052,
+    "high": 36.8880004883,
+    "low": 36.2799987793,
+    "close": 36.4000015259,
+    "volume": 297200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 36.3600006104,
+    "high": 36.7750015259,
+    "low": 36.2750015259,
+    "close": 36.7400016785,
+    "volume": 370023.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 35.9099998474,
+    "high": 36.0900001526,
+    "low": 35.422000885,
+    "close": 35.6100006104,
+    "volume": 606271.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "FSUN",
+    "open": 36.1199989319,
+    "high": 37.6599998474,
+    "low": 35.3199996948,
+    "close": 35.6300010681,
+    "volume": 343032.0,
     "wedge_status": "none"
   }
 ]

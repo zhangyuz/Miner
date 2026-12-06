@@ -1,845 +1,5 @@
 [
   {
-    "trade_date": "2023,08,09,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3104.0,
-    "high": 3200.0,
-    "low": 2848.0,
-    "close": 3040.0,
-    "volume": 339.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,10,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3040.0,
-    "high": 3200.0,
-    "low": 2976.0,
-    "close": 3136.0,
-    "volume": 198.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,11,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3072.0,
-    "high": 3136.0,
-    "low": 2976.0,
-    "close": 3104.0,
-    "volume": 119.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,14,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3040.0,
-    "high": 3072.0,
-    "low": 2912.0,
-    "close": 2976.0,
-    "volume": 223.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,15,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2976.0,
-    "high": 3136.0,
-    "low": 2976.0,
-    "close": 3072.0,
-    "volume": 157.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,16,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3072.0,
-    "high": 3072.0,
-    "low": 2944.0,
-    "close": 2976.0,
-    "volume": 83.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,17,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2976.0,
-    "high": 3040.0,
-    "low": 2944.0,
-    "close": 2976.0,
-    "volume": 66.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,18,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2944.0,
-    "high": 2976.0,
-    "low": 2880.0,
-    "close": 2944.0,
-    "volume": 49.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,21,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2976.0,
-    "high": 3072.0,
-    "low": 2944.0,
-    "close": 3040.0,
-    "volume": 96.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,22,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3072.0,
-    "high": 3072.0,
-    "low": 2912.0,
-    "close": 3008.0,
-    "volume": 57.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,23,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3008.0,
-    "high": 3072.0,
-    "low": 2912.0,
-    "close": 3040.0,
-    "volume": 33.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,24,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3040.0,
-    "high": 3040.0,
-    "low": 2912.0,
-    "close": 2944.0,
-    "volume": 41.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,25,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2944.0,
-    "high": 3008.0,
-    "low": 2912.0,
-    "close": 2944.0,
-    "volume": 24.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,28,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3008.0,
-    "high": 3008.0,
-    "low": 2912.0,
-    "close": 2976.0,
-    "volume": 34.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,29,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2976.0,
-    "high": 3072.0,
-    "low": 2976.0,
-    "close": 3040.0,
-    "volume": 60.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,30,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3040.0,
-    "high": 3040.0,
-    "low": 2944.0,
-    "close": 3008.0,
-    "volume": 53.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,08,31,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3008.0,
-    "high": 3136.0,
-    "low": 2976.0,
-    "close": 3104.0,
-    "volume": 60.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,01,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3104.0,
-    "high": 3232.0,
-    "low": 3104.0,
-    "close": 3200.0,
-    "volume": 84.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,05,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2880.0,
-    "high": 2976.0,
-    "low": 2848.0,
-    "close": 2944.0,
-    "volume": 204.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,06,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2976.0,
-    "high": 3040.0,
-    "low": 2944.0,
-    "close": 2944.0,
-    "volume": 31.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,07,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2944.0,
-    "high": 2976.0,
-    "low": 2912.0,
-    "close": 2976.0,
-    "volume": 19.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,08,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 3008.0,
-    "high": 3008.0,
-    "low": 2880.0,
-    "close": 2912.0,
-    "volume": 16.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,11,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2944.0,
-    "high": 2944.0,
-    "low": 2848.0,
-    "close": 2848.0,
-    "volume": 37.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,12,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2880.0,
-    "high": 2944.0,
-    "low": 2880.0,
-    "close": 2912.0,
-    "volume": 28.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,13,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2848.0,
-    "high": 2944.0,
-    "low": 2848.0,
-    "close": 2848.0,
-    "volume": 22.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,14,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2880.0,
-    "high": 2944.0,
-    "low": 2816.0,
-    "close": 2880.0,
-    "volume": 24.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,15,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2944.0,
-    "high": 2944.0,
-    "low": 2848.0,
-    "close": 2944.0,
-    "volume": 51.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,18,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2976.0,
-    "high": 2976.0,
-    "low": 2752.0,
-    "close": 2752.0,
-    "volume": 63.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,19,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2816.0,
-    "high": 2816.0,
-    "low": 2720.0,
-    "close": 2720.0,
-    "volume": 41.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,20,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2752.0,
-    "high": 2784.0,
-    "low": 2720.0,
-    "close": 2752.0,
-    "volume": 31.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,21,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2752.0,
-    "high": 2752.0,
-    "low": 2464.0,
-    "close": 2560.0,
-    "volume": 105.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,22,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2624.0,
-    "high": 2688.0,
-    "low": 2560.0,
-    "close": 2592.0,
-    "volume": 32.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,25,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2624.0,
-    "high": 2624.0,
-    "low": 2528.0,
-    "close": 2528.0,
-    "volume": 22.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,26,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2592.0,
-    "high": 2592.0,
-    "low": 2464.0,
-    "close": 2528.0,
-    "volume": 81.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,27,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2592.0,
-    "high": 2656.0,
-    "low": 2368.0,
-    "close": 2368.0,
-    "volume": 181.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,28,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 2432.0,
-    "high": 2432.0,
-    "low": 2176.0,
-    "close": 2240.0,
-    "volume": 276.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,09,29,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1568.0,
-    "high": 1792.0,
-    "low": 1568.0,
-    "close": 1760.0,
-    "volume": 678.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,02,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1728.0,
-    "high": 1760.0,
-    "low": 1632.0,
-    "close": 1728.0,
-    "volume": 116.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,03,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1728.0,
-    "high": 1760.0,
-    "low": 1664.0,
-    "close": 1696.0,
-    "volume": 90.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,04,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1760.0,
-    "high": 1824.0,
-    "low": 1728.0,
-    "close": 1824.0,
-    "volume": 183.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,05,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1856.0,
-    "high": 1920.0,
-    "low": 1792.0,
-    "close": 1888.0,
-    "volume": 262.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,06,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1888.0,
-    "high": 1888.0,
-    "low": 1792.0,
-    "close": 1792.0,
-    "volume": 68.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,09,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1792.0,
-    "high": 1888.0,
-    "low": 1760.0,
-    "close": 1824.0,
-    "volume": 76.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,10,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1824.0,
-    "high": 1888.0,
-    "low": 1792.0,
-    "close": 1856.0,
-    "volume": 58.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,11,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1824.0,
-    "high": 1920.0,
-    "low": 1792.0,
-    "close": 1888.0,
-    "volume": 80.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,12,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1888.0,
-    "high": 1920.0,
-    "low": 1824.0,
-    "close": 1888.0,
-    "volume": 51.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,13,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1920.0,
-    "high": 1920.0,
-    "low": 1824.0,
-    "close": 1856.0,
-    "volume": 48.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,16,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1888.0,
-    "high": 1920.0,
-    "low": 1792.0,
-    "close": 1824.0,
-    "volume": 88.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,17,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1824.0,
-    "high": 1856.0,
-    "low": 1760.0,
-    "close": 1824.0,
-    "volume": 68.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,18,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1792.0,
-    "high": 1888.0,
-    "low": 1760.0,
-    "close": 1792.0,
-    "volume": 63.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,19,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1792.0,
-    "high": 1792.0,
-    "low": 1760.0,
-    "close": 1760.0,
-    "volume": 44.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,20,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1824.0,
-    "high": 1824.0,
-    "low": 1728.0,
-    "close": 1760.0,
-    "volume": 35.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,23,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1760.0,
-    "high": 1760.0,
-    "low": 1696.0,
-    "close": 1760.0,
-    "volume": 67.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,24,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1760.0,
-    "high": 1792.0,
-    "low": 1696.0,
-    "close": 1728.0,
-    "volume": 80.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,25,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1760.0,
-    "high": 1760.0,
-    "low": 1696.0,
-    "close": 1760.0,
-    "volume": 64.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,26,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1760.0,
-    "high": 1792.0,
-    "low": 1696.0,
-    "close": 1760.0,
-    "volume": 51.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,27,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1760.0,
-    "high": 1792.0,
-    "low": 1696.0,
-    "close": 1760.0,
-    "volume": 46.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,30,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1792.0,
-    "high": 1824.0,
-    "low": 1728.0,
-    "close": 1824.0,
-    "volume": 88.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,10,31,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1824.0,
-    "high": 1920.0,
-    "low": 1792.0,
-    "close": 1888.0,
-    "volume": 329.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,01,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1536.0,
-    "high": 1600.0,
-    "low": 1472.0,
-    "close": 1568.0,
-    "volume": 232.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,02,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1632.0,
-    "high": 1632.0,
-    "low": 1568.0,
-    "close": 1600.0,
-    "volume": 80.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,03,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1632.0,
-    "high": 1664.0,
-    "low": 1568.0,
-    "close": 1632.0,
-    "volume": 72.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,06,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1632.0,
-    "high": 1632.0,
-    "low": 1568.0,
-    "close": 1600.0,
-    "volume": 78.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,07,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1632.0,
-    "high": 1632.0,
-    "low": 1568.0,
-    "close": 1568.0,
-    "volume": 41.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,08,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1632.0,
-    "high": 1632.0,
-    "low": 1536.0,
-    "close": 1568.0,
-    "volume": 36.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,09,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1536.0,
-    "high": 1568.0,
-    "low": 1472.0,
-    "close": 1504.0,
-    "volume": 51.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,10,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1504.0,
-    "high": 1504.0,
-    "low": 1376.0,
-    "close": 1504.0,
-    "volume": 144.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,13,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1504.0,
-    "high": 1504.0,
-    "low": 1440.0,
-    "close": 1504.0,
-    "volume": 46.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,14,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1472.0,
-    "high": 1504.0,
-    "low": 1408.0,
-    "close": 1472.0,
-    "volume": 68.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,15,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1504.0,
-    "high": 1600.0,
-    "low": 1472.0,
-    "close": 1504.0,
-    "volume": 290.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,16,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1536.0,
-    "high": 1536.0,
-    "low": 1440.0,
-    "close": 1504.0,
-    "volume": 131.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,17,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1504.0,
-    "high": 1536.0,
-    "low": 1440.0,
-    "close": 1504.0,
-    "volume": 38.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,20,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1536.0,
-    "high": 1632.0,
-    "low": 1504.0,
-    "close": 1536.0,
-    "volume": 153.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,21,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1568.0,
-    "high": 1600.0,
-    "low": 1568.0,
-    "close": 1568.0,
-    "volume": 72.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,22,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1568.0,
-    "high": 1600.0,
-    "low": 1536.0,
-    "close": 1536.0,
-    "volume": 50.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,24,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1536.0,
-    "high": 1600.0,
-    "low": 1536.0,
-    "close": 1568.0,
-    "volume": 50.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,27,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1600.0,
-    "high": 1600.0,
-    "low": 1504.0,
-    "close": 1568.0,
-    "volume": 77.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,28,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1600.0,
-    "high": 1760.0,
-    "low": 1536.0,
-    "close": 1568.0,
-    "volume": 211.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,29,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1600.0,
-    "high": 1728.0,
-    "low": 1600.0,
-    "close": 1664.0,
-    "volume": 114.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,11,30,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1696.0,
-    "high": 1760.0,
-    "low": 1568.0,
-    "close": 1664.0,
-    "volume": 214.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,01,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1696.0,
-    "high": 1696.0,
-    "low": 1632.0,
-    "close": 1696.0,
-    "volume": 79.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,04,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1728.0,
-    "high": 1792.0,
-    "low": 1472.0,
-    "close": 1504.0,
-    "volume": 1198.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,05,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1600.0,
-    "high": 1632.0,
-    "low": 1504.0,
-    "close": 1536.0,
-    "volume": 418.0,
-    "wedge_status": "none"
-  },
-  {
-    "trade_date": "2023,12,06,00,00,00,000000",
-    "ticker": "TNXP",
-    "open": 1568.0,
-    "high": 1600.0,
-    "low": 1344.0,
-    "close": 1472.0,
-    "volume": 498.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,07,00,00,00,000000",
     "ticker": "TNXP",
     "open": 1440.0,
@@ -7517,6 +6677,836 @@
     "low": 11.4799995422,
     "close": 12.029999733,
     "volume": 380639.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 11.5200004578,
+    "high": 13.8905000687,
+    "low": 11.0500001907,
+    "close": 12.5900001526,
+    "volume": 1496604.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.8000001907,
+    "high": 12.8000001907,
+    "low": 11.970000267,
+    "close": 12.3400001526,
+    "volume": 493529.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.3199996948,
+    "high": 12.7399997711,
+    "low": 11.8000001907,
+    "close": 11.970000267,
+    "volume": 467223.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.0,
+    "high": 12.7399997711,
+    "low": 11.7899999619,
+    "close": 12.5,
+    "volume": 548906.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.5799999237,
+    "high": 12.7250003815,
+    "low": 12.0900001526,
+    "close": 12.7100000381,
+    "volume": 347090.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.720000267,
+    "high": 12.8400001526,
+    "low": 11.9799995422,
+    "close": 12.6599998474,
+    "volume": 388685.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.2695999146,
+    "high": 12.8299999237,
+    "low": 12.2695999146,
+    "close": 12.6599998474,
+    "volume": 186082.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.6700000763,
+    "high": 13.1599998474,
+    "low": 12.6263999939,
+    "close": 12.7299995422,
+    "volume": 597096.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.6599998474,
+    "high": 12.7899999619,
+    "low": 12.3274002075,
+    "close": 12.3900003433,
+    "volume": 360518.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.5699996948,
+    "high": 12.8199996948,
+    "low": 12.5200004578,
+    "close": 12.5500001907,
+    "volume": 365981.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.8900003433,
+    "high": 12.8999996185,
+    "low": 12.25,
+    "close": 12.4499998093,
+    "volume": 249882.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.5600004196,
+    "high": 13.9499998093,
+    "low": 12.5,
+    "close": 13.6599998474,
+    "volume": 1142213.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.5500001907,
+    "high": 13.9598999023,
+    "low": 13.0399999619,
+    "close": 13.6400003433,
+    "volume": 513934.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.6599998474,
+    "high": 14.0200004578,
+    "low": 13.4449996948,
+    "close": 13.5600004196,
+    "volume": 541386.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.5200004578,
+    "high": 13.9799995422,
+    "low": 13.3000001907,
+    "close": 13.5900001526,
+    "volume": 490200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.6800003052,
+    "high": 14.5,
+    "low": 13.3500003815,
+    "close": 14.1000003815,
+    "volume": 568700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.9200000763,
+    "high": 14.1199998856,
+    "low": 13.3999996185,
+    "close": 13.9799995422,
+    "volume": 498200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 14.0,
+    "high": 14.0200004578,
+    "low": 13.3699998856,
+    "close": 13.3800001144,
+    "volume": 421100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.489999771118164,
+    "high": 13.600000381469727,
+    "low": 13.210000038146973,
+    "close": 13.369999885559082,
+    "volume": 263942.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.25,
+    "high": 13.3299999237,
+    "low": 13.0066995621,
+    "close": 13.1400003433,
+    "volume": 252185.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.1499996185,
+    "high": 13.4799995422,
+    "low": 12.5699996948,
+    "close": 13.1599998474,
+    "volume": 362128.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 13.0900001526,
+    "high": 13.1199998856,
+    "low": 12.8000001907,
+    "close": 12.8299999237,
+    "volume": 167111.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.5200004578,
+    "high": 12.6499996185,
+    "low": 12.2188997269,
+    "close": 12.279999733,
+    "volume": 287042.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.4399995804,
+    "high": 12.6149997711,
+    "low": 11.6599998474,
+    "close": 11.8699998856,
+    "volume": 512434.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 11.779999733,
+    "high": 12.2399997711,
+    "low": 11.5900001526,
+    "close": 11.7299995422,
+    "volume": 454000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 11.720000267,
+    "high": 11.8400001526,
+    "low": 11.5200004578,
+    "close": 11.6199998856,
+    "volume": 288300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 11.6999998093,
+    "high": 11.8500003815,
+    "low": 11.5200004578,
+    "close": 11.7600002289,
+    "volume": 273700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 12.0,
+    "high": 12.1400003433,
+    "low": 11.3199996948,
+    "close": 11.4200000763,
+    "volume": 388700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 11.4300003052,
+    "high": 11.470000267,
+    "low": 10.8000001907,
+    "close": 10.8699998856,
+    "volume": 808200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 11.0017995834,
+    "high": 11.0799999237,
+    "low": 10.5366001129,
+    "close": 10.720000267,
+    "volume": 523678.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 10.9300003052,
+    "high": 11.1899995804,
+    "low": 10.4849996567,
+    "close": 10.5900001526,
+    "volume": 580829.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 10.5900001526,
+    "high": 10.8400001526,
+    "low": 9.9600000381,
+    "close": 10.2399997711,
+    "volume": 913511.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 10.2299995422,
+    "high": 10.2299995422,
+    "low": 9.6440000534,
+    "close": 9.6999998093,
+    "volume": 613126.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 9.75,
+    "high": 9.8999996185,
+    "low": 9.6199998856,
+    "close": 9.8599996567,
+    "volume": 378214.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 9.7700004578,
+    "high": 10.0500001907,
+    "low": 9.6999998093,
+    "close": 9.8999996185,
+    "volume": 342210.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 9.9799995422,
+    "high": 10.0799999237,
+    "low": 9.5600004196,
+    "close": 9.6499996185,
+    "volume": 393035.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 9.6199998856,
+    "high": 9.9099998474,
+    "low": 9.5719995499,
+    "close": 9.7399997711,
+    "volume": 317316.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 9.6499996185,
+    "high": 9.6850004196,
+    "low": 9.1899995804,
+    "close": 9.2299995422,
+    "volume": 467425.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 9.3800001144,
+    "high": 9.5600004196,
+    "low": 8.6899995804,
+    "close": 8.9099998474,
+    "volume": 800289.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 8.8199996948,
+    "high": 8.8199996948,
+    "low": 8.0,
+    "close": 8.0699996948,
+    "volume": 1134818.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 8.1499996185,
+    "high": 8.3100004196,
+    "low": 7.6900000572,
+    "close": 7.6950001717,
+    "volume": 2537486.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 7.6999998093,
+    "high": 7.7899999619,
+    "low": 7.4200000763,
+    "close": 7.5500001907,
+    "volume": 703264.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 7.4600000381,
+    "high": 7.6999998093,
+    "low": 7.1599998474,
+    "close": 7.2800002098,
+    "volume": 1091523.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 7.2699999809,
+    "high": 7.5399999619,
+    "low": 7.0999999046,
+    "close": 7.3000001907,
+    "volume": 960555.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 7.2399997711,
+    "high": 7.2800002098,
+    "low": 6.6350002289,
+    "close": 6.6399998665,
+    "volume": 957147.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 6.6100001335,
+    "high": 6.6798000336,
+    "low": 6.1149997711,
+    "close": 6.1300001144,
+    "volume": 1133908.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 6.0300002098,
+    "high": 6.7199997902,
+    "low": 6.0100002289,
+    "close": 6.4000000954,
+    "volume": 1387681.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 6.5,
+    "high": 6.6900000572,
+    "low": 6.2800002098,
+    "close": 6.4200000763,
+    "volume": 2398141.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 6.4600000381,
+    "high": 6.5599999428,
+    "low": 6.0199999809,
+    "close": 6.0399999619,
+    "volume": 929645.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 6.1550002098,
+    "high": 6.2199997902,
+    "low": 5.6100001335,
+    "close": 5.7300000191,
+    "volume": 1336978.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.7300000191,
+    "high": 6.0399999619,
+    "low": 5.5450000763,
+    "close": 5.7800002098,
+    "volume": 739979.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.8499999046,
+    "high": 6.0300002098,
+    "low": 5.3949999809,
+    "close": 5.4299998283,
+    "volume": 873396.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.3699998856,
+    "high": 5.4600000381,
+    "low": 5.0500001907,
+    "close": 5.1300001144,
+    "volume": 900583.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.0900001526,
+    "high": 5.1999998093,
+    "low": 5.0199999809,
+    "close": 5.1700000763,
+    "volume": 750628.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.4200000763,
+    "high": 5.5100002289,
+    "low": 5.1300001144,
+    "close": 5.3000001907,
+    "volume": 662900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.3200001717,
+    "high": 5.4899997711,
+    "low": 5.2199997902,
+    "close": 5.3899998665,
+    "volume": 952200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.4000000954,
+    "high": 5.4000000954,
+    "low": 5.0900001526,
+    "close": 5.3699998856,
+    "volume": 573600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.3600001335,
+    "high": 5.5100002289,
+    "low": 5.2020998001,
+    "close": 5.2800002098,
+    "volume": 617751.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.1799998283,
+    "high": 5.2899999619,
+    "low": 4.9600000381,
+    "close": 5.0999999046,
+    "volume": 563514.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.0999999046,
+    "high": 5.2199997902,
+    "low": 5.0399999619,
+    "close": 5.1500000954,
+    "volume": 621489.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.1599998474,
+    "high": 5.3899998665,
+    "low": 5.1599998474,
+    "close": 5.1900000572,
+    "volume": 488251.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.2800002098,
+    "high": 5.3800001144,
+    "low": 5.0900001526,
+    "close": 5.1100001335,
+    "volume": 412207.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 5.0999999046,
+    "high": 5.0999999046,
+    "low": 4.5500001907,
+    "close": 4.5999999046,
+    "volume": 1203849.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 4.6799998283,
+    "high": 4.8299999237,
+    "low": 4.6300001144,
+    "close": 4.7399997711,
+    "volume": 739834.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 4.0,
+    "high": 5.008699894,
+    "low": 4.0,
+    "close": 4.4899997711,
+    "volume": 1446726.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 4.5100002289,
+    "high": 4.5700001717,
+    "low": 4.0700001717,
+    "close": 4.0999999046,
+    "volume": 1007677.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 4.1599998474,
+    "high": 4.1700000763,
+    "low": 3.8199999332,
+    "close": 3.8699998856,
+    "volume": 3169243.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 3.9600000381,
+    "high": 3.9600000381,
+    "low": 3.2100000381,
+    "close": 3.2400000095,
+    "volume": 2447200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 3.25,
+    "high": 3.25,
+    "low": 2.9000000954,
+    "close": 3.0099999905,
+    "volume": 1929600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 3.0199999809,
+    "high": 3.0799999237,
+    "low": 2.8099999428,
+    "close": 2.8800001144,
+    "volume": 1208500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.8699998856,
+    "high": 2.9900000095,
+    "low": 2.8399999142,
+    "close": 2.9400000572,
+    "volume": 733502.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.9000000954,
+    "high": 2.9800000191,
+    "low": 2.7699999809,
+    "close": 2.8199999332,
+    "volume": 1043112.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.8299999237,
+    "high": 2.8399999142,
+    "low": 2.5250000954,
+    "close": 2.5499999523,
+    "volume": 886326.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.5599999428,
+    "high": 2.6300001144,
+    "low": 2.2999999523,
+    "close": 2.3800001144,
+    "volume": 1258986.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.5799999237,
+    "high": 2.7762999535,
+    "low": 2.5099999905,
+    "close": 2.5499999523,
+    "volume": 1366402.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.5550000668,
+    "high": 2.6900000572,
+    "low": 2.375,
+    "close": 2.5199999809,
+    "volume": 867882.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.4700000286,
+    "high": 2.7200000286,
+    "low": 2.3900001049,
+    "close": 2.6400001049,
+    "volume": 856900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.6700000763,
+    "high": 2.8699998856,
+    "low": 2.6700000763,
+    "close": 2.8399999142,
+    "volume": 630600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.8399999142,
+    "high": 3.179899931,
+    "low": 2.7300999165,
+    "close": 3.1600000858,
+    "volume": 1067994.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 3.1700000763,
+    "high": 3.4300000668,
+    "low": 3.0599999428,
+    "close": 3.3800001144,
+    "volume": 1133100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 3.4600000381,
+    "high": 3.7149999142,
+    "low": 3.4000000954,
+    "close": 3.5299999714,
+    "volume": 1167839.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 3.5,
+    "high": 3.586400032,
+    "low": 3.2750000954,
+    "close": 3.3099999428,
+    "volume": 736896.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 3.2799999714,
+    "high": 3.3900001049,
+    "low": 3.0499999523,
+    "close": 3.0799999237,
+    "volume": 663243.0,
     "wedge_status": "none"
   }
 ]

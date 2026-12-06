@@ -166,3 +166,74 @@ class ExitTradeTest(TestCase):
         flat = [100.0] * 3
         with self.assertRaises(ValueError):
             exit_trade(bars(flat, flat, flat, flat), 0, 95.0, 'E9')
+
+
+UNIVERSES = ('design', 'mid', 'explored', 'fresh')
+STAGES = ('wedge_pop', 'ema_crossback')
+
+
+def trades(shift=None, n=400, seed=3):
+    """Synthetic paired differences; ``shift`` maps (stage, rule, universe) -> mean dr (default 0)."""
+    from dataminer.swing._kell_research import DECIDED
+    rng = np.random.default_rng(seed)
+    months = pd.date_range('2005-01-31', '2020-12-31', freq='ME')
+    parts = []
+    for u in UNIVERSES:
+        for s in STAGES:
+            for r in DECIDED:
+                mu = (shift or {}).get((s, r, u), 0.0)
+                parts.append(pd.DataFrame({'universe': u, 'stage': s, 'rule': r,
+                                           'date': rng.choice(months, n), 'ticker': rng.choice(list('ABCDEFGHIJ'), n),
+                                           'dr': mu + rng.normal(0, 0.3, n)}))
+    return pd.concat(parts, ignore_index=True)
+
+
+def row(out, stage, rule):
+    return out[(out.stage == stage) & (out.rule == rule)].iloc[0]
+
+
+class PairedVerdictsTest(TestCase):
+    def test_clear_gain_is_adopted_and_chosen(self):
+        from dataminer.swing._kell_research import paired_verdicts
+        out = paired_verdicts(trades({('wedge_pop', 'E1', u): 0.10 for u in UNIVERSES}))
+        self.assertEqual(len(out), 8)
+        r = row(out, 'wedge_pop', 'E1')
+        self.assertEqual(r.verdict, 'ADOPT')
+        self.assertTrue(r.chosen)
+        rest = out[~((out.stage == 'wedge_pop') & (out.rule == 'E1'))]
+        self.assertFalse((rest.verdict == 'ADOPT').any())
+        self.assertFalse(rest.chosen.any())
+
+    def test_negative_mid_rejects(self):
+        from dataminer.swing._kell_research import paired_verdicts
+        shift = {('wedge_pop', 'E2', u): 0.10 for u in UNIVERSES}
+        shift[('wedge_pop', 'E2', 'mid')] = -0.10
+        r = row(paired_verdicts(trades(shift)), 'wedge_pop', 'E2')
+        self.assertEqual(r.verdict, 'reject')
+        self.assertIn('mid>0', r.failed)
+
+    def test_few_changed_trades_too_few_to_judge(self):
+        from dataminer.swing._kell_research import paired_verdicts
+        d = trades({('ema_crossback', 'E3', u): 0.10 for u in UNIVERSES})
+        cell = np.flatnonzero(((d.stage == 'ema_crossback') & (d.rule == 'E3') & (d.universe == 'mid')).to_numpy())
+        d.loc[d.index[cell[20:]], 'dr'] = 0.0
+        r = row(paired_verdicts(d), 'ema_crossback', 'E3')
+        self.assertEqual(r.changed_mid, 20)
+        self.assertEqual(r.verdict, 'too few to judge')
+
+    def test_holm_uses_all_eight(self):
+        from dataminer.swing._kell_research import holm, paired_verdicts
+        shift = {('wedge_pop', 'E1', u): 0.05 for u in UNIVERSES}
+        shift.update({('ema_crossback', 'E4', u): 0.03 for u in UNIVERSES})
+        out = paired_verdicts(trades(shift))
+        p = {(s, r): v for s, r, v in zip(out.stage, out.rule, out.p)}
+        expected = holm(p, 0.10)
+        self.assertEqual([expected[(s, r)] for s, r in zip(out.stage, out.rule)], list(out.holm))
+
+    def test_missing_universe_or_stage_is_nan_not_error(self):
+        from dataminer.swing._kell_research import paired_verdicts
+        d = trades()
+        d = d[(d.universe != 'fresh') & (d.stage == 'wedge_pop')]
+        out = paired_verdicts(d)
+        self.assertEqual(set(out.stage), {'wedge_pop'})
+        self.assertTrue(out.dr_fresh.isna().all())

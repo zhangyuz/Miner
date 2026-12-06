@@ -232,3 +232,53 @@ def dose_response(x, lift, q: int = 5) -> Tuple[DataFrame, float, float]:
              .agg(n=('x', 'size'), x_lo=('x', 'min'), x_hi=('x', 'max'), lift=('lift', 'mean')).reset_index())
     rho, pv = stats.spearmanr(x, lift)
     return table, float(rho), float(pv)
+
+
+VERDICT_UNIVERSES = ('design', 'mid', 'explored', 'fresh')
+
+
+def _months(d: DataFrame) -> np.ndarray:
+    return d['date'].dt.to_period('M').astype(str).to_numpy()
+
+
+def paired_verdicts(d: DataFrame, alpha: float = 0.10, min_changed: int = 30) -> DataFrame:
+    """Adoption decisions for the exit rules, one row per (stage, rule) in ``DECIDED``.
+
+    ``d`` has one row per (universe, stage, rule, trade) with ``dr`` = net R(rule) - net R(E0).
+    Adopt when mean dr > 0 in design and mid, > 0 in explored or fresh, and the pooled design+mid
+    one-sided p (month-clustered) survives Holm over every row; fewer than ``min_changed`` mid
+    trades with dr != 0 is too few to judge. ``chosen`` marks each stage's adopted rule with the
+    largest pooled mean dr.
+    """
+    d = d[d['rule'].isin(DECIDED)]
+    rows = []
+    for (stage, rule), g in d.groupby(['stage', 'rule'], sort=False):
+        row = {'stage': stage, 'rule': rule}
+        for u in VERDICT_UNIVERSES:
+            cell = g[g['universe'] == u]
+            row[f'dr_{u}'], row[f't_{u}'] = (clustered_mean(cell['dr'].to_numpy(), _months(cell))
+                                             if len(cell) else (np.nan, np.nan))
+        pool = g[g['universe'].isin(('design', 'mid'))]
+        row['changed_mid'] = int((g.loc[g['universe'] == 'mid', 'dr'] != 0).sum())
+        row['dr_pool'], row['t_pool'] = (clustered_mean(pool['dr'].to_numpy(), _months(pool))
+                                         if len(pool) else (np.nan, np.nan))
+        row['p'] = float(stats.norm.sf(row['t_pool'])) if np.isfinite(row['t_pool']) else 1.0
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    if out.empty:
+        return out
+    ok = holm({k: p for k, p in enumerate(out['p'])}, alpha)
+    out['holm'] = [ok[k] for k in range(len(out))]
+    verdicts, failed = [], []
+    for r in out.itertuples():
+        checks = {'design>0': r.dr_design > 0, 'mid>0': r.dr_mid > 0,
+                  'explored|fresh>0': r.dr_explored > 0 or r.dr_fresh > 0, f'Holm@{alpha:.0%}': r.holm}
+        failed.append([k for k, v in checks.items() if not v])
+        verdicts.append('too few to judge' if r.changed_mid < min_changed
+                        else 'ADOPT' if all(checks.values()) else 'reject')
+    out['verdict'], out['failed'] = verdicts, failed
+    out['chosen'] = False
+    adopted = out[out['verdict'] == 'ADOPT']
+    if len(adopted):
+        out.loc[adopted.groupby('stage')['dr_pool'].idxmax().to_numpy(), 'chosen'] = True
+    return out

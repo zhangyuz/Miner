@@ -169,3 +169,17 @@ def top_share(r, q: float = 0.05) -> float:
     """Share of the total of ``r`` carried by its top ceil(q * n) values."""
     r = np.sort(np.asarray(r, float))[::-1]
     return float(r[:math.ceil(q * len(r))].sum() / r.sum())
+
+
+def dropped_unfinished(s: DataFrame) -> Dict[str, int]:
+    """Per universe: trades E0 takes that ``paired_set`` drops because some exit leaves them unfinished."""
+    taken = _take(s[s['exit'] == E0]).groupby('universe').size()
+    d = paired_set(s)
+    kept = d[d['exit'] == E0].groupby('universe').size()
+    return {u: int(n - kept.get(u, 0)) for u, n in taken.items()}
+
+
+def open_signals(s: DataFrame, policy: Dict[str, str]) -> int:
+    """Signals still open at the end of the data under ``policy`` (counted before one-at-a-time)."""
+    rows = s[s['exit'] == s['stage'].map(policy)]
+    return int((rows['reason'] == 'open').sum())

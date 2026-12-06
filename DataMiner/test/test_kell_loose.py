@@ -213,3 +213,19 @@ class SelectionTest(TestCase):
     def test_top_share(self):
         r = np.array([10.0, 1.0, -1.0, -2.0] + [0.5] * 16)   # n=20 -> top 1 value
         self.assertAlmostEqual(top_share(r), 10.0 / r.sum())
+
+
+class ReportingTest(TestCase):
+    def test_dropped_unfinished_counts_only_open_e0_trades(self):
+        from dataminer.swing._kell_loose import dropped_unfinished
+        s = pd.DataFrame(sig('A', 10, 'wedge_pop', {'sma50/none': (-1, np.nan)}) +
+                         sig('A', 12, 'wedge_pop', {}) +                # inside E0's hold: not taken, not dropped
+                         sig('B', 10, 'wedge_pop', {}, universe='fresh'))
+        self.assertEqual(dropped_unfinished(s), {'mid': 1, 'fresh': 0})
+
+    def test_open_signals_counts_policy_opens(self):
+        from dataminer.swing._kell_loose import open_signals
+        s = pd.DataFrame(sig('A', 10, 'wedge_pop', {'sma50/none': (-1, np.nan)}) +
+                         sig('A', 50, 'ema_crossback', {'ema20/none': (-1, np.nan)}))
+        self.assertEqual(open_signals(s, {'wedge_pop': 'sma50/none', 'ema_crossback': 'sma50/none'}), 1)
+        self.assertEqual(open_signals(s, {'wedge_pop': 'sma50/none', 'ema_crossback': 'ema20/none'}), 2)

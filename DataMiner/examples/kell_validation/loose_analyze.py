@@ -14,8 +14,9 @@ import pandas as pd
 from loose_exits import END, OUT
 from validate import START
 
-from dataminer.swing._kell_loose import (E0, GRID, HORIZONS, concurrency, confirm_verdicts, paired_set,
-                                         pick_trails, policy_trades, read_picks, top_share, write_picks)
+from dataminer.swing._kell_loose import (E0, GRID, HORIZONS, concurrency, confirm_verdicts, dropped_unfinished,
+                                         open_signals, paired_set, pick_trails, policy_trades, read_picks, top_share,
+                                         write_picks)
 
 EXPLORE, CONFIRM_U = ('design', 'explored'), ('mid', 'fresh')
 PERIODS = (('00-12', '2000-01-01', '2012-12-31'), ('13-19', '2013-01-01', '2019-12-31'),
@@ -58,9 +59,14 @@ def realistic(s: pd.DataFrame, policies: dict) -> pd.DataFrame:
             done = t[t['reason'].isin(('stop', 'trail', 'time'))]
             mean, p95 = concurrency(done, DAYS)
             rows.append({'policy': label, 'universe': u, 'trades/yr': len(done) / YEARS,
-                         'unfinished': int((t['reason'] == 'open').sum()), **trade_stats(done),
+                         'open signals': open_signals(su, policy), **trade_stats(done),
                          'total R': done['net_r'].sum(), 'open mean': mean, 'open p95': p95})
     return pd.DataFrame(rows)
+
+
+def counts(s, d):
+    print('paired trades per universe:', d[d['exit'] == E0].groupby('universe').size().to_dict(),
+          '| E0 trades dropped as unfinished under some exit:', dropped_unfinished(s))
 
 
 def show(title, df):
@@ -71,10 +77,7 @@ def show(title, df):
 def explore(suffix, out):
     s = load(EXPLORE, suffix, out)
     d = paired_set(s)
-    print('paired trades per universe:', d[d['exit'] == E0].groupby('universe').size().to_dict(),
-          '| dropped (unfinished under some exit):',
-          s[s['exit'] == E0].groupby('universe').size().sub(d[d['exit'] == E0].groupby('universe').size()).to_dict(),
-          '(includes trades E0 does not take)')
+    counts(s, d)
     show('Grid on design + explored (paired E0 trades; dR = exit - E0)', grid_table(d))
     pool = d.groupby(['stage', 'exit'], sort=False)['dr'].mean().unstack(0)
     show('Pooled design + explored mean dR (the pick reads this)', pool.reset_index())
@@ -90,6 +93,7 @@ def confirm(suffix, out):
     print('picks:', picks)
     s = load(CONFIRM_U, suffix, out)
     d = paired_set(s)
+    counts(s, d)
     v = confirm_verdicts(d, picks)
     show('Verdicts (6 decisions, Holm at 10%)', v)
     show('Diagnostics: grid on mid + fresh (decides nothing)', grid_table(d))

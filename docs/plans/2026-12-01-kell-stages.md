@@ -418,10 +418,14 @@ Output: `~/miner-data/research/kell_loose_exits/` (`analysis_explore.txt`, `anal
 - **Verdict.** Run on mid + fresh. Signals run 2000-01-01 … 2026-05-31.
 - **Parity.** E0 matches `trade_r` exactly in all four universes.
 - **Pops below SMA50.** Pops closing below SMA50 at the signal are rare: 16 of 3,156.
+- **Dropped trades.** E0 trades left unfinished under some exit were dropped from every exit:
+  0 in design, explored and mid, and 25 in fresh. All 25 are names whose data ends in 2025–26
+  (they left their index), so they are not caused by the END cut-off.
 
 **Picks.** `sma50` won for every horizon and stage. On the pooled design + explored data, its ΔR
 was +0.13 to +0.23R, against ≈ 0 for `ema20` with a longer cap. On its own, a longer cap does
-almost nothing: EMA20 ends ~99% of trades before the 30th session.
+almost nothing. EMA20 ends about 90% of trades before the 30th session, and about 99% before
+the 60th.
 
 **Verdicts** (mid + fresh, Holm over 6 at 10%):
 
@@ -445,10 +449,12 @@ Values are E0 → B.
 | fresh | 143 → 127 | 0.00 → 0.11 | −11 → 356 | 13 → 25 | .000 → .004 | 7 / 21 → 13 / 34 |
 
 - **B and C are almost the same.** Only ~1.5% of trades reach the 120-session cap.
-- **A** keeps about 85% of B's gain.
+- **A** keeps about 75–80% of B's gain in R.
 - **What it costs.** The win rate falls by 2–3 points and the median trade falls from about
   −0.5R to −1.0R, because the initial stop now ends ~57% of trades instead of ~30%. The holding
-  time doubles, and so does the number of open positions.
+  time doubles, and the number of open positions nearly doubles (1.8–1.9×).
+- **Significance.** Month-clustered t ignores trades that span adjacent months, so the p-values
+  are somewhat optimistic. At t ≈ 4 this does not change the crossback verdicts.
 - **Trade frequency falls only ~10%.** Most of the drop in trade count will have to come from
   the entries, for example by dropping or tightening crossbacks.
 

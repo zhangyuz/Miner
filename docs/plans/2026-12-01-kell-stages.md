@@ -401,3 +401,56 @@ Neither matters on the full run: no trades were dropped.
 No production change follows from this test. The exit stays as it ships. Together with H2
 (scale out) and H3 (breakeven stop) from 12-02, every book exit tested so far loses to the
 plain EMA20 trail.
+
+## Loose exits test (2026-12-06)
+
+Spec: `docs/superpowers/specs/2026-12-06-kell-loose-exits-design.md`. Code:
+`dataminer/swing/_kell_loose.py`, `examples/kell_validation/loose_exits.py` and `loose_analyze.py`.
+Output: `~/miner-data/research/kell_loose_exits/` (`analysis_explore.txt`, `analysis_confirm.txt`,
+`picks.json`).
+
+**Setup.**
+
+- **Exits.** Two trails: `ema20` (production) and `sma50`, which sells on a close below
+  min(EMA20, SMA50). Four holding caps: 30, 60, 120 or none. Horizons are A = 60, B = 120 and
+  C = no cap.
+- **Picks.** Made on design + explored, and frozen in `picks.json` before mid + fresh were read.
+- **Verdict.** Run on mid + fresh. Signals run 2000-01-01 … 2026-05-31.
+- **Parity.** E0 matches `trade_r` exactly in all four universes.
+- **Pops below SMA50.** Pops closing below SMA50 at the signal are rare: 16 of 3,156.
+
+**Picks.** `sma50` won for every horizon and stage. On the pooled design + explored data, its ΔR
+was +0.13 to +0.23R, against ≈ 0 for `ema20` with a longer cap. On its own, a longer cap does
+almost nothing: EMA20 ends ~99% of trades before the 30th session.
+
+**Verdicts** (mid + fresh, Holm over 6 at 10%):
+
+| Horizon | Crossback ΔR mid / fresh (t pooled) | Verdict | Pop ΔR mid / fresh (t pooled) | Verdict |
+|---|---|---|---|---|
+| A sma50/60 | +0.18 / +0.11 (3.8) | **ADOPT** | +0.07 / +0.15 (1.0) | reject (Holm) |
+| B sma50/120 | +0.23 / +0.19 (4.3) | **ADOPT** | +0.04 / +0.14 (0.9) | reject (Holm) |
+| C sma50/none | +0.22 / +0.18 (4.2) | **ADOPT** | +0.04 / +0.14 (0.9) | reject (Holm) |
+
+The pop ΔR is positive in all four universes, but there are few pops (356 changed in mid), so it
+is not significant.
+
+**Horizon policies.** These are realistic: one trade per ticker at a time, both stages.
+Values are E0 → B.
+
+| Universe | Trades/yr | Mean R | Total R | Hold (sessions) | R/session | Open positions (mean / p95) |
+|---|---|---|---|---|---|---|
+| design | 261 → 232 | 0.17 → 0.42 | 1,198 → 2,590 | 13 → 28 | .013 → .015 | 14 / 34 → 26 / 58 |
+| explored | 589 → 530 | 0.00 → 0.16 | 52 → 2,186 | 13 → 25 | .000 → .006 | 30 / 82 → 53 / 141 |
+| mid | 190 → 169 | 0.07 → 0.30 | 358 → 1,323 | 13 → 27 | .006 → .011 | 10 / 26 → 18 / 45 |
+| fresh | 143 → 127 | 0.00 → 0.11 | −11 → 356 | 13 → 25 | .000 → .004 | 7 / 21 → 13 / 34 |
+
+- **B and C are almost the same.** Only ~1.5% of trades reach the 120-session cap.
+- **A** keeps about 85% of B's gain.
+- **What it costs.** The win rate falls by 2–3 points and the median trade falls from about
+  −0.5R to −1.0R, because the initial stop now ends ~57% of trades instead of ~30%. The holding
+  time doubles, and so does the number of open positions.
+- **Trade frequency falls only ~10%.** Most of the drop in trade count will have to come from
+  the entries, for example by dropping or tightening crossbacks.
+
+No production change was made. Switching the trail, the cap, the email and the tracking is the
+user's decision.

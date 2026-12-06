@@ -4,9 +4,10 @@ Trades follow production exits (``_kell``): entry at the next open, skipped when
 0.25 ATR of the stop, stop intraday, close below EMA20 or the MAX_HOLD-th session -> next open.
 Outcomes are in R = (exit - entry) / (entry - stop), net of a per-side cost. Each signal is compared
 with up to ``k`` same-day controls of similar RS traded with the same stop distance in ATR.
+``exit_trade`` replays one trade under the book's exits (docs/superpowers/specs/2026-12-06-kell-exits-design.md).
 """
 import zlib
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -14,7 +15,7 @@ from pandas import DataFrame
 from scipy import stats
 
 from ..momentum import cost_per_side
-from ._kell import MAX_HOLD, MIN_RISK_ATR
+from ._kell import MAX_HOLD, MIN_RISK_ATR, POP_RVOL
 
 
 def trade_r(o, lo, c, e20, atr, i: int, stop: float) -> Tuple[float, float]:
@@ -37,6 +38,87 @@ def trade_r(o, lo, c, e20, atr, i: int, stop: float) -> Tuple[float, float]:
 def net_r(ret: float, risk: float, cost: float) -> float:
     """R after paying ``cost`` per side on entry and exit."""
     return (ret - 2 * cost) / risk
+
+
+IGNITION_RANGE_ATR = 1.5
+REST_SESSIONS = 3
+EXTENSION_ATR = 2.0
+RULES = ('E0', 'E1', 'E2', 'E3', 'E4', 'wedge_drop', 'ema10')
+DECIDED = ('E1', 'E2', 'E3', 'E4')
+
+
+class ExitBars(NamedTuple):
+    open: np.ndarray
+    high: np.ndarray
+    low: np.ndarray
+    close: np.ndarray
+    ema10: np.ndarray
+    ema20: np.ndarray
+    atr: np.ndarray
+    rvol: np.ndarray
+
+
+class ExitResult(NamedTuple):
+    ret: float      # gross return; NaN when skipped or open
+    risk: float     # initial risk as a fraction of entry
+    exit: int       # bar whose price closed the trade; -1 if none
+    reason: str     # 'stop', 'ratchet', 'trail', 'time', 'open' or 'skipped'
+
+
+def exit_bars(frame: DataFrame) -> ExitBars:
+    """The ``kell_frame`` columns the exit rules read, as float arrays."""
+    return ExitBars(*(frame[k].to_numpy(dtype=float) for k in ExitBars._fields))
+
+
+def _ignition(b: ExitBars, j: int) -> bool:
+    rng = b.high[j] - b.low[j]
+    return bool(b.close[j] > b.close[j - 1] and rng > 0 and (b.close[j] - b.low[j]) / rng >= 0.5
+                and (rng >= IGNITION_RANGE_ATR * b.atr[j - 1] or b.rvol[j] >= POP_RVOL))
+
+
+def _trail(b: ExitBars, j: int, rule: str, extended: bool) -> bool:
+    c, e10, e20 = b.close[j], b.ema10[j], b.ema20[j]
+    if rule == 'ema10' or (rule in ('E3', 'E4') and extended):
+        return bool(c < e10 or c < e20)
+    if rule == 'wedge_drop':
+        return bool(c < min(e10, e20))
+    return bool(c < e20)
+
+
+def exit_trade(b: ExitBars, i: int, stop: float, rule: str) -> ExitResult:
+    """Replay the trade signalled on bar ``i`` with initial ``stop`` under exit ``rule``.
+
+    Each bar: the stop is checked first (fills at min(stop, open)), then the close signal (sells at
+    the next open), then the ratchets, which take effect from the next bar. Stops only rise.
+    """
+    if rule not in RULES:
+        raise ValueError(f'unknown exit rule {rule!r}')
+    n = len(b.close)
+    if i + 1 >= n:
+        return ExitResult(np.nan, np.nan, -1, 'open')
+    entry = b.open[i + 1]
+    if not entry - stop >= MIN_RISK_ATR * b.atr[i]:
+        return ExitResult(np.nan, np.nan, -1, 'skipped')
+    risk, initial = (entry - stop) / entry, stop
+    ignite, reconfirm = rule in ('E1', 'E4'), rule in ('E2', 'E4')
+    top, top_bar, extended = b.high[i], i, False
+    for j in range(i + 1, min(i + MAX_HOLD, n - 1) + 1):
+        if b.low[j] <= stop:
+            return ExitResult(min(stop, b.open[j]) / entry - 1, risk, j, 'stop' if stop == initial else 'ratchet')
+        trail = _trail(b, j, rule, extended)
+        if trail or j == i + MAX_HOLD:
+            if j + 1 >= n:
+                return ExitResult(np.nan, np.nan, -1, 'open')
+            return ExitResult(b.open[j + 1] / entry - 1, risk, j + 1, 'trail' if trail else 'time')
+        if ignite and _ignition(b, j):
+            stop = max(stop, b.low[j])
+        if reconfirm and b.high[j] > top:
+            if j - top_bar - 1 >= REST_SESSIONS:
+                stop = max(stop, float(b.low[top_bar + 1:j].min()))
+            top, top_bar = b.high[j], j
+        if b.close[j] >= b.ema10[j] + EXTENSION_ATR * b.atr[j]:
+            extended = True
+    return ExitResult(np.nan, np.nan, -1, 'open')
 
 
 Pool = Dict[pd.Timestamp, List[Tuple[str, int, float, bool]]]

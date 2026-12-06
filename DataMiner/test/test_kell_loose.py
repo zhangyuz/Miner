@@ -96,3 +96,120 @@ class LooseExitTest(TestCase):
     def test_unknown_trail_raises(self):
         with self.assertRaises(ValueError):
             run(flat(100), 'sma200', 60)
+
+
+# ---- Task 2: selection, verdicts, policies, concurrency ----
+import json  # noqa: E402
+import os  # noqa: E402
+import tempfile  # noqa: E402
+
+from dataminer.swing._kell_loose import (concurrency, confirm_verdicts, paired_set, pick_trails,  # noqa: E402
+                                         policy_trades, read_picks, top_share, write_picks)
+
+DAY0 = pd.Timestamp('2010-01-04')
+
+
+def sig(ticker, i, stage, exits, universe='mid'):
+    """Rows of the signal table for one signal: ``exits`` maps exit name -> (exit_bar, net_r)."""
+    rows = []
+    for e in GRID:
+        bar, r = exits.get(e, exits.get('*', (i + 5, 0.0)))
+        rows.append({'universe': universe, 'ticker': ticker, 'i': i, 'date': DAY0 + pd.Timedelta(days=i),
+                     'stage': stage, 'exit': e, 'exit_bar': bar, 'reason': 'trail' if bar >= 0 else 'open',
+                     'net_r': r if bar >= 0 else np.nan})
+    return rows
+
+
+class SelectionTest(TestCase):
+    def test_paired_set_drops_unfinished_everywhere(self):
+        s = pd.DataFrame(sig('A', 10, 'wedge_pop', {'ema20/none': (-1, np.nan)}) +
+                         sig('B', 10, 'wedge_pop', {}))
+        p = paired_set(s)
+        self.assertEqual(set(p.ticker), {'B'})
+        self.assertEqual(len(p), len(GRID))
+
+    def test_paired_set_uses_e0_one_at_a_time(self):
+        s = pd.DataFrame(sig('A', 10, 'wedge_pop', {'ema20/30': (20, 1.0)}) +
+                         sig('A', 15, 'ema_crossback', {}) + sig('A', 25, 'ema_crossback', {}))
+        p = paired_set(s)
+        self.assertEqual(sorted(p.i.unique()), [10, 25])
+        row = p[(p.i == 10) & (p.exit == 'sma50/60')].iloc[0]
+        self.assertEqual((row.r0, row.dr), (1.0, -1.0))
+
+    def test_policy_blocks_with_stage_exit(self):
+        s = pd.DataFrame(sig('A', 10, 'wedge_pop', {'sma50/120': (80, 3.0)}) +
+                         sig('A', 40, 'ema_crossback', {}) + sig('A', 85, 'ema_crossback', {}))
+        t = policy_trades(s, {'wedge_pop': 'sma50/120', 'ema_crossback': 'ema20/120'})
+        self.assertEqual(list(t.i), [10, 85])
+        self.assertEqual(list(t.exit), ['sma50/120', 'ema20/120'])
+
+    def _d(self, means):
+        rows = []
+        for (exit_, stage), m in means.items():
+            for k in range(10):
+                rows.append({'exit': exit_, 'stage': stage, 'dr': m, 'universe': 'design',
+                             'date': DAY0 + pd.Timedelta(days=31 * k)})
+        return pd.DataFrame(rows)
+
+    def test_pick_larger_mean_and_tie_to_ema20(self):
+        means = {}
+        for cap in ('60', '120', 'none'):
+            means[(f'ema20/{cap}', 'wedge_pop')] = 0.1
+            means[(f'sma50/{cap}', 'wedge_pop')] = 0.2
+            means[(f'ema20/{cap}', 'ema_crossback')] = 0.1
+            means[(f'sma50/{cap}', 'ema_crossback')] = 0.1
+        picks = pick_trails(self._d(means))
+        self.assertEqual(picks['B'], {'wedge_pop': 'sma50/120', 'ema_crossback': 'ema20/120'})
+        self.assertEqual(picks['C']['wedge_pop'], 'sma50/none')
+
+    def test_pick_when_both_negative(self):
+        means = {(f'{t}/{c}', s): (-0.3 if t == 'ema20' else -0.1)
+                 for t in ('ema20', 'sma50') for c in ('60', '120', 'none') for s in ('wedge_pop', 'ema_crossback')}
+        picks = pick_trails(self._d(means))
+        self.assertEqual(picks['A'], {'wedge_pop': 'sma50/60', 'ema_crossback': 'sma50/60'})
+
+    def test_write_picks_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'picks.json')
+            write_picks({'A': {'wedge_pop': 'sma50/60'}}, path)
+            self.assertEqual(read_picks(path), {'A': {'wedge_pop': 'sma50/60'}})
+            with self.assertRaises(FileExistsError):
+                write_picks({}, path)
+            with open(path) as f:
+                self.assertEqual(json.load(f), {"A": {"wedge_pop": "sma50/60"}})
+
+    def test_read_picks_missing_message(self):
+        with self.assertRaisesRegex(FileNotFoundError, 'run loose_analyze.py explore first'):
+            read_picks('/nonexistent/picks.json')
+
+    def _confirm(self, mid, fresh, n_mid=100):
+        rng = np.random.default_rng(3)
+        picks = {h: {'wedge_pop': f'sma50/{c}', 'ema_crossback': f'ema20/{c}'}
+                 for h, c in (('A', '60'), ('B', '120'), ('C', 'none'))}
+        rows = []
+        for h in picks:
+            for stage, e in picks[h].items():
+                for u, mu, n in (('mid', mid, n_mid), ('fresh', fresh, 100)):
+                    for k in range(n):
+                        rows.append({'universe': u, 'stage': stage, 'exit': e, 'dr': mu + rng.normal(0, 0.01),
+                                     'date': DAY0 + pd.Timedelta(days=31 * (k % 60))})
+        return confirm_verdicts(pd.DataFrame(rows), picks)
+
+    def test_confirm_adopt_requires_both_universes(self):
+        v = self._confirm(0.5, -0.5)
+        self.assertEqual(len(v), 6)
+        self.assertTrue((v.verdict == 'reject').all())
+        self.assertTrue(all('fresh>0' in f for f in v.failed))
+        self.assertTrue((self._confirm(0.5, 0.5, n_mid=20).verdict == 'too few to judge').all())
+        self.assertTrue((self._confirm(0.5, 0.5).verdict == 'ADOPT').all())
+
+    def test_concurrency_counts_overlap(self):
+        days = pd.bdate_range('2020-01-06', periods=5)
+        t = pd.DataFrame({'entry_date': [days[0], days[1]], 'exit_date': [days[2], days[3]]})
+        mean, p95 = concurrency(t, days)
+        self.assertAlmostEqual(mean, (1 + 2 + 2 + 1 + 0) / 5)
+        self.assertEqual(p95, 2)
+
+    def test_top_share(self):
+        r = np.array([10.0, 1.0, -1.0, -2.0] + [0.5] * 16)   # n=20 -> top 1 value
+        self.assertAlmostEqual(top_share(r), 10.0 / r.sum())

@@ -336,3 +336,68 @@ Caveats:
 
 No production change follows from this test. The next candidates are the book's exits:
 ignition-bar stops, the reconfirmation stop, and the adaptive 10/20 EMA trail.
+
+## Exits test (2026-12-06)
+
+The book's sell rules were tested on the production trades. The entry and the initial stop
+were kept, and only the exit changed.
+
+- **Rules and pass criteria.** All rules and adoption criteria were fixed before any run in
+  `docs/superpowers/specs/2026-12-06-kell-exits-design.md`. The decision metric is average
+  net R per trade.
+- **Measurement.** Each trade is compared with itself under E0 (paired ΔR,
+  month-clustered). Holm runs over 8 decisions (4 rules × 2 stages) at 10%.
+- **Scripts:** `examples/kell_validation/exit_rules.py` and `exit_analyze.py`. E0 reproduces
+  `trade_r` exactly on every trade.
+- **Outputs** are in `~/miner-data/research/kell_exits/`.
+
+**Every rule was rejected.** No rule beats the production exit (stop, then close < EMA20 →
+next open, 30-session cap) in any universe and stage where it would need to.
+
+| Stage | Rule | ΔR design / mid / explored / fresh | pooled t | Verdict |
+|---|---|---|---|---|
+| Wedge Pop | E1 ignition-bar stop | −0.02 / −0.10 / −0.05 / −0.07 | −2.1 | reject |
+| Wedge Pop | E2 reconfirmation stop | −0.01 / −0.00 / −0.01 / −0.00 | −0.6 | reject |
+| Wedge Pop | E3 adaptive 10/20 trail | −0.04 / −0.08 / −0.01 / −0.02 | −2.5 | reject |
+| Wedge Pop | E4 all three | −0.07 / −0.11 / −0.06 / −0.08 | −2.8 | reject |
+| EMA Crossback | E1 | −0.04 / +0.03 / −0.04 / −0.06 | −0.5 | reject |
+| EMA Crossback | E2 | −0.01 / +0.00 / −0.01 / −0.02 | −0.2 | reject |
+| EMA Crossback | E3 | −0.01 / −0.01 / −0.01 / −0.02 | −2.4 | reject |
+| EMA Crossback | E4 | −0.04 / +0.03 / −0.05 / −0.07 | −0.5 | reject |
+
+All four universes pooled (net R per trade; hold = sessions from the signal to the exit):
+
+| | Wedge Pop R | hold | ≥ 3R | EMA Crossback R | hold | ≥ 3R |
+|---|---|---|---|---|---|---|
+| E0 (production) | +0.110 | 15.4 | 6.3% | +0.035 | 12.5 | 6.4% |
+| E1 | +0.055 | 11.6 | 4.8% | +0.004 | 10.4 | 5.2% |
+| E2 | +0.102 | 14.7 | 5.9% | +0.027 | 11.9 | 6.0% |
+| E3 | +0.080 | 12.8 | 5.2% | +0.024 | 11.8 | 6.0% |
+| E4 | +0.035 | 10.2 | 4.0% | −0.000 | 9.8 | 4.9% |
+| plain EMA10 trail (diagnostic) | +0.063 | 11.3 | 4.5% | −0.053 | 6.2 | 2.5% |
+
+What this means:
+
+- **Tighter stops cut the large winners more than they save on losers.** Each rule raises the
+  win rate by at most about 2 points, but the share of ≥ 3R trades falls. Because lift is
+  heavy-tailed, the average falls with it.
+- **R per holding session does not improve either.** The shorter holds do not make up for
+  the lost R. The realistic check (one trade per ticker under each rule's own exits) gives
+  lower total R for every rule. For example, total R on Wedge Pop: E0 338, E2 316, E3 240,
+  E1 161, E4 102.
+- **E2 (Darvas ratchet) is nearly harmless,** at about −0.005 R. It rarely fires inside a
+  30-session hold.
+- **The Wedge Drop exit is the same as production.** Its exit day differed on 0 of 6,371
+  design Crossbacks and on 0.3% of design Pops.
+
+The independent review of the code found no critical or important issues. The minor ones
+are listed in the ledger. Two concern the trade set:
+
+- signals are cut at 2000-01-01 before one-trade-at-a-time;
+- the unfinished-trade drop also covers the diagnostics.
+
+Neither matters on the full run: no trades were dropped.
+
+No production change follows from this test. The exit stays as it ships. Together with H2
+(scale out) and H3 (breakeven stop) from 12-02, every book exit tested so far loses to the
+plain EMA20 trail.

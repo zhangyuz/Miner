@@ -92,6 +92,13 @@ def match(c: pd.DataFrame, mt: dict, fr: dict) -> dict:
     return out
 
 
+def db_calendar() -> list:
+    from validate import db
+    rows = db['trade_calendar'].find({'exchange': 'XNYS', 'is_open': True, 'cal_date': {
+        '$gte': START.strftime('%Y%m%d'), '$lt': END.strftime('%Y%m%d')}}, {'cal_date': 1})
+    return sorted(date(int(r['cal_date'][:4]), int(r['cal_date'][4:6]), int(r['cal_date'][6:])) for r in rows)
+
+
 def lo_hi(g, d) -> bool:
     return g['day'].iloc[0] < d <= g['day'].iloc[-1]
 
@@ -105,7 +112,8 @@ def build(reuse: dict, ruled_splits: dict | None = None, ruled_links: dict | Non
     ruled_splits, ruled_links = ruled_splits or {}, ruled_links or {}
     from validate import frames
     spx = frames({'^SPX'}, end=HOLDOUT)['^SPX']['close']
-    sessions = [d.date() for d in spx.index if START <= d.date() < END]
+    cal = db_calendar()
+    sessions = [d for d in cal if START <= d < END]                 # XNYS open days (^SPX lacks two of them)
     mem = membership(sessions)
     from validate import db
     snap = db['index_tickers'].find_one({'index_name': 'spx'}, sort=[('as_of_date', -1)])

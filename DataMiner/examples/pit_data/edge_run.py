@@ -30,6 +30,7 @@ START = pd.Timestamp('2018-05-01')
 E0 = ('ema20', 30)
 MIN_BARS, TAIL, K, BAND = 252, 32, 10, 0.10
 BLOCKS = (40, 60, 90)
+SPX_GAPS = ['2023-05-24', '2025-07-23']                          # XNYS sessions without a Mongo ^SPX bar
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = [os.path.join(HERE, 'edge_run.py')] + sorted(
     os.path.join(HERE, '../../dataminer', p) for p in ('pit/_edge.py', 'pit/_lift.py', 'pit/_select.py',
@@ -57,7 +58,8 @@ def load():
         '$gte': START.strftime('%Y%m%d'), '$lt': HOLDOUT.strftime('%Y%m%d')}}, {'cal_date': 1})
     sessions = pd.DatetimeIndex(sorted(pd.to_datetime([d['cal_date'] for d in cal], format='%Y%m%d')))
     missing = sessions.difference(spx.index)
-    assert len(missing) == 0, f'^SPX lacks {len(missing)} XNYS sessions: {list(missing[:5])}'
+    assert [str(d.date()) for d in missing] == SPX_GAPS, f'^SPX lacks {list(missing)}'
+    spx = spx.reindex(spx.index.union(sessions)).ffill()      # two missing ^SPX closes carried forward (stated)
     assert set(pd.to_datetime(c['day'].unique())) <= set(sessions)
     return c, mem, roster, spx, sessions
 

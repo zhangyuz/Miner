@@ -71,7 +71,10 @@ these fixes from the overlay final review:
   volumes, never outcomes; the roster symbols did not change the link count (21 price-rule links with and without
   them). Cost if wrong: a cost tier or an identity that a trader could not have known on the day, in a few cases.
 
-**Sessions** come from Mongo `trade_calendar` (XNYS, open days); the runner asserts ^SPX has every session.
+**Sessions** come from Mongo `trade_calendar` (XNYS, open days), for the panel and the runner. Mongo ^SPX lacks two
+of them (2023-05-24, 2025-07-23); their ^SPX close is carried forward from the previous session for the market filter
+and RS line (stated), and the runner asserts those are the only gaps. (Panel v2 before this fix took its sessions
+from ^SPX and so dropped those two days for every stock.)
 
 Also: `members.parquet` (fja S&P 500 list by symbol and day); ^SPX closes from Mongo for the market filter. The panel
 is rebuilt from prices and counts only; the audit prints no returns.

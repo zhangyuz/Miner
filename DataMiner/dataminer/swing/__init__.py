@@ -3,7 +3,7 @@ from typing import Dict, Iterable, Tuple
 
 from ..models import IndexTickers
 from ._backtest import DEFAULT_PERIODS, evaluate, evaluate_kell, trade_returns
-from ._kell import (STAGES as KELL_STAGES, KellPosition, KellSetup, KellTrade,
+from ._kell import (STAGES as KELL_STAGES, is_watch_only, KellPosition, KellSetup, KellTrade,
                     kell_frame, kell_trade_returns, simulate_kell_trade)
 from ._data import load_daily_bars
 from ._rules import (MAX_HOLD, RSI_THRESHOLD, STOP_ATR, TIER_RANKS, Trade,
@@ -23,7 +23,7 @@ def latest_memberships(index_names: Iterable[str] = ('spx', 'ndx')) -> Dict[str,
     return members
 
 
-__all__ = ['DEFAULT_PERIODS', 'KELL_STAGES', 'KellPosition', 'KellSetup', 'KellTrade', 'evaluate_kell', 'kell_frame', 'kell_trade_returns',
+__all__ = ['DEFAULT_PERIODS', 'KELL_STAGES', 'is_watch_only', 'KellPosition', 'KellSetup', 'KellTrade', 'evaluate_kell', 'kell_frame', 'kell_trade_returns',
            'simulate_kell_trade', 'INDEX_PROXIES', 'MAX_HOLD', 'RSI_THRESHOLD', 'STOP_ATR', 'TIER_RANKS',
            'Position', 'ScanResult', 'Setup', 'Trade', 'add_indicators', 'evaluate', 'latest_memberships',
            'load_daily_bars', 'relative_strength_rank', 'rs_tier', 'scan', 'shown_setups', 'simulate_trade', 'to_payload', 'tracked_positions', 'trade_returns']

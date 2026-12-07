@@ -153,12 +153,21 @@ class EmailTest(TestCase):
         self.assertIn('^SPX', body)
         self.assertIn('SPY', body)
         self.assertIn('OLD', body)
-        self.assertIn('>POPX ★★<', body)
-        self.assertIn('>Wedge Pop ▲<', body)
         self.assertIn('SELL at next open – closed below EMA20', body)
         self.assertIn('-0.60R', body)
+        self.assertIn('>Wedge Pop ▲<', body)      # signalled before the watch-only cutover: still tradable
         self.assertIn('Holding (1, R since entry): RIDE +3.0R', body)
         self.assertIn('Kell setups active', body)
+
+    def test_wedge_pop_listed_as_watch_only(self):
+        import dataclasses
+        from dataminer.swing import tracked_positions
+        r = result()
+        r.kell_setups = [dataclasses.replace(s, signal_date=date(2026, 12, 8)) for s in r.kell_setups]
+        body = render_swing_html(r, tracked_positions(r, sp.TOP_N), sp.TOP_N)
+        self.assertIn('Watch only', body)
+        self.assertIn('POPX', body.split('Watch only')[1])
+        self.assertNotIn('>Wedge Pop ▲<', body.split('Watch only')[0])     # not among tradable setups
 
     def test_kell_paused_below_200_day_average(self):
         from dataminer.swing import tracked_positions

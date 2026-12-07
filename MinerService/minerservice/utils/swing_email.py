@@ -4,7 +4,7 @@ from typing import Iterable, List
 
 from dataminer.swing import (MAX_HOLD, RSI_THRESHOLD, STOP_ATR, KellPosition, KellSetup, Position,
                              ScanResult, Setup, rs_tier, shown_setups)
-from dataminer.swing._kell import MAX_HOLD as KELL_MAX_HOLD
+from dataminer.swing._kell import MAX_HOLD as KELL_MAX_HOLD, is_watch_only
 
 _TH = 'style="text-align:left;padding:4px 10px;border-bottom:1px solid #ccc;white-space:nowrap;"'
 _TD = 'style="padding:4px 10px;border-bottom:1px solid #eee;white-space:nowrap;"'
@@ -71,8 +71,10 @@ def _kell_section(result: ScanResult) -> List[str]:
               'down': '^SPX is below its 200-day average: no new Kell setups (no edge in that regime); '
                       'open trades are still managed below.',
               'unavailable': 'No current ^SPX bar: new Kell setups withheld today.'}[result.kell_market]
-    parts = ['<h3 style="margin:24px 0 4px;">Kell trend setups: Wedge Pop / EMA Crossback '
-             f'({len(result.kell_setups)})</h3>',
+    trade = [s for s in result.kell_setups if not is_watch_only(s.stage, s.signal_date)]
+    watch = [s for s in result.kell_setups if is_watch_only(s.stage, s.signal_date)]
+    parts = ['<h3 style="margin:24px 0 4px;">Kell trend setups: EMA Crossback '
+             f'({len(trade)})</h3>',
              f'<p><b>Market: {html.escape(market)}</b></p>',
              '<p>Buy at the next open (skip it if it opens within 0.25 ATR of the stop); the stop is intraday; '
              f'after a close below EMA20, or after {KELL_MAX_HOLD} sessions, sell at the next open. '
@@ -81,11 +83,15 @@ def _kell_section(result: ScanResult) -> List[str]:
              'only while the RS line (close / ^SPX) is at a 50-session high (stop = pop-day low). '
              'EMA Crossback: first pullback to EMA10 after an advance, holding EMA20, RS top 20% only '
              '(stop = below EMA20). Sorted by stage, then volume.</p>']
-    if result.kell_setups:
-        parts.append(_table(['Ticker', 'Stage', 'Index', 'Close', 'Stop', 'Risk vs close', 'Volume', 'RS rank', 'EMA20', 'Note'],
-                            _kell_setup_rows(result.kell_setups)))
+    head = ['Ticker', 'Stage', 'Index', 'Close', 'Stop', 'Risk vs close', 'Volume', 'RS rank', 'EMA20', 'Note']
+    if trade:
+        parts.append(_table(head, _kell_setup_rows(trade)))
     else:
         parts.append('<p>No Kell setup today.</p>' if result.kell_market == 'up' else '')
+    if watch:
+        parts.append('<p style="color:#666;"><b>Watch only – Wedge Pop</b> (not tracked as trades: no edge on '
+                     'survivorship-free S&amp;P 500 data 2019–2025)</p>')
+        parts.append(_table(head, _kell_setup_rows(watch)))
     actions = [p for p in result.kell_positions if p.action != 'hold']
     holds = [p for p in result.kell_positions if p.action == 'hold']
     if actions:
@@ -97,9 +103,9 @@ def _kell_section(result: ScanResult) -> List[str]:
     parts.append('<p style="color:#666;">Candidates to review, not orders. Trend-following: ~30–35% winners, '
                  'gains come from the few large ones. Validation 2000–2026, per trade net of liquidity-based costs, '
                  'vs uptrend stocks on the same day with similar RS and the same stop distance: on S&amp;P 500+NDX '
-                 'Wedge Pop ▲ +1.2%, EMA Crossback +0.4%. On names never used in research both stayed positive '
-                 '(+1.8%, +0.4%) but not statistically significant; pops without ▲ showed no edge there and '
-                 'are no longer listed.</p>')
+                 'Wedge Pop ▲ +1.2%, EMA Crossback +0.4%. On survivorship-free S&amp;P 500 data 2019–2025 (members '
+                 'as of each day) EMA Crossback kept a small, not significant edge (+0.09R vs matched stocks); '
+                 'Wedge Pop showed none (−0.10R), so pops are now listed as watch only.</p>')
     return parts
 
 

@@ -226,6 +226,24 @@ class PositionsTest(TestCase):
         self.assertEqual(kell_positions('X', (), sold_at_open), [])
 
 
+class WatchStageTest(TestCase):
+    def frame_at(self, start, pop=True, cross=False):
+        f = trade_frame([100, 100, 101], [98, 97, 99], [100, 102, 103], [95, 95, 95])
+        f.index = pd.bdate_range(start, periods=3)
+        f['wedge_pop'], f['ema_crossback'] = [pop, False, False], [cross, False, False]
+        return f
+
+    def test_wedge_pop_after_cutover_is_watch_only(self):
+        self.assertEqual(kell_positions('X', (), self.frame_at('2026-12-08')), [])
+
+    def test_wedge_pop_before_cutover_still_managed(self):
+        self.assertEqual([p.action for p in kell_positions('X', (), self.frame_at('2026-12-04'))], ['hold'])
+
+    def test_crossback_on_the_same_bar_is_tracked(self):
+        p, = kell_positions('X', (), self.frame_at('2026-12-08', pop=True, cross=True))
+        self.assertEqual(p.stage, 'ema_crossback')
+
+
 class ScanAndBacktestTest(TestCase):
     def test_scan_reports_today_and_payload(self):
         from dataminer.swing import to_payload

@@ -55,6 +55,14 @@ MARKET_SMA = 200
 CROSSBACK_MIN_RS = 0.8
 RS_LINE_WINDOW = 50
 STAGES = ('wedge_pop', 'ema_crossback')
+# Watch-only from this signal date: listed for review, not tracked as a trade. Wedge pops showed no edge on
+# survivorship-free S&P 500 data (2019-2025: -0.10R lift, n=80; docs/plans/2026-12-01-kell-stages.md).
+WATCH_ONLY_FROM = {'wedge_pop': date(2026, 12, 7)}
+
+
+def is_watch_only(stage: str, signal_date: date) -> bool:
+    start = WATCH_ONLY_FROM.get(stage)
+    return start is not None and signal_date >= start
 
 _SLOPE_X = np.arange(10) - 4.5
 
@@ -254,7 +262,8 @@ def kell_positions(ticker: str, indexes: tuple, frame: DataFrame) -> list:
     last = len(frame) - 1
     out, busy_until = [], -1
     for i in range(max(0, last - MAX_HOLD - 2), last):
-        stage = next((s for s in STAGES if frame[s].iat[i]), None)
+        day = frame.index[i].date()
+        stage = next((s for s in STAGES if frame[s].iat[i] and not is_watch_only(s, day)), None)
         if stage is None or i < busy_until:
             continue
         trade = simulate_kell_trade(frame, i)
@@ -279,7 +288,9 @@ def kell_positions(ticker: str, indexes: tuple, frame: DataFrame) -> list:
 def kell_setup_today(ticker: str, indexes: tuple, frame: DataFrame, rs_rank: Optional[float],
                      holding: bool, rs_line_at_high: bool = False) -> Optional[KellSetup]:
     row = frame.iloc[-1]
-    stage = next((s for s in STAGES if row[s]), None)
+    day = frame.index[-1].date()
+    hits = [s for s in STAGES if row[s]]
+    stage = next((s for s in hits if not is_watch_only(s, day)), hits[0] if hits else None)  # tradable first
     if stage is None:
         return None
     return KellSetup(ticker=ticker, indexes=indexes, stage=stage, signal_date=frame.index[-1].date(),

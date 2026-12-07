@@ -6,7 +6,7 @@ from typing import Callable, Dict, Optional
 
 
 from dataminer.market_data._sessions import get_schedule
-from dataminer.swing import (INDEX_PROXIES, ScanResult, latest_memberships,
+from dataminer.swing import (INDEX_PROXIES, ScanResult, is_watch_only, latest_memberships,
                              load_daily_bars, scan, to_payload,
                              tracked_positions)
 from detonator import get_logger, get_redis_client
@@ -72,11 +72,12 @@ def run_daily(now_utc: Optional[datetime] = None,
         return {**payload, 'emailed': False}
     positions = tracked_positions(result, TOP_N)
     exits = sum(p.action != 'hold' for p in [*positions, *result.kell_positions])
+    kell_n = sum(not is_watch_only(s.stage, s.signal_date) for s in result.kell_setups)
     sent = mailer({'swing_setups': payload['setups'], 'holding': payload['holding'],
                    'index_setups': [s.ticker for s in result.index_setups], 'kell': payload['kell']},
                   html_body=render_swing_html(result, positions, TOP_N),
                   subject=f'Swing {as_of.isoformat()}: {len(result.setups)} pullbacks, '
-                          f'{len(result.kell_setups)} Kell setups, {exits} exits')
+                          f'{kell_n} Kell setups, {exits} exits')
     if not sent:
         # Release the claim so a rerun for the same session can send it.
         redis.delete(sent_key)

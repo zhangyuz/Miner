@@ -460,3 +460,50 @@ Values are E0 → B.
 
 No production change was made. Switching the trail, the cap, the email and the tracking is the
 user's decision.
+
+## Entry features stage 1 (2026-12-06)
+
+**Setup.**
+
+- Spec: `docs/superpowers/specs/2026-12-06-kell-entry-research-design.md` (rev 8). Plan:
+  `docs/superpowers/plans/2026-12-06-kell-entry-stage1.md`.
+- Data: Mongo bars truncated to dates before 2018-05-01. Signals dated before 2018-03-01, every trade exited before
+  2018-05-01.
+- Universes: design, explored and mid.
+- Trades: production signals, E0 exit, a tradable fill (open × (1 + cost)), and frozen matched controls.
+- Outputs: `~/miner-data/research/kell_entry/`. `entry_picks.json` was frozen at commit fcc699f.
+
+**Counts.**
+
+| Universe | Trades | No control | NaN |
+|---|---|---|---|
+| design | 4,305 | 0 | — |
+| explored | 7,908 | 8 | F1 3, F7 3 |
+| mid | 2,763 | 0 | — |
+
+- The last signal is 2018-02-28 and the last exit 2018-04-06.
+- The mean lift of all signals is +0.090R. The sma50/120 diagnostic is +0.131R.
+- An F7 bug, NaN when the 252-session high fell before bar 252, was fixed before the analysis.
+
+**Result.** Each row is the favourable-2 vs other-3 lift difference, pooled, with a 40-session date-block bootstrap:
+
+| Feature | Diff (R) | p | Monotone design / explored | Picked |
+|---|---|---|---|---|
+| F1 close / 252-high (+) | −0.048 | 0.94 | no / no | no |
+| F2 pre-signal volume dry-up (−) | −0.029 | 0.82 | no / no | no |
+| F3 signal-day RVOL (+) | **+0.082** | **0.009** | no / no | no |
+| F4 abs gap (−) | +0.023 | 0.22 | no / no | no |
+| F5 close location (+) | −0.023 | 0.76 | no / no | no |
+| F6 126-day return (+) | +0.017 | 0.33 | no / no | no |
+| F7 sessions since high (−) | −0.019 | 0.71 | no / no | no |
+| F8 sector breadth (+, report-only) | +0.018 | 0.31 | — | — |
+
+**Verdict: no feature passes stage 1, so stages 2 and 3 have nothing to replicate.**
+
+- **F3, RVOL.** The pooled difference is significant: crossbacks +0.081, p 0.012; sma50/120 +0.107. The quintile path
+  is not monotone in design or explored. F3 is the RVOL dose response already known from 2026-12-05.
+- **F1, nearness to the high.** It points the opposite way to the hypothesis in all three universes: signals far
+  from the 252-day high did better. This is an observation only. Using it would need a new pre-registered test.
+- **The quintile lifts are noisy.** Per-cell n is 400 to 2,000, and adjacent quintiles differ by about ±0.1R. A
+  monotone path across 5 cells is a strict bar at this noise level. It was pre-declared, and it was not relaxed after
+  seeing the data.

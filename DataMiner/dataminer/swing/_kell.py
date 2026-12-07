@@ -64,6 +64,15 @@ def is_watch_only(stage: str, signal_date: date) -> bool:
     start = WATCH_ONLY_FROM.get(stage)
     return start is not None and signal_date >= start
 
+
+def resolve_stages(days, wedge_pop: np.ndarray, crossback: np.ndarray) -> tuple:
+    """One bar, one trade: a tradable wedge pop takes the bar from a crossback. A watch-only wedge pop does not,
+    so the crossback is still tracked with its own stop. Returns (crossback flags, bars that use the wedge stop)."""
+    watch = np.array([is_watch_only('wedge_pop', d.date()) for d in pd.DatetimeIndex(days)], dtype=bool)
+    crossback = crossback & ~(wedge_pop & ~watch)
+    return crossback, wedge_pop & ~crossback
+
+
 _SLOPE_X = np.arange(10) - 4.5
 
 
@@ -140,8 +149,9 @@ def kell_frame(bars: DataFrame, *, market_ok: Optional[pd.Series], rs_rank: Opti
     out['rs_line_high'] = (np.ones(len(out), bool) if market_close is None
                            else rs_line_high(c, market_close.sort_index()).to_numpy(dtype=bool))
     out['wedge_pop'] = (wedge & pop & uptrend).to_numpy() & history & market & out['rs_line_high'].to_numpy()
-    out['ema_crossback'] = (advance & touch).to_numpy() & history & market & leader & ~out['wedge_pop'].to_numpy()
-    out['stop'] = np.where(out['wedge_pop'], lo, np.minimum(lo, e20) - 0.25 * atr)
+    out['ema_crossback'], pop_stop = resolve_stages(out.index, out['wedge_pop'].to_numpy(),
+                                                    (advance & touch).to_numpy() & history & market & leader)
+    out['stop'] = np.where(pop_stop, lo, np.minimum(lo, e20) - 0.25 * atr)
     return out
 
 

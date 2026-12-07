@@ -367,12 +367,13 @@ class MarketDataShovel(SingletonParent):
             if his is None:
                 return False
             make_db_connection()
-            df_2_mongo(his, TickerDailyInfo)
             if start_date and 'stock_splits' in his and (his['stock_splits'].fillna(0) != 0).any():
-                # Yahoo re-adjusts the whole history for a split; the stored rows before it are now off by the ratio
+                # Yahoo re-adjusts the whole history for a split; the stored rows before it are now off by the ratio.
+                # Refresh them first: if that fails the new bars stay out, so the next run sees the split again.
                 _logger.info('Split in new bars of %s: refreshing its daily history', yticker.ticker)
-                if not self.refresh_daily_history(yticker, interval):
+                if not self.refresh_daily_history(yticker, interval, before=his['trade_date'].min()[:10]):
                     return False
+            df_2_mongo(his, TickerDailyInfo)
             info = yticker.info
             regulated_info = regulate_ticker_daily_info(info)
             tdi: TickerDailyInfo = TickerDailyInfo.objects(
@@ -401,25 +402,41 @@ class MarketDataShovel(SingletonParent):
         his['interval'] = interval
         return his
 
-    def refresh_daily_history(self, yticker: YTicker, interval: str = '1d') -> bool:
+    INDICATORS = ('ema10', 'ema20', 'sma10', 'sma20', 'sma50', 'sma200')
+
+    def refresh_daily_history(self, yticker: YTicker, interval: str = '1d', before: Optional[str] = None) -> bool:
         """Re-fetch the full adjusted history and overwrite the stored bars date by date (upsert on ticker, trade_date,
-        interval). Rows Yahoo no longer returns are kept; nothing is deleted, so a failed fetch leaves the old rows."""
+        interval). Only bars before `before` ('YYYYmmdd' or 'YYYY,mm,dd'; default today) are written, so a session
+        still trading is never stored. Rows Yahoo no longer returns are kept; nothing is deleted, so a failed fetch
+        leaves the old rows. Written rows get `refreshed_at` (when their prices were fetched; the momentum audit
+        reads it) and lose their moving averages, which the indicator job recomputes from the new closes."""
         try:
             self._last_yahoo_fetch_time = datetime.now()
             his = self._daily_frame(yticker.history(period='max', interval=interval), yticker, interval)
             if his is None:
                 return False
+            day = before or datetime.now().strftime('%Y%m%d')
+            cutoff = day if ',' in day else f'{day[:4]},{day[4:6]},{day[6:8]}'
+            his = his[his['trade_date'] < cutoff]
             make_db_connection()
             ticker = yticker.ticker.replace('-', '.')
-            stored = set(TickerDailyInfo._get_collection().distinct('trade_date', {'ticker': ticker, 'interval': interval}))
+            stored = set(TickerDailyInfo._get_collection().distinct(
+                'trade_date', {'ticker': ticker, 'interval': interval, 'trade_date': {'$lt': cutoff}}))
             if stored:
+                if his.empty or his['trade_date'].min()[:10] > min(stored)[:10]:   # Yahoo cut the history short
+                    _logger.error('Refresh of %s refused: fetched history starts after the stored one', ticker)
+                    return False
                 inside = his[(his['trade_date'] >= min(stored)) & (his['trade_date'] <= max(stored))]['trade_date']
-                if len(inside) and inside.isin(stored).mean() < 0.9:     # keys would not line up: upserts duplicate
+                if inside.isin(stored).mean() < 0.9:     # keys would not line up: upserts duplicate
                     _logger.error('Refresh of %s refused: fetched dates do not match the stored ones', ticker)
                     return False
+            if his.empty:
+                return True
+            now = datetime.utcnow()
             docs = [d.to_mongo().to_dict() for d in TickerDailyInfo.objects.from_json(his.to_json(orient='records'))]
             ops = [UpdateOne({k: d[k] for k in ('ticker', 'trade_date', 'interval')},
-                             {'$set': {k: v for k, v in d.items() if k != '_id'}}, upsert=True) for d in docs]
+                             {'$set': {**{k: v for k, v in d.items() if k != '_id'}, 'refreshed_at': now},
+                              '$unset': {k: '' for k in self.INDICATORS}}, upsert=True) for d in docs]
             TickerDailyInfo._get_collection().bulk_write(ops, ordered=False)
             _logger.info('Refreshed %d daily bars of %s', len(ops), yticker.ticker)
             return True

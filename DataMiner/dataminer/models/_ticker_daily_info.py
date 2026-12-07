@@ -1,7 +1,7 @@
 from typing import Any, Dict
 
 from detonator import common_in_list, get_logger, subdict
-from mongoengine import (ComplexDateTimeField, Document, FloatField, LongField,
+from mongoengine import (ComplexDateTimeField, DateTimeField, Document, FloatField, LongField,
                          StringField)
 
 
@@ -117,6 +117,7 @@ class TickerDailyInfo(Document):
     financialCurrency = StringField()
     trailingPegRatio = FloatField()
     capitalGains = FloatField()
+    refreshed_at = DateTimeField()  # set when a split refresh rewrote this bar's prices (UTC)
     meta = {
         'ordering': ['trade_date', 'ticker'],
         'index_background': True,

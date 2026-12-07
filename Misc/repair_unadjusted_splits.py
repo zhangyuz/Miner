@@ -4,7 +4,8 @@
 Before 2026-12-07 the daily update only appended new bars, so a split left every earlier stored bar off by the split
 ratio (e.g. NFLX 10:1 on 2025-11-17 shows a -90% day). Detection reads ticker_daily_info only; --apply re-fetches each
 flagged ticker's full history from Yahoo and upserts it date by date (MarketDataShovel.refresh_daily_history; nothing
-is deleted), then checks the split again.
+is deleted; only sessions before today, so an unfinished bar is never stored), recomputes the moving averages from the
+new closes, then checks the split again.
 
     RUNTIME_ENV=PROD MONGO_HOST=127.0.0.1 MONGO_PORT=27017 MONGO_DB=mongogo python Misc/repair_unadjusted_splits.py
     ... --apply
@@ -15,7 +16,7 @@ import time
 import pandas as pd
 from yfinance import Ticker as YTicker
 
-from dataminer import MarketDataShovel
+from dataminer import Indicators, MarketDataShovel
 from dataminer._market_data_shovel import unadjusted_splits
 from dataminer.models import TickerDailyInfo
 from detonator import make_db_connection
@@ -51,7 +52,7 @@ def main(apply: bool) -> None:
     failed = []
     for t in sorted(flagged):
         before = col.count_documents({'ticker': t, 'interval': '1d'})
-        ok = shovel.refresh_daily_history(YTicker(t.replace('.', '-')))
+        ok = shovel.refresh_daily_history(YTicker(t.replace('.', '-'))) and Indicators().update_indicators_for_tickers([t])
         after = col.count_documents({'ticker': t, 'interval': '1d'})
         still = split_pairs_for(col, t)
         print(f'{t:8s} refresh={ok} docs {before}->{after} still unadjusted: {still or "none"}')

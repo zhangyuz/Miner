@@ -6,7 +6,7 @@ from typing import Dict, List, Mapping, Optional
 import pandas as pd
 from pandas import DataFrame
 
-from ._kell import (KellPosition, KellSetup, kell_frame, kell_positions, kell_setup_today,
+from ._kell import (KellPosition, KellSetup, is_watch_only, kell_frame, kell_positions, kell_setup_today,
                     market_uptrend)
 
 MARKET_INDEX = '^SPX'
@@ -222,6 +222,6 @@ def to_payload(result: ScanResult, top_n: int) -> Dict:
     """JSON-friendly summary of what was emailed (stored in Redis for other alerts)."""
     return {'as_of': result.as_of.isoformat(),
             'setups': [s.ticker for s in shown_setups(result, top_n)],
-            'kell': sorted({s.ticker for s in result.kell_setups}
+            'kell': sorted({s.ticker for s in result.kell_setups if not is_watch_only(s.stage, s.signal_date)}
                            | {p.ticker for p in result.kell_positions if p.action == 'hold'}),
             'holding': sorted({p.ticker for p in tracked_positions(result, top_n) if p.action == 'hold'})}

@@ -95,9 +95,30 @@ class SplitRefreshTest(unittest.TestCase):
         self.assertFalse(self.shovel.refresh_daily_history(self.yticker(NEW, shifted)))
         self.assertEqual(self.closes(), [1154.2, 1112.2])
 
-    def test_failed_full_fetch_keeps_old_rows(self):
+    def test_failed_full_fetch_stores_nothing_so_the_next_run_retries(self):
         self.assertFalse(self.fetch(self.yticker(NEW, pd.DataFrame())))
-        self.assertEqual(self.closes(), [1154.2, 1112.2, 110.29])
+        self.assertEqual(self.closes(), [1154.2, 1112.2])
+        self.assertTrue(self.fetch(self.yticker(NEW, FULL)))
+        self.assertEqual(self.closes(), [115.42, 111.22, 110.29])
+
+    def test_truncated_full_history_is_refused(self):
+        self.assertFalse(self.shovel.refresh_daily_history(self.yticker(NEW, FULL.iloc[1:])))
+        self.assertEqual(self.closes(), [1154.2, 1112.2])
+
+    def test_refresh_stores_only_bars_before_the_given_day(self):
+        self.assertTrue(self.shovel.refresh_daily_history(self.yticker(NEW, FULL), before='20251117'))
+        self.assertEqual(self.closes(), [115.42, 111.22])
+
+    def test_refresh_clears_indicators_and_records_its_time(self):
+        self.assert_test_db()
+        TickerDailyInfo.objects(ticker='NFLX').update(set__sma20=1150.0, set__ema20=1150.0)
+        start = datetime.utcnow().replace(microsecond=0)
+        self.assertTrue(self.shovel.refresh_daily_history(self.yticker(NEW, FULL), before='20251117'))
+        docs = list(get_db()['ticker_daily_info'].find({'ticker': 'NFLX'}))
+        self.assertEqual([('sma20' in d, 'ema20' in d) for d in docs], [(False, False)] * 2)
+        from dataminer.momentum._audit import read_raw_docs
+        raw = read_raw_docs(get_db(), ['NFLX'], datetime(2025, 11, 1).date(), datetime(2025, 11, 30).date())
+        self.assertTrue((raw['fetched_at'] >= start).all())   # audit sees the refreshed bars as fetched now
 
 
 class UnadjustedSplitsTest(unittest.TestCase):

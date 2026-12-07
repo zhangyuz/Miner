@@ -1,4 +1,5 @@
 """Kell Wedge Pop / EMA Crossback rules, trade simulation and scan output. No database."""
+from datetime import date
 from unittest import TestCase
 
 import numpy as np
@@ -238,6 +239,25 @@ class WatchStageTest(TestCase):
 
     def test_wedge_pop_before_cutover_still_managed(self):
         self.assertEqual([p.action for p in kell_positions('X', (), self.frame_at('2026-12-04'))], ['hold'])
+
+    def test_watch_only_wedge_pop_does_not_hide_a_crossback(self):
+        from dataminer.swing._kell import resolve_stages
+        days = pd.DatetimeIndex(['2026-12-04', '2026-12-07'])
+        both = np.array([True, True])
+        cross, pop_stop = resolve_stages(days, both, both)
+        self.assertEqual(cross.tolist(), [False, True])      # before the cutover the wedge pop wins, as before
+        self.assertEqual(pop_stop.tolist(), [True, False])   # the tracked crossback keeps its own stop
+        cross, pop_stop = resolve_stages(days, both, np.array([False, False]))
+        self.assertEqual((cross.tolist(), pop_stop.tolist()), ([False, False], [True, True]))
+
+    def test_payload_leaves_out_watch_only_setups(self):
+        from dataminer.swing import to_payload
+        from dataminer.swing._kell import KellSetup
+        from dataminer.swing._scan import ScanResult
+        mk = lambda t, stage: KellSetup(ticker=t, indexes=(), stage=stage, signal_date=date(2026, 12, 8), close=10,
+                                        stop=9, risk_pct=10, ema20=9.5, rvol=2, rs_rank=0.9, holding=False)
+        result = ScanResult(as_of=date(2026, 12, 8), kell_setups=[mk('W', 'wedge_pop'), mk('C', 'ema_crossback')])
+        self.assertEqual(to_payload(result, 15)['kell'], ['C'])
 
     def test_crossback_on_the_same_bar_is_tracked(self):
         p, = kell_positions('X', (), self.frame_at('2026-12-08', pop=True, cross=True))

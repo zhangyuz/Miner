@@ -11,7 +11,7 @@ available_at proxy). Restoration undoes, per bar, exactly the events Yahoo had a
 from __future__ import annotations
 
 import hashlib
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable
 
@@ -49,9 +49,12 @@ def read_raw_docs(db, tickers: Iterable[str], start: date, end: date) -> DataFra
     query = {'ticker': {'$in': tickers}, 'interval': '1d',
              'trade_date': {'$gte': _trade_date_key(start), '$lte': _trade_date_key(end) + ',99'}}
     fields = ['ticker', 'trade_date', *PRICE_COLUMNS, 'volume', 'dividends', 'stock_splits']
-    docs = list(db['ticker_daily_info'].find(query, {f: 1 for f in fields}))
-    frame = pd.DataFrame(docs, columns=['_id', *fields])
-    frame['fetched_at'] = [oid.generation_time.replace(tzinfo=None) for oid in frame['_id']]
+    docs = list(db['ticker_daily_info'].find(query, {f: 1 for f in [*fields, 'refreshed_at']}))
+    frame = pd.DataFrame(docs, columns=['_id', *fields, 'refreshed_at'])
+    # a split refresh rewrote the prices in place: they were fetched then, not when the document was created
+    frame['fetched_at'] = [r if isinstance(r, datetime) else oid.generation_time.replace(tzinfo=None)
+                           for oid, r in zip(frame['_id'], frame['refreshed_at'])]
+    frame = frame.drop(columns='refreshed_at')
     frame['date'] = pd.to_datetime(frame['trade_date'].str[:10], format='%Y,%m,%d')
     frame[['dividends', 'stock_splits']] = frame[['dividends', 'stock_splits']].fillna(0.0)
     frame['quote_type'] = frame['ticker'].map(_latest_quote_types(db, tickers))

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from dataminer.pit._overlay import gate, momentum, month_ends, strategy
+from dataminer.pit._overlay import gate, momentum, month_ends, strategy, verdict
 from dataminer.pit._portfolio import Book, Position
 
 DAYS = list(pd.bdate_range('2019-01-01', periods=320))
@@ -118,6 +118,36 @@ class TestTiming(unittest.TestCase):
 class TestGate(unittest.TestCase):
     def test_gate(self):
         self.assertEqual(gate({'B0': 1.0, 'A': 1.2, 'B': 0.9, 'C': 1.0, 'K': 2.0}), {'A': True, 'B': False, 'C': True})
+
+
+def rows(**over):
+    r = {'B0': {'sharpe': 0.8, 'maxdd': -0.30}, 'SPX': {'sharpe': 0.6, 'maxdd': -0.34},
+         'A': {'sharpe': 1.0, 'maxdd': -0.31}}
+    for k, v in over.items():
+        r['A'][k] = v
+    return r
+
+
+class TestVerdict(unittest.TestCase):
+    def test_all_four_conditions_pass(self):
+        v = verdict(rows(), {'A': 0.01}, ['A'], {'A': True})
+        self.assertEqual(v['automatable'], ['A'])
+
+    def test_each_condition_fails_alone(self):
+        self.assertEqual(verdict(rows(sharpe=0.89), {'A': 0.01}, ['A'], {'A': True})['automatable'], [])   # < +0.10
+        self.assertEqual(verdict(rows(), {'A': 0.2}, ['A'], {'A': True})['automatable'], [])                # Holm
+        self.assertEqual(verdict(rows(maxdd=-0.33), {'A': 0.01}, ['A'], {'A': True})['automatable'], [])    # DD
+        r = rows()
+        r['SPX']['sharpe'] = 1.1
+        self.assertEqual(verdict(r, {'A': 0.01}, ['A'], {'A': True})['automatable'], [])                   # vs SPX
+
+    def test_robustness_flip_fails(self):
+        self.assertEqual(verdict(rows(), {'A': 0.01}, ['A'], {'A': False})['automatable'], [])
+
+    def test_no_gated_variant_is_no_overlay(self):
+        v = verdict(rows(), {}, [], {})
+        self.assertEqual(v['automatable'], [])
+        self.assertEqual(v['result'], 'no overlay')
 
 
 class TestK(unittest.TestCase):

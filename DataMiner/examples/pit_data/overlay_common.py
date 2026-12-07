@@ -17,8 +17,10 @@ from dataminer.swing._kell import market_uptrend
 STRATS = ('B0', 'A', 'B', 'C', 'K')
 
 
-def build_inputs(fr: dict, spx: pd.Series, member: pd.DataFrame | None = None) -> dict:
-    days = spx.index
+def build_inputs(fr: dict, spx: pd.Series, member: pd.DataFrame | None = None, days=None) -> dict:
+    """spx: ^SPX closes (may start before `days` for the regime and market filter warm-up). A frame column
+    'volume_cons' (consolidated estimate) is used for costs when present; 'volume' feeds the Kell signals."""
+    days = spx.index if days is None else days
     tick = sorted(fr)
     panel = {k: pd.DataFrame({t: fr[t][k] for t in tick}).reindex(days) for k in ('open', 'high', 'low', 'close',
                                                                                     'volume')}
@@ -33,12 +35,14 @@ def build_inputs(fr: dict, spx: pd.Series, member: pd.DataFrame | None = None) -
         f = kell_frame(fr[t], market_ok=market, rs_rank=ranks[t], market_close=spx).reindex(days)
         sig[:, j] = (f['wedge_pop'].fillna(False) | f['ema_crossback'].fillna(False)).to_numpy(bool)
         stop[:, j], ema20[:, j], rs[:, j] = f['stop'], f['ema20'], f['rs']
-    dv50 = (panel['close'] * panel['volume']).rolling(50, min_periods=50).mean().to_numpy()
+    vol = (pd.DataFrame({t: fr[t]['volume_cons'] for t in tick}).reindex(days)
+           if all('volume_cons' in fr[t] for t in tick) else panel['volume'])
+    dv50 = (panel['close'] * vol).rolling(50, min_periods=50).mean().to_numpy()
     cost = np.where(np.isfinite(dv50), cost_per_side(np.nan_to_num(dv50)), np.nan)
     m = Market.of(list(days), tick, *(panel[k].to_numpy(float) for k in ('open', 'high', 'low', 'close')), cost)
-    regime = (spx > spx.rolling(200).mean()).to_numpy()
+    regime = (spx > spx.rolling(200).mean()).reindex(days).fillna(False).to_numpy(bool)
     return {'market': m, 'member': mem.to_numpy(), 'signal': sig & mem.to_numpy(), 'stop': stop, 'ema20': ema20,
-            'rs': rs, 'regime': regime, 'spx': spx}
+            'rs': rs, 'regime': regime, 'spx': spx.reindex(days)}
 
 
 def run_all(inp: dict, t0: int, names=STRATS, zero_payoff=False, stop_mode='low') -> dict:

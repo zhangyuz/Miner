@@ -107,3 +107,25 @@ def gate(sharpes: dict) -> dict:
     """Variants whose explore Sharpe is at least B0's go to confirm."""
     b = sharpes['B0']
     return {k: bool(v >= b) for k, v in sharpes.items() if k in ('A', 'B', 'C')}
+
+
+MIN_SHARPE_GAIN, MAX_EXTRA_DD, HOLM_ALPHA = 0.10, 0.02, 0.10
+
+
+def verdict(table: dict, pvals: dict, gated: list, robust: dict) -> dict:
+    """Confirm decision (spec: Decision rule). table[name] has sharpe and maxdd for B0, SPX and each gated variant;
+    pvals: one-sided bootstrap p of Sharpe(V) - Sharpe(B0); robust[V]: the verdict holds under every sensitivity.
+    A variant is automatable when all four conditions hold and it is robust."""
+    from dataminer.pit._perf import holm
+    passed = holm({v: pvals[v] for v in gated}, HOLM_ALPHA) if gated else {}
+    b, spx, detail, ok = table['B0'], table['SPX'], {}, []
+    for v in gated:
+        t = table[v]
+        c = {'sharpe_gain': t['sharpe'] - b['sharpe'] >= MIN_SHARPE_GAIN, 'holm': passed[v],
+             'drawdown': t['maxdd'] >= b['maxdd'] - MAX_EXTRA_DD, 'beats_spx': t['sharpe'] > spx['sharpe'],
+             'robust': bool(robust.get(v))}
+        detail[v] = c
+        if all(c.values()):
+            ok.append(v)
+    return {'automatable': ok, 'detail': detail,
+            'result': 'automatable: ' + ', '.join(ok) if ok else 'no overlay'}

@@ -1,0 +1,149 @@
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from dataminer.pit._overlay import gate, momentum, month_ends, strategy
+from dataminer.pit._portfolio import Book, Position
+
+DAYS = list(pd.bdate_range('2019-01-01', periods=320))
+T, N = len(DAYS), 5
+
+
+def panel(scale=None):
+    """Name j grows at j/1000 per day, so the momentum order is 4 > 3 > 2 > 1 > 0."""
+    c = 10 * np.exp(np.outer(np.arange(T), np.arange(N) / 1000.0))
+    if scale is not None:
+        c = c * scale
+    z = np.zeros((T, N), bool)
+    return {'close': c, 'member': ~z, 'signal': z.copy(), 'stop': c * 0.9, 'regime_on': np.ones(T, bool),
+            'ema20': c * 0.95, 'rs': np.tile(np.arange(N, dtype=float), (T, 1))}
+
+
+ME = max(month_ends(DAYS))
+
+
+def orders(name, p, t=ME, book=None, n=2):
+    return strategy(name, p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=n,
+                    ema20=p['ema20'], rs=p['rs'])(t, book or Book())
+
+
+def weights(os):
+    return {o.sid: o.weight for o in os}
+
+
+class TestBasics(unittest.TestCase):
+    def test_momentum_skips_last_month(self):
+        c = np.arange(1.0, 301.0)[:, None]
+        s = momentum(c)
+        self.assertTrue(np.isnan(s[250, 0]))
+        self.assertAlmostEqual(s[299, 0], c[278, 0] / c[47, 0] - 1)
+
+    def test_month_ends(self):
+        me = month_ends(DAYS)
+        self.assertIn(DAYS.index(pd.Timestamp('2019-01-31')), me)
+        self.assertNotIn(DAYS.index(pd.Timestamp('2019-01-30')), me)
+        self.assertNotIn(T - 1, me)
+
+
+class TestRotation(unittest.TestCase):
+    def test_b0_holds_top_n_equal_weight(self):
+        self.assertEqual(weights(orders('B0', panel())), {4: 0.5, 3: 0.5})
+
+    def test_no_orders_off_month_end(self):
+        self.assertEqual(orders('B0', panel(), t=ME - 1), [])
+
+    def test_regime_off_goes_to_cash(self):
+        p = panel()
+        p['regime_on'][:] = False
+        book = Book(positions={4: Position(1.0, 1, 10.0)})
+        self.assertEqual(weights(orders('B0', p, book=book)), {4: None})
+
+    def test_ineligible_under_5_dollars(self):
+        scale = np.ones(N)
+        scale[4] = 0.1
+        self.assertEqual(weights(orders('B0', panel(scale))), {3: 0.5, 2: 0.5})
+
+    def test_non_member_excluded(self):
+        p = panel()
+        p['member'][ME, 4] = False
+        self.assertEqual(weights(orders('B0', p)), {3: 0.5, 2: 0.5})
+
+    def test_b0_sells_dropped_names(self):
+        book = Book(positions={0: Position(1.0, 1, 10.0)})
+        self.assertEqual(weights(orders('B0', panel(), book=book)), {0: None, 4: 0.5, 3: 0.5})
+
+    def test_b_prefers_recent_signal_within_top_40(self):
+        p = panel()
+        p['signal'][ME - 19, 0] = True
+        self.assertEqual(weights(orders('B', p)), {0: 0.5, 4: 0.5})
+        p = panel()
+        p['signal'][ME - 20, 0] = True                      # outside the 20-session look-back
+        self.assertEqual(weights(orders('B', p)), {4: 0.5, 3: 0.5})
+
+    def test_c_doubles_signalled_weight(self):
+        p = panel()
+        p['signal'][ME, 3] = True
+        w = weights(orders('C', p))
+        self.assertAlmostEqual(w[3], 2 / 3)
+        self.assertAlmostEqual(w[4], 1 / 3)
+
+
+class TestTiming(unittest.TestCase):
+    def test_a_buys_only_selected_on_signal(self):
+        p = panel()
+        dec = strategy('A', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2)
+        self.assertEqual(dec(ME, Book()), [])                  # selection only, no signal yet
+        p['signal'][ME + 1, [4, 0]] = True
+        os = dec(ME + 1, Book())
+        self.assertEqual([(o.sid, o.weight) for o in os], [(4, 0.5)])
+        self.assertAlmostEqual(os[0].stop, p['stop'][ME + 1, 4])
+
+    def test_a_signal_on_decision_day_counts(self):
+        p = panel()
+        p['signal'][ME, 3] = True
+        self.assertEqual(weights(orders('A', p)), {3: 0.5})
+
+    def test_a_sells_deselected_at_rebalance(self):
+        book = Book(positions={1: Position(1.0, 1, 10.0)})
+        self.assertEqual(weights(orders('A', panel(), book=book)), {1: None})
+
+    def test_a_no_buy_when_regime_off(self):
+        p = panel()
+        p['signal'][ME, 4] = True
+        p['regime_on'][:] = False
+        self.assertEqual(orders('A', p), [])
+
+
+class TestGate(unittest.TestCase):
+    def test_gate(self):
+        self.assertEqual(gate({'B0': 1.0, 'A': 1.2, 'B': 0.9, 'C': 1.0, 'K': 2.0}), {'A': True, 'B': False, 'C': True})
+
+
+class TestK(unittest.TestCase):
+    def test_k_respects_slot_limit_by_rs(self):
+        p = panel()
+        p['signal'][100, [1, 2, 3]] = True
+        book = Book(positions={0: Position(1.0, 95, 10.0)})
+        p['close'] = p['close'] * 1.0
+        p['ema20'] = p['close'] * 0.9                           # no trail exit
+        p['member'][:] = True
+        os = strategy('K', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2,
+                      ema20=p['ema20'], rs=p['rs'], min_bars=0)(100, book)
+        self.assertEqual(weights(os), {3: 0.5})
+
+    def test_k_trail_and_time_exits(self):
+        p = panel()
+        p['ema20'] = p['close'] * 1.1                           # close below ema20 -> trail exit
+        dec = strategy('K', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2,
+                       ema20=p['ema20'], rs=p['rs'], min_bars=0)
+        self.assertEqual(weights(dec(100, Book(positions={1: Position(1.0, 99, 10.0)}))), {1: None})
+        p['ema20'] = p['close'] * 0.9
+        dec = strategy('K', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2,
+                       ema20=p['ema20'], rs=p['rs'], min_bars=0)
+        self.assertEqual(weights(dec(129, Book(positions={1: Position(1.0, 100, 10.0)}))), {1: None})  # 99 + 30
+        self.assertEqual(dec(128, Book(positions={1: Position(1.0, 100, 10.0)})), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

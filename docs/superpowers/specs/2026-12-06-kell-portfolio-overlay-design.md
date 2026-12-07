@@ -1,6 +1,6 @@
 # Kell as an overlay on a momentum portfolio — design
 
-Date: 2026-12-06. Branch `kell-pit-data` (unmerged). Revision 1.
+Date: 2026-12-06. Branch `kell-pit-data` (unmerged). Revision 2 (self-review: confirm warm-up, venue volume).
 
 ## Intent
 
@@ -65,7 +65,8 @@ production Kell signal (wedge pop or crossback).
 **References (decide nothing):**
 
 - K: pure Kell, the 2026-12-06 fund-evaluation engine with 20 slots and the E0 exit;
-- SPX: buy and hold, using the ^SPX price index (no dividends, stated).
+- SPX: buy and hold, using the ^SPX price index (no dividends, stated). Every strategy here is price return too
+  (bars are split-adjusted only), so condition 4 below compares like with like.
 
 **Costs.** `cost_per_side(50-session dollar volume)` on every traded notional, at entry, exit and rebalance trims.
 
@@ -77,7 +78,7 @@ monthly rebalance. No parameter is searched.
 | Stage | Period | Data | Role |
 |---|---|---|---|
 | Explore | 2000-01 → 2018-04 (marked to market and closed at the 2018-04-30 close) | Mongo bars; today's `spx` snapshot as the roster (survivorship-biased, stated) | sanity gate: which variants go to confirm |
-| Confirm | 2018-05-01 → 2025-11-28 (closed at the last close) | Databento PIT S&P 500 (fja list, as-of join); bars from the entry-research data preparation | the decision |
+| Confirm | bars from 2018-05-01; first decision 2019-04-30 (the first month-end with 252 sessions of Databento history); returns 2019-05-01 → 2025-11-28 (closed at the last close), about 79 months | Databento PIT S&P 500 (fja list, as-of join); bars from the entry-research data preparation | the decision |
 | Untouched | from 2025-12-01 | — | the momentum holdout stays unused; no price on or after 2025-12-01 is read |
 
 **Confirm data preparation.** This follows the entry-research spec
@@ -90,6 +91,15 @@ conventions*. The differences:
 - The venue low is used only for the stop in variant A ("proxy stops"). The sensitivity checks the stop on the
   official close only.
 - Delistings exit at the last official close. A zero-payoff stress is reported.
+- **Warm-up.** The 252-session score, SMA200 and RS ranks are computed only from Databento bars, so no decision is
+  made before 2019-04-30. Mongo history is not spliced in for the warm-up: delisted names have none, and splicing
+  only the survivors would bring the bias back.
+- **Volume.** A venue bar carries that venue's volume only, which understates consolidated volume and so overstates
+  `cost_per_side` and the $-volume floor.
+  - Where the security identity matches a Mongo ticker, the 50-session dollar volume uses Mongo's consolidated volume.
+  - Otherwise it is venue dollar volume × the day's median consolidated/venue ratio over the matched names on the
+    same venue. The share of name-days scaled this way is reported.
+  - Kell's volume tests (RVOL) are ratios of a name's own volume, so the venue volume is used for them as is.
 
 **Kell signals in confirm.** Production `kell_frame` at commit 6e1ab93 on the adjusted bars:
 
@@ -108,6 +118,8 @@ runs B0, K and SPX for the survivorship report, and the result is "no overlay".
 2. That difference is significant: a paired stationary block bootstrap of the monthly returns of V and B0, mean block
    6 months, 10,000 draws, one-sided p. Holm across the variants that reached confirm, at 10%.
 3. MaxDD(V) ≥ MaxDD(B0) − 2 percentage points. Drawdowns are negative numbers, so V's may be at most 2 pp deeper.
+   (A variant that holds more cash, such as A, passes this more easily; condition 1 is the binding one, and the
+   average invested share is reported beside it.)
 4. Sharpe(V) > Sharpe(SPX buy and hold) over the same months.
 
 **Robustness.** The verdict must also hold under each sensitivity:
@@ -122,7 +134,7 @@ runs B0, K and SPX for the survivorship report, and the result is "no overlay".
 - If a variant passes, it is the candidate for a paper-trading stage. That stage needs its own reviewed protocol and
   the user's go-ahead; no production change.
 - If none passes, the fallback is alerts, in the follow-up spec.
-- **Power is reported honestly.** The confirm window is about 91 months. A Sharpe difference of 0.10 is detectable
+- **Power is reported honestly.** The confirm window is about 79 months. A Sharpe difference of 0.10 is detectable
   only because V and B0 overlap heavily, so their paired returns are highly correlated. The bootstrap half-width of
   the difference is reported. A wide interval is reported as "inconclusive", not as "no effect".
 
@@ -147,5 +159,6 @@ runs B0, K and SPX for the survivorship report, and the result is "no overlay".
 
 - **Module layout.** A portfolio engine (`dataminer/pit/_portfolio.py`, pure: daily weights → daily returns with
   costs) and a runner under `examples/pit_data/`.
-- **Reuse.** The 2026-12-06 fund-evaluation engine for K, moved from the scratchpad into the branch.
+- **Reuse.** The 2026-12-06 fund-evaluation engine for K. A copy is in `~/miner-data/research/kell_fund/`
+  (`fund_eval.py`); it moves into the branch with tests.
 - **Calendar.** The trading calendar is Mongo `trade_calendar` (XNYS).

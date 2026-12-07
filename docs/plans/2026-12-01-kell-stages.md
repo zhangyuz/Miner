@@ -690,3 +690,19 @@ re-run for the overlay:
 The Codex final review of the overlay also lists engine issues: auction-sized orders, end-of-day cost tiers, a cash
 first month, and sensitivities that reuse the main p-value. Its verdict ("no overlay") had a wide margin (B0 Sharpe
 0.49 vs SPX 0.85), but it has not been re-verified on panel v2.
+
+## Overlay v2 rerun (2026-12-07) — still "no overlay"
+
+Spec `docs/superpowers/specs/2026-12-07-kell-overlay-v2-design.md` rev 2 (engine fixes from the Codex final review and
+Codex review 2; panel v2; Mongo split repair applied the same day, so explore reads corrected history). Results in
+`~/miner-data/research/kell_overlay_v2/` (explore_report_v2.txt, overlay_gate_v2.json, confirm_report_v2.md,
+confirm_result_v2.json; v1 files untouched).
+
+- Explore (today's spx roster, 2000-02..2018-04, no $5 floor): Sharpe B0 1.15, A 0.64, B 1.19, C 1.11, K 0.60,
+  SPX 0.32. Gate: B only (as v1).
+- Confirm (PIT S&P 500, returns 2019-06-03..2025-11-28): Sharpe B0 0.45, B 0.42, K 0.37, SPX 0.93. CAGR B0 5.8%,
+  B 5.6%, K 3.6%, SPX 15.1%. B − B0 Sharpe −0.02 (p 0.63). Zero-payoff and renames-excluded scenarios: no overlay.
+- Survivorship gap (PIT minus today's roster): B0 −19.7 pts CAGR (today's roster B0 25.6%, Sharpe 1.11), K −6.1 pts.
+- Proxy fills below 1% for every strategy; no conservative-cost fills in confirm.
+
+Verdict unchanged from v1: no Kell overlay on momentum, and the explore Sharpes are survivorship-inflated.

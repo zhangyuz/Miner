@@ -64,6 +64,22 @@ class TestRotation(unittest.TestCase):
         scale[4] = 0.1
         self.assertEqual(weights(orders('B0', panel(scale))), {3: 0.5, 2: 0.5})
 
+    def test_price_floor_uses_traded_price_not_adjusted(self):
+        scale = np.ones(N)
+        scale[4] = 0.1                                          # adjusted close < $5 ...
+        p = panel(scale)
+        raw = p['close'] * 40                                   # ... but it traded far above $5 at the time
+        dec = strategy('B0', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2, price=raw)
+        self.assertEqual(weights(dec(ME, Book())), {4: 0.5, 3: 0.5})
+
+    def test_no_price_floor_when_price_false(self):
+        scale = np.ones(N)
+        scale[4] = 0.1
+        p = panel(scale)
+        dec = strategy('B0', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2,
+                       price=False)
+        self.assertEqual(weights(dec(ME, Book())), {4: 0.5, 3: 0.5})
+
     def test_non_member_excluded(self):
         p = panel()
         p['member'][ME, 4] = False

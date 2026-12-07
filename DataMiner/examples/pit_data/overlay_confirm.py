@@ -4,6 +4,7 @@ Survivorship-free S&P 500 panel from overlay_data.py (official auction prices, P
 2019-04-30, returns 2019-05-01..2025-11-28; nothing on or after 2025-12-01 is read. Runs B0, the gated variants
 (overlay_gate.json), K and ^SPX; sensitivities; the same strategies on today's roster for the survivorship gap.
 Writes confirm_report.md and the write-once confirm_result.json to ~/miner-data/research/kell_overlay/.
+--fixed: the $5 floor on the traded (raw) close and the gate from overlay_gate_fix.json; writes *_fix files.
 
 Run from examples/pit_data with PYTHONPATH=../..:../kell_validation
 """
@@ -31,7 +32,8 @@ def frames_from_panel(c: pd.DataFrame, exclude_linked: bool) -> dict:
         c = c[~c['series'].isin(linked)]
     fr = {}
     for s, g in c.groupby('series', sort=False):
-        f = g.set_index(pd.to_datetime(g['day']))[['open', 'high', 'low', 'close', 'volume', 'volume_cons']]
+        f = g.set_index(pd.to_datetime(g['day']))[['open', 'high', 'low', 'close', 'volume', 'volume_cons',
+                                                   'close_raw']]
         fr[s] = f[~f.index.duplicated(keep='last')].sort_index()
     return fr
 
@@ -48,10 +50,13 @@ def masks(c: pd.DataFrame, mem: pd.DataFrame, days, roster: set):
     return pit, today
 
 
+FIXED = False
+
+
 def run_set(c, mem, spx, days, roster, names, exclude_linked=False, zero=False, stop_mode='low', which='pit'):
     fr = frames_from_panel(c, exclude_linked)
     pit, today = masks(c[c['series'].isin(fr)], mem, days, roster)
-    inp = build_inputs(fr, spx, member=pit if which == 'pit' else today, days=days)
+    inp = build_inputs(fr, spx, member=pit if which == 'pit' else today, days=days, fixed=FIXED)
     t0 = int(days.searchsorted(FIRST_DECISION))
     res = run_all(inp, t0, names=names, zero_payoff=zero, stop_mode=stop_mode)
     return report(res, inp, t0 + 1)
@@ -62,7 +67,7 @@ def main(dry: bool):
     c = pd.read_parquet(f'{OUT}/panel.parquet')
     mem = pd.read_parquet(f'{OUT}/members.parquet')
     assert c['day'].max() < HOLDOUT.date()
-    gate = json.load(open(f'{OUT}/overlay_gate.json'))
+    gate = json.load(open(f'{OUT}/overlay_gate{"_fix" if FIXED else ""}.json'))
     gated = [v for v, ok in gate['to_confirm'].items() if ok]
     names = ['B0'] + gated + ['K']
     spx = frames({'^SPX'})['^SPX']['close']
@@ -100,17 +105,18 @@ def main(dry: bool):
               f'Sharpe-difference tests: {tests or "none (no variant reached confirm)"}', '',
               f'**{vd["result"]}** — detail {vd["detail"]}']
     text = '\n'.join(lines)
-    with open(f'{OUT}/confirm_report{"_dry" if dry else ""}.md', 'w') as fh:
+    with open(f'{OUT}/confirm_report{"_fix" if FIXED else ("_dry" if dry else "")}.md', 'w') as fh:
         fh.write(text + '\n')
     print(text)
     if dry:
         return
     commit = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-    write_picks(f'{OUT}/confirm_result.json', {'commit': commit, 'frozen': date.today().isoformat(),
+    write_picks(f'{OUT}/confirm_result{"_fix" if FIXED else ""}.json', {'commit': commit, 'frozen': date.today().isoformat(),
                                                'verdict': vd, 'main': main_t.to_dict(), 'today_roster': today_t.to_dict(),
                                                'gap': gap.to_dict(), 'tests': tests})
 
 
 if __name__ == '__main__':
     pd.set_option('display.width', 250)
+    FIXED = '--fixed' in sys.argv
     main('--dry' in sys.argv)

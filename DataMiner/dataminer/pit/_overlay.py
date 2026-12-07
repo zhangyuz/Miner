@@ -30,13 +30,17 @@ def month_ends(days) -> set:
 
 
 def strategy(name, close, member, signal, stop, regime_on, days, n=N_HOLD, ema20=None, rs=None,
-             min_bars=MIN_BARS):
+             min_bars=MIN_BARS, price=None):
+    """price: the traded (unadjusted) close for the $5 floor; None = use `close`; False = no floor (only when no
+    unadjusted price exists, e.g. Mongo bars, whose split-adjusted history understates old prices)."""
     if name not in NAMES:
         raise ValueError(name)
     close = np.asarray(close, float)
+    floor = (np.ones(close.shape, bool) if price is False
+             else np.asarray(close if price is None else price, float) >= MIN_PRICE)
     score = momentum(close)
     nbars = np.cumsum(np.isfinite(close), axis=0)
-    base_ok = member & (nbars >= min_bars) & (close >= MIN_PRICE)
+    base_ok = member & (nbars >= min_bars) & floor
     ok = base_ok & np.isfinite(score)
     me = month_ends(days)
     sig = np.asarray(signal, bool)

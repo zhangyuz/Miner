@@ -53,9 +53,14 @@ def universe(which):
     return ever - current
 
 
-def frames(tickers):
+def frames(tickers, end=None, min_bars=400):
+    """Daily bars by ticker from 1998; `end` (date) bounds the query itself (trade_date < end); tickers with
+    `min_bars` valid bars or fewer are dropped."""
+    span = {'$gte': '1998,01,01'}
+    if end is not None:
+        span['$lt'] = f'{end:%Y,%m,%d}'
     d = pd.DataFrame(list(db['ticker_daily_info'].find(
-        {'ticker': {'$in': sorted(tickers)}, 'interval': '1d', 'trade_date': {'$gte': '1998,01,01'}},
+        {'ticker': {'$in': sorted(tickers)}, 'interval': '1d', 'trade_date': span},
         {'_id': 0, 'ticker': 1, 'trade_date': 1, 'open': 1, 'high': 1, 'low': 1, 'close': 1, 'volume': 1})))
     d['date'] = pd.to_datetime(d.trade_date.astype(str).str[:10], format='%Y,%m,%d', errors='coerce')
     out = {}
@@ -63,7 +68,7 @@ def frames(tickers):
         f = g.drop_duplicates('date', keep='last').set_index('date').sort_index()[
             ['open', 'high', 'low', 'close', 'volume']].astype(float)
         f = f[(f[['open', 'high', 'low', 'close']] > 0).all(axis=1) & (f.high >= f.low) & (f.volume > 0)]
-        if len(f) > 400:
+        if len(f) > min_bars:
             out[t] = f
     return out
 

@@ -4,7 +4,8 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from dataminer.pit._panel import adjust, chains, detect_splits, implied_events, jumps, link_renames, primary
+from dataminer.pit._panel import (adjust, chains, detect_splits, implied_events, jumps, link_renames, primary,
+                                  series_factors)
 
 NYS, NAS = 'XNYS.PILLAR', 'XNAS.ITCH'
 SESS = [date(2020, 1, 1) + timedelta(days=k) for k in range(200)]
@@ -135,6 +136,13 @@ class TestSplits(unittest.TestCase):
         ref.iloc[10] = 54.0                                                    # one bad bar, then back
         self.assertEqual(implied_events(raw, ref), [])
 
+    def test_split_then_wobble_is_one_event(self):
+        raw = pd.Series(np.r_[np.full(8, 100.0), 50.0, 52.0, 50.0, np.full(9, 50.0)], index=SESS[:20])
+        ref = pd.Series(np.r_[np.full(8, 50.0), 50.0, 50.0, 50.0, np.full(9, 50.0)], index=SESS[:20])  # ref smooth
+        ev = implied_events(raw, ref)
+        self.assertEqual([d for d, _ in ev], [SESS[8]])
+        self.assertAlmostEqual(ev[0][1], 2.0)
+
     def test_implied_events_skip_missing_reference_days(self):
         raw = pd.Series([100.0, 50, 50], index=SESS[:3])
         ref = pd.Series([100.0, np.nan, 50], index=SESS[:3])
@@ -152,6 +160,19 @@ class TestSplits(unittest.TestCase):
         np.testing.assert_allclose(a.open, 50.0)
 
 
+class TestSeriesFactors(unittest.TestCase):
+    def test_event_on_later_segment_adjusts_earlier_segments(self):
+        c = pd.DataFrame({'sid': ['JEC@1'] * 3 + ['J@4'] * 3, 'series': 'JEC@1', 'day': SESS[:6]})
+        f = series_factors(c, {'J@4': [(SESS[5], 1.2)]})
+        np.testing.assert_allclose(f, [1.2] * 5 + [1.0])
+
+    def test_other_series_untouched_and_events_multiply(self):
+        c = pd.DataFrame({'sid': ['A@1'] * 4 + ['B@1'] * 4, 'series': ['A@1'] * 4 + ['B@1'] * 4,
+                          'day': SESS[:4] + SESS[:4]})
+        f = series_factors(c, {'A@1': [(SESS[2], 2.0), (SESS[3], 3.0)]})
+        np.testing.assert_allclose(f, [6.0, 6.0, 3.0, 1.0, 1, 1, 1, 1])
+
+
 class TestJumps(unittest.TestCase):
     def test_jumps_skip_explained_days(self):
         c = chains(primary(rows(NYS, 'A', SESS[:6], [10, 10, 10, 40, 40, 40])), SESS, {})
@@ -159,6 +180,10 @@ class TestJumps(unittest.TestCase):
         self.assertEqual(list(j.day), [SESS[3]])
         self.assertAlmostEqual(j.ratio.iloc[0], 4.0)
         self.assertTrue(jumps(c, {(j.sid.iloc[0], SESS[3])}).empty)
+
+    def test_jumps_compare_in_date_order(self):
+        c = chains(primary(rows(NYS, 'A', SESS[:6], [10, 10, 10, 40, 40, 40])), SESS, {})
+        self.assertEqual(list(jumps(c.iloc[::-1], set()).day), [SESS[3]])
 
 
 if __name__ == '__main__':

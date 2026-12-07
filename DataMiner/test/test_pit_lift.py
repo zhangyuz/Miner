@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from dataminer.momentum import cost_per_side
-from dataminer.pit._lift import match, trade, tradable
+from dataminer.pit._lift import match, pit_exit, trade, tradable
 from dataminer.swing._kell_loose import loose_exit
 from dataminer.swing._kell_research import net_r
 
@@ -108,6 +108,125 @@ class TestMatch(unittest.TestCase):
         m = match(s, {}, a, 'ema20', 30)
         self.assertEqual(len(m), 0)
         self.assertEqual(m.attrs['no_control'], 1)
+
+
+def flat(n=60, price=100.0):
+    """Flat bars with EMA20 below the close (no trail exit) and a 2% ATR."""
+    c = np.full(n, price)
+    return {'open': c.copy(), 'low': c * 0.99, 'close': c.copy(), 'ema20': c * 0.9, 'sma50': c * 0.9,
+            'atr': c * 0.02, 'dv': np.full(n, 1e12)}
+
+
+class TestPitExit(unittest.TestCase):
+    def test_entry_day_low_does_not_stop(self):
+        a = flat()
+        a['low'][11] = 90.0                                   # may be a pre-market print, before the fill
+        r = pit_exit(a, 10, 95.0, 'ema20', 30, 'low')
+        self.assertEqual(r.reason, 'time')
+        self.assertEqual(r.exit, 41)                          # bar 10 + 30 -> sells at the next open
+
+    def test_entry_day_close_below_stop_fills_at_close(self):
+        a = flat()
+        a['close'][11], a['low'][11] = 94.0, 93.0
+        r = pit_exit(a, 10, 95.0, 'ema20', 30, 'low')
+        self.assertEqual((r.reason, r.exit), ('stop', 11))
+        self.assertAlmostEqual(r.ret, 94.0 / 100.0 - 1)
+
+    def test_later_low_fills_at_min_stop_open(self):
+        a = flat()
+        a['low'][13], a['open'][13] = 90.0, 93.0               # gap below the stop
+        r = pit_exit(a, 10, 95.0, 'ema20', 30, 'low')
+        self.assertEqual((r.reason, r.exit), ('stop', 13))
+        self.assertAlmostEqual(r.ret, 93.0 / 100.0 - 1)
+
+    def test_close_mode_ignores_low(self):
+        a = flat()
+        a['low'][13] = 90.0
+        a['close'][15] = 94.0
+        a['ema20'][15] = 90.0
+        r = pit_exit(a, 10, 95.0, 'ema20', 30, 'close')
+        self.assertEqual((r.reason, r.exit), ('stop', 15))
+        self.assertAlmostEqual(r.ret, 94.0 / 100.0 - 1)
+
+    def test_ended_series_exits_at_last_close(self):
+        a = flat(20)
+        a['close'][-1] = 110.0
+        a['ended'] = True
+        r = pit_exit(a, 10, 95.0, 'ema20', 30, 'low')
+        self.assertEqual((r.reason, r.exit), ('ended', 19))
+        self.assertAlmostEqual(r.ret, 0.10)
+
+    def test_ended_zero_payoff(self):
+        a = flat(20)
+        a['ended'] = True
+        r = pit_exit(a, 10, 95.0, 'ema20', 30, 'low', zero=True)
+        self.assertEqual(r.reason, 'ended')
+        self.assertAlmostEqual(r.ret, -1.0)
+
+    def test_trail_on_last_bar_of_ended_series_exits_at_close(self):
+        a = flat(20)
+        a['ended'] = True
+        a['close'][-1] = 89.5                                  # below ema20 (90) but above the stop
+        r = pit_exit(a, 10, 85.0, 'ema20', 30, 'low')
+        self.assertEqual((r.reason, r.exit), ('ended', 19))
+        self.assertAlmostEqual(r.ret, 89.5 / 100.0 - 1)
+
+    def test_missing_next_session_is_no_bar(self):
+        a = flat()
+        for k in ('open', 'low', 'close'):
+            a[k][11] = np.nan
+        self.assertEqual(pit_exit(a, 10, 95.0, 'ema20', 30, 'low').reason, 'no_bar')
+
+    def test_cap_on_missing_session_fills_at_next_valid_open(self):
+        a = flat()
+        for k in ('open', 'low', 'close'):
+            a[k][40:42] = np.nan                                # sessions 40 (the cap) and 41 missing
+        a['open'][42] = 101.0
+        r = pit_exit(a, 10, 95.0, 'ema20', 30, 'low')
+        self.assertEqual((r.reason, r.exit), ('time', 42))
+        self.assertAlmostEqual(r.ret, 0.01)
+
+    def test_trail_before_gap_fills_at_next_valid_open(self):
+        a = flat()
+        a['close'][15] = 89.0
+        a['low'][15] = 89.0
+        for k in ('open', 'low', 'close'):
+            a[k][16] = np.nan
+        r = pit_exit(a, 10, 85.0, 'ema20', 30, 'low')
+        self.assertEqual((r.reason, r.exit), ('trail', 17))
+
+    def test_open_at_panel_end_is_open(self):
+        r = pit_exit(flat(20), 10, 95.0, 'ema20', 30, 'low')
+        self.assertEqual(r.reason, 'open')
+
+    def test_trade_routes_pit_modes_and_counts_ended(self):
+        a = flat(20)
+        a['ended'] = True
+        got = trade(a, 10, 95.0, 'ema20', 30, stop_mode='low')
+        self.assertEqual(got['reason'], 'ended')
+        self.assertIsNone(trade(flat(20), 10, 95.0, 'ema20', 30, stop_mode='low'))
+
+    def test_match_passes_stop_mode_to_controls(self):
+        arrays = {t: flat(120) for t in ('S', 'A')}
+        arrays['A']['low'][61] = 90.0                           # control's entry-day low only
+        sig = pd.DataFrame([{'ticker': 'S', 'i': 60, 'date': DAY, 'rs': 0.9, 'd_atr': 2.0, 'net_r': 1.0}])
+        pool = {DAY: [('A', 60, 0.9)]}
+        pit = match(sig, pool, arrays, 'ema20', 30, stop_mode='low')
+        old = match(sig, pool, arrays, 'ema20', 30)
+        self.assertGreater(pit['ctrl_r'].iloc[0], old['ctrl_r'].iloc[0])
+
+
+class TestPitMatch(unittest.TestCase):
+    def test_control_chosen_at_entry_and_unresolved_counted(self):
+        arrays = {t: flat(120) for t in ('S', 'A', 'B')}
+        arrays['A'] = flat(70)                                   # enters at bar 61, still open at its last bar
+        sig = pd.DataFrame([{'ticker': 'S', 'i': 60, 'date': DAY, 'rs': 0.9, 'd_atr': 2.0, 'net_r': 1.0}])
+        m = match(sig, {DAY: [('A', 60, 0.9)]}, arrays, 'ema20', 30, k=1, stop_mode='low')
+        self.assertEqual(m.attrs['controls'], [('S', 'A')])     # chosen though it never resolves
+        self.assertEqual(m.attrs['unresolved'], 1)
+        self.assertEqual((len(m), m.attrs['no_control']), (0, 1))
+        m = match(sig, {DAY: [('A', 60, 0.9), ('B', 60, 0.9)]}, arrays, 'ema20', 30, k=1, stop_mode='low')
+        self.assertEqual(len(m.attrs['controls']), 1)            # k=1: the first entered, resolved or not
 
 
 if __name__ == '__main__':

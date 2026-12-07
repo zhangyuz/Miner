@@ -1,8 +1,11 @@
 """Confirm panel for the overlay (overlay spec rev 3: Confirm data preparation; entry spec: Splits, Security identity).
 
 build : both Databento feeds 2018-05..2025-11 for symbols ever in the fja S&P 500 list -> primary feed, identity
-        chains, renames, Mongo match, splits, consolidated-volume estimate -> panel.parquet, audit.txt,
-        reuse_candidates.csv in ~/miner-data/research/kell_overlay/. Mongo is read only.
+        chains, renames, Mongo match, splits, consolidated dollar volume -> panel.parquet, audit.txt,
+        reuse_candidates.csv in ~/miner-data/research/kell_panel_v2/. Mongo is read only, bounded < 2025-12-01 in
+        the query. v2 (edge spec "Data: panel v2"): dotted Mongo symbols, sequential implied events, factors applied
+        per series, bars and auctions joined across months, dv_cons on one basis. v1 (overlay results) is commit
+        0979623 with ~/miner-data/research/kell_overlay/; its rulings file is reused read-only.
 freeze: write the reviewed rulings (rulings_draft.json, edited by hand from price/volume only) to the write-once
         reuse_rulings.json and rebuild the panel with them. A ruling is 'reuse' (break the chain), 'real' (a real
         move, nothing changes) or 'split' with k (adjust; for splits the Mongo reference itself never applied).
@@ -18,12 +21,14 @@ import numpy as np
 import pandas as pd
 
 from dataminer.pit._daily import DATASETS, folder_for, months
-from dataminer.pit._panel import SPLIT_RATIOS, TOL, chains, detect_splits, implied_events, jumps, link_renames, primary
+from dataminer.pit._panel import (SPLIT_RATIOS, TOL, chains, detect_splits, implied_events, jumps, link_renames, primary,
+                                  series_factors)
 from dataminer.pit._select import write_picks
 from dataminer.pit._venue import HOLDOUT, read_auctions, read_bars
 
 ROOT = os.path.expanduser('~/miner-data/daily')
-OUT = os.path.expanduser('~/miner-data/research/kell_overlay')
+OUT = os.path.expanduser('~/miner-data/research/kell_panel_v2')
+V1 = os.path.expanduser('~/miner-data/research/kell_overlay')
 FJA = os.path.expanduser('~/miner-data/pit/sp500_fja05680/S&P 500 Historical Components & Changes (Updated).csv')
 START, END = date(2018, 5, 1), date(2025, 12, 1)
 MATCH_TOL = 0.002
@@ -44,25 +49,31 @@ def membership(sessions) -> pd.DataFrame:
 
 
 def load(symbols: set) -> pd.DataFrame:
+    """Bars and auctions per feed, each concatenated over all months first, then joined on (symbol, New York day):
+    an auction record filed in the next month's file still meets its bar."""
     parts = []
     for ds in DATASETS:
         b, s = folder_for(ROOT, ds, 'ohlcv-1d'), folder_for(ROOT, ds, 'statistics')
+        bars, aucs = [], []
         for label, _, _ in months(START, END):
-            bars = read_bars(f'{b}/{label}.dbn.zst', f'{b}/{label}.symbology.json')
-            auc = read_auctions(f'{s}/{label}.dbn.zst', f'{s}/{label}.symbology.json')
-            for x in (bars, auc):
-                x['symbol'] = x['symbol'].str.replace(' ', '.', regex=False)
-            f = bars[bars.symbol.isin(symbols)].merge(auc[auc.symbol.isin(symbols)], on=['symbol', 'day'], how='outer')
-            parts.append(f.assign(feed=ds))
-            print(ds, label, len(f), flush=True)
+            x = read_bars(f'{b}/{label}.dbn.zst', f'{b}/{label}.symbology.json')
+            y = read_auctions(f'{s}/{label}.dbn.zst', f'{s}/{label}.symbology.json')
+            for z in (x, y):
+                z['symbol'] = z['symbol'].str.replace(' ', '.', regex=False)
+            bars.append(x[x.symbol.isin(symbols)])
+            aucs.append(y[y.symbol.isin(symbols)])
+            print(ds, label, len(bars[-1]), len(aucs[-1]), flush=True)
+        bars = pd.concat(bars, ignore_index=True).drop_duplicates(['symbol', 'day'], keep='last')
+        aucs = pd.concat(aucs, ignore_index=True).groupby(['symbol', 'day'], sort=False).last().reset_index()
+        parts.append(bars.merge(aucs, on=['symbol', 'day'], how='outer').assign(feed=ds))
     f = pd.concat(parts, ignore_index=True)
     return f[f['day'] < HOLDOUT]
 
 
 def mongo(symbols: set):
     from validate import frames
-    mt = {s: s.replace('.', '-') for s in symbols}
-    return mt, frames(set(mt.values()))
+    mt = {s: s for s in symbols}                    # Mongo stores dotted tickers (BRK.B)
+    return mt, frames(set(mt.values()), end=HOLDOUT, min_bars=0)
 
 
 def match(c: pd.DataFrame, mt: dict, fr: dict) -> dict:
@@ -89,10 +100,13 @@ def lo_hi(g, d) -> bool:
 def build(reuse: dict, ruled_splits: dict | None = None) -> None:
     ruled_splits = ruled_splits or {}
     from validate import frames
-    spx = frames({'^SPX'})['^SPX']['close']
+    spx = frames({'^SPX'}, end=HOLDOUT)['^SPX']['close']
     sessions = [d.date() for d in spx.index if START <= d.date() < END]
     mem = membership(sessions)
-    symbols = set(mem['symbol'])
+    from validate import db
+    snap = db['index_tickers'].find_one({'index_name': 'spx'}, sort=[('as_of_date', -1)])
+    roster = sorted(snap['tickers'])
+    symbols = set(mem['symbol']) | set(roster)        # PIT members and today's roster (edge spec: roster arm)
     feeds = load(symbols)
     feeds = feeds[feeds['day'].isin(set(sessions))]        # drop UTC spill-over bars on non-sessions
     p = primary(feeds)
@@ -112,9 +126,9 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
     # adjustments: implied from Mongo's adjusted closes for matched sids (splits, spin-offs, special dividends);
     # detected splits otherwise. Detector recall / false positives measured on matched sids against the implied
     # events whose k is a split ratio.
-    c['f_known'], c['f_detected'] = 1.0, 1.0
     hits = misses = false = 0
     known_days, detected_log, implied_log = set(), [], []
+    known, detected = {}, {}
     for sid, g in c.groupby('sid', sort=False):
         det = detect_splits(g)
         if sid in matched:
@@ -126,34 +140,47 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
             hits += len(split_days & got)
             misses += len(split_days - got)
             false += len(got - {d for d, _ in ev})
-            col = 'f_known'
+            target = known
             implied_log += [(sid, d, round(k, 3)) for d, k in ev]
         else:
-            ev, col = det, 'f_detected'
+            ev, target = det, detected
             detected_log += [(sid, d, k) for d, k in det]
         ev = list(ev) + [(d, k) for d, k in ruled_splits.get(sid, []) if lo_hi(g, d)]
-        day = np.array(g['day'].tolist(), dtype=object)
-        for d, k in ev:
-            c.loc[g.index[day < d], col] *= k
-            known_days.add((sid, d))
+        target[sid] = ev
+        known_days |= {(root[sid], d) for d, _ in ev}
+    c['f_known'], c['f_detected'] = series_factors(c, known), series_factors(c, detected)
+    is_split = lambda k: any(abs(k / r - 1) <= TOL for r in SPLIT_RATIOS)
+    c['f_split'] = series_factors(c, {sid: [(d, k) for d, k in ev if is_split(k)]
+                                      for sid, ev in {**known, **detected}.items()})
     f = c['f_known'] * c['f_detected']
     for k in ('open', 'high', 'low', 'close'):
         c[f'{k}_raw'] = c[k]
         c[k] = c[k] / f
     c['venue_volume'] = c['volume']
-    c['volume'] = c['volume'] * f
-    # consolidated volume: Mongo for matched sids; venue x day-and-feed median ratio otherwise
-    mv = []
+    c['volume'] = c['volume'] * c['f_split']          # share volume moves with splits only, not spin-offs/dividends
+    # consolidated dollar volume, basis-free: Mongo close x Mongo volume for matched sids; otherwise raw venue dollar
+    # volume x that day's and feed's median (Mongo dollar volume / raw venue dollar volume)
+    mdv = []
     for sid, t in matched.items():
-        s = fr[t]['volume']
-        s.index = s.index.date
+        x = fr[t]
+        s_ = (x['close'] * x['volume'])
+        s_.index = s_.index.date
         g = c[c['sid'] == sid]
-        mv.append(pd.Series(s.reindex(g['day']).to_numpy(), index=g.index))
-    c['mongo_volume'] = pd.concat(mv) if mv else np.nan
-    ratio = (c['mongo_volume'] / c['volume']).replace([np.inf, -np.inf], np.nan)
+        mdv.append(pd.Series(s_.reindex(g['day']).to_numpy(), index=g.index))
+    c['mongo_dv'] = pd.concat(mdv) if mdv else np.nan
+    venue_dv = c['close_raw'] * c['venue_volume']
+    ratio = (c['mongo_dv'] / venue_dv).replace([np.inf, -np.inf], np.nan)
     med = ratio.groupby([c['day'], c['feed']]).transform('median')
-    c['volume_cons'] = c['mongo_volume'].fillna(c['volume'] * med)
-    scaled = c['mongo_volume'].isna()
+    c['dv_cons'] = c['mongo_dv'].fillna(venue_dv * med)
+    scaled = c['mongo_dv'].isna()
+    # splice continuity: adjusted / raw ratio across each linked rename
+    splice_bad = 0
+    for s_, g in c.sort_values('day').groupby('series', sort=False):
+        b = g['sid'].ne(g['sid'].shift()) & g['sid'].shift().notna()
+        for i in np.flatnonzero(b.to_numpy()):
+            adj = g['close'].iloc[i] / g['close'].iloc[i - 1]
+            raw = g['close_raw'].iloc[i] / g['close_raw'].iloc[i - 1]
+            splice_bad += int(abs(adj / raw - 1) > 0.01)
     # audit
     on = mem.merge(c[['symbol', 'day']].drop_duplicates(), how='left', indicator=True)
     unmatched = (on['_merge'] == 'left_only').mean()
@@ -163,7 +190,8 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
     j.to_csv(f'{OUT}/reuse_candidates.csv', index=False)
     first_member = mem.groupby('symbol')['day'].min()
     nbars = c.groupby('series').size()
-    lines = [f'sessions {sessions[0]}..{sessions[-1]} ({len(sessions)}); member-days {len(mem)}; symbols ever {len(symbols)}',
+    lines = [f'sessions {sessions[0]}..{sessions[-1]} ({len(sessions)}); member-days {len(mem)}; symbols loaded {len(symbols)} '
+             f'(PIT {mem.symbol.nunique()}, roster {len(roster)} as of {snap["as_of_date"]}, roster-only {len(set(roster) - set(mem.symbol))})',
              f'unmatched member-days: {unmatched:.4%} (target < 2%)',
              f'sids {c.sid.nunique()}, series {c.series.nunique()}; linked renames {len(links)}, ambiguous {ambiguous}',
              f'Mongo-matched sids {len(matched)}; detected splits on unmatched sids {len(detected_log)}: {detected_log[:20]}',
@@ -171,7 +199,8 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
              f'detector on matched sids: recall {hits}/{hits + misses}, false positives {false}',
              f'reuse candidates (unexplained >3x / <1/3x overnight): {len(j)}',
              f'proxy fills on member days: open {1 - memrows.official_open.mean():.3%}, close {1 - memrows.official_close.mean():.3%}',
-             f'consolidated volume scaled from venue (member days): {memrows.merge(c[["symbol", "day"]].assign(s=scaled), on=["symbol", "day"]).s.mean():.3%}',
+             f'consolidated dollar volume scaled from venue (member days): {memrows.merge(c[["symbol", "day"]].assign(s=scaled), on=["symbol", "day"]).s.mean():.3%}',
+             f'rename splices with adjusted/raw ratio off by > 1%: {splice_bad}',
              f'rulings applied: reuse {sum(len(v) for v in reuse.values())}, split {sum(len(v) for v in ruled_splits.values())}',
              f'series with < 252 sessions: {(nbars < 252).sum()} of {len(nbars)}',
              f'listing transfers (feed changes inside a sid): {int((c.groupby("sid")["feed"].nunique() > 1).sum())}']
@@ -181,15 +210,19 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
     with open(f'{OUT}/audit.txt', 'w') as fh:
         fh.write(text + '\n')
     print(text)
-    c.drop(columns=[x for x in ('mongo_volume',) if x in c]).to_parquet(f'{OUT}/panel.parquet')
+    c.drop(columns=[x for x in ('mongo_dv',) if x in c]).to_parquet(f'{OUT}/panel.parquet')
     mem.to_parquet(f'{OUT}/members.parquet')
     pd.DataFrame(implied_log, columns=['sid', 'day', 'k']).to_csv(f'{OUT}/implied_adjustments.csv', index=False)
     pd.DataFrame(detected_log, columns=['sid', 'day', 'k']).to_csv(f'{OUT}/detected_splits.csv', index=False)
     with open(f'{OUT}/links.json', 'w') as fh:
         json.dump(links, fh)
+    with open(f'{OUT}/roster.json', 'w') as fh:
+        json.dump({'as_of_date': str(snap['as_of_date']), 'tickers': roster}, fh)
 
 
 def freeze() -> None:
+    """v2: rulings_draft.json = the v1 rulings plus v2's new candidates, ruled from prices and volume only; frozen to
+    the write-once reuse_rulings.json of v2."""
     draft = json.load(open(f'{OUT}/rulings_draft.json'))
     write_picks(f'{OUT}/reuse_rulings.json', draft)
     reuse, splits = {}, {}

@@ -79,6 +79,7 @@ def link_renames(c: DataFrame, sessions):
 
 def jumps(c: DataFrame, explained: set) -> DataFrame:
     """Overnight open / previous close above 3x or below 1/3x within a sid, not in `explained` {(sid, day)}."""
+    c = c.sort_values(['sid', 'day'])
     prev = c.groupby('sid', sort=False)['close'].shift()
     ratio = c['open'] / prev
     hit = (ratio > JUMP) | (ratio < 1 / JUMP)
@@ -110,10 +111,12 @@ def implied_events(raw: pd.Series, ref: pd.Series, win: int = 5) -> list:
     """[(day, k)] where an adjusted reference series disagrees with the raw one by more than 3% on a day and the
     level ratio raw/ref shifts persistently: k = median(ratio over the `win` bars before) / median(ratio over the
     `win` bars from that day), both sides needing at least 3 bars. Catches splits, spin-offs and large special
-    dividends; a single bad reference bar (which reverts) and days lacking the previous bar are ignored."""
+    dividends; a single bad reference bar (which reverts) and days lacking the previous bar are ignored. Events are
+    found in date order and the ratio before each found event is rescaled by its k, so a wobble right after an event
+    cannot report it again."""
     ref = ref.reindex(raw.index)
     k_day = (1 + ref.pct_change(fill_method=None)) / (1 + raw.pct_change(fill_method=None))
-    level = (raw / ref).to_numpy(float)
+    level = (raw / ref).to_numpy(float, copy=True)
     out = []
     for t in np.flatnonzero((k_day.notna() & ((k_day - 1).abs() > TOL)).to_numpy()):
         before, after = level[max(0, t - win):t], level[t:t + win]
@@ -123,7 +126,22 @@ def implied_events(raw: pd.Series, ref: pd.Series, win: int = 5) -> list:
         k = float(np.median(before) / np.median(after))
         if abs(k - 1) > TOL:
             out.append((raw.index[t], k))
+            level[:t] = level[:t] / k
     return out
+
+
+def series_factors(c: DataFrame, events: dict) -> np.ndarray:
+    """Cumulative adjustment factor per row of `c` (sid, series, day): each (day, k) found on a sid divides every
+    earlier row of that sid's *series* (all linked segments), so a rename splice stays continuous."""
+    f = np.ones(len(c))
+    series = c.groupby('sid', sort=False)['series'].first()
+    day = np.array(c['day'].tolist(), dtype=object)
+    ser = c['series'].to_numpy()
+    for sid, evs in events.items():
+        on = ser == series[sid]
+        for d, k in evs:
+            f[on & (day < d)] *= k
+    return f
 
 
 def adjust(frame: DataFrame, events) -> DataFrame:

@@ -91,7 +91,7 @@ def report(results: dict, inp: dict, t0: int, kinds: dict | None = None) -> tupl
         s.update({'turnover': r.turnover, 'invested': r.invested, 'cost_drag': r.cost_drag,
                   'time_in_cash': r.time_in_cash, 'min_cash': r.min_cash, 'trades_per_year': len(tr) / s['years'],
                   'stops': int((tr.reason == 'stop').sum()), 'ended': int((tr.reason == 'ended').sum()),
-                  'fills': len(fl), 'proxy_open_fills': int((~fl.official).sum()),
+                  'fills': len(fl), 'proxy_open_fills': int((fl.at_open & ~fl.official).sum()),
                   'conservative_cost_fills': int(fl.conservative.sum())})
         if kinds is not None:
             ended = tr[tr.reason == 'ended'].sid.map(kinds)

@@ -1,4 +1,4 @@
-# Kell overlay — rerun on panel v2 with engine fixes (rev 1)
+# Kell overlay — rerun on panel v2 with engine fixes (rev 2)
 
 Date: 2026-12-07. Branch `kell-pit-data` (unmerged). Amends `2026-12-06-kell-portfolio-overlay-design.md` (rev 3);
 everything not named here is unchanged (strategies B0/A/B/C/K, N = 20, 40 candidates, 20-session look-back, weight 2,
@@ -42,6 +42,23 @@ price it traded at. The frozen v1 files in `~/miner-data/research/kell_overlay/`
    slots / selected slots, all over the return window. Proxy fills are counted from executed fills (official open
    flag). Series that end are labelled terminated or truncated (`edge_run.ended_kind`), not "delistings". The
    survivorship gap reports every summary metric.
+
+9. **Codex review 2 fixes (rev 2).** A sell whose stock has no open waits for the next session with one (unless a
+   new order for it replaces it). Without the $5 floor a close on the decision day is still required. The fill
+   ledger marks open fills (`at_open`); proxy opens = open fills without an official open; close fills count as
+   official closes. The report labels "proxy fills" for strategies above 1%. The minimum cash share is also taken
+   right after the open fills, marked at the open. K ranks candidates with a missing RS last.
+
+## Rulings (Codex review 2, not changed)
+
+- **Returns use the panel's adjustments.** Panel v2 adjusts splits and also the spin-offs and special dividends
+  implied by Mongo's adjusted closes; ordinary dividends are not added back. Confirm returns are price return in
+  that sense (rev 3 said "splits only"): a spin-off left unadjusted would book a false loss for the holder.
+- **Series that end** are closed at their last close on that day (zero in the zero-payoff scenario). This uses the
+  knowledge that the series ends, as every survivorship-free backtest does; the report counts terminated and
+  truncated endings, and the renames-excluded scenario bounds the effect of rename links.
+- **Explore window** starts with the first month-end decision (2000-01-31), as confirm does; January 2000 is not
+  measured.
 
 ## Gate and pre-registration
 

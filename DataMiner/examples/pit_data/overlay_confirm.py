@@ -90,6 +90,9 @@ def main(dry: bool):
     for k, (t, _, _) in scen.items():
         lines += [f'## Scenario: {k}', '', t[['cagr', 'sharpe', 'maxdd', 'ended']].round(4).to_string(), '',
                   f'verdict in this scenario: {dec["scenarios"][k]["result"]}', '']
+    share = (main_t['proxy_open_fills'] / main_t['fills'].where(main_t['fills'] > 0)).fillna(0)
+    proxy = sorted(share[share > 0.01].index)
+    lines += [f'Proxy fills (> 1% of fills from proxy opens): {proxy or "none"}', '']
     lines += ['## Verdict', '', f'Sharpe-difference tests (main): {dec["tests"]["main"] or "none"}', '',
               f'**{dec["verdict"]["result"]}** — detail {dec["verdict"]["detail"]}']
     text = '\n'.join(lines)

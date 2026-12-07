@@ -53,6 +53,24 @@ class TestFills(unittest.TestCase):
         self.assertEqual(list(f.side), ['buy', 'sell'])
         self.assertEqual(list(f.official), [True, False])
 
+    def test_sell_waits_for_the_next_open_when_the_rebalance_open_is_missing(self):
+        m = market([10, 10, 10, 10, 10], open_=[10, 10, np.nan, 10, 10])
+        dec = lambda t, b: [Order(0, 1.0)] if t == 0 else ([Order(0, None)] if t == 1 else [])
+        r = run(m, dec)
+        self.assertEqual(list(zip(r.fills.day, r.fills.side)), [(1, 'buy'), (3, 'sell')])
+
+    def test_proxy_flag_only_for_opens(self):
+        m = market([10, 10, 10, 10])
+        f = run(m, once(0, [Order(0, 1.0)])).fills                # official open buy, final sale at the close
+        self.assertEqual(list(f.at_open), [True, False])
+
+    def test_min_cash_seen_right_after_the_open(self):
+        # sized at 10, filled at 11, stopped out at that day's close: the open deficit still shows
+        m = market([10, 9, 9], open_=[10, 11, 9], low=[10, 8, 9])
+        r = run(m, once(0, [Order(0, 1.0, 9.5)]))
+        shares = BUFFER / 10
+        self.assertAlmostEqual(r.min_cash, (1 - shares * 11) / (1 - shares * 11 + shares * 11), places=9)
+
     def test_missing_cost_charges_the_top_tier(self):
         m = market([10, 10, 10])
         m = Market.of(m.days, m.sids, m.open, m.high, m.low, m.close, np.full(m.close.shape, np.nan))

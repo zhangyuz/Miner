@@ -80,6 +80,13 @@ class TestRotation(unittest.TestCase):
                        price=False)
         self.assertEqual(weights(dec(ME, Book())), {4: 0.5, 3: 0.5})
 
+    def test_no_floor_still_needs_todays_close(self):
+        p = panel()
+        p['close'][ME, 4] = np.nan                              # top name has no bar on the decision day
+        dec = strategy('B0', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2,
+                       price=False)
+        self.assertEqual(weights(dec(ME, Book())), {3: 0.5, 2: 0.5})
+
     def test_non_member_excluded(self):
         p = panel()
         p['member'][ME, 4] = False
@@ -222,6 +229,14 @@ class TestK(unittest.TestCase):
         os = strategy('K', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2,
                       ema20=p['ema20'], rs=p['rs'], min_bars=0)(100, book)
         self.assertEqual(weights(os), {3: 0.5})
+
+    def test_k_missing_rs_ranks_last(self):
+        p = panel()
+        p['signal'][100, [1, 2, 3]] = True
+        p['rs'][100] = [0, 0.4, np.nan, 0.9, 0]
+        os = strategy('K', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2,
+                      ema20=p['ema20'], rs=p['rs'], min_bars=0)(100, Book())
+        self.assertEqual([o.sid for o in os], [3, 1])
 
     def test_k_trail_and_time_exits(self):
         p = panel()

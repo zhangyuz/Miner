@@ -1,10 +1,14 @@
-"""Day-by-day long-only portfolio engine (overlay spec: Strategies; entry spec: Stage-2 price conventions).
+"""Day-by-day long-only portfolio engine (overlay v2 spec: Changes 2, 3, 8).
 
-After the close of day t the strategy's `decide(t, book)` returns orders; they fill at the open of t+1: sells
-first at open x (1 - cost), then buys and trims toward weight x equity(close t), paying (1 + cost), scaled down if
-cash is short. Stops: on the entry day only a close <= stop exits (at that close); later a low <= stop exits at
-min(stop, open) ('low' mode) or a close <= stop at the close ('close' mode). A position is sold at its security's
-last close (or at 0 with zero_payoff) and everything is sold at the final close.
+After the close of day t the strategy's `decide(t, book)` returns orders. Each becomes a signed share quantity from
+the close-t marks: target shares = weight x BUFFER x equity(close t) / mark; the order is target - held (weight None
+or <= 0: sell all). At the open of t+1 sells fill first at open x (1 - cost), then buys at open x (1 + cost), with the
+quantities unchanged; cash may go negative. Stops: on the entry day only a close <= stop exits (at that close); later
+a low <= stop exits at min(stop, open) ('low' mode) or a close <= stop at the close ('close' mode). A position is sold
+at its security's last close (or at 0 with zero_payoff) and everything is sold at the final close.
+
+cost[t, j] must use information before the fill day t; NaN is charged COST_MAX and the fill marked conservative.
+Every fill is written to a ledger (day, sid, side, shares, price, cost, conservative, official).
 """
 
 from __future__ import annotations
@@ -13,6 +17,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+
+from dataminer.momentum import cost_per_side
+
+BUFFER = 0.99
+COST_MAX = float(cost_per_side(0.0))
 
 
 @dataclass
@@ -25,12 +34,17 @@ class Market:
     close: np.ndarray
     cost: np.ndarray
     last: np.ndarray
+    conservative: np.ndarray
+    official: np.ndarray
 
     @classmethod
-    def of(cls, days, sids, open_, high, low, close, cost) -> 'Market':
+    def of(cls, days, sids, open_, high, low, close, cost, official=None) -> 'Market':
         fin = np.isfinite(close)
         last = np.where(fin.any(0), len(days) - 1 - np.argmax(fin[::-1], axis=0), -1)
-        return cls(list(days), list(sids), open_, high, low, close, np.nan_to_num(cost), last)
+        cost = np.asarray(cost, float)
+        off = np.ones(close.shape, bool) if official is None else np.asarray(official, bool)
+        return cls(list(days), list(sids), open_, high, low, close, np.where(np.isfinite(cost), cost, COST_MAX), last,
+                   ~np.isfinite(cost), off)
 
 
 @dataclass
@@ -62,58 +76,60 @@ class Result:
     value_path: pd.Series
     invested_path: pd.Series
     trades: pd.DataFrame
+    fills: pd.DataFrame
     turnover: float
     invested: float
+    cost_drag: float
+    time_in_cash: float
+    min_cash: float
 
 
-def run(m: Market, decide, zero_payoff: bool = False, stop_mode: str = 'low') -> Result:
+FILL_COLS = ['day', 'sid', 'side', 'shares', 'px', 'cost', 'conservative', 'official']
+
+
+def run(m: Market, decide, zero_payoff: bool = False, stop_mode: str = 'low', start: int = 0) -> Result:
+    """start: first session of the return window; turnover, invested share, cost drag, time in cash and the minimum
+    cash share are measured from it."""
     T, N = m.close.shape
     book, mark = Book(), np.full(N, np.nan)
-    eq, cash_p, val_p, trades, pending, traded = [], [], [], [], [], 0.0
+    eq, cash_p, val_p, trades, fills, pending = [], [], [], [], [], []
 
-    def exit_(j, px, t, reason):
-        nonlocal traded
+    def fill(j, t, side, q, px, conservative=None, official=None):
+        c = m.cost[t, j]
+        book.cash += (q * px * (1 - c)) if side == 'sell' else -(q * px * (1 + c))
+        fills.append((t, m.sids[j], side, q, px, q * px * c, bool(m.conservative[t, j] if conservative is None
+                                                                  else conservative),
+                      bool(m.official[t, j] if official is None else official)))
+
+    def exit_(j, px, t, reason, at_open=False):
         p = book.positions.pop(j)
-        fill = 0.0 if px is None else px * (1 - m.cost[t, j])
-        book.cash += p.shares * fill
-        traded += p.shares * (0.0 if px is None else px)
+        if px is not None:
+            fill(j, t, 'sell', p.shares, px, official=m.official[t, j] if at_open else False)
         trades.append((m.sids[j], p.entry_day, t, p.entry_px, 0.0 if px is None else px, reason))
 
     for t in range(T):
         o, lo, c = m.open[t], m.low[t], m.close[t]
         if pending:
-            base = book.equity
-            for od in [x for x in pending if x.weight is None or x.weight <= 0]:
-                if od.sid in book.positions and np.isfinite(o[od.sid]):
-                    exit_(od.sid, o[od.sid], t, 'sell')
-            buys = []
-            for od in [x for x in pending if x.weight is not None and x.weight > 0]:
-                j = od.sid
+            for j, q, _ in [x for x in pending if x[1] < 0]:
+                p = book.positions.get(j)
+                if p is None or not np.isfinite(o[j]):
+                    continue
+                if -q >= p.shares - 1e-12:
+                    exit_(j, o[j], t, 'sell', at_open=True)
+                else:
+                    p.shares += q
+                    fill(j, t, 'sell', -q, o[j])
+            for j, q, stop in [x for x in pending if x[1] > 0]:
                 if not np.isfinite(o[j]):
                     continue
-                p = book.positions.get(j)
-                cur = p.shares * o[j] if p else 0.0
-                diff = od.weight * base - cur
-                if diff < 0 and p:
-                    q = -diff / o[j]
-                    p.shares -= q
-                    book.cash += q * o[j] * (1 - m.cost[t, j])
-                    traded += -diff
-                elif diff > 0:
-                    buys.append((od, diff))
-            need = sum(d * (1 + m.cost[t, od.sid]) for od, d in buys)
-            scale = min(1.0, book.cash / need) if need > 0 else 1.0
-            for od, d in buys:
-                j, x = od.sid, d * scale
-                book.cash -= x * (1 + m.cost[t, j])
-                traded += x
+                fill(j, t, 'buy', q, o[j])
                 p = book.positions.get(j)
                 if p:
-                    p.shares += x / o[j]
-                    if od.stop is not None:
-                        p.stop = od.stop
+                    p.shares += q
+                    if stop is not None:
+                        p.stop = stop
                 else:
-                    book.positions[j] = Position(x / o[j], t, o[j], od.stop)
+                    book.positions[j] = Position(q, t, o[j], stop)
             pending = []
         for j in list(book.positions):
             p = book.positions[j]
@@ -137,11 +153,29 @@ def run(m: Market, decide, zero_payoff: bool = False, stop_mode: str = 'low') ->
         cash_p.append(book.cash)
         val_p.append(value)
         if t < T - 1:
-            pending = list(decide(t, book))
+            pending = []
+            for od in decide(t, book):
+                j, p = od.sid, book.positions.get(od.sid)
+                held = p.shares if p else 0.0
+                if od.weight is None or od.weight <= 0:
+                    q = -held
+                elif np.isfinite(mark[j]) and mark[j] > 0:
+                    q = od.weight * BUFFER * book.equity / mark[j] - held
+                else:
+                    continue
+                if abs(q) * (mark[j] if np.isfinite(mark[j]) else 0.0) > 1e-9 * max(book.equity, 1e-12) or (
+                        q < 0 and od.weight is None):
+                    pending.append((j, q, od.stop))
     idx = pd.Index(m.days)
     equity = pd.Series(eq, idx)
     inv = pd.Series(np.divide(val_p, eq, out=np.zeros(T), where=np.asarray(eq) > 0), idx)
-    years = max(T / 252, 1e-9)
+    f = pd.DataFrame(fills, columns=FILL_COLS)
+    w = f[f.day >= start]
+    e = equity.iloc[start:]
+    years = max(len(e) / 252, 1e-9)
+    cash_share = (pd.Series(cash_p, idx) / equity).iloc[start:]
     return Result(equity, pd.Series(cash_p, idx), pd.Series(val_p, idx), inv,
-                  pd.DataFrame(trades, columns=['sid', 'entry_day', 'exit_day', 'entry_px', 'exit_px', 'reason']),
-                  traded / max(equity.mean(), 1e-12) / years, float(inv.mean()))
+                  pd.DataFrame(trades, columns=['sid', 'entry_day', 'exit_day', 'entry_px', 'exit_px', 'reason']), f,
+                  float((w.shares * w.px).sum() / max(e.mean(), 1e-12) / years), float(inv.iloc[start:].mean()),
+                  float(w.cost.sum() / max(e.mean(), 1e-12) / years), float((inv.iloc[start:] < 0.05).mean()),
+                  float(cash_share.min()))

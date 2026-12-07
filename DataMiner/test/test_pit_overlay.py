@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from dataminer.pit._overlay import gate, momentum, month_ends, strategy, verdict
+from dataminer.pit._overlay import a_fill_rate, cost_from_dv, decide_all, gate, momentum, month_ends, strategy, verdict
 from dataminer.pit._portfolio import Book, Position
 
 DAYS = list(pd.bdate_range('2019-01-01', periods=320))
@@ -131,6 +131,17 @@ class TestTiming(unittest.TestCase):
         self.assertEqual(orders('A', p), [])
 
 
+class TestFillRate(unittest.TestCase):
+    def test_a_records_selections_and_fill_rate_counts_executed_buys(self):
+        p = panel()
+        dec = strategy('A', p['close'], p['member'], p['signal'], p['stop'], p['regime_on'], DAYS, n=2)
+        dec(ME, Book())
+        self.assertEqual(dec.stats['selections'], [(ME, [3, 4])])
+        fills = pd.DataFrame({'day': [ME + 2, ME + 3], 'sid': [4, 0], 'side': ['buy', 'buy']})
+        self.assertEqual(a_fill_rate(dec.stats['selections'], fills, start=0, end=T), 0.5)  # 0 was never selected
+        self.assertTrue(np.isnan(a_fill_rate(dec.stats['selections'], fills, start=ME + 1, end=T)))
+
+
 class TestGate(unittest.TestCase):
     def test_gate(self):
         self.assertEqual(gate({'B0': 1.0, 'A': 1.2, 'B': 0.9, 'C': 1.0, 'K': 2.0}), {'A': True, 'B': False, 'C': True})
@@ -164,6 +175,40 @@ class TestVerdict(unittest.TestCase):
         v = verdict(rows(), {}, [], {})
         self.assertEqual(v['automatable'], [])
         self.assertEqual(v['result'], 'no overlay')
+
+
+class TestCosts(unittest.TestCase):
+    def test_cost_uses_completed_sessions_only(self):
+        from dataminer.momentum import cost_per_side
+        dv = pd.DataFrame({'x': [1e6] * 50 + [1e12] + [1e6] * 9})
+        c = cost_from_dv(dv)[:, 0]
+        self.assertTrue(np.isnan(c[:40]).all())                       # fewer than 40 completed sessions
+        self.assertAlmostEqual(c[50], cost_per_side(1e6))             # the fill day's own volume is not used
+        self.assertAlmostEqual(c[51], cost_per_side((49 * 1e6 + 1e12) / 50))
+
+    def test_gaps_in_the_window_still_need_40_sessions(self):
+        dv = pd.DataFrame({'x': [np.nan] * 15 + [1e6] * 45})
+        c = cost_from_dv(dv)[:, 0]
+        self.assertTrue(np.isnan(c[54]))                              # 39 completed sessions in the window
+        self.assertFalse(np.isnan(c[55]))
+
+
+class TestScenarios(unittest.TestCase):
+    def series(self, edge, n=80, seed=1):
+        rng = np.random.default_rng(seed)
+        b = rng.normal(0.01, 0.04, n)
+        return {'B0': b, 'A': b + edge + rng.normal(0, 0.002, n), 'SPX': rng.normal(0.002, 0.04, n)}
+
+    def test_robust_only_when_every_scenario_passes_on_its_own_returns(self):
+        good, bad = self.series(0.01), self.series(-0.01)
+        tables = {k: rows() for k in ('main', 's1')}
+        out = decide_all({'main': good, 's1': good}, tables, ['A'])
+        self.assertEqual(out['verdict']['automatable'], ['A'])
+        out = decide_all({'main': good, 's1': bad}, tables, ['A'])
+        self.assertEqual(out['verdict']['automatable'], [])
+        self.assertEqual(out['scenarios']['s1']['automatable'], [])
+        self.assertLess(out['tests']['main']['A']['p'], 0.05)
+        self.assertGreater(out['tests']['s1']['A']['p'], 0.5)
 
 
 class TestK(unittest.TestCase):

@@ -48,7 +48,7 @@ def strategy(name, close, member, signal, stop, regime_on, days, n=N_HOLD, ema20
     before = np.zeros_like(cs)
     before[LOOKBACK:] = cs[:-LOOKBACK]
     recent = (cs - before) > 0                      # a signal in t-19..t
-    state = {'S': set(), 'stats': {'selected': 0, 'filled': 0}}
+    state = {'S': set(), 'stats': {'selections': []}}
 
     def ranked(t, k):
         idx = np.flatnonzero(ok[t])
@@ -79,16 +79,12 @@ def strategy(name, close, member, signal, stop, regime_on, days, n=N_HOLD, ema20
             os = []
             if t in me:
                 state['S'] = set(ranked(t, n)) if regime_on[t] else set()
-                state['stats']['selected'] += len(state['S'])
-                state['bought'] = set()
+                state['stats']['selections'].append((t, sorted(int(j) for j in state['S'])))
                 os += [Order(j, None) for j in held if j not in state['S']]
             if regime_on[t]:
                 for j in sorted(state['S']):
                     if j not in held and sig[t, j]:
                         os.append(Order(j, 1 / n, float(stop[t, j])))
-                        if j not in state.setdefault('bought', set()):
-                            state['bought'].add(j)
-                            state['stats']['filled'] += 1
             return os
         # K: pure Kell, E0 exits (close < ema20 -> next open; 30 sessions after the signal bar), n slots
         os, staying = [], set(held)
@@ -105,6 +101,19 @@ def strategy(name, close, member, signal, stop, regime_on, days, n=N_HOLD, ema20
 
     decide.stats = state['stats']
     return decide
+
+
+def a_fill_rate(selections: list, fills: pd.DataFrame, start: int, end: int) -> float:
+    """Share of A's selected slots (decisions at t >= start) that got an executed buy before the next decision."""
+    sel = [(t, S) for t, S in selections if t >= start]
+    bounds = [t for t, _ in sel[1:]] + [end]
+    buys = fills[fills['side'] == 'buy']
+    slots = got = 0
+    for (t, S), nxt in zip(sel, bounds):
+        b = set(buys.loc[(buys['day'] > t) & (buys['day'] <= nxt), 'sid'])
+        slots += len(S)
+        got += len(set(S) & b)
+    return got / slots if slots else float('nan')
 
 
 def gate(sharpes: dict) -> dict:
@@ -133,3 +142,26 @@ def verdict(table: dict, pvals: dict, gated: list, robust: dict) -> dict:
             ok.append(v)
     return {'automatable': ok, 'detail': detail,
             'result': 'automatable: ' + ', '.join(ok) if ok else 'no overlay'}
+
+
+def decide_all(monthly: dict, tables: dict, gated: list) -> dict:
+    """Overlay v2 spec, Change 7. monthly[scenario][name]: the scenario's monthly returns (B0 and every gated V);
+    tables[scenario]: its summary table (sharpe, maxdd for B0, SPX, V). 'main' is the primary run. Every scenario is
+    re-bootstrapped and judged on all four conditions with Holm over `gated`; V is robust when it is automatable in
+    every non-main scenario. Returns the final verdict, the per-scenario verdicts and the tests."""
+    from dataminer.pit._perf import sharpe_diff_test
+    tests = {s: {v: sharpe_diff_test(np.asarray(m[v]), np.asarray(m['B0'])) for v in gated}
+             for s, m in monthly.items()}
+    scen = {s: verdict(tables[s], {v: tests[s][v]['p'] for v in gated}, gated, {v: True for v in gated})
+            for s in monthly if s != 'main'}
+    robust = {v: all(v in sv['automatable'] for sv in scen.values()) for v in gated}
+    final = verdict(tables['main'], {v: tests['main'][v]['p'] for v in gated}, gated, robust)
+    return {'verdict': final, 'scenarios': scen, 'tests': tests}
+
+
+def cost_from_dv(dv: pd.DataFrame, window: int = 50, min_obs: int = 40) -> np.ndarray:
+    """Overlay v2 spec, Change 3: cost_per_side of the mean dollar volume over the `window` sessions before each day
+    (at least `min_obs` present), NaN otherwise (the engine then charges its top tier)."""
+    from dataminer.momentum import cost_per_side
+    m = dv.shift(1).rolling(window, min_periods=min_obs).mean().to_numpy(float)
+    return np.where(np.isfinite(m), cost_per_side(np.nan_to_num(m)), np.nan)

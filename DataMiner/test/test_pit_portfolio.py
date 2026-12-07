@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from dataminer.pit._portfolio import Market, Order, run
+from dataminer.pit._portfolio import BUFFER, COST_MAX, Market, Order, run
 
 
 def market(close, open_=None, low=None, cost=0.0):
@@ -21,21 +21,51 @@ def once(t0, orders):
 
 
 class TestFills(unittest.TestCase):
-    def test_buy_fills_next_open_with_cost(self):
+    def test_shares_fixed_at_the_decision_close(self):
         m = market([10, 10, 12, 12], open_=[10, 11, 12, 12], cost=0.01)
         r = run(m, once(0, [Order(0, 1.0)]))
         tr = r.trades.iloc[0]
         self.assertAlmostEqual(tr.entry_px, 11.0)
-        shares = 1.0 / 1.01 / 11.0                       # all equity, cost paid on top
-        self.assertAlmostEqual(r.equity.iloc[1], shares * 10, places=9)
+        shares = BUFFER * 1.0 / 10                       # from the close-0 mark, not the open it fills at
+        self.assertAlmostEqual(r.equity.iloc[1], 1 - shares * 11 * 1.01 + shares * 10, places=9)
+        self.assertAlmostEqual(r.min_cash, (1 - shares * 11 * 1.01) / r.equity.iloc[1], places=9)  # gap up
         self.assertEqual(tr.reason, 'end')
 
     def test_rebalance_trims_to_target_weight(self):
         m = market([[10, 10]] * 5)
         dec = lambda t, b: [Order(0, 0.5), Order(1, 0.5)] if t == 0 else ([Order(0, 0.25)] if t == 2 else [])
         r = run(m, dec)
-        self.assertAlmostEqual(r.invested_path.iloc[1], 1.0)
-        self.assertAlmostEqual(r.invested_path.iloc[3], 0.75)
+        self.assertAlmostEqual(r.invested_path.iloc[1], BUFFER)
+        self.assertAlmostEqual(r.invested_path.iloc[3], BUFFER * 0.75)
+
+    def test_order_does_not_follow_the_auction_price(self):
+        # at the decision close the holding already sits at its target: no order, whatever the next open is
+        m = market([10, 10, 10, 10], open_=[10, 10, 8, 12])
+        dec = lambda t, b: [Order(0, 1.0)] if t in (0, 1) else []
+        r = run(m, dec)
+        self.assertEqual(list(r.fills.side), ["buy", "sell"])            # one buy, then the final sale
+
+    def test_fill_ledger_and_official_flag(self):
+        m = market([10, 10, 10, 10])
+        m.official[2, 0] = False
+        dec = lambda t, b: [Order(0, 1.0)] if t == 0 else ([Order(0, None)] if t == 1 else [])
+        f = run(m, dec).fills
+        self.assertEqual(list(f.side), ['buy', 'sell'])
+        self.assertEqual(list(f.official), [True, False])
+
+    def test_missing_cost_charges_the_top_tier(self):
+        m = market([10, 10, 10])
+        m = Market.of(m.days, m.sids, m.open, m.high, m.low, m.close, np.full(m.close.shape, np.nan))
+        r = run(m, once(0, [Order(0, 1.0)]))
+        self.assertTrue(r.fills.conservative.all())
+        self.assertAlmostEqual(r.fills.cost.iloc[0], BUFFER * COST_MAX)
+
+    def test_window_measures_start_at_the_return_window(self):
+        m = market([[10, 10]] * 6)
+        dec = lambda t, b: [Order(0, 1.0)] if t == 0 else ([Order(0, None), Order(1, 1.0)] if t == 3 else [])
+        part = run(m, dec, start=3)          # in the window: sell 0 and buy 1 at t=4, the final sale at t=5
+        self.assertAlmostEqual(part.turnover, 3 * BUFFER / (3 / 252))
+        self.assertAlmostEqual(part.invested, (BUFFER + BUFFER + 0) / 3)
 
     def test_cash_when_no_orders(self):
         r = run(market([10, 20, 5]), lambda t, b: [])
@@ -46,7 +76,7 @@ class TestFills(unittest.TestCase):
         m = market([10, 10, 20, 20, 30])
         dec = lambda t, b: [Order(0, 1.0)] if t == 0 else ([Order(0, None)] if t == 2 else [])
         r = run(m, dec)
-        self.assertAlmostEqual(r.equity.iloc[-1], 2.0)
+        self.assertAlmostEqual(r.equity.iloc[-1], 1 - BUFFER + BUFFER * 2)
         self.assertEqual(r.trades.reason.iloc[0], 'sell')
 
 
@@ -80,15 +110,15 @@ class TestDelisting(unittest.TestCase):
         m = market([10, 10, 12, np.nan, np.nan])
         r = run(m, once(0, [Order(0, 1.0)]))
         self.assertEqual(r.trades.reason.iloc[0], 'ended')
-        self.assertAlmostEqual(r.equity.iloc[-1], 1.2)
+        self.assertAlmostEqual(r.equity.iloc[-1], 1 - BUFFER + BUFFER * 1.2)
         z = run(m, once(0, [Order(0, 1.0)]), zero_payoff=True)
-        self.assertAlmostEqual(z.equity.iloc[-1], 0.0)
+        self.assertAlmostEqual(z.equity.iloc[-1], 1 - BUFFER)
 
     def test_missing_bar_mid_series_carries_last_close(self):
         m = market([10, 10, np.nan, 12, 12])
         r = run(m, once(0, [Order(0, 1.0)]))
         self.assertAlmostEqual(r.equity.iloc[2], 1.0)
-        self.assertAlmostEqual(r.equity.iloc[3], 1.2)
+        self.assertAlmostEqual(r.equity.iloc[3], 1 - BUFFER + BUFFER * 1.2)
 
 
 class TestIdentity(unittest.TestCase):

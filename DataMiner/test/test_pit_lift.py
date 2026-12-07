@@ -171,6 +171,11 @@ class TestPitExit(unittest.TestCase):
         self.assertEqual((r.reason, r.exit), ('ended', 19))
         self.assertAlmostEqual(r.ret, 89.5 / 100.0 - 1)
 
+    def test_last_bar_signal_is_no_bar(self):
+        a = flat(20)
+        a['ended'] = True
+        self.assertEqual(pit_exit(a, 19, 95.0, 'ema20', 30, 'low').reason, 'no_bar')
+
     def test_missing_next_session_is_no_bar(self):
         a = flat()
         for k in ('open', 'low', 'close'):

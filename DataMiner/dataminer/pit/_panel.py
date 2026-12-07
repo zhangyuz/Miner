@@ -18,16 +18,32 @@ PRICES = ('open', 'high', 'low', 'close')
 
 
 def primary(feeds: DataFrame) -> DataFrame:
-    """One row per (symbol, day): the feed with a priced auction (close first, then open), else the feed with the
-    larger volume over the symbol's previous 20 sessions on that feed; ties go to XNYS.PILLAR. Official prices
-    replace the venue open/close where present; high/low are widened to cover them."""
+    """One row per (symbol, day): the feed with a priced auction (close first, then open); among feeds tied on that,
+    the previous day's chosen feed (the listing venue is known before the open), then the larger volume over the
+    symbol's previous 20 sessions on that feed, then XNYS.PILLAR. Official prices replace the venue open/close where
+    present; high/low are widened to cover them."""
     f = feeds.sort_values(['feed', 'symbol', 'day']).copy()
     f['pc'], f['po'] = f['auc_close'].notna(), f['auc_open'].notna()
     f['prior'] = (f.groupby(['feed', 'symbol'], sort=False)['volume']
                   .transform(lambda v: v.fillna(0).rolling(20, min_periods=1).sum().shift(1)).fillna(0))
     f['nys'] = f['feed'] == NYS
     f = f.sort_values(['symbol', 'day', 'pc', 'po', 'prior', 'nys'], ascending=[True, True, False, False, False, False])
-    p = f.drop_duplicates(['symbol', 'day'], keep='first').copy()
+    top = f.groupby(['symbol', 'day'], sort=False)[['pc', 'po']].transform('first')
+    tied = f[(f['pc'] == top['pc']) & (f['po'] == top['po'])]
+    p = tied.drop_duplicates(['symbol', 'day'], keep='first').copy()
+    multi = tied.groupby(['symbol', 'day'], sort=False)['feed'].agg(set)
+    multi = multi[multi.map(len) > 1]
+    if len(multi):
+        p = p.set_index(['symbol', 'day'])
+        for sym in multi.index.get_level_values(0).unique():
+            days = p.loc[sym].index
+            for i in range(1, len(days)):
+                opts = multi.get((sym, days[i]))
+                prev = p.at[(sym, days[i - 1]), 'feed']
+                if opts is not None and prev in opts and p.at[(sym, days[i]), 'feed'] != prev:
+                    p.loc[(sym, days[i])] = tied[(tied['symbol'] == sym) & (tied['day'] == days[i])
+                                                 & (tied['feed'] == prev)].iloc[0].drop(['symbol', 'day'])
+        p = p.reset_index()
     p['official_open'], p['official_close'] = p['po'], p['pc']
     p['open'] = p['auc_open'].fillna(p['open'])
     p['close'] = p['auc_close'].fillna(p['close'])

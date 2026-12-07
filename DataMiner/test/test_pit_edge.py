@@ -46,6 +46,22 @@ class TestMeanBootstrap(unittest.TestCase):
         b1 = mean_bootstrap(DATES, d[1:], [1.0], block=40, draws=4000)
         self.assertLess(abs(b0['redrawn'] - b1['redrawn']) / b1['redrawn'], 0.1)
 
+    def test_redraws_counted_only_until_the_last_required_draw(self):
+        x = np.ones(112)
+        b = mean_bootstrap(DATES, DATES[:112], x, block=40, draws=10_000)
+        rng = np.random.default_rng(20261206)
+        from dataminer.pit._edge import _draw_sums
+        need, rejected, accepted = 10_000, 0, 0
+        while accepted < need:
+            s, n = _draw_sums([np.r_[np.ones(112), np.zeros(288)], np.r_[np.ones(112), np.zeros(288)]], 400, 40,
+                              10_000, rng)
+            for ok in n > 0:
+                if accepted == need:
+                    break
+                accepted += bool(ok)
+                rejected += not ok
+        self.assertEqual(b['redrawn'], rejected)
+
     def test_rows_off_calendar_rejected(self):
         with self.assertRaises(ValueError):
             mean_bootstrap(DATES[:10], DATES[5:15], np.ones(10), draws=10)

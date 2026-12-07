@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from dataminer.pit._edge import diff_bootstrap, mean_bootstrap, member_rs_rank, verdict
-from dataminer.pit._lift import match, pit_exit, trade
+from dataminer.pit._lift import entry_status, match, pit_exit, trade
 from dataminer.pit._select import write_picks
 from dataminer.swing import kell_frame
 from dataminer.swing._kell import MIN_RISK_ATR, market_uptrend, one_at_a_time
@@ -59,7 +59,7 @@ def load():
 
 def manifest(c, mem, roster, spx, sessions) -> dict:
     files = {k: sha(open(f'{PANEL}/{k}', 'rb').read()) for k in
-             ('panel.parquet', 'members.parquet', 'reuse_rulings.json', 'roster.json')}
+             ('panel.parquet', 'members.parquet', 'reuse_rulings_r2.json', 'roster.json')}
     code = {os.path.relpath(p, HERE): sha(open(p, 'rb').read()) for p in CODE}
     return {'files': files, 'code': code, 'settings': json.loads(json.dumps(SETTINGS)),
             'sessions': sha(','.join(d.strftime('%Y-%m-%d') for d in sessions).encode()),
@@ -139,13 +139,6 @@ def prepare(fr: dict, member: pd.DataFrame, spx: pd.Series, sessions) -> tuple:
     return arrays, masks, sessions[(sessions >= lo) & (sessions <= hi)]
 
 
-def eligible(a: dict, i: int) -> bool:
-    """Next-session entry possible: a bar on the next session and MIN_RISK_ATR passed at its open."""
-    if i + 1 >= len(a['close']) or not np.isfinite(a['open'][i + 1]) or not np.isfinite(a['close'][i + 1]):
-        return False
-    return bool(a['open'][i + 1] - a['stop'][i] >= MIN_RISK_ATR * a['atr'][i])
-
-
 def pool_of(arrays: dict, masks: dict) -> dict:
     pool = {}
     for s, m in masks.items():
@@ -165,7 +158,7 @@ def replay(arrays: dict, masks: dict, kinds: dict, stop_mode: str, zero_signals:
         for i in np.flatnonzero(sig):
             r = pit_exit(a, int(i), a['stop'][i], *E0, stop_mode, zero_signals)
             res[int(i)] = r
-            if r.reason not in ('skipped', 'no_bar'):
+            if entry_status(a, int(i), a['stop'][i]) == 'entered':
                 ex[i] = r.exit if r.exit >= 0 else len(sig)          # unresolved: occupied to the end
         for i in np.flatnonzero(one_at_a_time(sig, ex)):
             t = trade(a, int(i), a['stop'][i], *E0, stop_mode, zero_signals)
@@ -215,7 +208,7 @@ def dry() -> None:
             a = arrays[s]
             for i in np.flatnonzero(mk['signal']):
                 raw += 1
-                elig += eligible(a, int(i))
+                elig += entry_status(a, int(i), a['stop'][i]) == 'entered'
                 cands.append(sum(abs(p[2] - a['rs'][i]) <= BAND and p[0] != s for p in pool.get(a['days'][i], [])))
         cands = np.asarray(cands)
         lines.append(f'{which}: window {window[0].date()}..{window[-1].date()} ({len(window)} sessions); raw signals '
@@ -258,6 +251,8 @@ def run() -> None:
     boot = {L: mean_bootstrap(window, runs['primary'][1]['date'], runs['primary'][1]['lift'], block=L)
             for L in BLOCKS}
     stress = {k: mean_bootstrap(window, runs[k][1]['date'], runs[k][1]['lift']) for k in ('recovery', 'close_stops')}
+    if any(len(r[1]) == 0 for r in runs.values()):
+        raise SystemExit('empty cohort: data check failed -> inconclusive (nothing written)')
     sig, mt, cnt = runs['primary']
     entered = cnt['taken'] + cnt['unresolved_signals'] + cnt['controls_entered']
     trunc = int((sig['ended'] == 'truncated').sum()) if len(sig) else 0

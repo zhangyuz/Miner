@@ -45,15 +45,21 @@ def _bounds(est: float, boot: np.ndarray, draws: int, redrawn: int) -> dict:
 
 
 def _resample(arrays: list, ok, stat, T: int, block: int, draws: int, seed: int) -> tuple:
-    rng, got, redrawn = np.random.default_rng(seed), [], 0
-    while sum(len(g) for g in got) < draws:
+    """Accepted draws in generation order up to `draws`; rejections are counted only before the last accepted one."""
+    rng, got, redrawn, have = np.random.default_rng(seed), [], 0, 0
+    while have < draws:
         sums = _draw_sums(arrays, T, block, draws, rng)
         good = ok(sums)
+        pos = np.flatnonzero(good)
+        if len(pos) >= draws - have:
+            cut = pos[draws - have - 1] + 1
+            good, sums = good[:cut], [z[:cut] for z in sums]
         redrawn += int((~good).sum())
         got.append(stat(sums)[good])
+        have += int(good.sum())
         if redrawn > 50 * draws:
             raise RuntimeError('too few trades for the block bootstrap')
-    return np.concatenate(got)[:draws], redrawn
+    return np.concatenate(got), redrawn
 
 
 def mean_bootstrap(sessions, dates, x, block: int = BLOCK, draws: int = DRAWS, seed: int = SEED) -> dict:

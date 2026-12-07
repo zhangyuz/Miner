@@ -20,6 +20,14 @@ from dataminer.swing._kell_research import ExitResult, net_r
 FINISHED = ('stop', 'trail', 'time', 'ended')
 
 
+def entry_status(a: dict, i: int, stop: float) -> str:
+    """'no_bar' (no next-session bar), 'skipped' (MIN_RISK_ATR fails at that open) or 'entered'; uses no outcome."""
+    o, c = a['open'], a['close']
+    if i + 1 >= len(c) or not np.isfinite(o[i + 1]) or not np.isfinite(c[i + 1]):
+        return 'no_bar'
+    return 'entered' if o[i + 1] - stop >= MIN_RISK_ATR * a['atr'][i] else 'skipped'
+
+
 def pit_exit(a: dict, i: int, stop: float, trail: str, cap, stop_mode: str, zero: bool = False) -> ExitResult:
     """E0-style exit on venue bars placed on the session calendar (missing sessions are NaN rows; edge spec:
     Signals, trades, controls). Entry at the next session's open ('no_bar' if that session is missing). The entry day
@@ -31,13 +39,10 @@ def pit_exit(a: dict, i: int, stop: float, trail: str, cap, stop_mode: str, zero
     o, lo, c, atr = a['open'], a['low'], a['close'], a['atr']
     line = a['ema20'] if trail == 'ema20' else np.fmin(a['ema20'], a['sma50'])
     n = len(c)
-    if i + 1 >= n:
-        return ExitResult(np.nan, np.nan, -1, 'open')
+    status = entry_status(a, i, stop)
+    if status != 'entered':
+        return ExitResult(np.nan, np.nan, -1, status)
     entry = o[i + 1]
-    if not np.isfinite(entry) or not np.isfinite(c[i + 1]):
-        return ExitResult(np.nan, np.nan, -1, 'no_bar')
-    if not entry - stop >= MIN_RISK_ATR * atr[i]:
-        return ExitResult(np.nan, np.nan, -1, 'skipped')
     risk, pending = (entry - stop) / entry, None
     for j in range(i + 1, n):
         if not np.isfinite(c[j]):
@@ -98,8 +103,7 @@ def match(signals: DataFrame, pool: dict, arrays: dict, trail: str, cap, k: int 
                 if r is None:
                     continue
             else:                                   # PIT: chosen when entered; the outcome never decides selection
-                x = pit_exit(a, i, stop, trail, cap, stop_mode, zero)
-                if x.reason in ('skipped', 'no_bar'):
+                if entry_status(a, i, stop) != 'entered':
                     continue
                 r = trade(a, i, stop, trail, cap, stop_mode, zero)
                 if r is None:

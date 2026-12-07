@@ -83,8 +83,7 @@ def match(c: pd.DataFrame, mt: dict, fr: dict) -> dict:
         t = mt.get(g['symbol'].iloc[0])
         if t not in fr:
             continue
-        m = fr[t]['close']
-        m.index = m.index.date
+        m = pd.Series(fr[t]['close'].to_numpy(), index=fr[t].index.date)     # never mutate the cached frame
         x = pd.Series(g['close'].to_numpy(), index=g['day']).pct_change()
         y = m.reindex(g['day']).pct_change()
         d = (x - y.to_numpy()).abs().dropna()
@@ -97,8 +96,13 @@ def lo_hi(g, d) -> bool:
     return g['day'].iloc[0] < d <= g['day'].iloc[-1]
 
 
-def build(reuse: dict, ruled_splits: dict | None = None) -> None:
-    ruled_splits = ruled_splits or {}
+SHARE_RATIOS = SPLIT_RATIOS + tuple(x for k in (1.5, 1.25, 4 / 3) for x in (k, 1 / k))   # incl. 3:2, 5:4, 4:3
+
+
+def build(reuse: dict, ruled_splits: dict | None = None, ruled_links: dict | None = None) -> None:
+    """ruled_links {new sid: old sid}: verified ticker changes the price rule could not link (exchange change at
+    the rename, or two candidates)."""
+    ruled_splits, ruled_links = ruled_splits or {}, ruled_links or {}
     from validate import frames
     spx = frames({'^SPX'}, end=HOLDOUT)['^SPX']['close']
     sessions = [d.date() for d in spx.index if START <= d.date() < END]
@@ -112,6 +116,7 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
     p = primary(feeds)
     c = chains(p, sessions, reuse)
     links, ambiguous = link_renames(c, sessions)
+    links.update(ruled_links)
     root = {}
     for sid in c['sid'].unique():
         r, seen = sid, set()
@@ -132,8 +137,7 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
     for sid, g in c.groupby('sid', sort=False):
         det = detect_splits(g)
         if sid in matched:
-            m = fr[matched[sid]]['close']
-            m.index = m.index.date
+            m = pd.Series(fr[matched[sid]]['close'].to_numpy(), index=fr[matched[sid]].index.date)
             ev = implied_events(pd.Series(g['close'].to_numpy(), index=g['day']), m)
             split_days = {d for d, k in ev if any(abs(k / r - 1) <= TOL for r in SPLIT_RATIOS)}
             got = {d for d, _ in det}
@@ -149,7 +153,7 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
         target[sid] = ev
         known_days |= {(root[sid], d) for d, _ in ev}
     c['f_known'], c['f_detected'] = series_factors(c, known), series_factors(c, detected)
-    is_split = lambda k: any(abs(k / r - 1) <= TOL for r in SPLIT_RATIOS)
+    is_split = lambda k: any(abs(k / r - 1) <= TOL for r in SHARE_RATIOS)
     c['f_split'] = series_factors(c, {sid: [(d, k) for d, k in ev if is_split(k)]
                                       for sid, ev in {**known, **detected}.items()})
     f = c['f_known'] * c['f_detected']
@@ -163,8 +167,7 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
     mdv = []
     for sid, t in matched.items():
         x = fr[t]
-        s_ = (x['close'] * x['volume'])
-        s_.index = s_.index.date
+        s_ = pd.Series((x['close'] * x['volume']).to_numpy(), index=x.index.date)
         g = c[c['sid'] == sid]
         mdv.append(pd.Series(s_.reindex(g['day']).to_numpy(), index=g.index))
     c['mongo_dv'] = pd.concat(mdv) if mdv else np.nan
@@ -221,18 +224,20 @@ def build(reuse: dict, ruled_splits: dict | None = None) -> None:
 
 
 def freeze() -> None:
-    """v2: rulings_draft.json = the v1 rulings plus v2's new candidates, ruled from prices and volume only; frozen to
-    the write-once reuse_rulings.json of v2."""
+    """v2: rulings_draft.json = the v1 rulings plus v2's, frozen to the write-once reuse_rulings_<rev>.json (rev from
+    the draft). 'link' rulings join a verified ticker change (new sid -> old sid)."""
     draft = json.load(open(f'{OUT}/rulings_draft.json'))
-    write_picks(f'{OUT}/reuse_rulings.json', draft)
-    reuse, splits = {}, {}
+    write_picks(f'{OUT}/reuse_rulings_{draft["rev"]}.json', draft)
+    reuse, splits, links = {}, {}, {}
     for r in draft['rulings']:
         d = date.fromisoformat(r['day'])
         if r['ruling'] == 'reuse':
             reuse.setdefault(r['symbol'], set()).add(d)
         elif r['ruling'] == 'split':
             splits.setdefault(r['sid'], []).append((d, float(r['k'])))
-    build(reuse, splits)
+        elif r['ruling'] == 'link':
+            links[r['sid']] = r['old_sid']
+    build(reuse, splits, links)
 
 
 if __name__ == '__main__':

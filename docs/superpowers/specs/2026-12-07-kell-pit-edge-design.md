@@ -1,6 +1,6 @@
 # Kell signal edge on survivorship-free data — design
 
-Revision 3 (after Codex design reviews 1-2 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
+Revision 4 (after Codex design reviews 1-3 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
 (`2026-12-06-kell-entry-research-design.md`, section "Survivorship gap"), run on the unfiltered signal set because
 stage 1 picked no feature. It reuses that spec's conventions unless this document says otherwise.
 
@@ -46,10 +46,17 @@ these fixes from the overlay final review:
    also dividend-adjusted, so older dollar volume is understated by the cumulative dividend factor, a few percent —
    immaterial for the coarse cost tiers, stated); otherwise raw venue close × raw venue volume × that day and feed's
    median ratio. Costs use the 50-session mean of `dv_cons` through the signal day.
-8. **Share volume** (signals' RVOL) is scaled by split factors only, not by spin-off or dividend factors.
+8. **Share volume** (signals' RVOL) is scaled by split factors only (2..50, 3:2, 5:4, 4:3 and reverses), not by
+   spin-off or dividend factors.
+11. **Venue stickiness.** When two feeds tie on official prices, the previous day's venue is kept (v2 r1 flipped NCLH
+    between feeds 32 times on days both reported 'official' prices). Removing those flips removed 67 spurious implied
+    events (228 → 161; split recall unchanged at 50/51).
+12. **Verified ticker changes** the price rule could not link (exchange move at the rename, or two candidates) are
+    ruled links: CBS→VIAC, FISV→FI, FLT→CPAY, DISCA→WBD (the 99 ended series were audited for a successor starting
+    within 5 sessions at ±25%; the other matches are acquisitions, mergers or spin-offs and stay ended).
 9. **Symbols** are the PIT members' and today's roster's (snapshot 2026-12-03, `roster.json`), so roster names that
    joined the index after the panel's end still have their pre-cutoff bars.
-10. **Rulings** in `reuse_rulings.json` (write-once): the v1 rulings plus CZR 2020-07-21 (ticker reuse when Eldorado
+10. **Rulings** in `reuse_rulings_r2.json` (write-once): the v1 rulings, the links in item 12, plus CZR 2020-07-21 (ticker reuse when Eldorado
     took the CZR ticker; ruled from price only).
 
 Also: `members.parquet` (fja S&P 500 list by symbol and day); ^SPX closes from Mongo for the market filter. The panel
@@ -101,7 +108,9 @@ As the entry spec ("Signals, trades and lift"), with these PIT specifics:
   pop or crossback from `kell_frame`, before occupancy or entry filters), ≥ 252 sessions, RS within ±0.10; sorted by
   series id, shuffled with `default_rng(crc32(f'{signal series id}{date:%Y-%m-%d}'))`. In that order each is traded
   with the signal's stop distance in ATR under the same calendar, exit, stop and ended rules; a candidate is chosen
-  when its trade is entered (a next-session bar and `MIN_RISK_ATR` passed at that open), up to 10. Selection uses no
+  when its trade is entered (a next-session bar and `MIN_RISK_ATR` passed at that open — one `entry_status` check
+  shared by the dry run, signals and controls; a candidate on its series' last bar has no next-session bar), up
+  to 10. Selection uses no
   outcome. Lift = signal net R − mean of the chosen controls' resolved net R. A signal with no resolved control is
   excluded and counted. An entered trade that is still open at the panel's end is **unresolved** and counted.
 
@@ -110,7 +119,8 @@ As the entry spec ("Signals, trades and lift"), with these PIT specifics:
 **Inference.** Circular moving-block bootstrap over the XNYS session calendar of the window, zero-trade sessions
 included. A draw concatenates ceil(T / L) blocks of L consecutive sessions, each starting uniformly in [0, T) and
 wrapping past the end, the last truncated so the draw has T sessions. The statistic is the drawn sessions' sum of
-lifts divided by their number of trades; a draw without a trade is redrawn and counted. 10,000 draws, seed 20261206.
+lifts divided by their number of trades; a draw without a trade is redrawn, counted only up to the last required
+accepted draw. An empty cohort in any replay is a failed data check. 10,000 draws, seed 20261206.
 LB = 5th percentile, UB = 95th percentile of the draws; the bootstrap tail fraction (1 + #{draw ≤ 0}) / (1 + draws)
 is reported. L = 40 primary; 60 and 90 are checks.
 

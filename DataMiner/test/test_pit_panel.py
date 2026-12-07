@@ -36,6 +36,12 @@ class TestPrimary(unittest.TestCase):
         self.assertEqual(p[p.day == SESS[20]].feed.iloc[0], NYS)
         self.assertFalse(p.official_close.iloc[-1])
 
+    def test_tied_official_prices_keep_yesterdays_venue(self):
+        nys = rows(NYS, 'N', SESS[:6], 10.0, 1e5, auc=True)
+        nas = rows(NAS, 'N', SESS[3:6], 10.1, 9e9, auc=True)          # Nasdaq also 'official', far more volume
+        p = primary(pd.concat([nys, nas]))
+        self.assertEqual(list(p.feed), [NYS] * 6)
+
     def test_high_low_cover_official_prices(self):
         f = rows(NYS, 'A', SESS[:1], 10.0, auc=True)
         f['auc_close'] = 10.5  # above the venue high (10.2)

@@ -542,3 +542,45 @@ user's decision.
   fixed at "no overlay" whatever confirm shows.
 - Per the user's priority, Kell falls back to alerts for manual trading. A follow-up spec will decide which alerts are
   worth taking.
+
+## Portfolio overlay — confirm and survivorship gap (2026-12-06)
+
+**Setup.**
+
+- Data: Databento official auction opens and closes. Membership is the fja S&P 500 point-in-time list (668 symbols
+  ever, unmatched member-days 0.03%).
+- Window: first decision 2019-04-30; returns 2019-05-01 to 2025-11-28 (6.6 years); price return. Nothing on or after
+  2025-12-01 was read.
+- Outputs: `~/miner-data/research/kell_overlay/` — `confirm_report.md`, `confirm_result.json` (commit f3ecedf),
+  `audit.txt`, `reuse_rulings.json`.
+
+**Verdict (pre-registered): no overlay.** No Kell variant passed the explore gate, so Kell does not become an
+automated portfolio strategy. It stays an alert source for manual trading.
+
+| Strategy | CAGR | Sharpe | MaxDD | Same strategy on today's roster (CAGR / Sharpe) |
+|---|---|---|---|---|
+| B0 12-1 momentum, top 20, SMA200 regime | 6.5% | 0.49 | −28% | 21.7% / 1.05 |
+| K pure Kell, 20 slots, E0 exit | 4.1% | 0.41 | −14% | 6.3% / 0.58 |
+| ^SPX price index | 13.7% | 0.85 | −34% | — |
+
+**Survivorship gap: today's roster inflates the result by 15.1 points of CAGR for B0 and 2.2 for K.** These are the
+PIT run minus the today's-roster run, on the same bars.
+
+- **B0 Sharpe falls from 1.05 to 0.49.** With today's roster, the backtest buys future index members during their
+  run-ups before inclusion: MRNA, CRWD and DDOG in 2020; APP, COIN, HOOD and DELL in 2024.
+- **K Sharpe falls from 0.58 to 0.41.** The pure Kell portfolio loses about 0.17 Sharpe to the bias.
+- **Neither strategy beats the S&P 500 price index once the bias is removed.**
+
+**Sensitivities.**
+
+- **Zero payoff for the 4 delistings B0 held:** B0's Sharpe falls to 0.28.
+- **Linked renames excluded:** B0 0.47, K 0.40.
+
+**Data findings.**
+
+- **Mongo never applied five 2025 splits:** FAST 2:1, IBKR 4:1, ORLY 15:1, NFLX 10:1, NKTR 1:15 reverse. In
+  `ticker_daily_info` these names show −50% to −93% (or +1450%) moves on their split days, and production
+  indicators on them are distorted. Not fixed here: a production data change needs the user's decision.
+- **Mongo `stock_splits` is unreliable as a split source.** It lists spin-offs as fractional splits and misses some
+  real splits. The confirm panel instead derives adjustments from Mongo's adjusted closes, persistent level shifts
+  only, and applies the rulings above.

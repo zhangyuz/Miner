@@ -1,6 +1,6 @@
 # Kell as an overlay on a momentum portfolio — design
 
-Date: 2026-12-06. Branch `kell-pit-data` (unmerged). Revision 2 (self-review: confirm warm-up, venue volume).
+Date: 2026-12-06. Branch `kell-pit-data` (unmerged). Revision 3 (self-reviews: confirm warm-up, venue volume; auction records, adjusted Mongo prices).
 
 ## Intent
 
@@ -43,7 +43,8 @@ production Kell signal (wedge pop or crossback).
 - The buy is market-on-open the next session.
 - There is **no `MIN_RISK_ATR` skip**: the order is decided at the prior close.
 - The position uses the Kell initial stop:
-  - it exits at min(stop, open) on the first session whose low ≤ stop;
+  - it exits at min(stop, open) on the first session after the entry day whose low ≤ stop; on the entry day only
+    the close is checked, and a close ≤ stop exits at that close;
   - it is then not re-entered that month without a new signal.
 - At each rebalance, a name that is no longer selected is sold at the open; a selected name already held is kept.
 - An unfilled slot holds cash.
@@ -81,11 +82,22 @@ monthly rebalance. No parameter is searched.
 | Confirm | bars from 2018-05-01; first decision 2019-04-30 (the first month-end with 252 sessions of Databento history); returns 2019-05-01 → 2025-11-28 (closed at the last close), about 79 months | Databento PIT S&P 500 (fja list, as-of join); bars from the entry-research data preparation | the decision |
 | Untouched | from 2025-12-01 | — | the momentum holdout stays unused; no price on or after 2025-12-01 is read |
 
+**Return basis.** Mongo bars are split- and dividend-adjusted, so explore returns are close to total return.
+Databento bars are raw; confirm adjusts splits only, so confirm returns are price return. Every comparison is made
+within one stage, on one basis: explore V against explore B0, confirm V against confirm B0 and the ^SPX price index.
+No number is compared across the two stages.
+
 **Confirm data preparation.** This follows the entry-research spec
 (`2026-12-06-kell-entry-research-design.md`), sections *Splits*, *Security identity* and *Stage-2 price
 conventions*. The differences:
 
-- Opens and closes are the official auction prices from Databento `statistics`, bought 2026-12-06.
+- Opens and closes are the official auction prices from Databento `statistics`, bought 2026-12-06: `stat_type` 1
+  (opening price) and 11 (closing price), the last record per (instrument, New York date, stat type).
+  - **Only a record with a defined price counts.** Nasdaq ITCH carries opening and closing records for NYSE-listed
+    names with an undefined (NaN) price (checked: JPM and KO on 2025-03-05). So the primary feed of a security-day is
+    the feed with a *priced* auction record, not just any auction record.
+  - Checked against Mongo on 2025-03-05: JPM open/close 251.25/251.53, AAPL close 235.74, MSFT close 401.02 all
+    match.
   - Where an auction price is missing, the venue bar is used and counted.
   - Above 1% of fills, the result carries "proxy fills".
 - The venue low is used only for the stop in variant A ("proxy stops"). The sensitivity checks the stop on the

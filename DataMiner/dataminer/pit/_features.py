@@ -21,8 +21,6 @@ def entry_features(bars: DataFrame) -> DataFrame:
     prior_v = v.shift(1)
     base_v = prior_v.rolling(VOL_WINDOW).mean()
     rng = h - lo
-    bar = pd.Series(np.arange(len(bars), dtype=float), index=bars.index)
-    last_high = bar.where(h >= top).ffill()
     out = DataFrame(index=bars.index)
     out['F1'] = c / top
     out['F2'] = prior_v.rolling(QUIET_WINDOW).mean() / base_v
@@ -30,7 +28,18 @@ def entry_features(bars: DataFrame) -> DataFrame:
     out['F4'] = (o / c.shift(1) - 1).abs()
     out['F5'] = ((c - lo) / rng.where(rng > 0)).fillna(0.5).where(rng.notna())
     out['F6'] = c / c.shift(TREND_WINDOW) - 1
-    out['F7'] = (bar - last_high).where(top.notna())
+    out['F7'] = pd.Series(_sessions_since_max(h.to_numpy(), HIGH_WINDOW), index=bars.index).where(top.notna())
+    return out
+
+
+def _sessions_since_max(x: np.ndarray, window: int) -> np.ndarray:
+    """Sessions since the most recent bar holding the max of the trailing `window` values (NaN before a full
+    window)."""
+    out = np.full(len(x), np.nan)
+    if len(x) < window:
+        return out
+    w = np.lib.stride_tricks.sliding_window_view(x, window)[:, ::-1]  # newest first
+    out[window - 1:] = np.argmax(np.where(np.isnan(w), -np.inf, w), axis=1)
     return out
 
 

@@ -115,3 +115,14 @@ def write_picks(path, picks: dict) -> None:
     fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     with os.fdopen(fd, 'w') as fh:
         json.dump(picks, fh, indent=2, default=str)
+
+
+SIGNAL_END, EXIT_END = '2018-03-01', '2018-05-01'  # explore: signal date < SIGNAL_END, exit date < EXIT_END
+
+
+def explore_window(signal_date, exit_date) -> bool:
+    """True when a trade belongs to the stage-1 explore set (exit_date NaT = unfinished -> False)."""
+    import pandas as pd
+    if pd.isna(exit_date):
+        return False
+    return pd.Timestamp(signal_date) < pd.Timestamp(SIGNAL_END) and pd.Timestamp(exit_date) < pd.Timestamp(EXIT_END)

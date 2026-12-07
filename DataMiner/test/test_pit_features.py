@@ -49,6 +49,14 @@ class TestEntryFeatures(unittest.TestCase):
         self.assertEqual(f['F7'].iloc[310], 10)
         self.assertEqual(f['F7'].iloc[300], 0)
 
+    def test_f7_high_set_before_the_first_full_window(self):
+        c = np.concatenate([np.linspace(10, 50, 101), np.linspace(49, 30, 220)])  # max at bar 100, then falls
+        b = bars(c)
+        b['high'] = b['close']
+        f = entry_features(b)
+        self.assertEqual(f['F7'].iloc[300], 200)
+        self.assertEqual(f['F7'].iloc[251], 151)
+
     def test_short_history_is_nan(self):
         f = entry_features(bars(np.linspace(10, 20, 100)))
         for k in ('F1', 'F6', 'F7'):

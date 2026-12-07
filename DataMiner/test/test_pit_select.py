@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from dataminer.pit._select import block_bootstrap, cutoffs, favourable, monotone, pick, quintile, write_picks
+from dataminer.pit._select import (block_bootstrap, cutoffs, explore_window, favourable, monotone, pick, quintile,
+                                  write_picks)
 
 
 class TestQuintiles(unittest.TestCase):
@@ -111,6 +112,15 @@ class TestPick(unittest.TestCase):
 
     def test_f8_never_picked(self):
         self.assertFalse(pick(table('F8', UP, UP, 0.0001))['F8']['picked'])
+
+
+class TestExploreWindow(unittest.TestCase):
+    def test_explore_window(self):
+        T = pd.Timestamp
+        self.assertTrue(explore_window(T('2018-02-28'), T('2018-04-30')))
+        self.assertFalse(explore_window(T('2018-02-28'), T('2018-05-01')))
+        self.assertFalse(explore_window(T('2018-03-01'), T('2018-03-20')))
+        self.assertFalse(explore_window(T('2018-02-28'), pd.NaT))
 
 
 class TestWritePicks(unittest.TestCase):

@@ -1,6 +1,6 @@
 # Kell signal edge on survivorship-free data — design
 
-Revision 2 (after Codex design review 1 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
+Revision 3 (after Codex design reviews 1-2 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
 (`2026-12-06-kell-entry-research-design.md`, section "Survivorship gap"), run on the unfiltered signal set because
 stage 1 picked no feature. It reuses that spec's conventions unless this document says otherwise.
 
@@ -31,8 +31,9 @@ The overlay panel is rebuilt as v2 in `~/miner-data/research/kell_panel_v2/`; th
 frozen overlay results were computed from them. Same sources and rules as v1 (overlay spec, `overlay_data.py`), with
 these fixes from the overlay final review:
 
-1. **Holdout bound in the query.** Every Mongo read (bars for matching, ^SPX) has `trade_date < 2025-12-01` in the
-   query, and no loader-wide minimum-history screen; history requirements apply per decision date.
+1. **Holdout bound in the query.** Every Mongo read (bars for matching, ^SPX) has `trade_date < '2025,12,01'` in the
+   query (Mongo's string format `YYYY,MM,DD,...`), and no loader-wide minimum-history screen; history requirements
+   apply per decision date. The runner asserts the last ^SPX date is 2025-11-28.
 2. **Mongo symbols.** Mongo stores dotted tickers (`BRK.B`); the match uses them as is (v1 turned them into dashes and
    so never matched BRK.B or BF.B).
 3. **One event per corporate action.** `implied_events` finds events sequentially: once an event is found, the level
@@ -41,9 +42,15 @@ these fixes from the overlay final review:
    earlier segments of the same series (v1 left JEC unadjusted for J's 2024 spin-off: a false −15% splice).
 5. **Bars and auctions joined across months** on (feed, symbol, New York date) after all months are read.
 6. **Jump audit** sorted by series and day; explained events keyed by series.
-7. **Dollar volume on one basis.** `dv_cons` = Mongo close × Mongo volume (invariant to Mongo's adjustment basis)
-   for matched segments; otherwise raw venue close × raw venue volume × that day and feed's median consolidated/venue
-   ratio. Costs use the 50-session mean of `dv_cons` through the signal day.
+7. **Dollar volume.** `dv_cons` = Mongo close × Mongo volume for matched segments (split-invariant; Mongo's close is
+   also dividend-adjusted, so older dollar volume is understated by the cumulative dividend factor, a few percent —
+   immaterial for the coarse cost tiers, stated); otherwise raw venue close × raw venue volume × that day and feed's
+   median ratio. Costs use the 50-session mean of `dv_cons` through the signal day.
+8. **Share volume** (signals' RVOL) is scaled by split factors only, not by spin-off or dividend factors.
+9. **Symbols** are the PIT members' and today's roster's (snapshot 2026-12-03, `roster.json`), so roster names that
+   joined the index after the panel's end still have their pre-cutoff bars.
+10. **Rulings** in `reuse_rulings.json` (write-once): the v1 rulings plus CZR 2020-07-21 (ticker reuse when Eldorado
+    took the CZR ticker; ruled from price only).
 
 Also: `members.parquet` (fja S&P 500 list by symbol and day); ^SPX closes from Mongo for the market filter. The panel
 is rebuilt from prices and counts only; the audit prints no returns.
@@ -55,24 +62,30 @@ is rebuilt from prices and counts only; the audit prints no returns.
   equal-weight market return uses that day's members; the excess return is ranked (pandas average rank, pct) among
   that day's members with a finite value. (The overlay code masked prices first, which dropped new members' RS for
   63 sessions.)
-- **Roster (survivorship comparison).** Membership is today's roster: the latest Mongo `spx` snapshot (its date is
-  reported), applied to every day. Each roster ticker maps to exactly one series: the series whose last symbol is the
-  ticker and whose bars reach the panel's last session. Unmapped roster tickers are counted. The gap measures the
-  effect of changing the universe, ranks and control pool included.
+- **Roster (survivorship comparison).** Membership is today's roster: the Mongo `spx` snapshot of 2026-12-03,
+  applied to every day. Each roster ticker maps to exactly one series: the series whose last symbol is the ticker and
+  whose bars reach the panel's last session. Unmapped roster tickers are counted and the gap is reported on the
+  mapped roster. The gap measures the effect of changing the universe, ranks and control pool included.
 - A trade keeps its full path after its series leaves the index.
 
 ## Signals, trades, controls
 
 As the entry spec ("Signals, trades and lift"), with these PIT specifics:
 
-- Production `kell_frame` (wedge pop | EMA crossback), market filter, RS line; ≥ 252 sessions of the series' own
-  history on the signal date.
+- Production `kell_frame` (wedge pop | EMA crossback) called with `market_ok` and `market_close=^SPX` (RS-line gate
+  on); ≥ 252 sessions of the series' own history on the signal date. Indicators are computed on observed bars, then
+  placed on the session calendar.
+- **Timing (proxy, labelled).** A signal uses the day's official close and the venue's full UTC-day high, low and
+  volume, which can include prints after the close. The primary venue is the listing venue, public before the open
+  (ruling: the data identifies it by its auction records, which may be filed after the close; the listing itself is
+  not new information).
 - **Window.** Signal dates from the first date with 252 sessions of history through the 32nd session before the
   panel's last session, so every E0 trade (at most 31 sessions) resolves inside the panel. Nothing is dropped as open.
 - **Calendar.** Each series is placed on the XNYS session calendar between its first and last bar. Entry is at the
   next *session's* open; if that session has no bar the signal is skipped and counted. The 30-session cap counts
-  calendar sessions. On a missing session inside a trade nothing is checked; an exit due at a missing open fills at
-  the next available open. The primary venue of a day is the listing venue (public before the open), identified in
+  calendar sessions. On a missing session inside a trade nothing is checked; a pending exit (trail, or the cap even
+  when the cap session is missing) fills at the next valid open. Precedence on a bar: a pending exit fills at the
+  open first, then the stop, then the trail/cap check for the next open. The primary venue of a day is the listing venue (public before the open), identified in
   the data by its auction records; fills are labelled proxies when no official price exists.
 - One trade per series at a time on the unfiltered signals (`one_at_a_time`); a position stays occupied until its
   exit.
@@ -80,35 +93,46 @@ As the entry spec ("Signals, trades and lift"), with these PIT specifics:
   two cost sides.
 - **Stops (proxy).** The venue low can include extended-hours prints. On the entry day only the close is checked and
   the stop fills at that close. Later days: low ≤ stop fills at min(stop, open).
-- **Ended.** A series whose bars end before the panel's last session has ended. A trade open on its last bar exits at
-  the last close, reason `ended`, signals and controls alike. Merger consideration is not available; the last close
-  stands in for it (stated).
-- **Controls.** Same day, same universe, uptrend (close > SMA200, SMA50 > SMA200), no raw Kell flag that day, ≥ 252
-  sessions, RS within ±0.10; sorted, shuffled with the frozen crc32 seed. In that order each is traded with the
-  signal's stop distance in ATR under the same calendar, exit, stop and ended rules; a candidate is used when its
-  trade is entered (passes `MIN_RISK_ATR` at its next-session open), up to 10. Inside the window every entered trade
-  resolves, so selection uses no outcome. Lift = signal net R − mean control net R. A signal with 1-9 controls uses
-  their mean; with none it is excluded and counted.
+- **Ended.** A series whose bars end before the panel's last session has ended. A trade still open after its last
+  bar settles at the last close, reason `ended`, signals and controls alike. Merger consideration is not available;
+  the last close stands in for it (stated). An ended series is **terminated** when its last symbol never trades
+  again in the panel, else **truncated** (an identity-chain break); both are counted.
+- **Controls.** Same day, same universe, uptrend (close > SMA200, SMA50 > SMA200), no raw Kell flag that day (wedge
+  pop or crossback from `kell_frame`, before occupancy or entry filters), ≥ 252 sessions, RS within ±0.10; sorted by
+  series id, shuffled with `default_rng(crc32(f'{signal series id}{date:%Y-%m-%d}'))`. In that order each is traded
+  with the signal's stop distance in ATR under the same calendar, exit, stop and ended rules; a candidate is chosen
+  when its trade is entered (a next-session bar and `MIN_RISK_ATR` passed at that open), up to 10. Selection uses no
+  outcome. Lift = signal net R − mean of the chosen controls' resolved net R. A signal with no resolved control is
+  excluded and counted. An entered trade that is still open at the panel's end is **unresolved** and counted.
 
 ## Pre-registered verdict (PIT, E0, proxy stops, ended at last close)
 
-**Inference.** Moving-block bootstrap over the XNYS session calendar of the window, zero-trade sessions included.
-A draw concatenates blocks of L consecutive sessions, each starting uniformly in [0, T − L], until it has T sessions
-(the last block truncated). The statistic is (sum of the drawn sessions' lifts) / (number of drawn trades); draws with
-no trade are redrawn and counted. 10,000 draws, seed 20261206. Lower bound LB = 5th percentile, upper bound UB = 95th
-percentile of the draws (one-sided 95% bounds; together a 90% interval); p = (1 + #{draw ≤ 0}) / (1 + draws).
-L = 40 primary; L = 60 and 90 are checks.
+**Inference.** Circular moving-block bootstrap over the XNYS session calendar of the window, zero-trade sessions
+included. A draw concatenates ceil(T / L) blocks of L consecutive sessions, each starting uniformly in [0, T) and
+wrapping past the end, the last truncated so the draw has T sessions. The statistic is the drawn sessions' sum of
+lifts divided by their number of trades; a draw without a trade is redrawn and counted. 10,000 draws, seed 20261206.
+LB = 5th percentile, UB = 95th percentile of the draws; the bootstrap tail fraction (1 + #{draw ≤ 0}) / (1 + draws)
+is reported. L = 40 primary; 60 and 90 are checks.
 
-- **Edge holds:** primary mean ≥ 0.05R and LB > 0 at L = 40, 60 and 90; and in the **joint stress** — stops on the
-  close only (fills at that close) and signals' `ended` trades paying −100% (controls' at the last close), a full
-  replay including trade selection — mean > 0 and LB > 0 at L = 40.
-- **No worthwhile edge:** primary UB < 0.05R at L = 40.
-- **Inconclusive:** anything else, or a failed data check (panel audit: unmatched member-days ≥ 2%; or signals
-  without controls > 5%).
+**Replays.** Primary: proxy stops, ended at the last close. Two stresses, each a full replay including trade
+selection: **recovery** — signals' `ended` trades pay −100% (controls' settle at the last close), primary stops;
+**close stops** — stops checked on the close only and filled at that close.
+
+**Data checks** (any failure → inconclusive): panel unmatched member-days < 2%; PIT signals without a resolved
+control ≤ 5% of taken PIT signals; unresolved entered trades (signals and controls) ≤ 0.1%; signals' `ended` trades
+on truncated series ≤ 1% of taken signals; bootstrap redraws ≤ 1% of draws.
+
+**Verdict, in this order.**
+
+1. A failed data check: **inconclusive**.
+2. *Holds*: primary mean ≥ 0.05R and LB > 0 at L = 40, 60 and 90, and each stress mean > 0 and LB > 0 at L = 40.
+   *None*: primary UB < 0.05R at L = 40.
+3. Holds and not none: **edge holds** — evidence of a positive lift with a point estimate of at least 0.05R.
+   None and not holds: **no worthwhile edge**. Both or neither: **inconclusive**.
 
 0.05R is half the edge measured on current members; below it, after costs, an alert is not worth a manual trade. The
-rule requires a material point estimate and a lower bound above zero, not a lower bound above 0.05R: the user's
-decision is keep vs drop, and a bound above 0.05R would need about twice the sample this window has.
+rule asks for a material point estimate and a lower bound above zero, not a lower bound above 0.05R (ruling: the
+user's decision is keep vs drop the alerts, and a positive lift of material size is the bar for keeping them).
 
 ## Reported, not gating
 
@@ -118,7 +142,6 @@ decision is keep vs drop, and a bound above 0.05R would need about twice the sam
 - Lift by stage (wedge pop, crossback), by calendar year, and for signals from names that later left the index vs
   names still members at the panel end (and, of the departed, those whose bars ended).
 - Counts: signals, taken, skipped (`MIN_RISK_ATR`), no control, ended, dropped open, proxy fills.
-- The `sma50/120` exit as a diagnostic.
 
 ## Outputs
 
@@ -126,9 +149,11 @@ decision is keep vs drop, and a bound above 0.05R would need about twice the sam
 
 - `manifest.json`, write-once, written by `--dry` before any outcome is computed: commit, sha256 of the panel v2 and
   members files, ^SPX bound, roster snapshot date and its series map, window, every setting above.
-- `--dry` computes signals and entries only and prints counts (signals, taken, skipped, no next-session bar, ended
-  series, roster mapping, controls available) — never an R or a return.
-- The full run refuses to start unless `manifest.json` matches the current inputs and commit's settings; it writes
+- `--dry` computes signals and next-session entry eligibility only (before occupancy, which needs exits) and prints
+  counts — raw signals, eligible entries, ended series (terminated / truncated), roster mapping, control candidates
+  per signal — never an exit, an R or a return. It writes the manifest: commit, sha256 of the runner and
+  `dataminer/pit` modules, of the panel, members, rulings, roster map and session calendar, and of the ^SPX series.
+- The full run recomputes every hash and refuses to start on any mismatch; it writes
   `trades_<universe>.pkl`, `edge_report.md` and write-once `edge_result.json` (estimates, bounds, verdict).
 - The result is appended to `docs/plans/2026-12-01-kell-stages.md`.
 

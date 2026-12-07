@@ -324,7 +324,7 @@ def run() -> None:
                           for t in pm['ticker']])
     fmt = lambda b: f"{b['est']:+.4f}R [LB {b['lo']:+.4f}, UB {b['hi']:+.4f}], tail {b['p']:.4f}, redrawn {b['redrawn']}"
     lines = ['# Kell signal edge on survivorship-free S&P 500 data', '',
-             f'Spec: docs/superpowers/specs/2026-12-07-kell-pit-edge-design.md (rev 3). Manifest {os.path.basename(path)}.',
+             f'Spec: docs/superpowers/specs/2026-12-07-kell-pit-edge-design.md (rev 6). Manifest {os.path.basename(path)}.',
              f'Window: signals {window[0].date()} .. {window[-1].date()} ({len(window)} sessions). Panel v2.',
              f'Roster {roster["as_of_date"]}: {len(mapped)} mapped, unmapped {unmapped}.', '',
              f'## Verdict: **{v}**', '',

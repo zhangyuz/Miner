@@ -611,3 +611,82 @@ Explore has no traded close in Mongo, so it runs with no floor; these are S&P na
 - B0 and K are unchanged by the correction.
 
 **Verdict: still no overlay.**
+
+## Kell signal edge on survivorship-free S&P 500 data (2026-12-07)
+
+Spec: `docs/superpowers/specs/2026-12-07-kell-pit-edge-design.md`, rev 6. It went through six Codex reviews; round 6
+was cut off by Codex's usage limit, so a self-review stood in for it. Panel v2 is in
+`~/miner-data/research/kell_panel_v2/`. Results are in `~/miner-data/research/kell_edge/`: `edge_report.md`, the
+write-once `edge_result.json` and `manifest_c218f9a176ad.json`. The report header says "rev 3"; it was a stale
+label, since fixed in code.
+
+**Verdict (pre-registered): inconclusive.**
+
+- **Window and sample.**
+  - Signals 2019-05-01 to 2025-10-14.
+  - 1,851 PIT trades, each matched to up to 10 controls (18,503 controls in all).
+  - No unresolved trades and no signals without controls.
+  - 99.5% of entries filled at the official open.
+
+| Measure | Value |
+|---|---|
+| Mean lift (40-session blocks) | **+0.086R** |
+| 90% interval, 40-session blocks | [−0.0003, +0.178] |
+| Lower bound, 60-session blocks | +0.008 |
+| Lower bound, 90-session blocks | +0.018 |
+| Close-only stops: mean lift | +0.059R |
+| Close-only stops: lower bound | −0.027 |
+
+- **Why the test was inconclusive.** The point estimate clears 0.05R. The lower bound at the primary block length
+  (40) touches zero, and the close-stop stress fails. "No worthwhile edge" is ruled out because the upper bound is
+  0.178.
+- **Recovery stress.** Identical to the primary run: no signal trade was open when its series ended.
+
+**Raw net R per trade, after costs.**
+
+| Universe | Signals | Controls | Lift |
+|---|---|---|---|
+| PIT | +0.108R | +0.021R | +0.086R |
+| Today's roster | +0.210R | +0.072R | +0.137R |
+
+**Survivorship gap (PIT minus roster).**
+
+- Raw R: **−0.10R**, interval [−0.17, −0.04].
+- Lift: −0.05R, interval [−0.11, +0.01].
+- So half of the raw R measured on today's roster is survivorship, and part of the lift is too.
+
+**Where the edge comes from.**
+
+| Stage | Trades | Lift |
+|---|---|---|
+| EMA crossback | 1,771 | +0.094R |
+| Wedge pop | 80 | −0.10R |
+
+| Later membership | Trades | Lift |
+|---|---|---|
+| Still a member on 2025-11-28 | 1,635 | +0.107R |
+| Left the index, still trading | 104 | −0.15R |
+
+- Lift was positive in every year except 2022 (n=48).
+
+**Reading.**
+
+- There is no proof that the alert's edge survives survivorship.
+- The best estimate is still positive, about +0.09R per trade over a random comparable stock and about +0.11R in
+  absolute terms. That is small: roughly 0.1 of the risk per trade, before slippage beyond the modelled costs.
+- Wedge pops show no edge.
+
+**Panel v2 findings that also affect the v1 (overlay) results.** These were found during the v2 work and were not
+re-run for the overlay:
+
+- v1 had 32 duplicate implied events, and its venue flip-flops created about 67 spurious implied events.
+- Two XNYS sessions (2023-05-24 and 2025-07-23) were missing for every stock.
+- Mongo matching missed BRK.B and BF.B.
+- The JEC/J splice carried a false −15% jump.
+- New index members lacked an RS rank for 63 sessions.
+- FLT/CPAY, FISV/FI, CBS/VIAC and DISCA/WBD were unlinked.
+- The CZR ticker reuse was not ruled.
+
+The Codex final review of the overlay also lists engine issues: auction-sized orders, end-of-day cost tiers, a cash
+first month, and sensitivities that reuse the main p-value. Its verdict ("no overlay") had a wide margin (B0 Sharpe
+0.49 vs SPX 0.85), but it has not been re-verified on panel v2.

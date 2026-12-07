@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,08,00,00,00,000000",
-    "ticker": "VELO",
-    "open": 425.25,
-    "high": 425.25,
-    "low": 330.75,
-    "close": 335.4750061035,
-    "volume": 15044.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,11,00,00,00,000000",
     "ticker": "VELO",
     "open": 346.5,

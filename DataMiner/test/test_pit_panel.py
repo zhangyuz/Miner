@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from dataminer.pit._panel import adjust, chains, detect_splits, jumps, link_renames, primary
+from dataminer.pit._panel import adjust, chains, detect_splits, implied_events, jumps, link_renames, primary
 
 NYS, NAS = 'XNYS.PILLAR', 'XNAS.ITCH'
 SESS = [date(2020, 1, 1) + timedelta(days=k) for k in range(200)]
@@ -49,6 +49,13 @@ class TestChains(unittest.TestCase):
         self.assertEqual(chains(p, SESS, {}).sid.nunique(), 2)
         p = primary(rows(NYS, 'A', SESS[:5] + SESS[15:20]))   # exactly 10 missing
         self.assertEqual(chains(p, SESS, {}).sid.nunique(), 1)
+
+    def test_non_session_rows_dropped_and_do_not_break(self):
+        sess = [d for d in SESS if d.weekday() < 5]
+        days = [d for d in SESS[:30]]                         # includes weekend UTC spill-over bars
+        c = chains(primary(rows(NYS, 'A', days)), sess, {})
+        self.assertEqual(c.sid.nunique(), 1)
+        self.assertTrue(all(d.weekday() < 5 for d in c.day))
 
     def test_sid_names_symbol_and_first_day(self):
         c = chains(primary(rows(NYS, 'A', SESS[3:6])), SESS, {})
@@ -104,6 +111,34 @@ class TestSplits(unittest.TestCase):
         got = detect_splits(one(c, v))
         self.assertEqual(len(got), 1)
         self.assertAlmostEqual(got[0][1], 0.1)
+
+    def test_twenty_for_one_detected(self):
+        c = np.r_[np.full(20, 2000.0), np.full(20, 100.0)]
+        v = np.r_[np.full(20, 100.0), np.full(20, 2000.0)]
+        self.assertEqual(detect_splits(one(c, v)), [(SESS[20], 20)])
+
+    def test_three_for_two_sized_crash_is_not_a_split(self):
+        c = np.r_[np.full(20, 90.0), np.full(20, 60.0)]          # -33% with a volume spike
+        v = np.r_[np.full(20, 1000.0), np.full(20, 2000.0)]
+        self.assertEqual(detect_splits(one(c, v)), [])
+
+    def test_implied_events_from_adjusted_reference(self):
+        raw = pd.Series(np.r_[np.full(8, 100.0), np.full(6, 25.0), np.full(6, 20.0)], index=SESS[:20])  # 4:1 split
+        ref = pd.Series(np.r_[np.full(14, 25.0), np.full(6, 20.0)], index=SESS[:20])                  # then a crash
+        ev = implied_events(raw, ref)
+        self.assertEqual([d for d, _ in ev], [SESS[8]])
+        self.assertAlmostEqual(ev[0][1], 4.0)
+
+    def test_implied_events_ignore_one_bad_reference_bar(self):
+        raw = pd.Series(np.full(20, 50.0), index=SESS[:20])
+        ref = raw.copy()
+        ref.iloc[10] = 54.0                                                    # one bad bar, then back
+        self.assertEqual(implied_events(raw, ref), [])
+
+    def test_implied_events_skip_missing_reference_days(self):
+        raw = pd.Series([100.0, 50, 50], index=SESS[:3])
+        ref = pd.Series([100.0, np.nan, 50], index=SESS[:3])
+        self.assertEqual(implied_events(raw, ref), [])
 
     def test_price_halving_without_volume_is_not_a_split(self):
         c = np.r_[np.full(20, 100.0), np.full(20, 50.0)]

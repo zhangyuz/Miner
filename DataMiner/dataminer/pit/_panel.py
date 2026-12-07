@@ -12,8 +12,8 @@ from pandas import DataFrame
 
 NYS = 'XNYS.PILLAR'
 GAP, TRANSFER, RENAME, JUMP, TOL, VOL_WIN = 10, 0.20, 0.05, 3.0, 0.03, 10
-SPLIT_RATIOS = (2, 3, 4, 5, 10, 1.5, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 8, 1 / 10, 1 / 15, 1 / 20, 1 / 25, 1 / 30,
-                1 / 50)
+_FORWARD = (2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 50)
+SPLIT_RATIOS = _FORWARD + tuple(1 / k for k in _FORWARD)   # no 3:2 — measured: it flags crash days (2026-12-06)
 PRICES = ('open', 'high', 'low', 'close')
 
 
@@ -44,8 +44,10 @@ def _pos(days, sessions) -> np.ndarray:
 
 def chains(panel: DataFrame, sessions, reuse: dict) -> DataFrame:
     """Adds `sid` = symbol@first-day. A new sid starts at a gap of more than 10 sessions, on a reuse day, or on a
-    feed change whose open is more than 20% from the previous close (a listing transfer within 20% continues)."""
-    c = panel.sort_values(['symbol', 'day']).reset_index(drop=True)
+    feed change whose open is more than 20% from the previous close (a listing transfer within 20% continues).
+    Rows on days that are not sessions (a venue's UTC day after a Friday's late after-hours) are dropped."""
+    c = panel[pd.Index(panel['day']).isin(pd.Index(sessions))]   # UTC-day bars spill onto non-sessions
+    c = c.sort_values(['symbol', 'day']).reset_index(drop=True)
     pos = _pos(c['day'], sessions)
     g = c.groupby('symbol', sort=False)
     first = (c['symbol'] != c['symbol'].shift()).to_numpy()
@@ -101,6 +103,26 @@ def detect_splits(frame: DataFrame) -> list:
                 if vb > 0 and k / 2 < np.median(after) / vb < 2 * k:
                     out.append((days[t], k))
                 break
+    return out
+
+
+def implied_events(raw: pd.Series, ref: pd.Series, win: int = 5) -> list:
+    """[(day, k)] where an adjusted reference series disagrees with the raw one by more than 3% on a day and the
+    level ratio raw/ref shifts persistently: k = median(ratio over the `win` bars before) / median(ratio over the
+    `win` bars from that day), both sides needing at least 3 bars. Catches splits, spin-offs and large special
+    dividends; a single bad reference bar (which reverts) and days lacking the previous bar are ignored."""
+    ref = ref.reindex(raw.index)
+    k_day = (1 + ref.pct_change(fill_method=None)) / (1 + raw.pct_change(fill_method=None))
+    level = (raw / ref).to_numpy(float)
+    out = []
+    for t in np.flatnonzero((k_day.notna() & ((k_day - 1).abs() > TOL)).to_numpy()):
+        before, after = level[max(0, t - win):t], level[t:t + win]
+        before, after = before[np.isfinite(before)], after[np.isfinite(after)]
+        if len(before) < 3 or len(after) < 3:
+            continue
+        k = float(np.median(before) / np.median(after))
+        if abs(k - 1) > TOL:
+            out.append((raw.index[t], k))
     return out
 
 

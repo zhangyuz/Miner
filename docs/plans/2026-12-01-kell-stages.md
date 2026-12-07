@@ -507,3 +507,38 @@ user's decision.
 - **The quintile lifts are noisy.** Per-cell n is 400 to 2,000, and adjacent quintiles differ by about ±0.1R. A
   monotone path across 5 cells is a strict bar at this noise level. It was pre-declared, and it was not relaxed after
   seeing the data.
+
+## Portfolio overlay — explore (2026-12-06)
+
+**Setup.**
+
+- Spec: `docs/superpowers/specs/2026-12-06-kell-portfolio-overlay-design.md` (rev 3). Plan:
+  `docs/superpowers/plans/2026-12-06-kell-portfolio-overlay.md`.
+- Universe: today's S&P 500 roster, 470 names with bars. It is survivorship-biased, as stated in the spec.
+- Data: Mongo bars, split- and dividend-adjusted. Decisions from 2000-01-03; every position is closed at the
+  2018-04-30 close.
+- The gate is frozen in `~/miner-data/research/kell_overlay/overlay_gate.json` (commit 16df329).
+
+| Strategy | CAGR | Sharpe | MaxDD | Invested | Trades/yr |
+|---|---|---|---|---|---|
+| B0 12-1 momentum, top 20, SMA200 regime | 19.5% | **0.98** | −32% | 63% | 58 |
+| A Kell timing + stop | 1.5% | 0.26 | −20% | 14% | 20 |
+| B Kell ranking (top 40, recent signal first) | 19.4% | 0.90 | −30% | 63% | 68 |
+| C Kell weighting (2× signalled) | 18.5% | 0.94 | −32% | 63% | 58 |
+| K pure Kell, 20 slots, E0 exit | 4.0% | 0.48 | −19% | 42% | 187 |
+| ^SPX price index | 3.3% | 0.30 | −57% | — | — |
+
+**Gate: no variant reaches B0's Sharpe, so the pre-registered result is "no overlay".**
+
+**What drove each result.**
+
+- **A.** Only 12% of the selected names gave a Kell signal within their month, so A held cash 86% of the time.
+- **B and C.** They tilt toward names with a recent signal. That tilt cost Sharpe (−0.08 and −0.04).
+- **K.** It sits well below B0 even on this biased roster.
+
+**What happens next.**
+
+- Confirm still runs B0, K and SPX on the survivorship-free S&P 500 data, for the survivorship gap. The verdict is
+  fixed at "no overlay" whatever confirm shows.
+- Per the user's priority, Kell falls back to alerts for manual trading. A follow-up spec will decide which alerts are
+  worth taking.

@@ -584,3 +584,30 @@ PIT run minus the today's-roster run, on the same bars.
 - **Mongo `stock_splits` is unreliable as a split source.** It lists spin-offs as fractional splits and misses some
   real splits. The confirm panel instead derives adjustments from Mongo's adjusted closes, persistent level shifts
   only, and applies the rulings above.
+
+### Correction after the final self-review: the $5 floor (2026-12-06)
+
+**The bug.** The floor compared the split-adjusted close. Mongo's history therefore put NVDA, AAPL, AMZN, NFLX and
+AVGO under $5 for years: 6.8% of explore month-end name-days, 181 names. The floor now uses the traded close.
+Explore has no traded close in Mongo, so it runs with no floor; these are S&P names.
+
+**Re-run results.** The frozen files are untouched; the re-run writes the `*_fix` files.
+
+- **Explore, corrected:**
+  - B0 Sharpe 1.155, B 1.185, C 1.114, A 0.645.
+  - **B now reaches the gate.** The corrected gate is frozen in `overlay_gate_fix.json` (commit f62440c).
+- **Confirm for B, corrected:**
+
+| Strategy | CAGR | Sharpe | MaxDD |
+|---|---|---|---|
+| B0 | 6.5% | 0.49 | −28.5% |
+| B Kell ranking | 6.1% | 0.45 | −31.3% |
+| ^SPX | 13.7% | 0.85 | −33.9% |
+
+- **B fails all four conditions:**
+  - Sharpe difference −0.035, one-sided p 0.70, 90% interval [−0.15, +0.08];
+  - drawdown 2.8 pp deeper than B0;
+  - below SPX.
+- B0 and K are unchanged by the correction.
+
+**Verdict: still no overlay.**

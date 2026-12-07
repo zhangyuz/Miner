@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from dataminer.pit._panel import (adjust, chains, detect_splits, implied_events, jumps, link_renames, primary,
+from dataminer.pit._panel import (adjust, volume_confirms, chains, detect_splits, implied_events, jumps, link_renames, primary,
                                   series_factors)
 
 NYS, NAS = 'XNYS.PILLAR', 'XNAS.ITCH'
@@ -155,6 +155,12 @@ class TestSplits(unittest.TestCase):
         ev = implied_events(ref * level, ref)
         self.assertEqual([d for d, _ in ev], [SESS[10]])
 
+    def test_reverting_dip_before_the_step_is_not_the_event(self):
+        ref = pd.Series(np.full(20, 50.0), index=SESS[:20])
+        level = np.r_[np.full(8, 1.10), 1.015, 1.10, np.full(10, 1.0)]
+        ev = implied_events(ref * level, ref)
+        self.assertEqual([d for d, _ in ev], [SESS[10]])
+
     def test_implied_events_skip_missing_reference_days(self):
         raw = pd.Series([100.0, 50, 50], index=SESS[:3])
         ref = pd.Series([100.0, np.nan, 50], index=SESS[:3])
@@ -170,6 +176,15 @@ class TestSplits(unittest.TestCase):
         np.testing.assert_allclose(a.close, 50.0)
         np.testing.assert_allclose(a.volume, [2000.0] * 3 + [1000.0] * 3)
         np.testing.assert_allclose(a.open, 50.0)
+
+
+class TestVolumeConfirms(unittest.TestCase):
+    def test_split_moves_volume_inversely_spinoff_does_not(self):
+        c = np.r_[np.full(20, 100.0), np.full(20, 80.0)]
+        split = one(c, np.r_[np.full(20, 1000.0), np.full(20, 1250.0)])
+        spin = one(c, np.full(40, 1000.0))
+        self.assertTrue(volume_confirms(split, SESS[20], 1.25))
+        self.assertFalse(volume_confirms(spin, SESS[20], 1.25))
 
 
 class TestSeriesFactors(unittest.TestCase):

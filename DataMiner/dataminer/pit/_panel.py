@@ -129,8 +129,8 @@ def implied_events(raw: pd.Series, ref: pd.Series, win: int = 5) -> list:
     `win` bars from that day), both sides needing at least 3 bars. Catches splits, spin-offs and large special
     dividends; a single bad reference bar (which reverts) and days lacking the previous bar are ignored. Events are
     found in date order and the ratio before each found event is rescaled by its k, so a wobble right after an event
-    cannot report it again; the event day's own ratio move must match k within 3%, so a wobble before an event
-    cannot carry its date."""
+    cannot report it again; the event day's own ratio move must match k within 3% and the ratio must not return to
+    its old level within the window, so a wobble before an event cannot carry its date."""
     ref = ref.reindex(raw.index)
     k_day = (1 + ref.pct_change(fill_method=None)) / (1 + raw.pct_change(fill_method=None))
     level = (raw / ref).to_numpy(float, copy=True)
@@ -141,10 +141,23 @@ def implied_events(raw: pd.Series, ref: pd.Series, win: int = 5) -> list:
         if len(before) < 3 or len(after) < 3:
             continue
         k = float(np.median(before) / np.median(after))
-        if abs(k - 1) > TOL and abs(float(k_day.iloc[t]) / k - 1) <= TOL:     # the day's own move matches k
+        back = np.any(np.abs(after / np.median(before) - 1) <= TOL)       # returns to the old level: not the step
+        if abs(k - 1) > TOL and abs(float(k_day.iloc[t]) / k - 1) <= TOL and not back:
             out.append((raw.index[t], k))
             level[:t] = level[:t] / k
     return out
+
+
+def volume_confirms(frame: DataFrame, d, k: float, win: int = 10) -> bool:
+    """Share volume moved inversely with the price factor k at day d, as a split does: the median volume of the
+    `win` sessions from d over the `win` before lies in (k^0.5, k^1.5) (or the reverse band for k < 1)."""
+    day = np.array(frame['day'].tolist(), dtype=object)
+    v = frame['volume'].to_numpy(float)
+    before, after = v[day < d][-win:], v[day >= d][:win]
+    if len(before) < 3 or len(after) < 3 or not np.median(before) > 0:
+        return False
+    x = np.log(np.median(after) / np.median(before)) / np.log(k)
+    return bool(0.5 < x < 1.5)
 
 
 def series_factors(c: DataFrame, events: dict) -> np.ndarray:

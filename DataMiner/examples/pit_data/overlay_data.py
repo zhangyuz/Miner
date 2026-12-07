@@ -22,7 +22,7 @@ import pandas as pd
 
 from dataminer.pit._daily import DATASETS, folder_for, months
 from dataminer.pit._panel import (SPLIT_RATIOS, TOL, chains, detect_splits, implied_events, jumps, link_renames, primary,
-                                  series_factors)
+                                  series_factors, volume_confirms)
 from dataminer.pit._select import write_picks
 from dataminer.pit._venue import HOLDOUT, read_auctions, read_bars
 
@@ -32,6 +32,7 @@ V1 = os.path.expanduser('~/miner-data/research/kell_overlay')
 FJA = os.path.expanduser('~/miner-data/pit/sp500_fja05680/S&P 500 Historical Components & Changes (Updated).csv')
 START, END = date(2018, 5, 1), date(2025, 12, 1)
 MATCH_TOL = 0.002
+ROSTER_AS_OF = '20261203'
 
 
 def membership(sessions) -> pd.DataFrame:
@@ -116,7 +117,7 @@ def build(reuse: dict, ruled_splits: dict | None = None, ruled_links: dict | Non
     sessions = [d for d in cal if START <= d < END]                 # XNYS open days (^SPX lacks two of them)
     mem = membership(sessions)
     from validate import db
-    snap = db['index_tickers'].find_one({'index_name': 'spx'}, sort=[('as_of_date', -1)])
+    snap = db['index_tickers'].find_one({'index_name': 'spx', 'as_of_date': ROSTER_AS_OF})   # pinned (edge spec)
     roster = sorted(snap['tickers'])
     symbols = set(mem['symbol']) | set(roster)        # PIT members and today's roster (edge spec: roster arm)
     feeds = load(symbols)
@@ -161,9 +162,13 @@ def build(reuse: dict, ruled_splits: dict | None = None, ruled_links: dict | Non
         target[sid] = ev
         known_days |= {(root[sid], d) for d, _ in ev}
     c['f_known'], c['f_detected'] = series_factors(c, known), series_factors(c, detected)
+    # share volume: detected and ruled splits, and implied events at a share ratio whose volume moved inversely
     is_split = lambda k: any(abs(k / r - 1) <= TOL for r in SHARE_RATIOS)
-    c['f_split'] = series_factors(c, {sid: [(d, k) for d, k in ev if is_split(k)]
-                                      for sid, ev in {**known, **detected}.items()})
+    by_sid = {sid: g for sid, g in c.groupby('sid', sort=False)}
+    ruled = {(sid, d) for sid, evs in ruled_splits.items() for d, _ in evs}
+    c['f_split'] = series_factors(c, {sid: [(d, k) for d, k in ev if is_split(k) and (
+        sid in detected or (sid, d) in ruled or volume_confirms(by_sid[sid], d, k))]
+        for sid, ev in {**known, **detected}.items()})
     f = c['f_known'] * c['f_detected']
     for k in ('open', 'high', 'low', 'close'):
         c[f'{k}_raw'] = c[k]

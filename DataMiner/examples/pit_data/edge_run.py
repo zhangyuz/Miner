@@ -32,9 +32,12 @@ MIN_BARS, TAIL, K, BAND = 252, 32, 10, 0.10
 BLOCKS = (40, 60, 90)
 SPX_GAPS = ['2023-05-24', '2025-07-23']                          # XNYS sessions without a Mongo ^SPX bar
 HERE = os.path.dirname(os.path.abspath(__file__))
-CODE = [os.path.join(HERE, 'edge_run.py')] + sorted(
+SPEC = os.path.join(HERE, '../../../docs/superpowers/specs/2026-12-07-kell-pit-edge-design.md')
+ROSTER_AS_OF = '20261203'
+CODE = [os.path.join(HERE, 'edge_run.py'), SPEC] + sorted(
     os.path.join(HERE, '../../dataminer', p) for p in ('pit/_edge.py', 'pit/_lift.py', 'pit/_select.py',
-                                                       'swing/_kell.py', 'swing/_rules.py', 'momentum/_costs.py')
+                                                       'swing/_kell.py', 'swing/_rules.py', 'swing/_kell_research.py',
+                                                       'swing/_kell_loose.py', 'momentum/_costs.py')
     if os.path.exists(os.path.join(HERE, '../../dataminer', p)))
 SETTINGS = {'exit': E0, 'min_bars': MIN_BARS, 'tail_sessions': TAIL, 'controls': K, 'rs_band': BAND,
             'blocks': BLOCKS, 'draws': 10_000, 'seed': 20261206, 'min_lift': 0.05, 'min_risk_atr': MIN_RISK_ATR}
@@ -51,6 +54,7 @@ def load():
     c = pd.read_parquet(f'{PANEL}/panel.parquet')
     mem = pd.read_parquet(f'{PANEL}/members.parquet')
     roster = json.load(open(f'{PANEL}/roster.json'))
+    assert roster['as_of_date'] == ROSTER_AS_OF, roster['as_of_date']
     from validate import db
     spx = frames({'^SPX'}, end=HOLDOUT.date(), min_bars=0)['^SPX']['close']
     assert spx.index.max() == LAST, spx.index.max()
@@ -60,7 +64,9 @@ def load():
     missing = sessions.difference(spx.index)
     assert [str(d.date()) for d in missing] == SPX_GAPS, f'^SPX lacks {list(missing)}'
     spx = spx.reindex(spx.index.union(sessions)).ffill()      # two missing ^SPX closes carried forward (stated)
-    assert set(pd.to_datetime(c['day'].unique())) <= set(sessions)
+    assert set(pd.to_datetime(mem['day'].unique())) == set(sessions), 'membership must cover every XNYS session'
+    have = pd.to_datetime(c['day'].unique())
+    assert set(have) == set(sessions), f'panel lacks sessions {sorted(set(sessions) - set(have))[:5]}'
     return c, mem, roster, spx, sessions
 
 
@@ -82,7 +88,8 @@ def manifest_path(m: dict) -> str:
 def series_frames(c: pd.DataFrame) -> dict:
     fr = {}
     for s, g in c.groupby('series', sort=False):
-        f = g.set_index(pd.to_datetime(g['day']))[['open', 'high', 'low', 'close', 'volume', 'dv_cons', 'symbol']]
+        f = g.set_index(pd.to_datetime(g['day']))[['open', 'high', 'low', 'close', 'volume', 'dv_cons', 'symbol',
+                                                   'official_open', 'official_close']]
         fr[s] = f[~f.index.duplicated(keep='last')].sort_index()
     return fr
 
@@ -134,6 +141,7 @@ def prepare(fr: dict, member: pd.DataFrame, spx: pd.Series, sessions, kinds: dic
         p = f.reindex(cal)
         a = {k: p[k].to_numpy(float) for k in ('open', 'low', 'close', 'ema20', 'sma50', 'atr', 'rs', 'dv', 'stop')}
         a['days'] = cal
+        a['off_open'] = raw['official_open'].reindex(cal).fillna(False).to_numpy(bool)
         a['ended'] = kinds[s] is not None
         mem_s = member[s].reindex(cal).fillna(False).to_numpy(bool) if s in member else np.zeros(len(cal), bool)
         flag = (p['wedge_pop'].fillna(False) | p['ema_crossback'].fillna(False)).to_numpy(bool)
@@ -178,8 +186,11 @@ def replay(arrays: dict, masks: dict, kinds: dict, stop_mode: str, zero_signals:
                          'd_atr': float((a['close'][i] - a['stop'][i]) / a['atr'][i]),
                          'net_r': np.nan if t is None else t['net_r'], 'reason': 'open' if t is None else t['reason'],
                          'stage': 'wedge_pop' if m['pop'][i] else 'ema_crossback',
-                         'ended': kinds[s] if t is not None and t['reason'] == 'ended' else None})
-    cols = ['ticker', 'i', 'date', 'rs', 'd_atr', 'net_r', 'reason', 'stage', 'ended']
+                         'ended': kinds[s] if t is not None and t['reason'] == 'ended' else None,
+                         'official_entry': bool(a['off_open'][i + 1]),
+                         'official_exit': (None if t is None or t['reason'] not in ('trail', 'time')
+                                           else bool(a['off_open'][t['exit_bar']]))})
+    cols = ['ticker', 'i', 'date', 'rs', 'd_atr', 'net_r', 'reason', 'stage', 'ended', 'official_entry', 'official_exit']
     allsig = pd.DataFrame(rows, columns=cols)
     # controls are chosen for every entered signal, resolved or not; unresolved signals' lift is dropped afterwards
     mt = match(allsig, pool_of(arrays, masks), arrays, *E0, k=K, band=BAND + 1e-9, stop_mode=stop_mode, zero=False)
@@ -306,8 +317,8 @@ def run() -> None:
     ps, rs_ = runs['primary'][0], runs['roster'][0]
     alltaken = pd.concat([ps.assign(arm=True), rs_.assign(arm=False)], ignore_index=True)
     gap['net_r_all_taken'] = diff_bootstrap(window, alltaken['date'], alltaken['net_r'], alltaken['arm'])
-    pit_end = pit_mask(c, mem, sessions).loc[LAST]
-    cont = set(pit_end[pit_end].index)
+    end_syms = set(mem.loc[pd.to_datetime(mem['day']) == LAST, 'symbol'])
+    cont = {s for s, f in fr.items() if f['symbol'].iloc[-1] in end_syms and kinds[s] is None}
     pm = pm.assign(year=pd.DatetimeIndex(pm['date']).year,
                    group=[('member on 2025-11-28' if t in cont else ('left the index, ' + (kinds[t] or 'still trading')))
                           for t in pm['ticker']])
@@ -333,7 +344,12 @@ def run() -> None:
              '## Lift by stage (primary)', '', table(pm, 'stage').to_string(), '',
              '## Lift by year (primary)', '', table(pm, 'year').to_string(), '',
              '## Lift by later membership (primary)', '', table(pm, 'group').to_string(), '',
-             '## Exit reasons (primary signals)', '', sig['reason'].value_counts().to_string()]
+             '## Exit reasons (primary signals)', '', sig['reason'].value_counts().to_string(), '',
+             '## Fill provenance (primary signals; others are proxy prices)', '',
+             f'- entries at an official opening price: {sig["official_entry"].mean():.2%}',
+             f'- trail/time exits at an official opening price: '
+             f'{sig["official_exit"].dropna().astype(bool).mean():.2%} of {sig["official_exit"].notna().sum()}',
+             '- stop fills are proxies by construction (venue low, min(stop, open)); entry-day stops fill at the close']
     text = '\n'.join(lines)
     with open(f'{OUT}/edge_report.md', 'w') as fh:
         fh.write(text + '\n')

@@ -1,6 +1,6 @@
 # Kell signal edge on survivorship-free data — design
 
-Revision 5 (after Codex design reviews 1-4 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
+Revision 6 (after Codex design reviews 1-5 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
 (`2026-12-06-kell-entry-research-design.md`, section "Survivorship gap"), run on the unfiltered signal set because
 stage 1 picked no feature. It reuses that spec's conventions unless this document says otherwise.
 
@@ -59,7 +59,12 @@ these fixes from the overlay final review:
 10. **Rulings** in `reuse_rulings_r2.json` (write-once): the v1 rulings, the links in item 12, plus CZR 2020-07-21 (ticker reuse when Eldorado
     took the CZR ticker; ruled from price only).
 
-13. **Event dates.** An implied event is booked only on a day whose own ratio move matches its k within 3%.
+13. **Event dates.** An implied event is booked only on a day whose own ratio move matches its k within 3% and after
+    which the ratio does not return to its old level within the window.
+14. **Share-volume factors** apply to detected and ruled splits, and to implied events at a share ratio only when the
+    volume moved inversely (median of the 10 sessions after over the 10 before in (k^0.5, k^1.5)); a spin-off with a
+    split-like price factor leaves volume alone.
+15. **Roster pinned** to the 2026-12-03 snapshot in the builder and the runner.
 
 **Rulings on inputs (Codex round 4).**
 
@@ -184,6 +189,9 @@ user's decision is keep vs drop the alerts, and a positive lift of material size
   counts — raw signals, eligible entries, ended series (terminated / truncated), roster mapping, control candidates
   per signal — never an exit, an R or a return. It writes the manifest: commit, sha256 of the runner and
   `dataminer/pit` modules, of the panel, members, rulings, roster map and session calendar, and of the ^SPX series.
+- The hashed code includes this spec, the runner, `dataminer/pit` edge modules and every Kell/cost module the
+  replay calls. The runner asserts membership and the panel cover every XNYS session of the period.
+- The report gives fill provenance: entries and trail/time exits at an official opening price vs proxies.
 - The full run recomputes every hash and refuses to start on any mismatch; it writes
   `trades_<universe>.pkl`, `edge_report.md` and write-once `edge_result.json` (estimates, bounds, verdict).
 - The result is appended to `docs/plans/2026-12-01-kell-stages.md`.

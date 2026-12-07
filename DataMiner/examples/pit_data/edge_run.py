@@ -50,9 +50,14 @@ def load():
     c = pd.read_parquet(f'{PANEL}/panel.parquet')
     mem = pd.read_parquet(f'{PANEL}/members.parquet')
     roster = json.load(open(f'{PANEL}/roster.json'))
+    from validate import db
     spx = frames({'^SPX'}, end=HOLDOUT.date(), min_bars=0)['^SPX']['close']
     assert spx.index.max() == LAST, spx.index.max()
-    sessions = spx.index[(spx.index >= START) & (spx.index < HOLDOUT)]
+    cal = db['trade_calendar'].find({'exchange': 'XNYS', 'is_open': True, 'cal_date': {
+        '$gte': START.strftime('%Y%m%d'), '$lt': HOLDOUT.strftime('%Y%m%d')}}, {'cal_date': 1})
+    sessions = pd.DatetimeIndex(sorted(pd.to_datetime([d['cal_date'] for d in cal], format='%Y%m%d')))
+    missing = sessions.difference(spx.index)
+    assert len(missing) == 0, f'^SPX lacks {len(missing)} XNYS sessions: {list(missing[:5])}'
     assert set(pd.to_datetime(c['day'].unique())) <= set(sessions)
     return c, mem, roster, spx, sessions
 
@@ -110,7 +115,7 @@ def pit_mask(c: pd.DataFrame, mem: pd.DataFrame, sessions) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- arms
 
-def prepare(fr: dict, member: pd.DataFrame, spx: pd.Series, sessions) -> tuple:
+def prepare(fr: dict, member: pd.DataFrame, spx: pd.Series, sessions, kinds: dict) -> tuple:
     """Per series, arrays on the session calendar between its first and last bar, plus signal / pool masks."""
     closes = pd.DataFrame({s: f['close'] for s, f in fr.items()}).reindex(sessions)
     ranks = member_rs_rank(closes, member)
@@ -127,6 +132,7 @@ def prepare(fr: dict, member: pd.DataFrame, spx: pd.Series, sessions) -> tuple:
         p = f.reindex(cal)
         a = {k: p[k].to_numpy(float) for k in ('open', 'low', 'close', 'ema20', 'sma50', 'atr', 'rs', 'dv', 'stop')}
         a['days'] = cal
+        a['ended'] = kinds[s] is not None
         mem_s = member[s].reindex(cal).fillna(False).to_numpy(bool) if s in member else np.zeros(len(cal), bool)
         flag = (p['wedge_pop'].fillna(False) | p['ema_crossback'].fillna(False)).to_numpy(bool)
         enough = (p['nbars'].fillna(0) >= MIN_BARS).to_numpy()
@@ -164,29 +170,37 @@ def replay(arrays: dict, masks: dict, kinds: dict, stop_mode: str, zero_signals:
             t = trade(a, int(i), a['stop'][i], *E0, stop_mode, zero_signals)
             if t is None:
                 counts['unresolved_signals'] += 1
-                continue
-            counts['taken'] += 1
+            else:
+                counts['taken'] += 1
             rows.append({'ticker': s, 'i': int(i), 'date': a['days'][i], 'rs': float(a['rs'][i]),
-                         'd_atr': float((a['close'][i] - a['stop'][i]) / a['atr'][i]), 'net_r': t['net_r'],
-                         'reason': t['reason'], 'stage': 'wedge_pop' if m['pop'][i] else 'ema_crossback',
-                         'ended': kinds[s] if t['reason'] == 'ended' else None})
-    sigs = pd.DataFrame(rows)
-    mt = match(sigs, pool_of(arrays, masks), arrays, *E0, k=K, band=BAND, stop_mode=stop_mode, zero=False)
+                         'd_atr': float((a['close'][i] - a['stop'][i]) / a['atr'][i]),
+                         'net_r': np.nan if t is None else t['net_r'], 'reason': 'open' if t is None else t['reason'],
+                         'stage': 'wedge_pop' if m['pop'][i] else 'ema_crossback',
+                         'ended': kinds[s] if t is not None and t['reason'] == 'ended' else None})
+    cols = ['ticker', 'i', 'date', 'rs', 'd_atr', 'net_r', 'reason', 'stage', 'ended']
+    allsig = pd.DataFrame(rows, columns=cols)
+    # controls are chosen for every entered signal, resolved or not; unresolved signals' lift is dropped afterwards
+    mt = match(allsig, pool_of(arrays, masks), arrays, *E0, k=K, band=BAND + 1e-9, stop_mode=stop_mode, zero=False)
+    attrs = dict(mt.attrs)
+    mt = mt.dropna(subset=['lift'])
+    mt.attrs.update(attrs)
+    sigs = allsig.dropna(subset=['net_r'])
     counts.update({'no_control': mt.attrs['no_control'], 'unresolved_controls': mt.attrs['unresolved'],
-                   'controls_entered': len(mt.attrs['controls']), 'matched': len(mt)})
+                   'controls_entered': len(mt.attrs['controls']), 'matched': len(mt),
+                   'truncated_ended': int((sigs['ended'] == 'truncated').sum())})
     return sigs, mt, counts
 
 
 # ---------------------------------------------------------------- commands
 
-def build(which: str, c, mem, roster, spx, sessions, fr):
+def build(which: str, c, mem, roster, spx, sessions, fr, kinds):
     if which == 'pit':
         member = pit_mask(c, mem, sessions)
     else:
         mapped, _ = roster_map(fr, roster['tickers'])
         member = pd.DataFrame(False, index=sessions, columns=sorted(fr))
         member[sorted(set(mapped.values()))] = True
-    return prepare(fr, member, spx, sessions)
+    return prepare(fr, member, spx, sessions, kinds)
 
 
 def dry() -> None:
@@ -200,7 +214,7 @@ def dry() -> None:
              f'truncated {sum(v == "truncated" for v in kinds.values())}',
              f'roster {len(roster["tickers"])} as of {roster["as_of_date"]}: mapped {len(mapped)}, unmapped {unmapped}']
     for which in ('pit', 'roster'):
-        arrays, masks, window = build(which, c, mem, roster, spx, sessions, fr)
+        arrays, masks, window = build(which, c, mem, roster, spx, sessions, fr, kinds)
         pool = pool_of(arrays, masks)
         raw = elig = 0
         cands = []
@@ -209,7 +223,7 @@ def dry() -> None:
             for i in np.flatnonzero(mk['signal']):
                 raw += 1
                 elig += entry_status(a, int(i), a['stop'][i]) == 'entered'
-                cands.append(sum(abs(p[2] - a['rs'][i]) <= BAND and p[0] != s for p in pool.get(a['days'][i], [])))
+                cands.append(sum(abs(p[2] - a['rs'][i]) <= BAND + 1e-9 and p[0] != s for p in pool.get(a['days'][i], [])))
         cands = np.asarray(cands)
         lines.append(f'{which}: window {window[0].date()}..{window[-1].date()} ({len(window)} sessions); raw signals '
                      f'{raw}, next-session eligible {elig}; control candidates per signal: median '
@@ -224,44 +238,64 @@ def dry() -> None:
     print('manifest', path)
 
 
-def unmatched_share() -> float:
-    line = next(x for x in open(f'{PANEL}/audit.txt') if x.startswith('unmatched member-days'))
-    return float(line.split(':')[1].split('%')[0]) / 100
+def unmatched_share(c: pd.DataFrame, mem: pd.DataFrame) -> float:
+    """Member-days without a panel row, from the frozen panel and membership files."""
+    on = mem.merge(c[['symbol', 'day']].drop_duplicates(), how='left', indicator=True)
+    return float((on['_merge'] == 'left_only').mean())
+
+
+def checks_for(cnt: dict) -> dict:
+    entered = cnt['taken'] + cnt['unresolved_signals'] + cnt['controls_entered']
+    return {'no_control': cnt['no_control'] <= 0.05 * max(cnt['taken'], 1),
+            'unresolved': cnt['unresolved_signals'] + cnt['unresolved_controls'] <= 0.001 * entered,
+            'truncated_ended': cnt['truncated_ended'] <= 0.01 * max(cnt['taken'], 1),
+            'non_empty': cnt['matched'] > 0}
 
 
 def table(d: pd.DataFrame, by) -> pd.DataFrame:
-    return d.groupby(by).agg(n=('lift', 'size'), net_r=('net_r', 'mean'), ctrl_r=('ctrl_r', 'mean'),
-                             lift=('lift', 'mean')).round(3)
+    d = d.assign(ctrl_sum=d['ctrl_r'] * d['n_ctrl'])
+    t = d.groupby(by).agg(n=('lift', 'size'), net_r=('net_r', 'mean'), ctrl_sum=('ctrl_sum', 'sum'),
+                          n_ctrl=('n_ctrl', 'sum'), lift=('lift', 'mean'))
+    t['ctrl_trade_r'] = t.pop('ctrl_sum') / t['n_ctrl']
+    return t.round(3)
 
 
 def run() -> None:
+    if os.path.exists(f'{OUT}/edge_result.json'):
+        raise SystemExit('edge_result.json exists: the result is write-once')
     c, mem, roster, spx, sessions = load()
-    path = manifest_path(manifest(c, mem, roster, spx, sessions))
+    now = manifest(c, mem, roster, spx, sessions)
+    path = manifest_path(now)
     if not os.path.exists(path):
         raise SystemExit(f'no manifest for these inputs and code ({path}): run dry first')
+    saved = json.load(open(path))
+    assert all(saved[k] == v for k, v in json.loads(json.dumps(now)).items()), 'manifest contents differ'
     fr = series_frames(c)
     kinds = ended_kind(c, fr)
     mapped, unmapped = roster_map(fr, roster['tickers'])
-    arrays, masks, window = build('pit', c, mem, roster, spx, sessions, fr)
+    arrays, masks, window = build('pit', c, mem, roster, spx, sessions, fr, kinds)
     runs = {'primary': replay(arrays, masks, kinds, 'low', False),
             'recovery': replay(arrays, masks, kinds, 'low', True),
             'close_stops': replay(arrays, masks, kinds, 'close', False)}
-    ra, rm, _ = build('roster', c, mem, roster, spx, sessions, fr)
+    ra, rm, _ = build('roster', c, mem, roster, spx, sessions, fr, kinds)
     runs['roster'] = replay(ra, rm, kinds, 'low', False)
+    checks = {'unmatched_member_days': unmatched_share(c, mem) < 0.02}
+    for k in ('primary', 'recovery', 'close_stops'):
+        checks.update({f'{k}_{n}': ok for n, ok in checks_for(runs[k][2]).items()})
+    checks['roster_non_empty'] = runs['roster'][2]['matched'] > 0
+    commit = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    if not all(checks.values()):
+        write_picks(f'{OUT}/edge_result.json', {'commit': commit, 'date': date.today().isoformat(),
+                                                 'manifest': os.path.basename(path), 'verdict': 'inconclusive',
+                                                 'checks': checks, 'counts': {k: r[2] for k, r in runs.items()}})
+        raise SystemExit(f'data check failed -> inconclusive: {checks}')
     boot = {L: mean_bootstrap(window, runs['primary'][1]['date'], runs['primary'][1]['lift'], block=L)
             for L in BLOCKS}
     stress = {k: mean_bootstrap(window, runs[k][1]['date'], runs[k][1]['lift']) for k in ('recovery', 'close_stops')}
-    if any(len(r[1]) == 0 for r in runs.values()):
-        raise SystemExit('empty cohort: data check failed -> inconclusive (nothing written)')
     sig, mt, cnt = runs['primary']
-    entered = cnt['taken'] + cnt['unresolved_signals'] + cnt['controls_entered']
-    trunc = int((sig['ended'] == 'truncated').sum()) if len(sig) else 0
+    trunc = cnt['truncated_ended']
     redraw = max(b['redrawn'] / (b['redrawn'] + b['draws']) for b in list(boot.values()) + list(stress.values()))
-    checks = {'unmatched_member_days': unmatched_share() < 0.02,
-              'no_control': cnt['no_control'] <= 0.05 * cnt['taken'],
-              'unresolved': cnt['unresolved_signals'] + cnt['unresolved_controls'] <= 0.001 * entered,
-              'truncated_ended': trunc <= 0.01 * cnt['taken'],
-              'redraws': redraw <= 0.01}
+    checks['redraws'] = redraw <= 0.01
     v = verdict(boot, stress['recovery'], stress['close_stops'], all(checks.values()))
     # survivorship gap: same drawn sessions, each arm's ratio separately
     pm, rmt = runs['primary'][1], runs['roster'][1]
@@ -270,9 +304,10 @@ def run() -> None:
     ps, rs_ = runs['primary'][0], runs['roster'][0]
     alltaken = pd.concat([ps.assign(arm=True), rs_.assign(arm=False)], ignore_index=True)
     gap['net_r_all_taken'] = diff_bootstrap(window, alltaken['date'], alltaken['net_r'], alltaken['arm'])
-    cont = set(mapped.values())
+    pit_end = pit_mask(c, mem, sessions).loc[LAST]
+    cont = set(pit_end[pit_end].index)
     pm = pm.assign(year=pd.DatetimeIndex(pm['date']).year,
-                   group=[('continuing' if t in cont else ('departed, ' + (kinds[t] or 'still trading')))
+                   group=[('member on 2025-11-28' if t in cont else ('left the index, ' + (kinds[t] or 'still trading')))
                           for t in pm['ticker']])
     fmt = lambda b: f"{b['est']:+.4f}R [LB {b['lo']:+.4f}, UB {b['hi']:+.4f}], tail {b['p']:.4f}, redrawn {b['redrawn']}"
     lines = ['# Kell signal edge on survivorship-free S&P 500 data', '',
@@ -282,12 +317,14 @@ def run() -> None:
              f'## Verdict: **{v}**', '',
              *[f'- primary lift, L={L}: {fmt(boot[L])}' for L in BLOCKS],
              *[f'- stress {k}, L=40: {fmt(b)}' for k, b in stress.items()],
-             f'- data checks: {checks} (truncated ended signals {trunc}, max redraw share {redraw:.4f})', '',
+             f'- data checks: all passed {all(checks.values())} {checks} (truncated ended signals {trunc}, '
+             f'max redraw share {redraw:.4f})', '',
              '## Counts', '', *[f'- {k}: {v_}' for k, (_, _, v_) in runs.items()], '',
              '## Raw net R per trade', '',
-             '| arm | taken signals: mean net R | matched signals: net R | controls: net R | lift |', '|---|---|---|---|---|',
+             '| arm | taken signals: mean net R | matched signals: net R | control trades: net R | lift |', '|---|---|---|---|---|',
              *[f'| {k} | {runs[k][0]["net_r"].mean():+.4f} (n={len(runs[k][0])}) | {runs[k][1]["net_r"].mean():+.4f} | '
-               f'{runs[k][1]["ctrl_r"].mean():+.4f} | {runs[k][1]["lift"].mean():+.4f} (n={len(runs[k][1])}) |'
+               f'{(runs[k][1]["ctrl_r"] * runs[k][1]["n_ctrl"]).sum() / runs[k][1]["n_ctrl"].sum():+.4f} | '
+               f'{runs[k][1]["lift"].mean():+.4f} (n={len(runs[k][1])}) |'
                for k in runs], '',
              '## Survivorship gap (PIT − roster, same drawn sessions)', '',
              *[f'- {k}: {fmt(b)}' for k, b in gap.items()], '',
@@ -300,7 +337,6 @@ def run() -> None:
         fh.write(text + '\n')
     for k, (s_, m_, _) in runs.items():
         m_.to_pickle(f'{OUT}/trades_{k}.pkl')
-    commit = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     write_picks(f'{OUT}/edge_result.json', {'commit': commit, 'date': date.today().isoformat(),
                                              'manifest': os.path.basename(path), 'verdict': v, 'checks': checks,
                                              'primary': boot, 'stresses': stress, 'gap': gap,

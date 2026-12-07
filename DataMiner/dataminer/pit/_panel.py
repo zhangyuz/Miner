@@ -129,7 +129,8 @@ def implied_events(raw: pd.Series, ref: pd.Series, win: int = 5) -> list:
     `win` bars from that day), both sides needing at least 3 bars. Catches splits, spin-offs and large special
     dividends; a single bad reference bar (which reverts) and days lacking the previous bar are ignored. Events are
     found in date order and the ratio before each found event is rescaled by its k, so a wobble right after an event
-    cannot report it again."""
+    cannot report it again; the event day's own ratio move must match k within 3%, so a wobble before an event
+    cannot carry its date."""
     ref = ref.reindex(raw.index)
     k_day = (1 + ref.pct_change(fill_method=None)) / (1 + raw.pct_change(fill_method=None))
     level = (raw / ref).to_numpy(float, copy=True)
@@ -140,7 +141,7 @@ def implied_events(raw: pd.Series, ref: pd.Series, win: int = 5) -> list:
         if len(before) < 3 or len(after) < 3:
             continue
         k = float(np.median(before) / np.median(after))
-        if abs(k - 1) > TOL:
+        if abs(k - 1) > TOL and abs(float(k_day.iloc[t]) / k - 1) <= TOL:     # the day's own move matches k
             out.append((raw.index[t], k))
             level[:t] = level[:t] / k
     return out

@@ -227,7 +227,11 @@ def freeze() -> None:
     """v2: rulings_draft.json = the v1 rulings plus v2's, frozen to the write-once reuse_rulings_<rev>.json (rev from
     the draft). 'link' rulings join a verified ticker change (new sid -> old sid)."""
     draft = json.load(open(f'{OUT}/rulings_draft.json'))
-    write_picks(f'{OUT}/reuse_rulings_{draft["rev"]}.json', draft)
+    frozen = f'{OUT}/reuse_rulings_{draft["rev"]}.json'
+    if os.path.exists(frozen):
+        assert json.load(open(frozen)) == json.loads(json.dumps(draft, default=str)), f'{frozen} differs from the draft'
+    else:
+        write_picks(frozen, draft)
     reuse, splits, links = {}, {}, {}
     for r in draft['rulings']:
         d = date.fromisoformat(r['day'])

@@ -149,6 +149,12 @@ class TestSplits(unittest.TestCase):
         self.assertEqual([d for d, _ in ev], [SESS[8]])
         self.assertAlmostEqual(ev[0][1], 2.0)
 
+    def test_event_dated_on_the_day_the_ratio_moves(self):
+        ref = pd.Series(np.full(20, 50.0), index=SESS[:20])
+        level = np.r_[np.full(8, 2.0), 2.10, 2.0, np.full(10, 1.0)]       # wobble two sessions before a 2:1 split
+        ev = implied_events(ref * level, ref)
+        self.assertEqual([d for d, _ in ev], [SESS[10]])
+
     def test_implied_events_skip_missing_reference_days(self):
         raw = pd.Series([100.0, 50, 50], index=SESS[:3])
         ref = pd.Series([100.0, np.nan, 50], index=SESS[:3])

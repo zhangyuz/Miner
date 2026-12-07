@@ -1,6 +1,6 @@
 # Kell signal edge on survivorship-free data — design
 
-Revision 4 (after Codex design reviews 1-3 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
+Revision 5 (after Codex design reviews 1-4 and the Codex final review of the overlay work). Date: 2026-12-07. Branch `kell-pit-data`. This is the "survivorship gap" deliverable of the entry-research spec
 (`2026-12-06-kell-entry-research-design.md`, section "Survivorship gap"), run on the unfiltered signal set because
 stage 1 picked no feature. It reuses that spec's conventions unless this document says otherwise.
 
@@ -58,6 +58,20 @@ these fixes from the overlay final review:
    joined the index after the panel's end still have their pre-cutoff bars.
 10. **Rulings** in `reuse_rulings_r2.json` (write-once): the v1 rulings, the links in item 12, plus CZR 2020-07-21 (ticker reuse when Eldorado
     took the CZR ticker; ruled from price only).
+
+13. **Event dates.** An implied event is booked only on a day whose own ratio move matches its k within 3%.
+
+**Rulings on inputs (Codex round 4).**
+
+- *Venue from auction records.* The listing venue, including a transfer date, is announced before it happens;
+  the auction record only identifies it in this data. Stickiness (item 11) keeps a same-day second record from
+  moving the venue. Cost if wrong: an open from the wrong venue on a transfer day, a handful of security-days.
+- *Pre-cutoff panel inputs used whole.* Rename links, the Mongo match and the consolidated-volume calibration use
+  the whole pre-cutoff panel and the roster symbols, not information as of each signal date. They are prices and
+  volumes, never outcomes; the roster symbols did not change the link count (21 price-rule links with and without
+  them). Cost if wrong: a cost tier or an identity that a trader could not have known on the day, in a few cases.
+
+**Sessions** come from Mongo `trade_calendar` (XNYS, open days); the runner asserts ^SPX has every session.
 
 Also: `members.parquet` (fja S&P 500 list by symbol and day); ^SPX closes from Mongo for the market filter. The panel
 is rebuilt from prices and counts only; the audit prints no returns.
@@ -128,9 +142,13 @@ is reported. L = 40 primary; 60 and 90 are checks.
 selection: **recovery** — signals' `ended` trades pay −100% (controls' settle at the last close), primary stops;
 **close stops** — stops checked on the close only and filled at that close.
 
-**Data checks** (any failure → inconclusive): panel unmatched member-days < 2%; PIT signals without a resolved
-control ≤ 5% of taken PIT signals; unresolved entered trades (signals and controls) ≤ 0.1%; signals' `ended` trades
-on truncated series ≤ 1% of taken signals; bootstrap redraws ≤ 1% of draws.
+**Data checks** (any failure → inconclusive, written as the result): panel unmatched member-days < 2%, computed from
+the frozen panel and membership; and for each PIT replay (primary and both stresses): signals without a resolved
+control ≤ 5% of taken signals, unresolved entered trades (signals and controls) ≤ 0.1%, signals' `ended` trades on
+truncated series ≤ 1% of taken signals, a non-empty matched cohort; a non-empty roster cohort; bootstrap redraws ≤ 1%
+of draws. Controls are chosen for every entered signal, resolved or not; an unresolved signal's lift is dropped
+after matching. The RS band is inclusive. Later-membership groups use PIT membership on 2025-11-28. Control raw R is
+the mean over individual control trades.
 
 **Verdict, in this order.**
 

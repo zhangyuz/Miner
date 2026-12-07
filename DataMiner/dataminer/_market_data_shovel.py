@@ -3,6 +3,7 @@ from functools import reduce
 from io import StringIO
 from typing import Dict, List, Literal, Optional, Union
 
+import numpy as np
 import pandas as pd
 import pytz
 import requests
@@ -12,6 +13,7 @@ from detonator import (SingletonParent, add_minus_to_YYYYmmdd,
                        resample_ohlcv, sleep, tomorrow_of)
 from detonator.types import DailyInterval, IntradayInterval
 from pandas import DataFrame
+from pymongo import UpdateOne
 from yfinance import Ticker as YTicker
 from yfinance import Tickers
 
@@ -23,6 +25,24 @@ from .models import (Bar, IndexTickers, Ticker, TickerDailyInfo,
 from .utils import TickerRegulator
 
 _logger = get_logger('MarketDataShovel')
+
+
+def unadjusted_splits(frame: DataFrame) -> list:
+    """(day, ratio) of split bars whose stored history before them was never adjusted.
+
+    ``frame``: one ticker's daily bars ordered by date, with ``close`` and ``stock_splits``. A split of ratio k left
+    unadjusted shows a close-to-close move of about 1/k on its day: the move is nearer 1/k than 1 (in log terms).
+    Ratios within 20% of 1 (Yahoo also flags some spin-offs as small fractional splits) are ignored.
+    """
+    close = frame['close'].to_numpy(float)
+    k = frame['stock_splits'].fillna(0).to_numpy(float)
+    out = []
+    for t in np.flatnonzero(k > 0):
+        if t == 0 or abs(np.log(k[t])) < np.log(1.2) or not close[t - 1] > 0:
+            continue
+        if abs(np.log(close[t] / close[t - 1] * k[t])) < 0.5 * abs(np.log(k[t])):
+            out.append((frame.index[t], float(k[t])))
+    return out
 
 
 class MarketDataShovel(SingletonParent):
@@ -343,18 +363,16 @@ class MarketDataShovel(SingletonParent):
                 _logger.error(
                     'Failed to get history for %s from yahoo', yticker)
                 return False
-            his.rename(columns={'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close', 'Volume': 'volume',
-                                'Dividends': 'dividends',
-                                'Stock Splits': 'stock_splits', 'Capital Gains': 'capitalGains'}, inplace=True)
-            ohlc = ('open', 'high', 'low', 'close')
-            if any(field not in his.columns for field in ohlc) or his[list(ohlc)].isna().any().any():
-                _logger.error('Incomplete OHLC for %s, refusing to insert history', yticker.ticker)
+            his = self._daily_frame(his, yticker, interval)
+            if his is None:
                 return False
-            his['trade_date'] = his.index.strftime('%Y,%m,%d,%H,%M,%S,%f')
-            his['ticker'] = yticker.ticker.replace('-', '.')
-            his['interval'] = interval
             make_db_connection()
             df_2_mongo(his, TickerDailyInfo)
+            if start_date and 'stock_splits' in his and (his['stock_splits'].fillna(0) != 0).any():
+                # Yahoo re-adjusts the whole history for a split; the stored rows before it are now off by the ratio
+                _logger.info('Split in new bars of %s: refreshing its daily history', yticker.ticker)
+                if not self.refresh_daily_history(yticker, interval):
+                    return False
             info = yticker.info
             regulated_info = regulate_ticker_daily_info(info)
             tdi: TickerDailyInfo = TickerDailyInfo.objects(
@@ -366,6 +384,47 @@ class MarketDataShovel(SingletonParent):
         except Exception as e:
             _logger.error(
                 'Failed _update_ticker_daily_info for %s', yticker.ticker, exc_info=e)
+            return False
+
+    @staticmethod
+    def _daily_frame(his: DataFrame, yticker: YTicker, interval: str) -> Optional[DataFrame]:
+        """yfinance history as TickerDailyInfo rows, or None if any OHLC value is missing."""
+        his = his.rename(columns={'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close', 'Volume': 'volume',
+                                  'Dividends': 'dividends',
+                                  'Stock Splits': 'stock_splits', 'Capital Gains': 'capitalGains'})
+        ohlc = ('open', 'high', 'low', 'close')
+        if his.empty or any(field not in his.columns for field in ohlc) or his[list(ohlc)].isna().any().any():
+            _logger.error('Incomplete OHLC for %s, refusing to insert history', yticker.ticker)
+            return None
+        his['trade_date'] = his.index.strftime('%Y,%m,%d,%H,%M,%S,%f')
+        his['ticker'] = yticker.ticker.replace('-', '.')
+        his['interval'] = interval
+        return his
+
+    def refresh_daily_history(self, yticker: YTicker, interval: str = '1d') -> bool:
+        """Re-fetch the full adjusted history and overwrite the stored bars date by date (upsert on ticker, trade_date,
+        interval). Rows Yahoo no longer returns are kept; nothing is deleted, so a failed fetch leaves the old rows."""
+        try:
+            self._last_yahoo_fetch_time = datetime.now()
+            his = self._daily_frame(yticker.history(period='max', interval=interval), yticker, interval)
+            if his is None:
+                return False
+            make_db_connection()
+            ticker = yticker.ticker.replace('-', '.')
+            stored = set(TickerDailyInfo._get_collection().distinct('trade_date', {'ticker': ticker, 'interval': interval}))
+            if stored:
+                inside = his[(his['trade_date'] >= min(stored)) & (his['trade_date'] <= max(stored))]['trade_date']
+                if len(inside) and inside.isin(stored).mean() < 0.9:     # keys would not line up: upserts duplicate
+                    _logger.error('Refresh of %s refused: fetched dates do not match the stored ones', ticker)
+                    return False
+            docs = [d.to_mongo().to_dict() for d in TickerDailyInfo.objects.from_json(his.to_json(orient='records'))]
+            ops = [UpdateOne({k: d[k] for k in ('ticker', 'trade_date', 'interval')},
+                             {'$set': {k: v for k, v in d.items() if k != '_id'}}, upsert=True) for d in docs]
+            TickerDailyInfo._get_collection().bulk_write(ops, ordered=False)
+            _logger.info('Refreshed %d daily bars of %s', len(ops), yticker.ticker)
+            return True
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            _logger.error('Failed refresh_daily_history for %s', yticker.ticker, exc_info=e)
             return False
 
     def update_tickers_daily_info_by_idx(self, index_name: str = 'spx') -> bool:

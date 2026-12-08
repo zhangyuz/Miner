@@ -7488,5 +7488,15 @@
     "close": 9.529999733,
     "volume": 3610207.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BKD",
+    "open": 9.5,
+    "high": 9.5500001907,
+    "low": 8.9849996567,
+    "close": 9.0100002289,
+    "volume": 6264593.0,
+    "wedge_status": "none"
   }
 ]

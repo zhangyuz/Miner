@@ -7488,5 +7488,15 @@
     "close": 20.0,
     "volume": 588759.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "UTI",
+    "open": 20.4899997711,
+    "high": 20.4899997711,
+    "low": 19.8799991608,
+    "close": 20.1200008392,
+    "volume": 1304401.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 76.4100036621,
     "volume": 675192.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BYD",
+    "open": 76.7200012207,
+    "high": 77.375,
+    "low": 75.9000015259,
+    "close": 76.1100006104,
+    "volume": 883924.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 8.4099998474,
     "volume": 272012.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "TKNO",
+    "open": 8.3500003815,
+    "high": 8.5500001907,
+    "low": 8.0200004578,
+    "close": 8.3199996948,
+    "volume": 290576.0,
+    "wedge_status": "none"
   }
 ]

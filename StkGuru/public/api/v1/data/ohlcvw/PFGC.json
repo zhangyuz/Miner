@@ -7488,5 +7488,15 @@
     "close": 111.6600036621,
     "volume": 962729.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PFGC",
+    "open": 112.1100006104,
+    "high": 113.0,
+    "low": 110.6200027466,
+    "close": 110.8399963379,
+    "volume": 915505.0,
+    "wedge_status": "none"
   }
 ]

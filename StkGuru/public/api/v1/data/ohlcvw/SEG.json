@@ -5468,5 +5468,15 @@
     "close": 19.6499996185,
     "volume": 100978.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SEG",
+    "open": 19.5100002289,
+    "high": 19.8050003052,
+    "low": 19.0,
+    "close": 19.0499992371,
+    "volume": 53543.0,
+    "wedge_status": "none"
   }
 ]

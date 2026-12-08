@@ -7488,5 +7488,15 @@
     "close": 4.6500000954,
     "volume": 1889707.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "HNST",
+    "open": 4.6599998474,
+    "high": 4.75,
+    "low": 4.6300001144,
+    "close": 4.7300000191,
+    "volume": 1213094.0,
+    "wedge_status": "pop"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 62.2900009155,
     "volume": 876033.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PII",
+    "open": 62.0299987793,
+    "high": 63.1549987793,
+    "low": 61.0,
+    "close": 62.2999992371,
+    "volume": 609385.0,
+    "wedge_status": "none"
   }
 ]

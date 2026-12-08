@@ -7488,5 +7488,15 @@
     "close": 0.4305999875,
     "volume": 1242842.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "TYGO",
+    "open": 0.4300000072,
+    "high": 0.4365999997,
+    "low": 0.3907000124,
+    "close": 0.4300999939,
+    "volume": 856379.0,
+    "wedge_status": "none"
   }
 ]

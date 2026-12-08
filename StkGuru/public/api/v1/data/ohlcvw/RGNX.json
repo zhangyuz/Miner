@@ -7488,5 +7488,15 @@
     "close": 7.8699998856,
     "volume": 602741.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "RGNX",
+    "open": 7.6999998093,
+    "high": 7.8099999428,
+    "low": 6.8000001907,
+    "close": 6.9899997711,
+    "volume": 1588566.0,
+    "wedge_status": "drop"
   }
 ]

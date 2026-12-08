@@ -7488,5 +7488,15 @@
     "close": 106.8000030518,
     "volume": 185100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "FWONA",
+    "open": 107.6200027466,
+    "high": 108.7200012207,
+    "low": 107.0,
+    "close": 107.2200012207,
+    "volume": 223281.0,
+    "wedge_status": "none"
   }
 ]

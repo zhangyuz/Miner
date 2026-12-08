@@ -7488,5 +7488,15 @@
     "close": 278.6600036621,
     "volume": 61349.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PLPC",
+    "open": 269.0,
+    "high": 277.1700134277,
+    "low": 262.7099914551,
+    "close": 266.9800109863,
+    "volume": 43876.0,
+    "wedge_status": "none"
   }
 ]

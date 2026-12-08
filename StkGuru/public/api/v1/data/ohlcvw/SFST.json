@@ -7488,5 +7488,15 @@
     "close": 55.4000015259,
     "volume": 99632.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SFST",
+    "open": 55.5600013733,
+    "high": 55.7799987793,
+    "low": 54.3650016785,
+    "close": 54.5,
+    "volume": 81810.0,
+    "wedge_status": "none"
   }
 ]

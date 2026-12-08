@@ -7488,5 +7488,15 @@
     "close": 192.9900054932,
     "volume": 233065.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "VSEC",
+    "open": 190.0399932861,
+    "high": 191.0,
+    "low": 185.4900054932,
+    "close": 189.7200012207,
+    "volume": 346265.0,
+    "wedge_status": "none"
   }
 ]

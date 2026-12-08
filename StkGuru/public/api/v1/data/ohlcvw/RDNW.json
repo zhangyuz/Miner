@@ -7488,5 +7488,15 @@
     "close": 3.8599998951,
     "volume": 147443.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "RDNW",
+    "open": 3.8699998856,
+    "high": 3.9249999523,
+    "low": 3.625,
+    "close": 3.7200000286,
+    "volume": 134709.0,
+    "wedge_status": "none"
   }
 ]

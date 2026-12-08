@@ -7488,5 +7488,15 @@
     "close": 34.7299995422,
     "volume": 328465.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PAY",
+    "open": 35.0,
+    "high": 35.3349990845,
+    "low": 34.4399986267,
+    "close": 34.5499992371,
+    "volume": 395702.0,
+    "wedge_status": "none"
   }
 ]

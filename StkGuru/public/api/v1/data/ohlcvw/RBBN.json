@@ -7488,5 +7488,15 @@
     "close": 1.2300000191,
     "volume": 725440.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "RBBN",
+    "open": 1.2000000477,
+    "high": 1.2000000477,
+    "low": 1.125,
+    "close": 1.1900000572,
+    "volume": 769301.0,
+    "wedge_status": "none"
   }
 ]

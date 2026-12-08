@@ -7488,5 +7488,15 @@
     "close": 30.9899997711,
     "volume": 72794644.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "IONQ",
+    "open": 31.5,
+    "high": 33.0399017334,
+    "low": 30.0799999237,
+    "close": 31.2099990845,
+    "volume": 47302799.0,
+    "wedge_status": "none"
   }
 ]

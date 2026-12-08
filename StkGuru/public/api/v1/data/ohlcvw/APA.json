@@ -7488,5 +7488,15 @@
     "close": 45.3600006104,
     "volume": 5863062.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "APA",
+    "open": 45.6899986267,
+    "high": 46.0,
+    "low": 44.3199996948,
+    "close": 44.3699989319,
+    "volume": 5451469.0,
+    "wedge_status": "none"
   }
 ]

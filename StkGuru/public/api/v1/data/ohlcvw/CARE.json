@@ -7488,5 +7488,15 @@
     "close": 27.8799991608,
     "volume": 235915.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "CARE",
+    "open": 27.75,
+    "high": 27.9500007629,
+    "low": 27.25,
+    "close": 27.4099998474,
+    "volume": 225582.0,
+    "wedge_status": "none"
   }
 ]

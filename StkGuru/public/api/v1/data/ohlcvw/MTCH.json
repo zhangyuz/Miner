@@ -7488,5 +7488,15 @@
     "close": 41.9599990845,
     "volume": 3051768.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "MTCH",
+    "open": 42.5,
+    "high": 43.1100006104,
+    "low": 42.0800018311,
+    "close": 42.0900001526,
+    "volume": 2623285.0,
+    "wedge_status": "none"
   }
 ]

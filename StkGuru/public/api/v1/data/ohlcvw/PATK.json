@@ -7488,5 +7488,15 @@
     "close": 85.8000030518,
     "volume": 271605.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PATK",
+    "open": 86.5,
+    "high": 86.5,
+    "low": 83.8799972534,
+    "close": 84.0699996948,
+    "volume": 223412.0,
+    "wedge_status": "none"
   }
 ]

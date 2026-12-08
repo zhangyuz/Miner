@@ -7488,5 +7488,15 @@
     "close": 36.6500015259,
     "volume": 251939.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "KRT",
+    "open": 36.4099998474,
+    "high": 36.7299995422,
+    "low": 35.75,
+    "close": 36.3199996948,
+    "volume": 163635.0,
+    "wedge_status": "none"
   }
 ]

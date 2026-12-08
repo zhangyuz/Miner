@@ -7488,5 +7488,15 @@
     "close": 4.8699998856,
     "volume": 941383.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ADAM",
+    "open": 4.7600002289,
+    "high": 4.8150000572,
+    "low": 4.6300001144,
+    "close": 4.6399998665,
+    "volume": 2079845.0,
+    "wedge_status": "none"
   }
 ]

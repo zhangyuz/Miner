@@ -7488,5 +7488,15 @@
     "close": 61.9199981689,
     "volume": 344039.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PIPR",
+    "open": 61.8300018311,
+    "high": 62.0400009155,
+    "low": 59.75,
+    "close": 59.9500007629,
+    "volume": 432004.0,
+    "wedge_status": "none"
   }
 ]

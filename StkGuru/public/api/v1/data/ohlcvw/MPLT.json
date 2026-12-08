@@ -2348,5 +2348,15 @@
     "close": 6.7399997711,
     "volume": 254628.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "MPLT",
+    "open": 6.7199997902,
+    "high": 6.7199997902,
+    "low": 6.3099999428,
+    "close": 6.3600001335,
+    "volume": 273557.0,
+    "wedge_status": "none"
   }
 ]

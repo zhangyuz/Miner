@@ -7488,5 +7488,15 @@
     "close": 2.6199998856,
     "volume": 879776.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "QTRX",
+    "open": 2.5499999523,
+    "high": 2.8250000477,
+    "low": 2.5199999809,
+    "close": 2.6500000954,
+    "volume": 1336421.0,
+    "wedge_status": "none"
   }
 ]

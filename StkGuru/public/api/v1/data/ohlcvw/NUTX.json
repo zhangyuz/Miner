@@ -7488,5 +7488,15 @@
     "close": 173.5,
     "volume": 108306.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NUTX",
+    "open": 171.25,
+    "high": 172.4499969482,
+    "low": 165.3500061035,
+    "close": 165.8999938965,
+    "volume": 80146.0,
+    "wedge_status": "none"
   }
 ]

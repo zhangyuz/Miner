@@ -7228,5 +7228,15 @@
     "close": 3.2000000477,
     "volume": 69331.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SHIM",
+    "open": 3.1700000763,
+    "high": 3.1700000763,
+    "low": 3.0,
+    "close": 3.1549999714,
+    "volume": 42681.0,
+    "wedge_status": "none"
   }
 ]

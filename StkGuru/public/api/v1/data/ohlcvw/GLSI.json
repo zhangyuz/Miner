@@ -7488,5 +7488,15 @@
     "close": 20.5900001526,
     "volume": 184233.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "GLSI",
+    "open": 20.5,
+    "high": 20.9899997711,
+    "low": 18.2749996185,
+    "close": 19.7000007629,
+    "volume": 195164.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 47.8300018311,
     "volume": 627531.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "STEP",
+    "open": 47.6300010681,
+    "high": 47.75,
+    "low": 45.5,
+    "close": 45.7000007629,
+    "volume": 769851.0,
+    "wedge_status": "drop"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 168.3999938965,
     "volume": 1019972.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NTRS",
+    "open": 168.75,
+    "high": 169.625,
+    "low": 165.125,
+    "close": 166.1699981689,
+    "volume": 989170.0,
+    "wedge_status": "none"
   }
 ]

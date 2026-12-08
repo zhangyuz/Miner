@@ -7488,5 +7488,15 @@
     "close": 35.0400009155,
     "volume": 1144090.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "VERA",
+    "open": 33.0,
+    "high": 33.3450012207,
+    "low": 31.0,
+    "close": 31.9500007629,
+    "volume": 2013721.0,
+    "wedge_status": "none"
   }
 ]

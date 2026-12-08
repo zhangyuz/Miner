@@ -7488,5 +7488,15 @@
     "close": 15.9099998474,
     "volume": 2941208.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BTU",
+    "open": 15.720000267,
+    "high": 16.0,
+    "low": 15.1149997711,
+    "close": 15.2700004578,
+    "volume": 2986684.0,
+    "wedge_status": "none"
   }
 ]

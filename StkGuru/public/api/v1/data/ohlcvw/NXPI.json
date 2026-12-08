@@ -7488,5 +7488,15 @@
     "close": 268.6000061035,
     "volume": 5990489.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NXPI",
+    "open": 266.0,
+    "high": 268.0,
+    "low": 257.3800048828,
+    "close": 258.2600097656,
+    "volume": 4360597.0,
+    "wedge_status": "drop"
   }
 ]

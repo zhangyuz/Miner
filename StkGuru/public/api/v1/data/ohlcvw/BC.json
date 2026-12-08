@@ -7488,5 +7488,15 @@
     "close": 74.5,
     "volume": 891354.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BC",
+    "open": 74.5,
+    "high": 74.7799987793,
+    "low": 73.7099990845,
+    "close": 73.9100036621,
+    "volume": 874848.0,
+    "wedge_status": "none"
   }
 ]

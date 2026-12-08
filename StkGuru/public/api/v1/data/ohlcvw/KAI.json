@@ -7488,5 +7488,15 @@
     "close": 287.5100097656,
     "volume": 55895.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "KAI",
+    "open": 284.2600097656,
+    "high": 284.469909668,
+    "low": 278.25,
+    "close": 279.549987793,
+    "volume": 87567.0,
+    "wedge_status": "drop"
   }
 ]

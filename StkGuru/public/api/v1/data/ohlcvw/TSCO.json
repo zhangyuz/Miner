@@ -7488,5 +7488,15 @@
     "close": 37.3899993896,
     "volume": 10848248.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "TSCO",
+    "open": 36.7900009155,
+    "high": 37.0,
+    "low": 34.7299995422,
+    "close": 34.7900009155,
+    "volume": 15684054.0,
+    "wedge_status": "none"
   }
 ]

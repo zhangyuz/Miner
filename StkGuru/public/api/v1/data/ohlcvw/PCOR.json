@@ -7488,5 +7488,15 @@
     "close": 80.9499969482,
     "volume": 2459280.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PCOR",
+    "open": 81.9599990845,
+    "high": 82.8641967773,
+    "low": 79.2249984741,
+    "close": 79.25,
+    "volume": 2583072.0,
+    "wedge_status": "none"
   }
 ]

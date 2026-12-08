@@ -7488,5 +7488,15 @@
     "close": 9.0799999237,
     "volume": 2803118.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "VSTM",
+    "open": 8.8065004349,
+    "high": 9.0,
+    "low": 7.7899999619,
+    "close": 8.1000003815,
+    "volume": 6169274.0,
+    "wedge_status": "none"
   }
 ]

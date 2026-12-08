@@ -7488,5 +7488,15 @@
     "close": 12.4399995804,
     "volume": 1725377.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "GPRE",
+    "open": 12.375,
+    "high": 12.7797002792,
+    "low": 12.3000001907,
+    "close": 12.4099998474,
+    "volume": 1429512.0,
+    "wedge_status": "none"
   }
 ]

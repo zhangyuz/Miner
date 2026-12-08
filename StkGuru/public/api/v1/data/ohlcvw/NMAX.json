@@ -3798,5 +3798,15 @@
     "close": 7.1700000763,
     "volume": 586284.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NMAX",
+    "open": 7.0999999046,
+    "high": 7.2699999809,
+    "low": 6.8899998665,
+    "close": 6.9800000191,
+    "volume": 602331.0,
+    "wedge_status": "none"
   }
 ]

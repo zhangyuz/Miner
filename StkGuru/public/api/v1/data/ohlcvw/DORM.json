@@ -7488,5 +7488,15 @@
     "close": 139.0,
     "volume": 166497.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "DORM",
+    "open": 139.4600067139,
+    "high": 141.907699585,
+    "low": 136.1000061035,
+    "close": 136.3399963379,
+    "volume": 111623.0,
+    "wedge_status": "none"
   }
 ]

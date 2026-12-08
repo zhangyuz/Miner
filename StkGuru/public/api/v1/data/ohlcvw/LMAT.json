@@ -7488,5 +7488,15 @@
     "close": 73.3199996948,
     "volume": 240320.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "LMAT",
+    "open": 73.3600006104,
+    "high": 73.8150024414,
+    "low": 71.5,
+    "close": 73.3099975586,
+    "volume": 345128.0,
+    "wedge_status": "none"
   }
 ]

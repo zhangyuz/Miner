@@ -7488,5 +7488,15 @@
     "close": 90.75,
     "volume": 1778520.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BBIO",
+    "open": 89.75,
+    "high": 90.3399963379,
+    "low": 88.7600021362,
+    "close": 89.8000030518,
+    "volume": 1494672.0,
+    "wedge_status": "none"
   }
 ]

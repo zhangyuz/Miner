@@ -7488,5 +7488,15 @@
     "close": 3.3599998951,
     "volume": 50060.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "METCB",
+    "open": 3.3991320133,
+    "high": 3.3991320133,
+    "low": 2.8701000214,
+    "close": 2.9400000572,
+    "volume": 67056.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 1.6599999666,
     "volume": 844651.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ZNTL",
+    "open": 1.7216000557,
+    "high": 1.7216000557,
+    "low": 1.3999999762,
+    "close": 1.4800000191,
+    "volume": 1796793.0,
+    "wedge_status": "drop"
   }
 ]

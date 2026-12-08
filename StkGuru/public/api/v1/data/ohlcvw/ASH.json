@@ -7488,5 +7488,15 @@
     "close": 72.3099975586,
     "volume": 752820.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ASH",
+    "open": 72.25,
+    "high": 72.5400009155,
+    "low": 71.5699996948,
+    "close": 71.7300033569,
+    "volume": 836831.0,
+    "wedge_status": "none"
   }
 ]

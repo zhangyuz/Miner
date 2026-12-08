@@ -7488,5 +7488,15 @@
     "close": 59.8899993896,
     "volume": 2297256.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "CAVA",
+    "open": 60.0,
+    "high": 62.0800018311,
+    "low": 59.0050010681,
+    "close": 61.0200004578,
+    "volume": 2177486.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 44.9500007629,
     "volume": 70182.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PKOH",
+    "open": 44.8699989319,
+    "high": 45.0,
+    "low": 43.7200012207,
+    "close": 44.0400009155,
+    "volume": 70897.0,
+    "wedge_status": "none"
   }
 ]

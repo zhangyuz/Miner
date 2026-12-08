@@ -4968,5 +4968,15 @@
     "close": 1.0800000429,
     "volume": 465389.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "KLC",
+    "open": 1.0599999428,
+    "high": 1.0598000288,
+    "low": 1.0,
+    "close": 1.0199999809,
+    "volume": 859453.0,
+    "wedge_status": "none"
   }
 ]

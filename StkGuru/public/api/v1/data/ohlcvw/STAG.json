@@ -7488,5 +7488,15 @@
     "close": 37.2599983215,
     "volume": 1226341.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "STAG",
+    "open": 37.3300018311,
+    "high": 37.4718017578,
+    "low": 36.6699981689,
+    "close": 36.75,
+    "volume": 1021359.0,
+    "wedge_status": "drop"
   }
 ]

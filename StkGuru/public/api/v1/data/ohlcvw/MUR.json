@@ -7488,5 +7488,15 @@
     "close": 31.6200008392,
     "volume": 1357770.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "MUR",
+    "open": 31.6900005341,
+    "high": 32.5,
+    "low": 31.6900005341,
+    "close": 32.25,
+    "volume": 1236411.0,
+    "wedge_status": "none"
   }
 ]

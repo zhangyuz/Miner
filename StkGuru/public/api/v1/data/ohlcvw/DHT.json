@@ -7488,5 +7488,15 @@
     "close": 22.0,
     "volume": 2382163.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "DHT",
+    "open": 22.3299999237,
+    "high": 22.9249992371,
+    "low": 22.3180999756,
+    "close": 22.9099998474,
+    "volume": 3163262.0,
+    "wedge_status": "none"
   }
 ]

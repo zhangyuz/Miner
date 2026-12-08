@@ -7488,5 +7488,15 @@
     "close": 49.5600013733,
     "volume": 2271305.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "LTH",
+    "open": 50.0,
+    "high": 50.2999000549,
+    "low": 49.3100013733,
+    "close": 49.4399986267,
+    "volume": 2830703.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 12.4300003052,
     "volume": 839931.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "XPRO",
+    "open": 12.3299999237,
+    "high": 12.4099998474,
+    "low": 12.125,
+    "close": 12.2299995422,
+    "volume": 973421.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 61.8300018311,
     "volume": 1060452.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "COCO",
+    "open": 62.6699981689,
+    "high": 63.25,
+    "low": 59.0800018311,
+    "close": 59.5999984741,
+    "volume": 775515.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 5.0749998093,
     "volume": 32591754.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "MARA",
+    "open": 5.007999897,
+    "high": 5.0100002289,
+    "low": 4.5399999619,
+    "close": 4.75,
+    "volume": 43745135.0,
+    "wedge_status": "none"
   }
 ]

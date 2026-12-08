@@ -7488,5 +7488,15 @@
     "close": 9.8500003815,
     "volume": 1074741.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PAX",
+    "open": 9.9200000763,
+    "high": 10.0,
+    "low": 9.7150001526,
+    "close": 9.8000001907,
+    "volume": 1012320.0,
+    "wedge_status": "none"
   }
 ]

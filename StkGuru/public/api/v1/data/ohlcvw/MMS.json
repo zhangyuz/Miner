@@ -7488,5 +7488,15 @@
     "close": 63.7999992371,
     "volume": 516796.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "MMS",
+    "open": 65.0,
+    "high": 65.6999969482,
+    "low": 63.9500007629,
+    "close": 64.1699981689,
+    "volume": 433664.0,
+    "wedge_status": "none"
   }
 ]

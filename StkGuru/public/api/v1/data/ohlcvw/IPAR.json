@@ -7488,5 +7488,15 @@
     "close": 141.1000061035,
     "volume": 228411.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "IPAR",
+    "open": 142.0,
+    "high": 142.8399963379,
+    "low": 140.1701049805,
+    "close": 140.8099975586,
+    "volume": 138759.0,
+    "wedge_status": "none"
   }
 ]

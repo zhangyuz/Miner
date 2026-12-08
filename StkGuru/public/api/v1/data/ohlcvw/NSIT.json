@@ -7488,5 +7488,15 @@
     "close": 170.5,
     "volume": 485388.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NSIT",
+    "open": 169.5200042725,
+    "high": 173.0099945068,
+    "low": 163.2299957275,
+    "close": 164.6000061035,
+    "volume": 419404.0,
+    "wedge_status": "none"
   }
 ]

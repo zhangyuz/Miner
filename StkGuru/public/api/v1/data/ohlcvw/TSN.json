@@ -7488,5 +7488,15 @@
     "close": 63.5200004578,
     "volume": 2878472.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "TSN",
+    "open": 64.1699981689,
+    "high": 64.9800033569,
+    "low": 63.9799995422,
+    "close": 64.0,
+    "volume": 3441916.0,
+    "wedge_status": "none"
   }
 ]

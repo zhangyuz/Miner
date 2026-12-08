@@ -7488,5 +7488,15 @@
     "close": 1.0,
     "volume": 1104464.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ZURA",
+    "open": 0.9822000265,
+    "high": 1.0049999952,
+    "low": 0.9372000098,
+    "close": 0.9481999874,
+    "volume": 2029547.0,
+    "wedge_status": "none"
   }
 ]

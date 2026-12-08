@@ -7488,5 +7488,15 @@
     "close": 7.0,
     "volume": 52400412.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "CIFR",
+    "open": 6.6300001144,
+    "high": 6.9597997665,
+    "low": 6.3099999428,
+    "close": 6.8000001907,
+    "volume": 43855021.0,
+    "wedge_status": "none"
   }
 ]

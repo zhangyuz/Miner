@@ -7488,5 +7488,15 @@
     "close": 2.1800000668,
     "volume": 1235473.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SSTK",
+    "open": 2.1800000668,
+    "high": 2.25,
+    "low": 1.9349999428,
+    "close": 2.0499999523,
+    "volume": 1052701.0,
+    "wedge_status": "none"
   }
 ]

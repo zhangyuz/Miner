@@ -2468,5 +2468,15 @@
     "close": 26.2199993134,
     "volume": 1122654.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ALH",
+    "open": 26.1800003052,
+    "high": 26.4899997711,
+    "low": 25.6599998474,
+    "close": 26.0,
+    "volume": 2493396.0,
+    "wedge_status": "none"
   }
 ]

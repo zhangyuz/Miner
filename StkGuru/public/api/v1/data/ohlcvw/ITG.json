@@ -658,5 +658,15 @@
     "close": 6.8000001907,
     "volume": 513354.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ITG",
+    "open": 6.5999999046,
+    "high": 6.5999999046,
+    "low": 5.9699997902,
+    "close": 6.4400000572,
+    "volume": 632580.0,
+    "wedge_status": "none"
   }
 ]

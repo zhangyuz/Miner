@@ -7488,5 +7488,15 @@
     "close": 34.25,
     "volume": 1800216.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "GEO",
+    "open": 35.0,
+    "high": 34.9799995422,
+    "low": 33.6300010681,
+    "close": 33.7299995422,
+    "volume": 1441956.0,
+    "wedge_status": "none"
   }
 ]

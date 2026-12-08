@@ -7488,5 +7488,15 @@
     "close": 25.2600002289,
     "volume": 772278.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "AMSC",
+    "open": 24.0,
+    "high": 24.2808990479,
+    "low": 23.0400009155,
+    "close": 23.6000003815,
+    "volume": 638291.0,
+    "wedge_status": "none"
   }
 ]

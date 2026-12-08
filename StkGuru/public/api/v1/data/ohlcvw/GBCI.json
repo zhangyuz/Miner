@@ -7488,5 +7488,15 @@
     "close": 43.7000007629,
     "volume": 835120.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "GBCI",
+    "open": 43.8699989319,
+    "high": 44.0,
+    "low": 42.7999992371,
+    "close": 42.8300018311,
+    "volume": 867632.0,
+    "wedge_status": "none"
   }
 ]

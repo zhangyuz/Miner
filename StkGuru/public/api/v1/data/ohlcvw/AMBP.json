@@ -7488,5 +7488,15 @@
     "close": 4.5700001717,
     "volume": 1150782.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "AMBP",
+    "open": 4.5700001717,
+    "high": 4.5799999237,
+    "low": 4.4549999237,
+    "close": 4.5,
+    "volume": 865930.0,
+    "wedge_status": "none"
   }
 ]

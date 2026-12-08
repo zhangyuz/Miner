@@ -7488,5 +7488,15 @@
     "close": 2.75,
     "volume": 7882100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "LCID",
+    "open": 2.7000000477,
+    "high": 2.7000000477,
+    "low": 2.2999999523,
+    "close": 2.3599998951,
+    "volume": 19636549.0,
+    "wedge_status": "none"
   }
 ]

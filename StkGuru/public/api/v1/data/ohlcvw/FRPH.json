@@ -7488,5 +7488,15 @@
     "close": 18.1700000763,
     "volume": 84024.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "FRPH",
+    "open": 18.2000007629,
+    "high": 18.6599998474,
+    "low": 18.0,
+    "close": 18.0400009155,
+    "volume": 172152.0,
+    "wedge_status": "none"
   }
 ]

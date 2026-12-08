@@ -7488,5 +7488,15 @@
     "close": 0.4339999855,
     "volume": 8892277.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "MVST",
+    "open": 0.4210000038,
+    "high": 0.440200001,
+    "low": 0.3070000112,
+    "close": 0.3276999891,
+    "volume": 7417858.0,
+    "wedge_status": "none"
   }
 ]

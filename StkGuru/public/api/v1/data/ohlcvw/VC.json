@@ -7488,5 +7488,15 @@
     "close": 94.8099975586,
     "volume": 792550.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "VC",
+    "open": 94.5,
+    "high": 95.8799972534,
+    "low": 89.8199996948,
+    "close": 89.9100036621,
+    "volume": 743528.0,
+    "wedge_status": "none"
   }
 ]

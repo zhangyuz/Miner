@@ -7488,5 +7488,15 @@
     "close": 15.6000003815,
     "volume": 200933.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "LOCO",
+    "open": 15.75,
+    "high": 15.8599996567,
+    "low": 15.2849998474,
+    "close": 15.3500003815,
+    "volume": 228971.0,
+    "wedge_status": "none"
   }
 ]

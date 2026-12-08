@@ -7488,5 +7488,15 @@
     "close": 125.0,
     "volume": 411387.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "VCTR",
+    "open": 123.6999969482,
+    "high": 123.7300033569,
+    "low": 121.8700027466,
+    "close": 122.3600006104,
+    "volume": 355311.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 88.3499984741,
     "volume": 95455.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "RBCAA",
+    "open": 88.0100021362,
+    "high": 88.1699981689,
+    "low": 85.9250030518,
+    "close": 86.1299972534,
+    "volume": 79015.0,
+    "wedge_status": "none"
   }
 ]

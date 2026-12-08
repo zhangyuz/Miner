@@ -7488,5 +7488,15 @@
     "close": 15.25,
     "volume": 1769902.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NRIX",
+    "open": 15.0200004578,
+    "high": 15.1499996185,
+    "low": 14.75,
+    "close": 14.9499998093,
+    "volume": 2866585.0,
+    "wedge_status": "none"
   }
 ]

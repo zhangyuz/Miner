@@ -7488,5 +7488,15 @@
     "close": 70.8700027466,
     "volume": 76378.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "THFF",
+    "open": 71.0,
+    "high": 71.0,
+    "low": 68.9499969482,
+    "close": 69.0800018311,
+    "volume": 84984.0,
+    "wedge_status": "none"
   }
 ]

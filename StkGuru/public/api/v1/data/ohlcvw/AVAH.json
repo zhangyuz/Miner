@@ -7488,5 +7488,15 @@
     "close": 12.8699998856,
     "volume": 2927596.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "AVAH",
+    "open": 12.9300003052,
+    "high": 13.0,
+    "low": 12.4625997543,
+    "close": 12.4799995422,
+    "volume": 2179846.0,
+    "wedge_status": "none"
   }
 ]

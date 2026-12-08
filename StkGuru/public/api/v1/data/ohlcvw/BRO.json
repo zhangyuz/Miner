@@ -7488,5 +7488,15 @@
     "close": 75.2600021362,
     "volume": 1794118.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BRO",
+    "open": 77.0,
+    "high": 77.3320999146,
+    "low": 75.5299987793,
+    "close": 75.6500015259,
+    "volume": 1872269.0,
+    "wedge_status": "none"
   }
 ]

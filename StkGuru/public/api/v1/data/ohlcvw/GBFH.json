@@ -5618,5 +5618,15 @@
     "close": 14.3900003433,
     "volume": 91588.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "GBFH",
+    "open": 14.3999996185,
+    "high": 14.8199996948,
+    "low": 14.0101003647,
+    "close": 14.5,
+    "volume": 185109.0,
+    "wedge_status": "none"
   }
 ]

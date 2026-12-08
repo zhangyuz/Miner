@@ -5618,5 +5618,15 @@
     "close": 19.6800003052,
     "volume": 1031044.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NESR",
+    "open": 19.4500007629,
+    "high": 19.7549991608,
+    "low": 19.0,
+    "close": 19.1000003815,
+    "volume": 1575895.0,
+    "wedge_status": "none"
   }
 ]

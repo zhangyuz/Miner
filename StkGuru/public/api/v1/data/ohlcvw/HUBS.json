@@ -7488,5 +7488,15 @@
     "close": 190.5899963379,
     "volume": 949875.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "HUBS",
+    "open": 194.6999969482,
+    "high": 198.2550048828,
+    "low": 185.2649993896,
+    "close": 186.5,
+    "volume": 902757.0,
+    "wedge_status": "none"
   }
 ]

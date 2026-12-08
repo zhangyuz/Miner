@@ -1718,5 +1718,15 @@
     "close": 10.3999996185,
     "volume": 202045.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PPHC",
+    "open": 10.25,
+    "high": 10.6000003815,
+    "low": 9.720000267,
+    "close": 9.9099998474,
+    "volume": 94162.0,
+    "wedge_status": "none"
   }
 ]

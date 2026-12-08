@@ -7488,5 +7488,15 @@
     "close": 53.1500015259,
     "volume": 1603154.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ALKS",
+    "open": 53.0,
+    "high": 53.0900001526,
+    "low": 52.0,
+    "close": 52.3800010681,
+    "volume": 1674619.0,
+    "wedge_status": "none"
   }
 ]

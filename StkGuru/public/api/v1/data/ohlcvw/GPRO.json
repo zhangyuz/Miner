@@ -7488,5 +7488,15 @@
     "close": 0.5600000024,
     "volume": 30943148.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "GPRO",
+    "open": 0.5501999855,
+    "high": 0.5558000207,
+    "low": 0.472600013,
+    "close": 0.5,
+    "volume": 16394945.0,
+    "wedge_status": "none"
   }
 ]

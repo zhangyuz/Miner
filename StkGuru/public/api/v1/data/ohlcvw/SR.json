@@ -7488,5 +7488,15 @@
     "close": 84.5,
     "volume": 672923.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SR",
+    "open": 84.8700027466,
+    "high": 85.0599975586,
+    "low": 84.1299972534,
+    "close": 84.4800033569,
+    "volume": 576315.0,
+    "wedge_status": "none"
   }
 ]

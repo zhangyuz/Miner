@@ -7488,5 +7488,15 @@
     "close": 62.7799987793,
     "volume": 765532.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PTCT",
+    "open": 62.0600013733,
+    "high": 62.5999984741,
+    "low": 60.75,
+    "close": 62.2900009155,
+    "volume": 722743.0,
+    "wedge_status": "none"
   }
 ]

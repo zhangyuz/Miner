@@ -7488,5 +7488,15 @@
     "close": 29.6200008392,
     "volume": 270548.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "RYZ",
+    "open": 29.5499992371,
+    "high": 29.6800003052,
+    "low": 28.75,
+    "close": 28.8500003815,
+    "volume": 315756.0,
+    "wedge_status": "none"
   }
 ]

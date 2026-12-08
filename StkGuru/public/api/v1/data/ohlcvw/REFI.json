@@ -7488,5 +7488,15 @@
     "close": 8.529999733,
     "volume": 126019.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "REFI",
+    "open": 8.5100002289,
+    "high": 8.5500001907,
+    "low": 8.3900003433,
+    "close": 8.5200004578,
+    "volume": 201580.0,
+    "wedge_status": "none"
   }
 ]

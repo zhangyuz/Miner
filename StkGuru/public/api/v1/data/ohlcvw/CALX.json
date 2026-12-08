@@ -7488,5 +7488,15 @@
     "close": 34.0,
     "volume": 579369.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "CALX",
+    "open": 33.75,
+    "high": 34.7000007629,
+    "low": 33.3011016846,
+    "close": 33.7799987793,
+    "volume": 552840.0,
+    "wedge_status": "none"
   }
 ]

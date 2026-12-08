@@ -7488,5 +7488,15 @@
     "close": 34.4599990845,
     "volume": 379671.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "HTH",
+    "open": 34.6800003052,
+    "high": 34.7350006104,
+    "low": 33.9650001526,
+    "close": 34.0,
+    "volume": 307048.0,
+    "wedge_status": "none"
   }
 ]

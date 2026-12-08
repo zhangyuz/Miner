@@ -7488,5 +7488,15 @@
     "close": 5.5949997902,
     "volume": 621675.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "MYGN",
+    "open": 5.5399999619,
+    "high": 5.9000000954,
+    "low": 5.5,
+    "close": 5.6900000572,
+    "volume": 816216.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 41.8899993896,
     "volume": 279186.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "RIGL",
+    "open": 41.75,
+    "high": 41.75,
+    "low": 39.6599998474,
+    "close": 40.3499984741,
+    "volume": 273234.0,
+    "wedge_status": "none"
   }
 ]

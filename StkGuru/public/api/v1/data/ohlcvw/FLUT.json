@@ -7488,5 +7488,15 @@
     "close": 69.9499969482,
     "volume": 2081668.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "FLUT",
+    "open": 71.25,
+    "high": 72.5999984741,
+    "low": 70.1149978638,
+    "close": 70.2200012207,
+    "volume": 1144955.0,
+    "wedge_status": "none"
   }
 ]

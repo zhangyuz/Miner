@@ -7488,5 +7488,15 @@
     "close": 37.9799995422,
     "volume": 3861662.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "APTV",
+    "open": 37.75,
+    "high": 37.6500015259,
+    "low": 36.5099983215,
+    "close": 36.7799987793,
+    "volume": 4684772.0,
+    "wedge_status": "none"
   }
 ]

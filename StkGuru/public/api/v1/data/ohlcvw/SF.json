@@ -7488,5 +7488,15 @@
     "close": 67.25,
     "volume": 805876.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SF",
+    "open": 67.1200027466,
+    "high": 67.375,
+    "low": 65.9000015259,
+    "close": 66.0400009155,
+    "volume": 1643541.0,
+    "wedge_status": "none"
   }
 ]

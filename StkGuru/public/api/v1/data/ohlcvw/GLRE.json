@@ -7488,5 +7488,15 @@
     "close": 16.0100002289,
     "volume": 105737.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "GLRE",
+    "open": 16.25,
+    "high": 16.25,
+    "low": 15.6965999603,
+    "close": 15.7700004578,
+    "volume": 89479.0,
+    "wedge_status": "none"
   }
 ]

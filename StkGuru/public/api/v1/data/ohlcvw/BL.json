@@ -7488,5 +7488,15 @@
     "close": 26.0599994659,
     "volume": 768603.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BL",
+    "open": 26.1000003815,
+    "high": 26.7716999054,
+    "low": 25.7399997711,
+    "close": 26.0,
+    "volume": 696907.0,
+    "wedge_status": "none"
   }
 ]

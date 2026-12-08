@@ -7488,5 +7488,15 @@
     "close": 16.9400005341,
     "volume": 2218537.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "OLN",
+    "open": 16.9500007629,
+    "high": 17.0,
+    "low": 15.9549999237,
+    "close": 16.1599998474,
+    "volume": 2678683.0,
+    "wedge_status": "drop"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 72.1600036621,
     "volume": 1465369.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ETON",
+    "open": 71.6299972534,
+    "high": 72.5,
+    "low": 60.4399986267,
+    "close": 61.5400009155,
+    "volume": 2147576.0,
+    "wedge_status": "drop"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 4.8099999428,
     "volume": 679517.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "TSSI",
+    "open": 4.6799998283,
+    "high": 4.6999998093,
+    "low": 4.4801001549,
+    "close": 4.5900001526,
+    "volume": 667529.0,
+    "wedge_status": "none"
   }
 ]

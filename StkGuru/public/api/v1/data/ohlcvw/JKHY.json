@@ -7488,5 +7488,15 @@
     "close": 174.5399932861,
     "volume": 522643.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "JKHY",
+    "open": 176.2700042725,
+    "high": 178.0,
+    "low": 173.2700042725,
+    "close": 173.6300048828,
+    "volume": 697455.0,
+    "wedge_status": "none"
   }
 ]

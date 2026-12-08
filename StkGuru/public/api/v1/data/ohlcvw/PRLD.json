@@ -7488,5 +7488,15 @@
     "close": 4.5700001717,
     "volume": 297787.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PRLD",
+    "open": 4.5199999809,
+    "high": 4.5669999123,
+    "low": 4.0450000763,
+    "close": 4.1100001335,
+    "volume": 569087.0,
+    "wedge_status": "drop"
   }
 ]

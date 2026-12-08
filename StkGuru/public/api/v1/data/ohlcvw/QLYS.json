@@ -7488,5 +7488,15 @@
     "close": 243.8099975586,
     "volume": 870226.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "QLYS",
+    "open": 248.0,
+    "high": 249.1499938965,
+    "low": 230.0,
+    "close": 232.2599945068,
+    "volume": 879714.0,
+    "wedge_status": "none"
   }
 ]

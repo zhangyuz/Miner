@@ -7488,5 +7488,15 @@
     "close": 3.8699998856,
     "volume": 179697.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "INSG",
+    "open": 3.7300000191,
+    "high": 3.7950000763,
+    "low": 3.4100000858,
+    "close": 3.4200000763,
+    "volume": 204118.0,
+    "wedge_status": "none"
   }
 ]

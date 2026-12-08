@@ -7488,5 +7488,15 @@
     "close": 112.7900009155,
     "volume": 206324.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "LOPE",
+    "open": 114.0,
+    "high": 114.4499969482,
+    "low": 109.7149963379,
+    "close": 109.9000015259,
+    "volume": 367751.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 62.0299987793,
     "volume": 315407.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PFSI",
+    "open": 62.5600013733,
+    "high": 63.0,
+    "low": 60.2350006104,
+    "close": 60.4399986267,
+    "volume": 607364.0,
+    "wedge_status": "none"
   }
 ]

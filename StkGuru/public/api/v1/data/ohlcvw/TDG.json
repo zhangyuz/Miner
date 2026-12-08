@@ -7488,5 +7488,15 @@
     "close": 1216.8199462891,
     "volume": 205254.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "TDG",
+    "open": 1210.0,
+    "high": 1215.0,
+    "low": 1188.2600097656,
+    "close": 1193.8800048828,
+    "volume": 215772.0,
+    "wedge_status": "none"
   }
 ]

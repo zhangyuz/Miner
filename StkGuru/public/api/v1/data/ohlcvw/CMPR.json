@@ -7488,5 +7488,15 @@
     "close": 55.9799995422,
     "volume": 148497.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "CMPR",
+    "open": 56.0600013733,
+    "high": 57.7149848938,
+    "low": 55.0,
+    "close": 55.2099990845,
+    "volume": 164531.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 317.1799926758,
     "volume": 27148370.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "AVGO",
+    "open": 306.625,
+    "high": 311.4949951172,
+    "low": 300.75,
+    "close": 310.2200012207,
+    "volume": 22377403.0,
+    "wedge_status": "none"
   }
 ]

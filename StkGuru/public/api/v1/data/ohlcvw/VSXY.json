@@ -7488,5 +7488,15 @@
     "close": 75.9199981689,
     "volume": 4252037.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "VSXY",
+    "open": 77.0,
+    "high": 81.6999969482,
+    "low": 76.4900970459,
+    "close": 80.0599975586,
+    "volume": 3210569.0,
+    "wedge_status": "none"
   }
 ]

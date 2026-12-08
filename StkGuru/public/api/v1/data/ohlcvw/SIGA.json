@@ -7488,5 +7488,15 @@
     "close": 2.9100000858,
     "volume": 679110.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SIGA",
+    "open": 2.8900001049,
+    "high": 2.9849998951,
+    "low": 2.8150000572,
+    "close": 2.9600000381,
+    "volume": 625193.0,
+    "wedge_status": "none"
   }
 ]

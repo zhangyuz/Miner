@@ -7488,5 +7488,15 @@
     "close": 8.1599998474,
     "volume": 1116871.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ARVN",
+    "open": 8.1499996185,
+    "high": 8.5349998474,
+    "low": 8.0,
+    "close": 8.3500003815,
+    "volume": 1433890.0,
+    "wedge_status": "none"
   }
 ]

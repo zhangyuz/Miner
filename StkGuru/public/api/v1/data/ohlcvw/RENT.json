@@ -7488,5 +7488,15 @@
     "close": 1.6000000238,
     "volume": 112318.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "RENT",
+    "open": 1.6299999952,
+    "high": 1.6299999952,
+    "low": 1.4299999475,
+    "close": 1.5499999523,
+    "volume": 190697.0,
+    "wedge_status": "none"
   }
 ]

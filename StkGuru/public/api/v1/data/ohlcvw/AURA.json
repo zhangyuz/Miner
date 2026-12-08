@@ -7488,5 +7488,15 @@
     "close": 8.0100002289,
     "volume": 518268.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "AURA",
+    "open": 7.9299998283,
+    "high": 7.9307999611,
+    "low": 7.3108000755,
+    "close": 7.4699997902,
+    "volume": 638190.0,
+    "wedge_status": "none"
   }
 ]

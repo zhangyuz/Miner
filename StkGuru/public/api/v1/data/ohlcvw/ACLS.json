@@ -7488,5 +7488,15 @@
     "close": 105.6200027466,
     "volume": 321521.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ACLS",
+    "open": 102.5,
+    "high": 104.9499969482,
+    "low": 100.7300033569,
+    "close": 103.1800003052,
+    "volume": 376802.0,
+    "wedge_status": "drop"
   }
 ]

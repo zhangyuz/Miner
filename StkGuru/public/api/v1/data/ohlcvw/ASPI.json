@@ -7488,5 +7488,15 @@
     "close": 2.3399999142,
     "volume": 5916073.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "ASPI",
+    "open": 2.1919999123,
+    "high": 2.4900000095,
+    "low": 2.070100069,
+    "close": 2.4800000191,
+    "volume": 6324788.0,
+    "wedge_status": "none"
   }
 ]

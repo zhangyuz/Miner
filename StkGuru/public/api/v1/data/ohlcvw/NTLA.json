@@ -7488,5 +7488,15 @@
     "close": 11.1099996567,
     "volume": 3222543.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "NTLA",
+    "open": 10.7899999619,
+    "high": 11.0,
+    "low": 10.6400003433,
+    "close": 10.8199996948,
+    "volume": 2063164.0,
+    "wedge_status": "none"
   }
 ]

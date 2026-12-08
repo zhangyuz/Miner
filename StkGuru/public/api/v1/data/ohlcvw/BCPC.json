@@ -7488,5 +7488,15 @@
     "close": 163.5500030518,
     "volume": 179297.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "BCPC",
+    "open": 162.5,
+    "high": 163.2250061035,
+    "low": 158.9199981689,
+    "close": 159.8699951172,
+    "volume": 277121.0,
+    "wedge_status": "none"
   }
 ]

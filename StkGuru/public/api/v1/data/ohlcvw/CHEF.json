@@ -7488,5 +7488,15 @@
     "close": 108.25,
     "volume": 300211.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "CHEF",
+    "open": 107.4499969482,
+    "high": 108.5,
+    "low": 105.9700012207,
+    "close": 106.6600036621,
+    "volume": 218001.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 67.3000030518,
     "volume": 687283.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PRIM",
+    "open": 65.0,
+    "high": 65.6500015259,
+    "low": 63.4199981689,
+    "close": 64.1500015259,
+    "volume": 865605.0,
+    "wedge_status": "none"
   }
 ]

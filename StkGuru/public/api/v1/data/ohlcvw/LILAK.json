@@ -7488,5 +7488,15 @@
     "close": 9.75,
     "volume": 1113807.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "LILAK",
+    "open": 9.8699998856,
+    "high": 10.279999733,
+    "low": 9.8699998856,
+    "close": 10.1999998093,
+    "volume": 1539966.0,
+    "wedge_status": "none"
   }
 ]

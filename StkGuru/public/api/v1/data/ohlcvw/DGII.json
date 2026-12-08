@@ -7488,5 +7488,15 @@
     "close": 59.25,
     "volume": 365408.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "DGII",
+    "open": 58.7900009155,
+    "high": 59.375,
+    "low": 56.8699989319,
+    "close": 57.2200012207,
+    "volume": 396106.0,
+    "wedge_status": "none"
   }
 ]

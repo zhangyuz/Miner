@@ -7488,5 +7488,15 @@
     "close": 92.1600036621,
     "volume": 3291557.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "OKE",
+    "open": 93.0400009155,
+    "high": 93.8050003052,
+    "low": 91.4349975586,
+    "close": 92.0,
+    "volume": 3386588.0,
+    "wedge_status": "none"
   }
 ]

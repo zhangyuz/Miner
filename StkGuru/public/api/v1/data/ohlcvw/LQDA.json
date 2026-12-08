@@ -7488,5 +7488,15 @@
     "close": 61.4500007629,
     "volume": 1143683.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "LQDA",
+    "open": 60.8699989319,
+    "high": 63.0,
+    "low": 59.0,
+    "close": 62.9000015259,
+    "volume": 1986751.0,
+    "wedge_status": "none"
   }
 ]

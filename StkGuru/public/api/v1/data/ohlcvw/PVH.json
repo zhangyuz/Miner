@@ -7488,5 +7488,15 @@
     "close": 97.8099975586,
     "volume": 1585866.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "PVH",
+    "open": 97.2600021362,
+    "high": 97.75,
+    "low": 94.9850006104,
+    "close": 95.5100021362,
+    "volume": 963243.0,
+    "wedge_status": "none"
   }
 ]

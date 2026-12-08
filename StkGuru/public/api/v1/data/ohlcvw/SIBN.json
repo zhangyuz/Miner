@@ -7488,5 +7488,15 @@
     "close": 25.75,
     "volume": 818284.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "SIBN",
+    "open": 25.7700004578,
+    "high": 25.7700004578,
+    "low": 24.5300006866,
+    "close": 24.6900005341,
+    "volume": 637956.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 58.7400016785,
     "volume": 228428.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "WOR",
+    "open": 58.3100013733,
+    "high": 58.5340003967,
+    "low": 56.4900016785,
+    "close": 56.75,
+    "volume": 217748.0,
+    "wedge_status": "none"
   }
 ]

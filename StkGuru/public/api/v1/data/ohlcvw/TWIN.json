@@ -7498,5 +7498,15 @@
     "close": 23.0,
     "volume": 60250.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TWIN",
+    "open": 22.7999992371,
+    "high": 23.0100002289,
+    "low": 22.2110004425,
+    "close": 22.8600006104,
+    "volume": 51932.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 23.1599998474,
     "volume": 388869.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "LINC",
+    "open": 23.3700008392,
+    "high": 23.7099990845,
+    "low": 22.658000946,
+    "close": 23.5,
+    "volume": 335297.0,
+    "wedge_status": "none"
   }
 ]

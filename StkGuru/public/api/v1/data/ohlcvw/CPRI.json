@@ -7498,5 +7498,15 @@
     "close": 16.2099990845,
     "volume": 4843332.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CPRI",
+    "open": 16.25,
+    "high": 16.5200004578,
+    "low": 15.7100000381,
+    "close": 16.4400005341,
+    "volume": 5032013.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 20.75,
     "volume": 857148.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "KRUS",
+    "open": 20.8199996948,
+    "high": 20.8899993896,
+    "low": 19.7600002289,
+    "close": 20.2999992371,
+    "volume": 389241.0,
+    "wedge_status": "none"
   }
 ]

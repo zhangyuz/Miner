@@ -7498,5 +7498,15 @@
     "close": 22.3999996185,
     "volume": 22260.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SMID",
+    "open": 22.0100002289,
+    "high": 22.7250003815,
+    "low": 21.8799991608,
+    "close": 22.0,
+    "volume": 13280.0,
+    "wedge_status": "none"
   }
 ]

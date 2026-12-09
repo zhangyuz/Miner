@@ -7498,5 +7498,15 @@
     "close": 37.1899986267,
     "volume": 600929.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "WKC",
+    "open": 37.25,
+    "high": 37.5950012207,
+    "low": 36.6500015259,
+    "close": 36.8300018311,
+    "volume": 713743.0,
+    "wedge_status": "none"
   }
 ]

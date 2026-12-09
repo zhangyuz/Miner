@@ -7498,5 +7498,15 @@
     "close": 42.5999984741,
     "volume": 1669517.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MXL",
+    "open": 43.2599983215,
+    "high": 43.2599983215,
+    "low": 41.0,
+    "close": 41.7700004578,
+    "volume": 1379791.0,
+    "wedge_status": "none"
   }
 ]

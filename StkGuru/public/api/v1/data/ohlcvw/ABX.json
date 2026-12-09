@@ -7498,5 +7498,15 @@
     "close": 6.1100001335,
     "volume": 762651.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "ABX",
+    "open": 6.1999998093,
+    "high": 6.25,
+    "low": 6.0300002098,
+    "close": 6.25,
+    "volume": 1281430.0,
+    "wedge_status": "none"
   }
 ]

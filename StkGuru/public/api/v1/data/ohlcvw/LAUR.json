@@ -7498,5 +7498,15 @@
     "close": 33.8300018311,
     "volume": 864283.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "LAUR",
+    "open": 33.9399986267,
+    "high": 34.3300018311,
+    "low": 33.7999992371,
+    "close": 34.25,
+    "volume": 713978.0,
+    "wedge_status": "pop"
   }
 ]

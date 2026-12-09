@@ -7498,5 +7498,15 @@
     "close": 15.3199996948,
     "volume": 2515539.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "BHVN",
+    "open": 16.0,
+    "high": 16.0149993896,
+    "low": 14.1499996185,
+    "close": 14.3100004196,
+    "volume": 3119769.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 0.2536000013,
     "volume": 2043907.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "EYPT",
+    "open": 0.25,
+    "high": 0.2561500072,
+    "low": 0.2407000065,
+    "close": 0.2560000122,
+    "volume": 2164609.0,
+    "wedge_status": "none"
   }
 ]

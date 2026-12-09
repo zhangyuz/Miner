@@ -7498,5 +7498,15 @@
     "close": 38.75,
     "volume": 40010.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FSTR",
+    "open": 38.6100006104,
+    "high": 40.4000015259,
+    "low": 38.4700012207,
+    "close": 40.1899986267,
+    "volume": 30827.0,
+    "wedge_status": "pop"
   }
 ]

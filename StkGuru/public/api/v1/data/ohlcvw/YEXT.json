@@ -7498,5 +7498,15 @@
     "close": 7.7300000191,
     "volume": 564791.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "YEXT",
+    "open": 8.0,
+    "high": 9.5500001907,
+    "low": 7.9099998474,
+    "close": 8.8000001907,
+    "volume": 2364200.0,
+    "wedge_status": "none"
   }
 ]

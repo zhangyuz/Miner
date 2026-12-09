@@ -7498,5 +7498,15 @@
     "close": 64.1100006104,
     "volume": 3467924.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SGI",
+    "open": 63.6599998474,
+    "high": 64.4499969482,
+    "low": 63.0,
+    "close": 63.5,
+    "volume": 3362778.0,
+    "wedge_status": "none"
   }
 ]

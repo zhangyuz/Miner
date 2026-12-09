@@ -7498,5 +7498,15 @@
     "close": 37.0200004578,
     "volume": 1294323.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "ACHC",
+    "open": 37.0099983215,
+    "high": 37.0099983215,
+    "low": 35.375,
+    "close": 35.7299995422,
+    "volume": 1445318.0,
+    "wedge_status": "drop"
   }
 ]

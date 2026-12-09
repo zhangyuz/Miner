@@ -7498,5 +7498,15 @@
     "close": 61.7900009155,
     "volume": 344150.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "WHD",
+    "open": 62.2099990845,
+    "high": 62.3849983215,
+    "low": 61.25,
+    "close": 61.8100013733,
+    "volume": 374000.0,
+    "wedge_status": "none"
   }
 ]

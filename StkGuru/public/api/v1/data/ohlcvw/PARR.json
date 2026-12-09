@@ -7498,5 +7498,15 @@
     "close": 66.25,
     "volume": 474696.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "PARR",
+    "open": 66.8199996948,
+    "high": 66.4499969482,
+    "low": 63.5999984741,
+    "close": 63.7099990845,
+    "volume": 673418.0,
+    "wedge_status": "none"
   }
 ]

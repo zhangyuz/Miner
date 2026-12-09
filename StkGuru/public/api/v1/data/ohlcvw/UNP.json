@@ -7498,5 +7498,15 @@
     "close": 299.25,
     "volume": 2469136.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "UNP",
+    "open": 297.700012207,
+    "high": 298.5,
+    "low": 292.5,
+    "close": 294.0,
+    "volume": 2114917.0,
+    "wedge_status": "none"
   }
 ]

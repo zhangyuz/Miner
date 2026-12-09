@@ -7498,5 +7498,15 @@
     "close": 94.4599990845,
     "volume": 775609.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TMDX",
+    "open": 94.3000030518,
+    "high": 94.75,
+    "low": 92.7310028076,
+    "close": 93.7799987793,
+    "volume": 763554.0,
+    "wedge_status": "none"
   }
 ]

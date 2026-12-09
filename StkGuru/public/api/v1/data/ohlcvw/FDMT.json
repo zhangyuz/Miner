@@ -7498,5 +7498,15 @@
     "close": 10.5,
     "volume": 836382.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FDMT",
+    "open": 10.7950000763,
+    "high": 10.7950000763,
+    "low": 10.0942001343,
+    "close": 10.3500003815,
+    "volume": 1437016.0,
+    "wedge_status": "none"
   }
 ]

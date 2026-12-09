@@ -6028,5 +6028,15 @@
     "close": 6.8200001717,
     "volume": 135079.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SVCO",
+    "open": 6.8800001144,
+    "high": 6.9099998474,
+    "low": 6.6782999039,
+    "close": 6.7600002289,
+    "volume": 98434.0,
+    "wedge_status": "none"
   }
 ]

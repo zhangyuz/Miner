@@ -2968,5 +2968,15 @@
     "close": 17.25,
     "volume": 8573705.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FIG",
+    "open": 17.2299995422,
+    "high": 18.0,
+    "low": 17.2099990845,
+    "close": 17.6200008392,
+    "volume": 9211148.0,
+    "wedge_status": "none"
   }
 ]

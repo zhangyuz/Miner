@@ -7498,5 +7498,15 @@
     "close": 37.1899986267,
     "volume": 593089.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SFBS",
+    "open": 37.3899993896,
+    "high": 38.4550018311,
+    "low": 36.5,
+    "close": 37.0999984741,
+    "volume": 703968.0,
+    "wedge_status": "none"
   }
 ]

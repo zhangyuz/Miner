@@ -2678,5 +2678,15 @@
     "close": 27.3700008392,
     "volume": 5781798.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FIGR",
+    "open": 27.5,
+    "high": 27.7700004578,
+    "low": 26.3001003265,
+    "close": 26.8299999237,
+    "volume": 4875968.0,
+    "wedge_status": "none"
   }
 ]

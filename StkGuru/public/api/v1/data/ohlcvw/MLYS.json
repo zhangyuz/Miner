@@ -7498,5 +7498,15 @@
     "close": 14.2700004578,
     "volume": 934821.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MLYS",
+    "open": 14.25,
+    "high": 14.25,
+    "low": 13.2100000381,
+    "close": 13.5500001907,
+    "volume": 1818627.0,
+    "wedge_status": "none"
   }
 ]

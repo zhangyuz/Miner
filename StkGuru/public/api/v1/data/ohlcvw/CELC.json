@@ -7498,5 +7498,15 @@
     "close": 71.7300033569,
     "volume": 592244.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CELC",
+    "open": 71.4800033569,
+    "high": 71.4800033569,
+    "low": 68.6050033569,
+    "close": 69.5,
+    "volume": 781836.0,
+    "wedge_status": "none"
   }
 ]

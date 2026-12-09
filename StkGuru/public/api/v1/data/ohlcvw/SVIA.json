@@ -3328,5 +3328,15 @@
     "close": 1.7250000238,
     "volume": 875763.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SVIA",
+    "open": 1.6599999666,
+    "high": 1.7400000095,
+    "low": 1.5399999619,
+    "close": 1.5800000429,
+    "volume": 675045.0,
+    "wedge_status": "none"
   }
 ]

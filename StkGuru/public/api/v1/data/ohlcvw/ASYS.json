@@ -7498,5 +7498,15 @@
     "close": 11.6599998474,
     "volume": 159222.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "ASYS",
+    "open": 11.75,
+    "high": 11.7849998474,
+    "low": 11.3050003052,
+    "close": 11.3400001526,
+    "volume": 161225.0,
+    "wedge_status": "none"
   }
 ]

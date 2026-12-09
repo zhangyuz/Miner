@@ -4058,5 +4058,15 @@
     "close": 159.1199951172,
     "volume": 123625.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "RHLD",
+    "open": 161.8099975586,
+    "high": 165.5,
+    "low": 156.5800018311,
+    "close": 163.5599975586,
+    "volume": 145242.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 0.3411999941,
     "volume": 9446932.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "AKBA",
+    "open": 0.3400999904,
+    "high": 0.3431000113,
+    "low": 0.3247500062,
+    "close": 0.333799988,
+    "volume": 3839622.0,
+    "wedge_status": "none"
   }
 ]

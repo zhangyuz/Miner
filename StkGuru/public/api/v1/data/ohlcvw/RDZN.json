@@ -7498,5 +7498,15 @@
     "close": 0.9308000207,
     "volume": 621912.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "RDZN",
+    "open": 0.9900000095,
+    "high": 0.9998999834,
+    "low": 0.9201999903,
+    "close": 0.9779999852,
+    "volume": 388541.0,
+    "wedge_status": "none"
   }
 ]

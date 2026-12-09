@@ -7498,5 +7498,15 @@
     "close": 26.1700000763,
     "volume": 101642.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "NRC",
+    "open": 26.4599990845,
+    "high": 26.8050003052,
+    "low": 25.5200996399,
+    "close": 26.75,
+    "volume": 159165.0,
+    "wedge_status": "none"
   }
 ]

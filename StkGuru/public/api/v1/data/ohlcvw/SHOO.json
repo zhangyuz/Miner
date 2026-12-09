@@ -7498,5 +7498,15 @@
     "close": 33.4599990845,
     "volume": 1210881.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SHOO",
+    "open": 33.6100006104,
+    "high": 34.3250007629,
+    "low": 33.0499992371,
+    "close": 33.25,
+    "volume": 1130200.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 5.9299998283,
     "volume": 841224.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FNKO",
+    "open": 5.9749999046,
+    "high": 6.0799999237,
+    "low": 5.8800001144,
+    "close": 6.0599999428,
+    "volume": 776644.0,
+    "wedge_status": "none"
   }
 ]

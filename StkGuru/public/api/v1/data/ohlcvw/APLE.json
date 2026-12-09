@@ -7498,5 +7498,15 @@
     "close": 20.1800003052,
     "volume": 2543847.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "APLE",
+    "open": 20.3150005341,
+    "high": 20.3950004578,
+    "low": 20.1000003815,
+    "close": 20.25,
+    "volume": 6566870.0,
+    "wedge_status": "none"
   }
 ]

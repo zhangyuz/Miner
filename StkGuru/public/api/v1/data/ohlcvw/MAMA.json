@@ -7498,5 +7498,15 @@
     "close": 11.5,
     "volume": 1080196.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MAMA",
+    "open": 11.5,
+    "high": 11.9099998474,
+    "low": 11.1750001907,
+    "close": 11.8800001144,
+    "volume": 647667.0,
+    "wedge_status": "none"
   }
 ]

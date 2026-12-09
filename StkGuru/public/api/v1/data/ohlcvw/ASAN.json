@@ -7498,5 +7498,15 @@
     "close": 8.9499998093,
     "volume": 4294603.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "ASAN",
+    "open": 8.9200000763,
+    "high": 9.375,
+    "low": 8.9350004196,
+    "close": 9.1700000763,
+    "volume": 3211112.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 7.5100002289,
     "volume": 362651.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MTRX",
+    "open": 7.5500001907,
+    "high": 7.7150001526,
+    "low": 7.3200001717,
+    "close": 7.5900001526,
+    "volume": 500544.0,
+    "wedge_status": "none"
   }
 ]

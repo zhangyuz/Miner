@@ -7498,5 +7498,15 @@
     "close": 117.5899963379,
     "volume": 754296.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MSM",
+    "open": 118.3700027466,
+    "high": 118.4649963379,
+    "low": 116.0,
+    "close": 117.0,
+    "volume": 661226.0,
+    "wedge_status": "none"
   }
 ]

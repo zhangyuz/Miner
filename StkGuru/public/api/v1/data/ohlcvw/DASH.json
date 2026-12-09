@@ -7498,5 +7498,15 @@
     "close": 180.5899963379,
     "volume": 4939700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "DASH",
+    "open": 175.5,
+    "high": 176.0,
+    "low": 170.0,
+    "close": 174.0399932861,
+    "volume": 6605729.0,
+    "wedge_status": "none"
   }
 ]

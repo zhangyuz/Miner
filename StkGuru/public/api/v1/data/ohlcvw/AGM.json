@@ -7498,5 +7498,15 @@
     "close": 166.9900054932,
     "volume": 87022.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "AGM",
+    "open": 167.5,
+    "high": 167.7400054932,
+    "low": 165.0,
+    "close": 167.5099945068,
+    "volume": 66621.0,
+    "wedge_status": "none"
   }
 ]

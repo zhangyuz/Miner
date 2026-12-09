@@ -7498,5 +7498,15 @@
     "close": 64.1800003052,
     "volume": 204143.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "DFIN",
+    "open": 63.8699989319,
+    "high": 65.5650024414,
+    "low": 63.7350006104,
+    "close": 65.0,
+    "volume": 199047.0,
+    "wedge_status": "none"
   }
 ]

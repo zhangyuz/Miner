@@ -7498,5 +7498,15 @@
     "close": 4.3400001526,
     "volume": 271196.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "OSG",
+    "open": 4.3699998856,
+    "high": 4.3600001335,
+    "low": 4.25,
+    "close": 4.3200001717,
+    "volume": 346396.0,
+    "wedge_status": "none"
   }
 ]

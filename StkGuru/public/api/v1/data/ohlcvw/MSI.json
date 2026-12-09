@@ -7498,5 +7498,15 @@
     "close": 554.7299804688,
     "volume": 1188728.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MSI",
+    "open": 550.0,
+    "high": 558.5,
+    "low": 547.7600097656,
+    "close": 553.3300170898,
+    "volume": 1417583.0,
+    "wedge_status": "none"
   }
 ]

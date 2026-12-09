@@ -7498,5 +7498,15 @@
     "close": 64.3199996948,
     "volume": 864904.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TRNO",
+    "open": 64.0,
+    "high": 65.0800018311,
+    "low": 63.5900001526,
+    "close": 64.0999984741,
+    "volume": 1055164.0,
+    "wedge_status": "none"
   }
 ]

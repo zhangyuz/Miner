@@ -7498,5 +7498,15 @@
     "close": 1.7999999523,
     "volume": 3474191.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SABR",
+    "open": 1.7999999523,
+    "high": 1.8200000525,
+    "low": 1.7300000191,
+    "close": 1.75,
+    "volume": 3465531.0,
+    "wedge_status": "drop"
   }
 ]

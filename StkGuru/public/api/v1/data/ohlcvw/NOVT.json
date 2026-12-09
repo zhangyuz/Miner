@@ -7498,5 +7498,15 @@
     "close": 122.4800033569,
     "volume": 489073.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "NOVT",
+    "open": 122.7200012207,
+    "high": 123.7249984741,
+    "low": 119.9899978638,
+    "close": 122.0,
+    "volume": 388414.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 15.029999733,
     "volume": 861131.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "BKSY",
+    "open": 15.5100002289,
+    "high": 16.125,
+    "low": 15.1000003815,
+    "close": 16.0699996948,
+    "volume": 1301637.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 21.3799991608,
     "volume": 1082425.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "REZI",
+    "open": 21.5699996948,
+    "high": 21.5949993134,
+    "low": 20.6800003052,
+    "close": 20.75,
+    "volume": 941180.0,
+    "wedge_status": "drop"
   }
 ]

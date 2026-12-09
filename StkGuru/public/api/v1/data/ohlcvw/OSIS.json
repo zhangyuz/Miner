@@ -7498,5 +7498,15 @@
     "close": 198.6799926758,
     "volume": 128274.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "OSIS",
+    "open": 199.3899993896,
+    "high": 205.0,
+    "low": 198.4799957275,
+    "close": 203.1699981689,
+    "volume": 168102.0,
+    "wedge_status": "none"
   }
 ]

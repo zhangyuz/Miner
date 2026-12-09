@@ -7498,5 +7498,15 @@
     "close": 2.8900001049,
     "volume": 470855.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "OKUR",
+    "open": 2.8699998856,
+    "high": 2.8699998856,
+    "low": 2.6199998856,
+    "close": 2.7200000286,
+    "volume": 251620.0,
+    "wedge_status": "none"
   }
 ]

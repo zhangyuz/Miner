@@ -7498,5 +7498,15 @@
     "close": 33.7000007629,
     "volume": 322111.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CVLG",
+    "open": 33.7599983215,
+    "high": 34.1300010681,
+    "low": 32.3800010681,
+    "close": 32.5,
+    "volume": 181467.0,
+    "wedge_status": "none"
   }
 ]

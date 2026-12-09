@@ -7498,5 +7498,15 @@
     "close": 48.3800010681,
     "volume": 132595.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "BLX",
+    "open": 48.75,
+    "high": 48.5400009155,
+    "low": 47.9049987793,
+    "close": 48.4500007629,
+    "volume": 135144.0,
+    "wedge_status": "none"
   }
 ]

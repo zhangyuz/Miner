@@ -3108,5 +3108,15 @@
     "close": 26.1499996185,
     "volume": 53827.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "GLIBA",
+    "open": 26.0699996948,
+    "high": 26.6117801666,
+    "low": 25.906999588,
+    "close": 26.3799991608,
+    "volume": 67985.0,
+    "wedge_status": "none"
   }
 ]

@@ -1668,5 +1668,15 @@
     "close": 19.8299999237,
     "volume": 714470.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "BOBS",
+    "open": 19.7900009155,
+    "high": 19.9699993134,
+    "low": 19.25,
+    "close": 19.9300003052,
+    "volume": 796298.0,
+    "wedge_status": "none"
   }
 ]

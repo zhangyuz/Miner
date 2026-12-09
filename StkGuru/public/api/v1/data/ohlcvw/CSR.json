@@ -7498,5 +7498,15 @@
     "close": 56.8499984741,
     "volume": 145643.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CSR",
+    "open": 57.0,
+    "high": 57.3149986267,
+    "low": 56.1100006104,
+    "close": 56.8600006104,
+    "volume": 76597.0,
+    "wedge_status": "none"
   }
 ]

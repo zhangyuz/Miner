@@ -7498,5 +7498,15 @@
     "close": 7.0900001526,
     "volume": 900445.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "HPP",
+    "open": 7.0,
+    "high": 7.0700001717,
+    "low": 6.8299999237,
+    "close": 6.9499998093,
+    "volume": 718485.0,
+    "wedge_status": "none"
   }
 ]

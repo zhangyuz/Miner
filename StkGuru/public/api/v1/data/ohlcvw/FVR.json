@@ -5028,5 +5028,15 @@
     "close": 18.25,
     "volume": 354888.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FVR",
+    "open": 18.3299999237,
+    "high": 18.2000007629,
+    "low": 17.6000003815,
+    "close": 17.7999992371,
+    "volume": 136782.0,
+    "wedge_status": "drop"
   }
 ]

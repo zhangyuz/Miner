@@ -7498,5 +7498,15 @@
     "close": 0.8001000285,
     "volume": 752258.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MNTK",
+    "open": 0.8199999928,
+    "high": 0.8399999738,
+    "low": 0.7627000213,
+    "close": 0.7839000225,
+    "volume": 654099.0,
+    "wedge_status": "none"
   }
 ]

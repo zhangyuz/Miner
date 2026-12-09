@@ -7498,5 +7498,15 @@
     "close": 0.3433000147,
     "volume": 2928592.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CRBU",
+    "open": 0.3339999914,
+    "high": 0.339899987,
+    "low": 0.3142000139,
+    "close": 0.3300000131,
+    "volume": 1592076.0,
+    "wedge_status": "none"
   }
 ]

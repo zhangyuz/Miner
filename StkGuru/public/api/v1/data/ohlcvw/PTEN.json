@@ -7498,5 +7498,15 @@
     "close": 10.9300003052,
     "volume": 6917045.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "PTEN",
+    "open": 11.0,
+    "high": 11.089799881,
+    "low": 10.5100002289,
+    "close": 10.5200004578,
+    "volume": 6813714.0,
+    "wedge_status": "drop"
   }
 ]

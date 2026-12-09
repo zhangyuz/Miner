@@ -7498,5 +7498,15 @@
     "close": 13.1899995804,
     "volume": 3059284.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "LBRT",
+    "open": 13.2899999619,
+    "high": 13.5,
+    "low": 12.4300003052,
+    "close": 12.5900001526,
+    "volume": 3847718.0,
+    "wedge_status": "none"
   }
 ]

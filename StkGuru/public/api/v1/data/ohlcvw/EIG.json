@@ -7498,5 +7498,15 @@
     "close": 42.9700012207,
     "volume": 182336.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "EIG",
+    "open": 42.9500007629,
+    "high": 43.5,
+    "low": 41.9650001526,
+    "close": 42.2799987793,
+    "volume": 173362.0,
+    "wedge_status": "none"
   }
 ]

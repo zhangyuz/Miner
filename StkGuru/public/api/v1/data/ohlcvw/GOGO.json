@@ -7498,5 +7498,15 @@
     "close": 2.8599998951,
     "volume": 1397839.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "GOGO",
+    "open": 2.9100000858,
+    "high": 2.9200000763,
+    "low": 2.6800000668,
+    "close": 2.75,
+    "volume": 1057878.0,
+    "wedge_status": "none"
   }
 ]

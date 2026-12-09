@@ -7498,5 +7498,15 @@
     "close": 43.6599998474,
     "volume": 270293.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SCSC",
+    "open": 44.0499992371,
+    "high": 45.0349998474,
+    "low": 43.9599990845,
+    "close": 44.0,
+    "volume": 428483.0,
+    "wedge_status": "none"
   }
 ]

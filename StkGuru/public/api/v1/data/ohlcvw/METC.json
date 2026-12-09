@@ -7498,5 +7498,15 @@
     "close": 5.6599998474,
     "volume": 2121196.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "METC",
+    "open": 5.75,
+    "high": 5.7750000954,
+    "low": 5.2301001549,
+    "close": 5.3499999046,
+    "volume": 2199317.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 38.0,
     "volume": 1779287.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TTEK",
+    "open": 38.0,
+    "high": 38.6650009155,
+    "low": 37.5900001526,
+    "close": 37.7599983215,
+    "volume": 2095232.0,
+    "wedge_status": "none"
   }
 ]

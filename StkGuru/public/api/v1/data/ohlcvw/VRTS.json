@@ -7498,5 +7498,15 @@
     "close": 110.0500030518,
     "volume": 149298.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "VRTS",
+    "open": 110.0,
+    "high": 110.0449981689,
+    "low": 108.5500030518,
+    "close": 109.7300033569,
+    "volume": 97278.0,
+    "wedge_status": "none"
   }
 ]

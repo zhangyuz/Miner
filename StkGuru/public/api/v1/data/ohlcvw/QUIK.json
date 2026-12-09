@@ -7498,5 +7498,15 @@
     "close": 10.5,
     "volume": 390070.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "QUIK",
+    "open": 10.6599998474,
+    "high": 10.6599998474,
+    "low": 9.5410003662,
+    "close": 9.8000001907,
+    "volume": 216069.0,
+    "wedge_status": "none"
   }
 ]

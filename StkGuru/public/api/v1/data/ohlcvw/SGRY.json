@@ -7498,5 +7498,15 @@
     "close": 26.1499996185,
     "volume": 1219769.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SGRY",
+    "open": 26.25,
+    "high": 26.25,
+    "low": 25.8029003143,
+    "close": 25.9099998474,
+    "volume": 1671498.0,
+    "wedge_status": "none"
   }
 ]

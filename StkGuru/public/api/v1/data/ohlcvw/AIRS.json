@@ -7498,5 +7498,15 @@
     "close": 0.8927999735,
     "volume": 1342501.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "AIRS",
+    "open": 0.8913000226,
+    "high": 0.9840000272,
+    "low": 0.8572000265,
+    "close": 0.9399999976,
+    "volume": 576163.0,
+    "wedge_status": "none"
   }
 ]

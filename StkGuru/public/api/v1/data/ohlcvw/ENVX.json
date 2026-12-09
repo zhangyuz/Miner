@@ -7498,5 +7498,15 @@
     "close": 1.0599999428,
     "volume": 5417741.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "ENVX",
+    "open": 1.0700000525,
+    "high": 1.1000000238,
+    "low": 1.0,
+    "close": 1.0900000334,
+    "volume": 5322686.0,
+    "wedge_status": "none"
   }
 ]

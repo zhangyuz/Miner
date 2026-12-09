@@ -7298,5 +7298,15 @@
     "close": 6.5999999046,
     "volume": 467226.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "NLOP",
+    "open": 6.6100001335,
+    "high": 6.6717000008,
+    "low": 6.4899997711,
+    "close": 6.6599998474,
+    "volume": 318363.0,
+    "wedge_status": "none"
   }
 ]

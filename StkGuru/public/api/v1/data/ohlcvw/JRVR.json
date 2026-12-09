@@ -7498,5 +7498,15 @@
     "close": 2.7200000286,
     "volume": 250151.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "JRVR",
+    "open": 2.7000000477,
+    "high": 2.7400000095,
+    "low": 2.6549999714,
+    "close": 2.7400000095,
+    "volume": 137654.0,
+    "wedge_status": "none"
   }
 ]

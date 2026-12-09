@@ -7498,5 +7498,15 @@
     "close": 9.5,
     "volume": 26595.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FGBI",
+    "open": 9.6199998856,
+    "high": 9.8299999237,
+    "low": 9.529999733,
+    "close": 9.7299995422,
+    "volume": 22516.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 30.0,
     "volume": 641123.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "WGO",
+    "open": 29.3299999237,
+    "high": 29.5049991608,
+    "low": 28.3500003815,
+    "close": 28.8199996948,
+    "volume": 464524.0,
+    "wedge_status": "none"
   }
 ]

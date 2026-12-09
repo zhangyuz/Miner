@@ -3028,5 +3028,15 @@
     "close": 17.3999996185,
     "volume": 1287615.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "NIQ",
+    "open": 17.5,
+    "high": 18.4549999237,
+    "low": 17.5300006866,
+    "close": 18.4500007629,
+    "volume": 1468481.0,
+    "wedge_status": "none"
   }
 ]

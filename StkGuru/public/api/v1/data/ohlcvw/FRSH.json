@@ -7498,5 +7498,15 @@
     "close": 12.6199998856,
     "volume": 2974780.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FRSH",
+    "open": 12.7100000381,
+    "high": 13.2449998856,
+    "low": 12.7100000381,
+    "close": 13.0,
+    "volume": 3802335.0,
+    "wedge_status": "none"
   }
 ]

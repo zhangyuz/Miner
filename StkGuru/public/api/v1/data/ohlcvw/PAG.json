@@ -7498,5 +7498,15 @@
     "close": 213.25,
     "volume": 203391.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "PAG",
+    "open": 213.25,
+    "high": 213.4900054932,
+    "low": 213.1000061035,
+    "close": 213.1199951172,
+    "volume": 281266.0,
+    "wedge_status": "none"
   }
 ]

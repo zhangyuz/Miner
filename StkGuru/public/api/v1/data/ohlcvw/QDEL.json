@@ -7498,5 +7498,15 @@
     "close": 9.75,
     "volume": 4378598.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "QDEL",
+    "open": 9.7299995422,
+    "high": 9.7299995422,
+    "low": 8.7600002289,
+    "close": 8.8599996567,
+    "volume": 2956788.0,
+    "wedge_status": "none"
   }
 ]

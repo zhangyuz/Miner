@@ -7498,5 +7498,15 @@
     "close": 19.25,
     "volume": 1477988.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "RCUS",
+    "open": 19.1700000763,
+    "high": 19.2849998474,
+    "low": 18.2700004578,
+    "close": 18.3099994659,
+    "volume": 923578.0,
+    "wedge_status": "drop"
   }
 ]

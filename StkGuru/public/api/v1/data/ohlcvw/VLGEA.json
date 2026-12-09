@@ -7498,5 +7498,15 @@
     "close": 34.4399986267,
     "volume": 85703.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "VLGEA",
+    "open": 34.3499984741,
+    "high": 34.9199981689,
+    "low": 34.1640014648,
+    "close": 34.5400009155,
+    "volume": 66579.0,
+    "wedge_status": "none"
   }
 ]

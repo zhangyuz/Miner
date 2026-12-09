@@ -7498,5 +7498,15 @@
     "close": 801.5,
     "volume": 1951105.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "GS",
+    "open": 808.9099731445,
+    "high": 809.0,
+    "low": 791.2457275391,
+    "close": 806.2299804688,
+    "volume": 2678169.0,
+    "wedge_status": "none"
   }
 ]

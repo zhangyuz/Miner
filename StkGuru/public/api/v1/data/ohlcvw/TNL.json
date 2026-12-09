@@ -7498,5 +7498,15 @@
     "close": 81.8899993896,
     "volume": 834163.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TNL",
+    "open": 82.25,
+    "high": 83.0449981689,
+    "low": 81.3799972534,
+    "close": 82.9199981689,
+    "volume": 585292.0,
+    "wedge_status": "none"
   }
 ]

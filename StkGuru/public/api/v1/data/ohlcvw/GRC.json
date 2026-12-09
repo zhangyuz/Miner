@@ -7498,5 +7498,15 @@
     "close": 69.5599975586,
     "volume": 71303.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "GRC",
+    "open": 69.6900024414,
+    "high": 73.0151977539,
+    "low": 69.0,
+    "close": 69.5800018311,
+    "volume": 57223.0,
+    "wedge_status": "none"
   }
 ]

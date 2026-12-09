@@ -7498,5 +7498,15 @@
     "close": 149.6399993896,
     "volume": 151518.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "KWR",
+    "open": 152.0,
+    "high": 152.0,
+    "low": 147.0099945068,
+    "close": 147.0800018311,
+    "volume": 144619.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 4.0,
     "volume": 2778833.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "RUM",
+    "open": 4.0399999619,
+    "high": 4.0749998093,
+    "low": 3.9100000858,
+    "close": 4.0300002098,
+    "volume": 2467806.0,
+    "wedge_status": "none"
   }
 ]

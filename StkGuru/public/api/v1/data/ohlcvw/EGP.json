@@ -7498,5 +7498,15 @@
     "close": 197.3800048828,
     "volume": 576146.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "EGP",
+    "open": 197.0,
+    "high": 198.4649963379,
+    "low": 196.5991516113,
+    "close": 198.0,
+    "volume": 491003.0,
+    "wedge_status": "none"
   }
 ]

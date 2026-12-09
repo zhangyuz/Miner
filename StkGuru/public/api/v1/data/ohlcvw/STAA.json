@@ -7498,5 +7498,15 @@
     "close": 25.7299995422,
     "volume": 497173.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "STAA",
+    "open": 25.8199996948,
+    "high": 26.0,
+    "low": 25.2250003815,
+    "close": 25.3400001526,
+    "volume": 305253.0,
+    "wedge_status": "none"
   }
 ]

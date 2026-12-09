@@ -7498,5 +7498,15 @@
     "close": 11.0100002289,
     "volume": 1718080.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "EFC",
+    "open": 11.0500001907,
+    "high": 11.1000003815,
+    "low": 10.9650001526,
+    "close": 11.0,
+    "volume": 1647082.0,
+    "wedge_status": "none"
   }
 ]

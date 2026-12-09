@@ -7498,5 +7498,15 @@
     "close": 85.5599975586,
     "volume": 2053477.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CDNA",
+    "open": 85.9800033569,
+    "high": 87.9172973633,
+    "low": 84.3799972534,
+    "close": 85.0,
+    "volume": 1147561.0,
+    "wedge_status": "none"
   }
 ]

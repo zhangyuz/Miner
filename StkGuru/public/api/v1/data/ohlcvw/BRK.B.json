@@ -7498,5 +7498,15 @@
     "close": 576.2800292969,
     "volume": 3526069.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "BRK.B",
+    "open": 576.5,
+    "high": 578.5,
+    "low": 573.8001098633,
+    "close": 577.3699951172,
+    "volume": 2779337.0,
+    "wedge_status": "none"
   }
 ]

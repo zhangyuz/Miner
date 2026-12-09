@@ -7498,5 +7498,15 @@
     "close": 16.9400005341,
     "volume": 420684.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FOXF",
+    "open": 16.6499996185,
+    "high": 16.7399997711,
+    "low": 15.8199996948,
+    "close": 16.0,
+    "volume": 647142.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 327.3900146484,
     "volume": 407348.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SAIA",
+    "open": 327.0,
+    "high": 333.9899902344,
+    "low": 320.3850097656,
+    "close": 323.2900085449,
+    "volume": 269816.0,
+    "wedge_status": "none"
   }
 ]

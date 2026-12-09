@@ -7498,5 +7498,15 @@
     "close": 99.8499984741,
     "volume": 224284.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "KALU",
+    "open": 101.5,
+    "high": 102.2350006104,
+    "low": 98.6600036621,
+    "close": 100.1399993896,
+    "volume": 411070.0,
+    "wedge_status": "none"
   }
 ]

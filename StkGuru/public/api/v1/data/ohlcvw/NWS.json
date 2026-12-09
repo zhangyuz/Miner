@@ -7498,5 +7498,15 @@
     "close": 29.8799991608,
     "volume": 1473347.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "NWS",
+    "open": 30.0,
+    "high": 30.5900001526,
+    "low": 29.6450004578,
+    "close": 30.3999996185,
+    "volume": 958973.0,
+    "wedge_status": "none"
   }
 ]

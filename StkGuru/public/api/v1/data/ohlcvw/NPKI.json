@@ -7498,5 +7498,15 @@
     "close": 8.6599998474,
     "volume": 747250.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "NPKI",
+    "open": 8.7299995422,
+    "high": 8.8050003052,
+    "low": 8.5146999359,
+    "close": 8.6999998093,
+    "volume": 601862.0,
+    "wedge_status": "none"
   }
 ]

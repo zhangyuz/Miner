@@ -7498,5 +7498,15 @@
     "close": 3.1199998856,
     "volume": 735861.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TARA",
+    "open": 3.1400001049,
+    "high": 3.1400001049,
+    "low": 2.7899999619,
+    "close": 2.8099999428,
+    "volume": 694805.0,
+    "wedge_status": "drop"
   }
 ]

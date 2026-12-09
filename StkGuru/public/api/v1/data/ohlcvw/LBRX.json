@@ -2678,5 +2678,15 @@
     "close": 43.0,
     "volume": 298677.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "LBRX",
+    "open": 43.0900001526,
+    "high": 43.4150009155,
+    "low": 39.2000007629,
+    "close": 39.7599983215,
+    "volume": 471119.0,
+    "wedge_status": "drop"
   }
 ]

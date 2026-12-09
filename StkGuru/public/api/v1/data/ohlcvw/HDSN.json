@@ -7498,5 +7498,15 @@
     "close": 4.0300002098,
     "volume": 529227.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "HDSN",
+    "open": 4.0300002098,
+    "high": 4.0700001717,
+    "low": 3.9200000763,
+    "close": 4.0399999619,
+    "volume": 264667.0,
+    "wedge_status": "none"
   }
 ]

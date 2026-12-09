@@ -7498,5 +7498,15 @@
     "close": 98.5,
     "volume": 190851.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FELE",
+    "open": 99.1900024414,
+    "high": 99.1900024414,
+    "low": 96.9700012207,
+    "close": 97.7699966431,
+    "volume": 211960.0,
+    "wedge_status": "none"
   }
 ]

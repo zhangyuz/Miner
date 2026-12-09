@@ -7498,5 +7498,15 @@
     "close": 1.3899999857,
     "volume": 885013.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "DOUG",
+    "open": 1.4099999666,
+    "high": 1.4299999475,
+    "low": 1.375,
+    "close": 1.4099999666,
+    "volume": 835373.0,
+    "wedge_status": "none"
   }
 ]

@@ -3308,5 +3308,15 @@
     "close": 21.3299999237,
     "volume": 1220797.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "VOYG",
+    "open": 21.4400005341,
+    "high": 21.6390991211,
+    "low": 20.9950008392,
+    "close": 21.25,
+    "volume": 1155147.0,
+    "wedge_status": "none"
   }
 ]

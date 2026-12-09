@@ -7498,5 +7498,15 @@
     "close": 212.0200042725,
     "volume": 6269507.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CVX",
+    "open": 213.0,
+    "high": 213.4750061035,
+    "low": 211.5,
+    "close": 212.4499969482,
+    "volume": 5482389.0,
+    "wedge_status": "none"
   }
 ]

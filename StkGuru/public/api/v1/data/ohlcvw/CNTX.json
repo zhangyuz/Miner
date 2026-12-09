@@ -7498,5 +7498,15 @@
     "close": 0.1893000007,
     "volume": 450751.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CNTX",
+    "open": 0.191200003,
+    "high": 0.191200003,
+    "low": 0.1752000004,
+    "close": 0.1777999997,
+    "volume": 310320.0,
+    "wedge_status": "none"
   }
 ]

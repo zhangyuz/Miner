@@ -7498,5 +7498,15 @@
     "close": 4.6999998093,
     "volume": 211421.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "CXDO",
+    "open": 4.7399997711,
+    "high": 4.8299999237,
+    "low": 4.6900000572,
+    "close": 4.8099999428,
+    "volume": 183384.0,
+    "wedge_status": "none"
   }
 ]

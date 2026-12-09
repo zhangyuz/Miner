@@ -7498,5 +7498,15 @@
     "close": 66.2600021362,
     "volume": 362357.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TNET",
+    "open": 66.0,
+    "high": 67.0199966431,
+    "low": 62.3800010681,
+    "close": 66.3199996948,
+    "volume": 188154.0,
+    "wedge_status": "none"
   }
 ]

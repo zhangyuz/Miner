@@ -1658,5 +1658,15 @@
     "close": 34.6899986267,
     "volume": 100441.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SGP",
+    "open": 34.5,
+    "high": 34.5,
+    "low": 31.6900005341,
+    "close": 32.0800018311,
+    "volume": 119992.0,
+    "wedge_status": "drop"
   }
 ]

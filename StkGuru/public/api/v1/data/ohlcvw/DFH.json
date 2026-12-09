@@ -7498,5 +7498,15 @@
     "close": 10.1099996567,
     "volume": 929058.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "DFH",
+    "open": 10.1000003815,
+    "high": 10.1999998093,
+    "low": 9.375,
+    "close": 9.4499998093,
+    "volume": 745043.0,
+    "wedge_status": "none"
   }
 ]

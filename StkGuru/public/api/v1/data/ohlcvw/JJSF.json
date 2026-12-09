@@ -7498,5 +7498,15 @@
     "close": 92.75,
     "volume": 178725.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "JJSF",
+    "open": 92.25,
+    "high": 92.2750015259,
+    "low": 91.3799972534,
+    "close": 91.6299972534,
+    "volume": 136542.0,
+    "wedge_status": "drop"
   }
 ]

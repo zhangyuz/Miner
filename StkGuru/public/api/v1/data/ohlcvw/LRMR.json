@@ -7498,5 +7498,15 @@
     "close": 3.1300001144,
     "volume": 4119851.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "LRMR",
+    "open": 3.1300001144,
+    "high": 3.1700000763,
+    "low": 2.59010005,
+    "close": 2.7100000381,
+    "volume": 2037753.0,
+    "wedge_status": "none"
   }
 ]

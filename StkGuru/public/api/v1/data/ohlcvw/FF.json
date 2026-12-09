@@ -7498,5 +7498,15 @@
     "close": 2.7799999714,
     "volume": 877318.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FF",
+    "open": 2.75,
+    "high": 2.7799999714,
+    "low": 2.5550000668,
+    "close": 2.5599999428,
+    "volume": 930087.0,
+    "wedge_status": "none"
   }
 ]

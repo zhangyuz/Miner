@@ -7498,5 +7498,15 @@
     "close": 3.2200000286,
     "volume": 491299.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SABS",
+    "open": 3.2200000286,
+    "high": 3.2799999714,
+    "low": 3.0940001011,
+    "close": 3.1900000572,
+    "volume": 353515.0,
+    "wedge_status": "drop"
   }
 ]

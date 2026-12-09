@@ -7498,5 +7498,15 @@
     "close": 43.5600013733,
     "volume": 1357961.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "HGV",
+    "open": 42.7599983215,
+    "high": 43.4799995422,
+    "low": 42.5,
+    "close": 42.5299987793,
+    "volume": 1881805.0,
+    "wedge_status": "none"
   }
 ]

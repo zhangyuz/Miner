@@ -7498,5 +7498,15 @@
     "close": 8.8000001907,
     "volume": 696526.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "ORIC",
+    "open": 8.7600002289,
+    "high": 8.8350000381,
+    "low": 8.3299999237,
+    "close": 8.3599996567,
+    "volume": 935319.0,
+    "wedge_status": "none"
   }
 ]

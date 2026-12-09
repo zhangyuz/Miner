@@ -7498,5 +7498,15 @@
     "close": 214.9400024414,
     "volume": 1100380.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "GNRC",
+    "open": 217.6699981689,
+    "high": 218.0,
+    "low": 209.0,
+    "close": 212.6799926758,
+    "volume": 723823.0,
+    "wedge_status": "none"
   }
 ]

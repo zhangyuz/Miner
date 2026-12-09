@@ -7498,5 +7498,15 @@
     "close": 28.0799999237,
     "volume": 32452.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "FXNC",
+    "open": 27.8700008392,
+    "high": 28.2600002289,
+    "low": 27.75,
+    "close": 27.9300003052,
+    "volume": 24882.0,
+    "wedge_status": "none"
   }
 ]

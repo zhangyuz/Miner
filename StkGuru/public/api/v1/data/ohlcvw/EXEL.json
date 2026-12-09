@@ -7498,5 +7498,15 @@
     "close": 69.4199981689,
     "volume": 2753114.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "EXEL",
+    "open": 69.0,
+    "high": 69.7200012207,
+    "low": 68.3700027466,
+    "close": 68.6699981689,
+    "volume": 2046384.0,
+    "wedge_status": "none"
   }
 ]

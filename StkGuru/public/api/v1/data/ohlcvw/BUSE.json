@@ -7498,5 +7498,15 @@
     "close": 26.3400001526,
     "volume": 697944.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "BUSE",
+    "open": 26.5799999237,
+    "high": 26.6399993896,
+    "low": 26.0699996948,
+    "close": 26.5,
+    "volume": 1180753.0,
+    "wedge_status": "none"
   }
 ]

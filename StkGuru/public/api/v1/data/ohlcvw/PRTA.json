@@ -7498,5 +7498,15 @@
     "close": 8.3000001907,
     "volume": 364648.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "PRTA",
+    "open": 8.3000001907,
+    "high": 8.3950004578,
+    "low": 7.9800000191,
+    "close": 8.1300001144,
+    "volume": 395285.0,
+    "wedge_status": "none"
   }
 ]

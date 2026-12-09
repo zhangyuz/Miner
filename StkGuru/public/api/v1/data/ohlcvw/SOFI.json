@@ -7498,5 +7498,15 @@
     "close": 12.6899995804,
     "volume": 54755877.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "SOFI",
+    "open": 12.7700004578,
+    "high": 13.125,
+    "low": 12.654999733,
+    "close": 13.0799999237,
+    "volume": 81438711.0,
+    "wedge_status": "none"
   }
 ]

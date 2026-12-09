@@ -7498,5 +7498,15 @@
     "close": 2.8800001144,
     "volume": 1091280.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "MDXG",
+    "open": 2.8699998856,
+    "high": 2.9200000763,
+    "low": 2.8150000572,
+    "close": 2.8900001049,
+    "volume": 950785.0,
+    "wedge_status": "none"
   }
 ]

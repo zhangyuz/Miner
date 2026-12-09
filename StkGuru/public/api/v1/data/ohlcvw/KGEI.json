@@ -7498,5 +7498,15 @@
     "close": 4.5599999428,
     "volume": 202273.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "KGEI",
+    "open": 4.5399999619,
+    "high": 4.6399998665,
+    "low": 4.4749999046,
+    "close": 4.5999999046,
+    "volume": 81553.0,
+    "wedge_status": "none"
   }
 ]

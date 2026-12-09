@@ -7498,5 +7498,15 @@
     "close": 80.8799972534,
     "volume": 427286.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "HCC",
+    "open": 81.5500030518,
+    "high": 81.75,
+    "low": 79.875,
+    "close": 79.9199981689,
+    "volume": 295228.0,
+    "wedge_status": "none"
   }
 ]

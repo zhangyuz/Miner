@@ -3538,5 +3538,15 @@
     "close": 26.3299999237,
     "volume": 68737.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "COSO",
+    "open": 26.3700008392,
+    "high": 27.0,
+    "low": 26.0400009155,
+    "close": 26.3199996948,
+    "volume": 60011.0,
+    "wedge_status": "none"
   }
 ]

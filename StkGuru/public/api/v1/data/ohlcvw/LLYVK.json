@@ -7498,5 +7498,15 @@
     "close": 114.2900009155,
     "volume": 278506.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "LLYVK",
+    "open": 114.1350021362,
+    "high": 114.6750030518,
+    "low": 113.5,
+    "close": 114.1399993896,
+    "volume": 443551.0,
+    "wedge_status": "none"
   }
 ]

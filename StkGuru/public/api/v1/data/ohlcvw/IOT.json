@@ -7498,5 +7498,15 @@
     "close": 42.1500015259,
     "volume": 5539769.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "IOT",
+    "open": 42.0,
+    "high": 43.6899986267,
+    "low": 42.0,
+    "close": 43.3699989319,
+    "volume": 4122984.0,
+    "wedge_status": "none"
   }
 ]

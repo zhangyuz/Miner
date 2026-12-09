@@ -7498,5 +7498,15 @@
     "close": 4.1399998665,
     "volume": 293750.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "AVIR",
+    "open": 4.1399998665,
+    "high": 4.1500000954,
+    "low": 3.9500000477,
+    "close": 3.9800000191,
+    "volume": 196524.0,
+    "wedge_status": "none"
   }
 ]

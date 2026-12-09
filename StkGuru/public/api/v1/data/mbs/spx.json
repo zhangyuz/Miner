@@ -103528,5 +103528,150 @@
         "score": 48.39
       }
     ]
+  },
+  {
+    "index_name": "spx",
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "score_sma20": 537.46,
+    "score_sma50": 659.53,
+    "score_sma200": 620.59,
+    "sector_score20": [
+      {
+        "sector_key": "basic-materials",
+        "score": 31.58
+      },
+      {
+        "sector_key": "communication-services",
+        "score": 78.26
+      },
+      {
+        "sector_key": "consumer-cyclical",
+        "score": 44.44
+      },
+      {
+        "sector_key": "consumer-defensive",
+        "score": 61.29
+      },
+      {
+        "sector_key": "energy",
+        "score": 38.1
+      },
+      {
+        "sector_key": "financial-services",
+        "score": 30.99
+      },
+      {
+        "sector_key": "healthcare",
+        "score": 59.32
+      },
+      {
+        "sector_key": "industrials",
+        "score": 50.68
+      },
+      {
+        "sector_key": "real-estate",
+        "score": 56.67
+      },
+      {
+        "sector_key": "technology",
+        "score": 44.19
+      },
+      {
+        "sector_key": "utilities",
+        "score": 41.94
+      }
+    ],
+    "sector_score50": [
+      {
+        "sector_key": "basic-materials",
+        "score": 52.63
+      },
+      {
+        "sector_key": "communication-services",
+        "score": 65.22
+      },
+      {
+        "sector_key": "consumer-cyclical",
+        "score": 62.96
+      },
+      {
+        "sector_key": "consumer-defensive",
+        "score": 80.65
+      },
+      {
+        "sector_key": "energy",
+        "score": 19.05
+      },
+      {
+        "sector_key": "financial-services",
+        "score": 50.7
+      },
+      {
+        "sector_key": "healthcare",
+        "score": 69.49
+      },
+      {
+        "sector_key": "industrials",
+        "score": 69.86
+      },
+      {
+        "sector_key": "real-estate",
+        "score": 76.67
+      },
+      {
+        "sector_key": "technology",
+        "score": 34.88
+      },
+      {
+        "sector_key": "utilities",
+        "score": 77.42
+      }
+    ],
+    "sector_score200": [
+      {
+        "sector_key": "basic-materials",
+        "score": 52.63
+      },
+      {
+        "sector_key": "communication-services",
+        "score": 52.17
+      },
+      {
+        "sector_key": "consumer-cyclical",
+        "score": 51.85
+      },
+      {
+        "sector_key": "consumer-defensive",
+        "score": 77.42
+      },
+      {
+        "sector_key": "energy",
+        "score": 57.14
+      },
+      {
+        "sector_key": "financial-services",
+        "score": 57.75
+      },
+      {
+        "sector_key": "healthcare",
+        "score": 81.36
+      },
+      {
+        "sector_key": "industrials",
+        "score": 54.79
+      },
+      {
+        "sector_key": "real-estate",
+        "score": 50.0
+      },
+      {
+        "sector_key": "technology",
+        "score": 50.0
+      },
+      {
+        "sector_key": "utilities",
+        "score": 35.48
+      }
+    ]
   }
 ]

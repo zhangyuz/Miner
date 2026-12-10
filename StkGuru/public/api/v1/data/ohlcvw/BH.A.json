@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,11,00,00,00,000000",
-    "ticker": "BH.A",
-    "open": 735.0,
-    "high": 800.0,
-    "low": 735.0,
-    "close": 800.0,
-    "volume": 555.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,12,00,00,00,000000",
     "ticker": "BH.A",
     "open": 811.0,

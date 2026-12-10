@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,11,00,00,00,000000",
-    "ticker": "NXXT",
-    "open": 4.75,
-    "high": 5.0,
-    "low": 4.75,
-    "close": 4.8724999428,
-    "volume": 1040.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,12,00,00,00,000000",
     "ticker": "NXXT",
     "open": 4.8150000572,

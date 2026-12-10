@@ -7508,5 +7508,15 @@
     "close": 113.7900009155,
     "volume": 385129.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "XMTR",
+    "open": 113.5299987793,
+    "high": 115.0,
+    "low": 105.5199966431,
+    "close": 107.8399963379,
+    "volume": 876980.0,
+    "wedge_status": "drop"
   }
 ]

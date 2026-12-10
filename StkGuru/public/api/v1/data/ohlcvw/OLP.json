@@ -7508,5 +7508,15 @@
     "close": 20.4400005341,
     "volume": 103608.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "OLP",
+    "open": 20.5,
+    "high": 21.0200004578,
+    "low": 20.4449996948,
+    "close": 20.7600002289,
+    "volume": 117569.0,
+    "wedge_status": "none"
   }
 ]

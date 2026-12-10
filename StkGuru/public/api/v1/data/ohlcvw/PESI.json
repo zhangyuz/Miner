@@ -7508,5 +7508,15 @@
     "close": 12.25,
     "volume": 318174.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "PESI",
+    "open": 12.1000003815,
+    "high": 12.6199998856,
+    "low": 11.9099998474,
+    "close": 12.5600004196,
+    "volume": 209425.0,
+    "wedge_status": "none"
   }
 ]

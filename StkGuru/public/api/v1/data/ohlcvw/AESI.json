@@ -7508,5 +7508,15 @@
     "close": 5.5399999619,
     "volume": 5070723.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "AESI",
+    "open": 5.5900001526,
+    "high": 5.875,
+    "low": 5.5900001526,
+    "close": 5.8200001717,
+    "volume": 4885694.0,
+    "wedge_status": "none"
   }
 ]

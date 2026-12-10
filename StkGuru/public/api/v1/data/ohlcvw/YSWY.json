@@ -1158,5 +1158,15 @@
     "close": 23.0,
     "volume": 444017.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "YSWY",
+    "open": 23.0699996948,
+    "high": 23.3349990845,
+    "low": 22.0699996948,
+    "close": 22.2800006866,
+    "volume": 395103.0,
+    "wedge_status": "none"
   }
 ]

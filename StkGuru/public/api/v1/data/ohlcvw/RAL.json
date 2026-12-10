@@ -3228,5 +3228,15 @@
     "close": 72.6800003052,
     "volume": 827999.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "RAL",
+    "open": 72.0,
+    "high": 74.1200027466,
+    "low": 72.3099975586,
+    "close": 74.1100006104,
+    "volume": 1271273.0,
+    "wedge_status": "none"
   }
 ]

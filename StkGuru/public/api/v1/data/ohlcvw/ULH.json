@@ -7508,5 +7508,15 @@
     "close": 28.3799991608,
     "volume": 196579.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ULH",
+    "open": 28.75,
+    "high": 29.2532997131,
+    "low": 24.7549991608,
+    "close": 25.3299999237,
+    "volume": 132018.0,
+    "wedge_status": "drop"
   }
 ]

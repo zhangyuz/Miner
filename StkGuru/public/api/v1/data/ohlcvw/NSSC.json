@@ -7508,5 +7508,15 @@
     "close": 31.7399997711,
     "volume": 241744.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "NSSC",
+    "open": 31.75,
+    "high": 32.2999992371,
+    "low": 31.3899993896,
+    "close": 32.2750015259,
+    "volume": 244053.0,
+    "wedge_status": "none"
   }
 ]

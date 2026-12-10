@@ -7508,5 +7508,15 @@
     "close": 80.0,
     "volume": 270620.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "MNPR",
+    "open": 81.6949996948,
+    "high": 82.1600036621,
+    "low": 78.8700027466,
+    "close": 81.0299987793,
+    "volume": 139516.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 70.7099990845,
     "volume": 2330828.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CMS",
+    "open": 70.5,
+    "high": 70.9000015259,
+    "low": 69.75,
+    "close": 70.4199981689,
+    "volume": 2721290.0,
+    "wedge_status": "none"
   }
 ]

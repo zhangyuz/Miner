@@ -7508,5 +7508,15 @@
     "close": 4.4200000763,
     "volume": 129321.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "USGO",
+    "open": 4.3499999046,
+    "high": 4.6437997818,
+    "low": 4.0799999237,
+    "close": 4.4000000954,
+    "volume": 136535.0,
+    "wedge_status": "none"
   }
 ]

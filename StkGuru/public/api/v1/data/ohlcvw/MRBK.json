@@ -7508,5 +7508,15 @@
     "close": 14.0699996948,
     "volume": 73815.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "MRBK",
+    "open": 14.0699996948,
+    "high": 14.470000267,
+    "low": 14.0,
+    "close": 14.3999996185,
+    "volume": 106985.0,
+    "wedge_status": "none"
   }
 ]

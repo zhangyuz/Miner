@@ -7508,5 +7508,15 @@
     "close": 3.6349999905,
     "volume": 1766174.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "RPAY",
+    "open": 3.6300001144,
+    "high": 3.7799999714,
+    "low": 3.6150000095,
+    "close": 3.6500000954,
+    "volume": 423070.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 19.0799999237,
     "volume": 9202326.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "OKLO",
+    "open": 19.25,
+    "high": 20.4668998718,
+    "low": 18.9799995422,
+    "close": 19.7000007629,
+    "volume": 8254375.0,
+    "wedge_status": "none"
   }
 ]

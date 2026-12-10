@@ -7508,5 +7508,15 @@
     "close": 297.4700012207,
     "volume": 311015.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "LGND",
+    "open": 296.174987793,
+    "high": 302.8299865723,
+    "low": 292.5899963379,
+    "close": 301.0,
+    "volume": 283623.0,
+    "wedge_status": "none"
   }
 ]

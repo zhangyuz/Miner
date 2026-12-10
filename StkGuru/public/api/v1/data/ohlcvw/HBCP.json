@@ -7508,5 +7508,15 @@
     "close": 56.9799995422,
     "volume": 50139.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "HBCP",
+    "open": 57.2700004578,
+    "high": 57.7200012207,
+    "low": 56.0,
+    "close": 57.3100013733,
+    "volume": 85530.0,
+    "wedge_status": "none"
   }
 ]

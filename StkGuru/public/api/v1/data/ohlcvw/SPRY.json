@@ -7508,5 +7508,15 @@
     "close": 3.5,
     "volume": 979590.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "SPRY",
+    "open": 3.5299999714,
+    "high": 4.0500001907,
+    "low": 3.5299999714,
+    "close": 3.8599998951,
+    "volume": 1275590.0,
+    "wedge_status": "none"
   }
 ]

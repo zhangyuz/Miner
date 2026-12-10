@@ -7508,5 +7508,15 @@
     "close": 2.5899999142,
     "volume": 966862.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "DUOT",
+    "open": 2.5899999142,
+    "high": 2.6700000763,
+    "low": 2.5050001144,
+    "close": 2.5999999046,
+    "volume": 1420455.0,
+    "wedge_status": "none"
   }
 ]

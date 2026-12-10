@@ -7508,5 +7508,15 @@
     "close": 44.5900001526,
     "volume": 545641.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CRC",
+    "open": 44.0,
+    "high": 44.6399993896,
+    "low": 43.9749984741,
+    "close": 44.4799995422,
+    "volume": 820070.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 5.1500000954,
     "volume": 305170.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ASLE",
+    "open": 5.1700000763,
+    "high": 5.25,
+    "low": 5.0199999809,
+    "close": 5.2100000381,
+    "volume": 309850.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 9.0200004578,
     "volume": 1348127.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "VITL",
+    "open": 9.0,
+    "high": 9.2100000381,
+    "low": 8.8800001144,
+    "close": 9.1599998474,
+    "volume": 1131933.0,
+    "wedge_status": "none"
   }
 ]

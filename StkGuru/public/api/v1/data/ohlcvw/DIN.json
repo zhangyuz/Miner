@@ -7508,5 +7508,15 @@
     "close": 36.2000007629,
     "volume": 157514.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "DIN",
+    "open": 36.0999984741,
+    "high": 36.25,
+    "low": 34.6100006104,
+    "close": 35.0699996948,
+    "volume": 191252.0,
+    "wedge_status": "none"
   }
 ]

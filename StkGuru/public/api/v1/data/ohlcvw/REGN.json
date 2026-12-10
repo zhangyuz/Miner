@@ -7508,5 +7508,15 @@
     "close": 1060.4799804688,
     "volume": 1143296.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "REGN",
+    "open": 1055.0,
+    "high": 1068.0,
+    "low": 1041.7299804688,
+    "close": 1052.0100097656,
+    "volume": 819287.0,
+    "wedge_status": "none"
   }
 ]

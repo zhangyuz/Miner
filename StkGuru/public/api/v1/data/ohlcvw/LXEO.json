@@ -7318,5 +7318,15 @@
     "close": 3.5199999809,
     "volume": 1311489.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "LXEO",
+    "open": 3.5,
+    "high": 3.6700000763,
+    "low": 3.4500000477,
+    "close": 3.4700000286,
+    "volume": 1413955.0,
+    "wedge_status": "none"
   }
 ]

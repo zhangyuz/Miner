@@ -7508,5 +7508,15 @@
     "close": 76.8600006104,
     "volume": 1614291.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "WRB",
+    "open": 76.6900024414,
+    "high": 76.7653808594,
+    "low": 75.9649963379,
+    "close": 76.5,
+    "volume": 3114950.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 292.799987793,
     "volume": 883379.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CRS",
+    "open": 294.5,
+    "high": 313.6900024414,
+    "low": 293.1799926758,
+    "close": 313.25,
+    "volume": 911459.0,
+    "wedge_status": "none"
   }
 ]

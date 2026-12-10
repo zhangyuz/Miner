@@ -7508,5 +7508,15 @@
     "close": 37.0600013733,
     "volume": 135109.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "UVSP",
+    "open": 37.2400016785,
+    "high": 37.7700004578,
+    "low": 36.5,
+    "close": 36.9300003052,
+    "volume": 220374.0,
+    "wedge_status": "none"
   }
 ]

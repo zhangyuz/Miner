@@ -7508,5 +7508,15 @@
     "close": 59.1899986267,
     "volume": 47533.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "BATRA",
+    "open": 58.6850013733,
+    "high": 61.1500015259,
+    "low": 58.6850013733,
+    "close": 60.9700012207,
+    "volume": 68870.0,
+    "wedge_status": "none"
   }
 ]

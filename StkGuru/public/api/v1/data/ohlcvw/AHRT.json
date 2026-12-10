@@ -7508,5 +7508,15 @@
     "close": 6.2300000191,
     "volume": 569384.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "AHRT",
+    "open": 6.2300000191,
+    "high": 6.2449998856,
+    "low": 6.1050000191,
+    "close": 6.1999998093,
+    "volume": 872397.0,
+    "wedge_status": "none"
   }
 ]

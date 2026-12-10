@@ -7508,5 +7508,15 @@
     "close": 0.4004999995,
     "volume": 1750775.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "LUCD",
+    "open": 0.3978999853,
+    "high": 0.4142999947,
+    "low": 0.3700999916,
+    "close": 0.385800004,
+    "volume": 1474168.0,
+    "wedge_status": "none"
   }
 ]

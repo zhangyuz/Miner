@@ -7508,5 +7508,15 @@
     "close": 101.2200012207,
     "volume": 22245.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CFFI",
+    "open": 100.5199966431,
+    "high": 103.0,
+    "low": 98.1200027466,
+    "close": 101.8700027466,
+    "volume": 41148.0,
+    "wedge_status": "none"
   }
 ]

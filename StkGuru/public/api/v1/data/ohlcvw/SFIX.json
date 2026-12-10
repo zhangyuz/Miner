@@ -7508,5 +7508,15 @@
     "close": 2.2799999714,
     "volume": 1495955.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "SFIX",
+    "open": 2.2899999619,
+    "high": 2.375,
+    "low": 2.2550001144,
+    "close": 2.3399999142,
+    "volume": 1766826.0,
+    "wedge_status": "none"
   }
 ]

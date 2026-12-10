@@ -7508,5 +7508,15 @@
     "close": 2.6800000668,
     "volume": 580376.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "TNXP",
+    "open": 2.7000000477,
+    "high": 2.9649999142,
+    "low": 2.7000000477,
+    "close": 2.9400000572,
+    "volume": 558231.0,
+    "wedge_status": "none"
   }
 ]

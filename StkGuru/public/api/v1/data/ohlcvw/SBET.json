@@ -7508,5 +7508,15 @@
     "close": 4.1599998474,
     "volume": 6212229.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "SBET",
+    "open": 4.3400001526,
+    "high": 4.625,
+    "low": 4.3200001717,
+    "close": 4.4899997711,
+    "volume": 8395717.0,
+    "wedge_status": "none"
   }
 ]

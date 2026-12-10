@@ -7508,5 +7508,15 @@
     "close": 57.3100013733,
     "volume": 156472.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "JBSS",
+    "open": 57.25,
+    "high": 58.0499992371,
+    "low": 56.7099990845,
+    "close": 57.8400001526,
+    "volume": 207906.0,
+    "wedge_status": "none"
   }
 ]

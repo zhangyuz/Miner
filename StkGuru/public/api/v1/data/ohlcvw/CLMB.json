@@ -7508,5 +7508,15 @@
     "close": 45.0,
     "volume": 204125.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CLMB",
+    "open": 45.0,
+    "high": 45.9799995422,
+    "low": 43.1800003052,
+    "close": 43.5999984741,
+    "volume": 145221.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 23.8799991608,
     "volume": 346325.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "AOSL",
+    "open": 23.6599998474,
+    "high": 24.571100235,
+    "low": 23.0,
+    "close": 24.0799999237,
+    "volume": 418639.0,
+    "wedge_status": "none"
   }
 ]

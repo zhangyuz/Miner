@@ -5868,5 +5868,15 @@
     "close": 75.9000015259,
     "volume": 202608.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "INBX",
+    "open": 76.25,
+    "high": 80.0299987793,
+    "low": 75.9250030518,
+    "close": 77.5699996948,
+    "volume": 157764.0,
+    "wedge_status": "none"
   }
 ]

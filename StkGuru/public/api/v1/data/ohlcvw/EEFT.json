@@ -7508,5 +7508,15 @@
     "close": 67.25,
     "volume": 834162.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "EEFT",
+    "open": 67.5899963379,
+    "high": 68.6999969482,
+    "low": 66.4700012207,
+    "close": 68.5800018311,
+    "volume": 720332.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 37.3800010681,
     "volume": 67853.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "UHT",
+    "open": 37.25,
+    "high": 37.7400016785,
+    "low": 36.7999992371,
+    "close": 37.6300010681,
+    "volume": 84375.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 3.5599999428,
     "volume": 391426.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CMRC",
+    "open": 3.5399999619,
+    "high": 3.5599999428,
+    "low": 3.3949999809,
+    "close": 3.5,
+    "volume": 755064.0,
+    "wedge_status": "none"
   }
 ]

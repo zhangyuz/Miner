@@ -7508,5 +7508,15 @@
     "close": 27.8700008392,
     "volume": 646810.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "IDYA",
+    "open": 27.9899997711,
+    "high": 29.0,
+    "low": 27.5400009155,
+    "close": 27.8199996948,
+    "volume": 691967.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 2.0450000763,
     "volume": 596498.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ATOM",
+    "open": 2.0499999523,
+    "high": 2.1500000954,
+    "low": 1.9600000381,
+    "close": 2.1099998951,
+    "volume": 1023160.0,
+    "wedge_status": "none"
   }
 ]

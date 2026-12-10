@@ -1038,5 +1038,15 @@
     "close": 17.7099990845,
     "volume": 460077.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "MOBI",
+    "open": 17.6000003815,
+    "high": 18.4199008942,
+    "low": 17.0,
+    "close": 17.8700008392,
+    "volume": 338455.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 70.5100021362,
     "volume": 450688.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "GCT",
+    "open": 70.8899993896,
+    "high": 71.3899993896,
+    "low": 68.875,
+    "close": 70.9499969482,
+    "volume": 455362.0,
+    "wedge_status": "none"
   }
 ]

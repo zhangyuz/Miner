@@ -7508,5 +7508,15 @@
     "close": 34.3800010681,
     "volume": 19737358.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "NKE",
+    "open": 34.2999992371,
+    "high": 35.375,
+    "low": 34.2999992371,
+    "close": 35.25,
+    "volume": 23492321.0,
+    "wedge_status": "none"
   }
 ]

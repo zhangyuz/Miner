@@ -7508,5 +7508,15 @@
     "close": 47.7099990845,
     "volume": 213172.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "STBA",
+    "open": 47.7999992371,
+    "high": 47.9850006104,
+    "low": 47.0099983215,
+    "close": 47.5,
+    "volume": 323369.0,
+    "wedge_status": "none"
   }
 ]

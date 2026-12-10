@@ -7508,5 +7508,15 @@
     "close": 3.2100000381,
     "volume": 1941117.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "GSIT",
+    "open": 3.1600000858,
+    "high": 3.4486000538,
+    "low": 3.0750000477,
+    "close": 3.1700000763,
+    "volume": 873527.0,
+    "wedge_status": "none"
   }
 ]

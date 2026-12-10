@@ -7508,5 +7508,15 @@
     "close": 178.7100067139,
     "volume": 502804.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ONTO",
+    "open": 176.0,
+    "high": 180.8099975586,
+    "low": 172.7901000977,
+    "close": 180.3999938965,
+    "volume": 751277.0,
+    "wedge_status": "none"
   }
 ]

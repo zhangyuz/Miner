@@ -7508,5 +7508,15 @@
     "close": 9.9499998093,
     "volume": 93637.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "LMNR",
+    "open": 9.9499998093,
+    "high": 10.2399997711,
+    "low": 9.9499998093,
+    "close": 10.1899995804,
+    "volume": 120216.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 73.3499984741,
     "volume": 96062.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "WMK",
+    "open": 72.9800033569,
+    "high": 73.4475021362,
+    "low": 72.3349990845,
+    "close": 73.25,
+    "volume": 138802.0,
+    "wedge_status": "none"
   }
 ]

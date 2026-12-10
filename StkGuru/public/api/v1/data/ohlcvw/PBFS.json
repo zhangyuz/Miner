@@ -7508,5 +7508,15 @@
     "close": 17.6700000763,
     "volume": 10827.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "PBFS",
+    "open": 18.5,
+    "high": 18.5,
+    "low": 17.5599994659,
+    "close": 17.6800003052,
+    "volume": 13093.0,
+    "wedge_status": "none"
   }
 ]

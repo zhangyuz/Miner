@@ -7508,5 +7508,15 @@
     "close": 0.7203000188,
     "volume": 1293154.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "AVXL",
+    "open": 0.7110000253,
+    "high": 0.7494000196,
+    "low": 0.6700000167,
+    "close": 0.6879000068,
+    "volume": 932963.0,
+    "wedge_status": "none"
   }
 ]

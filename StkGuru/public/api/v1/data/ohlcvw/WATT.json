@@ -7508,5 +7508,15 @@
     "close": 7.5,
     "volume": 76453.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "WATT",
+    "open": 7.5,
+    "high": 7.8200001717,
+    "low": 7.0149998665,
+    "close": 7.1900000572,
+    "volume": 116149.0,
+    "wedge_status": "none"
   }
 ]

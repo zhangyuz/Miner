@@ -7508,5 +7508,15 @@
     "close": 5.0100002289,
     "volume": 806003.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ANGI",
+    "open": 5.0900001526,
+    "high": 5.1300001144,
+    "low": 4.7699999809,
+    "close": 5.0799999237,
+    "volume": 526258.0,
+    "wedge_status": "none"
   }
 ]

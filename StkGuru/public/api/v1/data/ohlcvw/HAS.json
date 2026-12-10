@@ -7508,5 +7508,15 @@
     "close": 117.0800018311,
     "volume": 3046991.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "HAS",
+    "open": 117.0,
+    "high": 120.8300018311,
+    "low": 117.0,
+    "close": 120.1999969482,
+    "volume": 2943097.0,
+    "wedge_status": "none"
   }
 ]

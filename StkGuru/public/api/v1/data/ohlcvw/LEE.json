@@ -7508,5 +7508,15 @@
     "close": 7.0900001526,
     "volume": 38618.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "LEE",
+    "open": 7.0700001717,
+    "high": 7.8717999458,
+    "low": 7.0700001717,
+    "close": 7.3899998665,
+    "volume": 80551.0,
+    "wedge_status": "none"
   }
 ]

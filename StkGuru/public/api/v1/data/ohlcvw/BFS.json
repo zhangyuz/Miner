@@ -7508,5 +7508,15 @@
     "close": 27.0400009155,
     "volume": 124441.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "BFS",
+    "open": 27.25,
+    "high": 27.1399993896,
+    "low": 26.6749992371,
+    "close": 27.1399993896,
+    "volume": 135604.0,
+    "wedge_status": "none"
   }
 ]

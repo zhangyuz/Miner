@@ -7508,5 +7508,15 @@
     "close": 475.25,
     "volume": 99250.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CACC",
+    "open": 475.2300109863,
+    "high": 480.0100097656,
+    "low": 465.0,
+    "close": 474.4599914551,
+    "volume": 73461.0,
+    "wedge_status": "none"
   }
 ]

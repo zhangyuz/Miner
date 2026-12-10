@@ -7508,5 +7508,15 @@
     "close": 32.1699981689,
     "volume": 1151553.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "DFTX",
+    "open": 32.0,
+    "high": 33.5213012695,
+    "low": 32.0,
+    "close": 33.0999984741,
+    "volume": 1895723.0,
+    "wedge_status": "none"
   }
 ]

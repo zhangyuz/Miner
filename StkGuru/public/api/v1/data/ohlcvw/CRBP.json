@@ -7508,5 +7508,15 @@
     "close": 2.7000000477,
     "volume": 323652.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CRBP",
+    "open": 2.7100000381,
+    "high": 2.9188001156,
+    "low": 2.7000000477,
+    "close": 2.8900001049,
+    "volume": 317712.0,
+    "wedge_status": "none"
   }
 ]

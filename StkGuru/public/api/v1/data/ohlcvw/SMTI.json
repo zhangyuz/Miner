@@ -7508,5 +7508,15 @@
     "close": 32.9000015259,
     "volume": 36749.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "SMTI",
+    "open": 32.8740005493,
+    "high": 33.0,
+    "low": 32.8100013733,
+    "close": 33.0,
+    "volume": 49509.0,
+    "wedge_status": "none"
   }
 ]

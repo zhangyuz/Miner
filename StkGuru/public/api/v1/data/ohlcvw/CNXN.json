@@ -7508,5 +7508,15 @@
     "close": 84.6500015259,
     "volume": 109647.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CNXN",
+    "open": 84.2699966431,
+    "high": 85.5599975586,
+    "low": 82.4749984741,
+    "close": 85.0,
+    "volume": 119545.0,
+    "wedge_status": "none"
   }
 ]

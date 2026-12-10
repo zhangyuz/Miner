@@ -7508,5 +7508,15 @@
     "close": 222.2299957275,
     "volume": 680777.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "STLD",
+    "open": 220.5,
+    "high": 225.6199951172,
+    "low": 219.75,
+    "close": 225.1699981689,
+    "volume": 1005528.0,
+    "wedge_status": "none"
   }
 ]

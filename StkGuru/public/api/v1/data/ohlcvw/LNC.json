@@ -7508,5 +7508,15 @@
     "close": 39.0,
     "volume": 1981500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "LNC",
+    "open": 38.9099998474,
+    "high": 39.7304992676,
+    "low": 38.2200012207,
+    "close": 38.9199981689,
+    "volume": 1978281.0,
+    "wedge_status": "none"
   }
 ]

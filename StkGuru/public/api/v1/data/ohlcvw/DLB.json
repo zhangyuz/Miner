@@ -7508,5 +7508,15 @@
     "close": 55.3499984741,
     "volume": 755605.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "DLB",
+    "open": 55.4199981689,
+    "high": 56.0,
+    "low": 54.6800003052,
+    "close": 55.5400009155,
+    "volume": 914661.0,
+    "wedge_status": "none"
   }
 ]

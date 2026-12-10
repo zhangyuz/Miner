@@ -7508,5 +7508,15 @@
     "close": 40.2200012207,
     "volume": 3161118.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ATEN",
+    "open": 37.0,
+    "high": 38.7288017273,
+    "low": 36.1599998474,
+    "close": 37.6100006104,
+    "volume": 2930159.0,
+    "wedge_status": "none"
   }
 ]

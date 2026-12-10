@@ -7508,5 +7508,15 @@
     "close": 0.3039000034,
     "volume": 2046956.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "HRTX",
+    "open": 0.3012000024,
+    "high": 0.3100000024,
+    "low": 0.292899996,
+    "close": 0.3048999906,
+    "volume": 1933166.0,
+    "wedge_status": "none"
   }
 ]

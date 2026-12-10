@@ -6708,5 +6708,15 @@
     "close": 28.5,
     "volume": 569061.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ANRO",
+    "open": 28.3199996948,
+    "high": 30.6499996185,
+    "low": 28.6949996948,
+    "close": 29.5200004578,
+    "volume": 447423.0,
+    "wedge_status": "none"
   }
 ]

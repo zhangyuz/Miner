@@ -2928,5 +2928,15 @@
     "close": 21.4500007629,
     "volume": 1482291.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "FLY",
+    "open": 21.8500003815,
+    "high": 22.75,
+    "low": 20.2999992371,
+    "close": 21.0,
+    "volume": 2902205.0,
+    "wedge_status": "none"
   }
 ]

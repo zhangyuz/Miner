@@ -7508,5 +7508,15 @@
     "close": 332.6700134277,
     "volume": 302532.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "MSGK",
+    "open": 334.0,
+    "high": 336.7300109863,
+    "low": 331.3099975586,
+    "close": 333.8399963379,
+    "volume": 208905.0,
+    "wedge_status": "none"
   }
 ]

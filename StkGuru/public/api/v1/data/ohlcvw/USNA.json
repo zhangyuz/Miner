@@ -7508,5 +7508,15 @@
     "close": 17.2299995422,
     "volume": 2271501.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "USNA",
+    "open": 17.25,
+    "high": 18.3999996185,
+    "low": 17.1599998474,
+    "close": 17.3600006104,
+    "volume": 630458.0,
+    "wedge_status": "none"
   }
 ]

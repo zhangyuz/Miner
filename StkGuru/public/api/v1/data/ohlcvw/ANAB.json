@@ -7508,5 +7508,15 @@
     "close": 50.6100006104,
     "volume": 208742.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "ANAB",
+    "open": 50.5299987793,
+    "high": 52.1450004578,
+    "low": 49.754901886,
+    "close": 51.5,
+    "volume": 168142.0,
+    "wedge_status": "none"
   }
 ]

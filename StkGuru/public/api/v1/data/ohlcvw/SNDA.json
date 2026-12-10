@@ -7508,5 +7508,15 @@
     "close": 37.3899993896,
     "volume": 737857.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "SNDA",
+    "open": 37.0800018311,
+    "high": 37.8800010681,
+    "low": 36.5099983215,
+    "close": 37.0,
+    "volume": 336002.0,
+    "wedge_status": "none"
   }
 ]

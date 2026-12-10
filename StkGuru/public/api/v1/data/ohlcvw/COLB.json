@@ -7508,5 +7508,15 @@
     "close": 27.1700000763,
     "volume": 3777988.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "COLB",
+    "open": 27.1700000763,
+    "high": 27.3649997711,
+    "low": 26.5650005341,
+    "close": 27.0,
+    "volume": 3991465.0,
+    "wedge_status": "none"
   }
 ]

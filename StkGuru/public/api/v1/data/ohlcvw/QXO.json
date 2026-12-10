@@ -7508,5 +7508,15 @@
     "close": 11.3999996185,
     "volume": 14850701.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "QXO",
+    "open": 11.5699996948,
+    "high": 12.5,
+    "low": 11.5,
+    "close": 12.4799995422,
+    "volume": 21446973.0,
+    "wedge_status": "none"
   }
 ]

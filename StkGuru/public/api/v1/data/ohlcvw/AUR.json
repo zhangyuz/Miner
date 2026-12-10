@@ -7508,5 +7508,15 @@
     "close": 3.6600000858,
     "volume": 29227647.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "AUR",
+    "open": 3.6600000858,
+    "high": 3.7000000477,
+    "low": 3.5,
+    "close": 3.5899999142,
+    "volume": 22746527.0,
+    "wedge_status": "none"
   }
 ]

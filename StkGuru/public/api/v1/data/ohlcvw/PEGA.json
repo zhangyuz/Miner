@@ -7508,5 +7508,15 @@
     "close": 29.4500007629,
     "volume": 892046.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "PEGA",
+    "open": 29.4500007629,
+    "high": 29.5,
+    "low": 28.5,
+    "close": 28.7700004578,
+    "volume": 996295.0,
+    "wedge_status": "none"
   }
 ]

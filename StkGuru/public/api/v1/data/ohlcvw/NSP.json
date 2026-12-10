@@ -7508,5 +7508,15 @@
     "close": 51.3400001526,
     "volume": 261575.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "NSP",
+    "open": 50.5099983215,
+    "high": 51.8600006104,
+    "low": 49.3699989319,
+    "close": 49.75,
+    "volume": 282929.0,
+    "wedge_status": "none"
   }
 ]

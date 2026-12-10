@@ -7508,5 +7508,15 @@
     "close": 42.6399993896,
     "volume": 10310.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "FUNC",
+    "open": 42.0400009155,
+    "high": 43.0800018311,
+    "low": 41.5,
+    "close": 42.0900001526,
+    "volume": 19050.0,
+    "wedge_status": "none"
   }
 ]

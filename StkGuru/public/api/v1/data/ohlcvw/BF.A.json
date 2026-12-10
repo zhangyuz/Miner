@@ -7508,5 +7508,15 @@
     "close": 30.0,
     "volume": 89290.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "BF.A",
+    "open": 29.9799995422,
+    "high": 29.9500007629,
+    "low": 29.4699993134,
+    "close": 29.6800003052,
+    "volume": 95988.0,
+    "wedge_status": "none"
   }
 ]

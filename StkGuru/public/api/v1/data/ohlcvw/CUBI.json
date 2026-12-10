@@ -7508,5 +7508,15 @@
     "close": 72.9800033569,
     "volume": 428705.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "CUBI",
+    "open": 72.9300003052,
+    "high": 74.4700012207,
+    "low": 71.7200012207,
+    "close": 72.25,
+    "volume": 381474.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 3.8699998856,
     "volume": 802507.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "UNCY",
+    "open": 3.8599998951,
+    "high": 4.0,
+    "low": 3.8499999046,
+    "close": 3.9400000572,
+    "volume": 761456.0,
+    "wedge_status": "none"
   }
 ]

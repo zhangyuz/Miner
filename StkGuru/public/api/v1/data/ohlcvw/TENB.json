@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,12,00,00,00,000000",
-    "ticker": "TENB",
-    "open": 41.7299995422,
-    "high": 42.0299987793,
-    "low": 41.25,
-    "close": 42.0,
-    "volume": 668800.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,13,00,00,00,000000",
     "ticker": "TENB",
     "open": 42.0,

@@ -7508,5 +7508,15 @@
     "close": 6.7399997711,
     "volume": 1083830.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "SLDB",
+    "open": 6.6599998474,
+    "high": 6.809899807,
+    "low": 6.5,
+    "close": 6.5500001907,
+    "volume": 1186257.0,
+    "wedge_status": "none"
   }
 ]

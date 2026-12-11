@@ -7508,5 +7508,15 @@
     "close": 7.0799999237,
     "volume": 670757.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "IMMR",
+    "open": 7.0149998665,
+    "high": 7.1799998283,
+    "low": 6.8550000191,
+    "close": 6.9299998283,
+    "volume": 651521.0,
+    "wedge_status": "none"
   }
 ]

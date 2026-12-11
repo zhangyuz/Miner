@@ -7508,5 +7508,15 @@
     "close": 91.2200012207,
     "volume": 84626.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "PFBC",
+    "open": 90.75,
+    "high": 91.25,
+    "low": 89.5500030518,
+    "close": 89.7900009155,
+    "volume": 65970.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 20.7700004578,
     "volume": 971524.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "FTRE",
+    "open": 20.3899993896,
+    "high": 20.75,
+    "low": 19.6049995422,
+    "close": 19.6800003052,
+    "volume": 750363.0,
+    "wedge_status": "none"
   }
 ]

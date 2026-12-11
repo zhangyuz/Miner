@@ -7508,5 +7508,15 @@
     "close": 1.7400000095,
     "volume": 392418.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CABO",
+    "open": 1.6699999571,
+    "high": 1.7300000191,
+    "low": 1.3300000429,
+    "close": 1.4700000286,
+    "volume": 633849.0,
+    "wedge_status": "none"
   }
 ]

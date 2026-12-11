@@ -7508,5 +7508,15 @@
     "close": 3080.5,
     "volume": 230036.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "AZO",
+    "open": 3050.0,
+    "high": 3172.3149414062,
+    "low": 3052.4650878906,
+    "close": 3162.0500488281,
+    "volume": 328603.0,
+    "wedge_status": "none"
   }
 ]

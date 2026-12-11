@@ -7488,5 +7488,15 @@
     "close": 47.3800010681,
     "volume": 10122.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "VABK",
+    "open": 46.4011001587,
+    "high": 46.4011001587,
+    "low": 46.0,
+    "close": 46.2550010681,
+    "volume": 5211.0,
+    "wedge_status": "none"
   }
 ]

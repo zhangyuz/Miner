@@ -7508,5 +7508,15 @@
     "close": 3.2699999809,
     "volume": 8101695.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "DJT",
+    "open": 3.2383000851,
+    "high": 3.25,
+    "low": 3.0750000477,
+    "close": 3.1700000763,
+    "volume": 6416989.0,
+    "wedge_status": "none"
   }
 ]

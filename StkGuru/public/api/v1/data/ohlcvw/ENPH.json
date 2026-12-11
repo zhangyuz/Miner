@@ -7508,5 +7508,15 @@
     "close": 20.6800003052,
     "volume": 6257712.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ENPH",
+    "open": 20.0839996338,
+    "high": 20.625,
+    "low": 19.5590000153,
+    "close": 19.7000007629,
+    "volume": 4071134.0,
+    "wedge_status": "none"
   }
 ]

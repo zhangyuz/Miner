@@ -7508,5 +7508,15 @@
     "close": 248.25,
     "volume": 69647.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "PNRG",
+    "open": 250.0,
+    "high": 251.0899963379,
+    "low": 243.5,
+    "close": 245.6399993896,
+    "volume": 75678.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 69.8499984741,
     "volume": 326931.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "PHIN",
+    "open": 69.0,
+    "high": 69.0999984741,
+    "low": 67.2350006104,
+    "close": 68.0599975586,
+    "volume": 297685.0,
+    "wedge_status": "none"
   }
 ]

@@ -2898,5 +2898,15 @@
     "close": 21.6700000763,
     "volume": 1675155.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "BLSH",
+    "open": 21.1900005341,
+    "high": 21.5,
+    "low": 20.0100002289,
+    "close": 20.4799995422,
+    "volume": 2458632.0,
+    "wedge_status": "none"
   }
 ]

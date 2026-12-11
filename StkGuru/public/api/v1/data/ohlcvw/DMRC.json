@@ -7508,5 +7508,15 @@
     "close": 5.2300000191,
     "volume": 151603.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "DMRC",
+    "open": 5.1199998856,
+    "high": 5.2199997902,
+    "low": 4.6350998878,
+    "close": 4.7800002098,
+    "volume": 194620.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 31.2700004578,
     "volume": 151045.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CCNE",
+    "open": 31.0,
+    "high": 31.4300003052,
+    "low": 30.8799991608,
+    "close": 31.0200004578,
+    "volume": 204135.0,
+    "wedge_status": "none"
   }
 ]

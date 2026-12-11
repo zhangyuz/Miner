@@ -7508,5 +7508,15 @@
     "close": 45.7400016785,
     "volume": 132665.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "FMBH",
+    "open": 45.4900016785,
+    "high": 45.75,
+    "low": 44.8100013733,
+    "close": 44.9099998474,
+    "volume": 90496.0,
+    "wedge_status": "none"
   }
 ]

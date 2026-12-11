@@ -7508,5 +7508,15 @@
     "close": 34.5,
     "volume": 2015279.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "KRC",
+    "open": 34.3800010681,
+    "high": 34.7299995422,
+    "low": 33.5200004578,
+    "close": 33.5999984741,
+    "volume": 1058252.0,
+    "wedge_status": "none"
   }
 ]

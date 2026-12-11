@@ -7508,5 +7508,15 @@
     "close": 21.7399997711,
     "volume": 1284101.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "OXM",
+    "open": 19.4699993134,
+    "high": 23.0,
+    "low": 18.3400993347,
+    "close": 22.9899997711,
+    "volume": 3037159.0,
+    "wedge_status": "none"
   }
 ]

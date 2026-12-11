@@ -7508,5 +7508,15 @@
     "close": 10.3800001144,
     "volume": 2619982.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "BXMT",
+    "open": 10.220000267,
+    "high": 10.3000001907,
+    "low": 10.0,
+    "close": 10.1000003815,
+    "volume": 3566201.0,
+    "wedge_status": "none"
   }
 ]

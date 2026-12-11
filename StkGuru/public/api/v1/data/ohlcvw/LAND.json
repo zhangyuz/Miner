@@ -7508,5 +7508,15 @@
     "close": 6.3600001335,
     "volume": 845137.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "LAND",
+    "open": 6.2899999619,
+    "high": 6.3898000717,
+    "low": 6.1999998093,
+    "close": 6.2199997902,
+    "volume": 601483.0,
+    "wedge_status": "none"
   }
 ]

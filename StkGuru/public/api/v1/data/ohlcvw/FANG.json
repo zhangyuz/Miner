@@ -7508,5 +7508,15 @@
     "close": 182.25,
     "volume": 2118471.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "FANG",
+    "open": 182.3699951172,
+    "high": 183.1600036621,
+    "low": 179.8000030518,
+    "close": 180.5,
+    "volume": 2591355.0,
+    "wedge_status": "none"
   }
 ]

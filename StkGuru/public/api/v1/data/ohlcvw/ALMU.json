@@ -7508,5 +7508,15 @@
     "close": 5.3499999046,
     "volume": 415956.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ALMU",
+    "open": 5.25,
+    "high": 5.3699998856,
+    "low": 4.8000001907,
+    "close": 4.8200001717,
+    "volume": 555403.0,
+    "wedge_status": "none"
   }
 ]

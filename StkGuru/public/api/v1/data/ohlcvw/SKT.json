@@ -7508,5 +7508,15 @@
     "close": 37.9599990845,
     "volume": 930014.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "SKT",
+    "open": 37.5,
+    "high": 37.9850006104,
+    "low": 37.5,
+    "close": 37.75,
+    "volume": 624787.0,
+    "wedge_status": "none"
   }
 ]

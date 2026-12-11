@@ -4868,5 +4868,15 @@
     "close": 84.9599990845,
     "volume": 790031.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ECG",
+    "open": 83.0,
+    "high": 84.5550003052,
+    "low": 79.0199966431,
+    "close": 79.9400024414,
+    "volume": 595131.0,
+    "wedge_status": "none"
   }
 ]

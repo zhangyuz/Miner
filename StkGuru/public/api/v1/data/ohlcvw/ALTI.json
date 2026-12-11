@@ -7508,5 +7508,15 @@
     "close": 1.1000000238,
     "volume": 325248.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ALTI",
+    "open": 1.0900000334,
+    "high": 1.2100000381,
+    "low": 1.0900000334,
+    "close": 1.1549999714,
+    "volume": 96376.0,
+    "wedge_status": "none"
   }
 ]

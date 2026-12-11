@@ -7508,5 +7508,15 @@
     "close": 7.3699998856,
     "volume": 107773.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "MPAA",
+    "open": 7.3200001717,
+    "high": 7.5500001907,
+    "low": 7.2300000191,
+    "close": 7.4800000191,
+    "volume": 70079.0,
+    "wedge_status": "none"
   }
 ]

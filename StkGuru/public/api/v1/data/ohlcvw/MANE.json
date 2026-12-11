@@ -1698,5 +1698,15 @@
     "close": 129.6999969482,
     "volume": 312658.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "MANE",
+    "open": 131.5800018311,
+    "high": 132.5,
+    "low": 121.1900024414,
+    "close": 123.7799987793,
+    "volume": 471059.0,
+    "wedge_status": "none"
   }
 ]

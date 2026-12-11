@@ -2018,5 +2018,15 @@
     "close": 41.0,
     "volume": 8708529.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "MDLN",
+    "open": 40.8699989319,
+    "high": 41.2000007629,
+    "low": 39.7400016785,
+    "close": 39.7799987793,
+    "volume": 7932099.0,
+    "wedge_status": "none"
   }
 ]

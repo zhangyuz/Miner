@@ -7508,5 +7508,15 @@
     "close": 32.9599990845,
     "volume": 57213.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "AVBH",
+    "open": 32.7799987793,
+    "high": 33.0499992371,
+    "low": 32.25,
+    "close": 32.2599983215,
+    "volume": 60257.0,
+    "wedge_status": "none"
   }
 ]

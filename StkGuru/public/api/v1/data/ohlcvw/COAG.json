@@ -1098,5 +1098,15 @@
     "close": 43.0200004578,
     "volume": 407428.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "COAG",
+    "open": 42.7599983215,
+    "high": 43.7350006104,
+    "low": 41.1300010681,
+    "close": 41.375,
+    "volume": 158993.0,
+    "wedge_status": "none"
   }
 ]

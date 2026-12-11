@@ -7508,5 +7508,15 @@
     "close": 256.6799926758,
     "volume": 449525.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "MANH",
+    "open": 253.4199981689,
+    "high": 255.7100067139,
+    "low": 245.3950958252,
+    "close": 248.5,
+    "volume": 589486.0,
+    "wedge_status": "none"
   }
 ]

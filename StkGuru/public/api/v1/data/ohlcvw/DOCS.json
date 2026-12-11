@@ -7508,5 +7508,15 @@
     "close": 29.75,
     "volume": 1348133.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "DOCS",
+    "open": 29.1900005341,
+    "high": 29.6100006104,
+    "low": 28.7900009155,
+    "close": 29.2299995422,
+    "volume": 2195959.0,
+    "wedge_status": "none"
   }
 ]

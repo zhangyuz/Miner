@@ -48,5 +48,15 @@
     "close": 70.6200027466,
     "volume": 3905001.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "VYLR",
+    "open": 69.0,
+    "high": 69.9599990845,
+    "low": 68.3000030518,
+    "close": 68.9400024414,
+    "volume": 2861942.0,
+    "wedge_status": "drop"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 35.6500015259,
     "volume": 115448.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CENT",
+    "open": 35.75,
+    "high": 35.75,
+    "low": 34.4000015259,
+    "close": 34.5099983215,
+    "volume": 117221.0,
+    "wedge_status": "none"
   }
 ]

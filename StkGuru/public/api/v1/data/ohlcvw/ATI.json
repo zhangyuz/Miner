@@ -7508,5 +7508,15 @@
     "close": 210.1900024414,
     "volume": 1665800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ATI",
+    "open": 207.9299926758,
+    "high": 210.5,
+    "low": 199.0,
+    "close": 199.5899963379,
+    "volume": 2813796.0,
+    "wedge_status": "none"
   }
 ]

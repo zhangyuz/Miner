@@ -7508,5 +7508,15 @@
     "close": 40.75,
     "volume": 93471.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "FCBC",
+    "open": 40.6599998474,
+    "high": 40.6694984436,
+    "low": 39.8199996948,
+    "close": 39.9199981689,
+    "volume": 59370.0,
+    "wedge_status": "none"
   }
 ]

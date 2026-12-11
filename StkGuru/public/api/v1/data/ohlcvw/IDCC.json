@@ -7508,5 +7508,15 @@
     "close": 264.950012207,
     "volume": 226791.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "IDCC",
+    "open": 261.0299987793,
+    "high": 267.0899963379,
+    "low": 257.0,
+    "close": 259.0400085449,
+    "volume": 215344.0,
+    "wedge_status": "none"
   }
 ]

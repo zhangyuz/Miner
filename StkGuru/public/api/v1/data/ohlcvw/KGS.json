@@ -7508,5 +7508,15 @@
     "close": 46.75,
     "volume": 1452267.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "KGS",
+    "open": 46.0400009155,
+    "high": 46.75,
+    "low": 44.1599998474,
+    "close": 44.2999992371,
+    "volume": 1370999.0,
+    "wedge_status": "none"
   }
 ]

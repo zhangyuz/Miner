@@ -5578,5 +5578,15 @@
     "close": 16.7099990845,
     "volume": 1155074.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ARDT",
+    "open": 17.5,
+    "high": 17.5,
+    "low": 16.7900009155,
+    "close": 17.0300006866,
+    "volume": 1146223.0,
+    "wedge_status": "none"
   }
 ]

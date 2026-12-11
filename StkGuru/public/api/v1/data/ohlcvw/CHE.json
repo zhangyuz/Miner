@@ -7508,5 +7508,15 @@
     "close": 525.1599731445,
     "volume": 197690.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CHE",
+    "open": 521.6199951172,
+    "high": 525.0,
+    "low": 506.9599914551,
+    "close": 520.5,
+    "volume": 174097.0,
+    "wedge_status": "none"
   }
 ]

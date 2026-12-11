@@ -1058,5 +1058,15 @@
     "close": 6.3099999428,
     "volume": 340527.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "SUJA",
+    "open": 6.2100000381,
+    "high": 6.2100000381,
+    "low": 5.4000000954,
+    "close": 5.5549998283,
+    "volume": 193358.0,
+    "wedge_status": "none"
   }
 ]

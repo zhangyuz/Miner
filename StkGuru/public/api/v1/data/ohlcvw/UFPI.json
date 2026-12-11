@@ -7508,5 +7508,15 @@
     "close": 80.1600036621,
     "volume": 306942.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "UFPI",
+    "open": 78.75,
+    "high": 79.0699996948,
+    "low": 76.3300018311,
+    "close": 76.4499969482,
+    "volume": 321008.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 25.0599994659,
     "volume": 2889811.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "KRG",
+    "open": 24.9300003052,
+    "high": 25.0,
+    "low": 24.5699996948,
+    "close": 24.5699996948,
+    "volume": 2592350.0,
+    "wedge_status": "none"
   }
 ]

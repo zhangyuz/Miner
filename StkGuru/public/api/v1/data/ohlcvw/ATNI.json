@@ -7508,5 +7508,15 @@
     "close": 28.7399997711,
     "volume": 107084.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ATNI",
+    "open": 28.6200008392,
+    "high": 29.0,
+    "low": 28.2099990845,
+    "close": 28.4799995422,
+    "volume": 92180.0,
+    "wedge_status": "none"
   }
 ]

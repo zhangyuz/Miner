@@ -7508,5 +7508,15 @@
     "close": 28.75,
     "volume": 7946.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "LARK",
+    "open": 27.6599998474,
+    "high": 28.6196994781,
+    "low": 27.25,
+    "close": 28.1399993896,
+    "volume": 16551.0,
+    "wedge_status": "none"
   }
 ]

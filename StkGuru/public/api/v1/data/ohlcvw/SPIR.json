@@ -7508,5 +7508,15 @@
     "close": 6.9600000381,
     "volume": 536816.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "SPIR",
+    "open": 6.8699998856,
+    "high": 7.2350001335,
+    "low": 6.8899998665,
+    "close": 6.9200000763,
+    "volume": 343967.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 9.4499998093,
     "volume": 1360112.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "BLZE",
+    "open": 9.4300003052,
+    "high": 9.8100004196,
+    "low": 8.720199585,
+    "close": 8.9600000381,
+    "volume": 1641648.0,
+    "wedge_status": "none"
   }
 ]

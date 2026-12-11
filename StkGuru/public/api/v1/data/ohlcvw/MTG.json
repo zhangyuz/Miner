@@ -7508,5 +7508,15 @@
     "close": 26.5400009155,
     "volume": 3233072.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "MTG",
+    "open": 26.3700008392,
+    "high": 26.6450004578,
+    "low": 25.9200000763,
+    "close": 26.0,
+    "volume": 2231729.0,
+    "wedge_status": "none"
   }
 ]

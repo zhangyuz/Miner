@@ -7508,5 +7508,15 @@
     "close": 30.3799991608,
     "volume": 122381.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ALRS",
+    "open": 30.25,
+    "high": 30.5,
+    "low": 29.8099994659,
+    "close": 29.8099994659,
+    "volume": 167249.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 0.4059999883,
     "volume": 2594204.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CHRS",
+    "open": 0.4099999964,
+    "high": 0.4199999869,
+    "low": 0.3923000097,
+    "close": 0.400000006,
+    "volume": 1367974.0,
+    "wedge_status": "none"
   }
 ]

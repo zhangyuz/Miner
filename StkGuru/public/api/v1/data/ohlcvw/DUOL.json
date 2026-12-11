@@ -7508,5 +7508,15 @@
     "close": 167.3999938965,
     "volume": 1213287.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "DUOL",
+    "open": 165.0,
+    "high": 167.5,
+    "low": 155.5599975586,
+    "close": 157.5899963379,
+    "volume": 702793.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 7.5500001907,
     "volume": 927880.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CFFN",
+    "open": 7.5399999619,
+    "high": 7.5500001907,
+    "low": 7.4149999619,
+    "close": 7.4299998283,
+    "volume": 942042.0,
+    "wedge_status": "none"
   }
 ]

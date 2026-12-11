@@ -7508,5 +7508,15 @@
     "close": 407.0,
     "volume": 122407.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "KNSL",
+    "open": 404.3800048828,
+    "high": 404.6400146484,
+    "low": 396.2099914551,
+    "close": 401.1900024414,
+    "volume": 148378.0,
+    "wedge_status": "none"
   }
 ]

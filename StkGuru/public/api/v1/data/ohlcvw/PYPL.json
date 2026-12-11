@@ -7508,5 +7508,15 @@
     "close": 56.8100013733,
     "volume": 9237238.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "PYPL",
+    "open": 56.125,
+    "high": 56.4560012817,
+    "low": 53.988899231,
+    "close": 54.5600013733,
+    "volume": 11006695.0,
+    "wedge_status": "none"
   }
 ]

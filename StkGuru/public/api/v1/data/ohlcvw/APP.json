@@ -7508,5 +7508,15 @@
     "close": 437.0,
     "volume": 4813383.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "APP",
+    "open": 435.8299865723,
+    "high": 454.7998962402,
+    "low": 431.5,
+    "close": 438.3699951172,
+    "volume": 5852001.0,
+    "wedge_status": "none"
   }
 ]

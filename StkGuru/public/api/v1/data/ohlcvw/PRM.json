@@ -7508,5 +7508,15 @@
     "close": 29.7700004578,
     "volume": 944092.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "PRM",
+    "open": 29.1299991608,
+    "high": 29.1299991608,
+    "low": 26.9300003052,
+    "close": 27.0,
+    "volume": 1028547.0,
+    "wedge_status": "none"
   }
 ]

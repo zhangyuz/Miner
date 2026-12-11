@@ -7508,5 +7508,15 @@
     "close": 134.4700012207,
     "volume": 2013838.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ARES",
+    "open": 132.4499969482,
+    "high": 134.0,
+    "low": 128.2400054932,
+    "close": 128.25,
+    "volume": 2169546.0,
+    "wedge_status": "none"
   }
 ]

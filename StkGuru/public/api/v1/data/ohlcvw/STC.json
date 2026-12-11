@@ -7508,5 +7508,15 @@
     "close": 46.4500007629,
     "volume": 493996.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "STC",
+    "open": 45.7299995422,
+    "high": 46.5,
+    "low": 45.1001014709,
+    "close": 46.1599998474,
+    "volume": 452850.0,
+    "wedge_status": "none"
   }
 ]

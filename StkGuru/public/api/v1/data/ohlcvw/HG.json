@@ -7268,5 +7268,15 @@
     "close": 37.25,
     "volume": 406662.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "HG",
+    "open": 37.0,
+    "high": 37.3666992188,
+    "low": 35.8199996948,
+    "close": 36.1100006104,
+    "volume": 399879.0,
+    "wedge_status": "none"
   }
 ]

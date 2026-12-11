@@ -7508,5 +7508,15 @@
     "close": 34.6199989319,
     "volume": 7586579.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "AXTI",
+    "open": 34.0,
+    "high": 35.9000015259,
+    "low": 32.5999984741,
+    "close": 32.6699981689,
+    "volume": 4447962.0,
+    "wedge_status": "none"
   }
 ]

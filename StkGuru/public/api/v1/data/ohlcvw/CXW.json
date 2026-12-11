@@ -7508,5 +7508,15 @@
     "close": 31.8899993896,
     "volume": 955328.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CXW",
+    "open": 31.9500007629,
+    "high": 32.25,
+    "low": 31.6499996185,
+    "close": 31.9599990845,
+    "volume": 824649.0,
+    "wedge_status": "none"
   }
 ]

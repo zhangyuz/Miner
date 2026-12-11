@@ -7508,5 +7508,15 @@
     "close": 51.75,
     "volume": 333333.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "NWN",
+    "open": 51.4399986267,
+    "high": 51.5099983215,
+    "low": 51.0299987793,
+    "close": 51.3199996948,
+    "volume": 235569.0,
+    "wedge_status": "none"
   }
 ]

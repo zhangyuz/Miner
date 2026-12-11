@@ -7508,5 +7508,15 @@
     "close": 424.0,
     "volume": 1174536.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "HUM",
+    "open": 428.1900024414,
+    "high": 436.5,
+    "low": 415.0127868652,
+    "close": 425.25,
+    "volume": 2122209.0,
+    "wedge_status": "none"
   }
 ]

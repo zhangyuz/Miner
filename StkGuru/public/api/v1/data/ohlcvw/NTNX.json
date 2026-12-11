@@ -7508,5 +7508,15 @@
     "close": 47.6800003052,
     "volume": 3078259.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "NTNX",
+    "open": 47.1199989319,
+    "high": 48.125,
+    "low": 46.2249984741,
+    "close": 46.25,
+    "volume": 2294922.0,
+    "wedge_status": "none"
   }
 ]

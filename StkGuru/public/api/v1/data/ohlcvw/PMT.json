@@ -7508,5 +7508,15 @@
     "close": 7.6799998283,
     "volume": 3601269.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "PMT",
+    "open": 7.5599999428,
+    "high": 7.75,
+    "low": 7.5504999161,
+    "close": 7.6199998856,
+    "volume": 2708460.0,
+    "wedge_status": "none"
   }
 ]

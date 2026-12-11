@@ -7508,5 +7508,15 @@
     "close": 69.6600036621,
     "volume": 244503.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ODC",
+    "open": 68.6900024414,
+    "high": 72.2699966431,
+    "low": 68.0,
+    "close": 69.3799972534,
+    "volume": 148143.0,
+    "wedge_status": "none"
   }
 ]

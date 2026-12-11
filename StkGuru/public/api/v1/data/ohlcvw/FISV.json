@@ -7498,5 +7498,15 @@
     "close": 51.5800018311,
     "volume": 7549630.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "FISV",
+    "open": 51.125,
+    "high": 51.8800010681,
+    "low": 48.7400016785,
+    "close": 48.7799987793,
+    "volume": 7479180.0,
+    "wedge_status": "none"
   }
 ]

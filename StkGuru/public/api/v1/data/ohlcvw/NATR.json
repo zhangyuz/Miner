@@ -7508,5 +7508,15 @@
     "close": 10.529999733,
     "volume": 300390.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "NATR",
+    "open": 10.5,
+    "high": 10.7299995422,
+    "low": 10.4350004196,
+    "close": 10.6199998856,
+    "volume": 184864.0,
+    "wedge_status": "pop"
   }
 ]

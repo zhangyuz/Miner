@@ -7508,5 +7508,15 @@
     "close": 6.0799999237,
     "volume": 5319553.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ADTN",
+    "open": 6.0,
+    "high": 6.2399997711,
+    "low": 5.4800000191,
+    "close": 5.4899997711,
+    "volume": 4970540.0,
+    "wedge_status": "none"
   }
 ]

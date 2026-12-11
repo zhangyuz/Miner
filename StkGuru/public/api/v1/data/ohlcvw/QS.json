@@ -7508,5 +7508,15 @@
     "close": 2.9200000763,
     "volume": 17191732.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "QS",
+    "open": 2.8699998856,
+    "high": 2.9500000477,
+    "low": 2.75,
+    "close": 2.75,
+    "volume": 13347267.0,
+    "wedge_status": "none"
   }
 ]

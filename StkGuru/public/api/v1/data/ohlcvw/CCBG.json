@@ -7508,5 +7508,15 @@
     "close": 47.1399993896,
     "volume": 84288.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CCBG",
+    "open": 46.7750015259,
+    "high": 47.2859992981,
+    "low": 46.375,
+    "close": 46.4000015259,
+    "volume": 45218.0,
+    "wedge_status": "none"
   }
 ]

@@ -2038,5 +2038,15 @@
     "close": 10.0799999237,
     "volume": 1376266.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "WLTH",
+    "open": 10.0,
+    "high": 10.1750001907,
+    "low": 9.9250001907,
+    "close": 9.9399995804,
+    "volume": 1660404.0,
+    "wedge_status": "none"
   }
 ]

@@ -3558,5 +3558,15 @@
     "close": 30.25,
     "volume": 174232.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "AII",
+    "open": 29.7999992371,
+    "high": 30.125,
+    "low": 29.0400009155,
+    "close": 29.0699996948,
+    "volume": 128152.0,
+    "wedge_status": "drop"
   }
 ]

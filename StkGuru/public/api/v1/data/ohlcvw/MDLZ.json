@@ -7508,5 +7508,15 @@
     "close": 66.5,
     "volume": 7193199.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "MDLZ",
+    "open": 66.2350006104,
+    "high": 66.2350006104,
+    "low": 65.1650009155,
+    "close": 65.3399963379,
+    "volume": 9841776.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 11.2399997711,
     "volume": 1492014.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "CRVS",
+    "open": 11.0600004196,
+    "high": 11.3599996567,
+    "low": 10.25,
+    "close": 10.2700004578,
+    "volume": 1048897.0,
+    "wedge_status": "drop"
   }
 ]

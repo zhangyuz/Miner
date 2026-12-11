@@ -7508,5 +7508,15 @@
     "close": 1.7000000477,
     "volume": 685020.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "ELDN",
+    "open": 1.6799999475,
+    "high": 1.7549999952,
+    "low": 1.6799999475,
+    "close": 1.6900000572,
+    "volume": 462821.0,
+    "wedge_status": "none"
   }
 ]

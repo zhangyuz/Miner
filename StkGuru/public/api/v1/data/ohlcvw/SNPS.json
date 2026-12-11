@@ -7508,5 +7508,15 @@
     "close": 457.3299865723,
     "volume": 4347703.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "SNPS",
+    "open": 454.0,
+    "high": 461.0,
+    "low": 441.0299987793,
+    "close": 442.3699951172,
+    "volume": 2461880.0,
+    "wedge_status": "none"
   }
 ]

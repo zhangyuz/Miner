@@ -7508,5 +7508,15 @@
     "close": 1.7200000286,
     "volume": 933898.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "VYGR",
+    "open": 1.5099999905,
+    "high": 1.6299999952,
+    "low": 1.1299999952,
+    "close": 1.1349999905,
+    "volume": 3987884.0,
+    "wedge_status": "drop"
   }
 ]

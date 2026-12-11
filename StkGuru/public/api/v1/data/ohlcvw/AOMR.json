@@ -7508,5 +7508,15 @@
     "close": 5.0599999428,
     "volume": 191844.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "AOMR",
+    "open": 5.0199999809,
+    "high": 5.1500000954,
+    "low": 5.0399999619,
+    "close": 5.0599999428,
+    "volume": 110206.0,
+    "wedge_status": "none"
   }
 ]

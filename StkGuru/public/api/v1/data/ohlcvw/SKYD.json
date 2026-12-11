@@ -7508,5 +7508,15 @@
     "close": 6.4499998093,
     "volume": 16903217.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "SKYD",
+    "open": 6.5,
+    "high": 7.0700001717,
+    "low": 6.5300002098,
+    "close": 6.9299998283,
+    "volume": 32839254.0,
+    "wedge_status": "none"
   }
 ]

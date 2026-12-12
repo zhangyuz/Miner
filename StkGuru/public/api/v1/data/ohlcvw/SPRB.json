@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,13,00,00,00,000000",
-    "ticker": "SPRB",
-    "open": 9843.75,
-    "high": 10800.0,
-    "low": 9534.375,
-    "close": 9787.5,
-    "volume": 28.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,14,00,00,00,000000",
     "ticker": "SPRB",
     "open": 9843.75,

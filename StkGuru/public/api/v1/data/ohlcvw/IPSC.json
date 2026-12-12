@@ -7508,5 +7508,15 @@
     "close": 1.6749999523,
     "volume": 601902.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "IPSC",
+    "open": 1.6499999762,
+    "high": 1.8150000572,
+    "low": 1.6341999769,
+    "close": 1.7899999619,
+    "volume": 2339163.0,
+    "wedge_status": "none"
   }
 ]

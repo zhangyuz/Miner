@@ -7508,5 +7508,15 @@
     "close": 317.2900085449,
     "volume": 314501.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "NDSN",
+    "open": 320.25,
+    "high": 326.8299865723,
+    "low": 320.25,
+    "close": 325.9899902344,
+    "volume": 423943.0,
+    "wedge_status": "none"
   }
 ]

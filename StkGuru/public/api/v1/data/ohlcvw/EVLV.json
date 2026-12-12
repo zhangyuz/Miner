@@ -7508,5 +7508,15 @@
     "close": 5.0700001717,
     "volume": 2271654.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "EVLV",
+    "open": 5.0799999237,
+    "high": 5.5250000954,
+    "low": 5.0599999428,
+    "close": 5.5,
+    "volume": 3702604.0,
+    "wedge_status": "none"
   }
 ]

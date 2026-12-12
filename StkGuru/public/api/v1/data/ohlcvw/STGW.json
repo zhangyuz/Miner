@@ -7508,5 +7508,15 @@
     "close": 11.0799999237,
     "volume": 1304688.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "STGW",
+    "open": 11.0600004196,
+    "high": 11.25,
+    "low": 10.8129997253,
+    "close": 10.8800001144,
+    "volume": 1721458.0,
+    "wedge_status": "none"
   }
 ]

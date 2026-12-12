@@ -7508,5 +7508,15 @@
     "close": 59.6300010681,
     "volume": 1589227.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "FRPT",
+    "open": 59.6899986267,
+    "high": 61.5699996948,
+    "low": 59.4700012207,
+    "close": 60.5,
+    "volume": 958627.0,
+    "wedge_status": "none"
   }
 ]

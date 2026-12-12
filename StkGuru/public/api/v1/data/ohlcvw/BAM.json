@@ -7508,5 +7508,15 @@
     "close": 50.9799995422,
     "volume": 3184964.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BAM",
+    "open": 51.0,
+    "high": 52.0750007629,
+    "low": 50.9099998474,
+    "close": 51.2099990845,
+    "volume": 2383129.0,
+    "wedge_status": "none"
   }
 ]

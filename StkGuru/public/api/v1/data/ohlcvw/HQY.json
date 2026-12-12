@@ -7508,5 +7508,15 @@
     "close": 99.3899993896,
     "volume": 1017965.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "HQY",
+    "open": 99.0,
+    "high": 99.3000030518,
+    "low": 96.5599975586,
+    "close": 96.8899993896,
+    "volume": 960749.0,
+    "wedge_status": "drop"
   }
 ]

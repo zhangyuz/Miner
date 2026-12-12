@@ -7508,5 +7508,15 @@
     "close": 42.5800018311,
     "volume": 997483.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "UBSI",
+    "open": 42.0,
+    "high": 42.3349990845,
+    "low": 41.6300010681,
+    "close": 41.7000007629,
+    "volume": 1516106.0,
+    "wedge_status": "none"
   }
 ]

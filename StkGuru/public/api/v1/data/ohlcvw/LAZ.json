@@ -7508,5 +7508,15 @@
     "close": 35.0,
     "volume": 1578824.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LAZ",
+    "open": 35.0499992371,
+    "high": 36.1850013733,
+    "low": 34.4150009155,
+    "close": 34.5999984741,
+    "volume": 1769424.0,
+    "wedge_status": "none"
   }
 ]

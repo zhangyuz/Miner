@@ -7508,5 +7508,15 @@
     "close": 59.3600006104,
     "volume": 902793.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "TXNM",
+    "open": 59.3600006104,
+    "high": 59.4900016785,
+    "low": 59.125,
+    "close": 59.1300010681,
+    "volume": 1220243.0,
+    "wedge_status": "none"
   }
 ]

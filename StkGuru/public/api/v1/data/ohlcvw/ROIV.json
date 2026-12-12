@@ -7508,5 +7508,15 @@
     "close": 43.25,
     "volume": 8892014.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ROIV",
+    "open": 43.4300003052,
+    "high": 44.5299987793,
+    "low": 43.3100013733,
+    "close": 43.6899986267,
+    "volume": 10157039.0,
+    "wedge_status": "none"
   }
 ]

@@ -978,5 +978,15 @@
     "close": 26.4200000763,
     "volume": 259196.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LCLN",
+    "open": 26.25,
+    "high": 26.7000007629,
+    "low": 26.0499992371,
+    "close": 26.6299991608,
+    "volume": 694357.0,
+    "wedge_status": "none"
   }
 ]

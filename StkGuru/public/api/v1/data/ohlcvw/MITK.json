@@ -7508,5 +7508,15 @@
     "close": 16.6000003815,
     "volume": 1213586.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "MITK",
+    "open": 18.0079994202,
+    "high": 18.0079994202,
+    "low": 16.1100006104,
+    "close": 16.75,
+    "volume": 1906606.0,
+    "wedge_status": "none"
   }
 ]

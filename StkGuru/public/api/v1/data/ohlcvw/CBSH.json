@@ -7498,5 +7498,15 @@
     "close": 47.1199989319,
     "volume": 1188474.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CBSH",
+    "open": 46.8800010681,
+    "high": 47.1599998474,
+    "low": 46.4710006714,
+    "close": 46.5,
+    "volume": 1404516.0,
+    "wedge_status": "none"
   }
 ]

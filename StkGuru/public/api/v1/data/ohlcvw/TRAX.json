@@ -1298,5 +1298,15 @@
     "close": 47.7799987793,
     "volume": 458445.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "TRAX",
+    "open": 47.75,
+    "high": 49.0,
+    "low": 45.1699981689,
+    "close": 46.9599990845,
+    "volume": 2063711.0,
+    "wedge_status": "none"
   }
 ]

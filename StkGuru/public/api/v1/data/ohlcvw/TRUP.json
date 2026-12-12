@@ -7508,5 +7508,15 @@
     "close": 37.6899986267,
     "volume": 467892.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "TRUP",
+    "open": 37.75,
+    "high": 38.4199981689,
+    "low": 37.6800003052,
+    "close": 37.9399986267,
+    "volume": 403691.0,
+    "wedge_status": "none"
   }
 ]

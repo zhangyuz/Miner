@@ -7508,5 +7508,15 @@
     "close": 28.0799999237,
     "volume": 2484197.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "EPRT",
+    "open": 28.25,
+    "high": 28.5149993896,
+    "low": 27.9799995422,
+    "close": 27.9899997711,
+    "volume": 2588570.0,
+    "wedge_status": "none"
   }
 ]

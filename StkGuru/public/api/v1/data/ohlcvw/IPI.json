@@ -7508,5 +7508,15 @@
     "close": 30.8400001526,
     "volume": 95400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "IPI",
+    "open": 30.5499992371,
+    "high": 31.1555995941,
+    "low": 30.0149993896,
+    "close": 30.25,
+    "volume": 171992.0,
+    "wedge_status": "none"
   }
 ]

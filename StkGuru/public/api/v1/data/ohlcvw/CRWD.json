@@ -7508,5 +7508,15 @@
     "close": 234.5700073242,
     "volume": 9276788.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CRWD",
+    "open": 233.5325012207,
+    "high": 239.5,
+    "low": 229.75,
+    "close": 231.3999938965,
+    "volume": 10134640.0,
+    "wedge_status": "none"
   }
 ]

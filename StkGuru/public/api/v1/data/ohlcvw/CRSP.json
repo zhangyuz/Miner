@@ -7508,5 +7508,15 @@
     "close": 44.6199989319,
     "volume": 1460623.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CRSP",
+    "open": 45.0,
+    "high": 45.0691986084,
+    "low": 42.7649993896,
+    "close": 42.9799995422,
+    "volume": 1204413.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 274.0599975586,
     "volume": 436123.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "EVR",
+    "open": 273.0,
+    "high": 281.0,
+    "low": 271.1300048828,
+    "close": 275.4400024414,
+    "volume": 422620.0,
+    "wedge_status": "none"
   }
 ]

@@ -6958,5 +6958,15 @@
     "close": 20.3199996948,
     "volume": 285094.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "NBBK",
+    "open": 20.25,
+    "high": 20.3349990845,
+    "low": 20.0900001526,
+    "close": 20.1700000763,
+    "volume": 450209.0,
+    "wedge_status": "none"
   }
 ]

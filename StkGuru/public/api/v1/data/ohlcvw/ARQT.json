@@ -7508,5 +7508,15 @@
     "close": 29.5,
     "volume": 1142559.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ARQT",
+    "open": 29.5,
+    "high": 32.2050018311,
+    "low": 29.4599990845,
+    "close": 32.1500015259,
+    "volume": 1949156.0,
+    "wedge_status": "none"
   }
 ]

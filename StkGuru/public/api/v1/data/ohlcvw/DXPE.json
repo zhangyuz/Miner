@@ -7508,5 +7508,15 @@
     "close": 154.1000061035,
     "volume": 84934.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "DXPE",
+    "open": 155.5950012207,
+    "high": 155.5950012207,
+    "low": 151.0,
+    "close": 154.7700042725,
+    "volume": 114206.0,
+    "wedge_status": "none"
   }
 ]

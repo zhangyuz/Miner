@@ -1018,5 +1018,15 @@
     "close": 15.0100002289,
     "volume": 2312981.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BXDC",
+    "open": 15.0,
+    "high": 15.2650003433,
+    "low": 14.845000267,
+    "close": 15.0399999619,
+    "volume": 2898876.0,
+    "wedge_status": "none"
   }
 ]

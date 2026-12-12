@@ -7508,5 +7508,15 @@
     "close": 92.8499984741,
     "volume": 322471.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "FTDR",
+    "open": 93.0,
+    "high": 93.0199966431,
+    "low": 91.4700012207,
+    "close": 92.6600036621,
+    "volume": 780705.0,
+    "wedge_status": "none"
   }
 ]

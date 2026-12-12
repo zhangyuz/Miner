@@ -7508,5 +7508,15 @@
     "close": 0.5934000015,
     "volume": 946349.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "THRY",
+    "open": 0.5870000124,
+    "high": 0.5932999849,
+    "low": 0.5400000215,
+    "close": 0.5400000215,
+    "volume": 4160550.0,
+    "wedge_status": "none"
   }
 ]

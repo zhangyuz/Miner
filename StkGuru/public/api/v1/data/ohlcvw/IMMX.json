@@ -7508,5 +7508,15 @@
     "close": 7.0599999428,
     "volume": 927637.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "IMMX",
+    "open": 7.0500001907,
+    "high": 7.2899999619,
+    "low": 6.9014000893,
+    "close": 7.0799999237,
+    "volume": 2121157.0,
+    "wedge_status": "none"
   }
 ]

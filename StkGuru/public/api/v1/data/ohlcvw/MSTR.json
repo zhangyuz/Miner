@@ -7508,5 +7508,15 @@
     "close": 64.3300018311,
     "volume": 34415255.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "MSTR",
+    "open": 63.8800010681,
+    "high": 64.0,
+    "low": 60.1300010681,
+    "close": 60.1599998474,
+    "volume": 29016156.0,
+    "wedge_status": "none"
   }
 ]

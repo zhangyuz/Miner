@@ -7508,5 +7508,15 @@
     "close": 7.2800002098,
     "volume": 528639.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "EOLS",
+    "open": 7.2600002289,
+    "high": 7.3600001335,
+    "low": 7.0900001526,
+    "close": 7.25,
+    "volume": 799286.0,
+    "wedge_status": "none"
   }
 ]

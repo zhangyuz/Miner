@@ -7508,5 +7508,15 @@
     "close": 82.5899963379,
     "volume": 228050.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "MCB",
+    "open": 82.5,
+    "high": 85.6650009155,
+    "low": 80.6999969482,
+    "close": 81.2600021362,
+    "volume": 201300.0,
+    "wedge_status": "none"
   }
 ]

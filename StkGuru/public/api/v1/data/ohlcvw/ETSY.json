@@ -7508,5 +7508,15 @@
     "close": 73.6600036621,
     "volume": 3679666.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ETSY",
+    "open": 74.5,
+    "high": 76.6750030518,
+    "low": 73.8099975586,
+    "close": 76.0199966431,
+    "volume": 3047517.0,
+    "wedge_status": "none"
   }
 ]

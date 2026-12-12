@@ -7508,5 +7508,15 @@
     "close": 2.0050001144,
     "volume": 956731.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PLTK",
+    "open": 2.0099999905,
+    "high": 2.0699999332,
+    "low": 1.9500000477,
+    "close": 2.0499999523,
+    "volume": 1813796.0,
+    "wedge_status": "none"
   }
 ]

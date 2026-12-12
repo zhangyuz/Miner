@@ -7508,5 +7508,15 @@
     "close": 37.1899986267,
     "volume": 33981.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PEBK",
+    "open": 37.0,
+    "high": 37.1699981689,
+    "low": 36.1899986267,
+    "close": 36.4399986267,
+    "volume": 109333.0,
+    "wedge_status": "none"
   }
 ]

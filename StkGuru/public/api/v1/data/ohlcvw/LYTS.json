@@ -7508,5 +7508,15 @@
     "close": 13.8599996567,
     "volume": 276293.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LYTS",
+    "open": 13.8999996185,
+    "high": 14.25,
+    "low": 13.8599996567,
+    "close": 14.0900001526,
+    "volume": 403438.0,
+    "wedge_status": "none"
   }
 ]

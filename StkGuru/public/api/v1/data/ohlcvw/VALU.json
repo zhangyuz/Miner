@@ -7508,5 +7508,15 @@
     "close": 37.1500015259,
     "volume": 1211.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "VALU",
+    "open": 37.0099983215,
+    "high": 38.9700012207,
+    "low": 37.0099983215,
+    "close": 38.5,
+    "volume": 13701.0,
+    "wedge_status": "none"
   }
 ]

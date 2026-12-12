@@ -5538,5 +5538,15 @@
     "close": 29.9799995422,
     "volume": 4318299.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LINE",
+    "open": 30.0599994659,
+    "high": 30.8150005341,
+    "low": 29.9500007629,
+    "close": 30.0,
+    "volume": 2437797.0,
+    "wedge_status": "none"
   }
 ]

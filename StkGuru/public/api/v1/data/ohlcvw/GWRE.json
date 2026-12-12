@@ -7508,5 +7508,15 @@
     "close": 132.5,
     "volume": 2624981.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "GWRE",
+    "open": 132.5,
+    "high": 135.0099945068,
+    "low": 129.9275054932,
+    "close": 129.9600067139,
+    "volume": 2688317.0,
+    "wedge_status": "none"
   }
 ]

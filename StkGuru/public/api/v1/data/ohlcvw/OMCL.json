@@ -7508,5 +7508,15 @@
     "close": 31.4300003052,
     "volume": 665748.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "OMCL",
+    "open": 31.6700000763,
+    "high": 32.5499992371,
+    "low": 31.3549995422,
+    "close": 32.25,
+    "volume": 781346.0,
+    "wedge_status": "none"
   }
 ]

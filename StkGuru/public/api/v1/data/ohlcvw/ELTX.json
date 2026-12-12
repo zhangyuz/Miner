@@ -7508,5 +7508,15 @@
     "close": 0.9049999714,
     "volume": 334519.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ELTX",
+    "open": 0.8999999762,
+    "high": 1.0281000137,
+    "low": 0.774600029,
+    "close": 0.774600029,
+    "volume": 2048543.0,
+    "wedge_status": "none"
   }
 ]

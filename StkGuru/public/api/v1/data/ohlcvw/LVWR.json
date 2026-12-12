@@ -7498,5 +7498,25 @@
     "close": 1.3300000429,
     "volume": 463683.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "LVWR",
+    "open": 1.3300000429,
+    "high": 1.3300000429,
+    "low": 1.3300000429,
+    "close": 1.3300000429,
+    "volume": 0.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LVWR",
+    "open": 0.9300000072,
+    "high": 0.9800000191,
+    "low": 0.3799999952,
+    "close": 0.5020999908,
+    "volume": 4052302.0,
+    "wedge_status": "none"
   }
 ]

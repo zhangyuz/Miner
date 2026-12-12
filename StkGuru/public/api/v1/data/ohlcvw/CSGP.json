@@ -7508,5 +7508,15 @@
     "close": 32.1699981689,
     "volume": 3539341.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CSGP",
+    "open": 32.1699981689,
+    "high": 32.9599990845,
+    "low": 32.125,
+    "close": 32.5800018311,
+    "volume": 3535512.0,
+    "wedge_status": "none"
   }
 ]

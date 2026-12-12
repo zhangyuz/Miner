@@ -7508,5 +7508,15 @@
     "close": 144.25,
     "volume": 1008358.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "SCCO",
+    "open": 144.0,
+    "high": 144.5650024414,
+    "low": 140.7350006104,
+    "close": 143.75,
+    "volume": 1157492.0,
+    "wedge_status": "none"
   }
 ]

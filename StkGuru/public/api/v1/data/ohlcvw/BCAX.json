@@ -5188,5 +5188,15 @@
     "close": 9.9099998474,
     "volume": 488990.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BCAX",
+    "open": 9.9300003052,
+    "high": 10.0600004196,
+    "low": 9.6199998856,
+    "close": 9.7399997711,
+    "volume": 616354.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 17.6700000763,
     "volume": 376341.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CBAN",
+    "open": 17.6499996185,
+    "high": 17.6900005341,
+    "low": 17.1399993896,
+    "close": 17.25,
+    "volume": 435460.0,
+    "wedge_status": "none"
   }
 ]

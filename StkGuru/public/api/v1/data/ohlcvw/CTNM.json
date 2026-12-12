@@ -6298,5 +6298,15 @@
     "close": 9.8400001526,
     "volume": 246615.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CTNM",
+    "open": 9.8100004196,
+    "high": 10.0100002289,
+    "low": 9.4499998093,
+    "close": 9.6000003815,
+    "volume": 591474.0,
+    "wedge_status": "none"
   }
 ]

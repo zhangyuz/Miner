@@ -7508,5 +7508,15 @@
     "close": 30.0200004578,
     "volume": 801446.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "AMLX",
+    "open": 30.0300006866,
+    "high": 30.6900005341,
+    "low": 29.9200000763,
+    "close": 30.5,
+    "volume": 2040456.0,
+    "wedge_status": "none"
   }
 ]

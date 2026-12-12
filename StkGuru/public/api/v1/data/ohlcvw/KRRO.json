@@ -7508,5 +7508,15 @@
     "close": 11.75,
     "volume": 126552.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "KRRO",
+    "open": 11.6800003052,
+    "high": 12.0,
+    "low": 10.7950000763,
+    "close": 11.3000001907,
+    "volume": 208038.0,
+    "wedge_status": "none"
   }
 ]

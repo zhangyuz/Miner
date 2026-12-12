@@ -7508,5 +7508,15 @@
     "close": 58.9799995422,
     "volume": 543355.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ATRC",
+    "open": 59.1800003052,
+    "high": 61.0,
+    "low": 58.9350013733,
+    "close": 59.1699981689,
+    "volume": 717876.0,
+    "wedge_status": "none"
   }
 ]

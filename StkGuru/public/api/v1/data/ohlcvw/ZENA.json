@@ -5068,5 +5068,15 @@
     "close": 0.3899999857,
     "volume": 3009768.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ZENA",
+    "open": 0.390899986,
+    "high": 0.4068999887,
+    "low": 0.351000011,
+    "close": 0.3776000142,
+    "volume": 12228668.0,
+    "wedge_status": "none"
   }
 ]

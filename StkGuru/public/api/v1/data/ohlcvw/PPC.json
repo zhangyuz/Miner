@@ -7508,5 +7508,15 @@
     "close": 28.75,
     "volume": 903134.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PPC",
+    "open": 28.9899997711,
+    "high": 29.8899993896,
+    "low": 27.4699993134,
+    "close": 27.5100002289,
+    "volume": 1158878.0,
+    "wedge_status": "none"
   }
 ]

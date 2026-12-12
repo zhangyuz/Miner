@@ -7508,5 +7508,15 @@
     "close": 189.8399963379,
     "volume": 534107.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PI",
+    "open": 190.0,
+    "high": 195.0500030518,
+    "low": 188.5,
+    "close": 191.8699951172,
+    "volume": 403455.0,
+    "wedge_status": "none"
   }
 ]

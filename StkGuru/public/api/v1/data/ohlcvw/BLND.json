@@ -7508,5 +7508,15 @@
     "close": 0.7289999723,
     "volume": 994814.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BLND",
+    "open": 0.7480000257,
+    "high": 0.7753000259,
+    "low": 0.7087010145,
+    "close": 0.7753000259,
+    "volume": 5693551.0,
+    "wedge_status": "none"
   }
 ]

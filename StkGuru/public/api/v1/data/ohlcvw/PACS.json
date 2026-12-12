@@ -6258,5 +6258,15 @@
     "close": 47.6199989319,
     "volume": 516902.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PACS",
+    "open": 47.7900009155,
+    "high": 48.5,
+    "low": 47.4300003052,
+    "close": 47.5299987793,
+    "volume": 584640.0,
+    "wedge_status": "none"
   }
 ]

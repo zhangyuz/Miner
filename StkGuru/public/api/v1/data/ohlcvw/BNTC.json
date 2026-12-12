@@ -7508,5 +7508,15 @@
     "close": 7.9200000763,
     "volume": 840480.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BNTC",
+    "open": 8.0900001526,
+    "high": 8.3900003433,
+    "low": 7.7644000053,
+    "close": 7.9400000572,
+    "volume": 493564.0,
+    "wedge_status": "none"
   }
 ]

@@ -878,5 +878,15 @@
     "close": 26.0,
     "volume": 1973807.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LFTO",
+    "open": 26.3500003815,
+    "high": 27.3799991608,
+    "low": 26.25,
+    "close": 26.8799991608,
+    "volume": 2977021.0,
+    "wedge_status": "none"
   }
 ]

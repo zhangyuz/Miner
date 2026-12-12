@@ -7508,5 +7508,15 @@
     "close": 5.8299999237,
     "volume": 6064717.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LOVE",
+    "open": 5.9400000572,
+    "high": 6.7350001335,
+    "low": 5.75,
+    "close": 6.3499999046,
+    "volume": 3710128.0,
+    "wedge_status": "none"
   }
 ]

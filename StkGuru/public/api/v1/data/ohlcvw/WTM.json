@@ -7508,5 +7508,15 @@
     "close": 2079.1398925781,
     "volume": 16264.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "WTM",
+    "open": 2072.0,
+    "high": 2103.25,
+    "low": 2039.9300537109,
+    "close": 2043.9200439453,
+    "volume": 25102.0,
+    "wedge_status": "none"
   }
 ]

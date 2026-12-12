@@ -7508,5 +7508,15 @@
     "close": 26.8799991608,
     "volume": 1009119.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PRVA",
+    "open": 27.0300006866,
+    "high": 27.2299995422,
+    "low": 26.7900009155,
+    "close": 27.0,
+    "volume": 1786505.0,
+    "wedge_status": "none"
   }
 ]

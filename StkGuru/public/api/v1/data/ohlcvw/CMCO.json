@@ -7508,5 +7508,15 @@
     "close": 18.4500007629,
     "volume": 298001.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CMCO",
+    "open": 18.4200000763,
+    "high": 19.2900009155,
+    "low": 18.2299995422,
+    "close": 19.25,
+    "volume": 542497.0,
+    "wedge_status": "none"
   }
 ]

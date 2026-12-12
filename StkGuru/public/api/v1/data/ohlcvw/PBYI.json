@@ -7508,5 +7508,15 @@
     "close": 7.6599998474,
     "volume": 283654.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PBYI",
+    "open": 7.6599998474,
+    "high": 7.8899998665,
+    "low": 7.1599998474,
+    "close": 7.3499999046,
+    "volume": 671651.0,
+    "wedge_status": "none"
   }
 ]

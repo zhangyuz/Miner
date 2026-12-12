@@ -7508,5 +7508,15 @@
     "close": 33.9700012207,
     "volume": 330820.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "DRUG",
+    "open": 33.7799987793,
+    "high": 34.25,
+    "low": 32.0499992371,
+    "close": 33.0,
+    "volume": 318646.0,
+    "wedge_status": "none"
   }
 ]

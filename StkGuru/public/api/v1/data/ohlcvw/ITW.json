@@ -7508,5 +7508,15 @@
     "close": 275.9599914551,
     "volume": 1215644.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ITW",
+    "open": 274.5,
+    "high": 278.1099853516,
+    "low": 273.75,
+    "close": 274.450012207,
+    "volume": 1303947.0,
+    "wedge_status": "none"
   }
 ]

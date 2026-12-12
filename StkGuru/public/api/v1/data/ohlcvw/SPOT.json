@@ -7508,5 +7508,15 @@
     "close": 635.7700195312,
     "volume": 928441.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "SPOT",
+    "open": 633.1599731445,
+    "high": 652.2698974609,
+    "low": 631.0,
+    "close": 633.950012207,
+    "volume": 1422691.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 335.0,
     "volume": 3512579.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "GE",
+    "open": 341.0,
+    "high": 349.1499938965,
+    "low": 340.0050048828,
+    "close": 346.1900024414,
+    "volume": 5130236.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 11.8100004196,
     "volume": 189547.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "AFRI",
+    "open": 12.1199998856,
+    "high": 12.4399995804,
+    "low": 12.0,
+    "close": 12.1099996567,
+    "volume": 120416.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 136.4199981689,
     "volume": 740768.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BPOP",
+    "open": 135.3500061035,
+    "high": 136.6300048828,
+    "low": 134.0,
+    "close": 134.0700073242,
+    "volume": 618996.0,
+    "wedge_status": "none"
   }
 ]

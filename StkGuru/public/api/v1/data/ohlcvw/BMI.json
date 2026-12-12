@@ -7508,5 +7508,15 @@
     "close": 155.0,
     "volume": 342171.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BMI",
+    "open": 156.1499938965,
+    "high": 161.1699981689,
+    "low": 155.125,
+    "close": 158.3999938965,
+    "volume": 486074.0,
+    "wedge_status": "none"
   }
 ]

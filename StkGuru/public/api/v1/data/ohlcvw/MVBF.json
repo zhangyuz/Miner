@@ -7508,5 +7508,15 @@
     "close": 21.0400009155,
     "volume": 40666.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "MVBF",
+    "open": 20.9699993134,
+    "high": 21.0,
+    "low": 20.0149993896,
+    "close": 20.1000003815,
+    "volume": 124132.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 12.8500003815,
     "volume": 397451.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "MCHB",
+    "open": 12.75,
+    "high": 12.9899997711,
+    "low": 12.6700000763,
+    "close": 12.9799995422,
+    "volume": 984944.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 200.0,
     "volume": 209945.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BELFB",
+    "open": 201.3200073242,
+    "high": 201.6799926758,
+    "low": 195.6849975586,
+    "close": 198.3999938965,
+    "volume": 271130.0,
+    "wedge_status": "none"
   }
 ]

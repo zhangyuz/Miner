@@ -7508,5 +7508,15 @@
     "close": 38.8800010681,
     "volume": 573582.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "COHU",
+    "open": 39.5600013733,
+    "high": 39.6100006104,
+    "low": 38.0,
+    "close": 39.1599998474,
+    "volume": 1219024.0,
+    "wedge_status": "none"
   }
 ]

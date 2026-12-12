@@ -7508,5 +7508,15 @@
     "close": 4.1100001335,
     "volume": 33777271.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "ONDS",
+    "open": 4.0999999046,
+    "high": 4.1350002289,
+    "low": 3.9500000477,
+    "close": 4.0,
+    "volume": 36068229.0,
+    "wedge_status": "none"
   }
 ]

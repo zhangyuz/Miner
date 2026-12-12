@@ -7508,5 +7508,15 @@
     "close": 136.75,
     "volume": 3568972.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LSCC",
+    "open": 138.5,
+    "high": 151.6600036621,
+    "low": 136.0099945068,
+    "close": 149.0299987793,
+    "volume": 6082822.0,
+    "wedge_status": "none"
   }
 ]

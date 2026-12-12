@@ -7508,5 +7508,15 @@
     "close": 11.2100000381,
     "volume": 308855.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "TBI",
+    "open": 11.3100004196,
+    "high": 11.4399995804,
+    "low": 10.625,
+    "close": 10.8599996567,
+    "volume": 460558.0,
+    "wedge_status": "none"
   }
 ]

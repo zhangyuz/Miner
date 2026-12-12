@@ -7508,5 +7508,15 @@
     "close": 300.0799865723,
     "volume": 67381.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "UFPT",
+    "open": 300.0799865723,
+    "high": 320.75,
+    "low": 300.0799865723,
+    "close": 319.7600097656,
+    "volume": 88776.0,
+    "wedge_status": "none"
   }
 ]

@@ -2068,5 +2068,15 @@
     "close": 14.5799999237,
     "volume": 362093.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "LMRI",
+    "open": 14.5600004196,
+    "high": 15.0550003052,
+    "low": 14.375,
+    "close": 15.0100002289,
+    "volume": 368234.0,
+    "wedge_status": "none"
   }
 ]

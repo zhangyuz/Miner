@@ -7508,5 +7508,15 @@
     "close": 67.2799987793,
     "volume": 448439.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CASH",
+    "open": 67.0,
+    "high": 68.2649993896,
+    "low": 66.1200027466,
+    "close": 66.7200012207,
+    "volume": 274464.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 162.4299926758,
     "volume": 88564.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BELFA",
+    "open": 163.0,
+    "high": 164.0899963379,
+    "low": 160.0050048828,
+    "close": 162.9400024414,
+    "volume": 104376.0,
+    "wedge_status": "none"
   }
 ]

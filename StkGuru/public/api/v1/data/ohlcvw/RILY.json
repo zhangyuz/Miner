@@ -7508,5 +7508,15 @@
     "close": 2.5250000954,
     "volume": 813705.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "RILY",
+    "open": 2.5199999809,
+    "high": 2.6099998951,
+    "low": 2.4800000191,
+    "close": 2.5099999905,
+    "volume": 962857.0,
+    "wedge_status": "none"
   }
 ]

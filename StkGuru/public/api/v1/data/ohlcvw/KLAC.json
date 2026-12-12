@@ -7508,5 +7508,15 @@
     "close": 136.25,
     "volume": 12085638.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "KLAC",
+    "open": 138.75,
+    "high": 143.1549987793,
+    "low": 136.3999938965,
+    "close": 142.1000061035,
+    "volume": 9756083.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 5.7100000381,
     "volume": 2582207.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "BFLY",
+    "open": 5.75,
+    "high": 5.7800002098,
+    "low": 5.5349998474,
+    "close": 5.5599999428,
+    "volume": 3346814.0,
+    "wedge_status": "none"
   }
 ]

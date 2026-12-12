@@ -7508,5 +7508,15 @@
     "close": 315.5799865723,
     "volume": 380254.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "FDS",
+    "open": 315.0,
+    "high": 315.5,
+    "low": 307.4700012207,
+    "close": 308.1400146484,
+    "volume": 476004.0,
+    "wedge_status": "none"
   }
 ]

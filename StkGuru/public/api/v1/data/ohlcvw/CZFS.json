@@ -7508,5 +7508,15 @@
     "close": 76.7699966431,
     "volume": 19520.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "CZFS",
+    "open": 77.125,
+    "high": 77.125,
+    "low": 74.7098999023,
+    "close": 75.8899993896,
+    "volume": 24514.0,
+    "wedge_status": "none"
   }
 ]

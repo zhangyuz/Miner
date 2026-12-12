@@ -7508,5 +7508,15 @@
     "close": 19.7399997711,
     "volume": 235561.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "NVGS",
+    "open": 19.2700004578,
+    "high": 19.4899997711,
+    "low": 19.0,
+    "close": 19.4899997711,
+    "volume": 448723.0,
+    "wedge_status": "none"
   }
 ]

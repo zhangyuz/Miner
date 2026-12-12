@@ -7508,5 +7508,15 @@
     "close": 3.6099998951,
     "volume": 9878326.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "COTY",
+    "open": 3.5,
+    "high": 3.7400000095,
+    "low": 3.4400999546,
+    "close": 3.6400001049,
+    "volume": 13014152.0,
+    "wedge_status": "none"
   }
 ]

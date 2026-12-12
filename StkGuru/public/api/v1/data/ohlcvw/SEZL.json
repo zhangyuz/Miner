@@ -7508,5 +7508,15 @@
     "close": 137.8500061035,
     "volume": 346939.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "SEZL",
+    "open": 137.4100036621,
+    "high": 153.2698974609,
+    "low": 137.0001983643,
+    "close": 151.5,
+    "volume": 747963.0,
+    "wedge_status": "none"
   }
 ]

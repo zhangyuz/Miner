@@ -7508,5 +7508,15 @@
     "close": 439.1199951172,
     "volume": 6608008.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PANW",
+    "open": 441.0,
+    "high": 458.4200134277,
+    "low": 432.5,
+    "close": 439.8200073242,
+    "volume": 8120320.0,
+    "wedge_status": "none"
   }
 ]

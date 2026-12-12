@@ -7508,5 +7508,15 @@
     "close": 7.9400000572,
     "volume": 273839.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "PRTH",
+    "open": 7.9400000572,
+    "high": 7.9600000381,
+    "low": 7.9299998283,
+    "close": 7.9299998283,
+    "volume": 961045.0,
+    "wedge_status": "none"
   }
 ]

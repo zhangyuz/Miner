@@ -7508,5 +7508,15 @@
     "close": 215.0,
     "volume": 1774940.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "POOL",
+    "open": 216.9700012207,
+    "high": 221.0,
+    "low": 211.0899963379,
+    "close": 212.0800018311,
+    "volume": 467046.0,
+    "wedge_status": "drop"
   }
 ]

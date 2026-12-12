@@ -7508,5 +7508,15 @@
     "close": 44.6300010681,
     "volume": 1048314.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "EXLS",
+    "open": 44.5,
+    "high": 44.8199996948,
+    "low": 44.0099983215,
+    "close": 44.25,
+    "volume": 1948371.0,
+    "wedge_status": "none"
   }
 ]

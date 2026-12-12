@@ -7508,5 +7508,15 @@
     "close": 9.6199998856,
     "volume": 386780.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "AMCX",
+    "open": 9.470000267,
+    "high": 9.5799999237,
+    "low": 9.3199996948,
+    "close": 9.4200000763,
+    "volume": 600502.0,
+    "wedge_status": "none"
   }
 ]

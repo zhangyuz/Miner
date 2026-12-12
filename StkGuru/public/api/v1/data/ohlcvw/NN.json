@@ -7508,5 +7508,15 @@
     "close": 9.3900003433,
     "volume": 1579306.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "NN",
+    "open": 9.25,
+    "high": 9.3000001907,
+    "low": 8.1400003433,
+    "close": 8.75,
+    "volume": 7978005.0,
+    "wedge_status": "none"
   }
 ]

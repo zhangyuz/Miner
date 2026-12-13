@@ -130,6 +130,39 @@ class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
 
 
+Seconds = Annotated[float, Field(gt=0)]
+
+
+class GdeltClient(Section):
+    """WP1.4 DOC 2.0 client. Request spacing and the longest window stay in ``Gdelt``.
+
+    Live API 2026-12-13: 429s are sticky (requests 7-100 s apart after a burst still got 429),
+    so back-off is long. GDELT picks the bucket size from the span (<72 h: 15 min, <=1 week:
+    hour, longer: day); ``chunk_hours`` keeps each request safely inside its band.
+    """
+    base_url: str = 'https://api.gdeltproject.org/api/v2/doc/doc'
+    user_agent: str = 'miner-intel/0.1'
+    timeout_s: Seconds = 60.0
+    max_attempts: Count = 4
+    backoff_base_s: Seconds = 30.0
+    backoff_max_s: Seconds = 240.0
+    cache_dir: str = '~/.cache/miner-intel/gdelt'
+    recent_ttl_s: Annotated[float, Field(ge=0)] = 900.0     # GDELT's own Cache-Control max-age
+    settle_hours: Count = 24                                 # older windows are cached forever
+    min_keyword_chars: Count = 3                             # GDELT rejects shorter single words
+    max_terms: Count = 20
+    max_query_chars: Count = 500
+    chunk_hours: dict[str, Count] = {'day': 365 * 24, 'hour': 144, '15min': 48}
+
+    @model_validator(mode='after')
+    def _resolutions(self) -> GdeltClient:
+        if set(self.chunk_hours) != {'day', 'hour', '15min'}:
+            raise ValueError(f'chunk_hours keys must be day, hour, 15min: {sorted(self.chunk_hours)}')
+        if self.chunk_hours['hour'] >= 168 or self.chunk_hours['15min'] >= 72:
+            raise ValueError('chunk_hours too long for the resolution GDELT would return')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -137,6 +170,7 @@ class IntelSettings(Section):
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
     health: Health = Health()
+    gdelt_client: GdeltClient = GdeltClient()
 
 
 DEFAULTS = IntelSettings()

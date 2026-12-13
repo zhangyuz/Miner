@@ -20,7 +20,6 @@ WEEKDAYS = 'mon-fri'
 WEEKEND = 'sat,sun'
 
 
-
 class UtcCrontab(crontab):
     """A crontab read in UTC, whatever the Celery app's timezone (America/Toronto).
 

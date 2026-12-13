@@ -29,8 +29,11 @@ def exposure_tripwire(request: Request) -> None:
 
 def intel_db() -> Database:
     """The default Miner database (the intel collections live there). Tests override this dependency."""
-    make_db_connection()
-    return get_db()
+    try:
+        make_db_connection()
+        return get_db()
+    except Exception as error:  # pymongo or mongoengine connection failures (precedent: market_data)
+        raise HTTPException(status_code=503, detail='intel database unavailable') from error
 
 
 router = APIRouter(prefix='/intel', tags=['intel'], dependencies=[Depends(exposure_tripwire)])
@@ -45,6 +48,10 @@ def _call(fn, *args, **kwargs):
         return fn(*args, **kwargs)
     except ir.InvalidQuery as error:
         raise HTTPException(status_code=422, detail={'field': error.field, 'message': error.message}) from error
+    except ir.DeadlineExceeded as error:
+        raise HTTPException(status_code=504, detail='intel query exceeded its time limit') from error
+    except ir.Unavailable as error:
+        raise HTTPException(status_code=503, detail='intel database unavailable') from error
 
 
 def _found(value, what: str):

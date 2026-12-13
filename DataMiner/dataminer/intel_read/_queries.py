@@ -7,11 +7,14 @@ and ``MAX_TIME_MS``.
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from bson.errors import BSONError
 from pymongo import ASCENDING, DESCENDING
 from pymongo.database import Database
+from pymongo.errors import ExecutionTimeout, PyMongoError
 
 from . import _limits as L
 from ._models import (CallView, ItemPage, ItemView, LineageEventView, SearchResult, StoryDetail,
@@ -39,6 +42,27 @@ class InvalidQuery(ValueError):
         self.field, self.message = field, message
 
 
+class DeadlineExceeded(Exception):
+    """A query ran past ``MAX_TIME_MS`` (retryable)."""
+
+
+class Unavailable(Exception):
+    """MongoDB could not be reached or failed (retryable)."""
+
+
+def translate_db_errors(fn, *args, **kwargs):
+    """Run ``fn`` and map pymongo/bson failures onto the read layer's errors (callers map those to
+    504/503 or deadline_exceeded/dependency_unavailable). Also used around the services' DB providers."""
+    try:
+        return fn(*args, **kwargs)
+    except ExecutionTimeout as error:
+        raise DeadlineExceeded('intel query exceeded its time limit') from error
+    except BSONError as error:     # inputs are validated first; this is a filter MongoDB cannot encode
+        raise InvalidQuery('query', 'cannot be encoded for MongoDB') from error
+    except PyMongoError as error:
+        raise Unavailable('intel database unavailable') from error
+
+
 # ---------------------------------------------------------------- argument checks
 
 def normalize_symbol(text: str) -> str:
@@ -54,10 +78,13 @@ def _symbol_variants(sym: str) -> list[str]:
     return sorted({sym, sym.replace('.', '-'), sym.replace('-', '.')})
 
 
-def to_naive_utc(value: datetime) -> datetime:
+def to_naive_utc(value: datetime, field: str = 'since') -> datetime:
     """Aware -> UTC without tzinfo; naive values are taken as UTC (the stored convention)."""
     if value.tzinfo is not None:
-        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+        try:
+            value = value.astimezone(timezone.utc).replace(tzinfo=None)
+        except (OverflowError, ValueError) as error:
+            raise InvalidQuery(field, 'datetime out of range') from error
     return value
 
 
@@ -82,12 +109,12 @@ def _match(pattern: re.Pattern, value: str | None, field: str) -> str | None:
 # ---------------------------------------------------------------- Mongo helpers
 
 def _find(db: Database, name: str, flt: dict, sort: list[tuple[str, int]], limit: int) -> list[dict]:
-    cursor = db[name].find(flt, {'_id': 0}).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)
-    return list(cursor)
+    return translate_db_errors(
+        lambda: list(db[name].find(flt, {'_id': 0}).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
 
 
 def _find_one(db: Database, name: str, flt: dict) -> dict | None:
-    docs = list(db[name].find(flt, {'_id': 0}).limit(1).max_time_ms(L.MAX_TIME_MS))
+    docs = translate_db_errors(lambda: list(db[name].find(flt, {'_id': 0}).limit(1).max_time_ms(L.MAX_TIME_MS)))
     return docs[0] if docs else None
 
 
@@ -113,9 +140,9 @@ def latest_items(db: Database, *, kind: str | None = None, ticker: str | None = 
         flt['tickers'] = {'$in': _symbol_variants(normalize_symbol(ticker))}
     window = {}
     if since is not None:
-        window['$gt'] = to_naive_utc(since)
+        window['$gt'] = to_naive_utc(since, 'since')
     if before is not None:
-        window['$lt'] = to_naive_utc(before)
+        window['$lt'] = to_naive_utc(before, 'before')
     if window:
         flt['published_at'] = window
     docs = _find(db, ITEMS, flt, [('published_at', DESCENDING)], limit)
@@ -221,6 +248,8 @@ def _terms(q: str) -> list[str]:
         raise InvalidQuery('q', 'empty query')
     if len(terms) > L.SEARCH_MAX_TERMS:
         raise InvalidQuery('q', f'at most {L.SEARCH_MAX_TERMS} terms')
+    if any(unicodedata.category(c) == 'Cc' for t in terms for c in t):
+        raise InvalidQuery('q', 'control characters are not allowed')
     if any(len(t) > L.SEARCH_MAX_TERM_CHARS for t in terms):
         raise InvalidQuery('q', f'a term is longer than {L.SEARCH_MAX_TERM_CHARS} characters')
     return terms
@@ -243,7 +272,7 @@ def search(db: Database, q: str, *, days: int = L.SEARCH_DEFAULT_DAYS, limit: in
     terms = _terms(q)
     days = _limit(days, L.SEARCH_MAX_DAYS, 'days')
     limit = _limit(limit)
-    now = to_naive_utc(now) if now is not None else datetime.now(timezone.utc).replace(tzinfo=None)
+    now = to_naive_utc(now, 'now') if now is not None else datetime.now(timezone.utc).replace(tzinfo=None)
     start = now - timedelta(days=days)
 
     def flt(fields: tuple[str, ...], symbol_field: str | None, window: dict) -> dict:

@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+from pymongo.errors import ExecutionTimeout, NetworkTimeout, ServerSelectionTimeoutError
 
 from _intel_testdb import IntelDbTestCase
 from _wp73 import import_safely, load_seed, seed_through_store
@@ -139,6 +142,34 @@ class IntelReadTest(IntelDbTestCase):
             ir.search(self.db, 'a b c d e f')
         with self.assertRaises(ir.InvalidQuery):
             ir.latest_items(self.db, limit=ir.limits.MAX_LIMIT + 1)
+
+    def test_mongo_errors_are_translated(self):
+        cases = [(ExecutionTimeout('operation exceeded time limit'), ir.DeadlineExceeded),
+                 (ServerSelectionTimeoutError('no servers'), ir.Unavailable),
+                 (NetworkTimeout('timed out'), ir.Unavailable)]
+        for error, expected in cases:
+            db = mock.MagicMock()
+            db.__getitem__.return_value.find.side_effect = error
+            for name, call in {'items': lambda: ir.latest_items(db), 'themes': lambda: ir.list_themes(db),
+                               'theme': lambda: ir.theme_detail(db, S.TH_AI),
+                               'search': lambda: ir.search(db, 'x', now=S.NOW)}.items():
+                with self.subTest(error=type(error).__name__, call=name), self.assertRaises(expected):
+                    call()
+
+    def test_unencodable_inputs_are_invalid(self):
+        for q in ('a\x00b', 'x\x07', 'ok \x7fbad', '\x85'):
+            with self.subTest(q=repr(q)), self.assertRaises(ir.InvalidQuery) as ctx:
+                ir.search(self.db, q, now=S.NOW)
+            self.assertEqual(ctx.exception.field, 'q')
+        far = datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=5)))     # UTC would be year 0
+        for field, call in {'since': lambda: ir.latest_items(self.db, since=far),
+                            'before': lambda: ir.latest_items(self.db, before=far),
+                            'since ': lambda: ir.list_stories(self.db, since=far),
+                            'since  ': lambda: ir.ticker_view(self.db, 'NVDA', since=far),
+                            'now': lambda: ir.search(self.db, 'x', now=far)}.items():
+            with self.subTest(field=field), self.assertRaises(ir.InvalidQuery) as ctx:
+                call()
+            self.assertEqual(ctx.exception.field, field.strip())
 
     def test_empty_database(self):
         self.db.intel_item.drop()

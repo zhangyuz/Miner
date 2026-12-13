@@ -3,7 +3,9 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
-from unittest import TestCase, skipUnless
+from unittest import TestCase, mock, skipUnless
+
+from pymongo.errors import ExecutionTimeout, ServerSelectionTimeoutError
 
 REPO = Path(__file__).resolve().parents[2]
 # dataminer connects at import time: point that connection at the test server before importing it.
@@ -110,3 +112,39 @@ class IntelApiTest(TestCase):
                                                                       'cf-access-jwt-assertion': 'x'})
         self.assertEqual(any_header.status_code, 200)
         self.assertIs(intel_api.router.dependencies[0].dependency, intel_api.exposure_tripwire)
+
+
+class IntelApiErrorTest(TestCase):
+    """Failures become 4xx/5xx with a JSON body, never an unhandled 500."""
+
+    def client_with(self, provider):
+        app = FastAPI()
+        app.include_router(api_v1_router)
+        app.dependency_overrides[intel_api.intel_db] = provider
+        return TestClient(app, raise_server_exceptions=False)
+
+    @staticmethod
+    def failing_db(error):
+        db = mock.MagicMock()
+        db.__getitem__.return_value.find.side_effect = error
+        return lambda: db
+
+    def test_mongo_errors(self):
+        slow = self.client_with(self.failing_db(ExecutionTimeout('operation exceeded time limit')))
+        self.assertEqual(slow.get('/api/v1/intel/themes').status_code, 504)
+        down = self.client_with(self.failing_db(ServerSelectionTimeoutError('no servers')))
+        for path in ('/api/v1/intel/items', f'/api/v1/intel/themes/{S.TH_AI}', '/api/v1/intel/search?q=x'):
+            self.assertEqual(down.get(path).status_code, 503, path)
+
+    def test_db_provider_failure_is_503(self):
+        app = FastAPI()
+        app.include_router(api_v1_router)
+        client = TestClient(app, raise_server_exceptions=False)
+        with mock.patch.object(intel_api, 'make_db_connection', side_effect=ServerSelectionTimeoutError('down')):
+            self.assertEqual(client.get('/api/v1/intel/themes').status_code, 503)
+
+    def test_bad_inputs_are_422(self):
+        client = self.client_with(lambda: mock.MagicMock())
+        self.assertEqual(client.get('/api/v1/intel/search', params={'q': 'a\x00b'}).status_code, 422)
+        far = client.get('/api/v1/intel/items', params={'since': '0001-01-01T00:00:00+05:00'})
+        self.assertEqual((far.status_code, far.json()['detail']['field']), (422, 'since'))

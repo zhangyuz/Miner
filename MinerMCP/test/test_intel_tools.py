@@ -5,7 +5,9 @@ import os
 import sys
 from datetime import timezone
 from pathlib import Path
-from unittest import TestCase, skipUnless
+from unittest import TestCase, mock, skipUnless
+
+from pymongo.errors import ExecutionTimeout, ServerSelectionTimeoutError
 
 REPO = Path(__file__).resolve().parents[2]
 # dataminer connects at import time: point that connection at the test server before importing it.
@@ -93,3 +95,42 @@ class IntelToolsTest(TestCase):
                          [('20261209', 'rise', 0.031)])
         self.assertEqual(len(self.ok('intel_calls')['calls']), 3)
         self.assertTrue(self.tool('intel_calls', direction='up').is_error)
+
+
+class IntelToolErrorsTest(TestCase):
+    """Database failures are structured, retryable tool errors; bad input is invalid_argument."""
+
+    def serve(self, provider):
+        service = MarketDataService(lambda: mock.MagicMock())
+        return ServerThread(create_app(settings(), service, clock=lambda: S.NOW.replace(tzinfo=timezone.utc),
+                                       intel_db=provider))
+
+    @staticmethod
+    def failing_db(error):
+        db = mock.MagicMock()
+        db.__getitem__.return_value.find.side_effect = error
+        return lambda: db
+
+    def error(self, base, tool, **args):
+        result = call(base, tool, args)
+        self.assertTrue(result.is_error)
+        return result.structured_content['error']
+
+    def test_deadline_and_unavailable(self):
+        with self.serve(self.failing_db(ExecutionTimeout('operation exceeded time limit'))) as base:
+            err = self.error(base, 'intel_themes')
+        self.assertEqual((err['code'], err['retryable']), ('deadline_exceeded', True))
+        with self.serve(self.failing_db(ServerSelectionTimeoutError('no servers'))) as base:
+            err = self.error(base, 'intel_search', query='x')
+        self.assertEqual((err['code'], err['retryable']), ('dependency_unavailable', True))
+
+        def no_db():
+            raise ServerSelectionTimeoutError('no servers')
+        with self.serve(no_db) as base:
+            err = self.error(base, 'intel_calls')
+        self.assertEqual((err['code'], err['retryable']), ('dependency_unavailable', True))
+
+    def test_control_characters_are_invalid(self):
+        with self.serve(lambda: mock.MagicMock()) as base:
+            err = self.error(base, 'intel_search', query='a\x00b')
+        self.assertEqual((err['code'], err['field']), ('invalid_argument', 'query'))

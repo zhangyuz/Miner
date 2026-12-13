@@ -188,6 +188,12 @@ class MainTest(unittest.TestCase):
             self.assertEqual(rebuild_vectors.main(['--yes']), 1)
         connect.assert_not_called()
 
+    def test_cli_settings_use_the_volume_cache_dir(self):
+        with mock.patch.dict(os.environ, {'INTEL_EMBED_CACHE_DIR': '/home/miner/models/fastembed'}), \
+                mock.patch('intel.config.load_settings', return_value=DEFAULTS):
+            settings = rebuild_vectors.cli_settings(object())
+        self.assertEqual(settings.embed.cache_dir, '/home/miner/models/fastembed')
+
     def test_qdrant_url_env_wins_when_set(self):
         self.assertEqual(qdrant_url('http://qdrant:6333', {}), 'http://qdrant:6333')
         self.assertEqual(qdrant_url('http://qdrant:6333', {'INTEL_QDRANT_URL': ' '}),

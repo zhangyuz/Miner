@@ -1,9 +1,11 @@
 """Rebuild the Qdrant index from Mongo (spec §5.2): ``python -m intel.store.rebuild_vectors --yes``.
 
 Where to run it: the rebuild loads the embedding model (about 1 GB resident). It must not run
-beside a live process worker that holds the model in the same 2.5 GB container. Stop the process
-worker first, or run it in a one-off container, for example
-``docker compose run --rm intel python -m intel.store.rebuild_vectors --yes``.
+beside a live process worker that holds the model in the same 3 GB container. Stop the process
+worker first, or run it in a one-off container (see Deploy/intel/README.md):
+``docker compose --env-file "$MINER_ENV" --profile intel run --rm --no-deps --entrypoint python
+intel -m intel.store.rebuild_vectors --yes`` (``--entrypoint python``: the entry script would
+otherwise start workers and beat).
 
 How it stays safe:
 - **Live index untouched until complete.** Everything is built into new versioned collections
@@ -170,6 +172,13 @@ def _mongo_target() -> tuple[str, str, int]:
     return name, host, port
 
 
+def cli_settings(db):
+    """Settings as the workers see them: Mongo overrides plus the container's volume paths."""
+    from intel.config import load_settings
+    from intel.tasks._env import with_env_paths
+    return with_env_paths(load_settings(db))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog='python -m intel.store.rebuild_vectors', description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -188,7 +197,6 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     from detonator import make_db_connection
-    from intel.config import load_settings
     from intel.process.embed import FastEmbedder
     from intel.store import ensure_indexes, intel_db
     from intel.store.vectors import qdrant_url
@@ -196,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     make_db_connection()
     db = intel_db()
     ensure_indexes(db)
-    settings = load_settings(db)
+    settings = cli_settings(db)
     cfg = settings.embed
     url = args.qdrant_url or qdrant_url(cfg.qdrant_url)
     vectors = VectorStore.connect(url, cfg.dim, cfg.qdrant_timeout_s)

@@ -23,5 +23,7 @@ Tests: `cd Intel/test && PYTHON=/path/to/python ./run.sh [module]` (needs the te
   `/home/miner/intel/celerybeat-schedule`. Embedding model cache: volume `intel-models` → `/home/miner/models`.
 - Environment (in `Deploy/.env`, passed explicitly by `Deploy/compose.yaml`): `MAIL_SENDER`, `MAIL_SENDER_PWD`,
   `INTEL_MAIL_RECEIVERS`, `INTEL_X_ACCOUNTS`, `ANTHROPIC_API_KEY`; `INTEL_QDRANT_URL` is set by compose.
-- Deploy intel and Qdrant alone, any time: `cd Deploy && docker compose up -d --build --no-deps intel qdrant`,
+- Both services are in compose profile `intel`. `Deploy/deploy.sh` deploys them in a separate step whose
+  failure does not fail the deploy. Deploy them alone, any time:
+  `cd Deploy && docker compose --env-file "$MINER_ENV" --profile intel up -d --build --no-deps intel qdrant`,
   then `docker builder prune -af` and `docker exec miner-redis df -h /`.

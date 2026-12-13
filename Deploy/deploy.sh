@@ -213,10 +213,15 @@ else
 fi
 
 COMPOSE_BAKE=true docker compose --profile trading --project-name miner build ib-gateway trader
-# Also builds/starts intel (native arm64, build context = repo root, no release dir) and qdrant.
-# Those two may be redeployed on their own at any time (the 17:00 ET daily-chain rule is for full deploys):
-#   cd Deploy && docker compose up -d --build --no-deps intel qdrant
 COMPOSE_BAKE=true docker compose --project-name miner up --build -d
+
+# Intel and Qdrant (compose profile "intel": native arm64, build context = repo root, no release
+# dir) are a separate step that never fails the deploy of the services above. They may also be
+# redeployed on their own at any time (the 17:00 ET daily-chain rule is for full deploys):
+#   cd Deploy && docker compose --env-file "$MINER_ENV" --profile intel up -d --build --no-deps intel qdrant
+if ! COMPOSE_BAKE=true docker compose --project-name miner --profile intel up --build -d --no-deps intel qdrant; then
+    echo "⚠️  intel/qdrant deploy failed; the other services are deployed. Retry with the command above."
+fi
 
 #set +x
 # The 'set +e' and final cleanup call are no longer needed as the EXIT trap handles the script's conclusion.

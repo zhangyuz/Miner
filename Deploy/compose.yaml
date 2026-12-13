@@ -243,9 +243,11 @@ services:
       - "127.0.0.1:80:80"
 
   # Market intel (Intel/). Native arm64, its own two workers + beat (Deploy/intel/docker_entry.sh).
-  # May be (re)deployed any time, independently of the daily chain:
-  #   cd Deploy && docker compose up -d --build --no-deps intel qdrant
+  # Profile "intel": the main `up` of deploy.sh never builds or starts it; deploy.sh runs a
+  # separate, non-fatal step. May be (re)deployed any time, independently of the daily chain:
+  #   cd Deploy && docker compose --env-file "$MINER_ENV" --profile intel up -d --build --no-deps intel qdrant
   intel:
+    profiles: [intel]
     platform: linux/arm64
     build:
       context: ..
@@ -290,6 +292,7 @@ services:
 
   # Vector index for intel (rebuildable from Mongo). Loopback only.
   qdrant:
+    profiles: [intel]
     image: qdrant/qdrant:v1.20.3
     platform: linux/arm64
     restart: unless-stopped

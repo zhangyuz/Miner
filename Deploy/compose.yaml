@@ -279,8 +279,14 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - INTEL_QDRANT_URL=http://miner-qdrant:6333
     volumes:
-      - intel-data:/home/miner/intel        # worker/beat logs, beat schedule state
+      - intel-data:/home/miner/intel        # beat schedule state
       - intel-models:/home/miner/models     # embedding model cache (downloaded on first use)
+    # Workers and beat log to stdout (`docker logs miner-intel`), capped here.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   # Vector index for intel (rebuildable from Mongo). Loopback only.
   qdrant:
@@ -298,6 +304,11 @@ services:
       - QDRANT__TELEMETRY_DISABLED=true
     volumes:
       - qdrant-data:/qdrant/storage
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "127.0.0.1:6333:6333"
 

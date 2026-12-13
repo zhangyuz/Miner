@@ -1,53 +1,56 @@
 #!/bin/bash
-# miner-intel processes (spec §3.2):
+# miner-intel processes (spec §3.2), all children of this script, logging to the container's
+# stdout/stderr (size-capped by the compose logging options):
 #   worker intel_ingest   collectors, short tasks, concurrency 2
 #   worker intel_process  embedding, clustering, LLM, scoring, health check, concurrency 1
 #   beat                  this container's own beat; it schedules intel tasks only
-# If any of them dies the script exits, so `restart: unless-stopped` restarts the container
-# (the health check runs inside intel_process and cannot report its own worker's death).
-set -euo pipefail
+# No --detach and no pidfiles: the script knows its children's pids directly, so nothing stale
+# survives a restart. If any child exits, the others are stopped and the script exits 1, so
+# `restart: unless-stopped` restarts the container (the health check runs inside intel_process
+# and cannot report its own worker's death).
+set -uo pipefail
+
+PIDS=()
+STOP_WAIT_S=50
+
+stop_all() {
+    local code=$1
+    trap - TERM INT
+    echo "Stopping intel processes (${PIDS[*]:-none}) ..."
+    [ ${#PIDS[@]} -gt 0 ] && kill -TERM "${PIDS[@]}" 2>/dev/null
+    for _ in $(seq 1 "$STOP_WAIT_S"); do
+        alive=0
+        for pid in "${PIDS[@]}"; do
+            kill -0 "$pid" 2>/dev/null && alive=1
+        done
+        [ "$alive" = 0 ] && exit "$code"
+        sleep 1
+    done
+    echo "Still running after ${STOP_WAIT_S}s; killing"
+    [ ${#PIDS[@]} -gt 0 ] && kill -KILL "${PIDS[@]}" 2>/dev/null
+    exit "$code"
+}
+trap 'stop_all 0' TERM INT
 
 DATA_DIR=$HOME/intel
 mkdir -p "$DATA_DIR" "$FASTEMBED_CACHE_PATH" "$HF_HOME"
-PIDS=(/tmp/intel-ingest.pid /tmp/intel-process.pid /tmp/intel-beat.pid)
 
 echo "Waiting for RabbitMQ ..."
 until nc -z rabbitmq 5672; do
-    sleep 5
+    sleep 5 &
+    wait $!
 done
 
 celery --app=intel worker -Q intel_ingest --concurrency=2 --hostname=intel-ingest@miner-intel \
-    --loglevel INFO --logfile "$DATA_DIR/ingest.log" --pidfile /tmp/intel-ingest.pid --detach
+    --loglevel INFO &
+PIDS+=($!)
 celery --app=intel worker -Q intel_process --concurrency=1 --hostname=intel-process@miner-intel \
-    --loglevel INFO --logfile "$DATA_DIR/process.log" --pidfile /tmp/intel-process.pid --detach
-celery --app=intel beat --loglevel INFO --schedule "$DATA_DIR/celerybeat-schedule" \
-    --logfile "$DATA_DIR/beat.log" --pidfile /tmp/intel-beat.pid --detach
+    --loglevel INFO &
+PIDS+=($!)
+celery --app=intel beat --loglevel INFO --schedule "$DATA_DIR/celerybeat-schedule" &
+PIDS+=($!)
 
-stop_all() {
-    echo "Stopping intel workers and beat ..."
-    for f in "${PIDS[@]}"; do
-        [ -f "$f" ] && kill -TERM "$(cat "$f")" 2>/dev/null || true
-    done
-    for _ in $(seq 1 50); do
-        alive=0
-        for f in "${PIDS[@]}"; do
-            [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && alive=1
-        done
-        [ "$alive" = 0 ] && exit 0
-        sleep 1
-    done
-    exit 0
-}
-trap stop_all TERM INT
-
-sleep 10
-while true; do
-    for f in "${PIDS[@]}"; do
-        if ! { [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null; }; then
-            echo "$(basename "$f" .pid) is not running; exiting so the container restarts"
-            exit 1
-        fi
-    done
-    sleep 30 &
-    wait $! || true
-done
+# Returns as soon as any child exits (or a signal runs the trap first).
+wait -n "${PIDS[@]}"
+echo "An intel process exited (status $?); stopping the others"
+stop_all 1

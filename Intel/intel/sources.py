@@ -2,7 +2,11 @@
 
 Functions take ``db`` explicitly and write only through ``intel.store``. The CLI
 (``python -m intel.sources --help``) connects through Detonator's connection helper; the
-environment (``RUNTIME_ENV``, ``MONGO_*``) decides the database.
+environment (``RUNTIME_ENV``, ``MONGO_*``) decides the database, printed to stderr first.
+
+Production use: ``docker exec miner-intel python -m intel.sources <command>``. Outside PROD the
+CLI refuses port 27017 (on the host that is the production server) unless ``MONGO_HOST`` or
+``MONGO_PORT`` is set explicitly, e.g. ``MONGO_PORT=27028 MONGO_DB=scratch`` for a test server.
 
 Adding a source that exists updates its name/url/languages only; seeding never touches a stored
 source. The user's ``enabled``/``flash``/``weight`` choices change only through the setters.
@@ -10,6 +14,7 @@ source. The user's ``enabled``/``flash``/``weight`` choices change only through 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from collections.abc import Callable, Sequence
@@ -210,21 +215,30 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
     return 0
 
 
-def _connect() -> tuple[Database, IntelSettings]:
-    from detonator import make_db_connection   # heavy; only the CLI needs it
-    make_db_connection()
+def _connect(write: bool) -> tuple[Database, IntelSettings]:
+    """Connect where the environment says, after naming the target and refusing a DEV/TEST run
+    that would land on port 27017 by default. Indexes are created only for writing commands."""
+    import detonator   # heavy; only the CLI needs it
+    name, host, port = detonator.resolve_mongo_connection()
+    print(f'intel sources: database {name}@{host}:{port}', file=sys.stderr)
+    explicit = 'MONGO_HOST' in os.environ or 'MONGO_PORT' in os.environ
+    if os.environ.get('RUNTIME_ENV', 'DEV') != 'PROD' and port == 27017 and not explicit:
+        raise ValueError('refusing port 27017 outside RUNTIME_ENV=PROD (production server); '
+                         'use docker exec miner-intel ..., or set MONGO_HOST/MONGO_PORT')
+    detonator.make_db_connection()
     db = intel_db()
-    ensure_indexes(db)
+    if write:
+        ensure_indexes(db)
     return db, load_settings(db)
 
 
 def main(argv: Sequence[str] | None = None, db: Database | None = None) -> int:
     args = _parser().parse_args(argv)
-    if db is None:
-        db, settings = _connect()
-    else:
-        settings = load_settings(db)
     try:
+        if db is None:
+            db, settings = _connect(write=args.cmd != 'list')
+        else:
+            settings = load_settings(db)
         return _run(args, db, settings)
     except (ValueError, requests.RequestException) as exc:
         print(f'error: {exc}', file=sys.stderr)

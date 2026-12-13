@@ -1,8 +1,10 @@
 """Source management functions and the ``python -m intel.sources`` CLI."""
 import contextlib
 import io
+import os
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from intel import sources
 from intel.config import DEFAULTS
@@ -51,6 +53,60 @@ class SourceKeyTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             sources.resolve_youtube_channel('demo', DEFAULTS.news, get=no_id)
+
+
+class ConnectTest(unittest.TestCase):
+    """The CLI's database target: never the production server by accident."""
+
+    def _connect(self, environ, write=True):
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, environ, clear=True), \
+                mock.patch('detonator.make_db_connection') as connect, \
+                mock.patch.object(sources, 'intel_db') as intel_db, \
+                mock.patch.object(sources, 'ensure_indexes') as ensure, \
+                mock.patch.object(sources, 'load_settings', return_value=DEFAULTS), \
+                contextlib.redirect_stderr(err):
+            try:
+                sources._connect(write=write)
+            except ValueError as exc:
+                return connect, ensure, err.getvalue(), exc
+        return connect, ensure, err.getvalue(), intel_db
+
+    def test_connect_refuses_dev_on_27017(self):
+        for environ in ({}, {'RUNTIME_ENV': 'DEV'}, {'RUNTIME_ENV': 'TEST'}):
+            with self.subTest(environ=environ):
+                connect, ensure, err, exc = self._connect(environ)
+                self.assertIsInstance(exc, ValueError)
+                self.assertIn('27017', str(exc))
+                self.assertIn('mongogo-test@localhost:27017', err)
+                connect.assert_not_called()
+                ensure.assert_not_called()
+
+    def test_connect_explicit_target_prints_and_indexes(self):
+        connect, ensure, err, _ = self._connect(
+            {'RUNTIME_ENV': 'DEV', 'MONGO_HOST': '127.0.0.1', 'MONGO_PORT': '27028',
+             'MONGO_DB': 'scratch'})
+        self.assertIn('scratch@127.0.0.1:27028', err)
+        connect.assert_called_once_with()
+        ensure.assert_called_once()
+
+    def test_connect_prod_allowed(self):
+        connect, ensure, err, _ = self._connect({'RUNTIME_ENV': 'PROD'})
+        self.assertIn('mongogo@miner-mongodb:27017', err)
+        connect.assert_called_once_with()
+
+    def test_list_does_not_create_indexes(self):
+        connect, ensure, _, _ = self._connect({'RUNTIME_ENV': 'PROD'}, write=False)
+        connect.assert_called_once_with()
+        ensure.assert_not_called()
+
+    def test_main_connects_read_only_for_list(self):
+        with mock.patch.object(sources, '_connect', side_effect=ValueError('refused')) as conn, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(sources.main(['list']), 1)
+            conn.assert_called_once_with(write=False)
+            self.assertEqual(sources.main(['seed']), 1)
+            conn.assert_called_with(write=True)
 
 
 class SourcesDbTest(IntelDbTestCase):

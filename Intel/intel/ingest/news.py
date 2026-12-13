@@ -1,0 +1,132 @@
+"""News RSS collector: every enabled ``rss`` source -> ``news`` items in ``intel_item``.
+
+One round fetches each feed (requests, timeout and user agent from ``NewsCfg``), parses it with
+feedparser and stores new entries with ``save_items``; a failing feed is reported in the
+``RoundResult`` and the others still run. Mapping rules: see the WP1.2 plan, Decisions 4-10.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import logging
+import re
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from html.parser import HTMLParser
+from urllib.parse import urlparse
+
+import feedparser
+import requests
+from pydantic import ValidationError
+from pymongo.database import Database
+
+from intel.config import IntelSettings
+from intel.config.defaults import NewsCfg
+from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, utcnow
+from intel.sources import enabled_sources
+from intel.store import save_items
+
+_log = logging.getLogger(__name__)
+_SPACE = re.compile(r'\s+')
+
+
+def fetch_feed(url: str, cfg: NewsCfg) -> bytes:
+    resp = requests.get(url, timeout=cfg.timeout_s, headers={'User-Agent': cfg.user_agent})
+    resp.raise_for_status()
+    return resp.content
+
+
+def parse_feed(body: bytes, url: str = '') -> feedparser.FeedParserDict:
+    """Parse a feed body. A BytesIO, so feedparser never treats the body as a URL or path."""
+    headers = {'content-location': url} if url else None
+    parsed = feedparser.parse(io.BytesIO(body), response_headers=headers)
+    if parsed.bozo and not parsed.entries:
+        raise ValueError(f'not a feed: {parsed.get("bozo_exception")!r}')
+    return parsed
+
+
+class _TextOnly(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _plain(html: str) -> str:
+    parser = _TextOnly()
+    parser.feed(html)
+    parser.close()
+    return _SPACE.sub(' ', ' '.join(parser.parts)).strip()
+
+
+def _entry_time(entry) -> datetime | None:
+    parsed = entry.get('published_parsed') or entry.get('updated_parsed')   # already UTC
+    return datetime(*parsed[:6]) if parsed else None
+
+
+def _host(url: str) -> str:
+    host = (urlparse(url).hostname or '').lower()
+    return host.removeprefix('www.')
+
+
+def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -> Item | None:
+    ident = entry.get('id') or entry.get('link')
+    if not ident:
+        return None
+    link = entry.get('link', '')
+    if not link.startswith(('http://', 'https://')):
+        link = ''                         # e.g. a non-URL guid feedparser promoted to the link
+    title = _SPACE.sub(' ', entry.get('title', '')).strip()
+    publisher = entry.get('source') or {}
+    if publisher.get('title'):            # aggregator entry (Google News): link is wrapped
+        title = title.removesuffix(f' - {publisher["title"]}').strip()
+        text = title
+        author = _host(publisher.get('href', ''))
+    else:
+        text = _plain(entry.get('summary', '')) or title
+        author = _host(link)
+    published = min(_entry_time(entry) or now, now)
+    return Item(item_id='rss:' + hashlib.sha1(ident.encode()).hexdigest(), kind=ItemKind.NEWS,
+                source_key=source.key, author=author or source.name, published_at=published,
+                fetched_at=now, title=title, text=text[:cfg.max_text_chars], url=link, lang=lang)
+
+
+def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> list[Item]:
+    """Map a parsed feed to items, newest first. ValueError for an empty or stale feed."""
+    if not parsed.entries:
+        raise ValueError('feed has no entries')
+    newest = max(filter(None, map(_entry_time, parsed.entries)), default=None)
+    if newest is not None and now - newest > timedelta(hours=cfg.stale_feed_hours):
+        raise ValueError(f'stale feed: newest entry {newest:%Y-%m-%d %H:%M} UTC')
+    lang = (parsed.feed.get('language') or '').split('-')[0].strip().lower()
+    excluded = [re.compile(p) for p in cfg.exclude_title_patterns]
+    items = []
+    for entry in parsed.entries:
+        try:
+            item = _entry_item(entry, source, cfg, now, lang)
+        except (ValidationError, TypeError, ValueError) as exc:
+            _log.warning('%s: skipped a malformed entry: %r', source.key, exc)
+            continue
+        if item is not None and not any(p.search(item.title) for p in excluded):
+            items.append(item)
+    items.sort(key=lambda i: i.published_at, reverse=True)
+    return items[:cfg.max_entries_per_feed]
+
+
+def run_news_round(db: Database, settings: IntelSettings,
+                   fetch: Callable[[str], bytes] | None = None) -> RoundResult:
+    """Fetch every enabled RSS source once; ``saved`` counts items new to ``intel_item``."""
+    cfg = settings.news
+    if fetch is None:
+        def fetch(url: str) -> bytes:
+            return fetch_feed(url, cfg)
+    result = RoundResult()
+    for source in enabled_sources(db, SourceKind.RSS):
+        try:
+            parsed = parse_feed(fetch(source.url), source.url)
+            result.saved += save_items(db, entries_to_items(parsed, source, cfg, utcnow()))
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # one feed never stops the round
+            result.fail(f'{source.key}: {exc!r}')
+    return result

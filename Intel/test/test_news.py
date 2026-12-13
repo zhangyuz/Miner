@@ -1,0 +1,197 @@
+"""News RSS collector: feed -> news items, per-source isolation, idempotent rounds."""
+import hashlib
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+import requests
+
+from intel import sources
+from intel.config import DEFAULTS
+from intel.contracts import Item, Source
+from intel.ingest import news
+from intel.store import find
+
+from _intel_testdb import IntelDbTestCase
+
+FIXTURES = Path(__file__).parent / 'fixtures' / 'wp1.2'
+NOW = datetime(2026, 12, 13, 15, 0)
+CFG = DEFAULTS.news
+
+
+def fixture(name: str) -> bytes:
+    return (FIXTURES / name).read_bytes()
+
+
+def sha1(value: str) -> str:
+    return hashlib.sha1(value.encode()).hexdigest()
+
+
+def source(key='rss:example', name='Example Markets') -> Source:
+    return Source(key=key, kind='rss', name=name, url='https://www.example.com/rss', added_at=NOW)
+
+
+def items_of(name: str, cfg=CFG, now=NOW, src=None):
+    return news.entries_to_items(news.parse_feed(fixture(name)), src or source(), cfg, now)
+
+
+def feed(*entries: str, language: str = '') -> bytes:
+    lang = f'<language>{language}</language>' if language else ''
+    return (f'<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>{lang}'
+            + ''.join(f'<item>{e}</item>' for e in entries) + '</channel></rss>').encode()
+
+
+class MappingTest(unittest.TestCase):
+    def test_rss_item_fields(self):
+        items = {i.title: i for i in items_of('rss_basic.xml')}
+        self.assertEqual(len(items), 3)
+        first = items['Chipmaker shares jump after upbeat guidance']
+        self.assertEqual(first.item_id, 'rss:' + sha1('a-1'))
+        self.assertEqual(first.kind, 'news')
+        self.assertEqual(first.source_key, 'rss:example')
+        self.assertEqual(first.text, 'Body & more Second line.')
+        self.assertEqual(first.url, 'https://www.example.com/news/a-1?mod=rss')
+        self.assertEqual(first.author, 'example.com')
+        self.assertEqual(first.lang, 'en')
+        self.assertEqual(first.published_at, datetime(2026, 12, 13, 13, 41))
+        self.assertEqual(first.fetched_at, NOW)
+        self.assertEqual(items['Stocks rise into the close'].text, 'Stocks rise into the close')
+
+    def test_entry_without_guid_uses_link_and_without_both_skipped(self):
+        items = {i.title: i for i in items_of('rss_basic.xml')}
+        self.assertEqual(items['Oil slips on weak demand'].item_id,
+                         'rss:' + sha1('https://www.example.com/news/a-3'))
+        self.assertEqual(items['Oil slips on weak demand'].text, 'Plain dek')
+        body = feed('<title>Orphan entry</title><pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>',
+                    '<title>Kept entry</title><guid>k-1</guid>'
+                    '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>')
+        got = news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
+        self.assertEqual([i.title for i in got], ['Kept entry'])
+        self.assertEqual(got[0].author, 'Example Markets')    # no link host -> source name
+        self.assertEqual(got[0].lang, '')
+
+    def test_google_news_title_author_text(self):
+        items = items_of('google_news.xml', src=source('rss:wire', 'Wire Markets'))
+        self.assertEqual(len(items), 1)          # quote page and bare RIC dropped
+        fed = items[0]
+        self.assertEqual(fed.title, 'Fed holds rates steady, signals patience')
+        self.assertEqual(fed.text, fed.title)
+        self.assertEqual(fed.author, 'example-wire.com')
+        self.assertEqual(fed.url, 'https://news.google.com/rss/articles/CBMiSyntheticFedArticle01?oc=5')
+        self.assertEqual(fed.item_id, 'rss:' + sha1('CBMiSyntheticFedArticle01'))
+
+    def test_excluded_titles_dropped(self):
+        cfg = CFG.model_copy(update={'exclude_title_patterns': ['^Stocks ']})
+        titles = {i.title for i in items_of('rss_basic.xml', cfg=cfg)}
+        self.assertEqual(titles, {'Chipmaker shares jump after upbeat guidance',
+                                  'Oil slips on weak demand'})
+        cfg = CFG.model_copy(update={'exclude_title_patterns': []})
+        self.assertEqual(len(items_of('google_news.xml', cfg=cfg)), 3)
+
+    def test_dates_offset_undated_and_future(self):
+        items = {i.title: i for i in items_of('undated_offsets.xml')}
+        self.assertEqual(items['Offset dated'].published_at, datetime(2026, 12, 13, 15, 0))
+        self.assertEqual(items['No date at all'].published_at, NOW)
+        self.assertEqual(items['From the future'].published_at, NOW)
+        self.assertIsNone(items['Offset dated'].published_at.tzinfo)
+
+    def test_max_entries_keeps_newest(self):
+        cfg = CFG.model_copy(update={'max_entries_per_feed': 2})
+        self.assertEqual([i.title for i in items_of('rss_basic.xml', cfg=cfg)],
+                         ['Chipmaker shares jump after upbeat guidance', 'Stocks rise into the close'])
+
+    def test_text_capped(self):
+        cfg = CFG.model_copy(update={'max_text_chars': 8})
+        first = items_of('rss_basic.xml', cfg=cfg)[0]
+        self.assertEqual(first.text, 'Body & m')
+
+    def test_garbage_raises(self):
+        for body in (b'<html><body>Access denied</body></html>', b'not xml at all {',
+                     b'/etc/passwd', b'https://example.com/rss'):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
+
+    def test_empty_feed_raises(self):
+        with self.assertRaisesRegex(ValueError, 'no entries'):
+            news.entries_to_items(news.parse_feed(feed()), source(), CFG, NOW)
+
+    def test_stale_feed_fails_source(self):
+        with self.assertRaisesRegex(ValueError, 'stale'):
+            items_of('rss_basic.xml', now=datetime(2026, 12, 17, 14, 0))   # 96 h 19 min later
+        self.assertEqual(len(items_of('rss_basic.xml', now=datetime(2026, 12, 17, 13, 0))), 3)
+
+    def test_fetch_feed_sends_ua_and_timeout(self):
+        resp = mock.Mock(content=b'<rss/>')
+        with mock.patch.object(news.requests, 'get', return_value=resp) as get:
+            self.assertEqual(news.fetch_feed('https://www.example.com/rss', CFG), b'<rss/>')
+        get.assert_called_once_with('https://www.example.com/rss', timeout=CFG.timeout_s,
+                                    headers={'User-Agent': CFG.user_agent})
+        resp.raise_for_status.assert_called_once_with()
+
+
+class RoundTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        self.fetched = []
+        self.bodies = {}
+
+    def fetch(self, url):
+        self.fetched.append(url)
+        body = self.bodies[url]
+        if isinstance(body, Exception):
+            raise body
+        return body
+
+    def add(self, slug, body, **kwargs):
+        url = f'https://feeds.example.com/{slug}.xml'
+        self.bodies[url] = body
+        return sources.add_source(self.db, 'rss', slug, url=url, **kwargs)
+
+    def run_round(self):
+        with mock.patch.object(news, 'utcnow', return_value=NOW):
+            return news.run_news_round(self.db, DEFAULTS, fetch=self.fetch)
+
+    def test_round_saves_enabled_rss_only(self):
+        self.add('basic', fixture('rss_basic.xml'))
+        self.add('off', fixture('google_news.xml'))
+        sources.set_enabled(self.db, 'rss:off', False)
+        sources.add_source(self.db, 'youtube', 'UC' + 'x' * 22)
+        result = self.run_round()
+        self.assertEqual((result.ok, result.saved, result.errors), (True, 3, []))
+        self.assertEqual(self.fetched, ['https://feeds.example.com/basic.xml'])
+        stored = find(self.db, Item, {})
+        self.assertEqual({i.source_key for i in stored}, {'rss:basic'})
+
+    def test_round_continues_after_a_failing_feed(self):
+        self.add('down', requests.ConnectionError('connection refused'))
+        self.add('basic', fixture('rss_basic.xml'))
+        result = self.run_round()
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.errors), 1)
+        self.assertTrue(result.errors[0].startswith('rss:down: '))
+        self.assertEqual(result.saved, 3)
+
+    def test_html_body_fails_source(self):
+        self.add('wall', b'<!DOCTYPE html><html><body><h1>Are you a robot?</h1></body></html>')
+        self.add('basic', fixture('rss_basic.xml'))
+        result = self.run_round()
+        self.assertEqual([e.split(':', 2)[1] for e in result.errors], ['wall'])
+        self.assertEqual(result.saved, 3)
+
+    def test_round_twice_saves_nothing_new(self):
+        self.add('basic', fixture('rss_basic.xml'))
+        self.assertEqual(self.run_round().saved, 3)
+        second = self.run_round()
+        self.assertEqual((second.ok, second.saved), (True, 0))
+        self.assertEqual(self.db.intel_item.count_documents({}), 3)
+
+    def test_same_guid_in_two_feeds_is_one_item(self):
+        self.add('first', fixture('rss_basic.xml'))
+        self.add('second', fixture('rss_basic.xml'))
+        self.assertEqual(self.run_round().saved, 3)
+        self.assertEqual({i.source_key for i in find(self.db, Item, {})}, {'rss:first'})
+
+
+if __name__ == '__main__':
+    unittest.main()

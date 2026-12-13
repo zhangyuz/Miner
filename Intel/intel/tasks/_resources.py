@@ -56,6 +56,10 @@ def _keep(name: str, key: Any, obj: Any, now: datetime | None = None) -> Any:
     return obj
 
 
+# EmbedCfg fields that change the loaded model; others (thresholds, batch size) never reload it.
+_MODEL_FIELDS = ('model', 'cache_dir', 'threads', 'max_tokens', 'dim')
+
+
 def _fast_embedder(cfg: EmbedCfg, mem_arena: bool = False):
     # pylint: disable=import-outside-toplevel
     from fastembed import TextEmbedding
@@ -67,9 +71,11 @@ def embedder(cfg: EmbedCfg, mem_arena: bool = False,
              factory: Callable[[EmbedCfg], Any] | None = None):
     """This process's embedder for ``cfg``; ``mem_arena`` = onnxruntime's CPU memory arena
     (``runtime.embed_mem_arena``)."""
-    key = (cfg, mem_arena)
+    key = (tuple(getattr(cfg, f) for f in _MODEL_FIELDS), mem_arena)
     held = _current('embedder', key)
     if held:
+        if hasattr(held.obj, 'cfg'):
+            held.obj.cfg = cfg          # per-call values (batch_size) follow the config; no reload
         return held.obj
     return _keep('embedder', key, factory(cfg) if factory else _fast_embedder(cfg, mem_arena))
 

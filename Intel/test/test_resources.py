@@ -60,6 +60,21 @@ class ResourcesTest(unittest.TestCase):
         res.embedder(other, factory=factory)
         self.assertEqual(len(made), 3)
 
+    def test_embedder_kept_when_only_non_model_fields_change(self):
+        """A settings reload that changes e.g. same_story_threshold must not reload the model."""
+        first = res.embedder(DEFAULTS.embed)
+        for field, value in (('same_story_threshold', 0.7), ('batch_size', 16),
+                             ('max_per_round', 50), ('qdrant_url', 'http://other:6333')):
+            cfg = DEFAULTS.embed.model_copy(update={field: value})
+            self.assertIs(res.embedder(cfg), first, field)
+            self.assertEqual(first.cfg, cfg)         # per-call values (batch size) follow config
+        for field, value in (('model', 'other/model'), ('cache_dir', '/x'), ('threads', 2),
+                             ('max_tokens', 256), ('dim', 384)):
+            res.reset()
+            first = res.embedder(DEFAULTS.embed)
+            cfg = DEFAULTS.embed.model_copy(update={field: value})
+            self.assertIsNot(res.embedder(cfg), first, field)
+
     def test_real_embedder_does_not_load_a_model_when_created(self):
         emb = res.embedder(DEFAULTS.embed)
         self.assertIsNone(emb._model)          # loaded on the first embed call, in the worker child

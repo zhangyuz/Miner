@@ -5,7 +5,7 @@ The test server (started by the integrator):
 
 Each test gets ``self.qdrant`` (a client) and ``self.qprefix`` (``test_<32 hex>_``); build stores with
 ``VectorStore(self.qdrant, dim, prefix=self.qprefix)``. Every collection with the prefix is deleted
-afterwards.
+afterwards. A missing server skips the tests unless INTEL_TEST_REQUIRE_QDRANT=1 (then it fails).
 """
 from __future__ import annotations
 
@@ -20,6 +20,9 @@ from qdrant_client import QdrantClient
 DEFAULT_URL = 'http://127.0.0.1:6343'
 _ALLOWED = ('127.0.0.1', 6343)
 _PREFIX = re.compile(r'test_[0-9a-f]{32}_\Z')
+# A loaded host (several suites at once) can take seconds to answer; a short timeout turned
+# every Qdrant test into a silent skip while the run still printed OK.
+PING_TIMEOUT_S = 10
 
 
 def test_qdrant_url() -> str:
@@ -34,7 +37,7 @@ def test_qdrant_url() -> str:
 
 def _available(url: str) -> bool:
     try:
-        client = QdrantClient(url=url, timeout=2, check_compatibility=False)
+        client = QdrantClient(url=url, timeout=PING_TIMEOUT_S, check_compatibility=False)
         try:
             client.get_collections()
             return True
@@ -50,8 +53,13 @@ class IntelQdrantTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        if not _available(test_qdrant_url()):
-            raise unittest.SkipTest('test Qdrant not reachable on ' + DEFAULT_URL)
+        url = test_qdrant_url()
+        if not _available(url):
+            message = 'test Qdrant not reachable on ' + url
+            # Integration runs set INTEL_TEST_REQUIRE_QDRANT=1: a missing server is a failure.
+            if os.environ.get('INTEL_TEST_REQUIRE_QDRANT') == '1':
+                raise RuntimeError(message)
+            raise unittest.SkipTest(message)
 
     def setUp(self):
         super().setUp()

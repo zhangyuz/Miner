@@ -169,7 +169,8 @@ _EMAIL = re.compile(r'\S+@\S+')
 
 @dataclass(frozen=True)
 class VolumePoint:
-    """One bucket: ``value`` matching articles, ``norm`` all articles GDELT monitored then."""
+    """One bucket: ``value`` matching articles, ``norm`` all articles GDELT monitored then (as GDELT
+    reports it). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026."""
     ts: datetime        # bucket start, naive UTC
     value: int
     norm: int
@@ -209,7 +210,7 @@ def _ceil(value: datetime, step: timedelta) -> datetime:
 
 
 class GdeltClient:
-    """DOC 2.0 ``TimelineVolRaw`` client. Thread-safe; shares ``LIMITER`` with every client in the process."""
+    """DOC 2.0 ``TimelineVolRaw`` client. Shares ``LIMITER`` with every client in the process."""
 
     MODE = 'TimelineVolRaw'
 
@@ -239,14 +240,18 @@ class GdeltClient:
             raise ValueError(f'GDELT window longer than {self._rate.max_timespan_days} days: {start} .. {end}')
         start, end = _floor(start, step), _ceil(end, step)
         chunk = timedelta(hours=self._cfg.chunk_hours[resolution.value])
+        # Hour/15-min chunks sit on a fixed grid so a sliding window (the hourly theme run) asks the same
+        # settled chunks again and finds them cached. Daily chunks start at the window instead: extending
+        # back to a grid point could cross GDELT's one-year horizon.
+        lo = start if resolution is Resolution.DAY else _floor(start, chunk)
         buckets: dict[datetime, list[int]] = {}
-        lo = start
         while lo < end:
             hi = min(lo + chunk, end)
             for ts, value, norm in self._chunk(query, lo, hi, resolution):
-                bucket = buckets.setdefault(_floor(ts, step), [0, 0])
-                bucket[0] += value
-                bucket[1] += norm
+                if ts >= start:
+                    bucket = buckets.setdefault(_floor(ts, step), [0, 0])
+                    bucket[0] += value
+                    bucket[1] += norm
             lo = hi
         return [VolumePoint(ts, v, n) for ts, (v, n) in sorted(buckets.items())]
 
@@ -287,9 +292,9 @@ class GdeltClient:
             except _Transient as exc:
                 reason = str(exc)
             delay = min(cfg.backoff_max_s, cfg.backoff_base_s * 2 ** attempt)
-            log.warning('GDELT attempt %d/%d failed (%s); next try in >= %.0f s',
-                        attempt + 1, cfg.max_attempts, reason, delay)
             if attempt + 1 < cfg.max_attempts:
+                log.warning('GDELT attempt %d/%d failed (%s); next try in >= %.0f s',
+                            attempt + 1, cfg.max_attempts, reason, delay)
                 self._limiter.defer(delay)
         raise GdeltError(f'GDELT failed after {cfg.max_attempts} attempts: {reason}')
 

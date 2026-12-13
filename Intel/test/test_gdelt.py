@@ -374,25 +374,45 @@ def synthetic(params: dict, label: str | None = 'hour', step=timedelta(hours=1))
 
 
 class ChunkTest(ClientTestBase):
-    def test_hourly_month_in_five_chunks(self):
-        client = self.client(*[synthetic] * 5)
+    def test_hourly_month_in_grid_aligned_chunks(self):
+        client = self.client(*[synthetic] * 6)
         points = client.timeline('uranium', datetime(2026, 11, 1), datetime(2026, 12, 1), Resolution.HOUR)
-        self.assertEqual(len(points), 720)
         self.assertEqual([p.ts for p in points],
                          [datetime(2026, 11, 1) + timedelta(hours=h) for h in range(720)])
-        self.assertEqual([c['params']['startdatetime'] for c in self.session.calls],
-                         ['20261101000000', '20261107000000', '20261113000000', '20261119000000',
-                          '20261125000000'])
-        self.assertEqual(self.session.calls[0]['params']['enddatetime'], '20261106235959')
-        self.assertEqual(self.session.calls[-1]['params']['enddatetime'], '20261130235959')
+        chunk = timedelta(hours=DEFAULTS.gdelt_client.chunk_hours['hour'])
+        starts = [datetime.strptime(c['params']['startdatetime'], '%Y%m%d%H%M%S') for c in self.session.calls]
+        ends = [datetime.strptime(c['params']['enddatetime'], '%Y%m%d%H%M%S') for c in self.session.calls]
+        self.assertTrue(all((ts - datetime.min) % chunk == timedelta(0) for ts in starts))   # fixed grid
+        self.assertLessEqual(starts[0], datetime(2026, 11, 1))
+        self.assertEqual([e + timedelta(seconds=1) for e in ends[:-1]], starts[1:])        # chunks abut
+        self.assertEqual(ends[-1], datetime(2026, 11, 30, 23, 59, 59))
+        self.assertLessEqual(len(self.session.calls), 6)
+
+    def test_sliding_hourly_window_refetches_only_the_recent_chunk(self):
+        client = self.client(*[synthetic] * 4)
+        chunk = timedelta(hours=DEFAULTS.gdelt_client.chunk_hours['hour'])
+        self.clock.now = datetime.min + (self.clock.now - datetime.min) // chunk * chunk + timedelta(days=3)
+        now = self.clock.now
+        client.timeline('uranium', now - timedelta(days=7), now, Resolution.HOUR)
+        first = len(self.session.calls)
+        self.clock.advance(3600)
+        later = now + timedelta(hours=1)          # the clock also moved by the limiter's sleeps
+        points = client.timeline('uranium', later - timedelta(days=7), later, Resolution.HOUR)
+        self.assertEqual(len(self.session.calls) - first, 1)
+        self.assertEqual(len(points), 7 * 24)
+        self.assertEqual(points[0].ts, later - timedelta(days=7))
+
+    def test_daily_chunks_start_at_the_window(self):
+        client = self.client(ok('{}'))
+        client.timeline('uranium', datetime(2026, 3, 5), datetime(2026, 12, 1), Resolution.DAY)
+        self.assertEqual(self.session.calls[0]['params']['startdatetime'], '20260305000000')
 
     def test_window_aligned_to_buckets(self):
         client = self.client(synthetic)
         points = client.timeline('uranium', datetime(2026, 11, 1, 10, 30), datetime(2026, 11, 1, 12, 15),
                                  Resolution.HOUR)
         self.assertEqual([p.ts.hour for p in points], [10, 11, 12])
-        self.assertEqual(self.session.calls[0]['params']['startdatetime'], '20261101100000')
-        self.assertEqual(self.session.calls[0]['params']['enddatetime'], '20261101125959')
+        self.assertEqual(self.session.calls[-1]['params']['enddatetime'], '20261101125959')
 
     def test_finer_rows_summed_to_requested_resolution(self):
         client = self.client(ok(fixture('nvidia_15m_2026-12-09_2026-12-11.json')))

@@ -8,7 +8,7 @@ from unittest import mock
 from intel.config import DEFAULTS
 from intel.contracts import Item, StageState, Story, Theme, new_story_id, new_theme_id
 from intel.process.embed import REBUILD_LEASE, claim_rebuild_lease, embed_pending, rebuild_running
-from intel.store import get, insert_new, save_items, set_fields, upsert
+from intel.store import get, insert_new, save_items, set_fields
 from intel.store import rebuild_vectors
 from intel.store.vectors import ItemPoint, VectorStore, qdrant_url
 

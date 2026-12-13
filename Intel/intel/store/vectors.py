@@ -1,9 +1,11 @@
 """Qdrant adapter: the only code that talks to the vector index (spec §5.2).
 
-Collections (cosine): ``intel_items`` (one point per embedded item) and ``intel_themes`` (one point per
-theme with two named vectors, ``centroid`` and ``seed``, spec §9.2). Point ids are UUIDv5 of the natural key, so every write is an idempotent upsert; the
-natural key is also in the payload and comes back in ``Hit.key``. Mongo stays the source of truth:
-``python -m intel.store.rebuild_vectors`` recreates both collections from it.
+Collections (cosine): ``intel_items`` (one point per embedded item) and ``intel_themes`` (one point
+per theme with two named vectors, ``centroid`` and ``seed``, spec §9.2). Both names are aliases over
+versioned collections (``intel_items_<version>``), so a rebuild fills new versions and switches the
+aliases atomically (``staging``/``swap_in``). Point ids are UUIDv5 of the natural key, so every write
+is an idempotent upsert; the natural key is also in the payload and comes back in ``Hit.key``. Mongo
+stays the source of truth: ``python -m intel.store.rebuild_vectors`` rebuilds both from it.
 
 Datetimes in and out are naive UTC (the contracts' convention); payloads store RFC 3339 ``...Z``.
 """

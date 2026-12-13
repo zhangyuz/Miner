@@ -286,6 +286,17 @@ class TranscribeTest(IntelDbTestCase):
                                   video.transcript_generated), ('vidA auto', 'en', True))
                 self.assertEqual(self.items()[0].text, 'vidA auto')
 
+    def test_blank_transcript_is_missing_not_transcribed(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        ytdlp = FakeYtdlp(raise_(SubtitlesNotFound('none')))
+        result = self.run_round(FakeApi(lambda vid: ('  \n \n', 'en', True)), ytdlp)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(ytdlp.calls, [('vidA', ZH)])          # same path as "not found"
+        video = self.video('vidA')
+        self.assertEqual((video.status, video.attempts), (YoutubeStatus.PENDING, 1))
+        self.assertIn('TranscriptEmpty', video.last_error)
+        self.assertEqual(self.items(), [])
+
     def test_fallback_can_be_switched_off(self):
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
         ytdlp = FakeYtdlp()

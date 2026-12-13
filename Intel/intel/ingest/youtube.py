@@ -151,6 +151,10 @@ class SubtitlesBlocked(Exception):
     """yt-dlp was refused by YouTube (bot check, 429): back off, count no attempt."""
 
 
+class TranscriptEmpty(SubtitlesNotFound):
+    """youtube-transcript-api returned only blank snippets: missing, try the fallback."""
+
+
 class YoutubeUnavailable(Exception):
     """Transient: network failure or HTTP 5xx. Back off the round, count no attempt, so a
     503 window cannot finalise a backlog."""
@@ -166,7 +170,7 @@ YtdlpFetch = Callable[[str, list[str]], Transcript]
 _BLOCKED = (RequestBlocked, SubtitlesBlocked, YoutubeUnavailable,
             requests.exceptions.ConnectionError, requests.exceptions.Timeout)
 # What the yt-dlp fallback can fix; other causes (unplayable, unavailable, age gate) it cannot.
-_FALLBACK = (NoTranscriptFound, TranscriptsDisabled)
+_FALLBACK = (NoTranscriptFound, TranscriptsDisabled, TranscriptEmpty)
 _MISSING = (CouldNotRetrieveTranscript, SubtitlesNotFound)
 
 
@@ -187,6 +191,8 @@ def fetch_transcript(api: Any, video_id: str, languages: list[str]) -> Transcrip
             raise YoutubeUnavailable(f'YouTubeRequestFailed: {exc.reason}') from exc
         raise
     text = '\n'.join(t for t in (s.text.strip() for s in fetched.snippets) if t)
+    if not text:
+        raise TranscriptEmpty(f'blank {fetched.language_code} transcript')
     return Transcript(text, fetched.language_code, fetched.is_generated)
 
 

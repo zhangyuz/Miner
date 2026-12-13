@@ -118,6 +118,7 @@ CALL | PUT | CALLS | PUTS | RED | GREEN | NOT | THE | AND | BIG | NEW | ONE | HU
 MOD | DTE | EVR | RTX | SPY | QQQ | IWM | DIA | AMC
 URI | TLS | MFA | RPC | ADV | STR | GIS | NSA | PSA | RPM | UTI | ACA | AGM | AFL | BDC | CIO | CMS
 CSR | FPS | INR | MMS | MSA | NPO | OSS | PCT | PII | QSR | SBC | SCI | ATM | SPAC | PIPE | KPI
+SBA | ARS | CRA | PROS
 '''))
 
 # alias = SYMBOL. Common names the ticker collection does not carry; override derived aliases.

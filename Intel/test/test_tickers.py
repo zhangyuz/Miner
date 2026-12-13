@@ -162,6 +162,31 @@ class LinkerTest(unittest.TestCase):
         self.assertEqual(symbols(linker, 'CleanSpark and Greif'), ['CLSK', 'GEF'])
         self.assertEqual(symbols(linker, '$CLSKW'), ['CLSKW'])
 
+    def test_acronym_aliases(self):
+        linker = build_dictionary(universe_rows() + [
+            {'ticker': 'TTMI', 'name': 'TTM Technologies, Inc.'},
+            {'ticker': 'SBAC', 'name': 'SBA Communications Corporation'},
+            {'ticker': 'RPM', 'name': 'RPM International Inc.'},
+            {'ticker': 'AES', 'name': 'The AES Corporation'},
+            {'ticker': 'PRO', 'name': 'PROS Holdings, Inc.'},
+            {'ticker': 'RES', 'name': 'RPC, Inc.'},
+            {'ticker': 'CRAI', 'name': 'CRA International, Inc.'},
+            {'ticker': 'SPRY', 'name': 'ARS Pharmaceuticals, Inc.'}], CFG)
+        for text, expected in {
+                'Trading at 40x TTM earnings': [], 'SBA loans rose': [], 'Engine at 3000 RPM': [],
+                'AES encryption': [], 'PROS and CONS': [], 'The RPC call failed': [],
+                'CRA rules eased': [], 'ARS deposits jump': [],
+                'TTM Technologies beats': ['TTMI'], 'SBA Communications raises': ['SBAC'],
+                'RPM International earnings': ['RPM']}.items():
+            with self.subTest(text=text):
+                self.assertEqual(symbols(linker, text), expected)
+
+    def test_shouting_disables_case_dependent_names(self):
+        self.check({'BREAKING: APPLE TO ACQUIRE PERPLEXITY': [],
+                    'BREAKING: NVDA AND AMD HALTED AFTER HEADLINE': [],
+                    '英伟达 BREAKING NEWS ALERT TODAY': ['NVDA'],
+                    'Apple and AMD rally today': ['AAPL', 'AMD']})
+
     def test_longest_match(self):
         self.check({'Bank of America cuts': ['BAC'],
                     'American Airlines and American Express': ['AAL', 'AXP']})

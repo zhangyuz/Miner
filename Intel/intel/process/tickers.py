@@ -120,12 +120,16 @@ def _is_word_char(c: str) -> bool:
     return c == '_' or (c.isalnum() and ord(c) < 0x2E80)
 
 
+def _is_acronym(form: str, acronym_max_len: int) -> bool:
+    letters = [c for c in form if c.isalpha()]
+    return bool(letters) and all(c.isupper() for c in letters) and len(letters) <= acronym_max_len
+
+
 def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
     """A name match must look like a name: each word capitalised where the alias word is."""
     if span == form:
         return True
-    letters = [c for c in form if c.isalpha()]
-    if all(c.isupper() for c in letters) and len(letters) <= acronym_max_len:
+    if _is_acronym(form, acronym_max_len):
         return False                                  # short acronym: exact spelling only
     for m in _LETTERS.finditer(form):
         word, seen = m.group(), span[m.start():m.end()]
@@ -213,6 +217,10 @@ class Linker:
         for key, by_symbol in found.items():
             if key in ticker_data.NAME_STOPLIST:
                 continue
+            some_form = next(iter(by_symbol.values()))
+            if (_is_acronym(some_form, self.cfg.acronym_max_len)
+                    and some_form.upper() in ticker_data.SYMBOL_STOPLIST):
+                continue                              # TTM, SBA, RPM: acronyms, not companies
             if len({re.split(r'[.\-]', s)[0] for s in by_symbol}) == 1:   # GEF and GEF.B: one company
                 symbol = self._primary(set(by_symbol))
                 aliases[key] = (by_symbol[symbol], symbol)
@@ -248,7 +256,7 @@ class Linker:
         norm, pos = _normalize(text[:self.cfg.max_text_chars])
         shouting = self._shouting(norm)
         candidates = (self._cashtags(norm) + self._bare_symbols(norm, shouting)
-                      + self._names(norm))
+                      + self._names(norm, shouting))
         candidates.sort(key=lambda m: (m.start, m.start - m.end, _KIND_RANK[m.kind]))
         out, end = [], 0
         for m in candidates:
@@ -301,7 +309,9 @@ class Linker:
                 out.append(Match(self._canon[token], 'symbol', m.start(), m.end()))
         return out
 
-    def _names(self, text: str) -> list[Match]:
+    def _names(self, text: str, shouting: bool) -> list[Match]:
+        """Alias hits. In shouting text case says nothing: only exact, non-acronym spellings
+        (Chinese names, NVIDIA) count; acronyms are treated like bare symbols."""
         if not self._aliases:
             return []
         out = []
@@ -311,7 +321,10 @@ class Linker:
                 continue
             if _is_word_char(form[-1]) and end < len(text) and _is_word_char(text[end]):
                 continue
-            if _case_ok(text[start:end], form, self.cfg.acronym_max_len):
+            span = text[start:end]
+            if shouting and (span != form or _is_acronym(form, self.cfg.acronym_max_len)):
+                continue
+            if _case_ok(span, form, self.cfg.acronym_max_len):
                 out.append(Match(symbol, 'name', start, end))
         return out
 

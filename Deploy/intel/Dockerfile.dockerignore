@@ -1,5 +1,8 @@
 # Build context of Deploy/intel/Dockerfile is the repository root: send only what it copies.
 *
+!pyproject.toml
+!uv.lock
+!*/pyproject.toml
 !Detonator
 !MinerWorkers
 !Intel

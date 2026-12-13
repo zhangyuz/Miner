@@ -91,7 +91,7 @@ class BackfillBreadthTestCase(unittest.TestCase):
                 patch('marketbreadth._market_breadth.mongo_2_df', return_value=self.TICKERS), \
                 patch.object(MarketBreadthScore, 'save', autospec=True, side_effect=saved.append):
             scores.side_effect = lambda **kw: SimpleNamespace(
-                first=lambda: object() if kw.get('trade_date') in stored else None)
+                first=lambda: object() if kw.get('index_name') == 'spx' and kw.get('trade_date') in stored else None)
             calendar.last_closed_us_trade_date.return_value = '20261211'
             market_data.get_tickers_daily_info_on.return_value = self.DAILY
             written = MarketBreadth.get_instance().backfill_index_breadth('spx', members_on)

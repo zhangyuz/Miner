@@ -32,8 +32,10 @@ PIT_CSV = os.path.expanduser('~/miner-data/pit/sp500_fja05680/S&P 500 Historical
 FIRST, LAST = '20260402', '20261130'
 PIT_VALID_UNTIL = '20260918'
 SEPT_REBALANCE = ('20260921', {'TAP', 'TTD', 'BLDR'}, {'BE', 'P', 'ILMN'})
-# snapshot date -> why its changes took effect that day (so the earlier snapshot still holds the day before)
-CHANGES_EFFECTIVE = {'20261006': 'S&P DJI 2026-10-01: TWLO replaces WBD, VYLR replaces CTVA, before the open 10-06'}
+# snapshot date -> the exact change it shows and that took effect that day, so the earlier snapshot still holds the
+# days before it. 10-06: S&P DJI 2026-10-01 release, effective before the open on 10-06: TWLO joins, CTVA leaves
+# (VYLR, spun off from CTVA, stays); IVV shows the same move with PSKY out (the WBD acquirer) one day ahead of WBD.
+CHANGES_EFFECTIVE = {'20261006': {'CTVA', 'PSKY', 'TWLO', 'VYLR'}}
 
 
 def read_pit(path: str = PIT_CSV) -> dict:
@@ -53,9 +55,11 @@ def members_for(day: str, pit: dict, snaps: dict) -> set:
     if day < '20261001':
         assert day >= effective, day
         return (pit_on(pit, PIT_VALID_UNTIL) - out) | into
-    before = max(d for d in snaps if d < day)
+    before = max(d for d in snaps if d <= day)
+    if before == day:
+        return snaps[day]
     after = min(d for d in snaps if d > day)
-    if snaps[before] != snaps[after] and after not in CHANGES_EFFECTIVE:
+    if snaps[before] ^ snaps[after] not in (set(), CHANGES_EFFECTIVE.get(after)):
         raise ValueError(f'{day}: constituents change between snapshots {before} and {after}; effective date unknown')
     return snaps[before]
 

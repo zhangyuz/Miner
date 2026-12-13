@@ -1,0 +1,112 @@
+"""Market intel endpoints (read-only): /api/v1/intel/*
+
+Reads the intel collections through ``dataminer.intel_read`` (never the ``intel`` package, which would
+pull the embedding and LLM libraries into this image). Search is keyword search, not semantic: the
+embedding model may only run in miner-intel (WP7.3 plan, decision 2).
+
+Intel data is private. The service is reachable on loopback only; ``private_only`` refuses requests that
+arrive through a Cloudflare Tunnel without Cloudflare Access (WP7.3 plan, decision 8).
+"""
+
+from datetime import datetime
+from typing import Optional
+
+from dataminer import intel_read as ir
+from detonator import make_db_connection
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from mongoengine.connection import get_db
+from pymongo.database import Database
+
+
+def private_only(request: Request) -> None:
+    """403 for tunnelled requests that did not pass Cloudflare Access."""
+    if 'cf-connecting-ip' in request.headers and 'cf-access-jwt-assertion' not in request.headers:
+        raise HTTPException(status_code=403, detail='intel is private: use Cloudflare Access')
+
+
+def intel_db() -> Database:
+    """The default Miner database (the intel collections live there). Tests override this dependency."""
+    make_db_connection()
+    return get_db()
+
+
+router = APIRouter(prefix='/intel', tags=['intel'], dependencies=[Depends(private_only)])
+
+Limit = Query(ir.limits.DEFAULT_LIMIT, ge=1, le=ir.limits.MAX_LIMIT)
+ThemeIdPath = Path(pattern=ir.THEME_ID.pattern)
+StoryIdPath = Path(pattern=ir.STORY_ID.pattern)
+
+
+def _call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except ir.InvalidQuery as error:
+        raise HTTPException(status_code=422, detail={'field': error.field, 'message': error.message}) from error
+
+
+def _found(value, what: str):
+    if value is None:
+        raise HTTPException(status_code=404, detail=f'{what} not found')
+    return value
+
+
+@router.get('/items', response_model=ir.ItemPage, description='Newest items first (text cut in lists)')
+def get_items(kind: Optional[str] = Query(None, description='tweet | video | news'),
+              ticker: Optional[str] = None,
+              since: Optional[datetime] = Query(None, description='exclusive lower bound on published_at'),
+              before: Optional[datetime] = Query(None, description='exclusive upper bound (next_before)'),
+              limit: int = Limit, db: Database = Depends(intel_db)) -> ir.ItemPage:
+    return _call(ir.latest_items, db, kind=kind, ticker=ticker, since=since, before=before, limit=limit)
+
+
+@router.get('/stories', response_model=ir.StoryList, description='Most recently active stories first')
+def get_stories(since: Optional[datetime] = None, ticker: Optional[str] = None,
+                theme_id: Optional[str] = None, breaking: Optional[bool] = None,
+                limit: int = Limit, db: Database = Depends(intel_db)) -> ir.StoryList:
+    return ir.StoryList(stories=_call(ir.list_stories, db, since=since, ticker=ticker, theme_id=theme_id,
+                                      breaking=breaking, limit=limit))
+
+
+@router.get('/stories/{story_id}', response_model=ir.StoryDetail, description='A story with its items')
+def get_story(story_id: str = StoryIdPath, db: Database = Depends(intel_db)) -> ir.StoryDetail:
+    return _found(_call(ir.story_detail, db, story_id), 'story')
+
+
+@router.get('/themes', response_model=ir.ThemeList, description='Themes, most recently active first')
+def get_themes(status: Optional[str] = Query('active', description='active | dormant | merged | all'),
+               stage: Optional[str] = None, limit: int = Query(ir.limits.MAX_LIMIT, ge=1, le=ir.limits.MAX_LIMIT),
+               db: Database = Depends(intel_db)) -> ir.ThemeList:
+    return ir.ThemeList(themes=_call(ir.list_themes, db, status=None if status == 'all' else status,
+                                     stage=stage, limit=limit))
+
+
+@router.get('/themes/{theme_id}', response_model=ir.ThemeDetail,
+            description='A theme with lineage, metrics of one period, recent stories and calls')
+def get_theme(theme_id: str = ThemeIdPath, period: str = Query('day', description='hour | day'),
+              metrics: int = Query(60, ge=1, le=ir.limits.MAX_METRICS),
+              db: Database = Depends(intel_db)) -> ir.ThemeDetail:
+    return _found(_call(ir.theme_detail, db, theme_id, period=period, metric_limit=metrics), 'theme')
+
+
+@router.get('/ticker/{symbol}', response_model=ir.TickerView,
+            description='Items, stories and themes mentioning a symbol')
+def get_ticker(symbol: str, since: Optional[datetime] = None, limit: int = Limit,
+               db: Database = Depends(intel_db)) -> ir.TickerView:
+    return _call(ir.ticker_view, db, symbol, since=since, limit=limit)
+
+
+@router.get('/calls', response_model=ir.CallList, description='Rise/fade calls, newest trade date first')
+def get_calls(theme_id: Optional[str] = None, direction: Optional[str] = Query(None, description='rise | fade'),
+              since_date: Optional[str] = Query(None, description='YYYYMMDD, inclusive'),
+              limit: int = Limit, db: Database = Depends(intel_db)) -> ir.CallList:
+    return ir.CallList(calls=_call(ir.list_calls, db, theme_id=theme_id, direction=direction,
+                                   since_date=since_date, limit=limit))
+
+
+@router.get('/search', response_model=ir.SearchResult,
+            description='Keyword search (every term must match, case-insensitive); not semantic')
+def get_search(q: str = Query(..., min_length=1, max_length=400),
+               days: int = Query(ir.limits.SEARCH_DEFAULT_DAYS, ge=1, le=ir.limits.SEARCH_MAX_DAYS),
+               limit: int = Query(20, ge=1, le=ir.limits.MAX_LIMIT),
+               db: Database = Depends(intel_db)) -> ir.SearchResult:
+    return _call(ir.search, db, q, days=days, limit=limit)

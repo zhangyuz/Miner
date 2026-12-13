@@ -205,18 +205,14 @@ class MarketValuationScraper(SingletonParent):
             _logger.exception("An unexpected error occurred during the scraping process:%s.", e)
             return False
 
-    def scrape_hsi_anchors(self, full: bool = False) -> list[str]:
+    def scrape_hsi_anchors(self) -> list[str]:
         """
-        Stores every HSI PE Gurufocus publishes that is not stored yet. Unless full, stops after the
-        first page holding an already stored value. Returns the days written.
+        Stores every HSI PE Gurufocus publishes that is new or revised. Reads every page: Gurufocus
+        revises old months too. Returns the days written.
         """
         written = []
         for raw in self._iter_pe_pages('hsi'):
-            rows = parse_pe_table(raw)
-            new = store_hsi_anchors(rows)
-            written += new
-            if not full and len(new) < len(rows):
-                break
+            written += store_hsi_anchors(parse_pe_table(raw))
         return written
 
     def _update_hsi_to_latest(self) -> bool:

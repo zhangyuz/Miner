@@ -12,7 +12,13 @@ DAYS = ['20261030', '20261102', '20261103', '20261104', '20261201', '20261202']
 
 class HsiPeDeriveTest(unittest.TestCase):
     def test_weekend_anchor_uses_previous_trading_close(self):
-        self.assertEqual(derive_daily_pe(ANCHORS, CLOSES, DAYS)['20261102'], 12.24)   # 12 * 25500 / 25000
+        # no later anchor yet: price-only, 12 * 25500 / 25000
+        self.assertEqual(derive_daily_pe({'20261101': 12.0}, CLOSES, DAYS)['20261102'], 12.24)
+
+    def test_between_anchors_earnings_are_interpolated(self):
+        # E(11-01) = 25000 / 12, E(12-01) = 26000 / 13, linear in calendar days; PE = close / E
+        derived = derive_daily_pe(ANCHORS, CLOSES, DAYS)
+        self.assertEqual((derived['20261102'], derived['20261103']), (12.26, 12.15))
 
     def test_anchor_day_itself_is_not_derived(self):
         self.assertNotIn('20261201', derive_daily_pe(ANCHORS, CLOSES, DAYS))
@@ -126,24 +132,28 @@ class HsiPeStoreTest(unittest.TestCase):
         store_hsi_anchors(rows(('20261101', 12.0)))
         self.assertFalse(self.doc('20261101').first().in_series)
 
-    def test_existing_source_is_not_overwritten(self):
+    def test_unchanged_source_is_not_rewritten(self):
         store_hsi_anchors(rows(('20261101', 12.0)))
-        self.assertEqual(store_hsi_anchors(rows(('20261101', 99.0))), [])
-        self.assertEqual(self.doc('20261101').first().pe, 12.0)
+        self.assertEqual(store_hsi_anchors(rows(('20261101', 12.0))), [])
+
+    def test_revised_source_value_replaces_the_stored_one(self):
+        store_hsi_anchors(rows(('20261101', 12.0)))
+        self.assertEqual(store_hsi_anchors(rows(('20261101', 11.5))), ['20261101'])
+        self.assertEqual([(d.source, d.pe, d.in_series) for d in self.doc('20261101')], [('gurufocus', 11.5, False)])
 
     def test_recompute_fills_trading_days_from_anchors(self):
         store_hsi_anchors(rows(('20261101', 12.0), ('20261201', 13.0)))
         recompute_hsi_derived()
         self.assertEqual({d.trade_date.strftime('%Y%m%d'): d.pe for d in MarketPe.objects(idx='hsi', source='derived')},
-                         {'20261102': 12.24, '20261103': 12.12, '20261202': 13.26})
+                         {'20261102': 12.26, '20261103': 12.15, '20261202': 13.26})
 
-    def test_recompute_since_a_new_anchor_rewrites_only_later_days(self):
+    def test_new_anchor_recomputes_the_month_before_it_too(self):
         store_hsi_anchors(rows(('20261101', 12.0)))
         recompute_hsi_derived()
         self.assertEqual(self.doc('20261202').first().pe, 12.73)        # 12 * 26520 / 25000, before the 12-01 anchor
         store_hsi_anchors(rows(('20261201', 13.0)))
         recompute_hsi_derived('20261201')
-        self.assertEqual([self.doc(d).first().pe for d in ('20261102', '20261201', '20261202')], [12.24, 13.0, 13.26])
+        self.assertEqual([self.doc(d).first().pe for d in ('20261102', '20261201', '20261202')], [12.26, 13.0, 13.26])
 
     def test_recompute_is_idempotent_and_leaves_sources_and_other_indexes(self):
         MarketPe(idx='spx', trade_date=datetime(2026, 11, 2), pe=25.0).save()
@@ -205,15 +215,9 @@ class HsiPeFlowTest(unittest.TestCase):
             series.return_value.order_by.return_value.first.return_value = latest
             self.assertFalse(self.scraper.update_idx_pe_to_latest.__wrapped__(self.scraper, 'hsi'))
 
-    def test_hsi_scrape_stops_after_page_with_known_rows(self):
-        with patch.object(self.scraper, '_iter_pe_pages',
-                          self.pages(page('20261201', '20261101'), page('20261001', '20260901'), page('20260801'))), \
-                patch(f'{SCRAPER}.store_hsi_anchors', side_effect=[['20261101', '20261201'], ['20261001']]):
-            self.assertEqual(self.scraper.scrape_hsi_anchors(), ['20261101', '20261201', '20261001'])
-        self.assertEqual(self.consumed, 2)
-
-    def test_full_hsi_scrape_reads_every_page(self):
-        with patch.object(self.scraper, '_iter_pe_pages', self.pages(page('20261201'), page('20261101'), page('20261001'))), \
-                patch(f'{SCRAPER}.store_hsi_anchors', side_effect=[[], [], ['20261001']]):
-            self.assertEqual(self.scraper.scrape_hsi_anchors(full=True), ['20261001'])
+    def test_hsi_scrape_reads_every_page_to_catch_revisions(self):
+        # page 2 holds only known values, page 3 a revised old one
+        with patch.object(self.scraper, '_iter_pe_pages', self.pages(page('20261201'), page('20261101'), page('20200101'))), \
+                patch(f'{SCRAPER}.store_hsi_anchors', side_effect=[['20261201'], [], ['20200101']]):
+            self.assertEqual(self.scraper.scrape_hsi_anchors(), ['20261201', '20200101'])
         self.assertEqual(self.consumed, 3)

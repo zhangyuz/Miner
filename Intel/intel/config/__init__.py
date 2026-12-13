@@ -1,0 +1,43 @@
+"""Settings = defaults (``defaults.py``) deep-merged with the one ``intel_setting`` document."""
+from __future__ import annotations
+
+from pydantic import ValidationError
+from pymongo.database import Database
+
+from intel.config.defaults import DEFAULTS, IntelSettings
+from intel.store import SETTINGS_COLLECTION
+
+_DOC_ID = 'global'
+
+
+def _merge(base: dict, overrides: dict) -> dict:
+    out = dict(base)
+    for key, value in overrides.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def _apply(overrides: dict) -> IntelSettings:
+    try:
+        return IntelSettings.model_validate(_merge(DEFAULTS.model_dump(), overrides))
+    except ValidationError as exc:
+        raise ValueError(f'invalid intel settings override: {exc}') from exc
+
+
+def load_settings(db: Database) -> IntelSettings:
+    doc = db[SETTINGS_COLLECTION].find_one({'_id': _DOC_ID})
+    return _apply(doc['overrides']) if doc else DEFAULTS
+
+
+def save_overrides(db: Database, overrides: dict) -> IntelSettings:
+    """Validate, then store ``overrides`` (replacing earlier ones). Returns the new settings."""
+    settings = _apply(overrides)
+    db[SETTINGS_COLLECTION].replace_one({'_id': _DOC_ID}, {'_id': _DOC_ID, 'overrides': overrides},
+                                        upsert=True)
+    return settings
+
+
+__all__ = ['DEFAULTS', 'IntelSettings', 'load_settings', 'save_overrides']

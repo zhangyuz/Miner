@@ -180,6 +180,15 @@ class LinkerTest(unittest.TestCase):
         self.assertIsNone(self.linker.canonical('ZZNONAME'))
         self.assertNotIn('ZZNONAME', self.linker.symbols)
 
+    def test_unicode_and_spacing(self):
+        self.check({'Ｎｖｉｄｉａ beats': ['NVDA'],
+                    'Bank  of\n\nAmerica cuts': ['BAC'],
+                    'ﬁnancial Apple': ['AAPL'],
+                    '苹果（AAPL）和特斯拉（TSLA）': ['AAPL', 'TSLA']})
+        text = 'x Ｎｖｉｄｉａ and Bank  of America'
+        self.assertEqual([text[m.start:m.end] for m in self.linker.find(text)],
+                         ['Ｎｖｉｄｉａ', 'Bank  of America'])
+
     def test_find_positions(self):
         text = 'Buy $NVDA and Apple'
         found = [(m.symbol, m.kind, text[m.start:m.end]) for m in self.linker.find(text)]

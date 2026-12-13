@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
@@ -83,18 +84,35 @@ _FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
 
 
 def _fold(text: str) -> str:
-    """Lower-case, curly apostrophes to ``'``, whitespace to spaces; never changes the length, so
-    positions in the folded text are positions in the original."""
+    """Lower-case without changing the length (positions stay valid). Applied to normalised text."""
     out = []
     for c in text:
-        if c in _FOLD:
-            out.append(_FOLD[c])
-        elif c.isspace():
-            out.append(' ')
-        else:
-            low = c.lower()
-            out.append(low if len(low) == 1 else c)
+        low = c.lower()
+        out.append(low if len(low) == 1 else c)
     return ''.join(out)
+
+
+def _normalize(text: str) -> tuple[str, list[int]]:
+    """NFKC (full-width letters, ligatures), curly apostrophes to ``'``, every run of whitespace to one
+    space. Returns the text and, for each of its characters plus the end, the original position."""
+    chars: list[str] = []
+    pos: list[int] = []
+    for i, c in enumerate(text):
+        if c.isspace():
+            if chars and chars[-1] == ' ':
+                continue
+            parts = ' '
+        else:
+            parts = _FOLD.get(c) or unicodedata.normalize('NFKC', c)
+        for p in parts:
+            chars.append(p)
+            pos.append(i)
+    pos.append(len(text))
+    return ''.join(chars), pos
+
+
+def _alias_key(form: str) -> str:
+    return _fold(_normalize(form)[0])
 
 
 def _is_word_char(c: str) -> bool:
@@ -187,6 +205,7 @@ class Linker:
             primary = self._primary(symbols)
             for form in (f for forms in name_forms(name, self.cfg) for f in forms):
                 for variant in (form, form.replace("'", '')):
+                    variant = _normalize(variant)[0]
                     found.setdefault(_fold(variant), {}).setdefault(primary, variant)
         aliases = {}
         for key, by_symbol in found.items():
@@ -200,8 +219,8 @@ class Linker:
             for form, symbol in table.items():
                 canonical = self.canonical(symbol)
                 if canonical:
-                    aliases[_fold(form)] = (form, canonical)
-                    self._curated.add(_fold(form))
+                    aliases[_alias_key(form)] = (_normalize(form)[0], canonical)
+                    self._curated.add(_alias_key(form))
         return aliases
 
     # -- lookups
@@ -217,20 +236,22 @@ class Linker:
     def lookup_name(self, name: str) -> str | None:
         """The symbol of a company name or alias (any case, Chinese included), or None. For
         validating names an LLM proposes (WP2.3)."""
-        hit = self._aliases.get(_fold(name.strip()))
+        hit = self._aliases.get(_alias_key(name.strip()))
         return hit[1] if hit else None
 
     # -- matching
 
     def find(self, text: str) -> list[Match]:
         """Every non-overlapping mention in ``text``, in order of position."""
-        text = text[:self.cfg.max_text_chars]
-        candidates = self._cashtags(text) + self._bare_symbols(text) + self._names(text)
+        norm, pos = _normalize(text[:self.cfg.max_text_chars])
+        shouting = self._shouting(norm)
+        candidates = (self._cashtags(norm) + self._bare_symbols(norm, shouting)
+                      + self._names(norm))
         candidates.sort(key=lambda m: (m.start, m.start - m.end, _KIND_RANK[m.kind]))
         out, end = [], 0
         for m in candidates:
             if m.start >= end:
-                out.append(m)
+                out.append(Match(m.symbol, m.kind, pos[m.start], pos[m.end]))
                 end = m.end
         return out
 
@@ -268,8 +289,8 @@ class Linker:
         caps = sum(1 for w in words if w.isupper() and not self._bare_ok(w))
         return caps / len(words) > self.cfg.shout_upper_ratio
 
-    def _bare_symbols(self, text: str) -> list[Match]:
-        if self._shouting(text):
+    def _bare_symbols(self, text: str, shouting: bool) -> list[Match]:
+        if shouting:
             return []
         out = []
         for m in _ASCII_TOKEN.finditer(text):

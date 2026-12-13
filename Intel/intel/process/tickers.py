@@ -291,12 +291,15 @@ class Linker:
                 symbol = self._primary(set(by_symbol))
                 aliases[key] = (by_symbol[symbol], symbol)
         self._curated = set()
+        self._curated_missing: list[tuple[str, str]] = []   # symbol not in this universe
         for table in (ticker_data.ALIASES, ticker_data.ZH_NAMES):    # curated: override, unstopped
             for form, symbol in table.items():
                 canonical = self.canonical(symbol)
                 if canonical:
                     aliases[_alias_key(form)] = (_normalize(form)[0], canonical)
                     self._curated.add(_alias_key(form))
+                else:
+                    self._curated_missing.append((form, symbol))
         return aliases
 
     # -- lookups
@@ -457,7 +460,8 @@ def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> 
     ``acronyms``: upper-case acronyms common in market text):
     ``single_word_names`` derived one-word aliases that are dictionary words and not stoplisted;
     ``multi_word_names`` derived aliases made only of dictionary words (generic phrases);
-    ``bare_symbols`` symbols that would match without ``$`` and are words or acronyms."""
+    ``bare_symbols`` symbols that would match without ``$`` and are words or acronyms;
+    ``curated_missing`` curated aliases dropped because their symbol is not in the universe."""
     return {
         'single_word_names': sorted(
             (form, symbol) for key, (form, symbol) in linker._aliases.items()
@@ -468,6 +472,7 @@ def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> 
             and all(w in words or w in _CONNECTORS for w in re.findall(r"[a-z][a-z']*", key))),
         'bare_symbols': sorted(s for s in linker._canon if linker._bare_ok(s)
                                and (s.lower() in words or s in acronyms)),
+        'curated_missing': sorted(linker._curated_missing),
     }
 
 

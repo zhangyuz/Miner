@@ -326,6 +326,16 @@ class SnapshotLinkerTest(unittest.TestCase):
                     'export X=$PATH': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
                     '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA']})
 
+    def test_curated_recall_aliases(self):
+        self.check({
+            'Lockheed and Raytheon win; Northrop lags': ['LMT', 'RTX', 'NOC'],
+            'Amex and T-Mobile beat': ['AXP', 'TMUS'], 'Bristol Myers and Bristol-Myers Squibb': ['BMY'],
+            'Walgreens, Colgate and Emerson': ['WBA', 'CL', 'EMR'], 'Booking.com bookings': ['BKNG'],
+            'Equity Residential and AvalonBay': ['EQR', 'AVB'], 'Las Vegas Sands and Wynn': ['LVS', 'WYNN'],
+            'Pepsi; General Electric': ['PEP', 'GE'],
+            'raised $3M; 3M users; Colgate University': [],   # 3M stays $MMM only: '$3M' is money
+        })
+
     def test_generic_title_case_names(self):
         self.check({name: [] for name in (
             'Rules for Financial Institutions', 'Critical Metals Supply', 'Public Service Announcement',
@@ -346,6 +356,8 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(report['single_word_names'], [('Apple', 'AAPL'), ('Lucid', 'LCID'),
                                                        ('Oracle', 'ORCL')])
         self.assertEqual(report['bare_symbols'], ['HOOD', 'IBM', 'SNOW'])
+        self.assertIn(('Lockheed', 'LMT'), report['curated_missing'])   # LMT not in the fixture
+        self.assertNotIn(('Google', 'GOOGL'), report['curated_missing'])
         multi = audit(linker, {'bank', 'of', 'america', 'home', 'depot', 'morgan', 'stanley'})
         self.assertIn(('Bank of America', 'BAC'), multi['multi_word_names'])
         self.assertIn(('Home Depot', 'HD'), multi['multi_word_names'])

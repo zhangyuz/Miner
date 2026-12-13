@@ -91,7 +91,7 @@ Super Group stage | Henry Ford | Gerald Ford | Harrison Ford | Tom Ford | Mr For
 Ford Foundation | Amazon rainforest | Amazon River | Amazon basin | Amazon jungle | Zoom in
 Zoom out | Zoom into | Lucid dream | Lucid dreams | Lucid dreaming | Arm wrestling | Arm's length
 Arm in arm | Best Buy now | Five Below zero | Dell'Oro | Expand Energy Production | Chewy toy
-Workday morning
+Workday morning | Colgate University
 # Chinese: a common word straddles the name (提高通胀, 中美光伏, 欧美银行, 美国银行业, 西部数据中心,
 # 反思科技, 带着礼来)
 提高通 | 美光伏 | 欧美银 | 美国银行业 | 西部数据中心 | 反思科 | 带着礼来
@@ -181,6 +181,13 @@ Bullish Exchange = BLSH | Block Inc = XYZ | Cash App = XYZ | Target Corp = TGT
 Gap Inc = GAP | Old Navy = GAP | Dow Inc = DOW | Visa Inc = V | Mastercard = MA
 Charles Schwab = SCHW | Schwab = SCHW | Morgan Stanley = MS | BlackRock = BLK
 Taiwan Semiconductor = TSM | TSMC = TSM | Alibaba = BABA | Snapchat = SNAP
+# short names the review found missing (2026-12-13)
+Lockheed = LMT | Raytheon = RTX | Northrop = NOC | Amex = AXP | T-Mobile = TMUS
+Bristol Myers = BMY | Bristol-Myers = BMY | Walgreens = WBA | Colgate = CL | Emerson = EMR
+Booking.com = BKNG | AvalonBay = AVB | Wynn = WYNN | Pepsi = PEP
+General Electric = GE | Philip Morris = PM | Estee Lauder = EL | Ralph Lauren = RL | John Deere = DE
+Comcast = CMCSA | Moderna = MRNA | Fortinet = FTNT | Zscaler = ZS | MongoDB = MDB | Atlassian = TEAM
+Spotify = SPOT | DoorDash = DASH | Lyft = LYFT | Southwest Airlines = LUV | Novo Nordisk = NVO
 ''')
 
 # Several symbols of one company (share classes; names also renamed tickers): the one to report.

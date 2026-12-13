@@ -278,14 +278,28 @@ class ClusterPendingTest(StoryDbTest):
     def test_retweet_joins_original_story(self):
         self.add(tweet(1), e(0))
         self.run_round()
-        self.add(tweet(2, minutes=60 * 72, retweeted_id='x:1', text='RT @a1: tweet 1'), e(5))
-        self.add(tweet(3, minutes=60 * 73, retweeted_id='x:1'))          # no point at all
+        self.add(tweet(2, minutes=60 * 40, retweeted_id='x:1', text='RT @a1: tweet 1'), e(5))
+        self.add(tweet(3, minutes=60 * 47, retweeted_id='x:1', text=''))  # blank, no point
         res = self.run_round()
         sid = story_id_for('x:1')
         self.assertEqual((self.story_of('x:2'), self.story_of('x:3')), (sid, sid))
         self.assertEqual(res.skipped, [])
         self.assertEqual(self.story(sid).author_count, 3)                # retweeters count
         self.assertEqual(self.payload_story('x:2'), sid)
+
+    def test_late_retweet_outside_span_takes_vector_path(self):
+        # original at T0, retweet at T0+72h: joining would stretch the story to 3 days
+        self.add(tweet(1), e(0))
+        self.add(tweet(4, minutes=60 * 71), e(0))       # an unrelated-in-time story near the retweet
+        self.run_round()
+        self.add(tweet(2, minutes=60 * 72, retweeted_id='x:1'), e(0))
+        self.add(tweet(3, minutes=60 * 73, retweeted_id='x:1', text=''))  # blank, no point
+        self.run_round()
+        sid = story_id_for('x:1')
+        self.assertEqual(self.story_of('x:2'), story_id_for('x:4'))    # joined by vector
+        self.assertIsNone(self.story_of('x:3'))                         # no vector, no story
+        st = self.story(sid)
+        self.assertEqual((st.item_count, st.last_seen), (1, T0))
 
     def test_retweet_of_unclustered_original_uses_vector(self):
         self.add(tweet(1, embedded=False))

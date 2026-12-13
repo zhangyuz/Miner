@@ -4,7 +4,8 @@
 ``cluster_pending`` takes the backlog (``embedded_at`` set, ``clustered_at`` null; oldest first, at
 most ``StoryClusterCfg.max_per_round``). Per item:
 
-- an X retweet whose original already has a story joins that story (no vector needed);
+- an X retweet whose original already has a story joins that story (no vector needed) when the
+  story stays within ``story.window_hours`` with it; a later retweet takes the vector path;
 - otherwise the item's stored vector searches the nearest already-clustered items within
   ``story.window_hours`` either side, at or above ``embed.same_story_threshold`` (item-to-item, the
   scale the WP2.1 spike calibrated). Candidate stories are tried best hit first; one is accepted when
@@ -211,15 +212,22 @@ class _Round:
         if not item.retweeted_id:
             return None
         original = get(self.db, Item, item_id=item.retweeted_id)
-        return original.story_id if original is not None else None
+        if original is None or original.story_id is None:
+            return None
+        return original.story_id if self._fits(original.story_id, item) else None
 
-    def _accepts(self, story_id: str, item: Item, vec: np.ndarray) -> bool:
+    def _fits(self, story_id: str, item: Item) -> bool:
+        """The story has members and stays within the window with ``item`` in it."""
         st = self.state(story_id)
         if not st.members:                    # stale payload: no member in Mongo
             return False
         t = item.published_at
-        if max(st.last_seen, t) - min(st.first_seen, t) > self.window:
+        return max(st.last_seen, t) - min(st.first_seen, t) <= self.window
+
+    def _accepts(self, story_id: str, item: Item, vec: np.ndarray) -> bool:
+        if not self._fits(story_id, item):
             return False
+        st = self.state(story_id)
         centroid = st.centroid()
         return centroid is not None and \
             float(centroid @ vec) >= self.settings.stories.centroid_min

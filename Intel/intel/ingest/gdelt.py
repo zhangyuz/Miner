@@ -87,13 +87,18 @@ class RateLimiter:
         self._lock = threading.Lock()
         self._next: float | None = None
 
-    def wait(self, min_interval_s: float) -> None:
+    def wait(self, min_interval_s: float, max_wait_s: float | None = None) -> bool:
+        """Sleep until this caller may start a request and reserve the slot. If that would take longer
+        than ``max_wait_s``, return False at once without sleeping or reserving."""
         with self._lock:
             now = self._monotonic()
             if self._next is not None and now < self._next:
+                if max_wait_s is not None and self._next - now > max_wait_s:
+                    return False
                 self._sleep(self._next - now)
                 now = self._next
             self._next = now + min_interval_s
+            return True
 
     def defer(self, seconds: float) -> None:
         with self._lock:
@@ -191,8 +196,18 @@ class GdeltQueryError(GdeltError):
     """GDELT rejected the query itself; retrying cannot help."""
 
 
+class GdeltRateLimited(GdeltError):
+    """Retries ran out on GDELT's rate limit. Callers should stop the run, not try the next query."""
+
+
+class GdeltDeadlineExceeded(GdeltError):
+    """The caller's deadline passed (or the next wait would pass it); nothing was slept or sent."""
+
+
 class _Transient(Exception):
-    pass
+    def __init__(self, reason: str, rate_limited: bool = False):
+        super().__init__(reason)
+        self.rate_limited = rate_limited
 
 
 def _scrub(text: str, limit: int = 200) -> str:
@@ -230,10 +245,14 @@ class GdeltClient:
     # ------------------------------------------------------------------ public
 
     def timeline(self, query: str, start: datetime, end: datetime,
-                 resolution: Resolution | str = Resolution.DAY) -> list[VolumePoint]:
+                 resolution: Resolution | str = Resolution.DAY, *,
+                 deadline: datetime | None = None) -> list[VolumePoint]:
         """Buckets of ``[start, end)`` at ``resolution``, oldest first. Buckets GDELT has no data for are
         absent (not zero). ``start`` is floored and ``end`` ceiled to the bucket size; a bucket that
-        contains "now" is partial."""
+        contains "now" is partial.
+
+        ``deadline`` (naive UTC) bounds the run: a request or wait that would start or end after it
+        raises ``GdeltDeadlineExceeded`` instead; cached chunks are still served."""
         resolution = Resolution(resolution)
         step = _STEP[resolution]
         start, end = _naive_utc(start), _naive_utc(end)
@@ -250,7 +269,7 @@ class GdeltClient:
         buckets: dict[datetime, list[int]] = {}
         while lo < end:
             hi = min(lo + chunk, end)
-            for ts, value, norm in self._chunk(query, lo, hi, resolution):
+            for ts, value, norm in self._chunk(query, lo, hi, resolution, deadline):
                 if ts >= start:
                     bucket = buckets.setdefault(_floor(ts, step), [0, 0])
                     bucket[0] += value
@@ -259,19 +278,19 @@ class GdeltClient:
         return [VolumePoint(ts, v, n) for ts, (v, n) in sorted(buckets.items())]
 
     def timeline_volume(self, query: str, start: datetime, end: datetime,
-                        resolution: Resolution | str = Resolution.DAY, *,
-                        normalized: bool = False) -> list[tuple[datetime, float]]:
+                        resolution: Resolution | str = Resolution.DAY, *, normalized: bool = False,
+                        deadline: datetime | None = None) -> list[tuple[datetime, float]]:
         """``(bucket start, article count)``, or with ``normalized`` the share of all monitored
         articles (``value / norm``; use it to compare across time, GDELT's coverage varies a lot)."""
-        points = self.timeline(query, start, end, resolution)
+        points = self.timeline(query, start, end, resolution, deadline=deadline)
         if normalized:
             return [(p.ts, p.share) for p in points if p.share is not None]
         return [(p.ts, p.value) for p in points]
 
     # ------------------------------------------------------------------ internals
 
-    def _chunk(self, query: str, lo: datetime, hi: datetime,
-               resolution: Resolution) -> list[tuple[datetime, int, int]]:
+    def _chunk(self, query: str, lo: datetime, hi: datetime, resolution: Resolution,
+               deadline: datetime | None) -> list[tuple[datetime, int, int]]:
         params = {'query': query, 'mode': self.MODE, 'format': 'json',
                   'startdatetime': lo.strftime(_GDELT_TIME),
                   'enddatetime': (hi - timedelta(seconds=1)).strftime(_GDELT_TIME)}  # GDELT's end is inclusive
@@ -280,28 +299,33 @@ class GdeltClient:
         final_after = hi + timedelta(hours=self._cfg.settle_hours)
         body = self._cache.get(params, self._cfg.recent_ttl_s, final_after=final_after)
         if body is None:
-            body = self._fetch(params)
+            body = self._fetch(params, deadline)
             rows = _parse(body, resolution)        # validate before caching
             self._cache.put(params, body)
         else:
             rows = _parse(body, resolution)
         return [r for r in rows if lo <= r[0] < hi]
 
-    def _fetch(self, params: dict) -> dict:
+    def _fetch(self, params: dict, deadline: datetime | None) -> dict:
         cfg = self._cfg
-        reason = ''
+        last: _Transient | None = None
         for attempt in range(cfg.max_attempts):
-            self._limiter.wait(self._rate.min_interval_s)
+            max_wait = None if deadline is None else (deadline - self._now()).total_seconds()
+            if (max_wait is not None and max_wait <= 0) or \
+                    not self._limiter.wait(self._rate.min_interval_s, max_wait):
+                raise GdeltDeadlineExceeded(f'GDELT deadline {deadline} reached'
+                                            + (f' after: {last}' if last else ''))
             try:
                 return self._request(params)
             except _Transient as exc:
-                reason = str(exc)
+                last = exc
             delay = min(cfg.backoff_max_s, cfg.backoff_base_s * 2 ** attempt)
             if attempt + 1 < cfg.max_attempts:
                 log.warning('GDELT attempt %d/%d failed (%s); next try in >= %.0f s',
-                            attempt + 1, cfg.max_attempts, reason, delay)
+                            attempt + 1, cfg.max_attempts, last, delay)
                 self._limiter.defer(delay)
-        raise GdeltError(f'GDELT failed after {cfg.max_attempts} attempts: {reason}')
+        error = GdeltRateLimited if last.rate_limited else GdeltError
+        raise error(f'GDELT failed after {cfg.max_attempts} attempts: {last}')
 
     def _request(self, params: dict) -> dict:
         try:
@@ -311,7 +335,7 @@ class GdeltClient:
             raise _Transient(f'{type(exc).__name__}') from exc
         status, text = resp.status_code, (resp.text or '').strip()
         if status == 429 or (not text.startswith('{') and 'limit requests' in text.lower()):
-            raise _Transient(f'HTTP {status} rate limited')     # body (with a contact address) not logged
+            raise _Transient(f'HTTP {status} rate limited', rate_limited=True)   # body has a contact address
         if status >= 500:
             raise _Transient(f'HTTP {status}')
         if status != 200:

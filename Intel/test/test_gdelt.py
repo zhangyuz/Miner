@@ -10,8 +10,8 @@ from pathlib import Path
 import requests
 
 from intel.config import DEFAULTS
-from intel.ingest.gdelt import (DiskCache, GdeltClient, GdeltError, GdeltQueryError, RateLimiter,
-                                Resolution, VolumePoint, build_query)
+from intel.ingest.gdelt import (DiskCache, GdeltClient, GdeltDeadlineExceeded, GdeltError, GdeltQueryError,
+                                GdeltRateLimited, RateLimiter, Resolution, VolumePoint, build_query)
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp1.4'
 
@@ -131,6 +131,13 @@ class LimiterTest(unittest.TestCase):
         self.limiter.wait(6.0)
         self.limiter.defer(1.0)
         self.limiter.wait(6.0)
+        self.assertEqual(self.clock.slept, [6.0])
+
+    def test_wait_refuses_beyond_max_wait_without_sleeping_or_reserving(self):
+        self.limiter.wait(6.0)
+        self.assertFalse(self.limiter.wait(6.0, max_wait_s=5.0))
+        self.assertEqual(self.clock.slept, [])
+        self.assertTrue(self.limiter.wait(6.0, max_wait_s=6.0))
         self.assertEqual(self.clock.slept, [6.0])
 
     def test_threads_share_spacing(self):
@@ -342,6 +349,46 @@ class FetchTest(ClientTestBase):
         self.assertNotIsInstance(ctx.exception, GdeltQueryError)
         self.assertEqual(len(self.session.calls), DEFAULTS.gdelt_client.max_attempts)
         self.assertEqual(self.clock.slept, [30.0, 60.0, 120.0])
+
+    def test_rate_limited_after_retries_is_distinct(self):
+        client = self.client(*[FakeResponse(429, fixture('rate_limited_429.txt'))] * 4)
+        with self.assertRaises(GdeltRateLimited):
+            client.timeline('nvidia', *YEAR)
+        client = self.client(FakeResponse(503, 'down'), FakeResponse(503, 'down'), FakeResponse(503, 'down'),
+                             ok(fixture('rate_limited_429.txt')))
+        with self.assertRaises(GdeltRateLimited):
+            client.timeline('nvidia2', *YEAR)
+        client = self.client(*[FakeResponse(503, 'down')] * 4)
+        with self.assertRaises(GdeltError) as ctx:
+            client.timeline('nvidia3', *YEAR)
+        self.assertNotIsInstance(ctx.exception, GdeltRateLimited)
+
+    def test_past_deadline_no_request_no_sleep(self):
+        client = self.client()
+        with self.assertRaises(GdeltDeadlineExceeded):
+            client.timeline('nvidia', *YEAR, deadline=self.clock.now)
+        with self.assertRaises(GdeltDeadlineExceeded):
+            client.timeline_volume('nvidia', *YEAR, deadline=self.clock.now - timedelta(seconds=1))
+        self.assertEqual((self.session.calls, self.clock.slept), ([], []))
+
+    def test_deadline_stops_backoff_instead_of_sleeping(self):
+        client = self.client(FakeResponse(429, 'x'))
+        with self.assertRaises(GdeltDeadlineExceeded):
+            client.timeline('nvidia', *YEAR, deadline=self.clock.now + timedelta(seconds=10))  # backoff 30 s
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertEqual(self.clock.slept, [])
+
+    def test_deadline_allows_waits_that_fit(self):
+        client = self.client(FakeResponse(429, 'x'), ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json')))
+        points = client.timeline('nvidia', *YEAR, deadline=self.clock.now + timedelta(minutes=5))
+        self.assertEqual(len(points), 337)
+        self.assertEqual(self.clock.slept, [30.0])
+
+    def test_cache_hit_served_past_deadline(self):
+        client = self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json')))
+        client.timeline('nvidia', *YEAR)
+        self.clock.advance(60)
+        self.assertEqual(len(client.timeline('nvidia', *YEAR, deadline=self.clock.now)), 337)
 
     def test_backoff_capped(self):
         settings = DEFAULTS.model_copy(update={'gdelt_client': DEFAULTS.gdelt_client.model_copy(

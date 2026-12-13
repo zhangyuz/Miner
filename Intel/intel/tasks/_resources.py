@@ -1,0 +1,105 @@
+"""Heavy objects of the enrich worker, one each per process (``intel_process``, prefork child).
+
+Nothing is built at import or in the prefork parent: each getter builds on first use, in the
+process that calls it. Every cached object remembers the pid that built it; a different pid (an
+object inherited across a fork) is discarded and rebuilt, so no ONNX session, Qdrant connection
+or dictionary is ever shared between processes. A changed config builds a new one as well.
+
+- ``embedder``: ``FastEmbedder`` (the model itself loads on its first ``embed`` call).
+- ``vector_store``: ``VectorStore`` on ``qdrant_url(cfg.qdrant_url)`` (env ``INTEL_QDRANT_URL``
+  wins), ``ensure_collections()`` once; a failure is not cached, the next round retries.
+- ``linker``: the ticker ``Linker``, rebuilt when older than ``runtime.linker_max_age_hours``.
+"""
+from __future__ import annotations
+
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from pymongo.database import Database
+
+from intel.config import IntelSettings
+from intel.config.defaults import EmbedCfg
+from intel.contracts import utcnow
+
+
+@dataclass
+class _Held:
+    pid: int
+    key: Any
+    obj: Any
+    built_at: datetime
+
+
+_held: dict[str, _Held] = {}
+
+
+def reset() -> None:
+    """Forget every cached object (tests)."""
+    _held.clear()
+
+
+def _current(name: str, key: Any) -> Any:
+    held = _held.get(name)
+    if held is None or held.pid != os.getpid() or held.key != key:
+        return None
+    return held
+
+
+def _keep(name: str, key: Any, obj: Any, now: datetime | None = None) -> Any:
+    _held[name] = _Held(os.getpid(), key, obj, now or utcnow())
+    return obj
+
+
+def _fast_embedder(cfg: EmbedCfg):
+    from intel.process.embed import FastEmbedder   # pylint: disable=import-outside-toplevel
+    return FastEmbedder(cfg)
+
+
+def embedder(cfg: EmbedCfg, factory: Callable[[EmbedCfg], Any] = _fast_embedder):
+    """This process's embedder for ``cfg``."""
+    held = _current('embedder', cfg)
+    return held.obj if held else _keep('embedder', cfg, factory(cfg))
+
+
+def _connect(url: str, dim: int, timeout: int):
+    from intel.store.vectors import VectorStore   # pylint: disable=import-outside-toplevel
+    return VectorStore.connect(url, dim, timeout)
+
+
+def vector_store(cfg: EmbedCfg, connect: Callable[[str, int, int], Any] = _connect):
+    """This process's vector store, collections ensured. Raises when Qdrant is unreachable."""
+    from intel.store.vectors import qdrant_url   # pylint: disable=import-outside-toplevel
+    key = (qdrant_url(cfg.qdrant_url), cfg.dim, cfg.qdrant_timeout_s)
+    held = _current('vector_store', key)
+    if held:
+        return held.obj
+    store = connect(*key)
+    try:
+        store.ensure_collections()
+    except Exception:
+        try:
+            store.client.close()
+        except Exception:  # pylint: disable=broad-exception-caught
+            pass
+        raise
+    return _keep('vector_store', key, store)
+
+
+def _build_dictionary(db: Database, cfg):
+    from intel.process.tickers import build_dictionary  # pylint: disable=import-outside-toplevel
+    return build_dictionary(db, cfg)
+
+
+def linker(db: Database, settings: IntelSettings, now: datetime | None = None,
+           build: Callable[[Database, Any], Any] = _build_dictionary):
+    """This process's ticker linker, rebuilt from ``db`` when older than the configured age."""
+    now = now or utcnow()
+    cfg = settings.tickers
+    held = _current('linker', cfg)
+    max_age = timedelta(hours=settings.runtime.linker_max_age_hours)
+    if held and now - held.built_at <= max_age:
+        return held.obj
+    return _keep('linker', cfg, build(db, cfg), now)

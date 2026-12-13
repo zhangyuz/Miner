@@ -1,0 +1,115 @@
+"""WP-I: per-process embedder, vector store and ticker linker of the enrich worker."""
+import unittest
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
+from intel.config import DEFAULTS
+from intel.tasks import _resources as res
+
+NOW = datetime(2026, 12, 13, 15, 0)
+
+
+class FakeStore:
+    def __init__(self, fail_ensure=0):
+        self.ensured = 0
+        self.closed = False
+        self.fail_ensure = fail_ensure
+        self.client = self
+
+    def ensure_collections(self):
+        if self.fail_ensure:
+            self.fail_ensure -= 1
+            raise ConnectionError('qdrant down')
+        self.ensured += 1
+
+    def close(self):
+        self.closed = True
+
+
+class ResourcesTest(unittest.TestCase):
+    def setUp(self):
+        res.reset()
+        self.addCleanup(res.reset)
+
+    def test_embedder_is_built_once_per_process_and_lazily(self):
+        made = []
+
+        def factory(cfg):
+            made.append(cfg)
+            return object()
+
+        first = res.embedder(DEFAULTS.embed, factory=factory)
+        self.assertIs(res.embedder(DEFAULTS.embed, factory=factory), first)
+        self.assertEqual(made, [DEFAULTS.embed])
+
+    def test_embedder_rebuilt_in_a_forked_child_and_on_config_change(self):
+        made = []
+
+        def factory(cfg):
+            made.append(cfg)
+            return object()
+
+        first = res.embedder(DEFAULTS.embed, factory=factory)
+        with patch.object(res.os, 'getpid', return_value=-1):      # another process
+            self.assertIsNot(res.embedder(DEFAULTS.embed, factory=factory), first)
+        other = DEFAULTS.embed.model_copy(update={'cache_dir': '/elsewhere'})
+        res.embedder(other, factory=factory)
+        self.assertEqual(len(made), 3)
+
+    def test_real_embedder_does_not_load_a_model_when_created(self):
+        emb = res.embedder(DEFAULTS.embed)
+        self.assertIsNone(emb._model)          # loaded on the first embed call, in the worker child
+
+    def test_vector_store_connects_from_env_url_and_ensures_once(self):
+        calls = []
+
+        def connect(url, dim, timeout):
+            calls.append((url, dim, timeout))
+            return FakeStore()
+
+        with patch.dict('os.environ', {'INTEL_QDRANT_URL': 'http://q:6333'}):
+            store = res.vector_store(DEFAULTS.embed, connect=connect)
+            self.assertIs(res.vector_store(DEFAULTS.embed, connect=connect), store)
+        self.assertEqual(calls, [('http://q:6333', DEFAULTS.embed.dim,
+                                  DEFAULTS.embed.qdrant_timeout_s)])
+        self.assertEqual(store.ensured, 1)
+
+    def test_vector_store_retried_after_ensure_failure(self):
+        stores = [FakeStore(fail_ensure=1), FakeStore()]
+        with self.assertRaises(ConnectionError):
+            res.vector_store(DEFAULTS.embed, connect=lambda *a: stores[0])
+        self.assertTrue(stores[0].closed)
+        got = res.vector_store(DEFAULTS.embed, connect=lambda *a: stores[1])
+        self.assertIs(got, stores[1])
+        self.assertEqual(got.ensured, 1)
+
+    def test_linker_rebuilt_after_max_age(self):
+        built = []
+
+        def build(db, cfg):
+            built.append(cfg)
+            return object()
+
+        age = timedelta(hours=DEFAULTS.runtime.linker_max_age_hours)
+        first = res.linker('db', DEFAULTS, now=NOW, build=build)
+        self.assertIs(res.linker('db', DEFAULTS, now=NOW + age, build=build), first)
+        second = res.linker('db', DEFAULTS, now=NOW + age + timedelta(seconds=1), build=build)
+        self.assertIsNot(second, first)
+        self.assertEqual(built, [DEFAULTS.tickers, DEFAULTS.tickers])
+
+    def test_linker_rebuilt_on_ticker_config_change(self):
+        built = []
+
+        def build(db, cfg):
+            built.append(cfg)
+            return object()
+
+        res.linker('db', DEFAULTS, now=NOW, build=build)
+        changed = DEFAULTS.model_copy(update={
+            'tickers': DEFAULTS.tickers.model_copy(update={'min_alias_len': 4})})
+        res.linker('db', changed, now=NOW, build=build)
+        self.assertEqual(len(built), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

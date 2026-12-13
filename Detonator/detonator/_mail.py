@@ -1,0 +1,36 @@
+import os
+import smtplib
+import ssl
+from email.message import EmailMessage
+
+from ._log import get_logger
+
+_logger = get_logger('mail')
+
+
+def send_plain_email(subject: str, body: str, receivers: list[str]) -> bool:
+    """Send a plain-text email through Gmail (credentials from env ``MAIL_SENDER``/``MAIL_SENDER_PWD``).
+
+    Returns True once the SMTP server accepted the message; False when credentials or receivers
+    are missing (nothing is sent) or sending failed. Addresses are never logged.
+    """
+    sender = os.environ.get('MAIL_SENDER', '')
+    password = os.environ.get('MAIL_SENDER_PWD', '')
+    receivers = [r.strip() for r in receivers if r.strip()]
+    if not (sender and password and receivers):
+        _logger.error('Email not sent: MAIL_SENDER, MAIL_SENDER_PWD or receivers missing')
+        return False
+    msg = EmailMessage()
+    msg['Subject'] = subject
+    msg['From'] = 'Miner'
+    msg['To'] = ', '.join(receivers)
+    msg.set_content(body)
+    try:
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context()) as server:
+            server.login(sender, password)
+            server.sendmail(sender, receivers, msg.as_string())
+        _logger.info('Email sent to %d receiver(s): %s', len(receivers), subject)
+        return True
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        _logger.error('Failed to send email %r: %s', subject, type(exc).__name__)
+        return False

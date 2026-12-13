@@ -166,6 +166,14 @@ class VectorStoreTest(IntelQdrantTestCase):
         with self.assertRaises(ValueError):
             self.store.set_item_payload(['x:1'])
 
+    def test_set_item_payload_tolerates_missing_points(self):
+        self.store.upsert_items([point('x:1', unit(1, 0, 0, 0))])
+        self.store.set_item_payload(['x:missing', 'x:1'], story_id='st_0123456789ab')
+        self.store.set_item_payload(['x:gone'], theme_ids=['th_0123456789ab'])
+        hit, = self.store.search_items(unit(1, 0, 0, 0), limit=9)
+        self.assertEqual(hit.payload['story_id'], 'st_0123456789ab')
+        self.assertEqual(self.store.count_items(), 1)
+
     def test_item_vectors_and_delete(self):
         self.store.upsert_items([point('x:1', unit(1, 0, 0, 0)), point('x:2', unit(0, 1, 0, 0))])
         vecs = self.store.item_vectors(['x:1', 'x:missing'])

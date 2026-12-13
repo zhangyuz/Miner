@@ -157,15 +157,19 @@ class VectorStore:
         return len(points)
 
     def set_item_payload(self, item_ids: Sequence[str], **fields: Any) -> None:
-        """Update ``story_id`` / ``theme_ids`` of stored item points (the only mutable payload)."""
+        """Update ``story_id`` / ``theme_ids`` of stored item points (the only mutable payload).
+
+        Selects by an ``item_id`` filter, so ids without a point (not embedded yet, or blank) are
+        skipped instead of failing the whole call."""
         bad = set(fields) - _MUTABLE_ITEM_FIELDS
         if bad or not fields:
             raise ValueError(f'only {sorted(_MUTABLE_ITEM_FIELDS)} can be set, got {sorted(fields)}')
         if 'theme_ids' in fields:
             fields['theme_ids'] = list(fields['theme_ids'])
         if item_ids:
-            self.client.set_payload(self.items, payload=fields,
-                                    points=[item_point_id(i) for i in item_ids])
+            self.client.set_payload(self.items, payload=fields, points=qm.FilterSelector(
+                filter=qm.Filter(must=[qm.FieldCondition(
+                    key='item_id', match=qm.MatchAny(any=list(item_ids)))])))
 
     def item_vectors(self, item_ids: Sequence[str]) -> dict[str, list[float]]:
         if not item_ids:

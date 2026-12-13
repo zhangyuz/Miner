@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 ENGLISH = 'sourcelang:english'
 _NOT_ALLOWED = re.compile(r"[^A-Za-z0-9 .&'\-]")   # quotes, parens, colons and other syntax go
 _SPACES = re.compile(r'\s+')
+_BOOLEAN = frozenset({'AND', 'OR', 'NOT'})          # bare, they would be read as operators
 
 
 def _clean(keyword: str) -> str:
@@ -43,7 +44,8 @@ def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool =
     """One GDELT query OR-ing the usable keywords; ``ValueError`` if none is usable.
 
     Non-ASCII keywords are dropped (they cannot match English sources), single words shorter than
-    ``min_keyword_chars`` are dropped (GDELT rejects them), phrases are quoted, duplicates are removed
+    ``min_keyword_chars`` (GDELT rejects them) and bare AND/OR/NOT are dropped, phrases and words with
+    punctuation are quoted, duplicates are removed
     case-insensitively, and terms stop at ``max_terms`` or before the query passes ``max_query_chars``.
     GDELT allows one flat OR group in parentheses and no parentheses around a single term.
     """
@@ -56,9 +58,10 @@ def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool =
         cleaned = _clean(raw)
         if not cleaned or cleaned.lower() in seen:
             continue
-        if ' ' not in cleaned and len(cleaned) < cfg.min_keyword_chars:
+        if ' ' not in cleaned and (len(cleaned) < cfg.min_keyword_chars or cleaned.upper() in _BOOLEAN):
             continue
-        term = f'"{cleaned}"' if ' ' in cleaned else cleaned
+        # Phrases and words with punctuation (GLP-1, AT&T) are quoted so GDELT reads them as one term.
+        term = cleaned if cleaned.isalnum() else f'"{cleaned}"'
         candidate = terms + [term]
         if len(candidate) > cfg.max_terms or len(_join(candidate) + suffix) > cfg.max_query_chars:
             break

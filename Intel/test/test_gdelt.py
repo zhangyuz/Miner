@@ -54,6 +54,16 @@ class QueryTest(unittest.TestCase):
         q = build_query(['"rare earths"', '(lithium)', '-cobalt', 'theme:TAX', 'S&P 500'], CFG)
         self.assertEqual(q, '("rare earths" OR lithium OR cobalt OR "theme TAX" OR "S&P 500") sourcelang:english')
 
+    def test_single_word_with_punctuation_quoted(self):
+        self.assertEqual(build_query(['GLP-1', 'AT&T', 'uranium'], CFG),
+                         '("GLP-1" OR "AT&T" OR uranium) sourcelang:english')
+
+    def test_bare_boolean_words_dropped(self):
+        self.assertEqual(build_query(['AND', 'or', 'Not', 'uranium', 'rock and roll'], CFG),
+                         '(uranium OR "rock and roll") sourcelang:english')
+        with self.assertRaises(ValueError):
+            build_query(['OR', 'NOT'], CFG)
+
     def test_case_insensitive_dedupe_keeps_first(self):
         self.assertEqual(build_query(['Uranium', 'uranium ', ' URANIUM'], CFG), 'Uranium sourcelang:english')
 

@@ -215,6 +215,8 @@ class ClaudeClient:
             outcome, error = _api_failure(exc)
             log.warning('llm batch submit on %s: %s', model, error)
             return BatchSubmit(outcome, in_flight=tuple(skipped), failed=tuple(failed), error=error)
+        # Logged before the record so a batch orphaned by a failed insert can still be traced.
+        log.info('llm batch %s submitted: %d items on %s', batch.id, len(requests), model)
         insert_new(self._db, [LlmBatch(batch_id=batch.id, purpose=ANNOTATE, model=model,
                                        custom_ids=[r['custom_id'] for r in requests],
                                        submitted_at=now)])

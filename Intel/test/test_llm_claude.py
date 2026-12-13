@@ -319,6 +319,17 @@ class SubmitTest(ClaudeTestCase):
         self.assertEqual(len(self.sdk.calls), 1)
 
 
+class SubmitLogTest(ClaudeTestCase):
+    def test_batch_id_logged_before_record(self):
+        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_orphan'))
+        with self.assertLogs('intel.llm.claude', level='INFO') as logs, \
+                mock.patch.object(claude, 'insert_new', side_effect=RuntimeError('mongo down')):
+            with self.assertRaises(RuntimeError):
+                self.client.submit_annotations([_item('x:1')])
+        self.assertTrue(any('msgbatch_orphan' in line and '1 items' in line
+                            for line in logs.output))
+
+
 class CollectTest(ClaudeTestCase):
     def _open(self, ids, age=timedelta(minutes=10), batch_id='msgbatch_1', status='in_progress',
               ended_age=None):

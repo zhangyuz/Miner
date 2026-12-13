@@ -1,16 +1,23 @@
 """WP1.3 YouTube collector: feed polling, transcripts, yt-dlp fallback, items."""
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
-from youtube_transcript_api import IpBlocked
+import requests
+from youtube_transcript_api import (FetchedTranscript, FetchedTranscriptSnippet, IpBlocked,
+                                    NoTranscriptFound, RequestBlocked, TranscriptsDisabled,
+                                    VideoUnplayable)
+from yt_dlp.utils import DownloadError
 
 from _intel_testdb import IntelDbTestCase
-from intel.config import DEFAULTS, save_overrides
+from intel.config import DEFAULTS, load_settings, save_overrides
 from intel.contracts import Item, Source, YoutubeStatus, YoutubeVideo
-from intel.ingest.youtube import (parse_channel_feed, parse_json3, pick_subtitle_track,
-                                  poll_channels, resolve_languages, short_error)
-from intel.store import find, upsert
+from intel.ingest.youtube import (SubtitlesBlocked, SubtitlesNotFound, Transcript,
+                                  parse_channel_feed, parse_json3, pick_subtitle_track,
+                                  poll_channels, resolve_languages, run_youtube_round,
+                                  short_error, transcribe_pending, ytdlp_subtitles)
+from intel.store import find, get, insert_new, upsert
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp1.3'
 CHANNEL = 'UCsynthChannel0000000001'
@@ -132,6 +139,331 @@ class PollTest(IntelDbTestCase):
         self.assertEqual(len(result.errors), 1)
         self.assertIn(broken.key, result.errors[0])
         self.assertEqual(len(find(self.db, YoutubeVideo, {})), 2)
+
+
+
+class FakeApi:
+    """Stands in for YouTubeTranscriptApi: ``list(id).find_transcript(langs).fetch()``.
+
+    ``outcome(video_id)`` returns (text, language_code, is_generated) or raises.
+    """
+
+    def __init__(self, outcome=None):
+        self.outcome = outcome or (lambda vid: (f'{vid} line1\n{vid} line2', 'zh-Hans', False))
+        self.calls: list[tuple[str, list[str]]] = []
+
+    def list(self, video_id):
+        api = self
+
+        class _List:
+            def find_transcript(self, languages):
+                api.calls.append((video_id, list(languages)))
+                text, code, generated = api.outcome(video_id)
+
+                class _Transcript:
+                    def fetch(self):
+                        return FetchedTranscript(
+                            snippets=[FetchedTranscriptSnippet(text=t, start=0.0, duration=1.0)
+                                      for t in text.split('\n')],
+                            video_id=video_id, language=code, language_code=code,
+                            is_generated=generated)
+                return _Transcript()
+        return _List()
+
+    @property
+    def video_ids(self):
+        return [vid for vid, _ in self.calls]
+
+
+class FakeYtdlp:
+    def __init__(self, outcome=None):
+        self.outcome = outcome or (lambda vid: Transcript(f'{vid} auto', 'en', True))
+        self.calls: list[tuple[str, list[str]]] = []
+
+    def __call__(self, video_id, languages):
+        self.calls.append((video_id, list(languages)))
+        return self.outcome(video_id)
+
+
+def raise_(exc):
+    def outcome(_vid):
+        raise exc
+    return outcome
+
+
+def no_transcript(vid):
+    raise NoTranscriptFound(vid, ['zh-Hans'], 'none')
+
+
+def seed_video(db, video_id: str, published_at: datetime, channel_id: str = CHANNEL,
+               **fields) -> None:
+    insert_new(db, [YoutubeVideo(video_id=video_id, channel_id=channel_id,
+                                 title=f'title {video_id}', description=f'about {video_id}',
+                                 url=f'https://www.youtube.com/watch?v={video_id}',
+                                 published_at=published_at, **fields)])
+
+
+class TranscribeTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        self.source = make_source(self.db)
+
+    def video(self, video_id: str) -> YoutubeVideo:
+        return get(self.db, YoutubeVideo, video_id=video_id)
+
+    def items(self) -> list[Item]:
+        return find(self.db, Item, {}, sort=[('item_id', 1)])
+
+    def run_round(self, api, ytdlp=None, now=NOW, cfg=CFG):
+        return transcribe_pending(self.db, cfg, [self.source], api, ytdlp or FakeYtdlp(), now)
+
+    def test_transcript_success_marks_transcribed_and_writes_item(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        api = FakeApi()
+        result = self.run_round(api)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(result.saved, 1)
+        video = self.video('vidA')
+        self.assertEqual(video.status, YoutubeStatus.TRANSCRIBED)
+        self.assertEqual(video.transcript, 'vidA line1\nvidA line2')
+        self.assertEqual((video.transcript_lang, video.transcript_generated), ('zh-Hans', False))
+        self.assertEqual((video.attempts, video.last_attempt_at, video.summary_zh), (1, NOW, ''))
+        [item] = self.items()
+        self.assertEqual((item.item_id, item.kind, item.source_key, item.author),
+                         ('yt:vidA', 'video', self.source.key, self.source.name))
+        self.assertEqual((item.title, item.text, item.lang), ('title vidA', video.transcript, 'zh'))
+        self.assertEqual((item.url, item.published_at, item.fetched_at),
+                         (video.url, NOW - timedelta(hours=1), NOW))
+        again = self.run_round(api, now=NOW + timedelta(minutes=30))
+        self.assertEqual((again.ok, again.saved, len(api.calls)), (True, 0, 1))
+        self.assertEqual(len(self.items()), 1)
+
+    def test_no_transcript_falls_back_to_ytdlp(self):
+        for exc in (NoTranscriptFound('vidA', ['zh'], 'none'), TranscriptsDisabled('vidA')):
+            with self.subTest(exc=type(exc).__name__):
+                self.db.intel_youtube.delete_many({})
+                self.db.intel_item.delete_many({})
+                seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+                ytdlp = FakeYtdlp()
+                result = self.run_round(FakeApi(raise_(exc)), ytdlp)
+                self.assertTrue(result.ok, result.errors)
+                self.assertEqual(ytdlp.calls, [('vidA', ZH)])
+                video = self.video('vidA')
+                self.assertEqual(video.status, YoutubeStatus.TRANSCRIBED)
+                self.assertEqual((video.transcript, video.transcript_lang,
+                                  video.transcript_generated), ('vidA auto', 'en', True))
+                self.assertEqual(self.items()[0].text, 'vidA auto')
+
+    def test_fallback_can_be_switched_off(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        ytdlp = FakeYtdlp()
+        cfg = CFG.model_copy(update={'ytdlp_fallback': False})
+        self.run_round(FakeApi(no_transcript), ytdlp, cfg=cfg)
+        self.assertEqual(ytdlp.calls, [])
+        self.assertEqual(self.video('vidA').attempts, 1)
+
+    def test_missing_everywhere_stays_pending_then_gives_up(self):
+        t0 = NOW
+        seed_video(self.db, 'vidNew', t0)
+        seed_video(self.db, 'vidOld', t0 - timedelta(hours=29))
+        api = FakeApi(no_transcript)
+        ytdlp = FakeYtdlp(raise_(SubtitlesNotFound('no subtitles')))
+        first = self.run_round(api, ytdlp, now=t0 + timedelta(hours=1))
+        self.assertTrue(first.ok, first.errors)
+        old = self.video('vidOld')                    # 30 h old but only 1 attempt: keep trying
+        self.assertEqual((old.status, old.attempts), (YoutubeStatus.PENDING, 1))
+        self.run_round(api, ytdlp, now=t0 + timedelta(hours=2))
+        new = self.video('vidNew')
+        self.assertEqual((new.status, new.attempts), (YoutubeStatus.PENDING, 2))
+        self.assertEqual(new.last_attempt_at, t0 + timedelta(hours=2))
+        self.assertTrue(new.last_error.startswith('NoTranscriptFound: '), new.last_error)
+        self.assertIn('SubtitlesNotFound', new.last_error)
+        self.assertLessEqual(len(new.last_error), CFG.error_max_chars)
+        self.assertEqual(self.items(), [])
+        result = self.run_round(api, ytdlp, now=t0 + timedelta(hours=25))
+        self.assertEqual(result.saved, 2)
+        new = self.video('vidNew')
+        self.assertEqual((new.status, new.attempts), (YoutubeStatus.NO_TRANSCRIPT, 3))
+        items = {i.item_id: i for i in self.items()}
+        self.assertEqual(items['yt:vidNew'].text, 'about vidNew')
+        self.assertEqual(items['yt:vidNew'].lang, '')
+        self.run_round(api, ytdlp, now=t0 + timedelta(hours=26))
+        self.assertEqual(len(api.calls), 6)           # given-up videos are not retried
+
+    def test_text_falls_back_to_title_without_description(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(days=3), attempts=2,
+                   last_attempt_at=NOW - timedelta(hours=1))
+        self.db.intel_youtube.update_one({'video_id': 'vidA'}, {'$set': {'description': ''}})
+        self.run_round(FakeApi(no_transcript), FakeYtdlp(raise_(SubtitlesNotFound('none'))))
+        self.assertEqual(self.items()[0].text, 'title vidA')
+
+    def test_blocked_stops_round_without_counting(self):
+        cases = {
+            'api IpBlocked': (FakeApi(raise_(IpBlocked('x'))), FakeYtdlp()),
+            'api RequestBlocked': (FakeApi(raise_(RequestBlocked('x'))), FakeYtdlp()),
+            'ytdlp blocked': (FakeApi(no_transcript),
+                              FakeYtdlp(raise_(SubtitlesBlocked('not a bot')))),
+            'network down': (FakeApi(raise_(requests.exceptions.ConnectionError('down'))),
+                             FakeYtdlp()),
+            'network timeout': (FakeApi(raise_(requests.exceptions.ReadTimeout('slow'))),
+                                FakeYtdlp()),
+        }
+        for name, (api, ytdlp) in cases.items():
+            with self.subTest(name):
+                self.db.intel_youtube.delete_many({})
+                seed_video(self.db, 'vidA', NOW - timedelta(hours=30))
+                seed_video(self.db, 'vidB', NOW - timedelta(hours=31))
+                result = self.run_round(api, ytdlp)
+                self.assertFalse(result.ok)
+                self.assertIn('blocked', result.errors[0])
+                self.assertEqual(len(api.calls), 1)
+                for vid in ('vidA', 'vidB'):
+                    video = self.video(vid)
+                    self.assertEqual((video.status, video.attempts, video.last_attempt_at),
+                                     (YoutubeStatus.PENDING, 0, None))
+                self.assertEqual(self.items(), [])
+
+    def test_unplayable_counts_attempt_without_fallback(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        ytdlp = FakeYtdlp()
+        result = self.run_round(FakeApi(raise_(VideoUnplayable('vidA', 'Premieres soon', []))),
+                                ytdlp)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(ytdlp.calls, [])
+        video = self.video('vidA')
+        self.assertEqual((video.status, video.attempts), (YoutubeStatus.PENDING, 1))
+        self.assertTrue(video.last_error.startswith('VideoUnplayable: '))
+
+    def test_unexpected_error_counts_attempt_fails_round_and_continues(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        seed_video(self.db, 'vidB', NOW - timedelta(hours=2))
+
+        def outcome(vid):
+            if vid == 'vidA':
+                raise RuntimeError('parser bug')
+            return 'ok', 'en', False
+
+        result = self.run_round(FakeApi(outcome))
+        self.assertFalse(result.ok)
+        self.assertIn('vidA', result.errors[0])
+        self.assertEqual(self.video('vidA').attempts, 1)
+        self.assertEqual(self.video('vidB').status, YoutubeStatus.TRANSCRIBED)
+
+    def test_uses_channel_languages_limit_and_order(self):
+        upsert(self.db, self.source.model_copy(update={'languages': ['en']}))
+        self.source = get(self.db, Source, key=self.source.key)
+        for i in range(7):                             # vid0 newest
+            seed_video(self.db, f'vid{i}', NOW - timedelta(hours=i))
+        for vid in ('vid0', 'vid1'):                   # tried before: go after the untried ones
+            self.db.intel_youtube.update_one(
+                {'video_id': vid}, {'$set': {'attempts': 1,
+                                             'last_attempt_at': NOW - timedelta(hours=1)}})
+        other = 'UCsynthChannel0000000002'             # not an enabled source: left alone
+        seed_video(self.db, 'vidOther', NOW, channel_id=other)
+        api = FakeApi()
+        result = self.run_round(api)
+        self.assertEqual(result.saved, CFG.transcripts_per_round)
+        self.assertEqual(api.video_ids, ['vid2', 'vid3', 'vid4', 'vid5', 'vid6'])
+        self.assertTrue(all(langs == EN for _, langs in api.calls))
+        self.run_round(api)
+        self.assertEqual(api.video_ids[5:], ['vid0', 'vid1'])
+        self.assertEqual(self.video('vidOther').status, YoutubeStatus.PENDING)
+
+
+class RunRoundTest(IntelDbTestCase):
+    def test_run_round_polls_then_transcribes(self):
+        make_source(self.db)
+        make_source(self.db, 'UCsynthChannel0000000003', enabled=False)
+        fetched = []
+
+        def feed_fetch(url):
+            fetched.append(url)
+            return fixture('channel_feed.xml')
+
+        result = run_youtube_round(self.db, load_settings(self.db), feed_fetch=feed_fetch,
+                                   transcript_api=FakeApi(), ytdlp=FakeYtdlp(), now=NOW)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(result.saved, 2)
+        self.assertEqual(len(fetched), 1)
+        self.assertEqual(sorted(i.item_id for i in find(self.db, Item, {})),
+                         ['yt:vidAAAA0001', 'yt:vidAAAA0002'])
+
+    def test_feed_failure_still_transcribes_and_fails_round(self):
+        make_source(self.db)
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+
+        def feed_fetch(_url):
+            raise requests.exceptions.HTTPError('500 Server Error')
+
+        result = run_youtube_round(self.db, load_settings(self.db), feed_fetch=feed_fetch,
+                                   transcript_api=FakeApi(), ytdlp=FakeYtdlp(), now=NOW)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.saved, 1)
+
+
+class FakeYDL:
+    """Patched in for ``yt_dlp.YoutubeDL``."""
+    instances: list['FakeYDL'] = []
+    info: dict | Exception = {}
+    body: bytes | Exception = b''
+
+    def __init__(self, opts):
+        self.opts = opts
+        self.extracted: list[tuple] = []
+        self.opened: list[str] = []
+        FakeYDL.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def extract_info(self, url, download=True, process=True):
+        self.extracted.append((url, download, process))
+        if isinstance(self.info, Exception):
+            raise self.info
+        return self.info
+
+    def urlopen(self, url):
+        self.opened.append(url)
+        if isinstance(self.body, Exception):
+            raise self.body
+        body = self.body
+
+        class _Resp:
+            def read(self):
+                return body
+        return _Resp()
+
+
+class LibraryAdaptersTest(unittest.TestCase):
+    def ytdlp(self, info, body=b''):
+        FakeYDL.instances, FakeYDL.info, FakeYDL.body = [], info, body
+        with mock.patch('yt_dlp.YoutubeDL', FakeYDL):
+            return ytdlp_subtitles('vidA', ZH, CFG)
+
+    def test_ytdlp_subtitles_reads_json3_without_download(self):
+        info = {'automatic_captions': {'zh-Hans-orig': track('zh-Hans-orig')}}
+        got = self.ytdlp(info, fixture('subs.json3'))
+        self.assertEqual(got, Transcript('Chip stocks rallied\non export news', 'zh-Hans', True))
+        [ydl] = FakeYDL.instances
+        self.assertTrue(ydl.opts['skip_download'])
+        self.assertEqual(ydl.extracted, [(CFG.watch_url.format(video_id='vidA'), False, False)])
+        self.assertEqual(ydl.opened, ['https://subs.example/zh-Hans-orig/json3'])
+
+    def test_ytdlp_subtitles_errors(self):
+        with self.assertRaises(SubtitlesNotFound):
+            self.ytdlp({'automatic_captions': {}})
+        with self.assertRaises(SubtitlesNotFound):
+            self.ytdlp({'automatic_captions': {'zh': track('zh')}}, b'{"events": []}')
+        with self.assertRaises(SubtitlesBlocked):
+            self.ytdlp(DownloadError("ERROR: [youtube] vidA: Sign in to confirm you\u2019re not a bot"))
+        with self.assertRaises(SubtitlesBlocked):
+            self.ytdlp({'automatic_captions': {'zh': track('zh')}},
+                       DownloadError('HTTP Error 429: Too Many Requests'))
+        with self.assertRaises(SubtitlesNotFound):
+            self.ytdlp(DownloadError('ERROR: [youtube] vidA: Video unavailable'))
 
 
 if __name__ == '__main__':

@@ -95,6 +95,14 @@ class IntelToolsTest(TestCase):
                          [('20261209', 'rise', 0.031)])
         self.assertEqual(len(self.ok('intel_calls')['calls']), 3)
         self.assertTrue(self.tool('intel_calls', direction='up').is_error)
+        impossible = self.tool('intel_calls', since_date='2026-02-30')
+        self.assertEqual((impossible.structured_content['error']['code'], impossible.structured_content['error']['field']),
+                         ('invalid_argument', 'since_date'))
+
+    def test_defaults_match_the_api(self):
+        tools = {t.name: t for t in call(self.base, '__list__', None).tools}
+        self.assertEqual(tools['intel_theme'].input_schema['properties']['metrics']['default'], 60)
+        self.assertEqual(tools['intel_themes'].input_schema['properties']['limit']['default'], 100)
 
 
 class IntelToolErrorsTest(TestCase):

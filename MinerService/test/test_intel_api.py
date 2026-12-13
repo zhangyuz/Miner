@@ -29,11 +29,18 @@ class IntelRouterRegistrationTest(TestCase):
     def test_paths_registered_under_api_v1(self):
         app = FastAPI()
         app.include_router(api_v1_router)
-        paths = {p: set(ops) for p, ops in app.openapi()['paths'].items() if p.startswith('/api/v1/intel')}
+        paths = {p: ops for p, ops in app.openapi()['paths'].items() if p.startswith('/api/v1/intel')}
         expected = {f'/api/v1/intel{p}' for p in ('/items', '/stories', '/stories/{story_id}', '/themes',
                                                   '/themes/{theme_id}', '/ticker/{symbol}', '/calls', '/search')}
         self.assertEqual(set(paths), expected)
-        self.assertEqual(set().union(*paths.values()), {'get'})
+        self.assertEqual(set().union(*(set(ops) for ops in paths.values())), {'get'})
+        params = {(p, q['name']): q for p, ops in paths.items() for q in ops['get'].get('parameters', [])}
+        for key in (('/api/v1/intel/themes/{theme_id}', 'theme_id'), ('/api/v1/intel/stories/{story_id}', 'story_id')):
+            pattern = params[key]['schema']['pattern']
+            self.assertTrue(pattern.startswith('^') and pattern.endswith('$'), pattern)
+        self.assertEqual(params[('/api/v1/intel/themes/{theme_id}', 'metrics')]['schema']['default'], 60)
+        self.assertEqual(params[('/api/v1/intel/themes', 'limit')]['schema']['default'], 100)
+        self.assertEqual(params[('/api/v1/intel/calls', 'since_date')]['schema']['anyOf'][0]['format'], 'date')
 
 
 @skipUnless(available(), 'test MongoDB not running (see DataMiner/test/market_data/_mongo.py)')
@@ -86,6 +93,7 @@ class IntelApiTest(TestCase):
         self.assertEqual([i['item_id'] for i in detail['items']], ['x:1001', 'x:1002', 'yt:vid0001'])
         self.assertEqual(self.get('/stories/st_ffffffffffff').status_code, 404)
         self.assertEqual(self.get('/stories/not-an-id').status_code, 422)
+        self.assertEqual(self.get('/stories/xst_111111111111').status_code, 422)
 
     def test_themes(self):
         self.assertEqual([t['theme_id'] for t in self.get('/themes').json()['themes']], [S.TH_AI, S.TH_INS])
@@ -107,7 +115,10 @@ class IntelApiTest(TestCase):
         self.assertEqual(self.get('/ticker/not a symbol').status_code, 422)
         calls = self.get('/calls', direction='fade').json()['calls']
         self.assertEqual([c['theme_id'] for c in calls], [S.TH_INS, S.TH_AI])
-        self.assertEqual(self.get('/calls', since_date='2026-12-01').status_code, 422)
+        self.assertEqual([c['trade_date'] for c in self.get('/calls', since_date='2026-12-09').json()['calls']],
+                         ['20261210', '20261209'])
+        for bad in ('20261201', '2026-02-30'):
+            self.assertEqual(self.get('/calls', since_date=bad).status_code, 422, bad)
         found = self.get('/search', q='伯克希尔', days=365).json()
         self.assertEqual((found['mode'], [i['item_id'] for i in found['items']]), ('keyword', ['rss:feed-a:abc']))
         self.assertEqual([s['story_id'] for s in found['stories']], [S.ST_INS])

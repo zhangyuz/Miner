@@ -10,7 +10,7 @@ before Cloudflare Access is in front of it (WP7.3 plan, decision 8). A client th
 itself passes; real protection is Access plus JWT validation (docs/TODO.md, cloudflare-tunnel).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from dataminer import intel_read as ir
@@ -39,8 +39,8 @@ def intel_db() -> Database:
 router = APIRouter(prefix='/intel', tags=['intel'], dependencies=[Depends(exposure_tripwire)])
 
 Limit = Query(ir.limits.DEFAULT_LIMIT, ge=1, le=ir.limits.MAX_LIMIT)
-ThemeIdPath = Path(pattern=ir.THEME_ID.pattern)
-StoryIdPath = Path(pattern=ir.STORY_ID.pattern)
+ThemeIdPath = Path(pattern=f'^{ir.THEME_ID.pattern}$')
+StoryIdPath = Path(pattern=f'^{ir.STORY_ID.pattern}$')
 
 
 def _call(fn, *args, **kwargs):
@@ -99,7 +99,8 @@ def get_story(story_id: str = StoryIdPath, db: Database = Depends(intel_db)) -> 
 
 @router.get('/themes', response_model=ir.ThemeList, description='Themes, most recently active first')
 def get_themes(status: Optional[str] = Query('active', description='active | dormant | merged | all'),
-               stage: Optional[str] = None, limit: int = Query(ir.limits.MAX_LIMIT, ge=1, le=ir.limits.MAX_LIMIT),
+               stage: Optional[str] = None,
+               limit: int = Query(ir.limits.DEFAULT_THEMES, ge=1, le=ir.limits.MAX_LIMIT),
                db: Database = Depends(intel_db)) -> ir.ThemeList:
     return ir.ThemeList(themes=_call(ir.list_themes, db, status=None if status == 'all' else status,
                                      stage=stage, limit=limit))
@@ -108,7 +109,7 @@ def get_themes(status: Optional[str] = Query('active', description='active | dor
 @router.get('/themes/{theme_id}', response_model=ir.ThemeDetail,
             description='A theme with lineage, metrics of one period, recent stories and calls')
 def get_theme(theme_id: str = ThemeIdPath, period: str = Query('day', description='hour | day'),
-              metrics: int = Query(60, ge=1, le=ir.limits.MAX_METRICS),
+              metrics: int = Query(ir.limits.DEFAULT_METRICS, ge=1, le=ir.limits.MAX_METRICS),
               db: Database = Depends(intel_db)) -> ir.ThemeDetail:
     return _found(_call(ir.theme_detail, db, theme_id, period=period, metric_limit=metrics), 'theme')
 
@@ -122,7 +123,7 @@ def get_ticker(symbol: str, since: Optional[datetime] = None, limit: int = Limit
 
 @router.get('/calls', response_model=ir.CallList, description='Rise/fade calls, newest trade date first')
 def get_calls(theme_id: Optional[str] = None, direction: Optional[str] = Query(None, description='rise | fade'),
-              since_date: Optional[str] = Query(None, description='YYYYMMDD, inclusive'),
+              since_date: Optional[date] = Query(None, description='trade date YYYY-MM-DD, inclusive'),
               limit: int = Limit, db: Database = Depends(intel_db)) -> ir.CallList:
     return ir.CallList(calls=_call(ir.list_calls, db, theme_id=theme_id, direction=direction,
                                    since_date=since_date, limit=limit))

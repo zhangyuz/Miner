@@ -1,7 +1,8 @@
 """dataminer.intel_read on synthetic data written through intel.store (WP7.3/7.4 read layer)."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+import inspect
+from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
 from pymongo.errors import ExecutionTimeout, NetworkTimeout, ServerSelectionTimeoutError
@@ -59,7 +60,17 @@ class IntelReadTest(IntelDbTestCase):
         detail = ir.story_detail(self.db, S.ST_AI)
         self.assertEqual(detail.story.title_zh, '英伟达上调指引')
         self.assertEqual([i.item_id for i in detail.items], ['x:1001', 'x:1002', 'yt:vid0001'])
+        self.assertFalse(detail.items_truncated)
+        cut = ir.story_detail(self.db, S.ST_AI, item_limit=2)
+        self.assertEqual(([i.item_id for i in cut.items], cut.items_truncated), (['x:1001', 'x:1002'], True))
         self.assertIsNone(ir.story_detail(self.db, 'st_ffffffffffff'))
+
+    def test_defaults_match_the_plan(self):
+        def default(fn, name):
+            return inspect.signature(fn).parameters[name].default
+        self.assertEqual(default(ir.story_detail, 'item_limit'), 100)
+        self.assertEqual(default(ir.list_themes, 'limit'), 100)
+        self.assertEqual(default(ir.theme_detail, 'metric_limit'), 60)
 
     def test_themes_and_detail(self):
         self.assertEqual([t.theme_id for t in ir.list_themes(self.db)], [S.TH_AI, S.TH_INS])
@@ -97,7 +108,7 @@ class IntelReadTest(IntelDbTestCase):
     def test_calls_filters(self):
         self.assertEqual([c.trade_date for c in ir.list_calls(self.db)], ['20261210', '20261209', '20261201'])
         self.assertEqual([c.theme_id for c in ir.list_calls(self.db, direction='fade')], [S.TH_INS, S.TH_AI])
-        self.assertEqual([c.trade_date for c in ir.list_calls(self.db, theme_id=S.TH_AI, since_date='20261209')],
+        self.assertEqual([c.trade_date for c in ir.list_calls(self.db, theme_id=S.TH_AI, since_date=date(2026, 12, 9))],
                          ['20261209'])
         graded = ir.list_calls(self.db, theme_id=S.TH_AI, direction='rise')[0]
         self.assertEqual((graded.excess_5d, graded.reasons[0]), (0.031, '关注度加速'))
@@ -134,7 +145,7 @@ class IntelReadTest(IntelDbTestCase):
             'period': lambda: ir.theme_detail(self.db, S.TH_AI, period='week'),
             'status': lambda: ir.list_themes(self.db, status='gone'),
             'direction': lambda: ir.list_calls(self.db, direction='up'),
-            'since_date': lambda: ir.list_calls(self.db, since_date='2026-12-01'),
+            'since_date': lambda: ir.list_calls(self.db, since_date='20261201'),
             'limit': lambda: ir.latest_items(self.db, limit=0),
             'q': lambda: ir.search(self.db, '   '),
             'days': lambda: ir.search(self.db, 'x', days=1000),

@@ -3,6 +3,9 @@
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200                 # rows per list answer
 MAX_DETAIL_ITEMS = 500          # items of one story
+DEFAULT_DETAIL_ITEMS = 100
+DEFAULT_THEMES = 100
+DEFAULT_METRICS = 60
 MAX_METRICS = 500               # metric rows of one theme detail
 TEXT_PREVIEW_CHARS = 600        # item text in lists (transcripts can be 100 kB)
 MAX_TIME_MS = 5_000             # per Mongo query: a slow read fails instead of loading the server

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from bson.errors import BSONError
@@ -32,7 +32,6 @@ PERIODS = frozenset({'hour', 'day'})
 
 THEME_ID = re.compile(r'th_[0-9a-f]{12}')
 STORY_ID = re.compile(r'st_[0-9a-f]{12}')
-TRADE_DATE = re.compile(r'\d{8}')
 _SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')          # intel.contracts._SYMBOL
 
 
@@ -208,20 +207,23 @@ def list_stories(db: Database, *, since: datetime | None = None, ticker: str | N
     return [StoryView.model_validate(d) for d in _find(db, STORIES, flt, [('last_seen', DESCENDING)], limit)]
 
 
-def story_detail(db: Database, story_id: str, *, item_limit: int = L.MAX_LIMIT) -> StoryDetail | None:
+def story_detail(db: Database, story_id: str, *, item_limit: int = L.DEFAULT_DETAIL_ITEMS) -> StoryDetail | None:
+    """A story with its first ``item_limit`` items (oldest first); ``items_truncated`` when there are more."""
     _match(STORY_ID, story_id, 'story_id')
     limit = _limit(item_limit, L.MAX_DETAIL_ITEMS, 'item_limit')
     doc = _find_one(db, STORIES, {'story_id': story_id})
     if doc is None:
         return None
-    items = _find(db, ITEMS, {'story_id': story_id}, [('published_at', ASCENDING)], limit)
-    return StoryDetail(story=StoryView.model_validate(doc), items=[_item_view(d, preview=True) for d in items])
+    items = _find(db, ITEMS, {'story_id': story_id}, [('published_at', ASCENDING), ('item_id', ASCENDING)],
+                  limit + 1)
+    return StoryDetail(story=StoryView.model_validate(doc), items=[_item_view(d, preview=True) for d in items[:limit]],
+                       items_truncated=len(items) > limit)
 
 
 # ---------------------------------------------------------------- themes and calls
 
 def list_themes(db: Database, *, status: str | None = 'active', stage: str | None = None,
-                limit: int = L.MAX_LIMIT) -> list[ThemeView]:
+                limit: int = L.DEFAULT_THEMES) -> list[ThemeView]:
     """Most recently active themes first. ``status=None`` lists every status, merged ones included."""
     limit = _limit(limit)
     flt: dict[str, Any] = {}
@@ -232,7 +234,7 @@ def list_themes(db: Database, *, status: str | None = 'active', stage: str | Non
     return [ThemeView.model_validate(d) for d in _find(db, THEMES, flt, [('last_active', DESCENDING)], limit)]
 
 
-def theme_detail(db: Database, theme_id: str, *, period: str = 'day', metric_limit: int = 60,
+def theme_detail(db: Database, theme_id: str, *, period: str = 'day', metric_limit: int = L.DEFAULT_METRICS,
                  story_limit: int = 20, call_limit: int = 20) -> ThemeDetail | None:
     """A theme with its lineage, newest metrics of ``period``, recent stories and calls; None if unknown."""
     _match(THEME_ID, theme_id, 'theme_id')
@@ -252,16 +254,18 @@ def theme_detail(db: Database, theme_id: str, *, period: str = 'day', metric_lim
 
 
 def list_calls(db: Database, *, theme_id: str | None = None, direction: str | None = None,
-               since_date: str | None = None, limit: int = L.DEFAULT_LIMIT) -> list[CallView]:
-    """Calls, newest trade date first; ``since_date`` (YYYYMMDD) is inclusive."""
+               since_date: date | None = None, limit: int = L.DEFAULT_LIMIT) -> list[CallView]:
+    """Calls, newest trade date first; ``since_date`` (a trade date) is inclusive."""
     limit = _limit(limit)
     flt: dict[str, Any] = {}
     if _match(THEME_ID, theme_id, 'theme_id'):
         flt['theme_id'] = theme_id
     if _one_of(direction, DIRECTIONS, 'direction'):
         flt['direction'] = direction
-    if _match(TRADE_DATE, since_date, 'since_date'):
-        flt['trade_date'] = {'$gte': since_date}
+    if since_date is not None:
+        if not isinstance(since_date, date) or isinstance(since_date, datetime):
+            raise InvalidQuery('since_date', 'must be a date')
+        flt['trade_date'] = {'$gte': since_date.strftime('%Y%m%d')}
     docs = _find(db, CALLS, flt, [('trade_date', DESCENDING)], limit)
     return [CallView.model_validate(d) for d in docs]
 

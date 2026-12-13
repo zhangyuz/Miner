@@ -7,7 +7,7 @@ deferred: they would write ``intel_source`` outside ``intel.store`` (decision 10
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Awaitable, Callable, Literal
 
 from dataminer import intel_read as ir
@@ -73,7 +73,7 @@ def register_intel_tools(mcp: MCPServer, run: Callable[[str, dict[str, Any], Cal
             status: Annotated[Literal["active", "dormant", "merged", "all"], Field(
                 description="Lifecycle status; merged themes point to their survivor")] = "active",
             stage: Annotated[StageName | None, Field(description="Optional lifecycle stage filter")] = None,
-            limit: Limit = 50,
+            limit: Limit = ir.limits.DEFAULT_THEMES,
     ) -> ir.ThemeList:
         """Market narrative themes tracked from social, news and video, most recently active first:
         names (zh/en), keywords, ticker basket with weights, lifecycle stage."""
@@ -86,7 +86,7 @@ def register_intel_tools(mcp: MCPServer, run: Callable[[str, dict[str, Any], Cal
             theme_id: ThemeId,
             period: Annotated[Literal["day", "hour"], Field(description="Metric granularity")] = "day",
             metrics: Annotated[int, Field(ge=1, le=ir.limits.MAX_METRICS,
-                                          description="Newest metric rows to return")] = 30,
+                                          description="Newest metric rows to return")] = ir.limits.DEFAULT_METRICS,
     ) -> ir.ThemeDetail:
         """One theme with its merge lineage, attention/price metrics and rise/fade scores (newest first),
         recent stories and the rise/fade calls made on it with their graded excess returns."""
@@ -116,7 +116,17 @@ def register_intel_tools(mcp: MCPServer, run: Callable[[str, dict[str, Any], Cal
     ) -> ir.CallList:
         """Rise/fade calls on themes (newest trade date first) with score, reasons, per-term contributions,
         the basket at call time and the 5/20-day excess return vs SPY once graded (null until then)."""
-        compact = since_date.replace("-", "") if since_date else None
-        return await run("intel_calls", {"theme_id": theme_id, "direction": direction}, reading(
-            lambda db: ir.CallList(calls=ir.list_calls(db, theme_id=theme_id, direction=direction,
-                                                       since_date=compact, limit=limit))))
+        def calls(db):
+            return ir.CallList(calls=ir.list_calls(db, theme_id=theme_id, direction=direction,
+                                                   since_date=_date(since_date, "since_date"), limit=limit))
+        return await run("intel_calls", {"theme_id": theme_id, "direction": direction}, reading(calls))
+
+
+def _date(value: str | None, field: str) -> date | None:
+    """YYYY-MM-DD that is a real date (the schema pattern alone accepts 2026-02-30)."""
+    if value is None:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise ir.InvalidQuery(field, "not a valid date") from error

@@ -105,6 +105,7 @@ class StoryView(View):
 class StoryDetail(BaseModel):
     story: StoryView
     items: list[ItemView] = Field(description='oldest first')
+    items_truncated: bool = Field(default=False, description='the story has more items than returned')
 
 
 # ---------------------------------------------------------------- themes

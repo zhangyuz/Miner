@@ -110,10 +110,19 @@ class HealthTest(IntelDbTestCase):
         self.check(minutes(500))
         self.assertEqual(self.send.calls, [])
 
-    def test_never_succeeded_stage_alerts(self):
+    def test_never_succeeded_stage_alerts_after_threshold_from_first_record(self):
         record_error(self.db, 'youtube', 'blocked', now=T0)
-        alerts = self.check(T0)
+        record_error(self.db, 'youtube', 'blocked', now=minutes(60))
+        self.assertEqual(self.state('youtube').since, T0)
+        self.assertEqual(self.check(minutes(120)), [])
+        alerts = self.check(minutes(121))
         self.assertEqual([a.alert_id for a in alerts], ['health:youtube:never'])
+
+    def test_since_set_once_by_first_record(self):
+        record_ok(self.db, 'news', now=T0)
+        record_error(self.db, 'news', 'e', now=minutes(5))
+        record_ok(self.db, 'news', now=minutes(9))
+        self.assertEqual(self.state('news').since, T0)
 
     def test_threshold_per_stage_from_settings(self):
         record_ok(self.db, 'youtube', now=T0)

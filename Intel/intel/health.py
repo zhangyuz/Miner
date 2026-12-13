@@ -2,8 +2,8 @@
 
 A stage listed in ``settings.health.stale_minutes`` is *down* when it has run at least once
 (a ``StageState`` exists) and has had no successful round for longer than its threshold: errors,
-a stopped worker and a stopped beat all look the same. A stage that has run but never succeeded is
-down at once (``StageState`` records no first-seen time to measure from).
+a stopped worker and a stopped beat all look the same. A stage that has never succeeded is measured from
+its first recorded round (``since``).
 
 Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, status pending) and
 marked sent/failed afterwards, so a crash or a second check never sends one event twice:
@@ -42,16 +42,18 @@ def _key(name: str) -> dict:
 
 def record_ok(db: Database, name: str, now: datetime | None = None) -> None:
     """A successful round of stage ``name``."""
-    insert_new(db, [StageState(name=name)])
-    set_fields(db, StageState, _key(name), last_ok_at=now or utcnow())
+    now = now or utcnow()
+    insert_new(db, [StageState(name=name, since=now)])
+    set_fields(db, StageState, _key(name), last_ok_at=now)
 
 
 def record_error(db: Database, name: str, err: BaseException | str, now: datetime | None = None,
                  limit: int = DEFAULTS.runtime.error_chars) -> None:
     """A failed round of stage ``name``; ``err`` is stored truncated to ``limit`` characters."""
     text = str(err) or (type(err).__name__ if isinstance(err, BaseException) else 'error')
-    insert_new(db, [StageState(name=name)])
-    set_fields(db, StageState, _key(name), last_error=text[:limit], last_error_at=now or utcnow())
+    now = now or utcnow()
+    insert_new(db, [StageState(name=name, since=now)])
+    set_fields(db, StageState, _key(name), last_error=text[:limit], last_error_at=now)
 
 
 def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: datetime,
@@ -112,7 +114,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
         state = get(db, StageState, name=name)
         if state is None:
             continue
-        down = state.last_ok_at is None or now - state.last_ok_at > timedelta(minutes=minutes)
+        reference = state.last_ok_at or state.since
+        down = reference is None or now - reference > timedelta(minutes=minutes)
         if down and not state.alerted:
             since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
             aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')

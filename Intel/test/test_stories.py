@@ -52,11 +52,12 @@ def settings(**stories):
     return DEFAULTS.model_copy(update={'stories': DEFAULTS.stories.model_copy(update=stories)})
 
 
-def tweet(n, *, minutes=0, author=None, embedded=True, **kw):
+def tweet(n, *, minutes=0, author=None, embedded=True, linked=True, **kw):
     t = T0 + timedelta(minutes=minutes)
     return Item(item_id=f'x:{n}', kind='tweet', source_key=f'x:{author or f"a{n}"}',
                 author=author or f'a{n}', published_at=t, fetched_at=t,
-                text=kw.pop('text', f'tweet {n}'), embedded_at=T0 if embedded else None, **kw)
+                text=kw.pop('text', f'tweet {n}'), embedded_at=T0 if embedded else None,
+                linked_at=T0 if linked else None, **kw)
 
 
 class StoryClusterCfgTest(unittest.TestCase):
@@ -183,16 +184,21 @@ class StoryRefreshTest(StoryDbTest):
 
 class ClusterPendingTest(StoryDbTest):
 
-    def test_backlog_only_embedded_unclustered(self):
+    def test_backlog_only_embedded_linked_unclustered(self):
         self.add(tweet(1), e(0))
         self.add(tweet(2, embedded=False), e(0))
+        self.add(tweet(4, linked=False), e(0))              # tickers not linked yet
         done = self.add(tweet(3), e(0))
         set_fields(self.db, Item, {'item_id': done.item_id}, clustered_at=T0)
         res = self.run_round()
         self.assertEqual((res.ok, res.saved), (True, 1))
         self.assertIsNone(get(self.db, Item, item_id='x:2').clustered_at)
+        self.assertIsNone(get(self.db, Item, item_id='x:4').clustered_at)
         self.assertIsNone(self.story_of('x:3'))
         self.assertEqual(self.run_round().saved, 0)
+        set_fields(self.db, Item, {'item_id': 'x:4'}, linked_at=T0)
+        self.run_round()
+        self.assertEqual(self.story_of('x:4'), story_id_for('x:1'))
 
     def test_new_story_then_same_round_join(self):
         self.add(tweet(1), e(0))
@@ -363,10 +369,10 @@ class ClusterPendingTest(StoryDbTest):
         self.add(tweet(2, minutes=1, author='alice', tickers=['AMD']), e(0))
         self.add(Item(item_id='rss:1', kind='news', source_key='rss:feed', published_at=T0
                       + timedelta(minutes=2), fetched_at=T0, title='t', text='x',
-                      embedded_at=T0, tickers=['NVDA']), e(0))
+                      embedded_at=T0, linked_at=T0, tickers=['NVDA']), e(0))
         self.add(Item(item_id='yt:v1', kind='video', source_key='yt:c1', author='Chan',
                       published_at=T0 + timedelta(minutes=3), fetched_at=T0, text='x',
-                      embedded_at=T0), e(0))
+                      embedded_at=T0, linked_at=T0), e(0))
         self.run_round()
         st = self.story(story_id_for('x:1'))
         self.assertEqual((st.item_count, st.author_count, st.source_kinds, st.tickers),

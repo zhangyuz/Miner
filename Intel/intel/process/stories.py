@@ -1,8 +1,9 @@
 """Story clustering: every embedded item joins the story (one event, at most 48 h wide) it belongs to
 (spec §2, §9.3 step 1; plan docs/superpowers/plans/2026-12-13-intel-wp3.1.md).
 
-``cluster_pending`` takes the backlog (``embedded_at`` set, ``clustered_at`` null; oldest first, at
-most ``StoryClusterCfg.max_per_round``). Per item:
+``cluster_pending`` takes the backlog (``embedded_at`` and ``linked_at`` set, so story tickers include
+the linked ones; ``clustered_at`` null; oldest first, at most ``StoryClusterCfg.max_per_round``).
+Per item:
 
 - an X retweet whose original already has a story joins that story (no vector needed) when the
   story stays within ``story.window_hours`` with it; a later retweet takes the vector path;
@@ -291,7 +292,8 @@ def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore)
     if rebuild_running(db, settings):
         result.skip(REBUILD_NOTE)
         return result
-    items = find(db, Item, {'embedded_at': {'$ne': None}, 'clustered_at': None},
+    items = find(db, Item, {'embedded_at': {'$ne': None}, 'linked_at': {'$ne': None},
+                            'clustered_at': None},
                  sort=[('published_at', 1), ('item_id', 1)],
                  limit=settings.stories.max_per_round)
     if not items:

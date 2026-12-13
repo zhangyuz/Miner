@@ -204,8 +204,9 @@ class MappingTest(unittest.TestCase):
 class CollectTest(unittest.TestCase):
     def collect(self, timelines, cursor, page_limit=400):
         api = FakeApi(timelines)
-        new, seen, newest = asyncio.run(collect_list(api, LIST_ID, cursor, page_limit))
-        return api, [t.id for t in new], seen, newest
+        got = asyncio.run(collect_list(api, LIST_ID, cursor, page_limit))
+        self.overflow = got.overflow
+        return api, [t.id for t in got.new], got.seen, got.newest
 
     def test_collect_stops_at_cursor_comparing_ints(self):
         api, new, seen, newest = self.collect(
@@ -247,6 +248,16 @@ class CollectTest(unittest.TestCase):
             {LIST_ID: [gql.ids_page([15, 14, 13]), gql.ids_page([12, 11])]}, None, page_limit=3)
         self.assertEqual((new, newest), ([15, 14, 13], '15'))
         self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)
+
+    def test_page_limit_before_the_cursor_is_flagged(self):
+        pages = [gql.ids_page([1010, 1009]), gql.ids_page([1008, 1007]), gql.ids_page([999])]
+        api, new, _, newest = self.collect({LIST_ID: pages}, '1000', page_limit=3)
+        self.assertEqual((new, newest, self.overflow), ([1010, 1009, 1008, 1007], '1010', True))
+        self.assertEqual(api.pages_yielded[int(LIST_ID)], 2)
+        self.collect({LIST_ID: pages}, '1008', page_limit=3)       # cursor reached on page 2
+        self.assertFalse(self.overflow)
+        self.collect({LIST_ID: pages}, None, page_limit=3)         # first run: limit expected
+        self.assertFalse(self.overflow)
 
     def test_tweets_repeated_across_pages_counted_once(self):
         _, new, seen, _ = self.collect(
@@ -525,6 +536,16 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertIn(f'{LIST_KEY}: tweet 13 skipped', result.errors[0])
         self.assertEqual(result.saved, 1)
         self.assertEqual(self.cursor(LIST_KEY), '13')
+
+    def test_page_limit_overflow_is_a_note_not_a_failure(self):
+        self.add_list(LIST_KEY, cursor='1000')
+        settings = DEFAULTS.model_copy(update={'x': XCfg(page_limit=2)})
+        api = self.fake_api({LIST_ID: [gql.ids_page([1010, 1009]), gql.ids_page([1008])]})
+        result = self.run_round(api, settings=settings)
+        self.assertTrue(result.ok)
+        self.assertEqual(result.errors, [
+            f'{LIST_KEY}: page limit 2 reached before the cursor; older new tweets skipped'])
+        self.assertEqual((result.saved, self.cursor(LIST_KEY)), (2, '1010'))
 
     def test_long_error_truncated(self):
         self.add_list(LIST_KEY)

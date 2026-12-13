@@ -14,6 +14,7 @@ import re
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import aclosing
 from datetime import datetime
+from typing import NamedTuple
 
 from pymongo.database import Database
 from twscrape import API, AccountsPool, NoAccountError, Tweet
@@ -119,8 +120,14 @@ def _bottom_entry_id(page) -> int | None:
     return None
 
 
-async def collect_list(api, list_id: str, cursor: str | None,
-                       page_limit: int) -> tuple[list[Tweet], int, str | None]:
+class Collected(NamedTuple):
+    new: list[Tweet]          # tweets newer than the cursor, newest first
+    seen: int                 # distinct tweets parsed, including old ones
+    newest: str | None        # newest id seen as a string, or the old cursor
+    overflow: bool            # page_limit reached before the cursor: older new tweets skipped
+
+
+async def collect_list(api, list_id: str, cursor: str | None, page_limit: int) -> Collected:
     """Read the list timeline page by page until the page that reaches ``cursor`` (ints).
 
     Within a page twscrape does not yield newest first (a quoted older list tweet or a
@@ -128,12 +135,12 @@ async def collect_list(api, list_id: str, cursor: str | None,
     kept, and paging stops after a page whose last entry is at or below the cursor, or that
     had nothing newer than it, or once ``page_limit`` new tweets are kept.
 
-    Returns (new tweets newest first, distinct tweets parsed, newest id as a string, or the
-    old cursor when nothing newer was seen).
+    A first run (no cursor) simply stops at ``page_limit``; with a cursor that is an overflow.
     """
     floor = int(cursor) if cursor is not None else None
     kept: dict[int, Tweet] = {}
     parsed: set[int] = set()
+    overflow = False
     async with aclosing(api.list_timeline_raw(int(list_id))) as pages:
         async for page in pages:
             page_new = 0
@@ -149,13 +156,11 @@ async def collect_list(api, list_id: str, cursor: str | None,
                 if page_new == 0 or (bottom is not None and bottom <= floor):
                     break
             if len(kept) >= page_limit:
-                if floor is not None:
-                    log.warning('xlist:%s: page limit %d reached before the cursor; older '
-                                'tweets skipped', list_id, page_limit)
+                overflow = floor is not None
                 break
     new = [kept[i] for i in sorted(kept, reverse=True)]
     newest = max([*kept, *([floor] if floor is not None else [])], default=None)
-    return new, len(parsed), None if newest is None else str(newest)
+    return Collected(new, len(parsed), None if newest is None else str(newest), overflow)
 
 
 # ---------------------------------------------------------------- accounts
@@ -244,16 +249,18 @@ class _ListError(Exception):
 
 
 async def _collect_and_save(db: Database, settings: IntelSettings, api,
-                            source: Source) -> tuple[int, list[str]]:
+                            source: Source) -> tuple[int, list[str], str]:
     """One list: read to the cursor, save items and authors, then advance the cursor.
 
-    Returns (items inserted, one note per tweet that could not be mapped). Such a tweet is
-    skipped rather than failing the list, or it would block the cursor on every round.
+    Returns (items inserted, one note per tweet that could not be mapped, overflow note or
+    ''). An unmappable tweet is skipped rather than failing the list, or it would block the
+    cursor on every round.
     """
     list_id = source.key.split(':', 1)[1]
     if not _LIST_ID.fullmatch(list_id):
         raise _ListError('list id is not numeric')
-    tweets, seen, newest = await collect_list(api, list_id, source.cursor, settings.x.page_limit)
+    tweets, seen, newest, overflow = await collect_list(api, list_id, source.cursor,
+                                                        settings.x.page_limit)
     if seen == 0:
         raise _ListError('empty timeline (list private or deleted, or the burner session '
                          'is broken)')
@@ -278,7 +285,9 @@ async def _collect_and_save(db: Database, settings: IntelSettings, api,
         store.upsert(db, author)
     if newest != source.cursor:
         store.set_fields(db, Source, {'key': source.key}, cursor=newest)
-    return saved, skipped
+    note = (f'page limit {settings.x.page_limit} reached before the cursor; older new tweets '
+            'skipped') if overflow else ''
+    return saved, skipped, note
 
 
 async def _no_account_message(pool: AccountsPool) -> str:
@@ -327,10 +336,14 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
     for n, source in enumerate(sources):
         await sleep(rng.uniform(*(cfg.start_jitter_s if n == 0 else cfg.list_jitter_s)))
         try:
-            saved, skipped = await _collect_and_save(db, settings, api, source)
+            saved, skipped, note = await _collect_and_save(db, settings, api, source)
             result.saved += saved
-            for note in skipped:
-                fail(f'{source.key}: {note}')
+            for msg in skipped:
+                fail(f'{source.key}: {msg}')
+            if note:        # not a failure; same channel as DISABLED until RoundResult has one
+                msg = f'{source.key}: {note}'[:cfg.max_error_chars]
+                log.warning('x round: %s', msg)
+                result.errors.append(msg)
         except NoAccountError:
             fail(f'{source.key}: {await _no_account_message(api.pool)}')
             break

@@ -11,13 +11,16 @@ again if a caller hands them in.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
+from statistics import fmean, median
 
 from pydantic import TypeAdapter
 from pymongo.database import Database
 
+from intel.config import load_settings
+from intel.config.defaults import PriceCfg
 from intel.contracts import BasketMember, Symbol
 
 _SYMBOL = TypeAdapter(Symbol)
@@ -149,3 +152,211 @@ def load_bars_after(db: Database, symbols: Iterable[str], after: str,
     after = _check_trade_date(after)
     out = _load(db, symbols, {'$gt': _stored_key(after)}, False, count)
     return {sym: [b for b in bars if b.date > after] for sym, bars in out.items()}
+
+
+# ---------------------------------------------------------------- price confirmation
+
+RS_SHORT, RS_LONG, RS_CHANGE = 'rs_spy_5d', 'rs_spy_20d', 'rs_change'
+MA_SHORT, MA_LONG, VOLUME = 'pct_above_ma20', 'pct_above_ma50', 'volume_ratio'
+METRIC_FIELDS = (RS_SHORT, RS_LONG, RS_CHANGE, MA_SHORT, MA_LONG, VOLUME)
+
+NO_BARS, STALE, SHORT_HISTORY = 'no_bars', 'stale', 'short_history'
+
+
+@dataclass(frozen=True)
+class PriceConfirmation:
+    """Price confirmation of one basket at ``as_of``; the six metric fields map onto ``ThemeMetric``.
+
+    ``bar_date`` is the newest benchmark session on or before ``as_of`` (t0; None without benchmark
+    bars). Returns are keyed by window length. ``used`` counts the members behind each metric
+    field; ``excluded`` names members left out of at least one computable metric and why:
+    ``no_bars`` (none on or before as_of), ``stale`` (newest bar before t0: halted, delisted or not
+    yet updated) or ``short_history`` (too few bars). A metric is None when its members cover less
+    than ``min_coverage`` of the basket, or the benchmark history is too short.
+    """
+    as_of: str
+    bar_date: str | None
+    members: int
+    ret_eq: dict[int, float | None] = field(default_factory=dict)
+    ret_w: dict[int, float | None] = field(default_factory=dict)
+    spy_ret: dict[int, float | None] = field(default_factory=dict)
+    rs_spy_5d: float | None = None
+    rs_spy_20d: float | None = None
+    rs_change: float | None = None
+    pct_above_ma20: float | None = None
+    pct_above_ma50: float | None = None
+    volume_ratio: float | None = None
+    used: dict[str, int] = field(default_factory=dict)
+    excluded: dict[str, str] = field(default_factory=dict)
+
+    def metric_fields(self) -> dict[str, float | None]:
+        """The ``ThemeMetric`` fields this result fills (WP5.1/5.3 write the metric row)."""
+        return {name: getattr(self, name) for name in METRIC_FIELDS}
+
+
+def bars_needed(cfg: PriceCfg) -> int:
+    """Bars per symbol that every indicator of ``cfg`` can need."""
+    return max(cfg.ma_short, cfg.ma_long, cfg.volume_recent + cfg.volume_baseline,
+               cfg.short_window + 1, cfg.long_window + cfg.change_lag + 1)
+
+
+def _combine(rets: Mapping[str, float], weights: Mapping[str, float]) -> tuple[float, float]:
+    """(equal-weight, weight-normalized) basket return of the members in ``rets``."""
+    used_weight = sum(weights[sym] for sym in rets)
+    weighted = sum(weights[sym] * r for sym, r in rets.items()) / used_weight
+    return fmean(rets.values()), weighted
+
+
+def _basis(eq: float, weighted: float, cfg: PriceCfg) -> float:
+    return weighted if cfg.rs_basis == 'weighted' else eq
+
+
+def _covered(used: int, members: int, cfg: PriceCfg) -> bool:
+    return used > 0 and used / members >= cfg.min_coverage
+
+
+def confirm_from_bars(basket: Sequence[BasketMember], bars: Mapping[str, Sequence[Bar]],
+                      as_of: str, cfg: PriceCfg) -> PriceConfirmation:
+    """Price confirmation from bars in memory (oldest first per symbol, benchmark included).
+
+    Bars after ``as_of`` are dropped first, so callers may pass a longer history (replay).
+    The benchmark's sessions are the calendar: an N-day return runs from the close N benchmark
+    sessions before t0 to the close on t0, and a member counts only with bars on both dates.
+    """
+    as_of = _check_trade_date(as_of)
+    weights = {m.symbol: m.weight for m in basket}
+    n = len(weights)
+    spy = [b for b in bars.get(cfg.benchmark, ()) if b.date <= as_of]
+    if not spy:
+        return PriceConfirmation(as_of=as_of, bar_date=None, members=n)
+    t = [b.date for b in spy]
+    t0 = t[-1]
+    spy_close = {b.date: b.close for b in spy}
+    own = {sym: [b for b in bars.get(sym, ()) if b.date <= t0] for sym in weights}
+    closes = {sym: {b.date: b.close for b in seq} for sym, seq in own.items()}
+
+    excluded: dict[str, str] = {}
+    for sym, seq in own.items():
+        if not seq:
+            excluded[sym] = NO_BARS
+        elif seq[-1].date != t0:
+            excluded[sym] = STALE
+    fresh = [sym for sym in sorted(weights) if sym not in excluded]
+
+    values: dict[str, float | None] = dict.fromkeys(METRIC_FIELDS)
+    used: dict[str, int] = dict.fromkeys(METRIC_FIELDS, 0)
+    computable: set[str] = set()
+    participants: dict[str, set[str]] = {name: set() for name in METRIC_FIELDS}
+    ret_eq: dict[int, float | None] = {}
+    ret_w: dict[int, float | None] = {}
+    spy_ret: dict[int, float | None] = {}
+
+    def window_rets(syms: Iterable[str], start: str, end: str) -> dict[str, float]:
+        return {sym: closes[sym][end] / closes[sym][start] - 1 for sym in syms
+                if start in closes[sym] and end in closes[sym]}
+
+    for window, name in ((cfg.short_window, RS_SHORT), (cfg.long_window, RS_LONG)):
+        ret_eq[window] = ret_w[window] = spy_ret[window] = None
+        if len(t) <= window:
+            continue
+        start = t[-1 - window]
+        spy_ret[window] = spy_close[t0] / spy_close[start] - 1
+        rets = window_rets(fresh, start, t0)
+        computable.add(name)
+        participants[name] = set(rets)
+        if _covered(len(rets), n, cfg):
+            ret_eq[window], ret_w[window] = _combine(rets, weights)
+            values[name] = _basis(ret_eq[window], ret_w[window], cfg) - spy_ret[window]
+
+    span, lag = cfg.long_window, cfg.change_lag
+    if len(t) > span + lag:
+        s0, t1, s1 = t[-1 - span], t[-1 - lag], t[-1 - lag - span]
+        syms = [sym for sym in fresh if all(d in closes[sym] for d in (t0, s0, t1, s1))]
+        computable.add(RS_CHANGE)
+        participants[RS_CHANGE] = set(syms)
+        if _covered(len(syms), n, cfg):
+            now = _basis(*_combine(window_rets(syms, s0, t0), weights), cfg)
+            then = _basis(*_combine(window_rets(syms, s1, t1), weights), cfg)
+            values[RS_CHANGE] = ((now - (spy_close[t0] / spy_close[s0] - 1))
+                                 - (then - (spy_close[t1] / spy_close[s1] - 1)))
+
+    for length, name in ((cfg.ma_short, MA_SHORT), (cfg.ma_long, MA_LONG)):
+        above = {sym: own[sym][-1].close > fmean(b.close for b in own[sym][-length:])
+                 for sym in fresh if len(own[sym]) >= length}
+        computable.add(name)
+        participants[name] = set(above)
+        if _covered(len(above), n, cfg):
+            values[name] = sum(above.values()) / len(above)
+
+    recent, base = cfg.volume_recent, cfg.volume_baseline
+    ratios: dict[str, float] = {}
+    for sym in fresh:
+        vols = [b.volume for b in own[sym][-(recent + base):]]
+        if len(vols) < recent + base or any(v is None for v in vols):
+            continue
+        baseline = fmean(vols[:base])
+        if baseline > 0:
+            ratios[sym] = fmean(vols[base:]) / baseline
+    computable.add(VOLUME)
+    participants[VOLUME] = set(ratios)
+    if _covered(len(ratios), n, cfg):
+        values[VOLUME] = median(ratios.values())
+
+    for name in METRIC_FIELDS:
+        used[name] = len(participants[name])
+    for sym in fresh:
+        if any(sym not in participants[name] for name in computable):
+            excluded[sym] = SHORT_HISTORY
+    return PriceConfirmation(as_of=as_of, bar_date=t0, members=n, ret_eq=ret_eq, ret_w=ret_w,
+                             spy_ret=spy_ret, used=used, excluded=dict(sorted(excluded.items())),
+                             **values)
+
+
+def price_confirmation(db: Database, basket: Sequence[BasketMember], as_of: str,
+                       cfg: PriceCfg | None = None) -> PriceConfirmation:
+    """Load the bars ``basket`` and the benchmark need up to ``as_of`` and confirm (read-only).
+
+    ``cfg`` defaults to ``load_settings(db).price``.
+    """
+    cfg = cfg or load_settings(db).price
+    symbols = [m.symbol for m in basket] + [cfg.benchmark]
+    return confirm_from_bars(basket, load_bars(db, symbols, as_of, bars_needed(cfg)), as_of, cfg)
+
+
+def forward_excess(db: Database, basket: Sequence[BasketMember], trade_date: str,
+                   horizon_days: int, cfg: PriceCfg | None = None) -> float | None:
+    """Basket return minus benchmark return over the ``horizon_days`` sessions after ``trade_date``.
+
+    For grading calls (WP6.1). Base: the close of the newest benchmark session on or before
+    ``trade_date`` (the call is made after that close). End: the close of the ``horizon_days``-th
+    benchmark session strictly after ``trade_date``; nothing later is read. A member counts only
+    with bars on both dates (one delisted mid-horizon drops out: a survivorship gap). The basket
+    return follows ``cfg.rs_basis``, normalized by the used members' weights.
+
+    None until the benchmark has ``horizon_days`` sessions after ``trade_date``, for an empty
+    basket, or when the members with both bars cover less than ``min_coverage`` of the basket.
+    """
+    if horizon_days < 1:
+        raise ValueError(f'horizon_days must be >= 1, got {horizon_days}')
+    trade_date = _check_trade_date(trade_date)
+    cfg = cfg or load_settings(db).price
+    weights = {m.symbol: m.weight for m in basket}
+    if not weights:
+        return None
+    bench = cfg.benchmark
+    after = load_bars_after(db, [bench], trade_date, horizon_days).get(bench, [])
+    if len(after) < horizon_days:
+        return None
+    end_date = after[horizon_days - 1].date
+    start = load_bars(db, [bench, *weights], trade_date, 1)
+    if bench not in start:
+        return None
+    base_date = start[bench][-1].date
+    end = load_bars(db, [*weights], end_date, 1)
+    rets = {sym: end[sym][-1].close / start[sym][-1].close - 1 for sym in weights
+            if sym in start and start[sym][-1].date == base_date
+            and sym in end and end[sym][-1].date == end_date}
+    if not _covered(len(rets), len(weights), cfg):
+        return None
+    bench_ret = after[horizon_days - 1].close / start[bench][-1].close - 1
+    return _basis(*_combine(rets, weights), cfg) - bench_ret

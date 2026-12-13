@@ -14,7 +14,8 @@ call, deliver by email/Discord/MCP/API, verified by an offline end-to-end replay
 
 ## Global Constraints
 
-- Free only: no paid data or API. LLM within the Gemini free tier by default: Flash-Lite ≤ 400 calls/day for intel, Flash ≤ 8/day (configurable caps, `intel_llm_usage` ledger, 429 → back off and degrade).
+- No paid data services. LLM: Claude by default (user, 2026-12-13: already paid) through the official `anthropic` SDK (pinned), Gemini an optional adapter. Model per purpose in config (spec §4.4; default plan A = `claude-opus-5-5` for every purpose until the user picks A/B/C). Annotation through the Message Batches API; system prompts cached; structured output via `messages.parse()` + pydantic; sync calls send `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`); check `stop_reason` (`refusal`, `max_tokens`) before reading content. `intel_llm_usage` ledger records tokens and USD per call; per-purpose daily USD caps; over cap or 429/529 → back off, local stages continue.
+- Scope: US stocks only (user, 2026-12-13). Ticker universe = `ticker` collection; benchmark SPY.
 - Never read `Deploy/.env`, `~/.config/databento/key` or any secret; never log cookies, keys or email addresses. Codex/subagent prompts must say: "Never read ~/.config/databento/key, Deploy/.env or any secrets. Do not call any paid Databento API."
 - Mongo is the source of truth; Qdrant is a rebuildable index. Every write idempotent (unique keys, upserts). All datetimes naive UTC; schedules in ET (Celery timezone `America/Toronto`).
 - Layers talk only through Mongo documents shaped by `intel/contracts.py`. Only the integrator (main session) changes contracts; a WP that needs a change stops and asks.
@@ -44,7 +45,7 @@ Legend: **Dep** = must be merged first. **Lane** = can run in parallel with othe
 | WP | Deliverable | Dep | Size |
 |---|---|---|---|
 | WP0.1 Contracts & store | `Intel/` package; `contracts.py` (pydantic: `ItemIn`, `Annotation`, `Story`, `Theme`, `BasketMember`, `ThemeMetric`, `Call`, `Alert`, `RoundResult`); mongoengine models for all §5.1 collections with unique indexes; `store/` idempotent upsert helpers; `config/` (defaults + `intel_setting` overrides); test harness `_intel_testdb.py` (Mongo) and `_intel_testqdrant.py`; contract round-trip tests; Celery queues `intel_ingest`, `intel_process` + routes | — | M |
-| WP0.2 LLM layer | `llm/base.py` `LLMClient` protocol (`annotate_batch(items, schema) -> list[...]`, `generate(prompt, schema)`, `summarize(text, schema)`); `llm/gemini.py` on `google-genai` (pinned) with JSON schema output; `llm/fake.py` recorded replay + record mode; `llm/quota.py` ledger with per-purpose daily caps, 429 back-off, model downgrade (Flash → Flash-Lite) | WP0.1 | M |
+| WP0.2 LLM layer | `llm/base.py` `LLMClient` protocol (`annotate_batch(items, schema) -> list[...]`, `generate(prompt, schema)`, `summarize(text, schema)`); `llm/claude.py` on `anthropic` (pinned): `messages.parse()` structured output, Message Batches for `annotate_batch` (submit → poll → results keyed by `custom_id`), prompt caching on the system prompt, refusal fallback; `llm/gemini.py` optional adapter (not built until asked); `llm/fake.py` recorded replay + record mode; `llm/quota.py` ledger (tokens, USD from a price table in config) with per-purpose daily USD caps and 429/529 back-off | WP0.1 | M |
 | WP0.3 Runtime & health | `Deploy/intel/` arm64 Dockerfile + entry (two workers + beat), `miner-qdrant` service, compose + `deploy.sh` wiring, `Detonator.send_plain_email`, `health.py` (per-stage `intel_state`, alert once per outage + recovery, thresholds from config), `tasks.py` skeleton with the §3.3 schedule table and tests that every ET weekday hour has exactly one X schedule | WP0.1 | M |
 
 ### M1 Ingest (one adapter per lane)
@@ -160,14 +161,14 @@ Priorities if time or quota is short: R1 (breaking + collection) > themes radar 
 6. Calls graded after synthetic bars advance 5 days; grading uses only bars after the call date.
 7. Pre-market brief and close report render (zh) with those sections; sent only to `INTEL_MAIL_RECEIVERS` (fake SMTP).
 8. API `/api/v1/intel/themes`, `/themes/{id}`, `/ticker/{sym}`, `/calls`, `/search?q=` return the planted objects; MCP tools return the same.
-9. `FakeLLM` switched to 429 halfway → pipeline completes local stages, annotation backlog recorded, no crash; resumes on next run.
+9. `FakeLLM` switched to 429 (or a `refusal`) halfway → pipeline completes local stages, annotation backlog recorded, no crash; resumes on next run.
 10. Health: stopping the X fake for 31 min of simulated time → one alert; restoring → one recovery.
 
 ## User inputs needed (and when)
 
 | Input | Needed by | Default if not given |
 |---|---|---|
-| Gemini key tier (free or billing enabled) | Wave 1 (WP0.2 caps) | free-tier caps above |
+| `ANTHROPIC_API_KEY` (Claude Console key) in `.env`; model plan A/B/C (spec §4.4) | R1 deploy | plan A, LLM stages idle without a key |
 | X burner cookies in `.env` (`INTEL_X_ACCOUNTS`), public list ID(s) | R1 deploy | X collector disabled, others run |
 | `INTEL_MAIL_RECEIVERS` in `.env` | R1 deploy | alerts logged only |
 | Discord application token + private server/channel IDs in `.env` | R2 deploy | Discord disabled |

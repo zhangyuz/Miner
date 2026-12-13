@@ -1,0 +1,152 @@
+"""Source management functions and the ``python -m intel.sources`` CLI."""
+import contextlib
+import io
+import unittest
+from types import SimpleNamespace
+
+from intel import sources
+from intel.config import DEFAULTS
+from intel.contracts import Source, SourceKind
+from intel.store import get
+
+from _intel_testdb import IntelDbTestCase
+
+UC = 'UC' + 'a1B2c3D4e5F6g7H8i9J0k_'   # synthetic, 24 chars
+
+
+class SourceKeyTest(unittest.TestCase):
+    def test_source_key_normalizes_and_rejects(self):
+        self.assertEqual(sources.source_key('x_account', '@SomeUser'), 'x:someuser')
+        self.assertEqual(sources.source_key(SourceKind.X_LIST, ' 12345 '), 'xlist:12345')
+        self.assertEqual(sources.source_key('youtube', UC), f'yt:{UC}')
+        self.assertEqual(sources.source_key('rss', 'my_feed-1'), 'rss:my_feed-1')
+        for kind, ident in (('x_list', 'abc'), ('x_account', 'way_too_long_handle_x'),
+                            ('youtube', 'UCshort'), ('rss', 'Bad Slug'), ('gdelt', 'q'),
+                            ('nope', 'x')):
+            with self.subTest(kind=kind, ident=ident), self.assertRaises(ValueError):
+                sources.source_key(kind, ident)
+
+    def test_parse_channel_id(self):
+        html = f'<head><link rel="canonical" href="https://www.youtube.com/channel/{UC}"></head>'
+        self.assertEqual(sources.parse_channel_id(html), UC)
+        self.assertIsNone(sources.parse_channel_id('<head></head>'))
+
+    def test_resolve_handle_uses_injected_get(self):
+        calls = []
+
+        def fake_get(url, **kwargs):
+            calls.append((url, kwargs))
+            return SimpleNamespace(
+                text=f'<link rel="canonical" href="https://www.youtube.com/channel/{UC}">',
+                raise_for_status=lambda: None)
+
+        self.assertEqual(sources.resolve_youtube_channel('@demo', DEFAULTS.news, get=fake_get), UC)
+        url, kwargs = calls[0]
+        self.assertEqual(url, 'https://www.youtube.com/@demo')
+        self.assertEqual(kwargs['timeout'], DEFAULTS.news.timeout_s)
+        self.assertEqual(kwargs['headers']['User-Agent'], DEFAULTS.news.user_agent)
+
+        def no_id(url, **kwargs):
+            return SimpleNamespace(text='<html></html>', raise_for_status=lambda: None)
+
+        with self.assertRaises(ValueError):
+            sources.resolve_youtube_channel('demo', DEFAULTS.news, get=no_id)
+
+
+class SourcesDbTest(IntelDbTestCase):
+    def test_add_new_defaults(self):
+        rss = sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
+        self.assertEqual((rss.key, rss.kind, rss.name, rss.enabled, rss.flash),
+                         ('rss:feed', 'rss', 'feed', True, True))
+        xl = sources.add_source(self.db, 'x_list', '42', name='Macro list')
+        self.assertEqual((xl.key, xl.name, xl.flash), ('xlist:42', 'Macro list', False))
+        with self.assertRaises(ValueError):
+            sources.add_source(self.db, 'rss', 'nourl')
+
+    def test_add_existing_keeps_flags_updates_url(self):
+        sources.add_source(self.db, 'rss', 'feed', name='Feed', url='https://example.com/a')
+        sources.set_enabled(self.db, 'rss:feed', False)
+        sources.set_flash(self.db, 'rss:feed', False)
+        sources.set_weight(self.db, 'rss:feed', 2.5)
+        again = sources.add_source(self.db, 'rss', 'feed', url='https://example.com/b', flash=True)
+        self.assertEqual(self.db.intel_source.count_documents({}), 1)
+        self.assertEqual((again.url, again.name, again.enabled, again.flash, again.weight),
+                         ('https://example.com/b', 'Feed', False, False, 2.5))
+
+    def test_seed_adds_every_default_once(self):
+        first = sources.seed_defaults(self.db, DEFAULTS)
+        self.assertEqual(sorted(first), sorted(f'rss:{s}' for s in DEFAULTS.news.default_feeds))
+        self.assertEqual(sources.seed_defaults(self.db, DEFAULTS), [])
+        stored = sources.list_sources(self.db, 'rss')
+        self.assertEqual(len(stored), 9)
+        self.assertTrue(all(s.flash and s.enabled for s in stored))
+        cnbc = get(self.db, Source, key='rss:cnbc_top')
+        self.assertEqual((cnbc.name, cnbc.url), DEFAULTS.news.default_feeds['cnbc_top'])
+
+    def test_seed_keeps_user_flags(self):
+        sources.seed_defaults(self.db, DEFAULTS)
+        sources.set_enabled(self.db, 'rss:ft_markets', False)
+        sources.set_flash(self.db, 'rss:ft_markets', False)
+        sources.set_weight(self.db, 'rss:ft_markets', 3)
+        sources.seed_defaults(self.db, DEFAULTS)
+        ft = get(self.db, Source, key='rss:ft_markets')
+        self.assertEqual((ft.enabled, ft.flash, ft.weight), (False, False, 3.0))
+
+    def test_enabled_sources_filters_kind_and_enabled(self):
+        sources.add_source(self.db, 'youtube', UC)
+        sources.add_source(self.db, 'youtube', 'UC' + 'z' * 22)
+        sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
+        sources.set_enabled(self.db, 'yt:UC' + 'z' * 22, False)
+        self.assertEqual([s.key for s in sources.enabled_sources(self.db, 'youtube')],
+                         [f'yt:{UC}'])
+        self.assertEqual(len(sources.list_sources(self.db)), 3)
+
+    def test_setters_unknown_key_false(self):
+        self.assertFalse(sources.set_enabled(self.db, 'rss:none', True))
+        self.assertFalse(sources.set_flash(self.db, 'rss:none', True))
+        self.assertFalse(sources.set_weight(self.db, 'rss:none', 1))
+
+    def test_set_weight_out_of_range_rejected(self):
+        sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
+        for bad in (-0.1, 5.1):
+            with self.subTest(weight=bad), self.assertRaises(ValueError):
+                sources.set_weight(self.db, 'rss:feed', bad)
+
+    def _cli(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = sources.main(list(argv), db=self.db)
+        return code, out.getvalue()
+
+    def test_cli_add_list_disable(self):
+        self.assertEqual(self._cli('add-rss', 'feed', 'https://example.com/rss', '--no-flash')[0], 0)
+        self.assertEqual(self._cli('add-x', '@Someone', '--flash')[0], 0)
+        self.assertEqual(self._cli('add-xlist', '777', '--name', 'Lst')[0], 0)
+        self.assertEqual(self._cli('add-youtube', UC, '--lang', 'zh-Hans,en')[0], 0)
+        self.assertEqual(self._cli('disable', 'rss:feed')[0], 0)
+        self.assertEqual(self._cli('weight', 'x:someone', '2')[0], 0)
+        code, out = self._cli('list')
+        self.assertEqual(code, 0)
+        for key in ('rss:feed', 'x:someone', 'xlist:777', f'yt:{UC}'):
+            self.assertIn(key, out)
+        feed = get(self.db, Source, key='rss:feed')
+        self.assertEqual((feed.enabled, feed.flash), (False, False))
+        someone = get(self.db, Source, key='x:someone')
+        self.assertEqual((someone.flash, someone.weight), (True, 2.0))
+        self.assertEqual(get(self.db, Source, key=f'yt:{UC}').languages, ['zh-Hans', 'en'])
+
+    def test_cli_seed_and_flash(self):
+        code, out = self._cli('seed')
+        self.assertEqual(code, 0)
+        self.assertIn('9', out)
+        self.assertEqual(self._cli('unflash', 'rss:wsj_markets')[0], 0)
+        self.assertFalse(get(self.db, Source, key='rss:wsj_markets').flash)
+
+    def test_cli_errors_exit_1(self):
+        self.assertEqual(self._cli('enable', 'rss:none')[0], 1)
+        self.assertEqual(self._cli('add-xlist', 'not-a-number')[0], 1)
+        self.assertEqual(self._cli('weight', 'rss:none', '9')[0], 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

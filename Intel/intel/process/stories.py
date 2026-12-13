@@ -77,7 +77,8 @@ def source_kind(item: Item) -> SourceKind:
 
 
 def story_id_for(item_id: str) -> str:
-    """The id of the story ``item_id`` founds: deterministic, so a replay or re-cluster reuses it."""
+    """The id of the story ``item_id`` founds: a pure function of the item id, so a replay after a
+    crash founds the same story again rather than a second one."""
     return 'st_' + hashlib.sha1(('intel:story:' + item_id).encode()).hexdigest()[:12]
 
 
@@ -376,8 +377,8 @@ class _Round:
 
 def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore) -> ClusterResult:
     """One round over the clustering backlog, oldest first; stops at the first failing item (it and
-    the rest stay pending). Skipped while ``rebuild_vectors`` holds its lease (payloads written
-    during a rebuild would be lost at the swap)."""
+    the rest stay pending). Skipped, or stopped before the next item, while ``rebuild_vectors``
+    holds its lease (payloads written during a rebuild would be lost at the swap)."""
     result = ClusterResult()
     if rebuild_running(db, settings):
         result.skip(REBUILD_NOTE)
@@ -400,6 +401,9 @@ def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore)
         result.fail(f'read vectors: {type(exc).__name__}: {exc}')
         return result
     for item in items:
+        if rebuild_running(db, settings):     # a rebuild that starts mid-round stops it
+            result.skip(REBUILD_NOTE)
+            break
         try:
             rnd.cluster(item, vecs.get(item.item_id))
         except Exception as exc:  # pylint: disable=broad-exception-caught

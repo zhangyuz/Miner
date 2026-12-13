@@ -474,6 +474,20 @@ class ClusterPendingTest(StoryDbTest):
         self.assertTrue(res.ok)
         self.assertEqual((res.saved, len(res.skipped), self.pending()), (0, 1, ['x:1']))
 
+    def test_rebuild_starting_mid_round_stops_it(self):
+        self.add(tweet(1), e(0))
+        self.add(tweet(2, minutes=1), e(1))
+        real = self.vectors.set_item_payload
+
+        def payload_then_rebuild(ids, **kw):
+            real(ids, **kw)
+            claim_rebuild_lease(self.db, self.settings)
+        with mock.patch.object(self.vectors, 'set_item_payload', payload_then_rebuild):
+            res = self.run_round()
+        self.assertTrue(res.ok)
+        self.assertEqual((res.saved, res.skipped, self.pending()),
+                         (1, [stories_mod.REBUILD_NOTE], ['x:2']))
+
     def test_vector_read_failure_fails_round(self):
         self.add(tweet(1), e(0))
         with mock.patch.object(self.vectors, 'item_vectors', side_effect=RuntimeError('down')):

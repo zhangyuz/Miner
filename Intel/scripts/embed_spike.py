@@ -1,0 +1,156 @@
+"""WP2.1 embedding spike: separation, latency and memory of candidate fastembed models.
+
+Not part of the package or the test suite. Downloads models (once) into the cache dir.
+
+    python Intel/scripts/embed_spike.py --model intfloat/multilingual-e5-large --prefix 'query: '
+    python Intel/scripts/embed_spike.py --all          # every candidate, one subprocess each
+
+Each run prints one JSON line: AUC (all pairs and the cross-lingual subset), the Youden threshold, the
+cosine distribution per label, ms/item for short (corpus, batch 32), medium (500 chars, batch 32) and
+long (1,500 chars, batch 8 and 32) texts, and peak RSS after each step. Corpus: Intel/test/fixtures/wp2.1/pairs.jsonl (synthetic).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import resource
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PAIRS = HERE.parent / 'test' / 'fixtures' / 'wp2.1' / 'pairs.jsonl'
+CACHE = os.path.expanduser('~/.cache/miner-intel-models')
+QWEN_INSTRUCT = ('Instruct: Given a financial news post, retrieve posts that report the same event\n'
+                 'Query:')
+
+CANDIDATES = [
+    ('intfloat/multilingual-e5-large', 'query: '),
+    ('intfloat/multilingual-e5-large', 'passage: '),
+    ('Qwen/Qwen3-Embedding-0.6B-Q', ''),
+    ('Qwen/Qwen3-Embedding-0.6B-Q', QWEN_INSTRUCT),
+    ('sentence-transformers/paraphrase-multilingual-mpnet-base-v2', ''),
+]
+
+
+def rss_mb() -> float:
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / 1e6 if sys.platform == 'darwin' else peak / 1e3   # bytes on macOS, KiB on Linux
+
+
+def auc(pos: list[float], neg: list[float]) -> float:
+    """Probability that a random positive scores above a random negative (ties count half)."""
+    wins = sum((p > n) + 0.5 * (p == n) for p in pos for n in neg)
+    return wins / (len(pos) * len(neg))
+
+
+def youden(pos: list[float], neg: list[float]) -> tuple[float, float, float, float]:
+    """Threshold t (predict same-story when cos >= t) maximising TPR - FPR; also TPR, FPR."""
+    best = (-1.0, 0.0, 0.0, 0.0)
+    for t in sorted(set(pos + neg)):
+        tpr = sum(p >= t for p in pos) / len(pos)
+        fpr = sum(n >= t for n in neg) / len(neg)
+        if tpr - fpr > best[0]:
+            best = (tpr - fpr, t, tpr, fpr)
+    j, t, tpr, fpr = best
+    # place the threshold midway between t and the next lower score so it is not on a sample
+    lower = [s for s in pos + neg if s < t]
+    mid = (t + max(lower)) / 2 if lower else t
+    return round(mid, 4), round(j, 3), round(tpr, 3), round(fpr, 3)
+
+
+def long_texts(rows: list[dict], n: int = 64, chars: int = 1500) -> list[str]:
+    sents = [r[s] for r in rows for s in ('a', 'b')]
+    out = []
+    for i in range(n):
+        buf, k = '', i
+        while len(buf) < chars:
+            buf += sents[k % len(sents)] + ' '
+            k += 7
+        out.append(buf[:chars])
+    return out
+
+
+def timed(model, texts: list[str], batch: int, runs: int = 3) -> float:
+    """Median ms/item of embedding ``texts`` with the given batch size."""
+    per = []
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        list(model.embed(texts, batch_size=batch))
+        per.append((time.perf_counter() - t0) * 1000 / len(texts))
+    return round(statistics.median(per), 1)
+
+
+def run_one(name: str, prefix: str, threads: int | None, buckets: set[str]) -> dict:
+    import numpy as np
+    from fastembed import TextEmbedding
+
+    rows = [json.loads(line) for line in PAIRS.read_text(encoding='utf-8').splitlines()]
+    t0 = time.perf_counter()
+    model = TextEmbedding(name, cache_dir=CACHE, threads=threads)
+    load_s = time.perf_counter() - t0
+    rss_load = rss_mb()
+
+    def emb(texts):
+        return np.array(list(model.embed([prefix + t for t in texts], batch_size=32)))
+
+    a, b = emb([r['a'] for r in rows]), emb([r['b'] for r in rows])
+    cos = (a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1))
+    pos = [float(c) for c, r in zip(cos, rows) if r['label'] == 1]
+    neg = [float(c) for c, r in zip(cos, rows) if r['label'] == 0]
+    x_pos = [float(c) for c, r in zip(cos, rows) if r['label'] == 1 and r['langs'] == 'zh-en']
+    x_neg = [float(c) for c, r in zip(cos, rows) if r['label'] == 0 and r['langs'] == 'zh-en']
+    thr, j, tpr, fpr = youden(pos, neg)
+    short = [prefix + r[s] for r in rows for s in ('a', 'b')]
+    short = (short * 2)[:256]
+    medium = [prefix + t for t in long_texts(rows, n=128, chars=500)]
+    long = [prefix + t for t in long_texts(rows)]
+    list(model.embed(short[:32], batch_size=32))   # warm-up
+    # least to most memory-hungry; ru_maxrss is monotonic, so each reading is the peak so far
+    speed = {}
+    for label, texts, batch in (('short_b32', short, 32), ('medium_b32', medium, 32),
+                                ('long_b8', long, 8), ('long_b32', long, 32)):
+        if label not in buckets:
+            continue
+        speed[label] = {'ms_item': timed(model, texts, batch), 'rss_mb': round(rss_mb())}
+    worst = sorted(zip(cos, rows), key=lambda cr: cr[0] if cr[1]['label'] else -cr[0])
+    return {
+        'model': name, 'prefix': prefix.split('\n')[0][:24], 'threads': threads or 0, 'dim': a.shape[1],
+        'auc': round(auc(pos, neg), 4), 'auc_zh_en': round(auc(x_pos, x_neg), 4),
+        'threshold': thr, 'youden_j': j, 'tpr': tpr, 'fpr': fpr,
+        'pos_min': round(min(pos), 3), 'pos_median': round(statistics.median(pos), 3),
+        'neg_median': round(statistics.median(neg), 3), 'neg_max': round(max(neg), 3),
+        'speed': speed,
+        'loadavg_1m': round(os.getloadavg()[0], 1),
+        'load_s': round(load_s, 1), 'rss_load_mb': round(rss_load), 'rss_peak_mb': round(rss_mb()),
+        'hardest_pos': [r['id'] for c, r in worst if r['label'] == 1][:3],
+        'hardest_neg': [r['id'] for c, r in worst if r['label'] == 0][:3],
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--model')
+    ap.add_argument('--prefix', default='')
+    ap.add_argument('--threads', type=int, default=0)
+    ap.add_argument('--all', action='store_true')
+    ap.add_argument('--buckets', default='short_b32,medium_b32,long_b8,long_b32',
+                    help='timing buckets to run (comma-separated; empty = quality only)')
+    args = ap.parse_args()
+    if args.all:
+        for name, prefix in CANDIDATES:
+            for threads in (0, 2):
+                subprocess.run([sys.executable, __file__, '--model', name, '--prefix', prefix,
+                                '--threads', str(threads)], check=False)
+        return 0
+    print(json.dumps(run_one(args.model, args.prefix, args.threads or None,
+                                        set(filter(None, args.buckets.split(',')))), ensure_ascii=False),
+          flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

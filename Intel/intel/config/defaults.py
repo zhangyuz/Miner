@@ -138,7 +138,7 @@ class EmbedCfg(Section):
     dim: Count = 768
     text_prefix: str = ''                     # prepended to every text (e5 models need 'query: ')
     batch_size: Count = 32
-    max_chars: Count = 1000                   # cut before tokenising; bounds per-item latency
+    max_chars: Count = 500                    # ~128 tokens (the model's training length); bounds latency
     cache_dir: str = '~/.cache/miner-intel-models'
     threads: Annotated[int, Field(ge=0)] = 0  # onnxruntime intra-op threads; 0 = its default
     qdrant_url: str = 'http://qdrant:6333'

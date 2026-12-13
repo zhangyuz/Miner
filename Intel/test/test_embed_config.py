@@ -20,6 +20,7 @@ class EmbedCfgDefaultsTest(unittest.TestCase):
         self.assertEqual(cfg.same_story_threshold, 0.62)
         self.assertEqual(cfg.qdrant_url, 'http://qdrant:6333')
         self.assertEqual(cfg.batch_size, 32)
+        self.assertEqual(cfg.max_chars, 500)
 
     def test_embed_is_last_settings_field(self):
         self.assertEqual(list(IntelSettings.model_fields)[-1], 'embed')

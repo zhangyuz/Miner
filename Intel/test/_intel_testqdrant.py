@@ -55,7 +55,7 @@ class IntelQdrantTestCase(unittest.TestCase):
 
     def setUp(self):
         super().setUp()
-        self.qdrant = QdrantClient(url=test_qdrant_url(), timeout=10, check_compatibility=False)
+        self.qdrant = QdrantClient(url=test_qdrant_url(), timeout=60, check_compatibility=False)
         self.qprefix = f'test_{uuid.uuid4().hex}_'
         self.addCleanup(self._drop_prefixed)
 

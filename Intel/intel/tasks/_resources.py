@@ -9,8 +9,8 @@ or dictionary is ever shared between processes. A changed config builds a new on
   onnxruntime's CPU memory arena off by default (``runtime.embed_mem_arena``).
 - ``vector_store``: ``VectorStore`` on ``qdrant_url(cfg.qdrant_url)`` (env ``INTEL_QDRANT_URL``
   wins), ``ensure_collections()`` once; a failure is not cached, the next round retries.
-- ``linker``: the ticker ``Linker``, rebuilt when older than ``runtime.linker_max_age_hours``; one
-  below ``tickers.min_universe`` symbols is not kept.
+- ``linker``: the ticker ``Linker``, rebuilt when older than ``runtime.linker_max_age_hours``; a
+  rebuild below ``tickers.min_universe`` symbols is not kept (the previous one stays in use).
 """
 from __future__ import annotations
 
@@ -132,5 +132,7 @@ def linker(db: Database, settings: IntelSettings, now: datetime | None = None,
         return held.obj
     built = (build or _build_dictionary)(db, cfg)
     if len(built.symbols) < cfg.min_universe:
-        return built        # empty or partial ticker collection: link_items fails; rebuild next round
+        # empty or partial ticker collection (being refilled): keep linking with the previous
+        # dictionary, or let link_items fail without one; either way rebuild next round
+        return held.obj if held else built
     return _keep('linker', cfg, built, now)

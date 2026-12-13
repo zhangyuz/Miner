@@ -152,6 +152,26 @@ class ResourcesTest(unittest.TestCase):
         self.assertIs(res.linker('db', DEFAULTS, now=NOW, build=build), full)
         self.assertEqual(len(built), 2)
 
+    def test_previous_linker_kept_when_rebuild_is_partial(self):
+        """The ticker collection being refilled at rebuild time must not stop linking."""
+        class Small:
+            symbols = {'A'}
+
+        builds = [FullLinker(), Small(), FullLinker()]
+        calls = []
+
+        def build(db, cfg):
+            calls.append(1)
+            return builds[len(calls) - 1]
+
+        age = timedelta(hours=DEFAULTS.runtime.linker_max_age_hours, seconds=1)
+        good = res.linker('db', DEFAULTS, now=NOW, build=build)
+        self.assertIs(res.linker('db', DEFAULTS, now=NOW + age, build=build), good)
+        # the partial rebuild did not reset the age: the next round tries again
+        fresh = res.linker('db', DEFAULTS, now=NOW + age, build=build)
+        self.assertIs(fresh, builds[2])
+        self.assertEqual(len(calls), 3)
+
     def test_linker_rebuilt_on_ticker_config_change(self):
         built = []
 

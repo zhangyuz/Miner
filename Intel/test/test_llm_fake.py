@@ -44,6 +44,11 @@ class FakeLLMTest(unittest.TestCase):
         self.assertTrue(res['x:1001'].annotation.breaking_candidate)
         self.assertEqual(res[RSS].annotation.event_type, 'macro_data')
         self.assertEqual(res['x:404'].outcome, Outcome.FAILED)
+        self.assertEqual(fake.in_flight(), {'x:1001', RSS, 'x:404'})    # delivered, not acked
+        again, = fake.collect_annotations()                              # at-least-once
+        self.assertEqual((again.batch_id, again.status), (sub.batch_id, 'ended'))
+        self.assertTrue(fake.ack(sub.batch_id))
+        self.assertFalse(fake.ack(sub.batch_id))
         self.assertEqual(fake.in_flight(), set())
         self.assertEqual(fake.collect_annotations(), [])
 

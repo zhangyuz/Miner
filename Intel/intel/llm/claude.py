@@ -33,7 +33,7 @@ from intel.llm import prompts, quota
 from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T,
                             TokenUsage, decode_custom_id, encode_custom_id)
 from intel.llm.schemas import AnnotationOut, to_annotation
-from intel.store import find, insert_new, set_fields
+from intel.store import find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)
 
@@ -224,55 +224,81 @@ class ClaudeClient:
                            in_flight=tuple(skipped), failed=tuple(failed))
 
     def collect_annotations(self) -> list[BatchCollect]:
+        """Deliver every ended, un-acked batch (at least once) and poll running ones.
+
+        Each batch is handled on its own: an unexpected error (Mongo, an unpriced model) is logged
+        on that batch and the run moves on; only a 429/529 ends the run early.
+        """
         if not self.available:
             return []
         now = utcnow()
-        rt = self._settings.llm_runtime
         out: list[BatchCollect] = []
         for rec in self._open_batches():
-            age_s = (now - rec.submitted_at).total_seconds()
-            if rec.status == 'in_progress':
-                if age_s < rt.batch_poll_minutes * 60:
-                    continue
-                try:
-                    batch = self._sdk.messages.batches.retrieve(rec.batch_id)
-                except anthropic.NotFoundError:
-                    out.append(self._give_up(rec, 'batch not found', now))
-                    continue
-                except anthropic.AnthropicError as exc:
-                    self._rate_limited(rec.model, exc, now)
-                    outcome, error = _api_failure(exc)
-                    if age_s > rt.batch_give_up_hours * 3600:
-                        out.append(self._give_up(rec, error, now))
-                        continue
-                    set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, last_error=error)
-                    if outcome == Outcome.RATE_LIMITED:
-                        break                       # no more requests this run
-                    continue
-                if batch.processing_status != 'ended':
-                    if age_s > rt.batch_give_up_hours * 3600:
-                        out.append(self._give_up(rec, f'still {batch.processing_status}', now))
-                    continue
-                rec = LlmBatch.model_validate({**rec.model_dump(), 'status': 'ended',
-                                               'ended_at': batch.ended_at or now})
-                set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, status='ended',
-                           ended_at=rec.ended_at)
             try:
-                by_id = self._read_results(rec)
+                collected, stop = self._collect_one(rec, now)
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                # Isolation: this batch stays open and is retried next run; others go on.
+                log.exception('llm batch %s collect failed', rec.batch_id)
+                self._note_error(rec, f'collect error: {type(exc).__name__}: {exc}')
+                continue
+            if collected is not None:
+                out.append(collected)
+            if stop:
+                break
+        return out
+
+    def ack(self, batch_id: str) -> bool:
+        rec = get(self._db, LlmBatch, batch_id=batch_id)
+        if rec is None or rec.status != 'ended':
+            return False
+        set_fields(self._db, LlmBatch, {'batch_id': batch_id}, status='collected',
+                   collected_at=utcnow())
+        return True
+
+    def _note_error(self, rec: LlmBatch, error: str) -> None:
+        try:
+            set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, last_error=error[:500])
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception('llm batch %s: could not record error', rec.batch_id)
+
+    def _collect_one(self, rec: LlmBatch, now: datetime) -> tuple[BatchCollect | None, bool]:
+        """(result to deliver or None, stop the run) for one open batch."""
+        rt = self._settings.llm_runtime
+        age_s = (now - rec.submitted_at).total_seconds()
+        if rec.status == 'in_progress':
+            if age_s < rt.batch_poll_minutes * 60:
+                return None, False
+            try:
+                batch = self._sdk.messages.batches.retrieve(rec.batch_id)
+            except anthropic.NotFoundError:
+                return self._give_up(rec, 'batch not found', now), False
             except anthropic.AnthropicError as exc:
                 self._rate_limited(rec.model, exc, now)
                 outcome, error = _api_failure(exc)
-                set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, last_error=error)
-                log.warning('llm batch %s results: %s', rec.batch_id, error)
-                ended_s = (now - (rec.ended_at or rec.submitted_at)).total_seconds()
-                if ended_s > rt.batch_results_give_up_hours * 3600:
-                    out.append(self._give_up(rec, f'results unreadable: {error}', now))
-                    continue
-                if outcome == Outcome.RATE_LIMITED:
-                    break                           # no more requests this run
-                continue                            # this batch next run; others now
-            out.append(self._collect_ended(rec, by_id, now))
-        return out
+                if age_s > rt.batch_give_up_hours * 3600:
+                    return self._give_up(rec, error, now), False
+                self._note_error(rec, error)
+                return None, outcome == Outcome.RATE_LIMITED
+            if batch.processing_status != 'ended':
+                if age_s > rt.batch_give_up_hours * 3600:
+                    return self._give_up(rec, f'still {batch.processing_status}', now), False
+                return None, False
+            rec = LlmBatch.model_validate({**rec.model_dump(), 'status': 'ended',
+                                           'ended_at': batch.ended_at or now})
+            set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, status='ended',
+                       ended_at=rec.ended_at)
+        try:
+            by_id = self._read_results(rec)
+        except anthropic.AnthropicError as exc:
+            self._rate_limited(rec.model, exc, now)
+            outcome, error = _api_failure(exc)
+            self._note_error(rec, error)
+            log.warning('llm batch %s results: %s', rec.batch_id, error)
+            ended_s = (now - (rec.ended_at or rec.submitted_at)).total_seconds()
+            if ended_s > rt.batch_results_give_up_hours * 3600:
+                return self._give_up(rec, f'results unreadable: {error}', now), False
+            return None, outcome == Outcome.RATE_LIMITED
+        return self._collect_ended(rec, by_id, now), False
 
     def _give_up(self, rec: LlmBatch, error: str, now: datetime) -> BatchCollect:
         set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, status='failed',
@@ -288,7 +314,7 @@ class ClaudeClient:
                 for entry in self._sdk.messages.batches.results(rec.batch_id)}
 
     def _collect_ended(self, rec: LlmBatch, by_id: dict[str, Any], now: datetime) -> BatchCollect:
-        """Map an ended batch's results, book usage, mark it collected."""
+        """Map an ended batch's results and book its usage once; it stays open until acked."""
         results: list[ItemAnnotation] = []
         usage = TokenUsage()
         billed = 0
@@ -307,12 +333,14 @@ class ClaudeClient:
                 results.append(ItemAnnotation(item_id, outcome, error=f'errored: {kind}'))
             else:                                   # expired, canceled
                 results.append(ItemAnnotation(item_id, Outcome.FAILED, error=result.type))
-        if billed:
-            quota.record(self._db, self._settings, ANNOTATE, rec.model, usage, calls=billed,
-                         batch=True, now=now)
-        set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, status='collected',
-                   collected_at=now)
-        return BatchCollect(rec.batch_id, 'collected', tuple(results))
+        if rec.usage_booked_at is None:
+            # Book, then mark. A crash between the two re-books on the next read (over-count, the
+            # safe side for caps); the store has no conditional set to make the pair atomic.
+            if billed:
+                quota.record(self._db, self._settings, ANNOTATE, rec.model, usage, calls=billed,
+                             batch=True, now=now)
+            set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, usage_booked_at=now)
+        return BatchCollect(rec.batch_id, 'ended', tuple(results))
 
     @staticmethod
     def _annotation(item_id: str, message: Any, now: datetime) -> ItemAnnotation:

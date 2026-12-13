@@ -359,7 +359,7 @@ class CollectTest(ClaudeTestCase):
         random.Random(7).shuffle(entries)
         self.sdk.results_replies.append(iter(entries))
         collected, = self.client.collect_annotations()
-        self.assertEqual(collected.status, 'collected')
+        self.assertEqual(collected.status, 'ended')
         by_id = {r.item_id: r for r in collected.results}
         self.assertEqual(list(by_id), ids)
         self.assertEqual({k: v.outcome for k, v in by_id.items()}, {
@@ -372,14 +372,29 @@ class CollectTest(ClaudeTestCase):
         self.assertIsNone(by_id['x:refused'].annotation)
         self.assertEqual(by_id['x:exp'].error, 'expired')
         rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
-        self.assertEqual(rec.status, 'collected')
-        self.assertIsNotNone(rec.collected_at)
+        self.assertEqual(rec.status, 'ended')                   # delivered, not yet acked
+        self.assertIsNotNone(rec.usage_booked_at)
         self.assertEqual(rec.ended_at, datetime(2026, 12, 13, 15, 0))
         row, = self.usage_rows()
         self.assertEqual((row.purpose, row.calls, row.input_tokens), ('annotate', 4, 400))
         self.assertAlmostEqual(row.usd, 4 * (100 * 0.1 + 50 * 0.5) / 1e6 * 0.5)
+        self.assertEqual(self.client.in_flight(), set(ids))      # until the caller acks
+
+        # Caller crashed before saving: the next run re-reads the same results, books nothing.
+        self.sdk.results_replies.append(iter(entries))
+        again, = self.client.collect_annotations()
+        self.assertEqual({r.item_id: r.outcome for r in again.results},
+                         {k: v.outcome for k, v in by_id.items()})
+        self.assertEqual(self.usage_rows()[0].calls, 4)
+
+        self.assertTrue(self.client.ack('msgbatch_1'))
+        rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
+        self.assertEqual(rec.status, 'collected')
+        self.assertIsNotNone(rec.collected_at)
         self.assertEqual(self.client.in_flight(), set())
         self.assertEqual(self.client.collect_annotations(), [])     # nothing left
+        self.assertFalse(self.client.ack('msgbatch_1'))             # already acked
+        self.assertFalse(self.client.ack('no_such_batch'))
 
     def test_collect_skips_young_and_running(self):
         self._open(['x:1'], age=timedelta(minutes=1), batch_id='young')
@@ -479,6 +494,32 @@ class CollectTest(ClaudeTestCase):
         collected, = self.client.collect_annotations()
         self.assertEqual([r.outcome for r in collected.results],
                          [Outcome.RATE_LIMITED, Outcome.RATE_LIMITED, Outcome.FAILED])
+
+
+    def test_one_batch_crashing_does_not_drop_others(self):
+        self._open(['x:a'], batch_id='first', status='ended', age=timedelta(minutes=30))
+        self._open(['x:ok'], batch_id='second', status='ended', age=timedelta(minutes=10))
+        ok = lambda item_id: iter([
+            _entry(item_id, {'type': 'succeeded', 'message': _msg(json.dumps(ANN))})])
+        self.sdk.results_replies.extend([ok('x:a'), ok('x:ok')])
+        real_record, calls = claude.quota.record, []
+
+        def flaky_record(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError('mongo hiccup')
+            return real_record(*args, **kwargs)
+
+        with mock.patch.object(claude.quota, 'record', side_effect=flaky_record):
+            collected = self.client.collect_annotations()
+        self.assertEqual([c.batch_id for c in collected], ['second'])
+        first = get(self.db, LlmBatch, batch_id='first')
+        self.assertEqual((first.status, first.usage_booked_at), ('ended', None))
+        self.assertIn('mongo hiccup', first.last_error)
+        # next run delivers the first batch and books it once
+        self.sdk.results_replies.extend([ok('x:a'), ok('x:ok')])
+        self.assertEqual(len(self.client.collect_annotations()), 2)
+        self.assertEqual(sum(r.calls for r in self.usage_rows()), 2)
 
 
 class MessageTypeTest(unittest.TestCase):

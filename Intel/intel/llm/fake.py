@@ -129,18 +129,25 @@ class FakeLLM:
                            failed=tuple(failed))
 
     def collect_annotations(self) -> list[BatchCollect]:
+        """Like the real client: ended batches come back on every run until acked."""
         if not self._available:
             return []
         out = []
-        for batch_id in list(self._batches):
-            batch = self._batches[batch_id]
+        for batch_id, batch in self._batches.items():
             batch['polls'] += 1
             if batch['polls'] <= self.collect_delay:
                 continue
-            del self._batches[batch_id]
-            out.append(BatchCollect(batch_id, 'collected',
-                                    tuple(self._annotate(item) for item in batch['items'])))
+            if batch.get('results') is None:
+                batch['results'] = tuple(self._annotate(item) for item in batch['items'])
+            out.append(BatchCollect(batch_id, 'ended', batch['results']))
         return out
+
+    def ack(self, batch_id: str) -> bool:
+        batch = self._batches.get(batch_id)
+        if batch is None or batch.get('results') is None:
+            return False
+        del self._batches[batch_id]
+        return True
 
     def _annotate(self, item: Item) -> ItemAnnotation:
         if item.item_id in self.refuse:

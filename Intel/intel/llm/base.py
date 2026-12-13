@@ -96,9 +96,14 @@ class BatchSubmit:
 
 @dataclass(frozen=True)
 class BatchCollect:
-    """A batch that finished (``collected``) or was given up (``failed``) during this collect run."""
+    """One batch's results from a collect run.
+
+    ``ended``: the results are delivered at least once: the same batch comes back on every collect
+    run until the caller saves its results and calls ``ack(batch_id)``. ``failed``: the batch was
+    given up (every item failed); it needs no ack.
+    """
     batch_id: str
-    status: Literal['collected', 'failed']
+    status: Literal['ended', 'failed']
     results: tuple[ItemAnnotation, ...] = ()
     error: str = ''
 
@@ -113,7 +118,10 @@ class LLMClient(Protocol):
         """Queue items for annotation (one request per item). Items already in flight are skipped."""
 
     def collect_annotations(self) -> list[BatchCollect]:
-        """Collect every open annotation batch that has ended; leave running ones for a later run."""
+        """Results of every ended, un-acked annotation batch; running ones wait for a later run."""
+
+    def ack(self, batch_id: str) -> bool:
+        """The caller saved this batch's results: stop delivering it. False if not ended/unknown."""
 
     def in_flight(self) -> set[str]:
         """Item ids in annotation batches that are not collected yet."""

@@ -65,6 +65,10 @@ Ennis | Shattuck | Sinclair | Westwood | Silvia | Trevi | Kemper | Ferguson | Ba
 # indexes, exchanges, data providers and market terms
 Dow | Nasdaq | S&P | CME | MSCI | SPX | Cboe | CRISPR | 3D | PDF | NOV | RTX | TKO | IBEX | BILL
 BARK | CARGO | ANI | APA | NI | ON | On | PAR | PROG | REV | SAB | TAT | Tron | Constellation
+# generic Title-Case phrases in headlines (2026-12-13 review); the longer legal names still match
+Financial Institutions | Critical Metals | Public Service | Oil States | Community Health
+Power Solutions | Information Services | Diversified Energy | Citizens | Travelers | Diodes
+Global Payments | Green Dot | Group 1 | Service Corporation | People Incorporated
 # media brands and tech terms that are mostly not the listed company
 Fox | Fox News | APi | GRAIL
 # words that also name a better-known company (the derived alias would pick the wrong one)
@@ -76,6 +80,18 @@ Value Line | Ready Capital | Wave Life | Achieve Life | Life Time | One Stop | S
 Strategic Education | Global Industrial | Global Medical | Industrial Logistics | Commercial Vehicle
 Real Brokerage | Bank First | Mind Medicine | Matrix Service | Energy Recovery | Black Diamond
 City Office | International Business | Grid Dynamics | Mobile Infrastructure | Advanced Energy
+'''))
+
+# Phrases that contain an alias or symbol but are not the company (case-insensitive). A phrase hit
+# that starts earlier, or starts at the same place and is longer, suppresses the alias hit. Kept
+# for names whose company sense dominates otherwise (Meta, Oracle, Amazon, Zoom, Arm, Lucid, Ford).
+BLOCK_PHRASES = frozenset(_lines('''
+Oracle of Omaha | Meta-analysis | Meta analysis | Meta-analyses | Phase III | World War III
+Super Group stage | Henry Ford | Gerald Ford | Harrison Ford | Tom Ford | Mr Ford | Mr. Ford
+Ford Foundation | Amazon rainforest | Amazon River | Amazon basin | Amazon jungle | Zoom in
+Zoom out | Zoom into | Lucid dream | Lucid dreams | Lucid dreaming | Arm wrestling | Arm's length
+Arm in arm | Best Buy now | Five Below zero | Dell'Oro | Expand Energy Production | Chewy toy
+Workday morning
 '''))
 
 # Upper-case symbols that are ordinary words or acronyms when written without ``$`` (bare match

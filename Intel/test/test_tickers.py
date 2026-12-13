@@ -19,6 +19,12 @@ def universe_rows() -> list[dict]:
     return json.loads((FIXTURES / 'universe.json').read_text())['rows']
 
 
+def snapshot_rows() -> list[dict]:
+    """The 2026-12-13 ticker collection: public symbol/name pairs."""
+    return [{'ticker': t, 'name': n}
+            for t, n in json.loads((FIXTURES / 'universe_snapshot.json').read_text())['rows']]
+
+
 class ConfigTest(IntelDbTestCase):
     def test_defaults_section(self):
         self.assertEqual(CFG.universe_collection, 'ticker')
@@ -236,6 +242,42 @@ class LinkerTest(unittest.TestCase):
         self.assertEqual(found, [('NVDA', 'cashtag', '$NVDA'), ('AAPL', 'name', 'Apple')])
 
 
+class SnapshotLinkerTest(unittest.TestCase):
+    """Rules that need the full universe (generic Title-Case names live there)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.linker = build_dictionary(snapshot_rows(), CFG)
+
+    def check(self, cases: dict[str, list[str]]):
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(symbols(self.linker, text), expected)
+
+    def test_block_phrases(self):
+        self.check({
+            'Oracle of Omaha Buffett buys': [], 'Meta-analysis shows lags': [],
+            'Henry Ford would be proud. Mr Ford said hi': [],
+            "Ford Foundation grants; Ford's CEO Farley": ['F'],
+            'Amazon rainforest fires; Amazon River drought': [], 'Arm wrestling between': [],
+            'Lucid dreams of a soft landing': [], 'Zoom in on the chart': [],
+            "Dell'Oro Group report": [], 'Phase III trial; World War III fears': [],
+            'Super Group stage of the World Cup': [], 'Best Buy now, pay later': [],
+            'Five Below zero temperatures': [], 'Vows to Expand Energy Production': [],
+            'Lucid and Zoom and Arm rally': ['LCID', 'ZM', 'ARM'],
+        })
+
+    def test_generic_title_case_names(self):
+        self.check({name: [] for name in (
+            'Rules for Financial Institutions', 'Critical Metals Supply', 'Public Service Announcement',
+            'Oil States Push Back', 'Community Health Centers', 'Power Solutions for AI',
+            'Information Services Sector', 'Diversified Energy Sources', 'Citizens Rally',
+            'Holiday Travelers', 'Diodes and Transistors', 'Global Payments Volume Hits Record',
+            'Green Dot on the chart')})
+        self.check({'Community Health Systems cuts': ['CYH'], 'Travelers Companies beats': ['TRV'],
+                    'Oil States International': ['OIS']})
+
+
 class AuditTest(unittest.TestCase):
     def test_audit(self):
         linker = build_dictionary(universe_rows(), CFG)
@@ -245,6 +287,10 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(report['single_word_names'], [('Apple', 'AAPL'), ('Lucid', 'LCID'),
                                                        ('Oracle', 'ORCL')])
         self.assertEqual(report['bare_symbols'], ['HOOD', 'IBM', 'SNOW'])
+        multi = audit(linker, {'bank', 'of', 'america', 'home', 'depot', 'morgan', 'stanley'})
+        self.assertIn(('Bank of America', 'BAC'), multi['multi_word_names'])
+        self.assertIn(('Home Depot', 'HD'), multi['multi_word_names'])
+        self.assertNotIn(('Morgan Stanley', 'MS'), multi['multi_word_names'])   # curated
 
 
 class DictionaryCacheTest(IntelDbTestCase):

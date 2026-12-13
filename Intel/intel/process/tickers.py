@@ -144,13 +144,13 @@ def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
 
 @dataclass(frozen=True)
 class Match:
-    symbol: str
-    kind: Literal['cashtag', 'symbol', 'name']
+    symbol: str | None                                # None only for internal block hits
+    kind: Literal['cashtag', 'symbol', 'name', 'block']
     start: int
     end: int                                          # exclusive
 
 
-_KIND_RANK = {'cashtag': 0, 'symbol': 1, 'name': 2}
+_KIND_RANK = {'block': -1, 'cashtag': 0, 'symbol': 1, 'name': 2}
 _SOURCE = {'cashtag': MentionSource.CASHTAG, 'symbol': MentionSource.SYMBOL,
            'name': MentionSource.NAME}
 
@@ -171,7 +171,7 @@ def _rows(source: Database | Collection | Iterable[Mapping], cfg: TickerCfg) -> 
 def _data_digest() -> str:
     data = [sorted(ticker_data.NAME_STOPLIST), sorted(ticker_data.SYMBOL_STOPLIST),
             sorted(ticker_data.ALIASES.items()), sorted(ticker_data.PREFERRED),
-            sorted(ticker_data.ZH_NAMES.items())]
+            sorted(ticker_data.ZH_NAMES.items()), sorted(ticker_data.BLOCK_PHRASES)]
     return hashlib.sha256(json.dumps(data, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -187,10 +187,13 @@ class Linker:
                        for s in listed}
         self.symbols = frozenset(self._canon.values())
         self._aliases = self._build_aliases(rows)
+        entries: dict[str, tuple[str, str | None]] = dict(self._aliases)
+        for phrase in ticker_data.BLOCK_PHRASES:
+            entries[_alias_key(phrase)] = (_normalize(phrase)[0], None)
         self._automaton = ahocorasick.Automaton()
-        for key, (form, symbol) in self._aliases.items():
-            self._automaton.add_word(key, (form, symbol))
-        if self._aliases:
+        for key, value in entries.items():
+            self._automaton.add_word(key, value)
+        if entries:
             self._automaton.make_automaton()
 
     # -- building
@@ -261,7 +264,8 @@ class Linker:
         out, end = [], 0
         for m in candidates:
             if m.start >= end:
-                out.append(Match(m.symbol, m.kind, pos[m.start], pos[m.end]))
+                if m.kind != 'block':
+                    out.append(Match(m.symbol, m.kind, pos[m.start], pos[m.end]))
                 end = m.end
         return out
 
@@ -312,7 +316,7 @@ class Linker:
     def _names(self, text: str, shouting: bool) -> list[Match]:
         """Alias hits. In shouting text case says nothing: only exact, non-acronym spellings
         (Chinese names, NVIDIA) count; acronyms are treated like bare symbols."""
-        if not self._aliases:
+        if not len(self._automaton):
             return []
         out = []
         for last, (form, symbol) in self._automaton.iter(_fold(text)):
@@ -322,6 +326,9 @@ class Linker:
             if _is_word_char(form[-1]) and end < len(text) and _is_word_char(text[end]):
                 continue
             span = text[start:end]
+            if symbol is None:
+                out.append(Match(None, 'block', start, end))
+                continue
             if shouting and (span != form or _is_acronym(form, self.cfg.acronym_max_len)):
                 continue
             if _case_ok(span, form, self.cfg.acronym_max_len):
@@ -353,11 +360,16 @@ def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> 
     """Candidates to review after the universe changes (``words``: lower-case dictionary words;
     ``acronyms``: upper-case acronyms common in market text):
     ``single_word_names`` derived one-word aliases that are dictionary words and not stoplisted;
+    ``multi_word_names`` derived aliases made only of dictionary words (generic phrases);
     ``bare_symbols`` symbols that would match without ``$`` and are words or acronyms."""
     return {
         'single_word_names': sorted(
             (form, symbol) for key, (form, symbol) in linker._aliases.items()
             if ' ' not in key and key in words and key not in linker._curated),
+        'multi_word_names': sorted(
+            (form, symbol) for key, (form, symbol) in linker._aliases.items()
+            if ' ' in key and key not in linker._curated
+            and all(w in words or w in _CONNECTORS for w in re.findall(r"[a-z][a-z']*", key))),
         'bare_symbols': sorted(s for s in linker._canon if linker._bare_ok(s)
                                and (s.lower() in words or s in acronyms)),
     }

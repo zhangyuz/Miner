@@ -171,6 +171,9 @@ class NewsCfg(Section):
     max_text_chars: Count = 2000
     # A feed whose newest entry is older than this counts as failed (silently dead feeds).
     stale_feed_hours: Count = 96
+    # An entry dated up to this far past fetch time is clock skew: stored at fetch time but not
+    # marked date_estimated (WP-I). Further in the future, the date is not trusted.
+    future_tolerance_minutes: Annotated[int, Field(ge=0)] = 10
     # Regexes searched in the cleaned title; matches are not news (quote and analysis pages,
     # section landing pages, bare tickers).
     exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',

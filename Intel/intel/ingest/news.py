@@ -109,8 +109,9 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
     if not text:                          # no title and no summary: nothing to read
         return None
     stated = _entry_time(entry)
-    estimated = stated is None or stated > now      # fetch time stands in for it
-    published = now if estimated else stated
+    # fetch time stands in for a missing or future date; a few minutes ahead is clock skew
+    estimated = stated is None or stated > now + timedelta(minutes=cfg.future_tolerance_minutes)
+    published = now if estimated else min(stated, now)
     return Item(item_id='rss:' + hashlib.sha1(ident.encode()).hexdigest(), kind=ItemKind.NEWS,
                 source_key=source.key, author=author or source.name, published_at=published,
                 fetched_at=now, title=title, text=text[:cfg.max_text_chars], url=link, lang=lang,

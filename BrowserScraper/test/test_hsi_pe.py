@@ -37,3 +37,120 @@ class HsiPeDeriveTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+import os  # noqa: E402
+import uuid  # noqa: E402
+from datetime import datetime  # noqa: E402
+from unittest.mock import patch  # noqa: E402
+from urllib.parse import urlparse  # noqa: E402
+
+from mongoengine import connect, disconnect  # noqa: E402
+from pymongo import MongoClient  # noqa: E402
+from pymongo.errors import PyMongoError  # noqa: E402
+
+from browserscraper._hsi_pe import recompute_hsi_derived, store_hsi_anchors  # noqa: E402
+from dataminer.models import MarketPe  # noqa: E402
+
+TEST_URI = os.environ.get('DATAMINER_TEST_MONGO_URI', 'mongodb://127.0.0.1:27028')
+LAST_CLOSED = '20261202'
+
+
+def _mongo_available() -> bool:
+    if urlparse(TEST_URI).port == 27017:
+        return False                      # never the production database
+    client = MongoClient(TEST_URI, serverSelectionTimeoutMS=1000)
+    try:
+        client.admin.command('ping')
+        return True
+    except PyMongoError:
+        return False
+    finally:
+        client.close()
+
+
+class FakeCalendar:
+    def hk_trade_dates_since(self, start_date, end_date=''):
+        end_date = end_date or LAST_CLOSED
+        return sorted((d for d in DAYS if start_date < d <= end_date), reverse=True)
+
+    def last_closed_hk_trade_date(self):
+        return LAST_CLOSED
+
+
+class FakeShovel:
+    def get_ticker_daily_info(self, ticker, start_date, end_date, interval='1d'):
+        assert ticker == '^HSI'
+        lo, hi = (d if isinstance(d, str) else d.strftime('%Y%m%d') for d in (start_date, end_date))
+        days = [d for d in sorted(CLOSES) if lo <= d <= hi]
+        return DataFrame({'trade_date': [datetime.strptime(d, '%Y%m%d').strftime('%Y,%m,%d,%H,%M,%S,%f') for d in days],
+                          'close': [CLOSES[d] for d in days]})
+
+
+def rows(*items):
+    return DataFrame([{'day': d, 'pe': pe, 'yoy_change': 0.0} for d, pe in items])
+
+
+@unittest.skipUnless(_mongo_available(), 'test MongoDB not running on DATAMINER_TEST_MONGO_URI')
+class HsiPeStoreTest(unittest.TestCase):
+    def setUp(self):
+        disconnect()
+        self.db_name = f'minertest_{uuid.uuid4().hex}'
+        connect(db=self.db_name, host=TEST_URI)
+        MarketPe.ensure_indexes()
+        self.patches = [patch('browserscraper._hsi_pe._tcs', return_value=FakeCalendar()),
+                        patch('browserscraper._hsi_pe._mds', return_value=FakeShovel())]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        client = MongoClient(TEST_URI)
+        client.drop_database(self.db_name)
+        client.close()
+        disconnect()
+
+    def doc(self, day):
+        return MarketPe.objects(idx='hsi', trade_date=datetime.strptime(day, '%Y%m%d'))
+
+    def snapshot(self):
+        return sorted((d.idx, d.trade_date, d.source, d.pe, d.in_series) for d in MarketPe.objects())
+
+    def test_late_anchor_on_trading_day_replaces_derived_in_place(self):
+        MarketPe(idx='hsi', trade_date=datetime(2026, 12, 1), pe=12.48, source='derived', yoy_change=0).save()
+        self.assertEqual(store_hsi_anchors(rows(('20261201', 13.0))), ['20261201'])
+        self.assertEqual([(d.source, d.pe, d.in_series) for d in self.doc('20261201')], [('gurufocus', 13.0, True)])
+
+    def test_non_trading_anchor_stored_out_of_series(self):
+        store_hsi_anchors(rows(('20261101', 12.0)))
+        self.assertFalse(self.doc('20261101').first().in_series)
+
+    def test_existing_source_is_not_overwritten(self):
+        store_hsi_anchors(rows(('20261101', 12.0)))
+        self.assertEqual(store_hsi_anchors(rows(('20261101', 99.0))), [])
+        self.assertEqual(self.doc('20261101').first().pe, 12.0)
+
+    def test_recompute_fills_trading_days_from_anchors(self):
+        store_hsi_anchors(rows(('20261101', 12.0), ('20261201', 13.0)))
+        recompute_hsi_derived()
+        self.assertEqual({d.trade_date.strftime('%Y%m%d'): d.pe for d in MarketPe.objects(idx='hsi', source='derived')},
+                         {'20261102': 12.24, '20261103': 12.12, '20261202': 13.26})
+
+    def test_recompute_since_a_new_anchor_rewrites_only_later_days(self):
+        store_hsi_anchors(rows(('20261101', 12.0)))
+        recompute_hsi_derived()
+        self.assertEqual(self.doc('20261202').first().pe, 12.73)        # 12 * 26520 / 25000, before the 12-01 anchor
+        store_hsi_anchors(rows(('20261201', 13.0)))
+        recompute_hsi_derived('20261201')
+        self.assertEqual([self.doc(d).first().pe for d in ('20261102', '20261201', '20261202')], [12.24, 13.0, 13.26])
+
+    def test_recompute_is_idempotent_and_leaves_sources_and_other_indexes(self):
+        MarketPe(idx='spx', trade_date=datetime(2026, 11, 2), pe=25.0).save()
+        store_hsi_anchors(rows(('20261101', 12.0), ('20261201', 13.0)))
+        recompute_hsi_derived()
+        first = self.snapshot()
+        recompute_hsi_derived()
+        self.assertEqual(self.snapshot(), first)
+        self.assertIn(('spx', datetime(2026, 11, 2), 'gurufocus', 25.0, True), first)
+        self.assertEqual(len(first), 6)          # spx + 2 anchors + 3 derived, one per (idx, day)

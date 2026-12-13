@@ -23,7 +23,31 @@ class RecordingSender:
         self.names.append(name)
 
 
+BEAT_ARGV = ['celery', '--app=intel', 'beat', '--loglevel', 'INFO']
+WORKER_ARGV = ['celery', '--app=intel', 'worker', '-Q', 'intel_ingest', '--concurrency=2']
+
+
 class RuntimeTest(unittest.TestCase):
+    def test_worker_configure_does_not_touch_mongo(self):
+        """Only beat needs schedules; workers must not read Mongo while configuring (before fork)."""
+        from intel import runtime
+        sender = RecordingSender()
+        with patch.dict(os.environ, {'RUNTIME_ENV': 'PROD'}), patch.object(sys, 'argv', WORKER_ARGV), \
+                patch.object(runtime, 'stage_db', side_effect=AssertionError('Mongo touched')) as db:
+            runtime.setup_periodic_tasks(sender)
+        db.assert_not_called()
+        self.assertEqual(sender.names, [])
+
+    def test_worker_process_configures_without_schedules_or_mongo(self):
+        code = ('import sys; sys.argv = ["celery", "--app=intel", "worker", "-Q", "intel_process"]; '
+                'import intel.runtime as r; '
+                'r.stage_db = lambda: (_ for _ in ()).throw(AssertionError("Mongo touched")); '
+                'from celery.app.utils import find_app; print(len(find_app("intel").conf.beat_schedule))')
+        env = {**os.environ, 'RUNTIME_ENV': 'PROD'}
+        out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True,
+                             env=env, check=True).stdout
+        self.assertEqual(out.strip().splitlines()[-1], '0')
+
     def test_celery_finds_app_from_package(self):
         """`celery --app=intel worker|beat` resolves to the shared minerworkers app."""
         self.assertIs(find_app('intel'), app)
@@ -39,7 +63,8 @@ class RuntimeTest(unittest.TestCase):
 
     def test_beat_gets_intel_schedules_when_the_app_configures(self):
         """The signal is connected before the shared app is configured, as `celery --app=intel` does."""
-        code = ('from celery.app.utils import find_app; import intel.runtime as r; '
+        code = ('import sys; sys.argv = ["celery", "--app=intel", "beat"]; '
+                'from celery.app.utils import find_app; import intel.runtime as r; '
                 'from intel.config import DEFAULTS; r.beat_settings = lambda: DEFAULTS; '
                 'a = find_app("intel"); print(sorted(a.conf.beat_schedule))')
         env = {**os.environ, 'RUNTIME_ENV': 'PROD'}
@@ -54,7 +79,7 @@ class RuntimeTest(unittest.TestCase):
         with patch.dict(os.environ, {'RUNTIME_ENV': 'DEV'}):
             runtime.setup_periodic_tasks(sender)
         self.assertEqual(sender.names, [])
-        with patch.dict(os.environ, {'RUNTIME_ENV': 'PROD'}), \
+        with patch.dict(os.environ, {'RUNTIME_ENV': 'PROD'}), patch.object(sys, 'argv', BEAT_ARGV), \
                 patch.object(runtime, 'beat_settings', return_value=DEFAULTS):
             runtime.setup_periodic_tasks(sender)
         self.assertEqual(sender.names, [e.name for e in build_schedules(DEFAULTS)])
@@ -65,7 +90,7 @@ class RuntimeTest(unittest.TestCase):
         bad = DEFAULTS.model_copy(update={'cadence': DEFAULTS.cadence.model_copy(
             update={'x_peak_start_hour': 20, 'x_peak_end_hour': 4})})   # bypasses validation
         sender = RecordingSender()
-        with patch.dict(os.environ, {'RUNTIME_ENV': 'PROD'}), \
+        with patch.dict(os.environ, {'RUNTIME_ENV': 'PROD'}), patch.object(sys, 'argv', BEAT_ARGV), \
                 patch.object(runtime, 'beat_settings', return_value=bad), \
                 self.assertLogs('Intel.runtime', level='ERROR'):
             runtime.setup_periodic_tasks(sender)

@@ -5,6 +5,8 @@ that merely import ``intel.contracts`` never register intel schedules in their o
 """
 from __future__ import annotations
 
+import sys
+
 from celery import Celery
 from celery.signals import worker_ready
 from detonator import get_logger, is_prod, make_db_connection
@@ -35,11 +37,21 @@ def beat_settings() -> IntelSettings:
         return DEFAULTS
 
 
+def is_beat_process() -> bool:
+    """True in ``celery ... beat``; workers configure the same app but need no schedules."""
+    return 'beat' in sys.argv[1:]
+
+
 @app.on_after_configure.connect
 def setup_periodic_tasks(sender: Celery, **kwargs) -> None:
-    """Intel schedules, production only (cadence changes need a container restart)."""
+    """Intel schedules, production beat only (cadence changes need a container restart).
+
+    Workers return before touching Mongo, so no connection is opened before they fork.
+    """
     if not is_prod():
         _logger.info('Skipping intel periodic tasks outside production')
+        return
+    if not is_beat_process():
         return
     try:
         count = register_schedules(sender, beat_settings())

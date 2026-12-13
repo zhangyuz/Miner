@@ -26,6 +26,15 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(set(cfg.chunk_hours), {'day', 'hour', '15min'})
         self.assertTrue(cfg.base_url.startswith('https://api.gdeltproject.org/'))
 
+    def test_chunk_hours_validated(self):
+        from intel.config.defaults import GdeltClient as Cfg
+        for bad in ({'day': 8760, 'hour': 168, '15min': 48},      # a week asks GDELT for days
+                    {'day': 8760, 'hour': 144, '15min': 72},
+                    {'day': 100, 'hour': 144, '15min': 48},       # daily chunks must be whole days
+                    {'day': 8760, 'hour': 144}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                Cfg(chunk_hours=bad)
+
 
 class QueryTest(unittest.TestCase):
     def test_phrases_quoted_and_or_grouped(self):

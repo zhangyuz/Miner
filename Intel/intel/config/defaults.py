@@ -160,6 +160,8 @@ class GdeltClient(Section):
             raise ValueError(f'chunk_hours keys must be day, hour, 15min: {sorted(self.chunk_hours)}')
         if self.chunk_hours['hour'] >= 168 or self.chunk_hours['15min'] >= 72:
             raise ValueError('chunk_hours too long for the resolution GDELT would return')
+        if self.chunk_hours['day'] % 24:
+            raise ValueError('chunk_hours.day must be whole days')
         return self
 
 

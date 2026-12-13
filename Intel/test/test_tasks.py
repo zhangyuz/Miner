@@ -1,0 +1,183 @@
+"""Schedule table, queue routing and the stage runner behind every intel task."""
+import unittest
+from datetime import timedelta
+from unittest.mock import patch
+
+from celery.schedules import crontab
+from minerworkers import app
+
+from intel.config import DEFAULTS
+from intel.contracts import RoundResult, StageState
+from intel.store import get
+from intel.tasks import build_schedules, ingest, process, register_schedules
+from intel.tasks._stage import NotWired, run_stage
+
+from _intel_testdb import IntelDbTestCase
+
+
+def with_cadence(**changes):
+    return DEFAULTS.model_copy(update={'cadence': DEFAULTS.cadence.model_copy(update=changes)})
+
+
+def queue_of(task_name):
+    return app.amqp.router.route({}, task_name)['queue'].name
+
+
+class ScheduleTest(unittest.TestCase):
+    def x_entries(self, settings=DEFAULTS):
+        return [e for e in build_schedules(settings) if e.name.startswith('intel-x-')]
+
+    def assert_one_x_schedule_per_hour(self, settings):
+        entries = self.x_entries(settings)
+        for e in entries:
+            self.assertIsInstance(e.schedule, crontab, e.name)
+            self.assertIs(e.task, ingest.collect_x)
+        for dow in range(7):                      # celery crontab: 0 = Sunday
+            for hour in range(24):
+                hits = [e.name for e in entries
+                        if dow in e.schedule.day_of_week and hour in e.schedule.hour]
+                self.assertEqual(len(hits), 1, f'dow={dow} hour={hour}: {hits}')
+
+    def test_every_et_hour_has_exactly_one_x_schedule(self):
+        self.assert_one_x_schedule_per_hour(DEFAULTS)
+        self.assert_one_x_schedule_per_hour(with_cadence(x_peak_start_hour=6, x_peak_end_hour=18))
+        self.assert_one_x_schedule_per_hour(with_cadence(x_peak_start_hour=0, x_peak_end_hour=24))
+
+    def test_peak_is_every_three_minutes_4_to_19_weekdays(self):
+        peak = {e.name: e for e in self.x_entries()}['intel-x-peak']
+        self.assertEqual(peak.schedule.minute, set(range(0, 60, 3)))
+        self.assertEqual(peak.schedule.hour, set(range(4, 20)))
+        self.assertEqual(peak.schedule.day_of_week, {1, 2, 3, 4, 5})
+        self.assertEqual(peak.expires_s, 144)
+        for e in self.x_entries():
+            if e.name != 'intel-x-peak':
+                self.assertEqual(e.schedule.minute, set(range(0, 60, 10)), e.name)
+
+    def test_peak_start_not_before_end_rejected(self):
+        with self.assertRaises(ValueError):
+            build_schedules(with_cadence(x_peak_start_hour=20, x_peak_end_hour=20))
+        with self.assertRaises(ValueError):
+            build_schedules(with_cadence(x_peak_minutes=61))
+
+    def test_interval_schedule_kinds(self):
+        by_name = {e.name: e for e in build_schedules(with_cadence(annotate_minutes=7))}
+        self.assertEqual(by_name['intel-news'].schedule.minute, set(range(0, 60, 5)))
+        discover = by_name['intel-discover-themes'].schedule
+        self.assertEqual((discover.minute, discover.hour), ({0}, set(range(0, 24, 2))))
+        self.assertEqual(by_name['intel-annotate'].schedule, timedelta(minutes=7))
+        self.assertEqual(by_name['intel-health'].schedule.minute, set(range(0, 60, 10)))
+
+    def test_time_of_day_rows_on_weekdays(self):
+        by_name = {e.name: e for e in build_schedules(DEFAULTS)}
+        for name, (hour, minute) in {'intel-after-close': (17, 15), 'intel-grade-calls': (17, 15),
+                                     'intel-premarket-brief': (8, 30),
+                                     'intel-close-report': (17, 30)}.items():
+            s = by_name[name].schedule
+            self.assertEqual((s.hour, s.minute, s.day_of_week), ({hour}, {minute}, {1, 2, 3, 4, 5}))
+            self.assertEqual(by_name[name].expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
+
+    def test_schedule_names_unique_and_expiry_positive(self):
+        entries = build_schedules(DEFAULTS)
+        self.assertEqual(len({e.name for e in entries}), len(entries))
+        self.assertTrue(all(e.expires_s > 0 for e in entries))
+
+    def test_register_schedules_adds_every_entry(self):
+        calls = []
+
+        class Sender:
+            def add_periodic_task(self, schedule, sig, name, expires):
+                calls.append((name, sig.task, expires))
+
+        n = register_schedules(Sender(), DEFAULTS)
+        self.assertEqual(n, len(build_schedules(DEFAULTS)))
+        self.assertIn(('intel-news', 'intel.tasks.ingest.collect_news', 240), calls)
+
+
+class RoutingTest(unittest.TestCase):
+    def test_every_registered_intel_task_routes_to_an_intel_queue(self):
+        names = [n for n in app.tasks if n.startswith('intel.')]
+        self.assertGreaterEqual(len(names), 14)
+        for name in names:
+            self.assertTrue(queue_of(name).startswith('intel_'), name)
+
+    def test_ingest_tasks_on_ingest_queue_others_on_process(self):
+        for task in (ingest.collect_x, ingest.collect_news, ingest.collect_youtube,
+                     ingest.collect_gdelt):
+            self.assertEqual(queue_of(task.name), 'intel_ingest')
+        for task in (process.enrich, process.annotate, process.check_health, process.after_close):
+            self.assertEqual(queue_of(task.name), 'intel_process')
+
+
+class StageRunnerTest(IntelDbTestCase):
+    def run_stage(self, name, fn):
+        return run_stage(name, fn, db=self.db, settings=DEFAULTS)
+
+    def test_run_stage_records_ok_and_error(self):
+        self.run_stage('news', lambda db, s: RoundResult(saved=3))
+        self.assertIsNotNone(get(self.db, StageState, name='news').last_ok_at)
+        failed = RoundResult()
+        failed.fail('feed A down')
+        failed.fail('feed B malformed')
+        self.run_stage('youtube', lambda db, s: failed)
+        state = get(self.db, StageState, name='youtube')
+        self.assertIsNone(state.last_ok_at)
+        self.assertEqual(state.last_error, 'feed A down; feed B malformed')
+
+    def test_run_stage_exception_records_error(self):
+        def boom(db, s):
+            raise ConnectionError('network unreachable')
+        result = self.run_stage('x', boom)
+        self.assertFalse(result.ok)
+        self.assertIn('network unreachable', get(self.db, StageState, name='x').last_error)
+
+    def test_unwired_stage_is_silent(self):
+        def unwired(db, s):
+            raise NotWired('WP4.2')
+        self.assertIsNone(self.run_stage('discover_themes', unwired))
+        self.assertIsNone(get(self.db, StageState, name='discover_themes'))
+
+    def test_health_task_alerts_stale_stage(self):
+        from intel.health import record_ok
+        from intel.contracts import utcnow
+        record_ok(self.db, 'news', now=utcnow() - timedelta(hours=2))
+        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                patch('intel.tasks.process.mail_receivers', return_value=[]):
+            process.check_health()
+        self.assertTrue(get(self.db, StageState, name='news').alerted)
+        self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
+
+    def test_ingest_saved_items_chain_enrich(self):
+        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                patch.object(ingest, 'run_news_round', return_value=RoundResult(saved=2)), \
+                patch.object(process.enrich, 'apply_async') as enrich:
+            self.assertTrue(ingest.collect_news())
+        enrich.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
+
+    def test_ingest_without_new_items_does_not_chain(self):
+        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                patch.object(ingest, 'run_x_round', return_value=RoundResult(saved=0)), \
+                patch.object(process.enrich, 'apply_async') as enrich:
+            ingest.collect_x()
+        enrich.assert_not_called()
+
+    def test_enrich_backlog_triggers_annotate(self):
+        backlog = DEFAULTS.cadence.annotate_backlog
+        for count, expected in ((backlog - 1, 0), (backlog, 1)):
+            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                    patch.object(process, 'run_enrich_round', return_value=RoundResult(saved=1)), \
+                    patch.object(process, 'count_annotation_backlog', return_value=count), \
+                    patch.object(process.annotate, 'apply_async') as annotate:
+                process.enrich()
+            self.assertEqual(annotate.call_count, expected, count)
+
+    def test_unwired_backlog_count_does_not_break_enrich(self):
+        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                patch.object(process, 'run_enrich_round', return_value=RoundResult(saved=1)), \
+                patch.object(process.annotate, 'apply_async') as annotate:
+            self.assertTrue(process.enrich())
+        annotate.assert_not_called()
+        self.assertIsNotNone(get(self.db, StageState, name='enrich').last_ok_at)
+
+
+if __name__ == '__main__':
+    unittest.main()

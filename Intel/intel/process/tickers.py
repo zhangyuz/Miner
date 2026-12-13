@@ -349,11 +349,18 @@ def build_dictionary(source: Database | Collection | Iterable[Mapping],
     return linker
 
 
-def audit_aliases(linker: Linker, words: set[str]) -> list[tuple[str, str]]:
-    """Derived single-word aliases that are dictionary ``words`` (lower-case) and not stoplisted:
-    the candidates to review for ``ticker_data.NAME_STOPLIST`` after the universe changes."""
-    return sorted((form, symbol) for key, (form, symbol) in linker._aliases.items()
-                  if ' ' not in key and key in words and key not in linker._curated)
+def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> dict[str, list]:
+    """Candidates to review after the universe changes (``words``: lower-case dictionary words;
+    ``acronyms``: upper-case acronyms common in market text):
+    ``single_word_names`` derived one-word aliases that are dictionary words and not stoplisted;
+    ``bare_symbols`` symbols that would match without ``$`` and are words or acronyms."""
+    return {
+        'single_word_names': sorted(
+            (form, symbol) for key, (form, symbol) in linker._aliases.items()
+            if ' ' not in key and key in words and key not in linker._curated),
+        'bare_symbols': sorted(s for s in linker._canon if linker._bare_ok(s)
+                               and (s.lower() in words or s in acronyms)),
+    }
 
 
 # ---------------------------------------------------------------- the stage
@@ -398,8 +405,8 @@ def link_items(db: Database, settings: IntelSettings | None = None,
 
 
 def _main(argv: list[str] | None = None) -> None:
-    """``python -m intel.process.tickers audit --mongo-uri URI --db NAME --words FILE``: print
-    stoplist candidates from a ticker universe (read-only)."""
+    """``python -m intel.process.tickers audit --mongo-uri URI --db NAME --words FILE
+    [--acronyms FILE]``: print review candidates from a ticker universe (read-only)."""
     import argparse
 
     from pymongo import MongoClient
@@ -409,16 +416,23 @@ def _main(argv: list[str] | None = None) -> None:
     parser.add_argument('--mongo-uri', required=True)
     parser.add_argument('--db', required=True)
     parser.add_argument('--words', required=True, help='word list, one per line (lower-case kept)')
+    parser.add_argument('--acronyms', help='acronym list, one per line (upper-case kept)')
     args = parser.parse_args(argv)
     with open(args.words, encoding='utf-8') as fh:
         words = {w.strip() for w in fh if w.strip().islower()}
+    acronyms = set()
+    if args.acronyms:
+        with open(args.acronyms, encoding='utf-8') as fh:
+            acronyms = {w.strip() for w in fh if w.strip().isupper()}
     client = MongoClient(args.mongo_uri, serverSelectionTimeoutMS=5000)
     try:
         linker = build_dictionary(client[args.db])
     finally:
         client.close()
-    for form, symbol in audit_aliases(linker, words):
-        print(f'{form}\t{symbol}')
+    for section, entries in audit(linker, words, acronyms).items():
+        print(f'## {section} ({len(entries)})')
+        for entry in entries:
+            print('\t'.join(entry) if isinstance(entry, tuple) else entry)
 
 
 if __name__ == '__main__':

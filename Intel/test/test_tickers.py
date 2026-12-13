@@ -6,7 +6,7 @@ from intel.config import DEFAULTS, load_settings, save_overrides
 from datetime import datetime
 
 from intel.contracts import Item
-from intel.process.tickers import audit_aliases, build_dictionary, link_items, name_forms
+from intel.process.tickers import audit, build_dictionary, link_items, name_forms
 from intel.store import find, get, save_items
 
 from _intel_testdb import IntelDbTestCase
@@ -136,6 +136,19 @@ class LinkerTest(unittest.TestCase):
                          [('NVDA', 'cashtag')])
         self.assertEqual([m.source for m in self.linker.link('Nvidia, then NVDA')], ['symbol'])
 
+    def test_acronym_and_word_symbols(self):
+        extra = 'III DEA DEI ADP CCC ASIC RES DTI EXP KIDS MAPS DOCS FIVE CARS FLEX PAYS SUI SEI'
+        linker = build_dictionary(universe_rows() + [{'ticker': t, 'name': f'{t.title()} Widgets Inc.'}
+                                                     for t in extra.split()], CFG)
+        for text in ('Phase III trial meets endpoint', 'DEA moves to reschedule', 'DEI programs cut',
+                     'ADP private payrolls beat', 'Bonds rated CCC widened', 'Bitcoin ASIC miners',
+                     'RES at 6000 on ES', 'DTI ratios rising', 'CRM adoption in SMBs',
+                     'EXP date is Friday', 'KIDS menu prices', 'Google MAPS update', 'DOCS: read here',
+                     'FIVE reasons why', 'CARS and trucks', 'FLEX your gains', 'PAYS dividend',
+                     'SUI and SEI lead', 'COST of living'):
+            with self.subTest(text=text):
+                self.assertLessEqual(set(symbols(linker, text)), {'GOOGL'})
+
     def test_chinese(self):
         self.check({
             '英伟达大涨': ['NVDA'],
@@ -224,12 +237,14 @@ class LinkerTest(unittest.TestCase):
 
 
 class AuditTest(unittest.TestCase):
-    def test_audit_aliases(self):
+    def test_audit(self):
         linker = build_dictionary(universe_rows(), CFG)
-        words = {'apple', 'oracle', 'target', 'ford', 'lucid', 'zzz'}
+        words = {'apple', 'oracle', 'target', 'ford', 'lucid', 'zzz', 'snow', 'hood'}
+        report = audit(linker, words, acronyms={'IBM', 'CEO'})
         # Target is stoplisted, Ford is a curated alias (a deliberate choice): neither is reported.
-        self.assertEqual(audit_aliases(linker, words), [('Apple', 'AAPL'), ('Lucid', 'LCID'),
-                                                        ('Oracle', 'ORCL')])
+        self.assertEqual(report['single_word_names'], [('Apple', 'AAPL'), ('Lucid', 'LCID'),
+                                                       ('Oracle', 'ORCL')])
+        self.assertEqual(report['bare_symbols'], ['HOOD', 'IBM', 'SNOW'])
 
 
 class DictionaryCacheTest(IntelDbTestCase):

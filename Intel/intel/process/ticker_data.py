@@ -119,6 +119,9 @@ MOD | DTE | EVR | RTX | SPY | QQQ | IWM | DIA | AMC
 URI | TLS | MFA | RPC | ADV | STR | GIS | NSA | PSA | RPM | UTI | ACA | AGM | AFL | BDC | CIO | CMS
 CSR | FPS | INR | MMS | MSA | NPO | OSS | PCT | PII | QSR | SBC | SCI | ATM | SPAC | PIPE | KPI
 SBA | ARS | CRA | PROS
+# found by the 2026-12-13 review: acronyms and plain words written in capitals
+III | DEA | DEI | ADP | CCC | ASIC | RES | DTI | CRM | EXP | KIDS | MAPS | DOCS | FIVE | CARS | FLEX
+PAYS | SUI | SEI | COST
 '''))
 
 # alias = SYMBOL. Common names the ticker collection does not carry; override derived aliases.

@@ -144,6 +144,7 @@ class TickerCfg(Section):
     shout_upper_ratio: Annotated[float, Field(gt=0, le=1)] = 0.6
     shout_min_words: Count = 4
     acronym_max_len: Count = 4            # all-caps aliases up to this many letters match exactly
+    zh_cue_window: Count = 6              # chars around a guarded Chinese name searched for a stock cue
     truncated_name_len: Count = 31        # the ticker collection cuts names at this length
     legal_suffixes: tuple[str, ...] = (
         'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'companies', 'ltd',

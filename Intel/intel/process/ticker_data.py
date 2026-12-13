@@ -92,7 +92,15 @@ Ford Foundation | Amazon rainforest | Amazon River | Amazon basin | Amazon jungl
 Zoom out | Zoom into | Lucid dream | Lucid dreams | Lucid dreaming | Arm wrestling | Arm's length
 Arm in arm | Best Buy now | Five Below zero | Dell'Oro | Expand Energy Production | Chewy toy
 Workday morning
+# Chinese: a common word straddles the name (提高通胀, 中美光伏, 欧美银行, 美国银行业, 西部数据中心,
+# 反思科技, 带着礼来)
+提高通 | 美光伏 | 欧美银 | 美国银行业 | 西部数据中心 | 反思科 | 带着礼来
 '''))
+
+# Chinese names that are also everyday words (苹果 = apple, 应用材料 = applied materials): they count
+# only with a stock cue within ``TickerCfg.zh_cue_window`` characters, or the symbol in the text.
+ZH_GUARDED = frozenset(_lines('美银 | 高通 | 美光 | 苹果 | 应用材料'))
+ZH_STOCK_CUES = tuple(_lines('股 | 公司 | 财报 | 市值 | 营收 | 盘前 | 盘后 | 美股 | 目标价 | % | $'))
 
 # Upper-case symbols that are ordinary words or acronyms when written without ``$`` (bare match
 # skipped; cashtags still count). Dictionary words among listed symbols, minus those whose ticker sense

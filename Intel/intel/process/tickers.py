@@ -145,12 +145,12 @@ def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
 @dataclass(frozen=True)
 class Match:
     symbol: str | None                                # None only for internal block hits
-    kind: Literal['cashtag', 'symbol', 'name', 'block']
+    kind: Literal['cashtag', 'symbol', 'name', 'block', 'weak']   # block, weak: internal only
     start: int
     end: int                                          # exclusive
 
 
-_KIND_RANK = {'block': -1, 'cashtag': 0, 'symbol': 1, 'name': 2}
+_KIND_RANK = {'block': -1, 'cashtag': 0, 'symbol': 1, 'name': 2, 'weak': 2}
 _SOURCE = {'cashtag': MentionSource.CASHTAG, 'symbol': MentionSource.SYMBOL,
            'name': MentionSource.NAME}
 
@@ -171,7 +171,8 @@ def _rows(source: Database | Collection | Iterable[Mapping], cfg: TickerCfg) -> 
 def _data_digest() -> str:
     data = [sorted(ticker_data.NAME_STOPLIST), sorted(ticker_data.SYMBOL_STOPLIST),
             sorted(ticker_data.ALIASES.items()), sorted(ticker_data.PREFERRED),
-            sorted(ticker_data.ZH_NAMES.items()), sorted(ticker_data.BLOCK_PHRASES)]
+            sorted(ticker_data.ZH_NAMES.items()), sorted(ticker_data.BLOCK_PHRASES),
+            sorted(ticker_data.ZH_GUARDED), ticker_data.ZH_STOCK_CUES]
     return hashlib.sha256(json.dumps(data, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -267,7 +268,10 @@ class Linker:
                 if m.kind != 'block':
                     out.append(Match(m.symbol, m.kind, pos[m.start], pos[m.end]))
                 end = m.end
-        return out
+        # a guarded Chinese name without a stock cue counts only beside another company mention
+        strong = any(m.kind != 'weak' for m in out)
+        return [Match(m.symbol, 'name', m.start, m.end) if m.kind == 'weak' else m
+                for m in out if strong or m.kind != 'weak']
 
     def link(self, text: str) -> list[TickerMention]:
         """One mention per symbol, in order of first appearance; the strongest source wins
@@ -313,6 +317,14 @@ class Linker:
                 out.append(Match(self._canon[token], 'symbol', m.start(), m.end()))
         return out
 
+    def _stock_context(self, text: str, start: int, end: int, symbol: str) -> bool:
+        """A stock cue near ``text[start:end]``, or ``symbol`` written anywhere in the text."""
+        w = self.cfg.zh_cue_window
+        near = text[max(0, start - w):start] + ' ' + text[end:end + w]
+        if any(cue in near for cue in ticker_data.ZH_STOCK_CUES):
+            return True
+        return re.search(rf'(?<![A-Za-z0-9]){re.escape(symbol)}(?![A-Za-z0-9])', text) is not None
+
     def _names(self, text: str, shouting: bool) -> list[Match]:
         """Alias hits. In shouting text case says nothing: only exact, non-acronym spellings
         (Chinese names, NVIDIA) count; acronyms are treated like bare symbols."""
@@ -331,7 +343,9 @@ class Linker:
                 continue
             if shouting and (span != form or _is_acronym(form, self.cfg.acronym_max_len)):
                 continue
-            if _case_ok(span, form, self.cfg.acronym_max_len):
+            if form in ticker_data.ZH_GUARDED and not self._stock_context(text, start, end, symbol):
+                out.append(Match(symbol, 'weak', start, end))
+            elif _case_ok(span, form, self.cfg.acronym_max_len):
                 out.append(Match(symbol, 'name', start, end))
         return out
 

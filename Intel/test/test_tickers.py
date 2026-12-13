@@ -162,6 +162,18 @@ class LinkerTest(unittest.TestCase):
             '伯克希尔减持美国银行': ['BRK.B', 'BAC'],
         })
 
+    def test_chinese_substrings_and_guards(self):
+        self.check({
+            '美联储可能提高通胀目标': [], '中美光伏贸易摩擦升级': [], '欧美银行股普跌，美国银行业危机再起': [],
+            '东数西算：西部数据中心建设加速': [], '反思科技泡沫': [], '今年苹果价格上涨，果农增收': [],
+            '新型应用材料研究获突破': [], '他带着礼来拜年': [],
+            '高通股价大涨': ['QCOM'], '美光财报超预期': ['MU'], '苹果跌了2%': ['AAPL'],
+            '苹果手机销量下滑，但AAPL股价新高': ['AAPL'], '应用材料公司发布财报': ['AMAT'],
+            '西部数据涨停': ['WDC'], '思科裁员': ['CSCO'], '礼来减肥药': ['LLY'],
+            '美国银行和富国银行': ['BAC', 'WFC'], '特斯拉和苹果今天都跌了': ['TSLA', 'AAPL'],
+            '美光和闪迪继续创新高': ['MU', 'SNDK'],
+        })
+
     def test_share_classes_and_aliases(self):
         self.check({
             'Alphabet and Google': ['GOOGL'],

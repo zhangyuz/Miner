@@ -145,6 +145,7 @@ class StaleMinutes(Section):
     news: Minutes = 30
     youtube: Minutes = 120
     enrich: Minutes = 60             # four backstop intervals (cadence.enrich_minutes)
+    annotate: Minutes = 120          # scheduled every cadence.annotate interval; failures alert
 
 
 class Health(Section):

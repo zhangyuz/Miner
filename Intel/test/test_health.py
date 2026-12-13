@@ -140,7 +140,7 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.send.calls[1][0], 'Intel: x down')
 
     def test_stage_without_threshold_is_ignored(self):
-        record_error(self.db, 'annotate', 'quota', now=T0)
+        record_error(self.db, 'themes', 'quota', now=T0)      # no stale_minutes entry
         self.check(minutes(500))
         self.assertEqual(self.send.calls, [])
 

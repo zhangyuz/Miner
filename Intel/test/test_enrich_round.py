@@ -176,12 +176,6 @@ class IngestWiringTest(unittest.TestCase):
         with self.assertRaises(NotWired):
             ingest.run_gdelt_round('db', DEFAULTS)
 
-    def test_annotation_hooks_wait_for_wp23(self):
-        with self.assertRaises(NotWired):
-            process.count_annotation_backlog('db', DEFAULTS)
-        with self.assertRaises(NotWired):
-            process.run_annotate_round('db', DEFAULTS)
-
 
 if __name__ == '__main__':
     unittest.main()

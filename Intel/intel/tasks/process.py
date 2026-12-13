@@ -81,13 +81,25 @@ def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:
 def count_annotation_backlog(db: Database, settings: IntelSettings) -> int:
     """WP2.3 hook: items waiting for annotation and not in an in-flight batch (else every enrich
     round would enqueue another annotate while a batch runs). Until wired, ``_chain_annotate``
-    raises NotWired, which ``run_stage`` logs; enrich health is recorded before it runs."""
-    raise NotWired('WP2.3 annotation backlog')
+    raises NotWired, which ``run_stage`` logs; enrich health is recorded before it runs.
+    Without a usable client (no API key) nothing is chained: the scheduled annotate round still
+    runs and reports the missing key."""
+    from intel.llm import make_client
+    from intel.process.annotate import annotation_backlog
+    client = make_client(db, settings)
+    if not client.available:
+        return 0
+    return annotation_backlog(db, settings, client)
 
 
 def run_annotate_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.3 hook ``intel.process.annotate``: submit/collect Message Batches of un-annotated items."""
-    raise NotWired('WP2.3 annotator')
+    """WP2.3 ``intel.process.annotate``: submit/collect Message Batches of un-annotated items,
+    with the process-wide ticker linker."""
+    from intel.llm import make_client
+    from intel.process import annotate as _annotate
+    from intel.tasks import _resources
+    return _annotate.run_annotate_round(db, settings, make_client(db, settings),
+                                        _resources.linker(db, settings))
 
 
 def run_assign_round(db: Database, settings: IntelSettings) -> RoundResult:

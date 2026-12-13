@@ -274,17 +274,35 @@ def list_calls(db: Database, *, theme_id: str | None = None, direction: str | No
 
 def ticker_view(db: Database, symbol: str, *, since: datetime | None = None,
                 limit: int = L.DEFAULT_LIMIT) -> TickerView:
-    """Items and stories mentioning ``symbol``, and the (not merged) themes holding it or its stories."""
+    """Items and stories mentioning ``symbol``, and the themes holding it or its stories; a merged theme is
+    replaced by its survivor. ``symbol`` in the answer is the form the pipeline stored (BRK.B vs BRK-B)."""
     sym = normalize_symbol(symbol)
     variants = _symbol_variants(sym)
     items = latest_items(db, ticker=sym, since=since, limit=limit).items
     stories = list_stories(db, ticker=sym, since=since, limit=limit)
     story_themes = sorted({s.primary_theme_id for s in stories if s.primary_theme_id})
-    flt = {'status': {'$ne': 'merged'},      # the survivor carries the narrative
-           '$or': [{'basket.symbol': {'$in': variants}}, {'theme_id': {'$in': story_themes}}]}
-    themes = [ThemeView.model_validate(d)
-              for d in _find(db, THEMES, flt, [('last_active', DESCENDING)], _limit(limit))]
-    return TickerView(symbol=sym, items=items, stories=stories, themes=themes)
+    flt = {'$or': [{'basket.symbol': {'$in': variants}}, {'theme_id': {'$in': story_themes}}]}
+    found = _find(db, THEMES, flt, [('last_active', DESCENDING)], _limit(limit))
+    themes = _survivors(db, found)
+    stored = [t for x in items for t in x.tickers] + [t for s in stories for t in s.tickers] + [
+        m['symbol'] for d in found for m in d.get('basket') or []]
+    canonical = next((t for t in stored if t in variants), sym)
+    return TickerView(symbol=canonical, items=items, stories=stories, themes=themes)
+
+
+def _survivors(db: Database, docs: list[dict]) -> list[ThemeView]:
+    """Each theme, or for a merged one the end of its ``merged_into`` chain; deduplicated, most recently
+    active first. A chain that loops or runs past ``MAX_MERGE_HOPS`` has no survivor and is dropped."""
+    out: dict[str, dict] = {}
+    for doc in docs:
+        seen = set()
+        while doc is not None and doc.get('status') == 'merged' and len(seen) < L.MAX_MERGE_HOPS:
+            seen.add(doc['theme_id'])
+            target = doc.get('merged_into')
+            doc = None if not target or target in seen else _find_one(db, THEMES, {'theme_id': target})
+        if doc is not None and doc.get('status') != 'merged':
+            out.setdefault(doc['theme_id'], doc)
+    return sorted((ThemeView.model_validate(d) for d in out.values()), key=lambda t: t.last_active, reverse=True)
 
 
 def _terms(q: str) -> list[str]:

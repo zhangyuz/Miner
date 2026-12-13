@@ -100,10 +100,19 @@ class IntelReadTest(IntelDbTestCase):
         self.assertEqual([s.story_id for s in view.stories], [S.ST_AI])
         self.assertEqual([t.theme_id for t in view.themes], [S.TH_AI])
         brk = ir.ticker_view(self.db, 'BRK-B')
+        self.assertEqual(brk.symbol, 'BRK.B')            # the form the pipeline stored
         self.assertEqual(([s.story_id for s in brk.stories], [t.theme_id for t in brk.themes]),
                          ([S.ST_INS], [S.TH_INS]))
+        # TSM is only in the merged theme's basket: the answer is its survivor, not the merged theme.
+        self.assertEqual([t.theme_id for t in ir.ticker_view(self.db, 'tsm').themes], [S.TH_AI])
         empty = ir.ticker_view(self.db, 'ZZZZ')
-        self.assertEqual((empty.items, empty.stories, empty.themes), ([], [], []))
+        self.assertEqual((empty.symbol, empty.items, empty.stories, empty.themes), ('ZZZZ', [], [], []))
+
+    def test_ticker_view_follows_a_merge_chain_without_looping(self):
+        self.db.intel_theme.update_one({'theme_id': S.TH_AI}, {'$set': {'status': 'merged', 'merged_into': S.TH_INS}})
+        self.assertEqual([t.theme_id for t in ir.ticker_view(self.db, 'TSM').themes], [S.TH_INS])
+        self.db.intel_theme.update_one({'theme_id': S.TH_INS}, {'$set': {'status': 'merged', 'merged_into': S.TH_OLD}})
+        self.assertEqual(ir.ticker_view(self.db, 'TSM').themes, [])     # a cycle has no survivor
 
     def test_calls_filters(self):
         self.assertEqual([c.trade_date for c in ir.list_calls(self.db)], ['20261210', '20261209', '20261201'])

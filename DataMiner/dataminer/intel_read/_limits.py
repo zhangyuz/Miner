@@ -11,6 +11,7 @@ TEXT_PREVIEW_CHARS = 600        # item text in lists (transcripts can be 100 kB)
 MAX_TIME_MS = 5_000             # per Mongo query: a slow read fails instead of loading the server
 POLL_SETTLE_S = 120             # fetch-time polling skips items fetched this recently (a round saves late)
 MAX_ITEM_ID_CHARS = 300
+MAX_MERGE_HOPS = 10             # merged_into chain followed to the surviving theme
 SEARCH_DEFAULT_DAYS = 30
 SEARCH_MAX_DAYS = 365
 SEARCH_MAX_TERMS = 5

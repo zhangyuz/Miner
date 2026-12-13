@@ -111,7 +111,7 @@ class IntelApiTest(TestCase):
 
     def test_ticker_calls_search(self):
         view = self.get('/ticker/brk-b').json()
-        self.assertEqual((view['symbol'], [t['theme_id'] for t in view['themes']]), ('BRK-B', [S.TH_INS]))
+        self.assertEqual((view['symbol'], [t['theme_id'] for t in view['themes']]), ('BRK.B', [S.TH_INS]))
         self.assertEqual(self.get('/ticker/not a symbol').status_code, 422)
         calls = self.get('/calls', direction='fade').json()['calls']
         self.assertEqual([c['theme_id'] for c in calls], [S.TH_INS, S.TH_AI])

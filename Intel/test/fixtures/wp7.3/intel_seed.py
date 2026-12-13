@@ -102,7 +102,8 @@ THEMES = [
     _theme(TH_INS, '保险浮存金', 'Insurance float', BASE + timedelta(hours=1), stage='mainstream',
            basket=[{'symbol': 'BRK.B', 'weight': 0.25}]),
     _theme(TH_OLD, '旧算力主题', 'Old compute theme', BASE - timedelta(days=5), stage='dormant', status='merged',
-           merged_into=TH_AI, basket=[{'symbol': 'NVDA', 'weight': 0.25}],   # ticker view must skip it
+           merged_into=TH_AI,   # the ticker view must answer with the survivor TH_AI
+           basket=[{'symbol': 'NVDA', 'weight': 0.25}, {'symbol': 'TSM', 'weight': 0.25}],
            lineage=[{'at': BASE - timedelta(days=5), 'op': 'merged_into', 'other_id': TH_AI}]),
     _theme(TH_DORM, '沉寂主题', 'Dormant theme', BASE - timedelta(days=10), stage='dormant', status='dormant'),
 ]

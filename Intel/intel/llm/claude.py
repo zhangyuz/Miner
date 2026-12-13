@@ -251,13 +251,20 @@ class ClaudeClient:
                     continue
                 set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, status='ended',
                            ended_at=batch.ended_at or now)
-            collected = self._collect_ended(rec, now)
-            if collected is None:
+            try:
+                by_id = self._read_results(rec)
+            except anthropic.AnthropicError as exc:
+                self._rate_limited(rec.model, exc, now)
+                outcome, error = _api_failure(exc)
+                set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, last_error=error)
+                log.warning('llm batch %s results: %s', rec.batch_id, error)
                 if age_s > rt.batch_give_up_hours * 3600:
-                    out.append(self._give_up(rec, 'results unreadable', now))
+                    out.append(self._give_up(rec, f'results unreadable: {error}', now))
                     continue
-                break                               # results endpoint failing: next run
-            out.append(collected)
+                if outcome == Outcome.RATE_LIMITED:
+                    break                           # no more requests this run
+                continue                            # this batch next run; others now
+            out.append(self._collect_ended(rec, by_id, now))
         return out
 
     def _give_up(self, rec: LlmBatch, error: str, now: datetime) -> BatchCollect:
@@ -268,17 +275,13 @@ class ClaudeClient:
                                        error=f'batch failed: {error}') for cid in rec.custom_ids)
         return BatchCollect(rec.batch_id, 'failed', results, error)
 
-    def _collect_ended(self, rec: LlmBatch, now: datetime) -> BatchCollect | None:
-        """Read an ended batch's results, book usage, mark it collected. None = try next run."""
-        by_id: dict[str, Any] = {}
-        try:
-            for entry in self._sdk.messages.batches.results(rec.batch_id):
-                by_id[entry.custom_id] = entry.result
-        except anthropic.AnthropicError as exc:
-            _, error = _api_failure(exc)
-            set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, last_error=error)
-            log.warning('llm batch %s results: %s', rec.batch_id, error)
-            return None
+    def _read_results(self, rec: LlmBatch) -> dict[str, Any]:
+        """An ended batch's results keyed by custom_id. Raises the SDK's errors."""
+        return {entry.custom_id: entry.result
+                for entry in self._sdk.messages.batches.results(rec.batch_id)}
+
+    def _collect_ended(self, rec: LlmBatch, by_id: dict[str, Any], now: datetime) -> BatchCollect:
+        """Map an ended batch's results, book usage, mark it collected."""
         results: list[ItemAnnotation] = []
         usage = TokenUsage()
         billed = 0

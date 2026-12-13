@@ -411,6 +411,28 @@ class CollectTest(ClaudeTestCase):
         self.assertEqual(self.sdk.named('retrieve'), [])                # already known ended
 
 
+    def test_failing_results_do_not_block_newer_batches(self):
+        self._open(['x:a'], batch_id='old', status='ended', age=timedelta(minutes=30))
+        self._open(['x:b'], batch_id='mid', status='ended', age=timedelta(minutes=20))
+        self._open(['x:ok'], batch_id='new', status='ended', age=timedelta(minutes=10))
+        self.sdk.results_replies.extend([
+            _http_error(anthropic.NotFoundError, 404, 'not_found_error'),
+            _http_error(anthropic.InternalServerError, 500, 'api_error'),
+            iter([_entry('x:ok', {'type': 'succeeded', 'message': _msg(json.dumps(ANN))})])])
+        collected = self.client.collect_annotations()
+        self.assertEqual([c.batch_id for c in collected], ['new'])
+        self.assertIn('404', get(self.db, LlmBatch, batch_id='old').last_error)
+        self.assertEqual(get(self.db, LlmBatch, batch_id='mid').status, 'ended')
+
+    def test_rate_limited_results_stop_run(self):
+        self._open(['x:a'], batch_id='old', status='ended', age=timedelta(minutes=30))
+        self._open(['x:ok'], batch_id='new', status='ended', age=timedelta(minutes=10))
+        self.sdk.results_replies.append(
+            _http_error(anthropic.RateLimitError, 429, 'rate_limit_error'))
+        self.assertEqual(self.client.collect_annotations(), [])
+        self.assertEqual(len(self.sdk.calls), 1)
+
+
 class MessageTypeTest(unittest.TestCase):
     def test_batch_messages_are_plain_messages(self):
         entry = _entry('x:1', {'type': 'succeeded', 'message': _msg('{}')})

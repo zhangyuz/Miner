@@ -371,6 +371,8 @@ class GdeltClient:
         try:
             body = json.loads(text)
         except ValueError:
+            if text.startswith('{'):
+                raise _Transient('truncated JSON body') from None
             raise GdeltQueryError(f'GDELT rejected the query: {_scrub(text)}') from None
         if not isinstance(body, dict):
             raise GdeltError(f'unexpected GDELT body: {_scrub(text, 80)}')

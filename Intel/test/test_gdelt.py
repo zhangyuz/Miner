@@ -333,7 +333,8 @@ class FetchTest(ClientTestBase):
         self.assertEqual(len(client.timeline('"please limit requests"', *YEAR)), 337)
 
     def test_transient_failures_retried(self):
-        transient = [FakeResponse(503, 'Service Unavailable'), ok(''), ok('   \n'),
+        truncated = fixture('nvidia_daily_2025-12-13_2026-12-13.json')[:5000]
+        transient = [ok(truncated), FakeResponse(503, 'Service Unavailable'), ok(''), ok('   \n'),
                      ok('<html><body>Internal error</body></html>'), requests.Timeout('slow'),
                      requests.ConnectionError('reset')]
         for i, reply in enumerate(transient):

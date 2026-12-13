@@ -6,6 +6,7 @@ library), master plan (GDELT rate, health thresholds). Lanes that calibrate a va
 """
 from __future__ import annotations
 
+import re
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -130,6 +131,66 @@ class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
 
 
+_RSS_SLUG = re.compile(r'[a-z0-9_-]+')
+
+
+class NewsCfg(Section):
+    """News RSS collector (WP1.2) and the sources CLI."""
+    timeout_s: Annotated[float, Field(gt=0)] = 20.0
+    total_timeout_s: Annotated[float, Field(gt=0)] = 60.0   # whole download, wall clock
+    max_body_bytes: Count = 5_000_000
+    user_agent: str = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0 Safari/537.36')
+    max_entries_per_feed: Count = 100
+    max_title_chars: Count = 500
+    max_text_chars: Count = 2000
+    # A feed whose newest entry is older than this counts as failed (silently dead feeds).
+    stale_feed_hours: Count = 96
+    # Regexes searched in the cleaned title; matches are not news (quote and analysis pages,
+    # section landing pages, bare tickers).
+    exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',
+                                         r'\| Breaking Stock Market News', r'^\S+$']
+    rss_flash_default: bool = False              # 快讯源 is opt-in: the user marks them (spec J7)
+    youtube_handle_url: str = 'https://www.youtube.com/@{}'
+    # slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved to
+    # www.bloomberg.com). None is flash by default: the user marks 快讯源 (spec J7).
+    default_feeds: dict[str, tuple[str, str, bool]] = {
+        'cnbc_top': ('CNBC Top News', 'https://www.cnbc.com/id/100003114/device/rss/rss.html', False),
+        'cnbc_markets': ('CNBC Economy', 'https://www.cnbc.com/id/20910258/device/rss/rss.html',
+                         False),
+        'marketwatch_top': ('MarketWatch Top Stories',
+                            'https://feeds.content.dowjones.io/public/rss/mw_topstories', False),
+        'wsj_markets': ('WSJ Markets',
+                        'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain', False),
+        'ft_markets': ('FT Markets', 'https://www.ft.com/markets?format=rss', False),
+        'bloomberg_markets': ('Bloomberg Markets',
+                              'https://www.bloomberg.com/feeds/markets/news.rss', False),
+        'bloomberg_economics': ('Bloomberg Economics',
+                                'https://www.bloomberg.com/feeds/economics/news.rss', False),
+        # Quote pages excluded in the query (they filled all 100 slots on 2026-12-13); 3 days so a
+        # weekend still has Friday's articles (when:1d on a Sunday returned none).
+        'reuters_markets': ('Reuters Markets', 'https://news.google.com/rss/search?q=site:reuters.com/'
+                            'markets+-%22Stock+Price%22+-%22Stock+Analysis%22+when:3d'
+                            '&hl=en-US&gl=US&ceid=US:en', False),
+        'reuters_business': ('Reuters Business', 'https://news.google.com/rss/search?q=site:reuters.com/'
+                             'business+when:1d&hl=en-US&gl=US&ceid=US:en', False),
+    }
+
+    @model_validator(mode='after')
+    def _valid(self) -> NewsCfg:
+        for pattern in self.exclude_title_patterns:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f'bad exclude_title_patterns entry {pattern!r}: {exc}') from exc
+        for slug, (_, url, _) in self.default_feeds.items():
+            if not _RSS_SLUG.fullmatch(slug):
+                raise ValueError(f'feed slug {slug!r} must match [a-z0-9_-]+')
+            if not url.startswith(('http://', 'https://')):
+                raise ValueError(f'feed {slug!r} url must be http(s)')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -137,6 +198,7 @@ class IntelSettings(Section):
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
     health: Health = Health()
+    news: NewsCfg = NewsCfg()
 
 
 DEFAULTS = IntelSettings()

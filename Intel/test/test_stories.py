@@ -105,6 +105,18 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(peak_authors([], 15), 0)
         self.assertEqual(authors_between(ms, T0, T0 + timedelta(minutes=30)), {'a', 'b'})
 
+    def test_retweets_are_not_independent_authors(self):
+        # 1 tweet + 2 retweets in 15 min is one independent author, not three
+        ms = [Member('x:1', 'a', 'x_account', T0),
+              Member('x:2', 'b', 'x_account', T0 + timedelta(minutes=1), retweet_of='x:1'),
+              Member('x:3', 'c', 'x_account', T0 + timedelta(minutes=2), retweet_of='x:1')]
+        self.assertEqual(peak_authors(ms, 15), 1)
+        self.assertEqual(peak_authors(ms, 15, independent_only=False), 3)
+        end = T0 + timedelta(minutes=15)
+        self.assertEqual(authors_between(ms, T0, end), {'a'})
+        self.assertEqual(authors_between(ms, T0, end, independent_only=False), {'a', 'b', 'c'})
+        self.assertEqual(story_stats(ms)['author_count'], 3)       # spread keeps retweeters
+
     def test_story_stats(self):
         ms = [Member('x:1', 'a', 'x_account', T0 + timedelta(minutes=5), ('NVDA',)),
               Member('rss:1', 'rss:f', 'rss', T0, ('AMD', 'NVDA')),

@@ -92,14 +92,20 @@ def story_members(db: Database, story_id: str) -> list[Member]:
     return [member(i) for i in items]
 
 
-def authors_between(members: Iterable[Member], start: datetime, end: datetime) -> set[str]:
-    """Distinct authors of members published in ``[start, end)``."""
-    return {m.author for m in members if start <= m.published_at < end}
+def authors_between(members: Iterable[Member], start: datetime, end: datetime, *,
+                    independent_only: bool = True) -> set[str]:
+    """Distinct authors of members published in ``[start, end)``. ``independent_only`` (default)
+    leaves retweets out: for the breaking rule a retweet is not an independent report."""
+    return {m.author for m in members if start <= m.published_at < end
+            and not (independent_only and m.retweet_of)}
 
 
-def peak_authors(members: Sequence[Member], minutes: int) -> int:
-    """Most distinct authors within any ``minutes``-wide window ``[t, t + minutes)``."""
-    ordered = sorted(members, key=lambda m: m.published_at)
+def peak_authors(members: Sequence[Member], minutes: int, *,
+                 independent_only: bool = True) -> int:
+    """Most distinct authors within any ``minutes``-wide window ``[t, t + minutes)``;
+    retweets left out unless ``independent_only`` is False."""
+    ordered = sorted((m for m in members if not (independent_only and m.retweet_of)),
+                     key=lambda m: m.published_at)
     width = timedelta(minutes=minutes)
     counts: Counter[str] = Counter()
     best = lo = 0

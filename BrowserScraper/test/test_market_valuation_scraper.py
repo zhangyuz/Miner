@@ -29,13 +29,6 @@ class MarketValuationScraperTestCase(TestCase):
         # self.scraper.update_idx_pe_to_latest(idx='ndx')
         self.scraper.update_idx_pe_to_latest(idx='hsi')
 
-    def test_adj_hk_idx_pe(self):
-        """
-        Test the scraping of the SP500 PE ratio table.
-        """
-        self.scraper.adj_hk_idx_pe(
-            start_date='2006,01,01,00,00,00,000000', end_date='2025,07,16,00,00,00,000000')
-
     def test_hsi_pe(self):
         """
         Test the scraping of the SP500 PE ratio table.

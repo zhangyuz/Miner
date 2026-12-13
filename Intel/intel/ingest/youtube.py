@@ -14,6 +14,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 
 import feedparser
@@ -314,6 +315,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
                    limit=cfg.transcripts_per_round)
     for video in pending:
         source = by_channel[video.channel_id]
+        key = {'video_id': video.video_id}
         try:
             got = _transcript(transcript_api, ytdlp, cfg, video.video_id,
                               resolve_languages(source.languages, cfg))
@@ -322,24 +324,32 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
             result.fail(f'youtube back-off: {short_error(exc, cfg.error_max_chars)}')
             break
         except VideoUnplayable as exc:
-            result.saved += _unplayable(db, cfg, video, source, now,
-                                        short_error(exc, cfg.error_max_chars))
-            continue
+            error = short_error(exc, cfg.error_max_chars)
+            write = partial(_unplayable, db, cfg, video, source, now, error)
         except _MISSING as exc:
             error = (str(exc)[:cfg.error_max_chars] if isinstance(exc, _BothMissing)
                      else short_error(exc, cfg.error_max_chars))
-            result.saved += _missed(db, cfg, video, source, now, error)
-            continue
+            write = partial(_missed, db, cfg, video, source, now, error)
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log.exception('youtube transcript %s failed', video.video_id)
             error = short_error(exc, cfg.error_max_chars)
             result.fail(f'yt:{video.video_id}: {error}')
-            result.saved += _missed(db, cfg, video, source, now, error)
-            continue
-        result.saved += _finish(db, video, source, now, status=YoutubeStatus.TRANSCRIBED,
-                                transcript=got.text, transcript_lang=got.lang,
-                                transcript_generated=got.generated, attempts=video.attempts + 1,
-                                last_attempt_at=now, last_error='')
+            write = partial(_missed, db, cfg, video, source, now, error)
+        else:
+            write = partial(_finish, db, video, source, now, status=YoutubeStatus.TRANSCRIBED,
+                            transcript=got.text[:cfg.transcript_max_chars],
+                            transcript_lang=got.lang, transcript_generated=got.generated,
+                            attempts=video.attempts + 1, last_attempt_at=now, last_error='')
+        try:
+            result.saved += write()
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            # A write that always fails (e.g. DocumentTooLarge) must not wedge every round:
+            # count an attempt so the video drops in priority and can still be given up.
+            log.exception('youtube store %s failed', video.video_id)
+            error = short_error(exc, cfg.error_max_chars)
+            result.fail(f'yt:{video.video_id}: store: {error}')
+            set_fields(db, YoutubeVideo, key, attempts=video.attempts + 1, last_attempt_at=now,
+                       last_error=error)
     return result
 
 
@@ -376,7 +386,11 @@ def _http_fetch(cfg: YoutubeCfg) -> FeedFetch:
 def run_youtube_round(db: Database, settings: IntelSettings, feed_fetch: FeedFetch | None = None,
                       transcript_api: Any = None, ytdlp: YtdlpFetch | None = None,
                       now: datetime | None = None) -> RoundResult:
-    """Poll every enabled channel, then transcribe a few pending videos. Clients injectable."""
+    """Poll every enabled channel, then transcribe a few pending videos. Clients injectable.
+
+    ``now`` (tests only) must be naive UTC like every stored datetime; it defaults to
+    ``utcnow()``. An aware value would break the age arithmetic against ``published_at``.
+    """
     cfg = settings.youtube
     now = now or utcnow()
     sources = find(db, Source, {'kind': SourceKind.YOUTUBE.value, 'enabled': True},

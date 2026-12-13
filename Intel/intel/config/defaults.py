@@ -154,6 +154,8 @@ class YoutubeCfg(Section):
     # yt-dlp error texts meaning "YouTube is blocking us" (back off, count no attempt).
     ytdlp_block_markers: list[str] = ["not a bot", 'HTTP Error 429', 'Too Many Requests']
     error_max_chars: Count = 300
+    # Stored transcript / item text cut to this (near-uncut, far below Mongo's 16 MB document cap).
+    transcript_max_chars: Count = 2_000_000
 
     @model_validator(mode='after')
     def _default_set_exists(self) -> YoutubeCfg:

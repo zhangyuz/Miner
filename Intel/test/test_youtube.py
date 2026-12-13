@@ -7,6 +7,7 @@ from unittest import mock
 import io
 
 import requests
+from pymongo.errors import DocumentTooLarge
 from youtube_transcript_api import (FetchedTranscript, FetchedTranscriptSnippet, IpBlocked,
                                     NoTranscriptFound, RequestBlocked, TranscriptsDisabled,
                                     VideoUnplayable, YouTubeRequestFailed)
@@ -24,7 +25,7 @@ from intel.ingest.youtube import (SubtitlesBlocked, SubtitlesNotFound, Transcrip
                                   poll_channels, resolve_languages, run_youtube_round,
                                   short_error, transcribe_pending, transcript_client,
                                   ytdlp_subtitles)
-from intel.store import find, get, insert_new, upsert
+from intel.store import find, get, insert_new, save_items, upsert
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp1.3'
 CHANNEL = 'UCsynthChannel0000000001'
@@ -296,6 +297,34 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual((video.status, video.attempts), (YoutubeStatus.PENDING, 1))
         self.assertIn('TranscriptEmpty', video.last_error)
         self.assertEqual(self.items(), [])
+
+    def test_store_failure_records_attempt_and_round_continues(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))   # newest: tried first
+        seed_video(self.db, 'vidB', NOW - timedelta(hours=2))
+
+        def save(db, items):
+            if items[0].item_id == 'yt:vidA':
+                raise DocumentTooLarge('BSON document too large')
+            return save_items(db, items)
+
+        with mock.patch('intel.ingest.youtube.save_items', save):
+            result = self.run_round(FakeApi())
+        self.assertFalse(result.ok)
+        self.assertIn('vidA', result.errors[0])
+        video = self.video('vidA')
+        self.assertEqual((video.status, video.attempts, video.last_attempt_at),
+                         (YoutubeStatus.PENDING, 1, NOW))
+        self.assertTrue(video.last_error.startswith('DocumentTooLarge'), video.last_error)
+        self.assertEqual(self.video('vidB').status, YoutubeStatus.TRANSCRIBED)
+        self.assertEqual([i.item_id for i in self.items()], ['yt:vidB'])
+
+    def test_transcript_cut_to_max_chars(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        cfg = CFG.model_copy(update={'transcript_max_chars': 10})
+        self.run_round(FakeApi(lambda vid: ('0123456789abcdef', 'en', False)), cfg=cfg)
+        self.assertEqual(self.video('vidA').transcript, '0123456789')
+        self.assertEqual(self.items()[0].text, '0123456789')
+        self.assertEqual(CFG.transcript_max_chars, 2_000_000)
 
     def test_fallback_can_be_switched_off(self):
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))

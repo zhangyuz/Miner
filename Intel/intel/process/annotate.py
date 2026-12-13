@@ -229,7 +229,10 @@ def run_annotate_round(db: Database, settings: IntelSettings, client: LLMClient,
                     f'(< {settings.tickers.min_universe}); nothing collected or submitted')
         return result
     if not client.available:
-        result.skip('annotate: LLM unavailable (no credentials); backlog kept')
+        # A skip (health mails each distinct note once); the log says it every round.
+        note = 'annotate: LLM unavailable (no credentials); backlog kept'
+        log.warning(note)
+        result.skip(note)
         return result
     now = utcnow()
     _collect(db, settings, client, linker, result)

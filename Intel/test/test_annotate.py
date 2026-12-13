@@ -316,7 +316,9 @@ class RoundTest(IntelDbTestCase):
 
     def test_unavailable_client_skips(self):
         save_items(self.db, [_item('x:1')])
-        res = self._run(FakeLLM(available=False))
+        with self.assertLogs('intel.process.annotate', level='WARNING') as logs:
+            res = self._run(FakeLLM(available=False))
+        self.assertTrue(any('unavailable' in line for line in logs.output))
         self.assertTrue(res.ok)
         self.assertTrue(res.skipped)
         self.assertEqual(annotation_backlog(self.db, self.settings), 1)

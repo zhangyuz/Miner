@@ -148,6 +148,20 @@ III | DEA | DEI | ADP | CCC | ASIC | RES | DTI | CRM | EXP | KIDS | MAPS | DOCS 
 PAYS | SUI | SEI | COST
 '''))
 
+# Listed symbols that are also crypto tokens: their cashtags / bare symbols are dropped in crypto text
+# (a crypto cashtag below, or a crypto word in CRYPTO_WORDS).
+CRYPTO_COLLISIONS = frozenset(_lines('LTC | SUI | SEI | FET | STX | ATOM | DASH | SNX | ENS | PUMP | COMP | NEO | AXS'))
+CRYPTO_TAGS = frozenset(_lines('''
+BTC | ETH | SOL | DOGE | XRP | ADA | AVAX | DOT | LINK | MATIC | POL | BNB | TRX | TON | SHIB | PEPE
+BONK | WIF | APT | ARB | OP | NEAR | UNI | AAVE | USDT | USDC | TIA | INJ | RNDR | RENDER | HBAR | XLM
+ALGO | FIL | ICP | ETC | BCH | HYPE | ENA | ONDO | JUP | PYTH | TAO | WLD | XMR | KAS | LDO | MKR
+'''))
+CRYPTO_WORDS = frozenset(_lines('''
+token | tokens | coin | coins | alt | alts | altcoin | altcoins | alt season | L1 | L1s | L2 | L2s
+unlock | unlocks | airdrop | airdrops | memecoin | memecoins | DeFi | staking | crypto | onchain
+on-chain | governance vote | mainnet | testnet
+'''))
+
 # alias = SYMBOL. Common names the ticker collection does not carry; override derived aliases.
 ALIASES = _pairs('''
 Google = GOOGL | Alphabet = GOOGL | Facebook = META | Instagram = META | WhatsApp = META

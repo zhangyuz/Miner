@@ -155,6 +155,25 @@ class LinkerTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertLessEqual(set(symbols(linker, text)), {'GOOGL'})
 
+    def test_crypto_collisions(self):
+        extra = {'LTC': 'LTC Properties, Inc.', 'SUI': 'Sun Communities, Inc.', 'SEI': 'Solaris Energy',
+                 'FET': 'Forum Energy Technologies', 'ATOM': 'Atomera Incorporated',
+                 'DASH': 'DoorDash, Inc.', 'SNX': 'TD SYNNEX Corporation', 'ENS': 'EnerSys',
+                 'PUMP': 'ProPetro Holding Corp.', 'COMP': 'Compass, Inc.', 'NEO': 'NeoGenomics, Inc.',
+                 'AXS': 'AXIS Capital Holdings Limited'}
+        linker = build_dictionary(universe_rows() + [{'ticker': t, 'name': n} for t, n in extra.items()],
+                                  CFG)
+        for text, expected in {
+                '$BTC $ETH $SOL $SUI $SEI $FET all pumping today': [],
+                'Alt season: $LTC $DASH $ATOM $STX $SNX $ENS': [],
+                '$PUMP token unlock tomorrow, $COMP governance vote': [],
+                '$NEO and $AXS airdrop': [],
+                '$STX and $WDC rally on storage demand': ['STX', 'WDC'],
+                '$LTC raises its dividend': ['LTC'], '$DASH beats on orders': ['DASH'],
+                '$BTC up, $COIN and $MSTR follow': ['COIN', 'MSTR']}.items():
+            with self.subTest(text=text):
+                self.assertEqual(symbols(linker, text), expected)
+
     def test_chinese(self):
         self.check({
             '英伟达大涨': ['NVDA'],

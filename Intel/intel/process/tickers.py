@@ -80,6 +80,10 @@ _CASHTAG = re.compile(r'(?<![A-Za-z0-9_$])\$([A-Za-z][A-Za-z0-9]{0,5}(?:[.\-][A-
 _ASCII_TOKEN = re.compile(r'[A-Za-z0-9_]+')
 _WORD = re.compile(r'[A-Za-z]{2,}')
 _LETTERS = re.compile(r'[^\W\d_]+')
+_CRYPTO = re.compile(
+    r'(?<![A-Za-z0-9])\$(?:' + '|'.join(sorted(ticker_data.CRYPTO_TAGS)) + r')(?![A-Za-z0-9])'
+    r'|(?i:(?<![A-Za-z0-9])(?:' + '|'.join(re.escape(w) for w in sorted(ticker_data.CRYPTO_WORDS))
+    + r')(?![A-Za-z0-9]))')
 _FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
 
 
@@ -172,7 +176,9 @@ def _data_digest() -> str:
     data = [sorted(ticker_data.NAME_STOPLIST), sorted(ticker_data.SYMBOL_STOPLIST),
             sorted(ticker_data.ALIASES.items()), sorted(ticker_data.PREFERRED),
             sorted(ticker_data.ZH_NAMES.items()), sorted(ticker_data.BLOCK_PHRASES),
-            sorted(ticker_data.ZH_GUARDED), ticker_data.ZH_STOCK_CUES]
+            sorted(ticker_data.ZH_GUARDED), ticker_data.ZH_STOCK_CUES,
+            sorted(ticker_data.CRYPTO_COLLISIONS), sorted(ticker_data.CRYPTO_TAGS),
+            sorted(ticker_data.CRYPTO_WORDS)]
     return hashlib.sha256(json.dumps(data, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -261,6 +267,9 @@ class Linker:
         shouting = self._shouting(norm)
         candidates = (self._cashtags(norm) + self._bare_symbols(norm, shouting)
                       + self._names(norm, shouting))
+        if _CRYPTO.search(norm):              # $SUI, $STX, ... are tokens here, not the stocks
+            candidates = [m for m in candidates if m.kind not in ('cashtag', 'symbol')
+                          or m.symbol not in ticker_data.CRYPTO_COLLISIONS]
         candidates.sort(key=lambda m: (m.start, m.start - m.end, _KIND_RANK[m.kind]))
         out, end = [], 0
         for m in candidates:

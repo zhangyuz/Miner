@@ -107,6 +107,8 @@ def _run_round(name: str, fn: Round, then: After | None, db: Database,
         record_error(db, name, '; '.join(result.errors) or 'round failed', limit=limit)
         _logger.warning('stage %s round failed: %s', name, result.errors)
     if result.skipped:
+        # Skipped notes must be stable text (no error messages; ids and numbers are folded out
+        # of the alert key): each distinct note is mailed once, capped per round (note_skipped).
         _logger.info('stage %s skipped: %s', name, result.skipped)
         try:
             note_skipped(db, settings, name, result.skipped)

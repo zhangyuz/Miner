@@ -152,6 +152,8 @@ class Health(Section):
     # Announce each distinct skipped note of a stage once (X disabled, page overflow): email when
     # INTEL_MAIL_RECEIVERS is set, else the log. Skipped notes never make a round fail.
     notify_skipped: bool = True
+    # New notes announced per stage round, at most; the rest get one summary per stage per UTC day.
+    max_skip_notes_per_round: Count = 3
 
 
 _RSS_SLUG = re.compile(r'[a-z0-9_-]+')

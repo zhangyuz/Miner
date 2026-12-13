@@ -46,15 +46,41 @@ class NoteSkippedTest(IntelDbTestCase):
         self.assertEqual(alert.status, 'sent')
 
     def test_distinct_notes_and_stages_announced_separately(self):
-        self.note('x', ['xlist:1: page limit 400 reached', 'xlist:2: page limit 400 reached'])
+        self.note('x', ['xlist:1: page limit 400 reached', DISABLED,
+                        'xlist:2: page limit 400 reached'])     # same note for another list
         self.note('youtube', ['xlist:1: page limit 400 reached'])
         self.assertEqual(len(self.send.calls), 3)
+        self.assertIn('xlist:1:', self.send.calls[0][1])       # the first variant is the one sent
 
     def test_failed_send_retried_next_round(self):
         self.note('x', [DISABLED], send=Send(ok=False))
         self.note('x', [DISABLED], now=T0 + timedelta(minutes=3))
         self.assertEqual(len(self.send.calls), 1)
         self.assertEqual(find(self.db, Alert, {'ref_id': 'x:skipped'})[0].status, 'sent')
+
+    def test_item_ids_and_numbers_do_not_make_new_notes(self):
+        """Per-item notes ('x:123 embedded but no vector') must not mail per item per round."""
+        self.note('embed', ['x:1001 has no text; no vector', 'rss:9f3a77 has no text; no vector'])
+        self.note('embed', ['x:1002 has no text; no vector'], now=T0 + timedelta(minutes=5))
+        self.assertEqual(len(self.send.calls), 1)
+        self.assertIn('x:1001 has no text', self.send.calls[0][1])
+
+    def test_new_announcements_capped_then_one_summary_a_day(self):
+        cap = DEFAULTS.health.max_skip_notes_per_round
+        notes = [f'note {chr(97 + i)} varies' for i in range(cap + 4)]
+        self.note('x', notes)
+        subjects = [c[0] for c in self.send.calls]
+        self.assertEqual(subjects, ['Intel: x skipped'] * cap + ['Intel: x skipped (more notes)'])
+        self.assertIn('4 more', self.send.calls[-1][1])
+        # the summarized notes are never mailed one by one; a second burst the same day is
+        # announced up to the cap but gets no second summary
+        more = [f'other {chr(97 + i)} varies' for i in range(cap + 2)]
+        self.note('x', notes + more, now=T0 + timedelta(minutes=5))
+        self.assertEqual(len(self.send.calls), cap + 1 + cap)
+        # next day: a new summary is allowed
+        later = [f'later {chr(97 + i)} varies' for i in range(cap + 1)]
+        self.note('x', later, now=T0 + timedelta(days=1))
+        self.assertEqual(self.send.calls[-1][0], 'Intel: x skipped (more notes)')
 
     def test_disabled_by_config(self):
         settings = DEFAULTS.model_copy(update={

@@ -280,8 +280,13 @@ services:
       - INTEL_X_ACCOUNTS=${INTEL_X_ACCOUNTS:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - INTEL_QDRANT_URL=http://miner-qdrant:6333
+      # Persistent paths on the volumes below (intel.tasks._env / intel.ingest.x read them).
+      - INTEL_X_POOL_DB=/home/miner/intel/x_accounts.db          # twscrape account pool
+      - INTEL_GDELT_CACHE_DIR=/home/miner/intel/gdelt            # GDELT response cache
+      - INTEL_EMBED_CACHE_DIR=/home/miner/models/fastembed       # fastembed model files
+      - TWS_TELEMETRY=0                                          # twscrape: no usage telemetry
     volumes:
-      - intel-data:/home/miner/intel        # beat schedule state
+      - intel-data:/home/miner/intel        # beat schedule, X account pool, GDELT cache
       - intel-models:/home/miner/models     # embedding model cache (downloaded on first use)
     # Workers and beat log to stdout (`docker logs miner-intel`), capped here.
     logging:

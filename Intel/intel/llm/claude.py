@@ -61,6 +61,19 @@ def _usage(usage: Any) -> TokenUsage:
                       cache_write_tokens=usage.cache_creation_input_tokens or 0)
 
 
+def _usage_by_model(usage: Any, requested: str) -> dict[str, TokenUsage]:
+    """Usage per model that ran. With ``usage.iterations`` (e.g. a server-side fallback) every
+    entry is counted under its own model (the requested one when it names none)."""
+    iterations = getattr(usage, 'iterations', None)
+    if not iterations:
+        return {requested: _usage(usage)}
+    out: dict[str, TokenUsage] = {}
+    for entry in iterations:
+        model = getattr(entry, 'model', None) or requested
+        out[model] = out.get(model, TokenUsage()) + _usage(entry)
+    return out
+
+
 def _final_text(content: Sequence[Any]) -> str:
     """Text of the model that finished: everything after the last ``fallback`` block."""
     start = 0
@@ -157,10 +170,11 @@ class ClaudeClient:
             outcome, error = _api_failure(exc)
             log.warning('llm %s on %s: %s', purpose, model, error)
             return LlmResult(outcome, model=model, error=error)
-        usage = _usage(message.usage)
-        # Priced at the requested model: fallback targets are outside the price table.
-        usd = quota.record(self._db, self._settings, purpose, model, usage, calls=1, batch=False,
-                           now=now)
+        usage, usd = TokenUsage(), 0.0
+        for i, (ran, part) in enumerate(_usage_by_model(message.usage, model).items()):
+            usage += part
+            usd += quota.record(self._db, self._settings, purpose, ran, part, calls=int(i == 0),
+                                batch=False, now=now)
         outcome, value, error, category = _classify(message, schema)
         return LlmResult(outcome, value=value, model=message.model, error=error,
                          refusal_category=category, usage=usage, usd=usd)

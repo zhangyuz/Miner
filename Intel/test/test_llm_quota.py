@@ -30,9 +30,12 @@ class PricingTest(unittest.TestCase):
         # haiku 5.5: 0.1 + 0.5 + 0.1*0.1 + 0.1*1.25
         self.assertAlmostEqual(quota.cost_usd(DEFAULTS, HAIKU, usage, batch=False), 0.735)
 
-    def test_unpriced_model_raises(self):
-        with self.assertRaises(KeyError):
-            quota.cost_usd(DEFAULTS, 'claude-opus-4-8', TokenUsage(1, 1), batch=False)
+    def test_unpriced_model_priced_at_most_expensive(self):
+        usage = TokenUsage(input_tokens=1_000_000, output_tokens=1_000_000,
+                           cache_read_tokens=1_000_000)
+        # max input 4, max output 20, max read multiplier 0.1
+        self.assertAlmostEqual(quota.cost_usd(DEFAULTS, 'claude-opus-4-8', usage, batch=False),
+                               24.4)
 
 
 class LedgerTest(IntelDbTestCase):

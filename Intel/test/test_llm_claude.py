@@ -215,6 +215,25 @@ class GenerateTest(ClaudeTestCase):
         self.assertEqual(res.model, 'claude-opus-4-8')
         self.assertEqual(self.usage_rows()[0].model, OPUS)  # priced at the requested model
 
+    def test_fallback_iterations_booked_per_model(self):
+        content = [{'type': 'fallback', 'from': {'model': OPUS}, 'to': {'model': 'claude-opus-4-8'},
+                    'trigger': {'type': 'refusal', 'category': None}},
+                   {'type': 'text', 'text': '{"new_event": false, "reason": "r"}'}]
+        usage = {**_usage(2200, 400), 'iterations': [
+            {'type': 'message', 'model': OPUS, 'input_tokens': 1000, 'output_tokens': 100,
+             'cache_read_input_tokens': 0, 'cache_creation_input_tokens': 0},
+            {'type': 'fallback_message', 'model': 'claude-opus-4-8', 'input_tokens': 1200,
+             'output_tokens': 300, 'cache_read_input_tokens': 0, 'cache_creation_input_tokens': 0}]}
+        self.sdk.replies.append(_beta_msg(content, model='claude-opus-4-8', usage=usage))
+        res = self.client.generate('brief', Verdict, 'p', system='s')
+        self.assertTrue(res.ok)
+        rows = {r.model: r for r in self.usage_rows()}
+        self.assertEqual({m: (r.input_tokens, r.output_tokens) for m, r in rows.items()},
+                         {OPUS: (1000, 100), 'claude-opus-4-8': (1200, 300)})
+        self.assertAlmostEqual(rows['claude-opus-4-8'].usd, (1200 * 4 + 300 * 20) / 1e6)
+        self.assertEqual((res.usage.input_tokens, res.usage.output_tokens), (2200, 400))
+        self.assertAlmostEqual(res.usd, sum(r.usd for r in rows.values()))
+
     def test_summarize_wraps_document(self):
         self.sdk.replies.append(_beta_msg('{"new_event": false, "reason": "r"}'))
         res = self.client.summarize('video_summary', Verdict, 'long transcript')

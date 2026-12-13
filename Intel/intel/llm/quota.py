@@ -26,10 +26,20 @@ def ledger_date(now: datetime, settings: IntelSettings) -> str:
 
 
 def cost_usd(settings: IntelSettings, model: str, usage: TokenUsage, *, batch: bool) -> float:
-    """USD for ``usage`` on ``model``. Raises KeyError for a model without a price."""
+    """USD for ``usage`` on ``model``.
+
+    A model outside the price table (a server-side fallback target, or a batch submitted under an
+    older config) is priced at the most expensive known rates, so caps err on the safe side.
+    """
     rt = settings.llm_runtime
-    price_in, price_out = settings.llm.prices_per_mtok[model]
-    read_mult = rt.cache_read_multiplier.get(model, 1.0)
+    prices = settings.llm.prices_per_mtok
+    if model in prices:
+        price_in, price_out = prices[model]
+        read_mult = rt.cache_read_multiplier.get(model, 1.0)
+    else:
+        price_in = max(p[0] for p in prices.values())
+        price_out = max(p[1] for p in prices.values())
+        read_mult = max(rt.cache_read_multiplier.values(), default=1.0)
     usd = (usage.input_tokens * price_in
            + usage.cache_write_tokens * price_in * rt.cache_write_multiplier
            + usage.cache_read_tokens * price_in * read_mult

@@ -18,7 +18,8 @@ from datetime import datetime
 from pymongo.database import Database
 from twscrape import API, AccountsPool, NoAccountError, Tweet
 from twscrape.account import has_required_cookies
-from twscrape.utils import parse_cookies
+from twscrape.models import parse_tweets
+from twscrape.utils import get_by_path, parse_cookies
 
 from intel import store
 from intel.config import IntelSettings
@@ -36,6 +37,7 @@ POOL_DB_ENV = 'INTEL_X_POOL_DB'        # overrides settings.x.pool_db
 DISABLED = f'x: disabled (no burner accounts in {ACCOUNTS_ENV})'
 
 _LIST_ID = re.compile(r'[0-9]+')
+_ENTRY_TWEET = re.compile(r'(?:^|-)tweet-(\d+)(?:-|$)')    # entry ids name their tweet
 
 
 def _x_id(id_str: str | None) -> str | None:
@@ -93,29 +95,61 @@ def tweet_authors(tweet: Tweet, now: datetime) -> list[XAuthor]:
     return list(out.values())
 
 
+def _bottom_entry_id(page) -> int | None:
+    """Newest tweet id of the page's last timeline entry (a conversation module counts as its
+    newest reply, as X orders it), or None when no entry names a tweet id."""
+    res = page if isinstance(page, dict) else page.json()
+    for entry in reversed(get_by_path(res, 'entries') or []):
+        if not isinstance(entry, dict):
+            continue
+        entry_id = str(entry.get('entryId', ''))
+        if entry_id.startswith('cursor-') or 'promoted' in entry_id:
+            continue
+        items = (entry.get('content') or {}).get('items') or []
+        names = [entry_id, *(str(i.get('entryId', '')) for i in items if isinstance(i, dict))]
+        ids = [int(m.group(1)) for n in names if (m := _ENTRY_TWEET.search(n))]
+        if ids:
+            return max(ids)
+    return None
+
+
 async def collect_list(api, list_id: str, cursor: str | None,
                        page_limit: int) -> tuple[list[Tweet], int, str | None]:
-    """Read the list timeline newest first until a tweet at or below ``cursor`` (ints).
+    """Read the list timeline page by page until the page that reaches ``cursor`` (ints).
 
-    Returns (new tweets newest first, tweets seen including the stopping one, newest id seen
-    as a string, or the old cursor when nothing newer was seen).
+    Within a page twscrape does not yield newest first (a quoted older list tweet or a
+    conversation's old parent comes early), so every tweet with id > cursor on a page is
+    kept, and paging stops after a page whose last entry is at or below the cursor, or that
+    had nothing newer than it, or once ``page_limit`` new tweets are kept.
+
+    Returns (new tweets newest first, distinct tweets parsed, newest id as a string, or the
+    old cursor when nothing newer was seen).
     """
     floor = int(cursor) if cursor is not None else None
-    new: list[Tweet] = []
-    seen = 0
-    newest = floor
-    async with aclosing(api.list_timeline(int(list_id), limit=page_limit)) as timeline:
-        async for tweet in timeline:
-            seen += 1
-            if floor is not None and tweet.id <= floor:
+    kept: dict[int, Tweet] = {}
+    parsed: set[int] = set()
+    async with aclosing(api.list_timeline_raw(int(list_id))) as pages:
+        async for page in pages:
+            page_new = 0
+            for tweet in parse_tweets(page):
+                if tweet.id in parsed:
+                    continue
+                parsed.add(tweet.id)
+                if floor is None or tweet.id > floor:
+                    kept[tweet.id] = tweet
+                    page_new += 1
+            if floor is not None:
+                bottom = _bottom_entry_id(page)
+                if page_new == 0 or (bottom is not None and bottom <= floor):
+                    break
+            if len(kept) >= page_limit:
+                if floor is not None:
+                    log.warning('xlist:%s: page limit %d reached before the cursor; older '
+                                'tweets skipped', list_id, page_limit)
                 break
-            new.append(tweet)
-            newest = tweet.id if newest is None else max(newest, tweet.id)
-        else:
-            if floor is not None and seen >= page_limit:
-                log.warning('xlist:%s: page limit %d reached before the cursor; older tweets '
-                            'skipped', list_id, page_limit)
-    return new, seen, None if newest is None else str(newest)
+    new = [kept[i] for i in sorted(kept, reverse=True)]
+    newest = max([*kept, *([floor] if floor is not None else [])], default=None)
+    return new, len(parsed), None if newest is None else str(newest)
 
 
 # ---------------------------------------------------------------- accounts

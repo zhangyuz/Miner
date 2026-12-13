@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
@@ -15,11 +16,15 @@ from twscrape import AccountsPool, Media, NoAccountError, MediaPhoto, MediaVideo
 from intel.config import DEFAULTS
 from intel.config.defaults import XCfg
 from intel import store
+from intel.ingest import x as x_module
 from intel.contracts import Item, Source, XAuthor
 from intel.ingest.x import (DISABLED, collect_list, make_api, parse_accounts, pool_db_path,
                             run_x_round, sync_accounts, tweet_authors, tweet_to_items)
 
+import _x_graphql as gql
 from _intel_testdb import IntelDbTestCase
+
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'wp1.1')
 
 LIST_ID = '1000000000000000001'
 LIST_KEY = f'xlist:{LIST_ID}'
@@ -79,36 +84,49 @@ class TempPoolMixin:
 
 
 class FakeApi:
-    """``list_timeline`` like twscrape's: an async generator, newest first.
+    """``list_timeline_raw`` like twscrape's: an async generator of GraphQL pages, which the
+    collector parses with twscrape's real ``parse_tweets``.
 
-    ``timelines`` maps list id -> list of tweets, or an exception to raise after yielding
-    ``fail_after`` tweets. ``pool`` is set by tests that need account syncing.
+    ``timelines`` maps list id -> list of page dicts, a list of tweet ids (one page of plain
+    tweets in that order), or an exception raised after yielding ``fail_after`` pages.
+    ``pool`` is set by tests that need account syncing.
     """
 
     def __init__(self, timelines=None, pool=None, fail_after=0):
         self.timelines = timelines or {}
         self.pool = pool
         self.fail_after = fail_after
-        self.calls: list[tuple[int, int]] = []
-        self.yielded: dict[int, int] = {}
+        self.calls: list[int] = []
+        self.pages_yielded: dict[int, int] = {}
         self.closed: dict[int, bool] = {}
 
-    async def list_timeline(self, list_id: int, limit=-1):
-        self.calls.append((list_id, limit))
-        self.yielded[list_id] = 0
+    def _pages(self, list_id: int) -> list[dict]:
+        script = self.timelines.get(str(list_id), [])
+        if script and all(isinstance(x, int) for x in script):
+            return [gql.ids_page(script)]
+        return script
+
+    async def list_timeline_raw(self, list_id: int, limit=-1, kv=None):
+        self.calls.append(list_id)
+        self.pages_yielded[list_id] = 0
         self.closed[list_id] = False
         script = self.timelines.get(str(list_id), [])
         try:
             if isinstance(script, BaseException):
-                for _ in range(self.fail_after):
-                    self.yielded[list_id] += 1
-                    yield make_tweet(9_000_000 + self.yielded[list_id])
+                for n in range(self.fail_after):
+                    self.pages_yielded[list_id] += 1
+                    yield gql.ids_page([9_000_000 + n])
                 raise script
-            for tweet in script[:limit] if limit > 0 else script:
-                self.yielded[list_id] += 1
-                yield tweet
+            for page in self._pages(list_id):
+                self.pages_yielded[list_id] += 1
+                yield page
         finally:
             self.closed[list_id] = True
+
+
+def load_fixture(name: str) -> list[dict]:
+    with open(os.path.join(FIXTURES, name), encoding='utf-8') as fh:
+        return json.load(fh)['pages']
 
 
 class XCfgTest(unittest.TestCase):
@@ -176,28 +194,65 @@ class MappingTest(unittest.TestCase):
 
 
 class CollectTest(unittest.TestCase):
+    def collect(self, timelines, cursor, page_limit=400):
+        api = FakeApi(timelines)
+        new, seen, newest = asyncio.run(collect_list(api, LIST_ID, cursor, page_limit))
+        return api, [t.id for t in new], seen, newest
+
     def test_collect_stops_at_cursor_comparing_ints(self):
-        api = FakeApi({LIST_ID: [make_tweet(i) for i in (1000, 999, 998)]})
-        new, seen, newest = asyncio.run(collect_list(api, LIST_ID, '999', 400))
-        self.assertEqual([t.id for t in new], [1000])
-        self.assertEqual((seen, newest), (2, '1000'))
-        self.assertEqual(api.yielded[int(LIST_ID)], 2)
+        api, new, seen, newest = self.collect(
+            {LIST_ID: [gql.ids_page([1000, 999, 998]), gql.ids_page([997])]}, '999')
+        self.assertEqual(new, [1000])
+        self.assertEqual((seen, newest), (3, '1000'))
+        self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)     # never asks for page 2
         self.assertTrue(api.closed[int(LIST_ID)])
 
+    def test_collect_pages_until_the_cursor(self):
+        api, new, _, newest = self.collect(
+            {LIST_ID: [gql.ids_page([1010, 1009]), gql.ids_page([1008, 999]),
+                       gql.ids_page([998])]}, '1000')
+        self.assertEqual((new, newest), ([1010, 1009, 1008], '1010'))
+        self.assertEqual(api.pages_yielded[int(LIST_ID)], 2)
+
+    def test_quote_of_an_older_list_tweet_loses_nothing(self):
+        # twscrape yields [1005, 990, 1004, 1003, 989]: the quoted 990 comes early.
+        _, new, _, newest = self.collect({LIST_ID: load_fixture('quote_of_older_list_tweet.json')},
+                                         '1000')
+        self.assertEqual((new, newest), ([1005, 1004, 1003], '1005'))
+
+    def test_conversation_module_parent_loses_nothing(self):
+        # twscrape yields [1006, 980, 1005, 1004, 999]: the old parent sits before its reply.
+        _, new, _, newest = self.collect({LIST_ID: load_fixture('list_conversation_module.json')},
+                                         '1000')
+        self.assertEqual((new, newest), ([1006, 1005, 1004], '1006'))
+
+    def test_conversation_module_at_page_bottom_reads_next_page(self):
+        # Page 1 ends with a module [970 parent, 1008 reply]: its place is the reply's, so the
+        # cursor is not reached yet and page 2 still holds 1003.
+        api, new, _, _ = self.collect(
+            {LIST_ID: load_fixture('conversation_module_at_page_bottom.json')}, '1000')
+        self.assertEqual(new, [1010, 1008, 1003])
+        self.assertEqual(api.pages_yielded[int(LIST_ID)], 2)
+
     def test_collect_first_run_reads_up_to_page_limit(self):
-        api = FakeApi({LIST_ID: [make_tweet(i) for i in (15, 14, 13, 12, 11)]})
-        new, seen, newest = asyncio.run(collect_list(api, LIST_ID, None, 3))
-        self.assertEqual(api.calls, [(int(LIST_ID), 3)])
-        self.assertEqual([t.id for t in new], [15, 14, 13])
-        self.assertEqual((seen, newest), (3, '15'))
+        api, new, _, newest = self.collect(
+            {LIST_ID: [gql.ids_page([15, 14, 13]), gql.ids_page([12, 11])]}, None, page_limit=3)
+        self.assertEqual((new, newest), ([15, 14, 13], '15'))
+        self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)
+
+    def test_tweets_repeated_across_pages_counted_once(self):
+        _, new, seen, _ = self.collect(
+            {LIST_ID: [gql.ids_page([1003, 1002]), gql.ids_page([1002, 1001, 999])]}, '1000')
+        self.assertEqual((new, seen), ([1003, 1002, 1001], 4))
 
     def test_collect_nothing_new_keeps_cursor(self):
-        api = FakeApi({LIST_ID: [make_tweet(i) for i in (50, 49)]})
-        new, seen, newest = asyncio.run(collect_list(api, LIST_ID, '50', 400))
-        self.assertEqual((new, seen, newest), ([], 1, '50'))
+        api, new, seen, newest = self.collect(
+            {LIST_ID: [gql.ids_page([50, 49]), gql.ids_page([48])]}, '50')
+        self.assertEqual((new, seen, newest), ([], 2, '50'))
+        self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)
 
     def test_collect_empty_timeline(self):
-        new, seen, newest = asyncio.run(collect_list(FakeApi(), LIST_ID, '7', 400))
+        _, new, seen, newest = self.collect({}, '7')
         self.assertEqual((new, seen, newest), ([], 0, '7'))
 
 
@@ -313,9 +368,9 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
 
     def test_round_saves_new_tweets_and_advances_cursor(self):
         self.add_list(LIST_KEY, cursor='10')
-        quoted = make_tweet(5, 'Synth_Gamma')
-        api = self.fake_api({LIST_ID: [make_tweet(12, quoted=quoted),
-                                       make_tweet(11, 'Synth_Beta'), make_tweet(10)]})
+        api = self.fake_api({LIST_ID: [gql.page([
+            gql.entry(gql.tweet(12, quoted=gql.tweet(5, 'synth_gamma'))),
+            gql.entry(gql.tweet(11, 'synth_beta')), gql.entry(gql.tweet(10))])]})
         result = self.run_round(api)
         self.assertTrue(result.ok, result.errors)
         self.assertEqual(result.saved, 3)                       # 12, its quoted 5, 11
@@ -331,7 +386,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
     def test_round_twice_saves_nothing_new_and_merges_lists(self):
         self.add_list(LIST_KEY)
         self.add_list(LIST2_KEY, minutes=1)
-        api = self.fake_api({LIST_ID: [make_tweet(77)], LIST2_ID: [make_tweet(77)]})
+        api = self.fake_api({LIST_ID: [77], LIST2_ID: [77]})
         first = self.run_round(api)
         self.assertEqual((first.ok, first.saved), (True, 1))
         [item] = store.find(self.db, Item, {})
@@ -343,7 +398,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
     def test_empty_timeline_fails_the_list_but_not_the_others(self):
         self.add_list(LIST_KEY, cursor='3')
         self.add_list(LIST2_KEY, minutes=1)
-        api = self.fake_api({LIST_ID: [], LIST2_ID: [make_tweet(40)]})
+        api = self.fake_api({LIST_ID: [], LIST2_ID: [40]})
         result = self.run_round(api)
         self.assertFalse(result.ok)
         self.assertEqual(len(result.errors), 1)
@@ -366,13 +421,13 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.add_list(LIST_KEY)
         self.add_list(LIST2_KEY, minutes=1)
         api = self.fake_api({LIST_ID: NoAccountError('No account available for queue x'),
-                             LIST2_ID: [make_tweet(40)]})
+                             LIST2_ID: [40]})
         result = self.run_round(api)
         self.assertFalse(result.ok)
         self.assertEqual(len(result.errors), 1)
         self.assertIn(LIST_KEY, result.errors[0])
         self.assertIn('2 of 2 accounts active', result.errors[0])
-        self.assertEqual([c[0] for c in api.calls], [int(LIST_ID)])
+        self.assertEqual(api.calls, [int(LIST_ID)])
         self.assertIsNone(self.cursor(LIST2_KEY))
 
     def test_disabled_without_accounts(self):
@@ -394,7 +449,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
     def test_bad_entry_reported_but_valid_accounts_run(self):
         self.add_list(LIST_KEY)
         entries = json.loads(ACCOUNTS) + [{'username': 'b'}]
-        api = self.fake_api({LIST_ID: [make_tweet(8)]})
+        api = self.fake_api({LIST_ID: [8]})
         result = self.run_round(api, environ={'INTEL_X_ACCOUNTS': json.dumps(entries)})
         self.assertFalse(result.ok)
         self.assertEqual(result.errors, ['INTEL_X_ACCOUNTS[2]: missing cookies'])
@@ -403,7 +458,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
     def test_no_enabled_lists_is_ok(self):
         self.add_list(LIST_KEY, enabled=False)
         store.upsert(self.db, Source(key='rss:synthetic', kind='rss', name='feed', added_at=T0))
-        result = self.run_round(self.fake_api({LIST_ID: [make_tweet(1)]}))
+        result = self.run_round(self.fake_api({LIST_ID: [1]}))
         self.assertEqual((result.ok, result.saved, result.errors), (True, 0, []))
         self.assertEqual(self.factory_paths, [])
 
@@ -417,7 +472,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
 
         settings = DEFAULTS.model_copy(
             update={'x': XCfg(start_jitter_s=(1.5, 1.5), list_jitter_s=(4.0, 4.0))})
-        api = self.fake_api({LIST_ID: [make_tweet(1)], LIST2_ID: [make_tweet(2)]})
+        api = self.fake_api({LIST_ID: [1], LIST2_ID: [2]})
         result = self.run_round(api, settings=settings, sleep=sleep)
         self.assertTrue(result.ok, result.errors)
         self.assertEqual(slept, [1.5, 4.0])
@@ -425,7 +480,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
     def test_non_numeric_list_id_fails_that_list(self):
         self.add_list('xlist:not-a-number')
         self.add_list(LIST_KEY, minutes=1)
-        api = self.fake_api({LIST_ID: [make_tweet(9)]})
+        api = self.fake_api({LIST_ID: [9]})
         result = self.run_round(api)
         self.assertFalse(result.ok)
         self.assertEqual(len(result.errors), 1)
@@ -434,10 +489,16 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
 
     def test_unmappable_tweet_is_skipped_and_reported_not_blocking(self):
         self.add_list(LIST_KEY, cursor='10')
-        poison = make_tweet(13)
-        poison.id_str = ''                      # fails the Item key pattern
-        api = self.fake_api({LIST_ID: [poison, make_tweet(12), make_tweet(10)]})
-        result = self.run_round(api)
+        api = self.fake_api({LIST_ID: [13, 12, 10]})
+        real = x_module.tweet_to_items
+
+        def poisoned(tweet, *args):
+            if tweet.id == 13:
+                raise ValueError('synthetic mapping failure')
+            return real(tweet, *args)
+
+        with mock.patch.object(x_module, 'tweet_to_items', poisoned):
+            result = self.run_round(api)
         self.assertFalse(result.ok)
         self.assertEqual(len(result.errors), 1)
         self.assertIn(f'{LIST_KEY}: tweet 13 skipped', result.errors[0])

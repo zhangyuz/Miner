@@ -1,0 +1,314 @@
+{
+ "_note": "Synthetic ListLatestTweetsTimeline pages (WP1.1); ids and handles are made up.",
+ "pages": [
+  {
+   "data": {
+    "list": {
+     "tweets_timeline": {
+      "timeline": {
+       "instructions": [
+        {
+         "type": "TimelineAddEntries",
+         "entries": [
+          {
+           "entryId": "tweet-1005",
+           "content": {
+            "itemContent": {
+             "tweet_results": {
+              "result": {
+               "__typename": "Tweet",
+               "rest_id": "1005",
+               "legacy": {
+                "id_str": "1005",
+                "created_at": "Fri Dec 11 14:30:00 +0000 2026",
+                "full_text": "synthetic tweet 1005",
+                "lang": "en",
+                "reply_count": 0,
+                "retweet_count": 0,
+                "favorite_count": 0,
+                "quote_count": 0,
+                "conversation_id_str": "1005",
+                "user_id_str": "101",
+                "entities": {},
+                "quoted_status_id_str": "990",
+                "quoted_status_permalink": {
+                 "expanded": "https://x.com/synth_beta/status/990"
+                }
+               },
+               "core": {
+                "user_results": {
+                 "result": {
+                  "__typename": "User",
+                  "rest_id": "101",
+                  "legacy": {
+                   "id_str": "101",
+                   "screen_name": "synth_alpha",
+                   "name": "synth_alpha display",
+                   "description": "",
+                   "followers_count": 1101,
+                   "friends_count": 1,
+                   "statuses_count": 1,
+                   "favourites_count": 1,
+                   "listed_count": 0,
+                   "media_count": 0,
+                   "location": "",
+                   "profile_image_url_https": "https://pbs.example/synth_alpha.jpg"
+                  }
+                 }
+                }
+               },
+               "quoted_status_result": {
+                "result": {
+                 "__typename": "Tweet",
+                 "rest_id": "990",
+                 "legacy": {
+                  "id_str": "990",
+                  "created_at": "Fri Dec 11 14:30:00 +0000 2026",
+                  "full_text": "synthetic tweet 990",
+                  "lang": "en",
+                  "reply_count": 0,
+                  "retweet_count": 0,
+                  "favorite_count": 0,
+                  "quote_count": 0,
+                  "conversation_id_str": "990",
+                  "user_id_str": "100",
+                  "entities": {}
+                 },
+                 "core": {
+                  "user_results": {
+                   "result": {
+                    "__typename": "User",
+                    "rest_id": "100",
+                    "legacy": {
+                     "id_str": "100",
+                     "screen_name": "synth_beta",
+                     "name": "synth_beta display",
+                     "description": "",
+                     "followers_count": 1100,
+                     "friends_count": 1,
+                     "statuses_count": 1,
+                     "favourites_count": 1,
+                     "listed_count": 0,
+                     "media_count": 0,
+                     "location": "",
+                     "profile_image_url_https": "https://pbs.example/synth_beta.jpg"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "entryId": "tweet-1004",
+           "content": {
+            "itemContent": {
+             "tweet_results": {
+              "result": {
+               "__typename": "Tweet",
+               "rest_id": "1004",
+               "legacy": {
+                "id_str": "1004",
+                "created_at": "Fri Dec 11 14:30:00 +0000 2026",
+                "full_text": "synthetic tweet 1004",
+                "lang": "en",
+                "reply_count": 0,
+                "retweet_count": 0,
+                "favorite_count": 0,
+                "quote_count": 0,
+                "conversation_id_str": "1004",
+                "user_id_str": "101",
+                "entities": {}
+               },
+               "core": {
+                "user_results": {
+                 "result": {
+                  "__typename": "User",
+                  "rest_id": "101",
+                  "legacy": {
+                   "id_str": "101",
+                   "screen_name": "synth_alpha",
+                   "name": "synth_alpha display",
+                   "description": "",
+                   "followers_count": 1101,
+                   "friends_count": 1,
+                   "statuses_count": 1,
+                   "favourites_count": 1,
+                   "listed_count": 0,
+                   "media_count": 0,
+                   "location": "",
+                   "profile_image_url_https": "https://pbs.example/synth_alpha.jpg"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "entryId": "tweet-1003",
+           "content": {
+            "itemContent": {
+             "tweet_results": {
+              "result": {
+               "__typename": "Tweet",
+               "rest_id": "1003",
+               "legacy": {
+                "id_str": "1003",
+                "created_at": "Fri Dec 11 14:30:00 +0000 2026",
+                "full_text": "synthetic tweet 1003",
+                "lang": "en",
+                "reply_count": 0,
+                "retweet_count": 0,
+                "favorite_count": 0,
+                "quote_count": 0,
+                "conversation_id_str": "1003",
+                "user_id_str": "101",
+                "entities": {}
+               },
+               "core": {
+                "user_results": {
+                 "result": {
+                  "__typename": "User",
+                  "rest_id": "101",
+                  "legacy": {
+                   "id_str": "101",
+                   "screen_name": "synth_alpha",
+                   "name": "synth_alpha display",
+                   "description": "",
+                   "followers_count": 1101,
+                   "friends_count": 1,
+                   "statuses_count": 1,
+                   "favourites_count": 1,
+                   "listed_count": 0,
+                   "media_count": 0,
+                   "location": "",
+                   "profile_image_url_https": "https://pbs.example/synth_alpha.jpg"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "entryId": "tweet-990",
+           "content": {
+            "itemContent": {
+             "tweet_results": {
+              "result": {
+               "__typename": "Tweet",
+               "rest_id": "990",
+               "legacy": {
+                "id_str": "990",
+                "created_at": "Fri Dec 11 14:30:00 +0000 2026",
+                "full_text": "synthetic tweet 990",
+                "lang": "en",
+                "reply_count": 0,
+                "retweet_count": 0,
+                "favorite_count": 0,
+                "quote_count": 0,
+                "conversation_id_str": "990",
+                "user_id_str": "100",
+                "entities": {}
+               },
+               "core": {
+                "user_results": {
+                 "result": {
+                  "__typename": "User",
+                  "rest_id": "100",
+                  "legacy": {
+                   "id_str": "100",
+                   "screen_name": "synth_beta",
+                   "name": "synth_beta display",
+                   "description": "",
+                   "followers_count": 1100,
+                   "friends_count": 1,
+                   "statuses_count": 1,
+                   "favourites_count": 1,
+                   "listed_count": 0,
+                   "media_count": 0,
+                   "location": "",
+                   "profile_image_url_https": "https://pbs.example/synth_beta.jpg"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "entryId": "tweet-989",
+           "content": {
+            "itemContent": {
+             "tweet_results": {
+              "result": {
+               "__typename": "Tweet",
+               "rest_id": "989",
+               "legacy": {
+                "id_str": "989",
+                "created_at": "Fri Dec 11 14:30:00 +0000 2026",
+                "full_text": "synthetic tweet 989",
+                "lang": "en",
+                "reply_count": 0,
+                "retweet_count": 0,
+                "favorite_count": 0,
+                "quote_count": 0,
+                "conversation_id_str": "989",
+                "user_id_str": "101",
+                "entities": {}
+               },
+               "core": {
+                "user_results": {
+                 "result": {
+                  "__typename": "User",
+                  "rest_id": "101",
+                  "legacy": {
+                   "id_str": "101",
+                   "screen_name": "synth_alpha",
+                   "name": "synth_alpha display",
+                   "description": "",
+                   "followers_count": 1101,
+                   "friends_count": 1,
+                   "statuses_count": 1,
+                   "favourites_count": 1,
+                   "listed_count": 0,
+                   "media_count": 0,
+                   "location": "",
+                   "profile_image_url_https": "https://pbs.example/synth_alpha.jpg"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          {
+           "entryId": "cursor-bottom-synthetic-bottom",
+           "content": {
+            "cursorType": "Bottom",
+            "value": "synthetic-bottom"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ ]
+}

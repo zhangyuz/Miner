@@ -507,6 +507,7 @@ class LibraryAdaptersTest(unittest.TestCase):
         self.assertEqual(got, Transcript('Chip stocks rallied\non export news', 'zh-Hans', True))
         [ydl] = FakeYDL.instances
         self.assertTrue(ydl.opts['skip_download'])
+        self.assertIs(ydl.opts.get('cachedir'), False)          # writes no cache files
         self.assertEqual(ydl.extracted, [(CFG.watch_url.format(video_id='vidA'), False, False)])
         self.assertEqual(ydl.opened, ['https://subs.example/zh-Hans-orig/json3'])
 

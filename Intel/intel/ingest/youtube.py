@@ -219,7 +219,7 @@ def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Tra
     import yt_dlp  # pylint: disable=import-outside-toplevel  # heavy; only on fallback
 
     opts = {'skip_download': True, 'quiet': True, 'no_warnings': True, 'noprogress': True,
-            'noplaylist': True, 'socket_timeout': cfg.http_timeout_s,
+            'noplaylist': True, 'cachedir': False, 'socket_timeout': cfg.http_timeout_s,
             'logger': logging.getLogger(f'{__name__}.ytdlp')}
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:

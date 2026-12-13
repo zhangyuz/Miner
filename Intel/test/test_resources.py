@@ -26,6 +26,10 @@ class FakeStore:
         self.closed = True
 
 
+class FullLinker:
+    symbols = set(range(DEFAULTS.tickers.min_universe))
+
+
 class ResourcesTest(unittest.TestCase):
     def setUp(self):
         res.reset()
@@ -104,7 +108,7 @@ class ResourcesTest(unittest.TestCase):
 
         def build(db, cfg):
             built.append(cfg)
-            return object()
+            return FullLinker()
 
         age = timedelta(hours=DEFAULTS.runtime.linker_max_age_hours)
         first = res.linker('db', DEFAULTS, now=NOW, build=build)
@@ -113,12 +117,32 @@ class ResourcesTest(unittest.TestCase):
         self.assertIsNot(second, first)
         self.assertEqual(built, [DEFAULTS.tickers, DEFAULTS.tickers])
 
+    def test_too_small_universe_not_kept(self):
+        """A dictionary built while the ticker collection is empty or partial is not cached for
+        a day: the next round rebuilds it (link_items fails that round on its own)."""
+        sizes = [3, DEFAULTS.tickers.min_universe]
+        built = []
+
+        class Linker:
+            def __init__(self, n):
+                self.symbols = set(range(n))
+
+        def build(db, cfg):
+            built.append(1)
+            return Linker(sizes[len(built) - 1])
+
+        small = res.linker('db', DEFAULTS, now=NOW, build=build)
+        full = res.linker('db', DEFAULTS, now=NOW, build=build)
+        self.assertIsNot(full, small)
+        self.assertIs(res.linker('db', DEFAULTS, now=NOW, build=build), full)
+        self.assertEqual(len(built), 2)
+
     def test_linker_rebuilt_on_ticker_config_change(self):
         built = []
 
         def build(db, cfg):
             built.append(cfg)
-            return object()
+            return FullLinker()
 
         res.linker('db', DEFAULTS, now=NOW, build=build)
         changed = DEFAULTS.model_copy(update={

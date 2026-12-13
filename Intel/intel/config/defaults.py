@@ -145,23 +145,27 @@ class NewsCfg(Section):
     stale_feed_hours: Count = 96
     # Regexes searched in the cleaned title; matches are not news (quote pages, bare tickers).
     exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'^\S+$']
-    rss_flash_default: bool = True               # news feeds are 快讯源 unless the user says no
+    rss_flash_default: bool = False              # 快讯源 is opt-in: the user marks them (spec J7)
     youtube_handle_url: str = 'https://www.youtube.com/@{}'
-    # slug -> (name, url); fetched and verified 2026-12-13 (Bloomberg moved to www.bloomberg.com).
-    default_feeds: dict[str, tuple[str, str]] = {
-        'cnbc_top': ('CNBC Top News', 'https://www.cnbc.com/id/100003114/device/rss/rss.html'),
-        'cnbc_markets': ('CNBC Economy', 'https://www.cnbc.com/id/20910258/device/rss/rss.html'),
+    # slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved to
+    # www.bloomberg.com). None is flash by default: the user marks 快讯源 (spec J7).
+    default_feeds: dict[str, tuple[str, str, bool]] = {
+        'cnbc_top': ('CNBC Top News', 'https://www.cnbc.com/id/100003114/device/rss/rss.html', False),
+        'cnbc_markets': ('CNBC Economy', 'https://www.cnbc.com/id/20910258/device/rss/rss.html',
+                         False),
         'marketwatch_top': ('MarketWatch Top Stories',
-                            'https://feeds.content.dowjones.io/public/rss/mw_topstories'),
-        'wsj_markets': ('WSJ Markets', 'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain'),
-        'ft_markets': ('FT Markets', 'https://www.ft.com/markets?format=rss'),
-        'bloomberg_markets': ('Bloomberg Markets', 'https://www.bloomberg.com/feeds/markets/news.rss'),
+                            'https://feeds.content.dowjones.io/public/rss/mw_topstories', False),
+        'wsj_markets': ('WSJ Markets',
+                        'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain', False),
+        'ft_markets': ('FT Markets', 'https://www.ft.com/markets?format=rss', False),
+        'bloomberg_markets': ('Bloomberg Markets',
+                              'https://www.bloomberg.com/feeds/markets/news.rss', False),
         'bloomberg_economics': ('Bloomberg Economics',
-                                'https://www.bloomberg.com/feeds/economics/news.rss'),
+                                'https://www.bloomberg.com/feeds/economics/news.rss', False),
         'reuters_markets': ('Reuters Markets', 'https://news.google.com/rss/search?q=site:reuters.com/'
-                            'markets+when:1d&hl=en-US&gl=US&ceid=US:en'),
+                            'markets+when:1d&hl=en-US&gl=US&ceid=US:en', False),
         'reuters_business': ('Reuters Business', 'https://news.google.com/rss/search?q=site:reuters.com/'
-                             'business+when:1d&hl=en-US&gl=US&ceid=US:en'),
+                             'business+when:1d&hl=en-US&gl=US&ceid=US:en', False),
     }
 
     @model_validator(mode='after')
@@ -171,7 +175,7 @@ class NewsCfg(Section):
                 re.compile(pattern)
             except re.error as exc:
                 raise ValueError(f'bad exclude_title_patterns entry {pattern!r}: {exc}') from exc
-        for slug, (_, url) in self.default_feeds.items():
+        for slug, (_, url, _) in self.default_feeds.items():
             if not _RSS_SLUG.fullmatch(slug):
                 raise ValueError(f'feed slug {slug!r} must match [a-z0-9_-]+')
             if not url.startswith(('http://', 'https://')):

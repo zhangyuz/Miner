@@ -13,8 +13,10 @@ class NewsDefaultsTest(unittest.TestCase):
         self.assertNotIn('marketwatch_pulse', feeds)
         self.assertEqual(feeds['bloomberg_markets'][1],
                          'https://www.bloomberg.com/feeds/markets/news.rss')
-        for slug, (name, url) in feeds.items():
+        for slug, (name, url, flash) in feeds.items():
             self.assertTrue(name and url.startswith('https://'), slug)
+            self.assertFalse(flash, slug)          # the user marks 快讯源 (spec J7)
+        self.assertFalse(DEFAULTS.news.rss_flash_default)
 
 
 class NewsOverridesTest(IntelDbTestCase):
@@ -27,8 +29,9 @@ class NewsOverridesTest(IntelDbTestCase):
             save_overrides(self.db, {'news': {'exclude_title_patterns': ['(']}})
 
     def test_bad_feed_rejected(self):
-        for feeds in ({'Bad Slug': ['n', 'https://example.com/rss']},
-                      {'ok': ['n', 'ftp://example.com/rss']}):
+        for feeds in ({'Bad Slug': ['n', 'https://example.com/rss', False]},
+                      {'ok': ['n', 'ftp://example.com/rss', False]},
+                      {'ok': ['n', 'https://example.com/rss']}):
             with self.subTest(feeds=feeds), self.assertRaises(ValueError):
                 save_overrides(self.db, {'news': {'default_feeds': feeds}})
 

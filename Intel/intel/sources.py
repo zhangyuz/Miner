@@ -115,8 +115,8 @@ def seed_defaults(db: Database, settings: IntelSettings) -> list[str]:
     """Insert the default RSS feeds that are not stored yet. Returns the keys inserted."""
     now = utcnow()
     missing = [Source(key=source_key(SourceKind.RSS, slug), kind=SourceKind.RSS, name=name, url=url,
-                      flash=settings.news.rss_flash_default, added_at=now)
-               for slug, (name, url) in settings.news.default_feeds.items()
+                      flash=flash, added_at=now)
+               for slug, (name, url, flash) in settings.news.default_feeds.items()
                if get(db, Source, key=f'rss:{slug}') is None]
     insert_new(db, missing)
     return [s.key for s in missing]
@@ -149,7 +149,7 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument('slug')
     a.add_argument('url')
     a.add_argument('--name', default='')
-    a.add_argument('--no-flash', action='store_true', help='not a 快讯源')
+    a.add_argument('--flash', action='store_true', help='a 快讯源')
     a = sub.add_parser('add-xlist', help='add an X list by numeric id')
     a.add_argument('ident')
     a.add_argument('--name', default='')
@@ -186,7 +186,7 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
             print(f'seeded {len(keys)} feed(s): {", ".join(keys) or "-"}')
         case 'add-rss':
             added = add_source(db, SourceKind.RSS, args.slug, name=args.name, url=args.url,
-                               flash=False if args.no_flash else None, settings=settings)
+                               flash=True if args.flash else None, settings=settings)
         case 'add-xlist':
             added = add_source(db, SourceKind.X_LIST, args.ident, name=args.name)
         case 'add-x':

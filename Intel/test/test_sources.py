@@ -113,7 +113,7 @@ class SourcesDbTest(IntelDbTestCase):
     def test_add_new_defaults(self):
         rss = sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
         self.assertEqual((rss.key, rss.kind, rss.name, rss.enabled, rss.flash),
-                         ('rss:feed', 'rss', 'feed', True, True))
+                         ('rss:feed', 'rss', 'feed', True, False))
         xl = sources.add_source(self.db, 'x_list', '42', name='Macro list')
         self.assertEqual((xl.key, xl.name, xl.flash), ('xlist:42', 'Macro list', False))
         with self.assertRaises(ValueError):
@@ -135,18 +135,27 @@ class SourcesDbTest(IntelDbTestCase):
         self.assertEqual(sources.seed_defaults(self.db, DEFAULTS), [])
         stored = sources.list_sources(self.db, 'rss')
         self.assertEqual(len(stored), 9)
-        self.assertTrue(all(s.flash and s.enabled for s in stored))
+        self.assertTrue(all(s.enabled and not s.flash for s in stored))
         cnbc = get(self.db, Source, key='rss:cnbc_top')
-        self.assertEqual((cnbc.name, cnbc.url), DEFAULTS.news.default_feeds['cnbc_top'])
+        self.assertEqual((cnbc.name, cnbc.url), DEFAULTS.news.default_feeds['cnbc_top'][:2])
+
+    def test_seed_uses_per_feed_flash(self):
+        feeds = {'a': ('A', 'https://a.example.com/rss', True),
+                 'b': ('B', 'https://b.example.com/rss', False)}
+        settings = DEFAULTS.model_copy(
+            update={'news': DEFAULTS.news.model_copy(update={'default_feeds': feeds})})
+        sources.seed_defaults(self.db, settings)
+        self.assertEqual([(s.key, s.flash) for s in sources.list_sources(self.db)],
+                         [('rss:a', True), ('rss:b', False)])
 
     def test_seed_keeps_user_flags(self):
         sources.seed_defaults(self.db, DEFAULTS)
         sources.set_enabled(self.db, 'rss:ft_markets', False)
-        sources.set_flash(self.db, 'rss:ft_markets', False)
+        sources.set_flash(self.db, 'rss:ft_markets', True)
         sources.set_weight(self.db, 'rss:ft_markets', 3)
         sources.seed_defaults(self.db, DEFAULTS)
         ft = get(self.db, Source, key='rss:ft_markets')
-        self.assertEqual((ft.enabled, ft.flash, ft.weight), (False, False, 3.0))
+        self.assertEqual((ft.enabled, ft.flash, ft.weight), (False, True, 3.0))
 
     def test_enabled_sources_filters_kind_and_enabled(self):
         sources.add_source(self.db, 'youtube', UC)
@@ -175,7 +184,8 @@ class SourcesDbTest(IntelDbTestCase):
         return code, out.getvalue()
 
     def test_cli_add_list_disable(self):
-        self.assertEqual(self._cli('add-rss', 'feed', 'https://example.com/rss', '--no-flash')[0], 0)
+        self.assertEqual(self._cli('add-rss', 'feed', 'https://example.com/rss')[0], 0)
+        self.assertEqual(self._cli('add-rss', 'wire', 'https://example.com/w', '--flash')[0], 0)
         self.assertEqual(self._cli('add-x', '@Someone', '--flash')[0], 0)
         self.assertEqual(self._cli('add-xlist', '777', '--name', 'Lst')[0], 0)
         self.assertEqual(self._cli('add-youtube', UC, '--lang', 'zh-Hans,en')[0], 0)
@@ -187,6 +197,7 @@ class SourcesDbTest(IntelDbTestCase):
             self.assertIn(key, out)
         feed = get(self.db, Source, key='rss:feed')
         self.assertEqual((feed.enabled, feed.flash), (False, False))
+        self.assertTrue(get(self.db, Source, key='rss:wire').flash)
         someone = get(self.db, Source, key='x:someone')
         self.assertEqual((someone.flash, someone.weight), (True, 2.0))
         self.assertEqual(get(self.db, Source, key=f'yt:{UC}').languages, ['zh-Hans', 'en'])
@@ -200,6 +211,8 @@ class SourcesDbTest(IntelDbTestCase):
         code, out = self._cli('seed')
         self.assertEqual(code, 0)
         self.assertIn('9', out)
+        self.assertEqual(self._cli('flash', 'rss:wsj_markets')[0], 0)
+        self.assertTrue(get(self.db, Source, key='rss:wsj_markets').flash)
         self.assertEqual(self._cli('unflash', 'rss:wsj_markets')[0], 0)
         self.assertFalse(get(self.db, Source, key='rss:wsj_markets').flash)
 

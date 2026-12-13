@@ -97,7 +97,11 @@ class SplitRefreshTest(unittest.TestCase):
 
     def test_only_bars_before_the_requested_start_means_no_new_bar(self):
         stale = bars([('2025-11-14', 1142.2, 1112.2, 0.0)])
-        self.assertFalse(self.fetch(self.yticker(stale, FULL)))
+        with self.assertLogs('MarketDataShovel', 'WARNING') as logs:
+            self.assertFalse(self.fetch(self.yticker(stale, FULL)))
+        # reported as a missing bar (retried next run), not as a failed insert
+        self.assertEqual([r.levelname for r in logs.records], ['WARNING'])
+        self.assertIn('No new bar for NFLX', logs.output[0])
         self.assertEqual(self.closes(), [1154.2, 1112.2])
 
     def test_refresh_refuses_dates_that_do_not_match_stored_keys(self):

@@ -216,17 +216,29 @@ class MarketValuationScraper(SingletonParent):
         return written
 
     def _update_hsi_to_latest(self) -> bool:
+        """Daily: read every Gurufocus page, then re-derive from the earliest new or revised anchor."""
         try:
             written = self.scrape_hsi_anchors()
+            since = min(written) if written else self._latest_hsi_anchor()
         except Exception as e:
-            _logger.exception('HSI PE scrape failed; re-deriving from stored anchors: %s', e)
-            written = []
-        if written:
-            since = min(written)
-        else:
-            latest = MarketPe.objects(idx='hsi', source='gurufocus').order_by('-trade_date').first()
-            since = latest.trade_date.strftime('%Y%m%d') if latest else None
+            # anchors stored before the failure are not known here: re-derive every day
+            _logger.exception('HSI PE scrape failed; re-deriving every day from stored anchors: %s', e)
+            since = None
         recompute_hsi_derived(since)
+        return self._hsi_series_complete()
+
+    @ensure_db_connection
+    def refresh_hsi_pe(self) -> bool:
+        """Hourly: no browser; re-derive the latest month from stored anchors (new closes get values)."""
+        recompute_hsi_derived(self._latest_hsi_anchor())
+        return self._hsi_series_complete()
+
+    @staticmethod
+    def _latest_hsi_anchor() -> str | None:
+        latest = MarketPe.objects(idx='hsi', source='gurufocus').order_by('-trade_date').first()
+        return latest.trade_date.strftime('%Y%m%d') if latest else None
+
+    def _hsi_series_complete(self) -> bool:
         last_closed = self._tcs.last_closed_trade_date(country='hk', exchange='XHKG')
         latest_shown = MarketPe.series('hsi', datetime(1980, 1, 1), datetime.now()).order_by('-trade_date').first()
         if not last_closed or not latest_shown or latest_shown.trade_date.strftime('%Y%m%d') < last_closed:

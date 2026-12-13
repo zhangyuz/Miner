@@ -31,7 +31,10 @@ def _dt(day: str) -> datetime:
 
 def _hk_trade_days(after: str, until: str = '') -> list[str]:
     '''HK trading days in (after, until], ascending; until defaults to the last closed day.'''
-    return sorted(_tcs().hk_trade_dates_since(after, until) or [])
+    days = _tcs().hk_trade_dates_since(after, until)
+    if days is None:                       # the calendar query failed; [] would hide every anchor
+        raise RuntimeError(f'HK trade calendar unavailable for ({after}, {until}]')
+    return sorted(days)
 
 
 def parse_pe_table(raw: DataFrame) -> DataFrame:

@@ -40,6 +40,16 @@ class HsiPeDeriveTest(unittest.TestCase):
                           {'day': '20261101', 'pe': 12.0, 'yoy_change': 0.0},
                           {'day': '20261201', 'pe': 13.0, 'yoy_change': 5.2}])
 
+    def test_calendar_failure_stops_the_anchor_store(self):
+        # the shovel returns None when its query fails; treating that as "no trading days" would
+        # mark every trading-day anchor out of the series
+        from unittest.mock import Mock, patch
+        from browserscraper._hsi_pe import store_hsi_anchors
+        broken = Mock(**{'hk_trade_dates_since.return_value': None})
+        with patch('browserscraper._hsi_pe._tcs', return_value=broken):
+            with self.assertRaises(RuntimeError):
+                store_hsi_anchors(DataFrame([{'day': '20261201', 'pe': 13.0, 'yoy_change': 0.0}]))
+
 
 if __name__ == '__main__':
     unittest.main()
@@ -180,7 +190,8 @@ def page(*days):
 
 class HsiPeFlowTest(unittest.TestCase):
     def setUp(self):
-        self.scraper = MarketValuationScraper.get_instance()
+        self.scraper = object.__new__(MarketValuationScraper)   # __init__ would connect to Mongo
+        self.scraper._tcs = None
         self.consumed = 0
 
     def pages(self, *pages):
@@ -211,9 +222,54 @@ class HsiPeFlowTest(unittest.TestCase):
                 patch.object(self.scraper, '_tcs', calendar), \
                 patch(f'{SCRAPER}.store_hsi_anchors', return_value=[]), \
                 patch(f'{SCRAPER}.recompute_hsi_derived'), \
+                patch(f'{SCRAPER}.MarketPe.objects', self.stored_anchor('20261201')), \
                 patch(f'{SCRAPER}.MarketPe.series') as series:
             series.return_value.order_by.return_value.first.return_value = latest
             self.assertFalse(self.scraper.update_idx_pe_to_latest.__wrapped__(self.scraper, 'hsi'))
+
+    @staticmethod
+    def stored_anchor(day):
+        objects = Mock()
+        objects.return_value.order_by.return_value.first.return_value = Mock(trade_date=datetime.strptime(day, '%Y%m%d'))
+        return objects
+
+    def test_scrape_failure_rederives_every_day(self):
+        # a timeout on page 2 loses which anchors page 1 revised: re-derive the whole series
+        def pages(idx):
+            yield page('20200101')
+            raise TimeoutError('page 2')
+        calendar = Mock(**{'last_closed_trade_date.return_value': '20261202'})
+        with patch.object(self.scraper, '_iter_pe_pages', pages), \
+                patch.object(self.scraper, '_tcs', calendar), \
+                patch(f'{SCRAPER}.store_hsi_anchors', return_value=['20200101']), \
+                patch(f'{SCRAPER}.recompute_hsi_derived') as recompute, \
+                patch(f'{SCRAPER}.MarketPe.objects', self.stored_anchor('20261201')), \
+                patch(f'{SCRAPER}.MarketPe.series') as series:
+            series.return_value.order_by.return_value.first.return_value = Mock(trade_date=datetime(2026, 12, 2))
+            self.scraper.update_idx_pe_to_latest.__wrapped__(self.scraper, 'hsi')
+        recompute.assert_called_once_with(None)
+
+    def test_hourly_refresh_rederives_without_opening_a_browser(self):
+        def no_browser(idx):
+            raise AssertionError('the hourly refresh must not read Gurufocus')
+            yield
+        calendar = Mock(**{'last_closed_trade_date.return_value': '20261202'})
+        with patch.object(self.scraper, '_iter_pe_pages', no_browser), \
+                patch.object(self.scraper, '_tcs', calendar), \
+                patch(f'{SCRAPER}.recompute_hsi_derived') as recompute, \
+                patch(f'{SCRAPER}.MarketPe.objects', self.stored_anchor('20261201')), \
+                patch(f'{SCRAPER}.MarketPe.series') as series:
+            series.return_value.order_by.return_value.first.return_value = Mock(trade_date=datetime(2026, 12, 2))
+            self.assertTrue(self.scraper.refresh_hsi_pe.__wrapped__(self.scraper))
+        recompute.assert_called_once_with('20261201')
+
+    def test_hourly_task_reads_gurufocus_for_us_indexes_only(self):
+        from browserscraper.tasks import update_market_pe_task
+        scraper = Mock(**{'update_idx_pe_to_latest.return_value': True, 'refresh_hsi_pe.return_value': True})
+        with patch('browserscraper.tasks.MarketValuationScraper.get_instance', return_value=scraper):
+            self.assertTrue(update_market_pe_task())
+        self.assertEqual([c.args[0] for c in scraper.update_idx_pe_to_latest.call_args_list], ['spx', 'qqq', 'ndx'])
+        scraper.refresh_hsi_pe.assert_called_once_with()
 
     def test_hsi_scrape_reads_every_page_to_catch_revisions(self):
         # page 2 holds only known values, page 3 a revised old one

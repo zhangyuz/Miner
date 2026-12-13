@@ -216,6 +216,8 @@ class Item(Contract):
     ann_error: str = ''
     embedded_at: UtcDatetime | None = None    # vector written to Qdrant (backlog marker)
     linked_at: UtcDatetime | None = None      # ticker linker ran (backlog marker)
+    clustered_at: UtcDatetime | None = None   # story clustering ran (backlog marker; blank items too)
+    date_estimated: bool = False              # published_at is fetch time (feed gave no usable date)
 
     @model_validator(mode='after')
     def _kind_matches_prefix(self) -> Item:
@@ -458,7 +460,11 @@ class RoundResult:
     ok: bool = True
     saved: int = 0
     errors: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)   # deliberate non-runs (disabled, overflow notes); ok unchanged
 
     def fail(self, msg: str) -> None:
         self.ok = False
         self.errors.append(msg)
+
+    def skip(self, msg: str) -> None:
+        self.skipped.append(msg)

@@ -159,6 +159,21 @@ class ContractsTest(unittest.TestCase):
         self.assertFalse(r.ok)
         self.assertEqual(r.errors, ['x'])
 
+    def test_round_result_skip_keeps_ok(self):
+        r = RoundResult()
+        r.skip('x: disabled')
+        self.assertTrue(r.ok)
+        self.assertEqual(r.skipped, ['x: disabled'])
+        self.assertEqual(r.errors, [])
+
+    def test_item_wave2_markers_default_empty(self):
+        i = item()
+        self.assertFalse(i.date_estimated)
+        self.assertIsNone(i.clustered_at)
+        i2 = item(date_estimated=True, clustered_at=T0)
+        self.assertTrue(i2.date_estimated)
+        self.assertEqual(i2.clustered_at, T0)
+
 
 if __name__ == '__main__':
     unittest.main()

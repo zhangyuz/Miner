@@ -10,6 +10,7 @@ from intel.config import DEFAULTS, IntelSettings, load_settings
 from intel.contracts import RoundResult
 from intel.health import record_error, record_ok
 from intel.store import ensure_indexes, intel_db
+from intel.tasks._env import with_env_paths
 from intel.tasks._lease import Leases, default_leases
 
 Round = Callable[[Database, IntelSettings], RoundResult]
@@ -65,7 +66,7 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
     leases = default_leases() if leases is None else leases
     try:
         db = stage_db() if db is None else db
-        settings = load_settings(db) if settings is None else settings
+        settings = with_env_paths(load_settings(db) if settings is None else settings)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
     run, token = _acquire(leases, name, settings.runtime.lease_minutes * 60)

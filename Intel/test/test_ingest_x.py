@@ -32,11 +32,12 @@ T0 = datetime(2026, 12, 11, 14, 30, tzinfo=timezone.utc)
 NOW = datetime(2026, 12, 11, 15, 0)
 
 
-def make_user(handle='Synth_Alpha', followers=1200, blue=False, verified=False):
+def make_user(handle='Synth_Alpha', followers=1200, blue=False, verified=False,
+              avatar='https://pbs.example/avatar.jpg'):
     return User(id=7, id_str='7', url=f'https://x.com/{handle}', username=handle,
                 displayname=f'{handle} display', rawDescription='', created=T0,
                 followersCount=followers, friendsCount=1, statusesCount=1, favouritesCount=0,
-                listedCount=0, mediaCount=0, location='', profileImageUrl='',
+                listedCount=0, mediaCount=0, location='', profileImageUrl=avatar,
                 verified=verified, blue=blue)
 
 
@@ -191,6 +192,13 @@ class MappingTest(unittest.TestCase):
                          [('synth_alpha', 1200, False), ('synth_gamma', 5, True)])
         self.assertEqual(authors[0].display_name, 'Synth_Alpha display')
         self.assertEqual(authors[0].updated_at, NOW)
+
+    def test_placeholder_author_is_not_an_xauthor(self):
+        # twscrape's placeholder for an author X sent without a profile: counts 0, no avatar.
+        placeholder = make_user('Synth_Gamma', followers=0, avatar='')
+        tweet = make_tweet(200, quoted=make_tweet(100, user=placeholder))
+        self.assertEqual([a.username for a in tweet_authors(tweet, NOW)], ['synth_alpha'])
+        self.assertEqual(tweet_to_items(tweet, LIST_ID, LIST_KEY, NOW)[1].author, 'synth_gamma')
 
 
 class CollectTest(unittest.TestCase):
@@ -382,6 +390,19 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
                          ['synth_alpha', 'synth_beta', 'synth_gamma'])
         self.assertEqual(len(self.factory_paths), 1)
         self.assertEqual(len(asyncio.run(api.pool.get_all())), 2)
+
+    def test_placeholder_author_does_not_overwrite_reach(self):
+        self.add_list(LIST_KEY)
+        store.upsert(self.db, XAuthor(username='synth_gamma', display_name='Gamma',
+                                      followers=5000, verified=True, updated_at=NOW))
+        quoted = gql.tweet(990, 'synth_gamma', profile=False)     # placeholder via permalink
+        api = self.fake_api({LIST_ID: [gql.page([gql.entry(gql.tweet(1005, quoted=quoted))])]})
+        result = self.run_round(api)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(store.get(self.db, Item, item_id='x:990').author, 'synth_gamma')
+        gamma = store.get(self.db, XAuthor, username='synth_gamma')
+        self.assertEqual((gamma.followers, gamma.verified, gamma.display_name),
+                         (5000, True, 'Gamma'))
 
     def test_round_twice_saves_nothing_new_and_merges_lists(self):
         self.add_list(LIST_KEY)

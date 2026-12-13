@@ -83,11 +83,17 @@ def tweet_to_items(tweet: Tweet, list_id: str, list_key: str, now: datetime) -> 
 
 
 def tweet_authors(tweet: Tweet, now: datetime) -> list[XAuthor]:
-    """Authors of the tweet and its originals that have a valid handle, each once."""
+    """Authors of the tweet and its originals that have a valid handle and a real profile,
+    each once.
+
+    twscrape stands in a placeholder user (counts 0, no avatar URL; X sends every real user
+    with one) for an author X sent without a profile; upserting it would overwrite the
+    stored reach with zeros, so it is skipped.
+    """
     out: dict[str, XAuthor] = {}
     for t in _with_originals(tweet):
         handle = _handle(t)
-        if handle in out or not _HANDLE.fullmatch(handle):
+        if handle in out or not _HANDLE.fullmatch(handle) or not t.user.profileImageUrl:
             continue
         out[handle] = XAuthor(username=handle, display_name=t.user.displayname or '',
                               followers=t.user.followersCount,

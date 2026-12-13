@@ -17,6 +17,7 @@ from pydantic import Field
 from pymongo.database import Database
 
 from .server import ToolFailure   # server imports this module lazily, inside build_server
+from .settings import INTEL_TOOLS
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
@@ -120,6 +121,29 @@ def register_intel_tools(mcp: MCPServer, run: Callable[[str, dict[str, Any], Cal
             return ir.CallList(calls=ir.list_calls(db, theme_id=theme_id, direction=direction,
                                                    since_date=_date(since_date, "since_date"), limit=limit))
         return await run("intel_calls", {"theme_id": theme_id, "direction": direction}, reading(calls))
+
+
+def intel_capabilities() -> dict[str, Any]:
+    """Conventions of the intel tools, for get_capabilities."""
+    lim = ir.limits
+    return {
+        "tools": list(INTEL_TOOLS),
+        "data": "private market intel: posts, news and video transcripts grouped into stories and narrative "
+                "themes (lifecycle stage, attention and price metrics, rise/fade scores, graded calls)",
+        "search": {"mode": "keyword", "semantics": "every term must appear, literal, case-insensitive; a $TICKER "
+                   "or upper-case symbol also matches linked tickers; not semantic",
+                   "default_days": lim.SEARCH_DEFAULT_DAYS, "max_days": lim.SEARCH_MAX_DAYS,
+                   "max_terms": lim.SEARCH_MAX_TERMS},
+        "timestamps": "UTC, RFC 3339 with Z; published_at = source time (fetch time when date_estimated)",
+        "dates": "YYYY-MM-DD (call trade dates are returned as YYYYMMDD)",
+        "symbols": "US tickers; $ and case ignored; BRK.B and BRK-B are the same; answers use the stored form",
+        "themes": "merged themes point to their survivor (merged_into); intel_ticker answers with survivors",
+        "limits": {"max_rows": lim.MAX_LIMIT, "max_metrics": lim.MAX_METRICS,
+                   "text_preview_chars": lim.TEXT_PREVIEW_CHARS, "query_time_ms": lim.MAX_TIME_MS},
+        "errors": {"invalid_argument": "bad input (field named)", "data_not_found": "unknown theme",
+                   "deadline_exceeded": "query too slow, retryable",
+                   "dependency_unavailable": "database unreachable, retryable"},
+    }
 
 
 def _date(value: str | None, field: str) -> date | None:

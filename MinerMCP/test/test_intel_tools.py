@@ -99,6 +99,14 @@ class IntelToolsTest(TestCase):
         self.assertEqual((impossible.structured_content['error']['code'], impossible.structured_content['error']['field']),
                          ('invalid_argument', 'since_date'))
 
+    def test_capabilities_describe_intel(self):
+        intel = self.ok('get_capabilities')['data']['intel']
+        self.assertEqual(set(intel['tools']), INTEL_TOOLS)
+        self.assertEqual(intel['search']['mode'], 'keyword')
+        self.assertIn('UTC', intel['timestamps'])
+        self.assertEqual(intel['limits']['max_rows'], 200)
+        self.assertIn('intel_search', self.ok('get_capabilities')['data']['rate_limits_per_minute'])
+
     def test_defaults_match_the_api(self):
         tools = {t.name: t for t in call(self.base, '__list__', None).tools}
         self.assertEqual(tools['intel_theme'].input_schema['properties']['metrics']['default'], 60)

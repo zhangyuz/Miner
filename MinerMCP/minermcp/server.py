@@ -231,6 +231,7 @@ def build_server(settings: Settings, service: md.MarketDataService,
 
 
 def capabilities(settings: Settings, service: md.MarketDataService) -> Capabilities:
+    from .intel_tools import intel_capabilities   # imports ToolFailure from this module
     coverage = [{"index": c.index.value, "earliest_resolvable_boundary": c.earliest_resolvable_boundary.isoformat(),
                  "latest_resolvable_boundary": c.latest_resolvable_boundary.isoformat(), "boundaries": c.boundaries}
                 for c in service.index_coverage()]
@@ -265,6 +266,7 @@ def capabilities(settings: Settings, service: md.MarketDataService) -> Capabilit
         "rate_limits_per_minute": {tool: {"per_client": l.per_minute, "burst": l.burst}
                                    for tool, l in settings.client_limits.items()},
         "error_codes": list(ERROR_CODES),
+        "intel": intel_capabilities(),
     })
 
 

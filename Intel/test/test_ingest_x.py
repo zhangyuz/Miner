@@ -14,9 +14,12 @@ from twscrape import AccountsPool, Media, NoAccountError, MediaPhoto, MediaVideo
 
 from intel.config import DEFAULTS
 from intel.config.defaults import XCfg
-from intel.contracts import Item, XAuthor
-from intel.ingest.x import (collect_list, make_api, parse_accounts, pool_db_path, sync_accounts,
-                            tweet_authors, tweet_to_items)
+from intel import store
+from intel.contracts import Item, Source, XAuthor
+from intel.ingest.x import (DISABLED, collect_list, make_api, parse_accounts, pool_db_path,
+                            run_x_round, sync_accounts, tweet_authors, tweet_to_items)
+
+from _intel_testdb import IntelDbTestCase
 
 LIST_ID = '1000000000000000001'
 LIST_KEY = f'xlist:{LIST_ID}'
@@ -277,6 +280,163 @@ class AccountsTest(TempPoolMixin, unittest.TestCase):
         self.assertEqual(pool_db_path(DEFAULTS, {'INTEL_X_POOL_DB': '/data/x.db'}), '/data/x.db')
         self.assertEqual(pool_db_path(DEFAULTS, {'INTEL_X_POOL_DB': ' '}),
                          os.path.expanduser('~/intel/x_accounts.db'))
+
+
+LIST2_ID = '1000000000000000002'
+LIST2_KEY = f'xlist:{LIST2_ID}'
+ENV = {'INTEL_X_ACCOUNTS': ACCOUNTS}
+
+
+async def no_sleep(_seconds):
+    return None
+
+
+class RoundTest(TempPoolMixin, IntelDbTestCase):
+    def add_list(self, key, cursor=None, enabled=True, minutes=0):
+        store.upsert(self.db, Source(key=key, kind='x_list', name='synthetic list', cursor=cursor,
+                                     enabled=enabled, added_at=T0 + timedelta(minutes=minutes)))
+
+    def fake_api(self, timelines, **kw):
+        return FakeApi(timelines, pool=AccountsPool(self.pool_db), **kw)
+
+    def run_round(self, api, settings=DEFAULTS, environ=ENV, sleep=no_sleep):
+        self.factory_paths = []
+
+        def factory(path):
+            self.factory_paths.append(path)
+            return api
+
+        return run_x_round(self.db, settings, factory, environ=environ, sleep=sleep)
+
+    def cursor(self, key):
+        return store.get(self.db, Source, key=key).cursor
+
+    def test_round_saves_new_tweets_and_advances_cursor(self):
+        self.add_list(LIST_KEY, cursor='10')
+        quoted = make_tweet(5, 'Synth_Gamma')
+        api = self.fake_api({LIST_ID: [make_tweet(12, quoted=quoted),
+                                       make_tweet(11, 'Synth_Beta'), make_tweet(10)]})
+        result = self.run_round(api)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(result.saved, 3)                       # 12, its quoted 5, 11
+        self.assertEqual(self.cursor(LIST_KEY), '12')
+        items = store.find(self.db, Item, {}, sort=[('item_id', 1)])
+        self.assertEqual([i.item_id for i in items], ['x:11', 'x:12', 'x:5'])
+        self.assertTrue(all(i.list_ids == [LIST_ID] for i in items))
+        self.assertEqual(sorted(a.username for a in store.find(self.db, XAuthor, {})),
+                         ['synth_alpha', 'synth_beta', 'synth_gamma'])
+        self.assertEqual(len(self.factory_paths), 1)
+        self.assertEqual(len(asyncio.run(api.pool.get_all())), 2)
+
+    def test_round_twice_saves_nothing_new_and_merges_lists(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: [make_tweet(77)], LIST2_ID: [make_tweet(77)]})
+        first = self.run_round(api)
+        self.assertEqual((first.ok, first.saved), (True, 1))
+        [item] = store.find(self.db, Item, {})
+        self.assertEqual(item.list_ids, [LIST_ID, LIST2_ID])
+        second = self.run_round(api)
+        self.assertEqual((second.ok, second.saved, second.errors), (True, 0, []))
+        self.assertEqual((self.cursor(LIST_KEY), self.cursor(LIST2_KEY)), ('77', '77'))
+
+    def test_empty_timeline_fails_the_list_but_not_the_others(self):
+        self.add_list(LIST_KEY, cursor='3')
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: [], LIST2_ID: [make_tweet(40)]})
+        result = self.run_round(api)
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.errors), 1)
+        self.assertIn(LIST_KEY, result.errors[0])
+        self.assertIn('empty timeline', result.errors[0])
+        self.assertEqual(result.saved, 1)
+        self.assertEqual((self.cursor(LIST_KEY), self.cursor(LIST2_KEY)), ('3', '40'))
+
+    def test_list_exception_does_not_advance_cursor(self):
+        self.add_list(LIST_KEY, cursor='10')
+        api = self.fake_api({LIST_ID: RuntimeError('boom')}, fail_after=1)
+        result = self.run_round(api)
+        self.assertFalse(result.ok)
+        self.assertIn(LIST_KEY, result.errors[0])
+        self.assertIn('boom', result.errors[0])
+        self.assertEqual(self.cursor(LIST_KEY), '10')
+        self.assertEqual(store.find(self.db, Item, {}), [])
+
+    def test_no_active_account_fails_fast_and_stops_round(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: NoAccountError('No account available for queue x'),
+                             LIST2_ID: [make_tweet(40)]})
+        result = self.run_round(api)
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.errors), 1)
+        self.assertIn(LIST_KEY, result.errors[0])
+        self.assertIn('2 of 2 accounts active', result.errors[0])
+        self.assertEqual([c[0] for c in api.calls], [int(LIST_ID)])
+        self.assertIsNone(self.cursor(LIST2_KEY))
+
+    def test_disabled_without_accounts(self):
+        self.add_list(LIST_KEY)
+        for environ in ({}, {'INTEL_X_ACCOUNTS': ''}, {'INTEL_X_ACCOUNTS': '[]'}):
+            with self.subTest(environ=environ):
+                result = self.run_round(self.fake_api({}), environ=environ)
+                self.assertEqual((result.ok, result.saved, result.errors), (True, 0, [DISABLED]))
+                self.assertEqual(self.factory_paths, [])
+
+    def test_only_bad_accounts_fails_without_api(self):
+        self.add_list(LIST_KEY)
+        result = self.run_round(self.fake_api({}),
+                                environ={'INTEL_X_ACCOUNTS': json.dumps([{'username': 'b'}])})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.errors, ['INTEL_X_ACCOUNTS[0]: missing cookies'])
+        self.assertEqual(self.factory_paths, [])
+
+    def test_bad_entry_reported_but_valid_accounts_run(self):
+        self.add_list(LIST_KEY)
+        entries = json.loads(ACCOUNTS) + [{'username': 'b'}]
+        api = self.fake_api({LIST_ID: [make_tweet(8)]})
+        result = self.run_round(api, environ={'INTEL_X_ACCOUNTS': json.dumps(entries)})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.errors, ['INTEL_X_ACCOUNTS[2]: missing cookies'])
+        self.assertEqual((result.saved, self.cursor(LIST_KEY)), (1, '8'))
+
+    def test_no_enabled_lists_is_ok(self):
+        self.add_list(LIST_KEY, enabled=False)
+        store.upsert(self.db, Source(key='rss:synthetic', kind='rss', name='feed', added_at=T0))
+        result = self.run_round(self.fake_api({LIST_ID: [make_tweet(1)]}))
+        self.assertEqual((result.ok, result.saved, result.errors), (True, 0, []))
+        self.assertEqual(self.factory_paths, [])
+
+    def test_jitter_before_and_between_lists_uses_config(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        slept = []
+
+        async def sleep(seconds):
+            slept.append(seconds)
+
+        settings = DEFAULTS.model_copy(
+            update={'x': XCfg(start_jitter_s=(1.5, 1.5), list_jitter_s=(4.0, 4.0))})
+        api = self.fake_api({LIST_ID: [make_tweet(1)], LIST2_ID: [make_tweet(2)]})
+        result = self.run_round(api, settings=settings, sleep=sleep)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(slept, [1.5, 4.0])
+
+    def test_non_numeric_list_id_fails_that_list(self):
+        self.add_list('xlist:not-a-number')
+        self.add_list(LIST_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: [make_tweet(9)]})
+        result = self.run_round(api)
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.errors), 1)
+        self.assertIn('xlist:not-a-number', result.errors[0])
+        self.assertEqual(self.cursor(LIST_KEY), '9')
+
+    def test_long_error_truncated(self):
+        self.add_list(LIST_KEY)
+        api = self.fake_api({LIST_ID: RuntimeError('y' * 5000)})
+        result = self.run_round(api)
+        self.assertEqual(len(result.errors[0]), DEFAULTS.x.max_error_chars)
 
 
 if __name__ == '__main__':

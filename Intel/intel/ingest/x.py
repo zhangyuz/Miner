@@ -5,20 +5,24 @@ account pool; they are never logged, stored in Mongo or put into error texts.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
+import random
 import re
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import aclosing
 from datetime import datetime
 
-from twscrape import API, AccountsPool, Tweet
+from pymongo.database import Database
+from twscrape import API, AccountsPool, NoAccountError, Tweet
 from twscrape.account import has_required_cookies
 from twscrape.utils import parse_cookies
 
+from intel import store
 from intel.config import IntelSettings
-from intel.contracts import Item, ItemKind, XAuthor
+from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, XAuthor, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +30,12 @@ _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 
 ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'      # JSON list of {"username": ..., "cookies": ...}
 POOL_DB_ENV = 'INTEL_X_POOL_DB'        # overrides settings.x.pool_db
+
+# The round's note when no burner account is configured: ok stays True (the master plan's
+# "X collector disabled, others run"), so health does not alert on a deliberate setup.
+DISABLED = f'x: disabled (no burner accounts in {ACCOUNTS_ENV})'
+
+_LIST_ID = re.compile(r'[0-9]+')
 
 
 def _x_id(id_str: str | None) -> str | None:
@@ -185,3 +195,103 @@ def make_api(pool_db: str) -> API:
     every account is rate-limited or inactive (a blocked worker would stall the queue)."""
     os.makedirs(os.path.dirname(os.path.abspath(pool_db)), exist_ok=True)
     return API(pool_db, raise_when_no_account=True)
+
+
+# ---------------------------------------------------------------- round
+
+class _ListError(Exception):
+    """A list-level failure whose message is complete as it is."""
+
+
+async def _collect_and_save(db: Database, settings: IntelSettings, api, source: Source) -> int:
+    """One list: read to the cursor, save items and authors, then advance the cursor."""
+    list_id = source.key.split(':', 1)[1]
+    if not _LIST_ID.fullmatch(list_id):
+        raise _ListError('list id is not numeric')
+    tweets, seen, newest = await collect_list(api, list_id, source.cursor, settings.x.page_limit)
+    if seen == 0:
+        raise _ListError('empty timeline (list private or deleted, or the burner session '
+                             'is broken)')
+    now = utcnow()
+    items: dict[str, Item] = {}
+    authors: dict[str, XAuthor] = {}
+    for tweet in tweets:
+        for item in tweet_to_items(tweet, list_id, source.key, now):
+            items.setdefault(item.item_id, item)
+        for author in tweet_authors(tweet, now):
+            authors.setdefault(author.username, author)
+    saved = store.save_items(db, list(items.values()))
+    for author in authors.values():
+        store.upsert(db, author)
+    if newest != source.cursor:
+        store.set_fields(db, Source, {'key': source.key}, cursor=newest)
+    return saved
+
+
+async def _no_account_message(pool: AccountsPool) -> str:
+    try:
+        stats = await pool.stats()
+        counts = f'{stats.get("active", 0)} of {stats.get("total", 0)} accounts active'
+    except Exception:  # pylint: disable=broad-exception-caught
+        counts = 'account counts unavailable'
+    return (f'no X account available ({counts}; the rest rate-limited or locked); '
+            'round stopped')
+
+
+async def run_x_round_async(db: Database, settings: IntelSettings,
+                            api_factory: Callable[[str], API] = make_api, *,
+                            environ: Mapping[str, str] = os.environ,
+                            sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
+                            rng: random.Random | None = None) -> RoundResult:
+    """Collect every enabled X list once. See ``run_x_round``."""
+    cfg = settings.x
+    rng = rng or random.Random()
+    result = RoundResult()
+
+    def fail(msg: str) -> None:
+        msg = msg[:cfg.max_error_chars]
+        log.warning('x round: %s', msg)
+        result.fail(msg)
+
+    sources = store.find(db, Source, {'kind': SourceKind.X_LIST.value, 'enabled': True},
+                         sort=[('added_at', 1), ('key', 1)])
+    if not sources:
+        return result
+    accounts, errors = parse_accounts(environ.get(ACCOUNTS_ENV))
+    for msg in errors:
+        fail(msg)
+    if not accounts:
+        if result.ok:
+            result.errors.append(DISABLED)
+        return result
+    try:
+        api = api_factory(pool_db_path(settings, environ))
+        await sync_accounts(api.pool, accounts)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        fail(f'x account pool: {type(exc).__name__}: {exc}')
+        return result
+
+    for n, source in enumerate(sources):
+        await sleep(rng.uniform(*(cfg.start_jitter_s if n == 0 else cfg.list_jitter_s)))
+        try:
+            result.saved += await _collect_and_save(db, settings, api, source)
+        except NoAccountError:
+            fail(f'{source.key}: {await _no_account_message(api.pool)}')
+            break
+        except _ListError as exc:
+            fail(f'{source.key}: {exc}')
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # one list, not all
+            fail(f'{source.key}: {type(exc).__name__}: {exc}')
+    return result
+
+
+def run_x_round(db: Database, settings: IntelSettings,
+                api_factory: Callable[[str], API] = make_api, **kwargs) -> RoundResult:
+    """One collection round over every enabled ``x_list`` source (sync entry for Celery).
+
+    No enabled list -> ok, nothing done. No burner account in ``INTEL_X_ACCOUNTS`` -> ok with
+    the ``DISABLED`` note. A list that fails (empty timeline, X error, bad id) is reported and
+    the next list still runs; no available account (all rate-limited or inactive) stops the
+    round. Keyword arguments go to ``run_x_round_async`` (``environ``, ``sleep``, ``rng``).
+    """
+    return asyncio.run(run_x_round_async(db, settings, api_factory, **kwargs))

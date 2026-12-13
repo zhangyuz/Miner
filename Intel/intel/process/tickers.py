@@ -255,11 +255,17 @@ class Linker:
                 out.append(Match(symbol, 'cashtag', m.start(), m.start(1) + len(token)))
         return out
 
+    def _bare_ok(self, token: str) -> bool:
+        """An upper-case token that may stand for its listed symbol without a ``$``."""
+        return (len(token) >= self.cfg.bare_symbol_min_len and token[0].isalpha()
+                and token.isupper() and token in self._canon
+                and token not in ticker_data.SYMBOL_STOPLIST)
+
     def _shouting(self, text: str) -> bool:
         words = _WORD.findall(text)
         if len(words) < self.cfg.shout_min_words:
             return False
-        caps = sum(1 for w in words if w.isupper() and w not in self._canon)
+        caps = sum(1 for w in words if w.isupper() and not self._bare_ok(w))
         return caps / len(words) > self.cfg.shout_upper_ratio
 
     def _bare_symbols(self, text: str) -> list[Match]:
@@ -268,10 +274,7 @@ class Linker:
         out = []
         for m in _ASCII_TOKEN.finditer(text):
             token = m.group()
-            if (len(token) >= self.cfg.bare_symbol_min_len and token[0].isalpha()
-                    and token.isupper() and token in self._canon
-                    and token not in ticker_data.SYMBOL_STOPLIST
-                    and (m.start() == 0 or text[m.start() - 1] not in '$@')):
+            if self._bare_ok(token) and (m.start() == 0 or text[m.start() - 1] not in '$@'):
                 out.append(Match(self._canon[token], 'symbol', m.start(), m.end()))
         return out
 

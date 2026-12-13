@@ -129,6 +129,7 @@ class LinkerTest(unittest.TestCase):
             'buy LOW sell high': [],
             'LNG exports': [],
             'BREAKING: NVDA HALTED AFTER HEADLINE': [],
+            'ALL IN NOW ON NVDA': [],                    # stoplisted symbols count as shouting
         })
         self.assertEqual([m.source for m in self.linker.link('NVDA up')], ['cashtag'])
 

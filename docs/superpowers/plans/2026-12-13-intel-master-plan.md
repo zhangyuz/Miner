@@ -14,7 +14,7 @@ call, deliver by email/Discord/MCP/API, verified by an offline end-to-end replay
 
 ## Global Constraints
 
-- No paid data services. LLM: Claude by default (user, 2026-12-13: already paid) through the official `anthropic` SDK (pinned), Gemini an optional adapter. Model per purpose in config (spec §4.4; default plan A = `claude-opus-5-5` for every purpose until the user picks A/B/C). Annotation through the Message Batches API; system prompts cached; structured output via `messages.parse()` + pydantic; sync calls send `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`); check `stop_reason` (`refusal`, `max_tokens`) before reading content. `intel_llm_usage` ledger records tokens and USD per call; per-purpose daily USD caps; over cap or 429/529 → back off, local stages continue.
+- No paid data services. LLM: Claude by default (user, 2026-12-13: already paid) through the official `anthropic` SDK (pinned), Gemini an optional adapter. Model per purpose in config (spec §4.4, user chose plan B: annotation `claude-haiku-5-5` via Batches, judgment purposes `claude-opus-5-5`). Annotation through the Message Batches API; system prompts cached; structured output via `messages.parse()` + pydantic; sync calls send `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`); check `stop_reason` (`refusal`, `max_tokens`) before reading content. `intel_llm_usage` ledger records tokens and USD per call; per-purpose daily USD caps; over cap or 429/529 → back off, local stages continue.
 - Scope: US stocks only (user, 2026-12-13). Ticker universe = `ticker` collection; benchmark SPY.
 - Never read `Deploy/.env`, `~/.config/databento/key` or any secret; never log cookies, keys or email addresses. Codex/subagent prompts must say: "Never read ~/.config/databento/key, Deploy/.env or any secrets. Do not call any paid Databento API."
 - Mongo is the source of truth; Qdrant is a rebuildable index. Every write idempotent (unique keys, upserts). All datetimes naive UTC; schedules in ET (Celery timezone `America/Toronto`).
@@ -168,7 +168,7 @@ Priorities if time or quota is short: R1 (breaking + collection) > themes radar 
 
 | Input | Needed by | Default if not given |
 |---|---|---|
-| `ANTHROPIC_API_KEY` (Claude Console key) in `.env`; model plan A/B/C (spec §4.4) | R1 deploy | plan A, LLM stages idle without a key |
+| `ANTHROPIC_API_KEY` (Claude Console key) in `.env` | R1 deploy | LLM stages idle without a key |
 | X burner cookies in `.env` (`INTEL_X_ACCOUNTS`), public list ID(s) | R1 deploy | X collector disabled, others run |
 | `INTEL_MAIL_RECEIVERS` in `.env` | R1 deploy | alerts logged only |
 | Discord application token + private server/channel IDs in `.env` | R2 deploy | Discord disabled |

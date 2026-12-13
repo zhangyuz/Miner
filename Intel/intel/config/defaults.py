@@ -37,7 +37,7 @@ class Cadence(Section):
 
 
 class Gdelt(Section):
-    min_interval_s: Annotated[float, Field(gt=0)] = 6.0
+    min_interval_s: Annotated[float, Field(gt=0)] = 30.0   # 6 s drew 429s in live probes (WP1.4)
     max_timespan_days: Count = 365
 
 

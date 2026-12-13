@@ -22,7 +22,7 @@ class ConfigTest(unittest.TestCase):
     def test_client_section_defaults(self):
         cfg = DEFAULTS.gdelt_client
         self.assertEqual(cfg.max_attempts, 4)
-        self.assertEqual(DEFAULTS.gdelt.min_interval_s, 6.0)
+        self.assertEqual(DEFAULTS.gdelt.min_interval_s, 30.0)
         self.assertEqual(set(cfg.chunk_hours), {'day', 'hour', '15min'})
         self.assertTrue(cfg.base_url.startswith('https://api.gdeltproject.org/'))
 

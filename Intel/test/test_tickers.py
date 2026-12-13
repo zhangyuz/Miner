@@ -257,6 +257,15 @@ class LinkerTest(unittest.TestCase):
         self.assertIsNone(self.linker.canonical('FAKE'))
         self.assertIsNone(self.linker.canonical('ZZNONAME'))
         self.assertNotIn('ZZNONAME', self.linker.symbols)
+        for name, expected in {'Tesla, Inc.': 'TSLA', 'NVIDIA Corp': 'NVDA',
+                               'Meta Platforms, Inc.': 'META', 'The Goldman Sachs Group': 'GS',
+                               'Palantir Technologies': 'PLTR', 'Visa Inc.': 'V'}.items():
+            with self.subTest(name=name):
+                self.assertEqual(self.linker.lookup_name(name), expected)
+        self.assertIsNone(self.linker.lookup_name('Target'))
+        self.assertEqual(self.linker.lookup_name('Target', ignore_stoplist=True), 'TGT')
+        self.assertEqual(self.linker.lookup_name('Progressive', ignore_stoplist=True), 'PGR')
+        self.assertIsNone(self.linker.lookup_name('Oracle of Omaha', ignore_stoplist=True))
 
     def test_unicode_and_spacing(self):
         self.check({'Ｎｖｉｄｉａ beats': ['NVDA'],

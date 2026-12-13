@@ -276,8 +276,12 @@ class Linker:
                     variant = _normalize(variant)[0]
                     found.setdefault(_fold(variant), {}).setdefault(primary, variant)
         aliases = {}
+        self._stopped: dict[str, tuple[str, str]] = {}   # stoplisted but unambiguous (lookups)
         for key, by_symbol in found.items():
             if key in ticker_data.NAME_STOPLIST:
+                if len({re.split(r'[.\-]', s)[0] for s in by_symbol}) == 1:
+                    symbol = self._primary(set(by_symbol))
+                    self._stopped[key] = (by_symbol[symbol], symbol)
                 continue
             some_form = next(iter(by_symbol.values()))
             if (_is_acronym(some_form, self.cfg.acronym_max_len)
@@ -305,11 +309,19 @@ class Linker:
                 return self._canon[candidate]
         return None
 
-    def lookup_name(self, name: str) -> str | None:
-        """The symbol of a company name or alias (any case, Chinese included), or None. For
-        validating names an LLM proposes (WP2.3)."""
-        hit = self._aliases.get(_alias_key(name.strip()))
-        return hit[1] if hit else None
+    def lookup_name(self, name: str, ignore_stoplist: bool = False) -> str | None:
+        """The symbol of a company name or alias (any case, Chinese included), or None. Tries the
+        name as given and every form ``name_forms`` derives from it (``Tesla, Inc.`` -> ``Tesla``).
+        ``ignore_stoplist``: also accept stoplisted names (``Target``) — for names an LLM has
+        already judged to be the company (WP2.3)."""
+        name = name.strip()
+        base, short = name_forms(name, self.cfg)
+        for candidate in (name, *base, *short):
+            key = _alias_key(candidate)
+            hit = self._aliases.get(key) or (self._stopped.get(key) if ignore_stoplist else None)
+            if hit:
+                return hit[1]
+        return None
 
     # -- matching
 

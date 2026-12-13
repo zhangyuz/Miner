@@ -148,6 +148,7 @@ class LlmRuntime(Section):
     }
     batch_poll_minutes: Minutes = 5          # leave a batch alone this long after submit
     batch_give_up_hours: Count = 30          # API expires batches at 24 h; past this mark failed
+    batch_results_give_up_hours: Count = 72  # after ended_at, unreadable results; API keeps 29 days
     max_ann_attempts: Count = 3              # WP2.3: stop retrying an item after this many failures
     rate_limit_backoff_s: Annotated[float, Field(gt=0)] = 60.0
     # Cache pricing as multiples of the model's input price (5-minute TTL writes; reads per model).

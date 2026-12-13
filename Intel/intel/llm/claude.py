@@ -249,8 +249,10 @@ class ClaudeClient:
                     if age_s > rt.batch_give_up_hours * 3600:
                         out.append(self._give_up(rec, f'still {batch.processing_status}', now))
                     continue
+                rec = LlmBatch.model_validate({**rec.model_dump(), 'status': 'ended',
+                                               'ended_at': batch.ended_at or now})
                 set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, status='ended',
-                           ended_at=batch.ended_at or now)
+                           ended_at=rec.ended_at)
             try:
                 by_id = self._read_results(rec)
             except anthropic.AnthropicError as exc:
@@ -258,7 +260,8 @@ class ClaudeClient:
                 outcome, error = _api_failure(exc)
                 set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, last_error=error)
                 log.warning('llm batch %s results: %s', rec.batch_id, error)
-                if age_s > rt.batch_give_up_hours * 3600:
+                ended_s = (now - (rec.ended_at or rec.submitted_at)).total_seconds()
+                if ended_s > rt.batch_results_give_up_hours * 3600:
                     out.append(self._give_up(rec, f'results unreadable: {error}', now))
                     continue
                 if outcome == Outcome.RATE_LIMITED:

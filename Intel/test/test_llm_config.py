@@ -14,6 +14,7 @@ class LlmRuntimeDefaultsTest(unittest.TestCase):
         self.assertEqual(set(rt.effort), set(PURPOSES))
         self.assertEqual(set(rt.max_tokens), set(PURPOSES))
         self.assertEqual(rt.ledger_tz, 'America/New_York')
+        self.assertEqual(rt.batch_results_give_up_hours, 72)
         self.assertEqual(rt.cache_read_multiplier['claude-opus-5-5'], 0.05)
         self.assertEqual(rt.cache_read_multiplier['claude-haiku-5-5'], 0.1)
 

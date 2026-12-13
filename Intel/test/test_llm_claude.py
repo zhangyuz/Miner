@@ -320,10 +320,13 @@ class SubmitTest(ClaudeTestCase):
 
 
 class CollectTest(ClaudeTestCase):
-    def _open(self, ids, age=timedelta(minutes=10), batch_id='msgbatch_1', status='in_progress'):
+    def _open(self, ids, age=timedelta(minutes=10), batch_id='msgbatch_1', status='in_progress',
+              ended_age=None):
+        now = utcnow()
         insert_new(self.db, [LlmBatch(batch_id=batch_id, purpose='annotate', model=HAIKU,
                                       custom_ids=[encode_custom_id(i) for i in ids],
-                                      submitted_at=utcnow() - age, status=status)])
+                                      submitted_at=now - age, status=status,
+                                      ended_at=None if ended_age is None else now - ended_age)])
 
     def test_collect_maps_by_custom_id(self):
         ids = ['x:ok', 'x:refused', 'x:cut', 'x:err', 'x:busy', 'x:exp', 'x:cancel', 'x:missing',
@@ -431,6 +434,28 @@ class CollectTest(ClaudeTestCase):
             _http_error(anthropic.RateLimitError, 429, 'rate_limit_error'))
         self.assertEqual(self.client.collect_annotations(), [])
         self.assertEqual(len(self.sdk.calls), 1)
+
+
+    def test_results_give_up_counts_from_ended_at(self):
+        self._open(['x:a'], batch_id='late', status='ended', age=timedelta(hours=40),
+                   ended_age=timedelta(hours=1))
+        self._open(['x:b'], batch_id='stale', status='ended', age=timedelta(hours=80),
+                   ended_age=timedelta(hours=73))
+        self.sdk.results_replies.extend([
+            _http_error(anthropic.InternalServerError, 500, 'api_error'),
+            _http_error(anthropic.InternalServerError, 500, 'api_error')])
+        failed, = self.client.collect_annotations()
+        self.assertEqual((failed.batch_id, failed.status), ('stale', 'failed'))
+        self.assertEqual(get(self.db, LlmBatch, batch_id='late').status, 'ended')
+
+
+    def test_just_ended_but_results_fail_stays_ended(self):
+        self._open(['x:a'], age=timedelta(hours=40))          # long queue, ended just now
+        self.sdk.retrieve_replies.append(_batch('ended'))
+        self.sdk.results_replies.append(_http_error(anthropic.InternalServerError, 500, 'api_error'))
+        self.assertEqual(self.client.collect_annotations(), [])
+        rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
+        self.assertEqual((rec.status, rec.ended_at), ('ended', datetime(2026, 12, 13, 15, 0)))
 
 
 class MessageTypeTest(unittest.TestCase):

@@ -153,6 +153,8 @@ class Runtime(Section):
     daily_expires_minutes: Minutes = 60          # time-of-day runs (after close, briefs)
     chain_expires_minutes: Minutes = 10          # enrich/annotate enqueued after a round
     error_chars: Count = 500                     # stored error text per stage
+    # A health alert claimed but unconfirmed for this many check intervals is resent (crash mid-send).
+    pending_resend_after_checks: Count = 2
 
 
 class IntelSettings(Section):

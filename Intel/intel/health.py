@@ -9,7 +9,8 @@ Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, s
 marked sent/failed afterwards, so a crash or a second check never sends one event twice:
 - down     ``health:<stage>:<last_ok_at ISO | never>``   ref_id ``<stage>:down``
 - recovery ``<down alert id>:recovered``                  ref_id ``<stage>:up``
-A failed send is retried by the next check; a pending claim (crash mid-send) is never resent.
+A failed send is retried by the next check; a claim left pending by a crash mid-send is resent once
+it is older than ``runtime.pending_resend_after_checks`` check intervals.
 Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, alerts are logged only.
 """
 from __future__ import annotations
@@ -22,8 +23,8 @@ from detonator import get_logger, send_plain_email
 from pymongo.database import Database
 
 from intel.config import DEFAULTS, IntelSettings
-from intel.contracts import Alert, AlertKind, StageState, alert_id, utcnow
-from intel.store import find, get, insert_new, set_fields
+from intel.contracts import Alert, AlertKind, AlertUpdate, StageState, alert_id, utcnow
+from intel.store import add_to_set, find, get, insert_new, set_fields
 
 RECEIVERS_ENV = 'INTEL_MAIL_RECEIVERS'
 
@@ -57,8 +58,13 @@ def record_error(db: Database, name: str, err: BaseException | str, now: datetim
 
 
 def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: datetime,
-             receivers: list[str], send: Send) -> tuple[bool, Alert | None]:
-    """Claim and send one alert. Returns (settled, alert sent or attempted in this call)."""
+             receivers: list[str], send: Send, stale_after: timedelta) -> tuple[bool, Alert | None]:
+    """Claim and send one alert. Returns (settled, alert sent or attempted in this call).
+
+    Every attempt is appended to ``updates`` first; a claim still pending ``stale_after`` past its
+    last attempt was lost in a crash and is sent again (at least once; SMTP has a timeout).
+    """
+    key = {'alert_id': aid}
     claimed = insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id,
                                     created_at=now)]) == 1
     if not claimed:
@@ -66,20 +72,20 @@ def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: 
         if existing.status == 'sent':
             return True, None
         if existing.status == 'pending':
-            _logger.warning('%s was claimed earlier but never confirmed; not resending', aid)
-            return True, None
-        set_fields(db, Alert, {'alert_id': aid}, status='pending')   # re-claim the failed one
+            attempted = existing.updates[-1].at if existing.updates else existing.created_at
+            if now - attempted <= stale_after:
+                _logger.info('%s is being sent (claimed %s); not resending yet', aid, attempted)
+                return False, None
+            _logger.warning('%s claimed at %s was never confirmed; resending', aid, attempted)
+        set_fields(db, Alert, key, status='pending')   # re-claim the failed or lost one
+    channels = ['email'] if receivers else ['log']
+    add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=f'attempt via {channels[0]}')])
     _logger.warning('%s\n%s', subject, body)
-    if receivers:
-        channels, ok = ['email'], send(subject, body, receivers)
-    else:
-        channels, ok = ['log'], True
+    ok = send(subject, body, receivers) if receivers else True
     if ok:
-        set_fields(db, Alert, {'alert_id': aid}, status='sent', sent_at=now, channels=channels,
-                   last_error='')
+        set_fields(db, Alert, key, status='sent', sent_at=now, channels=channels, last_error='')
     else:
-        set_fields(db, Alert, {'alert_id': aid}, status='failed', channels=channels,
-                   last_error='send failed')
+        set_fields(db, Alert, key, status='failed', channels=channels, last_error='send failed')
     return ok, get(db, Alert, alert_id=aid)
 
 
@@ -109,6 +115,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
+    runtime = settings.runtime
+    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
     out: list[Alert] = []
     for name, minutes in settings.health.stale_minutes.model_dump().items():
         state = get(db, StageState, name=name)
@@ -120,7 +128,7 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
             since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
             aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')
             settled, alert = _deliver(db, aid, f'{name}:down', *_down_message(state, minutes, now),
-                                      now, receivers, send)
+                                      now, receivers, send, stale_after)
             if settled:
                 set_fields(db, StageState, _key(name), alerted=True)
         elif not down and state.alerted:
@@ -128,7 +136,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
                           sort=[('created_at', -1)], limit=1)
             base = latest[0].alert_id if latest else alert_id(AlertKind.HEALTH, f'{name}:unknown')
             settled, alert = _deliver(db, f'{base}:recovered', f'{name}:up',
-                                      *_up_message(state, now), now, receivers, send)
+                                      *_up_message(state, now), now, receivers, send,
+                                      stale_after)
             if settled:
                 set_fields(db, StageState, _key(name), alerted=False)
         else:

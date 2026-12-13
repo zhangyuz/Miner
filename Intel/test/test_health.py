@@ -21,6 +21,8 @@ class FakeSend:
 
     def __call__(self, subject, body, receivers):
         self.calls.append((subject, body, receivers))
+        if isinstance(self.result, Exception):
+            raise self.result
         return self.result
 
 
@@ -165,14 +167,37 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.health_alerts()[0].status, 'sent')
         self.assertTrue(self.state().alerted)
 
-    def test_pending_claim_is_not_resent(self):
-        """A crash between claim and send leaves a pending alert: at most once, never twice."""
+    def test_fresh_pending_claim_not_resent_stale_one_is(self):
+        """A crash between claim and send leaves a pending alert. While it may still be in flight
+        it is not resent; older than 2 health-check intervals it counts as failed (at least once)."""
         record_ok(self.db, 'x', now=T0)
         insert_new(self.db, [Alert(alert_id=f'health:x:{T0.isoformat()}', kind='health',
                                    ref_id='x:down', created_at=minutes(31))])
         self.check(minutes(34))
+        self.check(minutes(51))                    # 20 min after the claim: still in flight
         self.assertEqual(self.send.calls, [])
+        self.assertFalse(self.state().alerted)
+        self.check(minutes(52))                    # 21 min: stale -> resend
+        self.check(minutes(55))
+        self.assertEqual(len(self.send.calls), 1)
+        self.assertEqual(self.health_alerts()[0].status, 'sent')
         self.assertTrue(self.state().alerted)
+
+    def test_retry_claim_ages_from_the_retry(self):
+        """A failed send re-claimed later is in flight from that retry, not from its creation."""
+        record_ok(self.db, 'x', now=T0)
+        self.send.result = False
+        self.check(minutes(31))                    # attempt 1 fails
+        self.send.result = RuntimeError('worker killed mid-send')
+        with self.assertRaises(RuntimeError):
+            self.check(minutes(41))                # attempt 2 crashes: left pending
+        self.assertEqual([u.at for u in self.health_alerts()[0].updates], [minutes(31), minutes(41)])
+        self.send.result = True
+        self.check(minutes(61))                    # 20 min after the retry: not resent
+        self.assertEqual(len(self.send.calls), 2)
+        self.check(minutes(62))
+        self.assertEqual(len(self.send.calls), 3)
+        self.assertEqual(self.health_alerts()[0].status, 'sent')
 
     def test_second_outage_gets_its_own_alert(self):
         self.stop_x_for(33)

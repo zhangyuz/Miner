@@ -500,12 +500,24 @@ def link_items(db: Database, settings: IntelSettings | None = None,
             key = {'item_id': it.item_id}
             try:
                 mentions = linker.link(f'{it.title}\n{it.text}' if it.title else it.text)
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                # Linking is deterministic: the same text fails every round. Stamp it so one
+                # poison item cannot fail every run; the error is in this round's result.
+                failed.append(it.item_id)
+                result.fail(f'{it.item_id}: link: {type(exc).__name__}: {exc}; stamped unlinked')
+                try:
+                    set_fields(db, Item, key, linked_at=utcnow())
+                except Exception as exc2:  # pylint: disable=broad-exception-caught
+                    result.fail(f'{it.item_id}: stamp: {type(exc2).__name__}: {exc2}')
+                continue
+            try:
                 if mentions:
                     add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
                 set_fields(db, Item, key, linked_at=utcnow())
             except Exception as exc:  # pylint: disable=broad-exception-caught
+                # A write failure is transient: leave linked_at null so the next run retries.
                 failed.append(it.item_id)
-                result.fail(f'{it.item_id}: {type(exc).__name__}: {exc}')
+                result.fail(f'{it.item_id}: write: {type(exc).__name__}: {exc}')
                 continue
             result.mentions[it.item_id] = mentions
             result.saved += 1

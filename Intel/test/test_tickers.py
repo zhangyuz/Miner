@@ -1,6 +1,7 @@
 """WP2.2 ticker linker: name cleaning, matching rules, item linking, precision/recall."""
 import json
 import unittest
+from unittest import mock
 from pathlib import Path
 from intel.config import DEFAULTS, load_settings, save_overrides
 from datetime import datetime
@@ -411,6 +412,34 @@ class LinkItemsTest(IntelDbTestCase):
         result = link_items(self.db, SMALL.model_copy(update={'tickers': cfg}))
         self.assertEqual(result.saved, 6)
         self.assertEqual(len(find(self.db, Item, {'linked_at': None})), 1)
+
+    def test_poison_item_is_stamped_once(self):
+        save_items(self.db, [item(1, '$NVDA'), item(2, 'poison'), item(3, '$AAPL')])
+        linker = build_dictionary(self.db, SMALL.tickers)
+        real = linker.link
+
+        def link(text):
+            if 'poison' in text:
+                raise ValueError('bad text')
+            return real(text)
+
+        with mock.patch.object(linker, 'link', side_effect=link):
+            first = link_items(self.db, SMALL, linker)
+        self.assertFalse(first.ok)
+        self.assertIn('x:2', first.errors[0])
+        self.assertEqual(first.saved, 2)
+        self.assertIsNotNone(get(self.db, Item, item_id='x:2').linked_at)   # not retried forever
+        self.assertEqual(get(self.db, Item, item_id='x:3').tickers, ['AAPL'])
+        again = link_items(self.db, SMALL)
+        self.assertEqual((again.ok, again.saved), (True, 0))
+
+    def test_write_failure_leaves_item_for_retry(self):
+        save_items(self.db, [item(1, '$NVDA')])
+        with mock.patch('intel.process.tickers.set_fields', side_effect=RuntimeError('mongo down')):
+            failed = link_items(self.db, SMALL)
+        self.assertFalse(failed.ok)
+        self.assertIsNone(get(self.db, Item, item_id='x:1').linked_at)
+        self.assertEqual(link_items(self.db, SMALL).saved, 1)
 
     def test_small_universe_fails_without_marking(self):
         save_items(self.db, [item(1, '$NVDA')])

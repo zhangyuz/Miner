@@ -152,6 +152,16 @@ class ContractsTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             Alert(alert_id='x', kind='breaking', ref_id='st_1', created_at=T0, status='sent')
 
+    def test_story_merged_into(self):
+        live = story()
+        self.assertIsNone(live.merged_into)
+        gone = story(item_count=0, author_count=0, merged_into='st_aaaaaaaaaaaa')
+        self.assertEqual(gone.merged_into, 'st_aaaaaaaaaaaa')
+        with self.assertRaises(ValidationError):
+            story(item_count=0, author_count=0)          # only a merged story may be empty
+        with self.assertRaises(ValidationError):
+            story(story_id=live.story_id, merged_into=live.story_id)   # never into itself
+
     def test_round_result_fail(self):
         r = RoundResult()
         self.assertTrue(r.ok)

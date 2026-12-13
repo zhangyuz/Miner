@@ -259,8 +259,8 @@ class Story(Contract):
     story_id: StoryId
     first_seen: UtcDatetime
     last_seen: UtcDatetime
-    item_count: Annotated[int, Field(ge=1)]
-    author_count: Annotated[int, Field(ge=1)]
+    item_count: Annotated[int, Field(ge=0)]   # 0 only once merged into another story
+    author_count: Annotated[int, Field(ge=0)]
     source_kinds: list[SourceKind]
     breaking: bool = False
     breaking_confirmed_at: UtcDatetime | None = None
@@ -268,11 +268,16 @@ class Story(Contract):
     tickers: list[Symbol] = []
     primary_theme_id: ThemeId | None = None
     secondary_theme_ids: list[ThemeId] = []
+    merged_into: StoryId | None = None        # set when clustering folded this story into another
 
     @model_validator(mode='after')
     def _consistent(self) -> Story:
         if self.last_seen < self.first_seen:
             raise ValueError('last_seen is before first_seen')
+        if self.merged_into is None and (self.item_count < 1 or self.author_count < 1):
+            raise ValueError('a live story has at least one item and one author')
+        if self.merged_into == self.story_id:
+            raise ValueError('a story cannot be merged into itself')
         if self.primary_theme_id and self.primary_theme_id in self.secondary_theme_ids:
             raise ValueError('primary theme repeated among secondary themes')
         return self

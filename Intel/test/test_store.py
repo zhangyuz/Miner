@@ -92,7 +92,8 @@ class StoreTest(IntelDbTestCase):
         keys = lambda coll: {tuple(ix['key'].items()) for ix in self.db[coll].list_indexes()}
         self.assertIn((('secondary_theme_ids', 1),), keys('intel_story'))
         self.assertIn((('tickers', 1),), keys('intel_story'))
-        self.assertIn((('fetched_at', -1),), keys('intel_item'))
+        self.assertIn((('fetched_at', 1), ('item_id', 1)), keys('intel_item'))
+        self.assertIn((('published_at', -1), ('item_id', -1)), keys('intel_item'))
 
     def test_insert_new_never_overwrites(self):
         first = SAMPLES[Theme].model_copy(update={'name_en': 'A'})

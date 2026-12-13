@@ -333,7 +333,17 @@ def _parse(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
         label = (body.get('query_details') or {}).get('date_resolution')
         got = _GDELT_LABELS.get(label)
         if got is None:
-            raise GdeltError(f'unknown GDELT date_resolution {label!r}')
+            got = _infer_resolution([r[0] for r in rows])
+            log.warning('unknown GDELT date_resolution %r; timestamps suggest %s', label, got)
         if _STEP[got] > _STEP[wanted]:
             raise GdeltError(f'GDELT returned {got} buckets, {wanted} requested')
     return rows
+
+
+def _infer_resolution(stamps: list[datetime]) -> Resolution:
+    """The finest bucket size the timestamps prove. All-midnight rows count as daily (the safe side)."""
+    if any(ts.minute for ts in stamps):
+        return Resolution.MIN15
+    if any(ts.hour for ts in stamps):
+        return Resolution.HOUR
+    return Resolution.DAY

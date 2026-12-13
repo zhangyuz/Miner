@@ -1,4 +1,5 @@
 """WP1.4 GDELT DOC 2.0 client: query builder, limiter, disk cache, fetch/retry/parse, chunking. No network."""
+import json
 import tempfile
 import threading
 import time
@@ -209,7 +210,7 @@ class FakeSession:
         reply = self.replies.pop(0)
         if isinstance(reply, BaseException):
             raise reply
-        return reply
+        return reply(dict(params)) if callable(reply) else reply
 
 
 def ok(text: str) -> FakeResponse:
@@ -358,6 +359,101 @@ class FetchTest(ClientTestBase):
             with self.assertRaises(GdeltQueryError):
                 client.timeline('AI', *YEAR)
         self.assertEqual(len(self.session.calls), 2)
+
+
+def synthetic(params: dict, label: str | None = 'hour', step=timedelta(hours=1)) -> FakeResponse:
+    """A TimelineVolRaw body with one row per ``step`` over the requested (inclusive) window."""
+    ts = datetime.strptime(params['startdatetime'], '%Y%m%d%H%M%S')
+    end = datetime.strptime(params['enddatetime'], '%Y%m%d%H%M%S')
+    rows = []
+    while ts <= end:
+        rows.append({'date': ts.strftime('%Y%m%dT%H%M%SZ'), 'value': ts.hour, 'norm': 100})
+        ts += step
+    details = {'title': params['query']} | ({'date_resolution': label} if label else {})
+    return ok(json.dumps({'query_details': details, 'timeline': [{'series': 'Article Count', 'data': rows}]}))
+
+
+class ChunkTest(ClientTestBase):
+    def test_hourly_month_in_five_chunks(self):
+        client = self.client(*[synthetic] * 5)
+        points = client.timeline('uranium', datetime(2026, 11, 1), datetime(2026, 12, 1), Resolution.HOUR)
+        self.assertEqual(len(points), 720)
+        self.assertEqual([p.ts for p in points],
+                         [datetime(2026, 11, 1) + timedelta(hours=h) for h in range(720)])
+        self.assertEqual([c['params']['startdatetime'] for c in self.session.calls],
+                         ['20261101000000', '20261107000000', '20261113000000', '20261119000000',
+                          '20261125000000'])
+        self.assertEqual(self.session.calls[0]['params']['enddatetime'], '20261106235959')
+        self.assertEqual(self.session.calls[-1]['params']['enddatetime'], '20261130235959')
+
+    def test_window_aligned_to_buckets(self):
+        client = self.client(synthetic)
+        points = client.timeline('uranium', datetime(2026, 11, 1, 10, 30), datetime(2026, 11, 1, 12, 15),
+                                 Resolution.HOUR)
+        self.assertEqual([p.ts.hour for p in points], [10, 11, 12])
+        self.assertEqual(self.session.calls[0]['params']['startdatetime'], '20261101100000')
+        self.assertEqual(self.session.calls[0]['params']['enddatetime'], '20261101125959')
+
+    def test_finer_rows_summed_to_requested_resolution(self):
+        client = self.client(ok(fixture('nvidia_15m_2026-12-09_2026-12-11.json')))
+        points = client.timeline('nvidia sourcelang:english', datetime(2026, 12, 9), datetime(2026, 12, 11),
+                                 Resolution.DAY)
+        self.assertEqual(points, [VolumePoint(datetime(2026, 12, 9), 7 + 2 + 41, 2771 + 669 + 3052),
+                                  VolumePoint(datetime(2026, 12, 10), 40, 4979)])
+
+    def test_coarser_response_fails_loudly(self):
+        client = self.client(lambda params: synthetic(params, 'day', timedelta(days=1)))
+        with self.assertRaises(GdeltError):
+            client.timeline('uranium', datetime(2026, 11, 1), datetime(2026, 11, 3), Resolution.HOUR)
+        self.assertEqual(list(Path(self.tmp.name).rglob('*.json')), [])
+
+    def test_unknown_label_inferred_from_timestamps(self):
+        client = self.client(lambda params: synthetic(params, '60 minutes'))
+        with self.assertLogs('intel.ingest.gdelt', 'WARNING'):
+            points = client.timeline('uranium', datetime(2026, 11, 1), datetime(2026, 11, 2), Resolution.HOUR)
+        self.assertEqual(len(points), 24)
+
+    def test_unknown_label_on_midnight_rows_is_not_trusted_as_hourly(self):
+        client = self.client(lambda params: synthetic(params, None, timedelta(days=1)))
+        with self.assertRaises(GdeltError):
+            client.timeline('uranium', datetime(2026, 11, 1), datetime(2026, 11, 3), Resolution.HOUR)
+
+    def test_window_limits(self):
+        client = self.client()
+        with self.assertRaises(ValueError):
+            client.timeline('uranium', datetime(2025, 1, 1), datetime(2026, 2, 1))
+        with self.assertRaises(ValueError):
+            client.timeline('uranium', datetime(2026, 2, 1), datetime(2026, 2, 1))
+        with self.assertRaises(ValueError):
+            client.timeline('uranium', datetime(2026, 2, 1), datetime(2026, 2, 2), 'minute')
+        self.assertEqual(self.session.calls, [])
+
+    def test_settled_window_cached_forever(self):
+        client = self.client(synthetic)
+        window = (datetime(2026, 12, 10), datetime(2026, 12, 11))
+        first = client.timeline('uranium', *window, Resolution.HOUR)
+        self.clock.advance(30 * 86400)
+        self.assertEqual(client.timeline('uranium', *window, Resolution.HOUR), first)
+        self.assertEqual(len(self.session.calls), 1)
+
+    def test_recent_window_reused_only_for_ttl(self):
+        client = self.client(synthetic, synthetic)
+        window = (datetime(2026, 12, 13, 12), datetime(2026, 12, 13, 18))     # ends "now"
+        client.timeline('uranium', *window, Resolution.HOUR)
+        self.clock.advance(DEFAULTS.gdelt_client.recent_ttl_s - 1)
+        client.timeline('uranium', *window, Resolution.HOUR)
+        self.assertEqual(len(self.session.calls), 1)
+        self.clock.advance(2)
+        client.timeline('uranium', *window, Resolution.HOUR)
+        self.assertEqual(len(self.session.calls), 2)
+
+    def test_default_cache_dir_from_settings(self):
+        settings = DEFAULTS.model_copy(update={'gdelt_client': DEFAULTS.gdelt_client.model_copy(
+            update={'cache_dir': str(Path(self.tmp.name) / 'from-settings')})})
+        client = GdeltClient(settings, session=FakeSession(ok('{}')), limiter=self.limiter,
+                             now=self.clock.utcnow)
+        client.timeline('uranium', *YEAR)
+        self.assertEqual(len(list((Path(self.tmp.name) / 'from-settings').rglob('*.json'))), 1)
 
 
 if __name__ == '__main__':

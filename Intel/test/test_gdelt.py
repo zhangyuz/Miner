@@ -566,6 +566,24 @@ class ChunkTest(ClientTestBase):
         client.timeline('uranium', datetime(2025, 11, 1), datetime(2026, 11, 1))     # settled: on disk
         self.assertEqual(len(list((Path(self.tmp.name) / 'from-settings').rglob('*.json'))), 1)
 
+    def test_cache_key_includes_base_url_and_schema(self):
+        from unittest import mock
+
+        import intel.ingest.gdelt as gdelt
+        window = (datetime(2025, 11, 1), datetime(2026, 11, 1))                 # settled: on disk
+        self.client(ok('{}')).timeline('uranium', *window)
+        other = DEFAULTS.model_copy(update={'gdelt_client': DEFAULTS.gdelt_client.model_copy(
+            update={'base_url': 'https://mirror.example.org/api/v2/doc/doc'})})
+        session = FakeSession(ok('{}'))
+        GdeltClient(other, session=session, limiter=self.limiter, cache=self.cache,
+                    now=self.clock.utcnow).timeline('uranium', *window)
+        self.assertEqual(len(session.calls), 1)
+        with mock.patch.object(gdelt, 'CACHE_SCHEMA', gdelt.CACHE_SCHEMA + 1):
+            client = self.client(ok('{}'))
+            client.timeline('uranium', *window)
+        self.assertEqual(len(self.session.calls), 1)
+        self.assertEqual(self.session.calls[0]['params']['query'], 'uranium')    # GDELT sees bare params
+
     def test_non_final_chunk_kept_in_memory_only(self):
         client = self.client(synthetic, synthetic)
         window = (datetime(2026, 12, 13, 12), datetime(2026, 12, 13, 18))

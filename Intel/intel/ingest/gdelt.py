@@ -170,6 +170,8 @@ _STEP = {Resolution.DAY: timedelta(days=1), Resolution.HOUR: timedelta(hours=1),
          Resolution.MIN15: timedelta(minutes=15)}
 # ``query_details.date_resolution`` labels seen live 2026-12-13; others are inferred from timestamps.
 _GDELT_LABELS = {'day': Resolution.DAY, 'hour': Resolution.HOUR, '15m': Resolution.MIN15}
+# Bump when the meaning of a cached body changes (mode, parsing assumptions): old entries then miss.
+CACHE_SCHEMA = 1
 _GDELT_TIME = '%Y%m%d%H%M%S'
 _GDELT_ROW_TIME = '%Y%m%dT%H%M%SZ'
 _EMAIL = re.compile(r'\S+@\S+')
@@ -301,34 +303,35 @@ class GdeltClient:
         # Final = fetched once GDELT had ``settle_hours`` to fill the chunk; judged by the entry's own
         # fetch time, so a chunk fetched while still filling is never promoted by today's clock.
         final_after = hi + timedelta(hours=self._cfg.settle_hours)
-        body = self._cache.get(params, self._cfg.recent_ttl_s, final_after=final_after)
+        key = {'schema': CACHE_SCHEMA, 'base_url': self._cfg.base_url, **params}
+        body = self._cache.get(key, self._cfg.recent_ttl_s, final_after=final_after)
         if body is None:
-            body = self._recent_get(params)
+            body = self._recent_get(key)
         if body is None:
             body = self._fetch(params, deadline)
             rows = _parse(body, resolution)        # validate before caching
             if self._now() >= final_after:
-                self._cache.put(params, body)
+                self._cache.put(key, body)
             else:
-                self._recent_put(params, body)
+                self._recent_put(key, body)
         else:
             rows = _parse(body, resolution)
         return [r for r in rows if lo <= r[0] < hi]
 
-    def _recent_get(self, params: dict) -> dict | None:
-        key = DiskCache._canonical(params)
+    def _recent_get(self, cache_key: dict) -> dict | None:
+        key = DiskCache._canonical(cache_key)
         with self._recent_lock:
             hit = self._recent.get(key)
         if hit is None or (self._now() - hit[0]).total_seconds() > self._cfg.recent_ttl_s:
             return None
         return hit[1]
 
-    def _recent_put(self, params: dict, body: dict) -> None:
+    def _recent_put(self, cache_key: dict, body: dict) -> None:
         now, ttl = self._now(), self._cfg.recent_ttl_s
         with self._recent_lock:
             for key in [k for k, (at, _) in self._recent.items() if (now - at).total_seconds() > ttl]:
                 del self._recent[key]
-            self._recent[DiskCache._canonical(params)] = (now, body)
+            self._recent[DiskCache._canonical(cache_key)] = (now, body)
 
     def _fetch(self, params: dict, deadline: datetime | None) -> dict:
         cfg = self._cfg

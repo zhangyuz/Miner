@@ -51,9 +51,14 @@ def _beta_msg(content, stop='end_turn', model=OPUS, category=None, usage=None):
         'stop_reason': stop, 'stop_details': details, 'usage': usage or _usage()})
 
 
+THINKING = {'type': 'thinking', 'thinking': '', 'signature': 'sig'}   # 5.5 default: omitted
+
+
 def _msg(content, stop='end_turn', model=HAIKU, usage=None):
+    if isinstance(content, str):
+        content = [{'type': 'text', 'text': content}]
     return {'id': 'msg_b', 'type': 'message', 'role': 'assistant', 'model': model,
-            'content': [{'type': 'text', 'text': content}], 'stop_reason': stop,
+            'content': content, 'stop_reason': stop,
             'stop_details': {'type': 'refusal', 'category': 'cyber'} if stop == 'refusal' else None,
             'usage': usage or _usage()}
 
@@ -196,6 +201,21 @@ class GenerateTest(ClaudeTestCase):
         res = self.client.generate('brief', Verdict, 'p', system='s')
         self.assertEqual(res.outcome, Outcome.TRUNCATED)
         self.assertIsNone(res.value)
+
+    def test_refusal_and_truncation_win_over_valid_json(self):
+        valid = '{"new_event": true, "reason": "r"}'
+        self.sdk.replies.extend([_beta_msg(valid, stop='refusal', category='bio'),
+                                 _beta_msg(valid, stop='max_tokens')])
+        refused = self.client.generate('brief', Verdict, 'p', system='s')
+        cut = self.client.generate('brief', Verdict, 'p', system='s')
+        self.assertEqual((refused.outcome, refused.value), (Outcome.REFUSED, None))
+        self.assertEqual((cut.outcome, cut.value), (Outcome.TRUNCATED, None))
+
+    def test_leading_empty_thinking_block(self):
+        content = [THINKING, {'type': 'text', 'text': '{"new_event": true, "reason": "r"}'}]
+        self.sdk.replies.append(_beta_msg(content))
+        res = self.client.generate('brief', Verdict, 'p', system='s')
+        self.assertEqual((res.outcome, res.value.reason), (Outcome.OK, 'r'))
 
     def test_invalid_json_failed(self):
         self.sdk.replies.append(_beta_msg('{"new_event": "maybe"}'))
@@ -425,6 +445,23 @@ class CollectTest(ClaudeTestCase):
         self.assertEqual(self.client.collect_annotations(), [])     # nothing left
         self.assertFalse(self.client.ack('msgbatch_1'))             # already acked
         self.assertFalse(self.client.ack('no_such_batch'))
+
+    def test_batch_stop_reason_wins_and_thinking_block_skipped(self):
+        self._open(['x:ref', 'x:cut', 'x:think'], status='ended')
+        valid = json.dumps(ANN)
+        self.sdk.results_replies.append(iter([
+            _entry('x:ref', {'type': 'succeeded', 'message': _msg(valid, stop='refusal')}),
+            _entry('x:cut', {'type': 'succeeded', 'message': _msg(valid, stop='max_tokens')}),
+            _entry('x:think', {'type': 'succeeded', 'message': _msg(
+                [THINKING, {'type': 'text', 'text': valid}])})]))
+        collected, = self.client.collect_annotations()
+        by_id = {r.item_id: r for r in collected.results}
+        self.assertEqual((by_id['x:ref'].outcome, by_id['x:ref'].annotation),
+                         (Outcome.REFUSED, None))
+        self.assertEqual((by_id['x:cut'].outcome, by_id['x:cut'].annotation),
+                         (Outcome.TRUNCATED, None))
+        self.assertEqual(by_id['x:think'].outcome, Outcome.OK)
+        self.assertEqual(by_id['x:think'].annotation.tickers[0].symbol, 'NVDA')
 
     def test_collect_skips_young_and_running(self):
         self._open(['x:1'], age=timedelta(minutes=1), batch_id='young')

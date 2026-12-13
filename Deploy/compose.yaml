@@ -1,3 +1,7 @@
+# Project name pinned so `docker compose ...` run in this directory always targets the running
+# stack (deploy.sh also passes --project-name miner).
+name: miner
+
 services:
   mongodb:
     image: mongo:8.0.5
@@ -238,6 +242,65 @@ services:
     ports:
       - "127.0.0.1:80:80"
 
+  # Market intel (Intel/). Native arm64, its own two workers + beat (Deploy/intel/docker_entry.sh).
+  # May be (re)deployed any time, independently of the daily chain:
+  #   cd Deploy && docker compose up -d --build --no-deps intel qdrant
+  intel:
+    platform: linux/arm64
+    build:
+      context: ..
+      dockerfile: Deploy/intel/Dockerfile
+    restart: unless-stopped
+    container_name: miner-intel
+    hostname: miner-intel
+    mem_limit: 2560m
+    deploy:
+      resources:
+        limits:
+          memory: 2560M
+    stop_grace_period: 60s
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
+      qdrant:
+        condition: service_started
+    # Only the variables intel uses (not env_file: that would hand every secret in .env to a
+    # container running third-party scrapers). Add new INTEL_* variables here.
+    environment:
+      - RUNTIME_ENV=${RUNTIME_ENV}
+      - MAIL_SENDER=${MAIL_SENDER}
+      - MAIL_SENDER_PWD=${MAIL_SENDER_PWD}
+      - INTEL_MAIL_RECEIVERS=${INTEL_MAIL_RECEIVERS:-}
+      - INTEL_X_ACCOUNTS=${INTEL_X_ACCOUNTS:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - INTEL_QDRANT_URL=http://miner-qdrant:6333
+    volumes:
+      - intel-data:/home/miner/intel        # worker/beat logs, beat schedule state
+      - intel-models:/home/miner/models     # embedding model cache (downloaded on first use)
+
+  # Vector index for intel (rebuildable from Mongo). Loopback only.
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    platform: linux/arm64
+    restart: unless-stopped
+    container_name: miner-qdrant
+    hostname: miner-qdrant
+    mem_limit: 1g
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    environment:
+      - QDRANT__TELEMETRY_DISABLED=true
+    volumes:
+      - qdrant-data:/qdrant/storage
+    ports:
+      - "127.0.0.1:6333:6333"
+
 volumes:
   miner-dev:
     driver: local
@@ -251,3 +314,6 @@ volumes:
       type: none
       o: bind
       device: ${MINER_ROOT}/mongogo
+  intel-data:
+  intel-models:
+  qdrant-data:

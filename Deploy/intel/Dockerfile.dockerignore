@@ -1,0 +1,11 @@
+# Build context of Deploy/intel/Dockerfile is the repository root: send only what it copies.
+*
+!Detonator
+!MinerWorkers
+!Intel
+!Deploy/intel/docker_entry.sh
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/build
+**/test

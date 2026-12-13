@@ -73,6 +73,10 @@ echo "Miner root: $MINER_ROOT"
 echo "Gemini API key: $(secret_status GEMINI_API_KEY)"
 echo "MCP auth token: $(secret_status MCP_AUTH_TOKEN)"
 echo "MCP cursor secret: $(secret_status MCP_CURSOR_HMAC_SECRET)"
+# Intel variables are optional: without them the matching intel stage stays idle or logs only.
+echo "Intel mail receivers: $(secret_status INTEL_MAIL_RECEIVERS)"
+echo "Intel X accounts: $(secret_status INTEL_X_ACCOUNTS)"
+echo "Anthropic API key: $(secret_status ANTHROPIC_API_KEY)"
 echo ""
 # Validate required environment variables
 echo "🔍 Validating required environment variables..."
@@ -209,6 +213,9 @@ else
 fi
 
 COMPOSE_BAKE=true docker compose --profile trading --project-name miner build ib-gateway trader
+# Also builds/starts intel (native arm64, build context = repo root, no release dir) and qdrant.
+# Those two may be redeployed on their own at any time (the 17:00 ET daily-chain rule is for full deploys):
+#   cd Deploy && docker compose up -d --build --no-deps intel qdrant
 COMPOSE_BAKE=true docker compose --project-name miner up --build -d
 
 #set +x

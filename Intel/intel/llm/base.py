@@ -34,7 +34,7 @@ class Outcome(StrEnum):
     OK = 'ok'
     REFUSED = 'refused'              # stop_reason "refusal" (after any server-side fallback)
     TRUNCATED = 'truncated'          # stop_reason "max_tokens" / context window exceeded
-    RATE_LIMITED = 'rate_limited'    # 429/529 after the SDK's own retries, or backing off
+    RATE_LIMITED = 'rate_limited'    # 429/529 (or a transient 5xx batch item): retry later
     OVER_BUDGET = 'over_budget'      # purpose's daily USD cap reached; no request was sent
     FAILED = 'failed'                # other API error, invalid output, batch item errored/expired
     UNAVAILABLE = 'unavailable'      # no API key: skip LLM stages

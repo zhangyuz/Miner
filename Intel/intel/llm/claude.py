@@ -42,7 +42,9 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 ANNOTATE: Purpose = 'annotate'
 _OPEN = ('in_progress', 'ended')
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
-_RATE_LIMIT_TYPES = ('rate_limit_error', 'overloaded_error')
+# Batch item error types worth retrying later (capacity or server side): reported RATE_LIMITED so
+# callers do not count them as a failed attempt.
+_TRANSIENT_TYPES = ('rate_limit_error', 'overloaded_error', 'api_error', 'timeout_error')
 
 
 def _system(text: str) -> list[dict]:
@@ -299,7 +301,7 @@ class ClaudeClient:
                 results.append(self._annotation(item_id, result.message, now))
             elif result.type == 'errored':
                 kind = result.error.error.type
-                outcome = Outcome.RATE_LIMITED if kind in _RATE_LIMIT_TYPES else Outcome.FAILED
+                outcome = Outcome.RATE_LIMITED if kind in _TRANSIENT_TYPES else Outcome.FAILED
                 results.append(ItemAnnotation(item_id, outcome, error=f'errored: {kind}'))
             else:                                   # expired, canceled
                 results.append(ItemAnnotation(item_id, Outcome.FAILED, error=result.type))

@@ -458,6 +458,18 @@ class CollectTest(ClaudeTestCase):
         self.assertEqual((rec.status, rec.ended_at), ('ended', datetime(2026, 12, 13, 15, 0)))
 
 
+    def test_transient_item_errors_are_retryable(self):
+        self._open(['x:5xx', 'x:504', 'x:bad'], status='ended')
+        err = lambda kind: {'type': 'errored', 'error': {'type': 'error', 'error': {
+            'type': kind, 'message': 'x'}}}
+        self.sdk.results_replies.append(iter([
+            _entry('x:5xx', err('api_error')), _entry('x:504', err('timeout_error')),
+            _entry('x:bad', err('invalid_request_error'))]))
+        collected, = self.client.collect_annotations()
+        self.assertEqual([r.outcome for r in collected.results],
+                         [Outcome.RATE_LIMITED, Outcome.RATE_LIMITED, Outcome.FAILED])
+
+
 class MessageTypeTest(unittest.TestCase):
     def test_batch_messages_are_plain_messages(self):
         entry = _entry('x:1', {'type': 'succeeded', 'message': _msg('{}')})

@@ -7,7 +7,8 @@ Not part of the package or the test suite. Downloads models (once) into the cach
 
 Each run prints one JSON line: AUC (all pairs and the cross-lingual subset), the Youden threshold, the
 cosine distribution per label, ms/item for short (corpus, batch 32), medium (500 chars, batch 32) and
-long (1,500 chars, batch 8 and 32) texts, and peak RSS after each step. Corpus: Intel/test/fixtures/wp2.1/pairs.jsonl (synthetic).
+long (1,500 chars, batch 8 and 32) texts, and peak RSS after each step.
+Corpus: Intel/test/fixtures/wp2.1/pairs.jsonl (synthetic).
 """
 from __future__ import annotations
 

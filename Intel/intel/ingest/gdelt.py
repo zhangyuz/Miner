@@ -159,9 +159,8 @@ class Resolution(StrEnum):
 
 _STEP = {Resolution.DAY: timedelta(days=1), Resolution.HOUR: timedelta(hours=1),
          Resolution.MIN15: timedelta(minutes=15)}
-# ``query_details.date_resolution`` labels. 'day' and '15m' seen live 2026-12-13.
-_GDELT_LABELS = {'day': Resolution.DAY, 'hour': Resolution.HOUR, '1h': Resolution.HOUR,
-                 '15m': Resolution.MIN15}
+# ``query_details.date_resolution`` labels seen live 2026-12-13; others are inferred from timestamps.
+_GDELT_LABELS = {'day': Resolution.DAY, 'hour': Resolution.HOUR, '15m': Resolution.MIN15}
 _GDELT_TIME = '%Y%m%d%H%M%S'
 _GDELT_ROW_TIME = '%Y%m%dT%H%M%SZ'
 _EMAIL = re.compile(r'\S+@\S+')

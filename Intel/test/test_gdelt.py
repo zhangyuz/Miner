@@ -429,6 +429,16 @@ class ChunkTest(ClientTestBase):
         self.assertEqual([p.ts.hour for p in points], [10, 11, 12])
         self.assertEqual(self.session.calls[-1]['params']['enddatetime'], '20261101125959')
 
+    def test_real_hourly_response(self):
+        body = fixture('nvidia_hourly_2026-11-01_2026-11-07.json')
+        client = self.client(ok(body), ok(body))
+        with self.assertNoLogs('intel.ingest.gdelt', 'WARNING'):      # 'hour' is a known label
+            points = client.timeline('nvidia sourcelang:english', datetime(2026, 11, 1), datetime(2026, 11, 7),
+                                     Resolution.HOUR)
+        self.assertEqual(len(points), 20)                 # GDELT is sparse: 20 of 144 hours have data
+        self.assertEqual(points[0], VolumePoint(datetime(2026, 11, 3, 2), 3, 1652))
+        self.assertEqual(sum(p.value for p in points), 319)
+
     def test_finer_rows_summed_to_requested_resolution(self):
         client = self.client(ok(fixture('nvidia_15m_2026-12-09_2026-12-11.json')))
         points = client.timeline('nvidia sourcelang:english', datetime(2026, 12, 9), datetime(2026, 12, 11),

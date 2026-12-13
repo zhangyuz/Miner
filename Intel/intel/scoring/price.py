@@ -319,8 +319,13 @@ def price_confirmation(db: Database, basket: Sequence[BasketMember], as_of: str,
     ``cfg`` defaults to ``load_settings(db).price``.
     """
     cfg = cfg or load_settings(db).price
-    symbols = [m.symbol for m in basket] + [cfg.benchmark]
-    return confirm_from_bars(basket, load_bars(db, symbols, as_of, bars_needed(cfg)), as_of, cfg)
+    count = bars_needed(cfg)
+    bars = load_bars(db, [cfg.benchmark], as_of, count)
+    if cfg.benchmark in bars:     # members up to the benchmark's newest session, not past it
+        t0 = bars[cfg.benchmark][-1].date
+        members = [m.symbol for m in basket if m.symbol != cfg.benchmark]
+        bars.update(load_bars(db, members, t0, count))
+    return confirm_from_bars(basket, bars, as_of, cfg)
 
 
 def forward_excess(db: Database, basket: Sequence[BasketMember], trade_date: str,

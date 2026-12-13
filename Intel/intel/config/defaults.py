@@ -149,6 +149,14 @@ class PriceCfg(Section):
     basket_min_members: Count = 1
     basket_max_members: Count = 10
 
+    @model_validator(mode='after')
+    def _ordered(self) -> PriceCfg:
+        if self.short_window >= self.long_window:
+            raise ValueError('short_window must be below long_window')
+        if self.ma_short >= self.ma_long:
+            raise ValueError('ma_short must be below ma_long')
+        return self
+
 
 class IntelSettings(Section):
     cadence: Cadence = Cadence()

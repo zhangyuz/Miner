@@ -132,6 +132,9 @@ class PriceCfgTest(IntelDbTestCase):
             save_overrides(self.db, {'price': {'rs_basis': 'median'}})
         with self.assertRaises(ValueError):
             save_overrides(self.db, {'price': {'min_coverage': 0}})
+        for bad in ({'short_window': 20}, {'ma_short': 50}, {'long_window': 3}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                save_overrides(self.db, {'price': bad})
 
 
 DAYS = weekdays(date(2026, 8, 3), 80)
@@ -304,6 +307,14 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertIsNone(res.rs_change)
         self.assertEqual(res.pct_above_ma50, 1.0)       # member history is its own
         self.assertEqual(res.excluded, {})              # not the member's fault
+
+    def test_member_ahead_of_benchmark_is_cut_to_benchmark_date(self):
+        insert_bars(self.db, 'SPY', DAYS[:69], [100.0] * 69)         # SPY not updated for as_of yet
+        insert_bars(self.db, 'AAA', DAYS[:70], growth(50.0, 0.01, 70))
+        res = self.confirm(members(AAA=0.25))
+        self.assertEqual(res.bar_date, ymd(DAYS[AS_OF - 1]))
+        self.assertEqual(res.excluded, {})
+        self.assertAlmostEqual(res.rs_spy_5d, 1.01 ** 5 - 1)
 
     def test_weekend_as_of_uses_friday(self):
         self._seed_with_future()

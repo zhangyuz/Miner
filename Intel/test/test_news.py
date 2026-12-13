@@ -121,13 +121,43 @@ class MappingTest(unittest.TestCase):
             items_of('rss_basic.xml', now=datetime(2026, 12, 17, 14, 0))   # 96 h 19 min later
         self.assertEqual(len(items_of('rss_basic.xml', now=datetime(2026, 12, 17, 13, 0))), 3)
 
-    def test_fetch_feed_sends_ua_and_timeout(self):
-        resp = mock.Mock(content=b'<rss/>')
-        with mock.patch.object(news.requests, 'get', return_value=resp) as get:
+    def _get(self, chunks):
+        resp = mock.Mock()
+        resp.iter_content.return_value = iter(chunks)
+        return mock.patch.object(news.requests, 'get', return_value=resp), resp
+
+    def test_fetch_feed_sends_ua_timeout_and_streams(self):
+        patcher, resp = self._get([b'<rss', b'/>'])
+        with patcher as get:
             self.assertEqual(news.fetch_feed('https://www.example.com/rss', CFG), b'<rss/>')
         get.assert_called_once_with('https://www.example.com/rss', timeout=CFG.timeout_s,
-                                    headers={'User-Agent': CFG.user_agent})
+                                    headers={'User-Agent': CFG.user_agent}, stream=True)
         resp.raise_for_status.assert_called_once_with()
+        resp.close.assert_called_once_with()
+
+    def test_fetch_feed_stops_over_max_bytes(self):
+        cfg = CFG.model_copy(update={'max_body_bytes': 10})
+        consumed = []
+
+        def chunks():
+            for chunk in (b'x' * 6, b'x' * 6, b'never read'):
+                consumed.append(chunk)
+                yield chunk
+
+        patcher, resp = self._get(chunks())
+        with patcher, self.assertRaisesRegex(ValueError, 'over 10 bytes'):
+            news.fetch_feed('https://www.example.com/rss', cfg)
+        self.assertEqual(len(consumed), 2)
+        resp.close.assert_called_once_with()
+
+    def test_fetch_feed_total_deadline_stops_a_trickle(self):
+        cfg = CFG.model_copy(update={'total_timeout_s': 30})
+        patcher, resp = self._get(iter([b'a'] * 100))
+        clock = iter(range(0, 1000, 10))          # every read takes 10 s
+        with patcher, mock.patch.object(news.time, 'monotonic', side_effect=lambda: next(clock)), \
+                self.assertRaisesRegex(TimeoutError, '30'):
+            news.fetch_feed('https://www.example.com/rss', cfg)
+        resp.close.assert_called_once_with()
 
 
 class RoundTest(IntelDbTestCase):

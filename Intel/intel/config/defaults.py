@@ -137,6 +137,8 @@ _RSS_SLUG = re.compile(r'[a-z0-9_-]+')
 class NewsCfg(Section):
     """News RSS collector (WP1.2) and the sources CLI."""
     timeout_s: Annotated[float, Field(gt=0)] = 20.0
+    total_timeout_s: Annotated[float, Field(gt=0)] = 60.0   # whole download, wall clock
+    max_body_bytes: Count = 5_000_000
     user_agent: str = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 '
                        '(KHTML, like Gecko) Chrome/131.0 Safari/537.36')
     max_entries_per_feed: Count = 100

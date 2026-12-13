@@ -10,6 +10,7 @@ import hashlib
 import io
 import logging
 import re
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
@@ -28,12 +29,28 @@ from intel.store import save_items
 
 _log = logging.getLogger(__name__)
 _SPACE = re.compile(r'\s+')
+_CHUNK_BYTES = 64 * 1024
 
 
 def fetch_feed(url: str, cfg: NewsCfg) -> bytes:
-    resp = requests.get(url, timeout=cfg.timeout_s, headers={'User-Agent': cfg.user_agent})
-    resp.raise_for_status()
-    return resp.content
+    """GET a feed body, bounded in size (``max_body_bytes``) and wall-clock time
+    (``total_timeout_s``; ``timeout_s`` alone bounds each read, not a slow trickle)."""
+    deadline = time.monotonic() + cfg.total_timeout_s
+    resp = requests.get(url, timeout=cfg.timeout_s, headers={'User-Agent': cfg.user_agent},
+                        stream=True)
+    try:
+        resp.raise_for_status()
+        chunks, size = [], 0
+        for chunk in resp.iter_content(chunk_size=_CHUNK_BYTES):
+            size += len(chunk)
+            if size > cfg.max_body_bytes:
+                raise ValueError(f'response over {cfg.max_body_bytes} bytes')
+            if time.monotonic() > deadline:
+                raise TimeoutError(f'response not complete within {cfg.total_timeout_s:g} s')
+            chunks.append(chunk)
+        return b''.join(chunks)
+    finally:
+        resp.close()
 
 
 def parse_feed(body: bytes, url: str = '') -> feedparser.FeedParserDict:

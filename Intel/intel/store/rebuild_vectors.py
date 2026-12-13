@@ -58,7 +58,7 @@ def rebuild_themes(db: Database, settings: IntelSettings, vectors: VectorStore) 
         if centroid is None:
             log.warning('theme %s has no embedded items; no centroid written', theme.theme_id)
             continue
-        vectors.upsert_theme(theme.theme_id, centroid, status=theme.status,
+        vectors.upsert_theme(theme.theme_id, centroid=centroid, seed=centroid, status=theme.status,
                              last_active=theme.last_active)
         written += 1
     return written

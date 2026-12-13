@@ -82,8 +82,9 @@ class VectorStoreTest(IntelQdrantTestCase):
                                                  'tickers', 'story_id', 'theme_ids'}),
                              (self.store.themes, {'theme_id', 'status', 'last_active'})):
             info = self.qdrant.get_collection(name)
-            self.assertEqual(info.config.params.vectors.size, DIM)
-            self.assertEqual(info.config.params.vectors.distance, qm.Distance.COSINE)
+            vectors = info.config.params.vectors
+            for params in vectors.values() if isinstance(vectors, dict) else [vectors]:
+                self.assertEqual((params.size, params.distance), (DIM, qm.Distance.COSINE))
             self.assertEqual(set(info.payload_schema), fields)
         self.store.ensure_collections()      # idempotent
 
@@ -217,17 +218,51 @@ class VectorStoreTest(IntelQdrantTestCase):
 
     def test_themes_upsert_search_status_filter_and_delete(self):
         a, b = 'th_aaaaaaaaaaaa', 'th_bbbbbbbbbbbb'
-        self.store.upsert_theme(a, unit(1, 0, 0, 0), status='active', last_active=T0)
-        self.store.upsert_theme(b, unit(1, 0.3, 0, 0), status='dormant', last_active=T0)
-        self.store.upsert_theme(a, unit(1, 0, 0, 0), status='active', last_active=T0)
-        hits = self.store.search_themes(unit(1, 0, 0, 0), limit=5)
+        self.store.upsert_theme(a, centroid=unit(1, 0, 0, 0), seed=unit(0, 1, 0, 0), status='active',
+                                last_active=T0)
+        self.store.upsert_theme(b, centroid=unit(1, 0.3, 0, 0), seed=unit(1, 0.3, 0, 0),
+                                status='dormant', last_active=T0)
+        self.store.upsert_theme(a, centroid=unit(1, 0, 0, 0), seed=unit(0, 1, 0, 0), status='active',
+                                last_active=T0)
+        hits = self.store.search_themes(unit(1, 0, 0, 0), limit=5)            # centroid by default
         self.assertEqual([h.key for h in hits], [a, b])
         self.assertEqual(hits[0].payload['last_active'], T0)
+        self.assertEqual([h.key for h in self.store.search_themes(unit(0, 1, 0, 0), limit=1,
+                                                                  using='seed')], [a])
         self.assertEqual([h.key for h in self.store.search_themes(unit(1, 0, 0, 0), limit=5,
                                                                   statuses=['dormant'])], [b])
         self.assertAlmostEqual(self.store.theme_vector(a)[0], 1.0, places=5)
+        self.assertAlmostEqual(self.store.theme_vector(a, using='seed')[1], 1.0, places=5)
         self.store.delete_themes([a])
         self.assertIsNone(self.store.theme_vector(a))
+
+    def test_update_theme_centroid_keeps_seed_and_payload(self):
+        a = 'th_aaaaaaaaaaaa'
+        self.store.upsert_theme(a, centroid=unit(1, 0, 0, 0), seed=unit(0, 1, 0, 0), status='active',
+                                last_active=T0)
+        self.store.update_theme(a, centroid=unit(0, 0, 1, 0), status='dormant',
+                                last_active=T0 + timedelta(hours=1))
+        self.store.update_theme('th_missing0000', status='dormant')            # no point: no error
+        self.assertAlmostEqual(self.store.theme_vector(a)[2], 1.0, places=5)
+        self.assertAlmostEqual(self.store.theme_vector(a, using='seed')[1], 1.0, places=5)
+        hit, = self.store.search_themes(unit(0, 0, 1, 0), limit=1)
+        self.assertEqual((hit.payload['status'], hit.payload['last_active']),
+                         ('dormant', T0 + timedelta(hours=1)))
+        with self.assertRaises(ValueError):
+            self.store.search_themes(unit(1, 0, 0, 0), limit=1, using='other')
+
+    def test_theme_collection_has_named_vectors(self):
+        params = self.qdrant.get_collection(self.store.themes).config.params.vectors
+        self.assertEqual(set(params), {'centroid', 'seed'})
+        self.assertTrue(all(v.size == DIM and v.distance == qm.Distance.COSINE
+                            for v in params.values()))
+
+    def test_ensure_rejects_unnamed_theme_vectors(self):
+        other = VectorStore(self.qdrant, DIM, prefix=self.qprefix + 'old_')
+        self.qdrant.create_collection(other.themes, vectors_config=qm.VectorParams(
+            size=DIM, distance=qm.Distance.COSINE))
+        with self.assertRaisesRegex(RuntimeError, 'rebuild_vectors'):
+            other.ensure_collections()
 
     def test_recreate_empties_collections(self):
         self.store.upsert_items([point('x:1', unit(1, 0, 0, 0))])

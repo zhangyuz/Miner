@@ -1,7 +1,7 @@
 """Qdrant adapter: the only code that talks to the vector index (spec §5.2).
 
-Collections (cosine): ``intel_items`` (one point per embedded item) and ``intel_themes`` (one centroid
-per theme). Point ids are UUIDv5 of the natural key, so every write is an idempotent upsert; the
+Collections (cosine): ``intel_items`` (one point per embedded item) and ``intel_themes`` (one point per
+theme with two named vectors, ``centroid`` and ``seed``, spec §9.2). Point ids are UUIDv5 of the natural key, so every write is an idempotent upsert; the
 natural key is also in the payload and comes back in ``Hit.key``. Mongo stays the source of truth:
 ``python -m intel.store.rebuild_vectors`` recreates both collections from it.
 
@@ -20,6 +20,7 @@ from qdrant_client.http import models as qm
 
 ITEMS = 'intel_items'
 THEMES = 'intel_themes'
+THEME_VECTORS = ('centroid', 'seed')     # named vectors of intel_themes (spec §9.2)
 
 _ITEM_INDEXES = {
     'item_id': qm.PayloadSchemaType.KEYWORD,
@@ -112,20 +113,34 @@ class VectorStore:
 
     # ------------------------------------------------------------ collections
 
+    def _vectors_config(self, named: bool) -> qm.VectorParams | dict[str, qm.VectorParams]:
+        params = qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE)
+        return {n: params for n in THEME_VECTORS} if named else params
+
+    def _check_schema(self, name: str, stored: Any, named: bool) -> None:
+        """Refuse a stored layout that differs from the configured one (model or schema change)."""
+        want = self._vectors_config(named)
+        if named:
+            ok = isinstance(stored, dict) and set(stored) == set(want) and all(
+                v.size == self.dim and v.distance == qm.Distance.COSINE for v in stored.values())
+        else:
+            ok = isinstance(stored, qm.VectorParams) and stored.size == self.dim and \
+                stored.distance == qm.Distance.COSINE
+        if not ok:
+            raise RuntimeError(f'Qdrant collection {name} holds vectors {stored!r}, configured '
+                               f'{want!r}; run `python -m intel.store.rebuild_vectors --yes`')
+
     def ensure_collections(self) -> None:
-        """Create missing collections and payload indexes; refuse a stored vector size != ``dim``."""
-        for name, indexes in ((self.items, _ITEM_INDEXES), (self.themes, _THEME_INDEXES)):
+        """Create missing collections and payload indexes; refuse a stored vector layout (size,
+        distance, named vectors) that differs from the configured one."""
+        for name, indexes, named in ((self.items, _ITEM_INDEXES, False),
+                                     (self.themes, _THEME_INDEXES, True)):
             if self.client.collection_exists(name):
                 info = self.client.get_collection(name)
-                params = info.config.params.vectors
-                if params.size != self.dim or params.distance != qm.Distance.COSINE:
-                    raise RuntimeError(
-                        f'Qdrant collection {name} holds {params.size}-d {params.distance} vectors, '
-                        f'configured {self.dim}-d Cosine; run `python -m intel.store.rebuild_vectors`')
+                self._check_schema(name, info.config.params.vectors, named)
                 have = set(info.payload_schema or {})
             else:
-                self.client.create_collection(
-                    name, vectors_config=qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE))
+                self.client.create_collection(name, vectors_config=self._vectors_config(named))
                 have = set()
             for field_name, schema in indexes.items():
                 if field_name not in have:
@@ -244,25 +259,52 @@ class VectorStore:
 
     # ------------------------------------------------------------ themes
 
-    def upsert_theme(self, theme_id: str, vector: Sequence[float], *, status: str,
-                     last_active: datetime) -> None:
+    @staticmethod
+    def _using(using: str) -> str:
+        if using not in THEME_VECTORS:
+            raise ValueError(f'theme vector must be one of {THEME_VECTORS}, got {using!r}')
+        return using
+
+    def upsert_theme(self, theme_id: str, *, centroid: Sequence[float], seed: Sequence[float],
+                     status: str, last_active: datetime) -> None:
+        """Write a theme's whole point: both named vectors (spec §9.2) and its payload."""
         self.client.upsert(self.themes, points=[qm.PointStruct(
-            id=theme_point_id(theme_id), vector=self._check(vector),
+            id=theme_point_id(theme_id),
+            vector={'centroid': self._check(centroid), 'seed': self._check(seed)},
             payload={'theme_id': theme_id, 'status': status,
                      'last_active': _rfc3339(last_active)})])
 
-    def theme_vector(self, theme_id: str) -> list[float] | None:
-        recs = self.client.retrieve(self.themes, ids=[theme_point_id(theme_id)], with_vectors=True)
-        return list(recs[0].vector) if recs else None
+    def update_theme(self, theme_id: str, *, centroid: Sequence[float] | None = None,
+                     status: str | None = None, last_active: datetime | None = None) -> None:
+        """Move a stored theme's centroid and/or change its payload; the seed is never changed.
+        A theme without a point is skipped."""
+        if centroid is not None and self.theme_vector(theme_id) is not None:
+            self.client.update_vectors(self.themes, points=[qm.PointVectors(
+                id=theme_point_id(theme_id), vector={'centroid': self._check(centroid)})])
+        payload: dict[str, Any] = {}
+        if status is not None:
+            payload['status'] = status
+        if last_active is not None:
+            payload['last_active'] = _rfc3339(last_active)
+        if payload:
+            self.client.set_payload(self.themes, payload=payload, points=qm.FilterSelector(
+                filter=qm.Filter(must=[qm.FieldCondition(
+                    key='theme_id', match=qm.MatchValue(value=theme_id))])))
 
-    def search_themes(self, vector: Sequence[float], *, limit: int,
+    def theme_vector(self, theme_id: str, using: str = 'centroid') -> list[float] | None:
+        recs = self.client.retrieve(self.themes, ids=[theme_point_id(theme_id)],
+                                    with_vectors=[self._using(using)])
+        return list(recs[0].vector[using]) if recs and recs[0].vector else None
+
+    def search_themes(self, vector: Sequence[float], *, limit: int, using: str = 'centroid',
                       statuses: Sequence[str] | None = None,
                       score_threshold: float | None = None) -> list[Hit]:
+        """Nearest themes by the ``using`` vector (``centroid`` or ``seed``)."""
         flt = qm.Filter(must=[qm.FieldCondition(key='status', match=qm.MatchAny(any=list(statuses)))]) \
             if statuses else None
         res = self.client.query_points(self.themes, query=self._check(vector), limit=limit,
-                                       query_filter=flt, with_payload=True,
-                                       score_threshold=score_threshold)
+                                       using=self._using(using), query_filter=flt,
+                                       with_payload=True, score_threshold=score_threshold)
         return [Hit(p.payload['theme_id'], p.score, _out(p.payload)) for p in res.points]
 
     def delete_themes(self, theme_ids: Sequence[str]) -> None:

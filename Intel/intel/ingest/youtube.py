@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -19,7 +20,8 @@ import feedparser
 import requests
 from pymongo.database import Database
 from youtube_transcript_api import (CouldNotRetrieveTranscript, NoTranscriptFound, RequestBlocked,
-                                    TranscriptsDisabled, VideoUnplayable, YouTubeTranscriptApi)
+                                    TranscriptsDisabled, VideoUnplayable, YouTubeRequestFailed,
+                                    YouTubeTranscriptApi)
 
 from intel.config.defaults import IntelSettings, YoutubeCfg
 from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, YoutubeStatus,
@@ -149,6 +151,11 @@ class SubtitlesBlocked(Exception):
     """yt-dlp was refused by YouTube (bot check, 429): back off, count no attempt."""
 
 
+class YoutubeUnavailable(Exception):
+    """Transient: network failure or HTTP 5xx. Back off the round, count no attempt, so a
+    503 window cannot finalise a backlog."""
+
+
 class _BothMissing(SubtitlesNotFound):
     """Neither library found a transcript; the message already names both causes."""
 
@@ -156,18 +163,55 @@ class _BothMissing(SubtitlesNotFound):
 YtdlpFetch = Callable[[str, list[str]], Transcript]
 
 # Round-level back-off: the IP is blocked or the network is down, not this video's fault.
-_BLOCKED = (RequestBlocked, SubtitlesBlocked, requests.exceptions.ConnectionError,
-            requests.exceptions.Timeout)
+_BLOCKED = (RequestBlocked, SubtitlesBlocked, YoutubeUnavailable,
+            requests.exceptions.ConnectionError, requests.exceptions.Timeout)
 # What the yt-dlp fallback can fix; other causes (unplayable, unavailable, age gate) it cannot.
 _FALLBACK = (NoTranscriptFound, TranscriptsDisabled)
 _MISSING = (CouldNotRetrieveTranscript, SubtitlesNotFound)
 
 
+_HTTP_STATUS = re.compile(r'(\d{3}) ')
+
+
 def fetch_transcript(api: Any, video_id: str, languages: list[str]) -> Transcript:
-    """Language order first, manual before generated (the library's ``find_transcript``)."""
-    fetched = api.list(video_id).find_transcript(languages).fetch()
+    """Language order first, manual before generated (the library's ``find_transcript``).
+
+    ``YouTubeRequestFailed`` keeps only the text of requests' HTTPError, which starts with the
+    status ("503 Server Error: ..."); 5xx becomes ``YoutubeUnavailable``, 4xx stays as is.
+    """
+    try:
+        fetched = api.list(video_id).find_transcript(languages).fetch()
+    except YouTubeRequestFailed as exc:
+        status = _HTTP_STATUS.match(exc.reason or '')
+        if status and int(status.group(1)) >= 500:
+            raise YoutubeUnavailable(f'YouTubeRequestFailed: {exc.reason}') from exc
+        raise
     text = '\n'.join(t for t in (s.text.strip() for s in fetched.snippets) if t)
     return Transcript(text, fetched.language_code, fetched.is_generated)
+
+
+def _causes(exc: BaseException):
+    """``exc`` and what it wraps: DownloadError.exc_info, ExtractorError/RequestError.cause,
+    ``__cause__``/``__context__``."""
+    seen: set[int] = set()
+    todo: list[Any] = [exc]
+    while todo:
+        cur = todo.pop()
+        if not isinstance(cur, BaseException) or id(cur) in seen:
+            continue
+        seen.add(id(cur))
+        yield cur
+        info = getattr(cur, 'exc_info', None)
+        todo += [info[1] if isinstance(info, tuple) and len(info) > 1 else None,
+                 getattr(cur, 'cause', None), cur.__cause__, cur.__context__]
+
+
+def _ytdlp_transient(exc: BaseException) -> bool:
+    """A yt-dlp network failure or HTTP 5xx anywhere in the error chain."""
+    # pylint: disable-next=import-outside-toplevel
+    from yt_dlp.networking.exceptions import HTTPError, TransportError
+    return any(isinstance(e, TransportError) or (isinstance(e, HTTPError) and e.status >= 500)
+               for e in _causes(exc))
 
 
 def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Transcript:
@@ -192,6 +236,8 @@ def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Tra
         msg = short_error(exc, cfg.error_max_chars)
         if any(marker in str(exc) for marker in cfg.ytdlp_block_markers):
             raise SubtitlesBlocked(msg) from exc
+        if _ytdlp_transient(exc):
+            raise YoutubeUnavailable(msg) from exc
         raise SubtitlesNotFound(msg) from exc
     if not text:
         raise SubtitlesNotFound(f'empty {lang} subtitles')
@@ -266,8 +312,8 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
             got = _transcript(transcript_api, ytdlp, cfg, video.video_id,
                               resolve_languages(source.languages, cfg))
         except _BLOCKED as exc:
-            log.warning('youtube transcripts blocked at %s: %r', video.video_id, exc)
-            result.fail(f'youtube blocked: {short_error(exc, cfg.error_max_chars)}')
+            log.warning('youtube transcripts back off at %s: %r', video.video_id, exc)
+            result.fail(f'youtube back-off: {short_error(exc, cfg.error_max_chars)}')
             break
         except VideoUnplayable as exc:
             result.saved += _unplayable(db, cfg, video, source, now,

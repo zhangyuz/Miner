@@ -4,16 +4,22 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+import io
+
 import requests
 from youtube_transcript_api import (FetchedTranscript, FetchedTranscriptSnippet, IpBlocked,
                                     NoTranscriptFound, RequestBlocked, TranscriptsDisabled,
-                                    VideoUnplayable)
-from yt_dlp.utils import DownloadError
+                                    VideoUnplayable, YouTubeRequestFailed)
+from yt_dlp.networking.common import Response
+from yt_dlp.networking.exceptions import HTTPError as YdlHTTPError
+from yt_dlp.networking.exceptions import TransportError
+from yt_dlp.utils import DownloadError, ExtractorError
 
 from _intel_testdb import IntelDbTestCase
 from intel.config import DEFAULTS, load_settings, save_overrides
 from intel.contracts import Item, Source, YoutubeStatus, YoutubeVideo
 from intel.ingest.youtube import (SubtitlesBlocked, SubtitlesNotFound, Transcript,
+                                  YoutubeUnavailable,
                                   parse_channel_feed, parse_json3, pick_subtitle_track,
                                   poll_channels, resolve_languages, run_youtube_round,
                                   short_error, transcribe_pending, transcript_client,
@@ -196,6 +202,18 @@ def no_transcript(vid):
     raise NoTranscriptFound(vid, ['zh-Hans'], 'none')
 
 
+def request_failed(status: int) -> YouTubeRequestFailed:
+    """What youtube-transcript-api raises for an HTTP error status (``raise_for_status``)."""
+    reason = {403: 'Forbidden', 503: 'Service Unavailable'}[status]
+    kind = 'Server' if status >= 500 else 'Client'
+    return YouTubeRequestFailed('x', requests.exceptions.HTTPError(
+        f'{status} {kind} Error: {reason} for url: https://www.youtube.com/watch?v=x'))
+
+
+def ydl_http_error(status: int) -> YdlHTTPError:
+    return YdlHTTPError(Response(io.BytesIO(b''), 'https://www.youtube.com/x', {}, status=status))
+
+
 def seed_video(db, video_id: str, published_at: datetime, channel_id: str = CHANNEL,
                **fields) -> None:
     insert_new(db, [YoutubeVideo(video_id=video_id, channel_id=channel_id,
@@ -321,6 +339,9 @@ class TranscribeTest(IntelDbTestCase):
                              FakeYtdlp()),
             'network timeout': (FakeApi(raise_(requests.exceptions.ReadTimeout('slow'))),
                                 FakeYtdlp()),
+            'api HTTP 503': (FakeApi(raise_(request_failed(503))), FakeYtdlp()),
+            'ytdlp unavailable': (FakeApi(no_transcript),
+                                  FakeYtdlp(raise_(YoutubeUnavailable('HTTP Error 503')))),
         }
         for name, (api, ytdlp) in cases.items():
             with self.subTest(name):
@@ -329,13 +350,20 @@ class TranscribeTest(IntelDbTestCase):
                 seed_video(self.db, 'vidB', NOW - timedelta(hours=31))
                 result = self.run_round(api, ytdlp)
                 self.assertFalse(result.ok)
-                self.assertIn('blocked', result.errors[0])
+                self.assertIn('back-off', result.errors[0])
                 self.assertEqual(len(api.calls), 1)
                 for vid in ('vidA', 'vidB'):
                     video = self.video(vid)
                     self.assertEqual((video.status, video.attempts, video.last_attempt_at),
                                      (YoutubeStatus.PENDING, 0, None))
                 self.assertEqual(self.items(), [])
+
+    def test_client_http_error_counts_attempt(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        result = self.run_round(FakeApi(raise_(request_failed(403))))
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(self.video('vidA').attempts, 1)
+        self.assertIn('403', self.video('vidA').last_error)
 
     def test_unplayable_records_error_without_attempt_or_fallback(self):
         # A scheduled livestream/premiere is unplayable until it airs: not a failed attempt.
@@ -511,6 +539,27 @@ class LibraryAdaptersTest(unittest.TestCase):
                        DownloadError('HTTP Error 429: Too Many Requests'))
         with self.assertRaises(SubtitlesNotFound):
             self.ytdlp(DownloadError('ERROR: [youtube] vidA: Video unavailable'))
+
+    def test_ytdlp_transient_errors_mean_unavailable(self):
+        def wrapped(cause):                    # how YoutubeDL reports an extractor failure
+            try:
+                raise ExtractorError('Unable to download webpage', cause=cause)
+            except ExtractorError as exc:
+                return DownloadError(f'ERROR: {exc}', (type(exc), exc, None))
+
+        transient = {
+            'transport': TransportError('timed out'),
+            'download wrapping transport': DownloadError(
+                'ERROR: timed out', (TransportError, TransportError('timed out'), None)),
+            'extractor 503': wrapped(ydl_http_error(503)),
+        }
+        for name, exc in transient.items():
+            with self.subTest(name), self.assertRaises(YoutubeUnavailable):
+                self.ytdlp(exc)
+        with self.subTest('subtitle 503'), self.assertRaises(YoutubeUnavailable):
+            self.ytdlp({'automatic_captions': {'zh': track('zh')}}, ydl_http_error(503))
+        with self.subTest('403 counts'), self.assertRaises(SubtitlesNotFound):
+            self.ytdlp(wrapped(ydl_http_error(403)))
 
 
 if __name__ == '__main__':

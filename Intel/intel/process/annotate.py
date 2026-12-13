@@ -193,8 +193,15 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
     cfg = settings.annotate
     tried: set[str] = set()
     for _ in range(cfg.batches_per_round):
+        flying = client.in_flight()
+        if len(flying) >= cfg.max_in_flight_items:
+            # Stable note text: health mails each distinct skip note once.
+            log.info('annotate submit: %d items in flight (max_in_flight_items %d); waiting',
+                     len(flying), cfg.max_in_flight_items)
+            result.skip('annotate submit: max_in_flight_items in flight; waiting for collection')
+            return
         query = _eligible(settings, now)
-        query['item_id'] = {'$nin': sorted(client.in_flight() | tried)}
+        query['item_id'] = {'$nin': sorted(flying | tried)}
         items = find(db, Item, query, sort=[('published_at', -1)], limit=settings.llm.batch_size)
         if not items:
             return

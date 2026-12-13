@@ -71,7 +71,7 @@ class ConfigTest(IntelDbTestCase):
         self.assertIn('annotate', IntelSettings.model_fields)
         cfg = DEFAULTS.annotate
         self.assertEqual((cfg.max_text_chars, cfg.max_age_days, cfg.batches_per_round,
-                          cfg.error_chars), (6000, 14, 1, 300))
+                          cfg.error_chars, cfg.max_in_flight_items), (6000, 14, 1, 300, 300))
         settings = save_overrides(self.db, {'annotate': {'max_age_days': 3}})
         self.assertEqual(settings.annotate.max_age_days, 3)
 
@@ -356,6 +356,23 @@ class RoundTest(IntelDbTestCase):
         res = self._run(fake)
         self.assertEqual(res.submitted, 2)
         self.assertEqual(fake.in_flight(), {'x:ok', 'rss:titled', 'x:flying'})
+
+    def test_in_flight_cap_stops_submitting(self):
+        # Spend is booked only at collection: cap what may be outstanding so the daily USD cap
+        # cannot be overshot by many submits before the first batch is collected.
+        save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(6)])
+        fake = FakeLLM(synthesize_missing=True, collect_delay=10)
+        settings = self._settings(llm={'batch_size': 2},
+                                  annotate={'batches_per_round': 5, 'max_in_flight_items': 3})
+        with self.assertLogs('intel.process.annotate', level='INFO') as logs:
+            res = self._run(fake, settings)
+        self.assertEqual(res.submitted, 4)                  # 0 -> 2 -> 4 in flight, then stop
+        self.assertIn('in flight', ' '.join(res.skipped))
+        self.assertTrue(any('in flight' in line for line in logs.output))
+        res = self._run(fake, settings)
+        self.assertEqual(res.submitted, 0)
+        self.assertTrue(res.ok)
+        self.assertEqual(len(fake.in_flight()), 4)
 
     def test_submits_cut_text(self):
         save_items(self.db, [_item('yt:v1', text='word ' * 5000, title='Video')])

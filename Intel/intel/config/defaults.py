@@ -456,6 +456,9 @@ class AnnotateCfg(Section):
     max_age_days: Count = 14              # older items are not queued (nor counted in the backlog)
     batches_per_round: Count = 1          # spec: 100 items per run; the enrich chain re-triggers
     error_chars: Count = 300              # stored ann_error / RoundResult entry, at most
+    # Spend is booked when a batch is collected, so the daily USD cap cannot stop submits made
+    # before then: no new batch while this many items are in flight (3 batches of 100).
+    max_in_flight_items: Count = 300
 
 
 class IntelSettings(Section):

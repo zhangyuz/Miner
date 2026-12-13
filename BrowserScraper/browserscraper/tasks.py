@@ -6,18 +6,17 @@ from ._market_valuation_scraper import MarketValuationScraper
 @app.task
 def update_market_pe_task() -> bool:
     """
-    Task to update the market P/E ratio using the MarketValuationScraper.
-    This task is registered with Celery and can be scheduled or called directly.
+    Hourly: update the US index P/E ratios from Gurufocus. HSI is only re-derived from stored anchors
+    here; the HK daily chain (update_hk_market_pe_task) reads every Gurufocus HSI page once a day.
     """
     scraper = MarketValuationScraper.get_instance()
-    return scraper.update_idx_pe_to_latest('spx') & scraper.update_idx_pe_to_latest('qqq') & scraper.update_idx_pe_to_latest('hsi') & scraper.update_idx_pe_to_latest('ndx')
+    return scraper.update_idx_pe_to_latest('spx') & scraper.update_idx_pe_to_latest('qqq') & scraper.refresh_hsi_pe() & scraper.update_idx_pe_to_latest('ndx')
 
 
 @app.task
 def update_hk_market_pe_task() -> bool:
     """
-    Task to update the market P/E ratio using the MarketValuationScraper.
-    This task is registered with Celery and can be scheduled or called directly.
+    HK daily chain: read every Gurufocus HSI page (new and revised monthly values) and re-derive.
     """
     scraper = MarketValuationScraper.get_instance()
     return scraper.update_idx_pe_to_latest('hsi')

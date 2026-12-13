@@ -48,14 +48,8 @@ async def get_market_pe(index: str = 'spx', start_date: Optional[str] = None, en
     start_dt = datetime.strptime(start_date, '%Y-%m-%d')
     end_dt = datetime.strptime(end_date, '%Y-%m-%d')
 
-    # Query the database
-    query = {
-        'idx': index,
-        'trade_date__gte': start_dt,
-        'trade_date__lte': end_dt
-    }
 
-    df = mongo_2_df(MarketPe.objects(**query).order_by('trade_date'))
+    df = mongo_2_df(MarketPe.series(index, start_dt, end_dt))
 
     if df.empty:
         return {

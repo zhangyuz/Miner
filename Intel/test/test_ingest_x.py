@@ -3,16 +3,20 @@
 All ids, handles and cookies below are synthetic.
 """
 import asyncio
+import json
+import os
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
-from twscrape import Media, MediaPhoto, MediaVideo, TextLink, Tweet, User
+from twscrape import AccountsPool, Media, NoAccountError, MediaPhoto, MediaVideo, TextLink, Tweet, User
 
 from intel.config import DEFAULTS
 from intel.config.defaults import XCfg
 from intel.contracts import Item, XAuthor
-from intel.ingest.x import collect_list, tweet_authors, tweet_to_items
+from intel.ingest.x import (collect_list, make_api, parse_accounts, pool_db_path, sync_accounts,
+                            tweet_authors, tweet_to_items)
 
 LIST_ID = '1000000000000000001'
 LIST_KEY = f'xlist:{LIST_ID}'
@@ -49,6 +53,26 @@ def make_tweet(tweet_id: int, handle='Synth_Alpha', text=None, *, links=(), phot
         retweetedTweetIdStr=retweeted.id_str if retweeted else None,
         inReplyToTweetId=int(reply_to) if reply_to else None,
         inReplyToTweetIdStr=str(reply_to) if reply_to else None)
+
+# Synthetic burner accounts; the cookie values are markers the tests search error texts for.
+SECRET_A, SECRET_B = 'tok_secret_aaaa', 'tok_secret_bbbb'
+ACCOUNTS = json.dumps([
+    {'username': 'burner_one', 'cookies': f'auth_token={SECRET_A}; ct0=ct0_secret_aaaa'},
+    {'username': 'burner_two', 'cookies': {'auth_token': SECRET_B, 'ct0': 'ct0_secret_bbbb'}},
+])
+
+
+class TempPoolMixin:
+    """``self.pool_db``: a twscrape account pool file in a temp dir removed after the test."""
+
+    def setUp(self):
+        super().setUp()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.pool_db = os.path.join(self._tmp.name, 'pool.db')
+
+    def tearDown(self):
+        self._tmp.cleanup()
+        super().tearDown()
 
 
 class FakeApi:
@@ -172,6 +196,87 @@ class CollectTest(unittest.TestCase):
     def test_collect_empty_timeline(self):
         new, seen, newest = asyncio.run(collect_list(FakeApi(), LIST_ID, '7', 400))
         self.assertEqual((new, seen, newest), ([], 0, '7'))
+
+
+class AccountsTest(TempPoolMixin, unittest.TestCase):
+    def test_parse_accounts_formats(self):
+        accounts, errors = parse_accounts(ACCOUNTS)
+        self.assertEqual(errors, [])
+        self.assertEqual(accounts, {
+            'burner_one': {'auth_token': SECRET_A, 'ct0': 'ct0_secret_aaaa'},
+            'burner_two': {'auth_token': SECRET_B, 'ct0': 'ct0_secret_bbbb'}})
+        for raw in (None, '', '  ', '[]'):
+            with self.subTest(raw=raw):
+                self.assertEqual(parse_accounts(raw), ({}, []))
+
+    def test_bad_account_entries_reported_without_values(self):
+        cases = {
+            '{not json': 'INTEL_X_ACCOUNTS',
+            json.dumps({'username': 'burner_one', 'cookies': f'auth_token={SECRET_A}'}):
+                'INTEL_X_ACCOUNTS',
+            json.dumps([f'auth_token={SECRET_A}']): 'INTEL_X_ACCOUNTS[0]',
+            json.dumps([{'cookies': f'auth_token={SECRET_A}; ct0=c'}]): 'INTEL_X_ACCOUNTS[0]',
+            json.dumps([{'username': 'burner_one'}]): 'INTEL_X_ACCOUNTS[0]',
+            json.dumps([{'username': 'burner_one', 'cookies': f'auth_token={SECRET_A}'}]):
+                'INTEL_X_ACCOUNTS[0]',
+            json.dumps([{'username': 'burner_one', 'cookies': f'auth_token={SECRET_A}; ct0=c'},
+                        {'username': 'burner_one', 'cookies': f'auth_token={SECRET_B}; ct0=c'}]):
+                'INTEL_X_ACCOUNTS[1]',
+        }
+        for raw, where in cases.items():
+            with self.subTest(raw=raw):
+                accounts, errors = parse_accounts(raw)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertTrue(errors[0].startswith(where), errors)
+                self.assertNotIn(SECRET_A, errors[0])
+                self.assertNotIn(SECRET_B, errors[0])
+                self.assertNotIn('burner_one', errors[0])
+        accounts, _ = parse_accounts(json.dumps(
+            [{'username': 'burner_one'}, json.loads(ACCOUNTS)[1]]))
+        self.assertEqual(list(accounts), ['burner_two'])
+
+    def test_sync_accounts_adds_updates_and_removes(self):
+        pool = AccountsPool(self.pool_db)
+        accounts, _ = parse_accounts(ACCOUNTS)
+
+        async def scenario():
+            await sync_accounts(pool, accounts)
+            got = {a.username: a for a in await pool.get_all()}
+            self.assertEqual(set(got), {'burner_one', 'burner_two'})
+            self.assertTrue(all(a.active for a in got.values()))
+            self.assertEqual(got['burner_two'].cookies['auth_token'], SECRET_B)
+
+            # twscrape marked it inactive (banned/expired): the same cookies must not revive it.
+            await pool.mark_inactive('burner_one', '(32) Could not authenticate you')
+            await sync_accounts(pool, accounts)
+            self.assertFalse((await pool.get('burner_one')).active)
+
+            # The user pastes fresh cookies: reactivated.
+            fresh = dict(accounts, burner_one={'auth_token': 'tok_new', 'ct0': 'ct0_new'})
+            await sync_accounts(pool, fresh)
+            one = await pool.get('burner_one')
+            self.assertTrue(one.active)
+            self.assertEqual(one.cookies['auth_token'], 'tok_new')
+
+            # Removed from the env: removed from the pool.
+            await sync_accounts(pool, {'burner_one': fresh['burner_one']})
+            self.assertEqual([a.username for a in await pool.get_all()], ['burner_one'])
+
+        asyncio.run(scenario())
+
+    def test_make_api_fails_fast_without_accounts(self):
+        path = os.path.join(self._tmp.name, 'sub', 'dir', 'pool.db')
+        api = make_api(path)
+        self.assertTrue(os.path.isdir(os.path.dirname(path)))
+        with self.assertRaises(NoAccountError):
+            asyncio.run(api.pool.get_for_queue_or_wait('ListLatestTweetsTimeline'))
+
+    def test_pool_db_path_env_overrides_config(self):
+        self.assertEqual(pool_db_path(DEFAULTS, {}),
+                         os.path.expanduser('~/intel/x_accounts.db'))
+        self.assertEqual(pool_db_path(DEFAULTS, {'INTEL_X_POOL_DB': '/data/x.db'}), '/data/x.db')
+        self.assertEqual(pool_db_path(DEFAULTS, {'INTEL_X_POOL_DB': ' '}),
+                         os.path.expanduser('~/intel/x_accounts.db'))
 
 
 if __name__ == '__main__':

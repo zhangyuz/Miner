@@ -5,18 +5,27 @@ account pool; they are never logged, stored in Mongo or put into error texts.
 """
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
+from collections.abc import Mapping
 from contextlib import aclosing
 from datetime import datetime
 
-from twscrape import Tweet
+from twscrape import API, AccountsPool, Tweet
+from twscrape.account import has_required_cookies
+from twscrape.utils import parse_cookies
 
+from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, XAuthor
 
 log = logging.getLogger(__name__)
 
 _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
+
+ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'      # JSON list of {"username": ..., "cookies": ...}
+POOL_DB_ENV = 'INTEL_X_POOL_DB'        # overrides settings.x.pool_db
 
 
 def _x_id(id_str: str | None) -> str | None:
@@ -97,3 +106,82 @@ async def collect_list(api, list_id: str, cursor: str | None,
                 log.warning('xlist:%s: page limit %d reached before the cursor; older tweets '
                             'skipped', list_id, page_limit)
     return new, seen, None if newest is None else str(newest)
+
+
+# ---------------------------------------------------------------- accounts
+
+def _entry_cookies(entry: object) -> tuple[str, dict[str, str]]:
+    """(username, cookies) of one env entry; ValueError texts never contain the values."""
+    if not isinstance(entry, dict):
+        raise ValueError('not an object with username and cookies')
+    username = entry.get('username')
+    if not isinstance(username, str) or not username.strip():
+        raise ValueError('missing username')
+    raw = entry.get('cookies')
+    if isinstance(raw, dict):
+        raw = json.dumps(raw)
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError('missing cookies')
+    try:
+        cookies = parse_cookies(raw)
+    except Exception:  # pylint: disable=broad-exception-caught  # its message may echo the value
+        raise ValueError('cookies are not parseable') from None
+    if not has_required_cookies(cookies):
+        raise ValueError('cookies need both auth_token and ct0')
+    return username.strip(), cookies
+
+
+def parse_accounts(raw: str | None) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """Burner accounts from the ``INTEL_X_ACCOUNTS`` JSON: ({username: cookies}, errors).
+
+    A bad entry is skipped and named by its index; valid entries are still returned.
+    """
+    if raw is None or not raw.strip():
+        return {}, []
+    try:
+        entries = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return {}, [f'{ACCOUNTS_ENV} is not valid JSON (line {exc.lineno} column {exc.colno})']
+    if not isinstance(entries, list):
+        return {}, [f'{ACCOUNTS_ENV} must be a JSON list of {{"username", "cookies"}} objects']
+    accounts: dict[str, dict[str, str]] = {}
+    errors: list[str] = []
+    for i, entry in enumerate(entries):
+        try:
+            username, cookies = _entry_cookies(entry)
+            if username in accounts:
+                raise ValueError('repeats an earlier username')
+        except ValueError as exc:
+            errors.append(f'{ACCOUNTS_ENV}[{i}]: {exc}')
+            continue
+        accounts[username] = cookies
+    return accounts, errors
+
+
+async def sync_accounts(pool: AccountsPool, accounts: Mapping[str, dict[str, str]]) -> None:
+    """Make the pool hold exactly ``accounts``.
+
+    New accounts and changed cookies are written (which marks them active); an unchanged
+    account keeps twscrape's state, so one it marked inactive stays off until the user
+    supplies fresh cookies. Pool accounts missing from ``accounts`` are deleted.
+    """
+    for username, cookies in accounts.items():
+        stored = await pool.get_account(username)
+        if stored is None or stored.cookies != cookies:
+            await pool.add_account_cookies(username, json.dumps(cookies))
+    gone = [a.username for a in await pool.get_all() if a.username not in accounts]
+    if gone:
+        await pool.delete_accounts(gone)
+
+
+def pool_db_path(settings: IntelSettings, environ: Mapping[str, str] = os.environ) -> str:
+    """twscrape's account pool file: env ``INTEL_X_POOL_DB`` if set, else the config value."""
+    path = (environ.get(POOL_DB_ENV) or '').strip() or settings.x.pool_db
+    return os.path.expanduser(path)
+
+
+def make_api(pool_db: str) -> API:
+    """twscrape API on ``pool_db`` that raises ``NoAccountError`` instead of waiting when
+    every account is rate-limited or inactive (a blocked worker would stall the queue)."""
+    os.makedirs(os.path.dirname(os.path.abspath(pool_db)), exist_ok=True)
+    return API(pool_db, raise_when_no_account=True)

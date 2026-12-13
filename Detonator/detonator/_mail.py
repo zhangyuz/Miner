@@ -6,6 +6,7 @@ from email.message import EmailMessage
 from ._log import get_logger
 
 _logger = get_logger('mail')
+SMTP_TIMEOUT_S = 30
 
 
 def send_plain_email(subject: str, body: str, receivers: list[str]) -> bool:
@@ -26,7 +27,8 @@ def send_plain_email(subject: str, body: str, receivers: list[str]) -> bool:
     msg['To'] = ', '.join(receivers)
     msg.set_content(body)
     try:
-        with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context()) as server:
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context(),
+                              timeout=SMTP_TIMEOUT_S) as server:
             server.login(sender, password)
             server.sendmail(sender, receivers, msg.as_string())
         _logger.info('Email sent to %d receiver(s): %s', len(receivers), subject)

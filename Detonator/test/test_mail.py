@@ -20,6 +20,7 @@ class SendPlainEmailTest(TestCase):
 
         self.assertTrue(ok)
         self.assertEqual(ssl_cls.call_args.args[:2], ('smtp.gmail.com', 465))
+        self.assertEqual(ssl_cls.call_args.kwargs['timeout'], 30)   # a hung server cannot block a worker
         server.login.assert_called_once_with('sender@example.com', 'app-password')
         sender, receivers, raw = server.sendmail.call_args.args
         self.assertEqual(sender, 'sender@example.com')

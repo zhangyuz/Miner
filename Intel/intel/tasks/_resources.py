@@ -96,12 +96,24 @@ def vector_store(cfg: EmbedCfg, connect: Callable[[str, int, int], Any] | None =
     try:
         store.ensure_collections()
     except Exception:
-        try:
-            store.client.close()
-        except Exception:  # pylint: disable=broad-exception-caught
-            pass
+        _close(store)
         raise
     return _keep('vector_store', key, store)
+
+
+def drop_vector_store() -> None:
+    """Forget (and close) this process's store, e.g. after a failed embed round: the next round
+    reconnects and ensures the collections again (Qdrant restarted, alias swapped)."""
+    held = _held.pop('vector_store', None)
+    if held is not None and held.pid == os.getpid():
+        _close(held.obj)
+
+
+def _close(store) -> None:
+    try:
+        store.client.close()
+    except Exception:  # pylint: disable=broad-exception-caught
+        pass
 
 
 def _build_dictionary(db: Database, cfg):

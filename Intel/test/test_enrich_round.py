@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
+from qdrant_client import QdrantClient
+
 from intel.config import DEFAULTS
 from intel.contracts import Item, RoundResult, StageState
 from intel.store import find, get, save_items
@@ -16,7 +18,7 @@ from intel.tasks import _resources, ingest, process
 from intel.tasks._stage import NotWired
 
 from _intel_testdb import IntelDbTestCase
-from _intel_testqdrant import IntelQdrantTestCase
+from _intel_testqdrant import IntelQdrantTestCase, test_qdrant_url
 from fake_embedder import FakeEmbedder
 
 T0 = datetime(2026, 12, 13, 15, 0)
@@ -88,8 +90,10 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
         self.connects = []
 
     def connect(self, url, dim, timeout):
+        """A store with its own client (a dropped store closes it), on the test collections."""
         self.connects.append((url, dim))
-        return self.vectors
+        return VectorStore(QdrantClient(url=test_qdrant_url(), timeout=60,
+                                        check_compatibility=False), DIM, prefix=self.qprefix)
 
     def run_round(self):
         with patch.object(_resources, '_fast_embedder', return_value=self.embedder) as made, \
@@ -122,6 +126,19 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
         self.run_round()
         self.assertEqual(len(self.connects), 1)
         self.assertEqual(self.made, 0)                     # built in the first round only
+
+    def test_failed_embed_drops_the_store_so_the_next_round_reconnects(self):
+        failed = RoundResult()
+        failed.fail('embed batch from x:1: ResponseHandlingException: timed out')
+        for outcome_ in (failed, ConnectionError('qdrant restarted')):
+            _resources.reset()
+            self.connects.clear()
+            kwargs = ({'return_value': outcome_} if isinstance(outcome_, RoundResult)
+                      else {'side_effect': outcome_})
+            with patch('intel.process.embed.embed_pending', **kwargs):
+                self.assertFalse(self.run_round().ok)
+            self.run_round()
+            self.assertEqual(len(self.connects), 2, outcome_)
 
     def test_enrich_task_records_health(self):
         save_items(self.db, [Item(item_id='x:2', kind='tweet', source_key='x:a', published_at=T0,

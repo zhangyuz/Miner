@@ -1,6 +1,6 @@
 """Schedule table, queue routing and the stage runner behind every intel task."""
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from celery.schedules import crontab
@@ -9,7 +9,7 @@ from minerworkers import app
 from intel.config import DEFAULTS
 from intel.contracts import RoundResult, StageState
 from intel.store import get
-from intel.tasks import build_schedules, ingest, process, register_schedules
+from intel.tasks import UtcCrontab, build_schedules, ingest, process, register_schedules
 from intel.tasks._stage import NotWired, run_stage
 
 from _intel_testdb import IntelDbTestCase
@@ -75,6 +75,35 @@ class ScheduleTest(unittest.TestCase):
             s = by_name[name].schedule
             self.assertEqual((s.hour, s.minute, s.day_of_week), ({hour}, {minute}, {1, 2, 3, 4, 5}))
             self.assertEqual(by_name[name].expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
+
+    def test_gdelt_daily_at_six_utc_every_day(self):
+        gdelt = {e.name: e for e in build_schedules(DEFAULTS)}['intel-gdelt']
+        self.assertIs(gdelt.task, ingest.collect_gdelt)
+        s = gdelt.schedule
+        self.assertIsInstance(s, UtcCrontab)
+        self.assertEqual((s.hour, s.minute, s.day_of_week), ({6}, {0}, set(range(7))))
+        self.assertEqual(gdelt.expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
+        # due at 06:00 UTC in winter (01:00 Toronto) and in summer (02:00 Toronto): no DST drift
+        for now in (datetime(2026, 12, 14, 6, 0, 30, tzinfo=timezone.utc),
+                    datetime(2026, 7, 14, 6, 0, 30, tzinfo=timezone.utc)):
+            sched = UtcCrontab(minute=0, hour=6, app=app, nowfun=lambda now=now: now)
+            due, _ = sched.is_due(now - timedelta(days=1))
+            self.assertTrue(due, now)
+            due, _ = sched.is_due(now - timedelta(seconds=30))     # ran at 06:00 today
+            self.assertFalse(due, now)
+            self.assertEqual(sched.remaining_estimate(now - timedelta(hours=1)),
+                             timedelta(seconds=-30))
+
+    def test_gdelt_time_from_settings(self):
+        settings = DEFAULTS.model_copy(update={
+            'runtime': DEFAULTS.runtime.model_copy(update={'gdelt_time_utc': '05:45'})})
+        s = {e.name: e for e in build_schedules(settings)}['intel-gdelt'].schedule
+        self.assertEqual((s.hour, s.minute), ({5}, {45}))
+
+    def test_enrich_backstop_schedule(self):
+        enrich = {e.name: e for e in build_schedules(DEFAULTS)}['intel-enrich']
+        self.assertIs(enrich.task, process.enrich)
+        self.assertEqual(enrich.schedule.minute, set(range(0, 60, 15)))
 
     def test_schedule_names_unique_and_expiry_positive(self):
         entries = build_schedules(DEFAULTS)

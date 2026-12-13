@@ -16,6 +16,7 @@ and resumes next round. Decisions: ``docs/superpowers/plans/2026-12-13-intel-wp2
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -25,6 +26,7 @@ from intel.config import IntelSettings
 from intel.config.defaults import AnnotateCfg
 from intel.contracts import Annotation, Item, MentionSource, RoundResult, TickerMention, utcnow
 from intel.llm.base import BatchCollect, ItemAnnotation, LLMClient, Outcome
+from intel.process import ticker_data
 from intel.process.tickers import Linker
 from intel.store import SPECS, add_to_set, find, set_fields
 
@@ -55,19 +57,27 @@ def annotation_input(item: Item, cfg: AnnotateCfg) -> Item:
     return item.model_copy(update={'text': cut})
 
 
-def validate_tickers(ann: Annotation, linker: Linker) -> list[TickerMention]:
+def validate_tickers(ann: Annotation, linker: Linker,
+                     rule_tickers: Collection[str] = ()) -> list[TickerMention]:
     """The annotation's tickers that are in the universe, one per symbol, source ``llm``.
 
-    Ticker hints: a listed symbol, else a name the model wrote as a symbol (``GOOGLE``), looked up with
-    the stoplist ignored (the model put it in the tickers field). Entities (people, places, indexes and
-    companies, Chinese names included): looked up with the stoplist respected — ignoring it would turn
-    ``Trump``, ``Powell``, ``Nasdaq`` into DJT, POWL, NDAQ — and only for market-relevant items.
+    Ticker hints: a listed symbol, else a name the model wrote as a symbol (``GOOGLE``), both with the
+    stoplist respected (``SPX``, ``NASDAQ``, ``TRUMP``, ``POWELL`` would otherwise become SPXC, NDAQ,
+    DJT, POWL). A symbol that is an English word or acronym (``SYMBOL_STOPLIST``) or a crypto token
+    (``CRYPTO_COLLISIONS``: ``$SUI``) counts only if ``rule_tickers`` (the rule linker's result on the
+    item) has it too. Entities (people, places, indexes and companies, Chinese names included): looked
+    up with the stoplist respected, and only for market-relevant items.
     """
     out: dict[str, TickerMention] = {}
+    rule = set(rule_tickers)
     for hint in ann.tickers:
-        symbol = linker.canonical(hint.symbol) or linker.lookup_name(hint.symbol, ignore_stoplist=True)
-        if symbol and symbol not in out:
-            out[symbol] = TickerMention(symbol=symbol, source=MentionSource.LLM, stance=hint.stance)
+        symbol = linker.canonical(hint.symbol) or linker.lookup_name(hint.symbol)
+        if not symbol or symbol in out:
+            continue
+        risky = {hint.symbol, symbol} & (ticker_data.SYMBOL_STOPLIST | ticker_data.CRYPTO_COLLISIONS)
+        if risky and symbol not in rule:
+            continue
+        out[symbol] = TickerMention(symbol=symbol, source=MentionSource.LLM, stance=hint.stance)
     if ann.market_relevant:
         for name in ann.entities:
             symbol = linker.lookup_name(name)
@@ -121,7 +131,7 @@ def _record_failure(db: Database, settings: IntelSettings, item: Item, error: st
 
 def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) -> None:
     """Tickers first, then the annotation: a stored ``ann`` implies its tickers are merged."""
-    mentions = validate_tickers(ann, linker)
+    mentions = validate_tickers(ann, linker, item.tickers)
     key = {'item_id': item.item_id}
     if mentions:
         add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])

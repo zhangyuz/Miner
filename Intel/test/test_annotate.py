@@ -25,6 +25,12 @@ def _linker():
     return build_dictionary(json.loads(UNIVERSE.read_text())['rows'], DEFAULTS.tickers)
 
 
+def _snapshot_linker():
+    """The 2026-12-13 ticker collection (public symbol/name pairs, 3,497 rows)."""
+    rows = json.loads((UNIVERSE.parent / 'universe_snapshot.json').read_text())['rows']
+    return build_dictionary([{'ticker': t, 'name': n} for t, n in rows], DEFAULTS.tickers)
+
+
 def _out(**kw):
     """One AnnotationOut fixture (synthetic)."""
     base = {'lang': 'en', 'market_relevant': True, 'event_type': 'product', 'stance': 'bullish',
@@ -113,6 +119,36 @@ class HelpersTest(unittest.TestCase):
         ann = self._ann(market_relevant=False, entities=['苹果'],
                         tickers=[{'symbol': 'TSLA', 'source': 'llm', 'stance': None}])
         self.assertEqual([m.symbol for m in validate_tickers(ann, self.linker)], ['TSLA'])
+
+
+class HintStoplistTest(unittest.TestCase):
+    """Ticker hints on the real universe: names written as symbols obey the stoplist, and stoplisted
+    or crypto-colliding symbols need the rule linker to have found them on the item too."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.linker = _snapshot_linker()
+
+    def _hints(self, *symbols, rule_tickers=(), entities=()):
+        ann = Annotation.model_validate({
+            **_out(entities=list(entities)), 'model': 'm', 'annotated_at': utcnow(),
+            'tickers': [{'symbol': s, 'source': 'llm', 'stance': None} for s in symbols]})
+        return [m.symbol for m in validate_tickers(ann, self.linker, rule_tickers)]
+
+    def test_index_and_people_hints_dropped(self):
+        # WILLIAMS (8 letters) never gets here: the Symbol type drops it in to_annotation
+        self.assertEqual(self._hints('SPX', 'NASDAQ', 'TRUMP', 'POWELL'), [])
+
+    def test_name_hints_resolve(self):
+        self.assertEqual(self._hints('GOOGLE', 'TESLA', 'NVDA'), ['GOOGL', 'TSLA', 'NVDA'])
+
+    def test_crypto_collision_needs_rule_linker(self):
+        self.assertEqual(self._hints('SUI'), [])                       # "$SUI" on a crypto post
+        self.assertEqual(self._hints('SUI', rule_tickers=['SUI']), ['SUI'])
+
+    def test_symbol_stoplist_needs_rule_linker(self):
+        self.assertEqual(self._hints('NOW'), [])
+        self.assertEqual(self._hints('NOW', rule_tickers=['NOW']), ['NOW'])
 
 
 class RoundTest(IntelDbTestCase):

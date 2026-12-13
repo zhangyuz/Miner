@@ -7,11 +7,11 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import requests
+
 from intel.config import DEFAULTS
 from intel.ingest.gdelt import (DiskCache, GdeltClient, GdeltError, GdeltQueryError, RateLimiter,
                                 Resolution, VolumePoint, build_query)
-
-import requests
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp1.4'
 

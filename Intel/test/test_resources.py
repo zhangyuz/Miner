@@ -60,6 +60,22 @@ class ResourcesTest(unittest.TestCase):
         emb = res.embedder(DEFAULTS.embed)
         self.assertIsNone(emb._model)          # loaded on the first embed call, in the worker child
 
+    def test_memory_arena_setting_reaches_onnxruntime(self):
+        """fastembed hands enable_cpu_mem_arena to the ONNX session (measured: -150 MB RSS)."""
+        from fastembed import TextEmbedding
+        for arena in (False, True):
+            res.reset()
+            factory = res.embedder(DEFAULTS.embed, mem_arena=arena)._factory
+            self.assertIs(factory.func, TextEmbedding)
+            self.assertEqual(factory.keywords, {'enable_cpu_mem_arena': arena})
+        self.assertFalse(DEFAULTS.runtime.embed_mem_arena)
+
+    def test_arena_change_builds_a_new_embedder(self):
+        made = []
+        res.embedder(DEFAULTS.embed, factory=lambda cfg: made.append(1) or object())
+        res.embedder(DEFAULTS.embed, mem_arena=True, factory=lambda cfg: made.append(1) or object())
+        self.assertEqual(len(made), 2)
+
     def test_vector_store_connects_from_env_url_and_ensures_once(self):
         calls = []
 

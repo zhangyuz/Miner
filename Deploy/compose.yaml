@@ -255,11 +255,14 @@ services:
     restart: unless-stopped
     container_name: miner-intel
     hostname: miner-intel
-    mem_limit: 2560m
+    # Measured 2026-12-13 (arm64 image, mpnet ONNX, arena off): the intel_process child peaks at
+    # ~1.97 GB while the model loads and holds ~1.6 GB after; beat and the worker parents/ingest
+    # children add ~0.13 GB each. 2.5 GB left ~0.1-0.2 GB headroom at load, so 3 GB.
+    mem_limit: 3072m
     deploy:
       resources:
         limits:
-          memory: 2560M
+          memory: 3072M
     stop_grace_period: 60s
     depends_on:
       redis:

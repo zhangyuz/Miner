@@ -5,13 +5,15 @@ process that calls it. Every cached object remembers the pid that built it; a di
 object inherited across a fork) is discarded and rebuilt, so no ONNX session, Qdrant connection
 or dictionary is ever shared between processes. A changed config builds a new one as well.
 
-- ``embedder``: ``FastEmbedder`` (the model itself loads on its first ``embed`` call).
+- ``embedder``: ``FastEmbedder`` (the model itself loads on its first ``embed`` call), with
+  onnxruntime's CPU memory arena off by default (``runtime.embed_mem_arena``).
 - ``vector_store``: ``VectorStore`` on ``qdrant_url(cfg.qdrant_url)`` (env ``INTEL_QDRANT_URL``
   wins), ``ensure_collections()`` once; a failure is not cached, the next round retries.
 - ``linker``: the ticker ``Linker``, rebuilt when older than ``runtime.linker_max_age_hours``.
 """
 from __future__ import annotations
 
+import functools
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -53,15 +55,22 @@ def _keep(name: str, key: Any, obj: Any, now: datetime | None = None) -> Any:
     return obj
 
 
-def _fast_embedder(cfg: EmbedCfg):
-    from intel.process.embed import FastEmbedder   # pylint: disable=import-outside-toplevel
-    return FastEmbedder(cfg)
+def _fast_embedder(cfg: EmbedCfg, mem_arena: bool = False):
+    # pylint: disable=import-outside-toplevel
+    from fastembed import TextEmbedding
+    from intel.process.embed import FastEmbedder
+    return FastEmbedder(cfg, factory=functools.partial(TextEmbedding, enable_cpu_mem_arena=mem_arena))
 
 
-def embedder(cfg: EmbedCfg, factory: Callable[[EmbedCfg], Any] | None = None):
-    """This process's embedder for ``cfg``."""
-    held = _current('embedder', cfg)
-    return held.obj if held else _keep('embedder', cfg, (factory or _fast_embedder)(cfg))
+def embedder(cfg: EmbedCfg, mem_arena: bool = False,
+             factory: Callable[[EmbedCfg], Any] | None = None):
+    """This process's embedder for ``cfg``; ``mem_arena`` = onnxruntime's CPU memory arena
+    (``runtime.embed_mem_arena``)."""
+    key = (cfg, mem_arena)
+    held = _current('embedder', key)
+    if held:
+        return held.obj
+    return _keep('embedder', key, factory(cfg) if factory else _fast_embedder(cfg, mem_arena))
 
 
 def _connect(url: str, dim: int, timeout: int):

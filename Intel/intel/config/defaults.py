@@ -405,6 +405,9 @@ class Runtime(Section):
     # The enrich worker builds the ticker dictionary once and rebuilds it when older than this
     # (the ticker universe changes daily at most).
     linker_max_age_hours: Count = 24
+    # onnxruntime CPU memory arena of the embedding session. Off: measured in the arm64 image
+    # (mpnet, 32 x 500 Chinese chars) steady RSS 1617 MB vs 1766 MB on; same vectors.
+    embed_mem_arena: bool = False
 
 
 class TickerCfg(Section):

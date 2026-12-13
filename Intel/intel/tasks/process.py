@@ -34,7 +34,8 @@ def link_tickers_stage(db: Database, settings: IntelSettings) -> RoundResult:
 def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
     """WP2.1: items with ``embedded_at`` null into Qdrant, with this process's model and store."""
     from intel.process.embed import embed_pending  # pylint: disable=import-outside-toplevel
-    return embed_pending(db, settings, _resources.embedder(settings.embed),
+    return embed_pending(db, settings,
+                         _resources.embedder(settings.embed, settings.runtime.embed_mem_arena),
                          _resources.vector_store(settings.embed))
 
 

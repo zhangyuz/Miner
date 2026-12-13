@@ -7,9 +7,20 @@ are in ``docs/superpowers/plans/2026-12-13-intel-wp2.2.md``; curated lists in ``
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Literal
 
-from intel.config.defaults import TickerCfg
+import ahocorasick
+from pymongo.collection import Collection
+from pymongo.database import Database
+
+from intel.config.defaults import DEFAULTS, TickerCfg
+from intel.contracts import MentionSource, TickerMention
+from intel.process import ticker_data
 
 _CONNECTORS = frozenset({'and', 'of', '&', 'the', 'for', 'de'})
 
@@ -56,3 +67,240 @@ def name_forms(raw: str | None, cfg: TickerCfg) -> tuple[tuple[str, ...], tuple[
     short = _strip_forms(base[-1].split(), stripped)[1:]
     keep = [f for f in base + short if len(f) >= cfg.min_alias_len]
     return tuple(f for f in keep if f in base), tuple(f for f in keep if f not in base)
+
+
+# ---------------------------------------------------------------- text helpers
+
+_SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')            # the contract's Symbol pattern
+_CASHTAG = re.compile(r'(?<![A-Za-z0-9_$])\$([A-Za-z][A-Za-z0-9]{0,5}(?:[.\-][A-Za-z]{1,2})?)'
+                      r'(?![A-Za-z0-9_])')
+_ASCII_TOKEN = re.compile(r'[A-Za-z0-9_]+')
+_WORD = re.compile(r'[A-Za-z]{2,}')
+_LETTERS = re.compile(r'[^\W\d_]+')
+_FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
+
+
+def _fold(text: str) -> str:
+    """Lower-case, curly apostrophes to ``'``, whitespace to spaces; never changes the length, so
+    positions in the folded text are positions in the original."""
+    out = []
+    for c in text:
+        if c in _FOLD:
+            out.append(_FOLD[c])
+        elif c.isspace():
+            out.append(' ')
+        else:
+            low = c.lower()
+            out.append(low if len(low) == 1 else c)
+    return ''.join(out)
+
+
+def _is_word_char(c: str) -> bool:
+    """Latin letters, digits and ``_``. CJK characters are not: no spaces separate them from names."""
+    return c == '_' or (c.isalnum() and ord(c) < 0x2E80)
+
+
+def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
+    """A name match must look like a name: each word capitalised where the alias word is."""
+    if span == form:
+        return True
+    letters = [c for c in form if c.isalpha()]
+    if all(c.isupper() for c in letters) and len(letters) <= acronym_max_len:
+        return False                                  # short acronym: exact spelling only
+    for m in _LETTERS.finditer(form):
+        word, seen = m.group(), span[m.start():m.end()]
+        if word.lower() in _CONNECTORS or word[0].lower() == word[0].upper():   # caseless (CJK)
+            continue
+        if not seen[0].isupper() and not (word[0].islower() and seen == word):
+            return False
+    return True
+
+
+# ---------------------------------------------------------------- the dictionary
+
+@dataclass(frozen=True)
+class Match:
+    symbol: str
+    kind: Literal['cashtag', 'symbol', 'name']
+    start: int
+    end: int                                          # exclusive
+
+
+_KIND_RANK = {'cashtag': 0, 'symbol': 1, 'name': 2}
+
+
+def _rows(source: Database | Collection | Iterable[Mapping], cfg: TickerCfg) -> list[tuple[str, str]]:
+    if isinstance(source, Database):
+        source = source[cfg.universe_collection]
+    if isinstance(source, Collection):
+        source = source.find({}, {'_id': 0, 'ticker': 1, 'name': 1})
+    rows = set()
+    for row in source:
+        symbol = str(row.get('ticker') or '').strip().upper()
+        if _SYMBOL.fullmatch(symbol):
+            rows.add((symbol, str(row.get('name') or '').strip()))
+    return sorted(rows)
+
+
+def _data_digest() -> str:
+    data = [sorted(ticker_data.NAME_STOPLIST), sorted(ticker_data.SYMBOL_STOPLIST),
+            sorted(ticker_data.ALIASES.items()), sorted(ticker_data.PREFERRED),
+            sorted(ticker_data.ZH_NAMES.items())]
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False).encode()).hexdigest()
+
+
+class Linker:
+    """An immutable snapshot of the ticker dictionary. Build with ``build_dictionary``."""
+
+    def __init__(self, rows: list[tuple[str, str]], cfg: TickerCfg, universe_hash: str):
+        self.cfg = cfg
+        self.universe_hash = universe_hash
+        listed = {symbol for symbol, _ in rows}
+        # BRK-B and BRK.B are one listing: report the dotted form.
+        self._canon = {s: (s.replace('-', '.') if s.replace('-', '.') in listed else s)
+                       for s in listed}
+        self.symbols = frozenset(self._canon.values())
+        self._aliases = self._build_aliases(rows)
+        self._automaton = ahocorasick.Automaton()
+        for key, (form, symbol) in self._aliases.items():
+            self._automaton.add_word(key, (form, symbol))
+        if self._aliases:
+            self._automaton.make_automaton()
+
+    # -- building
+
+    def _primary(self, symbols: set[str]) -> str:
+        preferred = symbols & ticker_data.PREFERRED
+        return min(preferred or symbols, key=lambda s: (len(s), s))
+
+    def _build_aliases(self, rows: list[tuple[str, str]]) -> dict[str, tuple[str, str]]:
+        companies: dict[str, set[str]] = {}
+        for symbol, name in rows:
+            if name:
+                companies.setdefault(name, set()).add(self._canon[symbol])
+        # folded alias -> rank (0 full form, 1 short form) -> {symbol: form}
+        found: dict[str, dict[int, dict[str, str]]] = {}
+        for name, symbols in companies.items():
+            primary = self._primary(symbols)
+            for rank, forms in enumerate(name_forms(name, self.cfg)):
+                for form in forms:
+                    for variant in {form, form.replace("'", '')}:
+                        found.setdefault(_fold(variant), {}).setdefault(rank, {}) \
+                            .setdefault(primary, variant)
+        aliases = {}
+        for key, by_rank in found.items():
+            best = by_rank[min(by_rank)]
+            if len(best) == 1 and key not in ticker_data.NAME_STOPLIST:
+                ((symbol, form),) = best.items()
+                aliases[key] = (form, symbol)
+        for table in (ticker_data.ALIASES, ticker_data.ZH_NAMES):    # curated: override, unstopped
+            for form, symbol in table.items():
+                canonical = self.canonical(symbol)
+                if canonical:
+                    aliases[_fold(form)] = (form, canonical)
+        return aliases
+
+    # -- lookups
+
+    def canonical(self, symbol: str) -> str | None:
+        """The listed form of ``symbol`` (``$brk-b`` -> ``BRK.B``), or None if not listed."""
+        sym = symbol.strip().lstrip('$').upper()
+        for candidate in (sym, sym.replace('-', '.'), sym.replace('.', '-')):
+            if candidate in self._canon:
+                return self._canon[candidate]
+        return None
+
+    def lookup_name(self, name: str) -> str | None:
+        """The symbol of a company name or alias (any case, Chinese included), or None. For
+        validating names an LLM proposes (WP2.3)."""
+        hit = self._aliases.get(_fold(name.strip()))
+        return hit[1] if hit else None
+
+    # -- matching
+
+    def find(self, text: str) -> list[Match]:
+        """Every non-overlapping mention in ``text``, in order of position."""
+        text = text[:self.cfg.max_text_chars]
+        candidates = self._cashtags(text) + self._bare_symbols(text) + self._names(text)
+        candidates.sort(key=lambda m: (m.start, m.start - m.end, _KIND_RANK[m.kind]))
+        out, end = [], 0
+        for m in candidates:
+            if m.start >= end:
+                out.append(m)
+                end = m.end
+        return out
+
+    def link(self, text: str) -> list[TickerMention]:
+        """One mention per symbol, in order of first appearance; a cashtag or symbol beats a name."""
+        best: dict[str, MentionSource] = {}
+        for m in self.find(text):
+            source = MentionSource.NAME if m.kind == 'name' else MentionSource.CASHTAG
+            if best.get(m.symbol) != MentionSource.CASHTAG:
+                best[m.symbol] = source
+        return [TickerMention(symbol=s, source=src) for s, src in best.items()]
+
+    def _cashtags(self, text: str) -> list[Match]:
+        out = []
+        for m in _CASHTAG.finditer(text):
+            token = m.group(1)
+            symbol = self.canonical(token)
+            if symbol is None and re.search(r'[.\-]', token):
+                token = re.split(r'[.\-]', token)[0]
+                symbol = self.canonical(token)
+            if symbol:
+                out.append(Match(symbol, 'cashtag', m.start(), m.start(1) + len(token)))
+        return out
+
+    def _shouting(self, text: str) -> bool:
+        words = _WORD.findall(text)
+        if len(words) < self.cfg.shout_min_words:
+            return False
+        caps = sum(1 for w in words if w.isupper() and w not in self._canon)
+        return caps / len(words) > self.cfg.shout_upper_ratio
+
+    def _bare_symbols(self, text: str) -> list[Match]:
+        if self._shouting(text):
+            return []
+        out = []
+        for m in _ASCII_TOKEN.finditer(text):
+            token = m.group()
+            if (len(token) >= self.cfg.bare_symbol_min_len and token[0].isalpha()
+                    and token.isupper() and token in self._canon
+                    and token not in ticker_data.SYMBOL_STOPLIST
+                    and (m.start() == 0 or text[m.start() - 1] not in '$@')):
+                out.append(Match(self._canon[token], 'symbol', m.start(), m.end()))
+        return out
+
+    def _names(self, text: str) -> list[Match]:
+        if not self._aliases:
+            return []
+        out = []
+        for last, (form, symbol) in self._automaton.iter(_fold(text)):
+            start, end = last + 1 - len(form), last + 1
+            if _is_word_char(form[0]) and start > 0 and _is_word_char(text[start - 1]):
+                continue
+            if _is_word_char(form[-1]) and end < len(text) and _is_word_char(text[end]):
+                continue
+            if _case_ok(text[start:end], form, self.cfg.acronym_max_len):
+                out.append(Match(symbol, 'name', start, end))
+        return out
+
+
+_cache: dict[str, Linker] = {}
+
+
+def build_dictionary(source: Database | Collection | Iterable[Mapping],
+                     cfg: TickerCfg | None = None) -> Linker:
+    """The dictionary snapshot for a ticker universe (a database, its ticker collection, or rows with
+    ``ticker`` and ``name``). Cached by a hash of the rows, the curated data and the config, so calling
+    it every round rebuilds only when the universe changes."""
+    cfg = cfg or DEFAULTS.tickers
+    rows = _rows(source, cfg)
+    digest = hashlib.sha256(json.dumps([rows, cfg.model_dump(mode='json'), _data_digest()],
+                                       ensure_ascii=False).encode()).hexdigest()
+    linker = _cache.get(digest)
+    if linker is None:
+        linker = Linker(rows, cfg, digest)
+        _cache.clear()
+        _cache[digest] = linker
+    return linker

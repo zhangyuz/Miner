@@ -139,8 +139,11 @@ class TickerCfg(Section):
     max_text_chars: Count = 200_000       # longer texts (transcripts) are scanned up to this length
     min_alias_len: Count = 3
     bare_symbol_min_len: Count = 3        # shorter symbols need a cashtag
-    shout_upper_ratio: Annotated[float, Field(gt=0, le=1)] = 0.6   # above: no bare symbols
-    shout_min_letters: Count = 12
+    # A text whose share of all-caps words (symbols excluded) is above the ratio is shouting:
+    # bare symbols are then ignored. Texts with fewer words are never shouting.
+    shout_upper_ratio: Annotated[float, Field(gt=0, le=1)] = 0.6
+    shout_min_words: Count = 4
+    acronym_max_len: Count = 4            # all-caps aliases up to this many letters match exactly
     truncated_name_len: Count = 31        # the ticker collection cuts names at this length
     legal_suffixes: tuple[str, ...] = (
         'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'companies', 'ltd',

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from intel.config import DEFAULTS, load_settings, save_overrides
-from intel.process.tickers import name_forms
+from intel.process.tickers import build_dictionary, name_forms
 
 from _intel_testdb import IntelDbTestCase
 
@@ -54,6 +54,158 @@ class NameFormsTest(unittest.TestCase):
         for raw, expected in cases.items():
             with self.subTest(raw=raw):
                 self.assertEqual(name_forms(raw, CFG), expected)
+
+
+def symbols(linker, text: str) -> list[str]:
+    return [m.symbol for m in linker.link(text)]
+
+
+class LinkerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.linker = build_dictionary(universe_rows(), CFG)
+
+    def check(self, cases: dict[str, list[str]]):
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(symbols(self.linker, text), expected)
+
+    def test_cashtags(self):
+        self.check({
+            '$TSLA to the moon': ['TSLA'],
+            'long $tsla': ['TSLA'],
+            '$BRK-B and $BRK.B': ['BRK.B'],
+            "$AAPL's buyback": ['AAPL'],
+            'paid $5 for it': [],
+            'costs US$100': [],
+            '$ES_F red': [],
+            '$FAKE squeeze': [],
+            '$NVDA.': ['NVDA'],
+        })
+        self.assertEqual([m.source for m in self.linker.link('$TSLA')], ['cashtag'])
+
+    def test_names_case_and_boundary(self):
+        self.check({
+            'Apple beats': ['AAPL'],
+            'APPLE BEATS': ['AAPL'],
+            "Apple's margins": ['AAPL'],
+            '#Nvidia earnings': ['NVDA'],
+            'Nvidia and NVIDIA': ['NVDA'],
+            'apple pie': [],
+            'Pineapple prices': [],
+            'metadata leak': [],
+            '@Apple_Support help': [],
+            'Teslas everywhere': [],
+            'eBay and Ebay': ['EBAY'],
+            'ebay listing': [],
+            'Coca-Cola raises prices': ['KO'],
+            'McDonalds and McDonald’s': ['MCD'],
+        })
+        self.assertEqual([m.source for m in self.linker.link('Apple')], ['name'])
+
+    def test_stoplist(self):
+        self.check({
+            'Target raised its price target': [],
+            'Visa fees jump': [],
+            'the Dow fell, Nasdaq down': [],
+            'John Williams said': [],
+            'Trump says tariffs': [],
+            'Powell speaks': [],
+            '$TGT beat': ['TGT'],
+            'Match Group CEO': ['MTCH'],
+            'Trump Media slides': ['DJT'],
+        })
+
+    def test_bare_symbols(self):
+        self.check({
+            'NVDA up 5%': ['NVDA'],
+            'PLTR, SOUN and IONQ rip': ['PLTR', 'SOUN', 'IONQ'],
+            'ALL IN on semis': [],
+            'the CEO said': [],
+            'AI capex': [],
+            'buy LOW sell high': [],
+            'LNG exports': [],
+            'BREAKING: NVDA HALTED AFTER HEADLINE': [],
+        })
+        self.assertEqual([m.source for m in self.linker.link('NVDA up')], ['cashtag'])
+
+    def test_chinese(self):
+        self.check({
+            '英伟达大涨': ['NVDA'],
+            '特斯拉NVDA': ['TSLA', 'NVDA'],
+            '伯克希尔减持美国银行': ['BRK.B', 'BAC'],
+        })
+
+    def test_share_classes_and_aliases(self):
+        self.check({
+            'Alphabet and Google': ['GOOGL'],
+            'Facebook parent': ['META'],
+            'Constellation shares': [],
+            'Constellation Energy and Constellation Brands': ['CEG', 'STZ'],
+            'Fox Corporation': ['FOXA'],
+            'BNY Mellon': ['BNY'],
+        })
+
+    def test_longest_match(self):
+        self.check({'Bank of America cuts': ['BAC'],
+                    'American Airlines and American Express': ['AAL', 'AXP']})
+
+    def test_link_dedup_priority(self):
+        mentions = self.linker.link('Tesla is up. $TSLA. Tesla again, then Apple')
+        self.assertEqual([(m.symbol, m.source) for m in mentions],
+                         [('TSLA', 'cashtag'), ('AAPL', 'name')])
+
+    def test_lookup_name_and_canonical(self):
+        self.assertEqual(self.linker.lookup_name('nvidia'), 'NVDA')
+        self.assertEqual(self.linker.lookup_name('英伟达'), 'NVDA')
+        self.assertEqual(self.linker.lookup_name('Google'), 'GOOGL')
+        self.assertIsNone(self.linker.lookup_name('Target'))
+        self.assertIsNone(self.linker.lookup_name('Nonexistent Corp'))
+        self.assertEqual(self.linker.canonical('$brk-b'), 'BRK.B')
+        self.assertEqual(self.linker.canonical('tsla'), 'TSLA')
+        self.assertIsNone(self.linker.canonical('FAKE'))
+        self.assertIsNone(self.linker.canonical('ZZNONAME'))
+        self.assertNotIn('ZZNONAME', self.linker.symbols)
+
+    def test_find_positions(self):
+        text = 'Buy $NVDA and Apple'
+        found = [(m.symbol, m.kind, text[m.start:m.end]) for m in self.linker.find(text)]
+        self.assertEqual(found, [('NVDA', 'cashtag', '$NVDA'), ('AAPL', 'name', 'Apple')])
+
+
+class DictionaryCacheTest(IntelDbTestCase):
+    def test_cache_by_universe_hash(self):
+        rows = universe_rows()
+        first = build_dictionary(rows, CFG)
+        self.assertIs(build_dictionary(list(rows), CFG), first)
+        changed = build_dictionary(rows + [{'ticker': 'NEWCO', 'name': 'Newco Widgets Inc.'}], CFG)
+        self.assertIsNot(changed, first)
+        self.assertNotEqual(changed.universe_hash, first.universe_hash)
+        self.assertEqual(symbols(changed, 'Newco Widgets jumps'), ['NEWCO'])
+
+    def test_from_database(self):
+        self.db['ticker'].insert_many([dict(r) for r in universe_rows()])
+        linker = build_dictionary(self.db, CFG)
+        self.assertEqual(linker.universe_hash, build_dictionary(universe_rows(), CFG).universe_hash)
+        self.assertEqual(symbols(linker, '$AAPL'), ['AAPL'])
+
+
+class PrecisionRecallTest(unittest.TestCase):
+    """Micro precision/recall over the hand-labelled sample (labels fixed before tuning)."""
+
+    def test_precision_recall(self):
+        linker = build_dictionary(universe_rows(), CFG)
+        samples = json.loads((FIXTURES / 'labeled_sample.json').read_text())['samples']
+        tp = fp = fn = 0
+        for sample in samples:
+            got = set(symbols(linker, sample['text']))
+            expected = set(sample['expected'])
+            tp, fp, fn = tp + len(got & expected), fp + len(got - expected), fn + len(expected - got)
+        precision, recall = tp / (tp + fp), tp / (tp + fn)
+        print(f'\nWP2.2 sample: n={len(samples)} tp={tp} fp={fp} fn={fn} '
+              f'precision={precision:.3f} recall={recall:.3f}')
+        self.assertGreaterEqual(precision, 0.95)
+        self.assertGreaterEqual(recall, 0.90)
 
 
 if __name__ == '__main__':

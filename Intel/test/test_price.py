@@ -6,11 +6,36 @@ from datetime import date, datetime, timedelta
 
 from intel.config import DEFAULTS, load_settings, save_overrides
 from intel.contracts import BasketMember, Theme, ThemeMetric
-from intel.scoring.price import basket_weights
+from intel.scoring.price import Bar, basket_weights, load_bars, load_bars_after
 
 from _intel_testdb import IntelDbTestCase
 
 CAP = DEFAULTS.theme.basket_max_weight
+
+
+DAILY = 'ticker_daily_info'
+
+
+def weekdays(start: date, n: int) -> list[date]:
+    out, day = [], start
+    while len(out) < n:
+        if day.weekday() < 5:
+            out.append(day)
+        day += timedelta(days=1)
+    return out
+
+
+def ymd(day: date) -> str:
+    return day.strftime('%Y%m%d')
+
+
+def insert_bars(db, ticker, days, closes, volumes=None, interval='1d', hour='00'):
+    volumes = volumes if volumes is not None else [1e6] * len(days)
+    db[DAILY].insert_many([
+        {'ticker': ticker, 'interval': interval,
+         'trade_date': day.strftime('%Y,%m,%d,') + hour + ',00,00,000000',
+         'open': c, 'high': c, 'low': c, 'close': c, 'volume': v}
+        for day, c, v in zip(days, closes, volumes)])
 
 
 def _sums(members):
@@ -106,6 +131,52 @@ class PriceCfgTest(IntelDbTestCase):
             save_overrides(self.db, {'price': {'rs_basis': 'median'}})
         with self.assertRaises(ValueError):
             save_overrides(self.db, {'price': {'min_coverage': 0}})
+
+
+DAYS = weekdays(date(2026, 8, 3), 80)
+
+
+class LoadBarsTest(IntelDbTestCase):
+    def test_never_returns_bar_after_as_of(self):
+        insert_bars(self.db, 'AAA', DAYS[:60], [10.0 + i for i in range(60)])
+        as_of = DAYS[54]
+        # a later bar stored with a non-midnight time still belongs to its later date
+        self.db[DAILY].update_one({'ticker': 'AAA', 'trade_date': DAYS[55].strftime('%Y,%m,%d,00,00,00,000000')},
+                                  {'$set': {'trade_date': DAYS[55].strftime('%Y,%m,%d,16,00,00,000000')}})
+        bars = load_bars(self.db, ['AAA'], ymd(as_of), 500)['AAA']
+        self.assertEqual(len(bars), 55)
+        self.assertEqual(bars[-1], Bar(date=ymd(as_of), close=64.0, volume=1e6))
+        self.assertTrue(all(b.date <= ymd(as_of) for b in bars))
+
+    def test_returns_newest_count_ascending(self):
+        insert_bars(self.db, 'AAA', DAYS[:30], [float(i + 1) for i in range(30)])
+        insert_bars(self.db, 'BBB', DAYS[:3], [5.0, 6.0, 7.0])
+        out = load_bars(self.db, ['AAA', 'BBB', 'NONE'], ymd(DAYS[29]), 10)
+        self.assertEqual(sorted(out), ['AAA', 'BBB'])
+        self.assertEqual([b.close for b in out['AAA']], [float(i) for i in range(21, 31)])
+        self.assertEqual([b.date for b in out['AAA']], [ymd(d) for d in DAYS[20:30]])
+        self.assertEqual(len(out['BBB']), 3)
+
+    def test_skips_other_intervals_and_bad_rows(self):
+        insert_bars(self.db, 'AAA', DAYS[:5], [1.0, 2.0, 3.0, 4.0, 5.0],
+                    volumes=[1.0, float('nan'), 3.0, 4.0, 5.0])
+        insert_bars(self.db, 'AAA', DAYS[5:6], [99.0], interval='1wk')
+        self.db[DAILY].update_one({'ticker': 'AAA', 'close': 3.0}, {'$set': {'close': 0.0}})
+        self.db[DAILY].update_one({'ticker': 'AAA', 'close': 4.0}, {'$unset': {'close': 1}})
+        self.db[DAILY].insert_one({'ticker': 'AAA', 'interval': '1d', 'trade_date': 'garbage', 'close': 7.0})
+        bars = load_bars(self.db, ['AAA'], ymd(DAYS[10]), 50)['AAA']
+        self.assertEqual([(b.close, b.volume) for b in bars], [(1.0, 1.0), (2.0, None), (5.0, 5.0)])
+
+    def test_after_is_strict(self):
+        insert_bars(self.db, 'AAA', DAYS[:10], [float(i) + 1 for i in range(10)])
+        bars = load_bars_after(self.db, ['AAA'], ymd(DAYS[4]), 3)['AAA']
+        self.assertEqual([b.date for b in bars], [ymd(d) for d in DAYS[5:8]])
+        self.assertEqual(load_bars_after(self.db, ['AAA'], ymd(DAYS[9]), 3), {})
+
+    def test_bad_trade_date_raises(self):
+        for bad in ('2026-12-11', '20261311', '2026121', 20261211):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                load_bars(self.db, ['AAA'], bad, 5)
 
 
 if __name__ == '__main__':

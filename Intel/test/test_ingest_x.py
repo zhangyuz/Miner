@@ -459,8 +459,30 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertEqual(len(result.errors), 1)
         self.assertIn(LIST_KEY, result.errors[0])
         self.assertIn('2 of 2 accounts active', result.errors[0])
+        self.assertIn('rate-limited', result.errors[0])
+        self.assertNotIn('paste fresh cookies', result.errors[0])
         self.assertEqual(api.calls, [int(LIST_ID)])
         self.assertIsNone(self.cursor(LIST2_KEY))
+
+    def test_all_accounts_inactive_asks_for_fresh_cookies(self):
+        self.add_list(LIST_KEY)
+        pool = AccountsPool(self.pool_db)
+
+        async def dead_pool():
+            await sync_accounts(pool, parse_accounts(ACCOUNTS)[0])
+            await pool.mark_inactive('burner_one', '(32) Could not authenticate you')
+            await pool.mark_inactive('burner_two', '(64) Your account is suspended')
+
+        asyncio.run(dead_pool())
+        api = self.fake_api({LIST_ID: NoAccountError('No account available for queue x')})
+        result = self.run_round(api)                      # same cookies: stay inactive
+        self.assertFalse(result.ok)
+        [msg] = result.errors
+        self.assertIn('0 of 2 accounts active', msg)
+        self.assertIn('inactive: burner_one, burner_two', msg)
+        self.assertIn('paste fresh cookies into INTEL_X_ACCOUNTS', msg)
+        for secret in (SECRET_A, SECRET_B, 'ct0_secret'):
+            self.assertNotIn(secret, msg)
 
     def test_disabled_without_accounts(self):
         self.add_list(LIST_KEY)

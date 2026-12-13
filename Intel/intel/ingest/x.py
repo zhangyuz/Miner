@@ -291,13 +291,20 @@ async def _collect_and_save(db: Database, settings: IntelSettings, api,
 
 
 async def _no_account_message(pool: AccountsPool) -> str:
+    """Why twscrape had no account, from the pool's per-account state (usernames, never
+    cookies): all inactive -> the user must paste fresh cookies; else they are rate-limited."""
     try:
-        stats = await pool.stats()
-        counts = f'{stats.get("active", 0)} of {stats.get("total", 0)} accounts active'
-    except Exception:  # pylint: disable=broad-exception-caught
-        counts = 'account counts unavailable'
-    return (f'no X account available ({counts}; the rest rate-limited or locked); '
-            'round stopped')
+        accounts = await pool.get_all()
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        return f'no X account available (pool unreadable: {type(exc).__name__}); round stopped'
+    active = [a.username for a in accounts if a.active]
+    inactive = sorted(a.username for a in accounts if not a.active)
+    counts = f'{len(active)} of {len(accounts)} accounts active'
+    if not active:
+        return (f'no X account available: {counts} (inactive: {", ".join(inactive) or "none"}); '
+                f'paste fresh cookies into {ACCOUNTS_ENV}; round stopped')
+    return (f'no X account available: {counts}, all rate-limited or locked; round stopped, '
+            'retried next round')
 
 
 async def run_x_round_async(db: Database, settings: IntelSettings,

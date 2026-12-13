@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
 import feedparser
+from pymongo.database import Database
 
 from intel.config.defaults import YoutubeCfg
-from intel.contracts import YoutubeVideo
+from intel.contracts import RoundResult, Source, YoutubeVideo
+from intel.store import insert_new
 
 log = logging.getLogger(__name__)
 
@@ -100,3 +103,32 @@ def short_error(exc: BaseException, limit: int) -> str:
     text = cause if isinstance(cause, str) and cause.strip() else str(exc)
     first = next((ln.strip() for ln in text.splitlines() if ln.strip()), '')
     return f'{type(exc).__name__}: {first}'[:limit]
+
+
+# ---------------------------------------------------------------- feed polling
+
+FeedFetch = Callable[[str], bytes]
+_KEY_PREFIX = 'yt:'
+
+
+def channel_id_of(source: Source) -> str:
+    return source.key.removeprefix(_KEY_PREFIX)
+
+
+def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fetch: FeedFetch,
+                  now: datetime) -> RoundResult:
+    """Record each enabled channel's new videos as pending. One channel failing skips only it."""
+    result = RoundResult()
+    for source in sources:
+        channel_id = channel_id_of(source)
+        try:
+            videos = parse_channel_feed(feed_fetch(cfg.feed_url.format(channel_id=channel_id)),
+                                        channel_id, now)
+            added = insert_new(db, videos)
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            log.warning('youtube feed %s failed: %r', source.key, exc)
+            result.fail(f'{source.key}: {short_error(exc, cfg.error_max_chars)}')
+            continue
+        if added:
+            log.info('youtube %s: %d new videos', source.key, added)
+    return result

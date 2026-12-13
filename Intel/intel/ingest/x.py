@@ -5,12 +5,16 @@ account pool; they are never logged, stored in Mongo or put into error texts.
 """
 from __future__ import annotations
 
+import logging
 import re
+from contextlib import aclosing
 from datetime import datetime
 
 from twscrape import Tweet
 
 from intel.contracts import Item, ItemKind, XAuthor
+
+log = logging.getLogger(__name__)
 
 _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 
@@ -68,3 +72,28 @@ def tweet_authors(tweet: Tweet, now: datetime) -> list[XAuthor]:
                               followers=t.user.followersCount,
                               verified=bool(t.user.verified or t.user.blue), updated_at=now)
     return list(out.values())
+
+
+async def collect_list(api, list_id: str, cursor: str | None,
+                       page_limit: int) -> tuple[list[Tweet], int, str | None]:
+    """Read the list timeline newest first until a tweet at or below ``cursor`` (ints).
+
+    Returns (new tweets newest first, tweets seen including the stopping one, newest id seen
+    as a string, or the old cursor when nothing newer was seen).
+    """
+    floor = int(cursor) if cursor is not None else None
+    new: list[Tweet] = []
+    seen = 0
+    newest = floor
+    async with aclosing(api.list_timeline(int(list_id), limit=page_limit)) as timeline:
+        async for tweet in timeline:
+            seen += 1
+            if floor is not None and tweet.id <= floor:
+                break
+            new.append(tweet)
+            newest = tweet.id if newest is None else max(newest, tweet.id)
+        else:
+            if floor is not None and seen >= page_limit:
+                log.warning('xlist:%s: page limit %d reached before the cursor; older tweets '
+                            'skipped', list_id, page_limit)
+    return new, seen, None if newest is None else str(newest)

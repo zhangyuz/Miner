@@ -154,9 +154,21 @@ class Match:
     end: int                                          # exclusive
 
 
+_CLASS_LETTERS = 'ABCKL'
 _KIND_RANK = {'block': -1, 'cashtag': 0, 'symbol': 1, 'name': 2, 'weak': 2}
 _SOURCE = {'cashtag': MentionSource.CASHTAG, 'symbol': MentionSource.SYMBOL,
            'name': MentionSource.NAME}
+
+
+def _class_variants(a: str, b: str) -> bool:
+    """GOOG/GOOGL, FOX/FOXA, LEN/LEN.B (one adds a class letter) or FWONA/FWONK (class letters
+    differ); not MPT/MPW or CCC/CCCS."""
+    a, b = (x.replace('.', '').replace('-', '') for x in (a, b))
+    short, long_ = sorted((a, b), key=len)
+    if len(long_) == len(short) + 1 and long_.startswith(short):
+        return long_[-1] in _CLASS_LETTERS
+    return (len(a) == len(b) and a[:-1] == b[:-1]
+            and a[-1] in _CLASS_LETTERS and b[-1] in _CLASS_LETTERS)
 
 
 def _rows(source: Database | Collection | Iterable[Mapping], cfg: TickerCfg) -> list[tuple[str, str]]:
@@ -188,10 +200,7 @@ class Linker:
     def __init__(self, rows: list[tuple[str, str]], cfg: TickerCfg, universe_hash: str):
         self.cfg = cfg
         self.universe_hash = universe_hash
-        listed = {symbol for symbol, _ in rows}
-        # BRK-B and BRK.B are one listing: report the dotted form.
-        self._canon = {s: (s.replace('-', '.') if s.replace('-', '.') in listed else s)
-                       for s in listed}
+        self._canon = self._share_classes(rows)
         self.symbols = frozenset(self._canon.values())
         self._aliases = self._build_aliases(rows)
         entries: dict[str, tuple[str, str | None]] = dict(self._aliases)
@@ -204,6 +213,48 @@ class Linker:
             self._automaton.make_automaton()
 
     # -- building
+
+    def _share_classes(self, rows: list[tuple[str, str]]) -> dict[str, str]:
+        """Every listed symbol -> the symbol reported for its company. One listing written two ways
+        (BRK-B, BRK.B, name-less BRKB) and share classes of one company (GOOG/GOOGL, FOX/FOXA,
+        LEN/LEN.B, FWONA/FWONK) fold to one primary. Renamed tickers do not fold."""
+        listed = {symbol for symbol, _ in rows}
+        parent = {s: s for s in listed}
+
+        def root(s: str) -> str:
+            while parent[s] != s:
+                s = parent[s]
+            return s
+
+        def union(a: str, b: str) -> None:
+            parent[root(a)] = root(b)
+
+        bare = {s.replace('.', '').replace('-', ''): s for s in sorted(listed) if re.search(r'[.\-]', s)}
+        by_company: dict[str, list[str]] = {}
+        for symbol, name in rows:
+            if '-' in symbol and symbol.replace('-', '.') in listed:
+                union(symbol, symbol.replace('-', '.'))
+            if (not name or name.upper() == 'N/A') and symbol in bare:
+                union(symbol, bare[symbol])          # BRKB is BRK.B without the dot
+            if len(symbol) == 5 and symbol[-1] in 'WRU':
+                continue                             # warrants, rights, units: not a share class
+            forms = name_forms(name, self.cfg)[0]
+            if forms:
+                by_company.setdefault(_alias_key(forms[-1]), []).append(symbol)
+        for symbols in by_company.values():
+            for a in symbols:
+                for b in symbols:
+                    if a < b and _class_variants(a, b):
+                        union(a, b)
+        groups: dict[str, set[str]] = {}
+        for s in listed:
+            groups.setdefault(root(s), set()).add(s)
+        canon = {}
+        for members in groups.values():
+            dotted = {m for m in members if not ('-' in m and m.replace('-', '.') in listed)}
+            primary = self._primary(dotted or members)
+            canon.update(dict.fromkeys(members, primary))
+        return canon
 
     def _primary(self, symbols: set[str]) -> str:
         preferred = symbols & ticker_data.PREFERRED

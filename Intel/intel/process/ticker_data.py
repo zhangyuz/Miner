@@ -183,11 +183,12 @@ Charles Schwab = SCHW | Schwab = SCHW | Morgan Stanley = MS | BlackRock = BLK
 Taiwan Semiconductor = TSM | TSMC = TSM | Alibaba = BABA | Snapchat = SNAP
 ''')
 
-# Several symbols of one company (share classes, renamed tickers): the one to report.
+# Several symbols of one company (share classes; names also renamed tickers): the one to report.
+# Only entries known to be right; other groups take the shortest symbol, then alphabetical.
 PREFERRED = frozenset(_lines('''
-GOOGL | BRK.B | FOXA | NWSA | BNY | UAA | LBRDK | LBTYK | FWONK | BATRK | BELFB | CENTA | LILAK
-RUSHA | HEI | LEN | BF.B | CWEN | GEF | MOG.A | UHAL.B | CRD.A | ZG | MPT | CCCS | SATS | OPLN
-VSCO | EXPI | CSWI | ACHV | METC | SEVN | RYI | PARA | BH
+GOOGL | BRK.B | FOXA | NWSA | BNY | UAA | LBRDK | LBTYK | FWONK | LLYVK | BATRK | BELFB | CENTA
+LILAK | RUSHA | HEI | LEN | BF.B | CWEN | GEF | MOG.A | UHAL.B | CRD.A | PARA | METC | BH | SATS
+VSCO | EXPI | ACHV | RYI
 '''))
 
 # Chinese name = SYMBOL: the most-discussed US stocks in Chinese market media (2026-12).

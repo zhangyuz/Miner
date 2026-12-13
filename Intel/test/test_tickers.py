@@ -298,6 +298,18 @@ class SnapshotLinkerTest(unittest.TestCase):
             'Lucid and Zoom and Arm rally': ['LCID', 'ZM', 'ARM'],
         })
 
+    def test_share_classes_fold_to_primary(self):
+        canon = self.linker.canonical
+        for raw, expected in {'GOOG': 'GOOGL', '$goog': 'GOOGL', 'FOX': 'FOXA', 'NWS': 'NWSA',
+                              'LEN.B': 'LEN', 'LEN-B': 'LEN', 'BRKB': 'BRK.B', 'BRK-B': 'BRK.B',
+                              'BFB': 'BF.B', 'BF-A': 'BF.B', 'HEIA': 'HEI', 'GEFB': 'GEF',
+                              'MOGA': 'MOG.A', 'FWONA': 'FWONK', 'UA': 'UAA', 'MPW': 'MPW',
+                              'MPT': 'MPT', 'AAPL': 'AAPL'}.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(canon(raw), expected)
+        self.assertNotIn('GOOG', self.linker.symbols)
+        self.check({'MSFT vs GOOG vs AMZN': ['MSFT', 'GOOGL', 'AMZN'], '$FOX and $LEN.B': ['FOXA', 'LEN']})
+
     def test_generic_title_case_names(self):
         self.check({name: [] for name in (
             'Rules for Financial Institutions', 'Critical Metals Supply', 'Public Service Announcement',

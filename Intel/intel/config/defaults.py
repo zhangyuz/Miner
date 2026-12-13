@@ -10,6 +10,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from intel.contracts import Symbol
+
 Minutes = Annotated[int, Field(gt=0)]
 Count = Annotated[int, Field(ge=1)]
 HHMM = Annotated[str, Field(pattern=r'^([01]\d|2[0-3]):[0-5]\d$')]
@@ -136,7 +138,7 @@ class PriceCfg(Section):
     ``short_window``/``long_window`` feed ``ThemeMetric.rs_spy_5d``/``rs_spy_20d`` and ``ma_short``/
     ``ma_long`` feed ``pct_above_ma20``/``pct_above_ma50``: the metric names follow these defaults.
     """
-    benchmark: str = 'SPY'
+    benchmark: Symbol = 'SPY'
     short_window: Count = 5
     long_window: Count = 20
     change_lag: Count = 5                  # rs_change = RS_long(t0) - RS_long(change_lag bars earlier)
@@ -155,6 +157,8 @@ class PriceCfg(Section):
             raise ValueError('short_window must be below long_window')
         if self.ma_short >= self.ma_long:
             raise ValueError('ma_short must be below ma_long')
+        if self.basket_min_members > self.basket_max_members:
+            raise ValueError('basket_min_members must not exceed basket_max_members')
         return self
 
 

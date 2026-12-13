@@ -131,7 +131,10 @@ class PriceCfgTest(IntelDbTestCase):
             save_overrides(self.db, {'price': {'rs_basis': 'median'}})
         with self.assertRaises(ValueError):
             save_overrides(self.db, {'price': {'min_coverage': 0}})
-        for bad in ({'short_window': 20}, {'ma_short': 50}, {'long_window': 3}):
+        self.assertEqual(save_overrides(self.db, {'price': {'benchmark': ' $qqq'}}).price.benchmark, 'QQQ')
+        for bad in ({'short_window': 20}, {'ma_short': 50}, {'long_window': 3},
+                    {'benchmark': 'not a symbol'}, {'basket_min_members': 11},
+                    {'basket_min_members': 4, 'basket_max_members': 3}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 save_overrides(self.db, {'price': bad})
 

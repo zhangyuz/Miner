@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,14,00,00,00,000000",
-    "ticker": "LYEL",
-    "open": 43.0,
-    "high": 46.5999984741,
-    "low": 40.0,
-    "close": 40.4000015259,
-    "volume": 171255.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,15,00,00,00,000000",
     "ticker": "LYEL",
     "open": 41.0,

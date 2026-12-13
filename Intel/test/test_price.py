@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 
 from intel.config import DEFAULTS, load_settings, save_overrides
 from intel.contracts import BasketMember, Theme, ThemeMetric
-from intel.scoring.price import (Bar, bars_needed, basket_weights, confirm_from_bars, forward_excess,
+from intel.scoring.price import (Bar, ForwardExcess, bars_needed, basket_weights, confirm_from_bars, forward_excess,
                                  load_bars, load_bars_after, price_confirmation)
 
 from _intel_testdb import IntelDbTestCase
@@ -410,9 +410,26 @@ class ForwardExcessTest(IntelDbTestCase):
         insert_bars(self.db, 'AAA', DAYS[:upto], growth(50.0, 0.01, upto))
         insert_bars(self.db, 'BBB', DAYS[:upto], [20.0] * upto)
 
-    def excess(self, basket, horizon=5, call=None, cfg=None):
+    def grade(self, basket, horizon=5, call=None, cfg=None) -> ForwardExcess:
         call = call if call is not None else ymd(DAYS[self.CALL])
         return forward_excess(self.db, basket, call, horizon, cfg or self.cfg)
+
+    def excess(self, basket, horizon=5, call=None, cfg=None):
+        return self.grade(basket, horizon, call, cfg).value
+
+    def test_result_reports_coverage(self):
+        self.seed(self.CALL + 6)
+        basket = members(AAA=0.25, BBB=0.25, ZZZ=0.25)
+        res = self.grade(basket)
+        self.assertEqual((res.members, res.used, res.excluded), (3, 2, {'ZZZ': 'no_bars'}))
+        self.assertEqual((res.base_date, res.end_date), (ymd(DAYS[self.CALL]), ymd(DAYS[self.CALL + 5])))
+        self.assertFalse(res.complete)                 # partial coverage: WP6.1 must not store it
+        full = self.grade(members(AAA=0.25, BBB=0.25))
+        self.assertTrue(full.complete)
+        self.assertEqual(full.excluded, {})
+        early = self.grade(basket, horizon=10)         # horizon not reached yet
+        self.assertEqual((early.value, early.end_date, early.complete), (None, None, False))
+        self.assertEqual(early.members, 3)
 
     def test_none_until_horizon_bars_exist(self):
         basket = members(AAA=0.25, BBB=0.25)

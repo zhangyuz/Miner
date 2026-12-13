@@ -124,14 +124,15 @@ def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: b
         cursor = (db[DAILY_COLLECTION]
                   .find({'ticker': sym, 'interval': '1d', 'trade_date': date_filter},
                         {'_id': 0, 'trade_date': 1, 'close': 1, 'volume': 1})
-                  .sort('trade_date', -1 if descending else 1)
-                  .batch_size(count))
+                  .sort('trade_date', -1 if descending else 1))
+        if count:
+            cursor = cursor.batch_size(count)
         bars: dict[str, Bar] = {}
         for doc in cursor:              # invalid or repeated rows do not count against ``count``
             bar = _bar(doc)
             if bar is not None and bar.date not in bars:
                 bars[bar.date] = bar
-                if len(bars) == count:
+                if len(bars) == count:      # count 0: no limit
                     break
         cursor.close()
         if bars:
@@ -331,40 +332,84 @@ def price_confirmation(db: Database, basket: Sequence[BasketMember], as_of: str,
     return confirm_from_bars(basket, bars, as_of, cfg)
 
 
+@dataclass(frozen=True)
+class ForwardExcess:
+    """Forward basket excess return of one call (WP6.1 grading).
+
+    ``value`` is None until the benchmark has the horizon's sessions after the call date
+    (``end_date`` None), for an empty basket, or below ``min_coverage``. ``used`` members of
+    ``members`` had bars on both ``base_date`` and ``end_date``; ``excluded`` says why the others
+    did not: ``no_bars`` (none in the span), ``stale`` (none on the base date) or ``missing_end``
+    (none on the end date).
+
+    WP6.1 should store a grade only when ``complete`` (every member priced). For a partial one,
+    wait an extra session or two (a late bar may still arrive) and then store it with its
+    coverage, or leave it ungraded; never store a partial value silently as if it were complete.
+    """
+    value: float | None
+    members: int
+    used: int = 0
+    excluded: dict[str, str] = field(default_factory=dict)
+    base_date: str | None = None
+    end_date: str | None = None
+
+    @property
+    def complete(self) -> bool:
+        return self.value is not None and self.used == self.members
+
+
+MISSING_END = 'missing_end'
+
+
+def _load_span(db: Database, symbols: Iterable[str], first: str, last: str) -> dict[str, list[Bar]]:
+    """Every valid bar dated ``first`` through ``last`` (inclusive), oldest first."""
+    lower = f'{first[:4]},{first[4:6]},{first[6:]}'
+    out = _load(db, symbols, {'$gte': lower, '$lte': _stored_key(last)}, False, 0)
+    return {sym: [b for b in bars if first <= b.date <= last] for sym, bars in out.items()}
+
+
 def forward_excess(db: Database, basket: Sequence[BasketMember], trade_date: str,
-                   horizon_days: int, cfg: PriceCfg | None = None) -> float | None:
+                   horizon_days: int, cfg: PriceCfg | None = None) -> ForwardExcess:
     """Basket return minus benchmark return over the ``horizon_days`` sessions after ``trade_date``.
 
     For grading calls (WP6.1). Base: the close of the newest benchmark session on or before
     ``trade_date`` (the call is made after that close). End: the close of the ``horizon_days``-th
     benchmark session strictly after ``trade_date``; nothing later is read. A member counts only
     with bars on both dates (one delisted mid-horizon drops out: a survivorship gap). The basket
-    return follows ``cfg.rs_basis``, normalized by the used members' weights.
-
-    None until the benchmark has ``horizon_days`` sessions after ``trade_date``, for an empty
-    basket, or when the members with both bars cover less than ``min_coverage`` of the basket.
+    return follows ``cfg.rs_basis``, normalized by the used members' weights. See
+    ``ForwardExcess`` for when the value is None and how WP6.1 should treat partial coverage.
     """
     if horizon_days < 1:
         raise ValueError(f'horizon_days must be >= 1, got {horizon_days}')
     trade_date = _check_trade_date(trade_date)
     cfg = cfg or load_settings(db).price
     weights = {m.symbol: m.weight for m in basket}
+    pending = ForwardExcess(value=None, members=len(weights))
     if not weights:
-        return None
+        return pending
     bench = cfg.benchmark
     after = load_bars_after(db, [bench], trade_date, horizon_days).get(bench, [])
-    if len(after) < horizon_days:
-        return None
-    end_date = after[horizon_days - 1].date
-    start = load_bars(db, [bench, *weights], trade_date, 1)
-    if bench not in start:
-        return None
-    base_date = start[bench][-1].date
-    end = load_bars(db, [*weights], end_date, 1)
-    rets = {sym: end[sym][-1].close / start[sym][-1].close - 1 for sym in weights
-            if sym in start and start[sym][-1].date == base_date
-            and sym in end and end[sym][-1].date == end_date}
-    if not _covered(len(rets), len(weights), cfg):
-        return None
-    bench_ret = after[horizon_days - 1].close / start[bench][-1].close - 1
-    return _basis(*_combine(rets, weights), cfg) - bench_ret
+    start = load_bars(db, [bench], trade_date, 1).get(bench)
+    if len(after) < horizon_days or not start:
+        return pending
+    base_date, end_date = start[-1].date, after[horizon_days - 1].date
+    span = _load_span(db, [sym for sym in weights if sym != bench], base_date, end_date)
+    span[bench] = start + after
+    rets: dict[str, float] = {}
+    excluded: dict[str, str] = {}
+    for sym in sorted(weights):
+        closes = {b.date: b.close for b in span.get(sym, ())}
+        if not closes:
+            excluded[sym] = NO_BARS
+        elif base_date not in closes:
+            excluded[sym] = STALE
+        elif end_date not in closes:
+            excluded[sym] = MISSING_END
+        else:
+            rets[sym] = closes[end_date] / closes[base_date] - 1
+    value = None
+    if _covered(len(rets), len(weights), cfg):
+        bench_ret = after[horizon_days - 1].close / start[-1].close - 1
+        value = _basis(*_combine(rets, weights), cfg) - bench_ret
+    return ForwardExcess(value=value, members=len(weights), used=len(rets), excluded=excluded,
+                         base_date=base_date, end_date=end_date)

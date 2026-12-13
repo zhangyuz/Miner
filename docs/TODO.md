@@ -48,3 +48,13 @@ On 2026-12-02 we compared about 2000 stored bars (60 S&P 500 names, sessions sin
 
 Whichever option is chosen, an upsert path is needed to correct bars already stored
 early.
+
+## Publish stk.guru through Cloudflare Tunnel (cloudflare-tunnel)
+
+Status: open, parked on 2026-12-12 at the user's request (not to be implemented yet).
+
+- Serve the live StkGuru site and the minerservice API through a Cloudflare Tunnel, so there is
+  no separate local and GitHub Pages version any more.
+- Put the market-intelligence page and `/api/v1/intel/*` behind Cloudflare Access (email
+  one-time code, free tier); everything else stays public.
+- See `docs/superpowers/specs/2026-12-12-market-intel-and-site-upgrade-design.md` §2.9.

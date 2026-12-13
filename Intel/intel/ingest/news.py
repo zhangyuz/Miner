@@ -108,10 +108,13 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
         author = _host(link)
     if not text:                          # no title and no summary: nothing to read
         return None
-    published = min(_entry_time(entry) or now, now)
+    stated = _entry_time(entry)
+    estimated = stated is None or stated > now      # fetch time stands in for it
+    published = now if estimated else stated
     return Item(item_id='rss:' + hashlib.sha1(ident.encode()).hexdigest(), kind=ItemKind.NEWS,
                 source_key=source.key, author=author or source.name, published_at=published,
-                fetched_at=now, title=title, text=text[:cfg.max_text_chars], url=link, lang=lang)
+                fetched_at=now, title=title, text=text[:cfg.max_text_chars], url=link, lang=lang,
+                date_estimated=estimated)
 
 
 def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> list[Item]:

@@ -128,6 +128,9 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(items['No date at all'].published_at, NOW)
         self.assertEqual(items['From the future'].published_at, NOW)
         self.assertIsNone(items['Offset dated'].published_at.tzinfo)
+        # fetch time stands in for the missing or future date: marked estimated
+        self.assertEqual({t: i.date_estimated for t, i in items.items()},
+                         {'Offset dated': False, 'No date at all': True, 'From the future': True})
 
     def test_max_entries_keeps_newest(self):
         cfg = CFG.model_copy(update={'max_entries_per_feed': 2})

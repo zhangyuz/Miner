@@ -33,8 +33,8 @@ _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'      # JSON list of {"username": ..., "cookies": ...}
 POOL_DB_ENV = 'INTEL_X_POOL_DB'        # overrides settings.x.pool_db
 
-# The round's note when no burner account is configured: ok stays True (the master plan's
-# "X collector disabled, others run"), so health does not alert on a deliberate setup.
+# The round's skipped note when no burner account is configured: ok stays True (the master
+# plan's "X collector disabled, others run"), so health does not alert on a deliberate setup.
 DISABLED = f'x: disabled (no burner accounts in {ACCOUNTS_ENV})'
 
 _LIST_ID = re.compile(r'[0-9]+')
@@ -331,7 +331,7 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
         fail(msg)
     if not accounts:
         if result.ok:
-            result.errors.append(DISABLED)
+            result.skip(DISABLED)
         return result
     try:
         api = api_factory(pool_db_path(settings, environ))
@@ -347,10 +347,10 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
             result.saved += saved
             for msg in skipped:
                 fail(f'{source.key}: {msg}')
-            if note:        # not a failure; same channel as DISABLED until RoundResult has one
+            if note:        # not a failure: a skipped note, like DISABLED
                 msg = f'{source.key}: {note}'[:cfg.max_error_chars]
                 log.warning('x round: %s', msg)
-                result.errors.append(msg)
+                result.skip(msg)
         except NoAccountError:
             fail(f'{source.key}: {await _no_account_message(api.pool)}')
             break
@@ -366,7 +366,7 @@ def run_x_round(db: Database, settings: IntelSettings,
     """One collection round over every enabled ``x_list`` source (sync entry for Celery).
 
     No enabled list -> ok, nothing done. No burner account in ``INTEL_X_ACCOUNTS`` -> ok with
-    the ``DISABLED`` note. A list that fails (empty timeline, X error, bad id) is reported and
+    the ``DISABLED`` skipped note. A list that fails (empty timeline, X error, bad id) is reported and
     the next list still runs; no available account (all rate-limited or inactive) stops the
     round. Keyword arguments go to ``run_x_round_async`` (``environ``, ``sleep``, ``rng``).
     """

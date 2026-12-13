@@ -13,9 +13,14 @@ from intel.process import annotate
 from intel.process.annotate import (annotation_backlog, annotation_input, run_annotate_round,
                                     validate_tickers)
 from intel.process.tickers import build_dictionary
+from intel.contracts import LlmBatch, LlmUsage
+from intel.llm import claude
+from intel.store import find
+from types import SimpleNamespace
 from intel.store import get, save_items, set_fields
 
 from _intel_testdb import IntelDbTestCase
+from test_llm_claude import ANN, StubSdk, _batch, _entry, _msg
 
 UNIVERSE = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2' / 'universe.json'
 SMALL_UNIVERSE = {'tickers': {'min_universe': 100}}     # the 164-row fixture universe
@@ -41,11 +46,12 @@ def _out(**kw):
 
 
 def _item(item_id, minutes_ago=0, text='Synthetic post about chips', title='', tickers=(),
-          days_ago=0):
+          days_ago=0, linked=True):
     kind = {'x': 'tweet', 'rss': 'news', 'yt': 'video'}[item_id.split(':')[0]]
     now = utcnow()
     return Item(item_id=item_id, kind=kind, source_key='x:someone', author='someone',
                 published_at=now - timedelta(minutes=minutes_ago, days=days_ago), fetched_at=now,
+                linked_at=now if linked else None,
                 title=title, text=text, tickers=list(tickers))
 
 
@@ -202,6 +208,7 @@ class RoundTest(IntelDbTestCase):
         with mock.patch.object(fake, 'ack', side_effect=RuntimeError('worker killed')):
             crashed = self._run(fake)
         self.assertFalse(crashed.ok)
+        self.assertEqual(crashed.saved, 1)
         self.assertEqual(fake.in_flight(), {'x:1', 'x:2'})         # not acked
         first = self._get('x:1')
         self.assertEqual(self._get('x:2').ann_attempts, 1)
@@ -212,7 +219,7 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(again.ann.model_dump(), first.ann.model_dump())
         self.assertEqual(again.tickers, ['TSLA', 'NVDA'])          # union, no duplicates
         self.assertEqual(self._get('x:2').ann_attempts, 1)         # replay does not count again
-        self.assertEqual(replay.failed_items, 0)
+        self.assertEqual((replay.failed_items, replay.saved), (0, 0))    # replays are not new saves
 
     def test_write_error_leaves_batch_unacked(self):
         save_items(self.db, [_item('x:1')])
@@ -272,6 +279,23 @@ class RoundTest(IntelDbTestCase):
         item = self._get('x:1')
         self.assertEqual(item.ann_attempts, 0)
         self.assertIn('rate_limited', item.ann_error)
+
+    def test_expired_or_canceled_result_costs_no_attempt(self):
+        save_items(self.db, [_item('x:exp'), _item('x:can', minutes_ago=1),
+                             _item('x:bad', minutes_ago=2)])
+        fake = FakeLLM()
+        self._run(fake)
+        batch_id = next(iter(fake._batches))
+        ended = BatchCollect(batch_id, 'ended', (
+            ItemAnnotation('x:exp', Outcome.FAILED, error='expired'),
+            ItemAnnotation('x:can', Outcome.FAILED, error='canceled'),
+            ItemAnnotation('x:bad', Outcome.FAILED, error='errored: invalid_request_error')))
+        with mock.patch.object(fake, 'collect_annotations', return_value=[ended]):
+            res = self._run(fake)
+        self.assertEqual({i: self._get(i).ann_attempts for i in ('x:exp', 'x:can', 'x:bad')},
+                         {'x:exp': 0, 'x:can': 0, 'x:bad': 1})
+        self.assertIn('expired', self._get('x:exp').ann_error)
+        self.assertEqual(res.failed_items, 1)
 
     def test_failed_batch_returns_items_to_queue(self):
         save_items(self.db, [_item('x:1'), _item('x:2', minutes_ago=1)])
@@ -374,6 +398,13 @@ class RoundTest(IntelDbTestCase):
         self.assertTrue(res.ok)
         self.assertEqual(len(fake.in_flight()), 4)
 
+    def test_unlinked_items_wait_for_the_linker(self):
+        save_items(self.db, [_item('x:unlinked', linked=False), _item('x:linked', minutes_ago=1)])
+        self.assertEqual(annotation_backlog(self.db, self.settings), 1)
+        fake = FakeLLM(synthesize_missing=True)
+        self._run(fake)
+        self.assertEqual(fake.in_flight(), {'x:linked'})
+
     def test_submits_cut_text(self):
         save_items(self.db, [_item('yt:v1', text='word ' * 5000, title='Video')])
         fake = FakeLLM(synthesize_missing=True)
@@ -407,9 +438,11 @@ class RoundTest(IntelDbTestCase):
 
     def test_over_budget_and_failed_submit(self):
         save_items(self.db, [_item('x:1')])
-        res = self._run(FakeLLM(over_budget={'annotate'}))
+        with self.assertLogs('intel.process.annotate', level='WARNING') as logs:
+            res = self._run(FakeLLM(over_budget={'annotate'}))
         self.assertTrue(res.ok)
-        self.assertIn('over_budget', ' '.join(res.skipped))
+        self.assertEqual(res.skipped, ['annotate submit: over_budget; backlog kept'])   # stable
+        self.assertTrue(any('over_budget' in line for line in logs.output))
         fake = FakeLLM()
         with mock.patch.object(fake, 'submit_annotations', return_value=BatchSubmit(
                 Outcome.FAILED, error='400 invalid_request_error')):
@@ -429,6 +462,86 @@ class RoundTest(IntelDbTestCase):
         self.assertIn('custom_id', item.ann_error)
         self.assertEqual([r.gave_up for r in results], [0, 0, 1, 0])
         self.assertIsNotNone(self._get('x:1').ann)
+
+
+
+class ClaudeClientRoundTest(IntelDbTestCase):
+    """The round on the real ``ClaudeClient`` (stub SDK): its batch states ended -> collected and
+    in_progress -> failed, at-least-once delivery and usage booked once."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.linker = _linker()
+
+    def setUp(self):
+        super().setUp()
+        self.settings = save_overrides(self.db, SMALL_UNIVERSE)
+        self.sdk = StubSdk()
+        self.client = claude.ClaudeClient(self.db, self.settings, sdk=self.sdk)
+
+    def _run(self):
+        return run_annotate_round(self.db, self.settings, self.client, self.linker)
+
+    def _age(self, batch_id, age):
+        set_fields(self.db, LlmBatch, {'batch_id': batch_id}, submitted_at=utcnow() - age)
+
+    def _batch_rec(self, batch_id):
+        return get(self.db, LlmBatch, batch_id=batch_id)
+
+    def test_crash_before_ack_replays_on_real_client(self):
+        save_items(self.db, [_item('x:ok'), _item('x:ref', minutes_ago=1),
+                             _item('x:exp', minutes_ago=2)])
+        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_1'))
+        res = self._run()
+        self.assertEqual((res.submitted, self._batch_rec('msgbatch_1').status), (3, 'in_progress'))
+        self._age('msgbatch_1', timedelta(minutes=10))
+        entries = [_entry('x:ok', {'type': 'succeeded', 'message': _msg(json.dumps(ANN))}),
+                   _entry('x:ref', {'type': 'succeeded', 'message': _msg('no', stop='refusal')}),
+                   _entry('x:exp', {'type': 'expired'})]
+        self.sdk.retrieve_replies.append(_batch('ended'))
+        self.sdk.results_replies.append(iter(entries))
+        with mock.patch.object(self.client, 'ack', side_effect=RuntimeError('worker killed')):
+            crashed = self._run()
+        self.assertFalse(crashed.ok)
+        self.assertEqual(crashed.saved, 1)
+        self.assertEqual(self._batch_rec('msgbatch_1').status, 'ended')      # not collected
+        self.assertEqual(self._get_ids(), {'x:ok': (True, 0), 'x:ref': (False, 1),
+                                           'x:exp': (False, 0)})
+        self.assertEqual(len(self.sdk.named('batch_create')), 1)            # all still in flight
+
+        self.sdk.results_replies.append(iter(entries))                     # delivered again
+        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_2'))
+        replay = self._run()
+        self.assertTrue(replay.ok, replay.errors)
+        self.assertEqual((replay.saved, replay.failed_items, replay.submitted), (0, 0, 2))
+        self.assertEqual(self._batch_rec('msgbatch_1').status, 'collected')
+        self.assertEqual(self._get_ids(), {'x:ok': (True, 0), 'x:ref': (False, 1),
+                                           'x:exp': (False, 0)})
+        item = get(self.db, Item, item_id='x:ok')
+        self.assertEqual((item.ann.summary_zh, item.tickers), ('英伟达上调指引。', ['NVDA']))
+        self.assertEqual(self.client.in_flight(), {'x:ref', 'x:exp'})
+        row, = find(self.db, LlmUsage, {})
+        self.assertEqual(row.calls, 2)                                     # booked once
+
+    def test_given_up_batch_requeues_without_attempt(self):
+        save_items(self.db, [_item('x:a')])
+        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_1'))
+        self._run()
+        self._age('msgbatch_1', timedelta(hours=31))                       # past batch_give_up_hours
+        self.sdk.retrieve_replies.append(_batch('in_progress'))
+        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_2'))
+        res = self._run()
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(self._batch_rec('msgbatch_1').status, 'failed')
+        item = get(self.db, Item, item_id='x:a')
+        self.assertEqual(item.ann_attempts, 0)
+        self.assertIn('batch failed', item.ann_error)
+        self.assertEqual((res.submitted, self.client.in_flight()), (1, {'x:a'}))
+        self.assertEqual(self._batch_rec('msgbatch_2').status, 'in_progress')
+
+    def _get_ids(self):
+        return {i.item_id: (i.ann is not None, i.ann_attempts) for i in find(self.db, Item, {})}
 
 
 if __name__ == '__main__':

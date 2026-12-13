@@ -34,11 +34,14 @@ log = logging.getLogger(__name__)
 
 # Submit outcomes that mean "not now": stop quietly, the backlog waits for the next round.
 _NOT_NOW = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
+# Item results inside an ended batch that are not the item's fault (the batch hit its 24 h expiry
+# or was canceled): ``ClaudeClient`` reports them as FAILED with exactly these errors.
+_NOT_THE_ITEMS_FAULT = ('expired', 'canceled')
 
 
 @dataclass
 class AnnotateResult(RoundResult):
-    """``saved`` = annotations written this round."""
+    """``saved`` = items annotated for the first time this round (a replayed batch adds none)."""
     submitted: int = 0                                   # items sent in new batches
     batches: list[str] = field(default_factory=list)     # ids of the new batches
     failed_items: int = 0                                # results that cost an attempt
@@ -89,6 +92,7 @@ def validate_tickers(ann: Annotation, linker: Linker,
 def _eligible(settings: IntelSettings, now: datetime) -> dict:
     """Items waiting for annotation (in flight included)."""
     return {'ann': None,
+            'linked_at': {'$ne': None},     # the prompt lists the rule linker's tickers
             'ann_attempts': {'$lt': settings.llm_runtime.max_ann_attempts},
             'published_at': {'$gte': now - timedelta(days=settings.annotate.max_age_days)},
             '$or': [{'text': {'$regex': r'\S'}}, {'title': {'$regex': r'\S'}}]}
@@ -151,10 +155,13 @@ def _save_batch(db: Database, settings: IntelSettings, linker: Linker, batch: Ba
             continue
         if batch.status == 'ended' and res.outcome == Outcome.OK and res.annotation is not None:
             _save_annotation(db, linker, item, res.annotation)
-            result.saved += 1
+            if item.ann is None:
+                result.saved += 1           # a replayed batch rewrites, it does not save anew
             continue
-        # A failed batch (expired, lost) and transient item errors are not the item's fault.
-        counts = batch.status == 'ended' and res.outcome != Outcome.RATE_LIMITED
+        # A failed batch (expired, lost), transient item errors and expired/canceled requests are
+        # not the item's fault: they requeue it without an attempt.
+        counts = (batch.status == 'ended' and res.outcome != Outcome.RATE_LIMITED
+                  and not (res.outcome == Outcome.FAILED and res.error in _NOT_THE_ITEMS_FAULT))
         _record_failure(db, settings, item, _describe(res), counts=counts, marker=marker,
                         result=result)
 
@@ -213,7 +220,9 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
                 _record_failure(db, settings, by_id[failed.item_id], f'submit: {_describe(failed)}',
                                 counts=True, marker='', result=result)
         if sub.outcome in _NOT_NOW:
-            result.skip(f'annotate submit: {sub.outcome}: {sub.error}'[:cfg.error_chars])
+            # Stable note (health mails each distinct one once); the details go to the log.
+            log.warning('annotate submit: %s (%s); backlog kept', sub.outcome, sub.error)
+            result.skip(f'annotate submit: {sub.outcome}; backlog kept')
             return
         if sub.outcome != Outcome.OK:
             result.fail(f'annotate submit: {sub.outcome}: {sub.error}'[:cfg.error_chars])

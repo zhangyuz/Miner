@@ -202,13 +202,14 @@ def list_calls(db: Database, *, theme_id: str | None = None, direction: str | No
 
 def ticker_view(db: Database, symbol: str, *, since: datetime | None = None,
                 limit: int = L.DEFAULT_LIMIT) -> TickerView:
-    """Items and stories mentioning ``symbol``, and the themes holding it or its stories."""
+    """Items and stories mentioning ``symbol``, and the (not merged) themes holding it or its stories."""
     sym = normalize_symbol(symbol)
     variants = _symbol_variants(sym)
     items = latest_items(db, ticker=sym, since=since, limit=limit).items
     stories = list_stories(db, ticker=sym, since=since, limit=limit)
     story_themes = sorted({s.primary_theme_id for s in stories if s.primary_theme_id})
-    flt = {'$or': [{'basket.symbol': {'$in': variants}}, {'theme_id': {'$in': story_themes}}]}
+    flt = {'status': {'$ne': 'merged'},      # the survivor carries the narrative
+           '$or': [{'basket.symbol': {'$in': variants}}, {'theme_id': {'$in': story_themes}}]}
     themes = [ThemeView.model_validate(d)
               for d in _find(db, THEMES, flt, [('last_active', DESCENDING)], _limit(limit))]
     return TickerView(symbol=sym, items=items, stories=stories, themes=themes)

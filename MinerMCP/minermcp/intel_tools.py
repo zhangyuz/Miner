@@ -17,7 +17,6 @@ from pydantic import Field
 from pymongo.database import Database
 
 from .server import ToolFailure   # server imports this module lazily, inside build_server
-from .settings import INTEL_TOOLS  # noqa: F401  (rate limits are keyed by these names)
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 

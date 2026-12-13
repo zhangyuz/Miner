@@ -1,0 +1,112 @@
+"""Read-only market-intel tools (WP7.4) over ``dataminer.intel_read``.
+
+The ``intel`` package is never imported (it would pull the embedding and LLM libraries into this
+image). Search is keyword search, not semantic (WP7.3 plan, decision 2). Source-management tools are
+deferred: they would write ``intel_source`` outside ``intel.store`` (decision 10).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Annotated, Any, Awaitable, Callable, Literal
+
+from dataminer import intel_read as ir
+from mcp.server import MCPServer
+from mcp.types import ToolAnnotations
+from pydantic import Field
+from pymongo.database import Database
+
+from .server import ToolFailure   # server imports this module lazily, inside build_server
+from .settings import INTEL_TOOLS  # noqa: F401  (rate limits are keyed by these names)
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
+StageName = Literal["nascent", "emerging", "mainstream", "crowded", "fading", "dormant"]
+ThemeId = Annotated[str, Field(pattern=r"^th_[0-9a-f]{12}$", description="Theme id, e.g. th_0123456789ab")]
+Symbol = Annotated[str, Field(min_length=1, max_length=16, description="US ticker, e.g. NVDA, $nvda or BRK.B")]
+Limit = Annotated[int, Field(ge=1, le=ir.limits.MAX_LIMIT)]
+DateStr = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD")]
+
+
+def register_intel_tools(mcp: MCPServer, run: Callable[[str, dict[str, Any], Callable[[], Any]], Awaitable[Any]],
+                         intel_db: Callable[[], Database], clock: Callable[[], datetime]) -> None:
+    """Add the five intel tools; ``run`` is the server's rate-limit/error wrapper."""
+
+    def reading(fn: Callable[[Database], Any]) -> Callable[[], Any]:
+        def call():
+            try:
+                result = fn(intel_db())
+            except ir.InvalidQuery as error:
+                raise ToolFailure("invalid_argument", error.message, field=error.field) from error
+            if result is None:
+                raise ToolFailure("data_not_found", "no such theme", field="theme_id")
+            return result
+        return call
+
+    @mcp.tool(annotations=READ_ONLY, structured_output=True)
+    async def intel_search(
+            query: Annotated[str, Field(min_length=1, max_length=400, description=(
+                "Keywords; every term must appear (case-insensitive, literal). A $TICKER or upper-case symbol "
+                "also matches linked tickers. Chinese and English both work"))],
+            days: Annotated[int, Field(ge=1, le=ir.limits.SEARCH_MAX_DAYS,
+                                       description="Items and stories active within this many days")] = 30,
+            limit: Limit = 20,
+    ) -> ir.SearchResult:
+        """Search collected market intel (tweets, news, video transcripts), stories and themes by keyword.
+
+        Not semantic: phrase the query with words the sources would use."""
+        return await run("intel_search", {"days": days, "limit": limit},
+                         reading(lambda db: ir.search(db, query, days=days, limit=limit, now=clock())))
+
+    @mcp.tool(annotations=READ_ONLY, structured_output=True)
+    async def intel_themes(
+            status: Annotated[Literal["active", "dormant", "merged", "all"], Field(
+                description="Lifecycle status; merged themes point to their survivor")] = "active",
+            stage: Annotated[StageName | None, Field(description="Optional lifecycle stage filter")] = None,
+            limit: Limit = 50,
+    ) -> ir.ThemeList:
+        """Market narrative themes tracked from social, news and video, most recently active first:
+        names (zh/en), keywords, ticker basket with weights, lifecycle stage."""
+        return await run("intel_themes", {"status": status, "stage": stage}, reading(
+            lambda db: ir.ThemeList(themes=ir.list_themes(db, status=None if status == "all" else status,
+                                                          stage=stage, limit=limit))))
+
+    @mcp.tool(annotations=READ_ONLY, structured_output=True)
+    async def intel_theme(
+            theme_id: ThemeId,
+            period: Annotated[Literal["day", "hour"], Field(description="Metric granularity")] = "day",
+            metrics: Annotated[int, Field(ge=1, le=ir.limits.MAX_METRICS,
+                                          description="Newest metric rows to return")] = 30,
+    ) -> ir.ThemeDetail:
+        """One theme with its merge lineage, attention/price metrics and rise/fade scores (newest first),
+        recent stories and the rise/fade calls made on it with their graded excess returns."""
+        return await run("intel_theme", {"theme_id": theme_id, "period": period}, reading(
+            lambda db: ir.theme_detail(db, theme_id, period=period, metric_limit=metrics)))
+
+    @mcp.tool(annotations=READ_ONLY, structured_output=True)
+    async def intel_ticker(
+            symbol: Symbol,
+            days: Annotated[int | None, Field(ge=1, le=ir.limits.SEARCH_MAX_DAYS, description=(
+                "Only items and stories of the last N days; omit for the newest regardless of age"))] = None,
+            limit: Limit = 20,
+    ) -> ir.TickerView:
+        """What the collected intel says about one US stock: newest items and stories mentioning it and the
+        themes whose basket holds it."""
+        since = clock() - timedelta(days=days) if days else None
+        return await run("intel_ticker", {"symbol": symbol, "days": days}, reading(
+            lambda db: ir.ticker_view(db, symbol, since=since, limit=limit)))
+
+    @mcp.tool(annotations=READ_ONLY, structured_output=True)
+    async def intel_calls(
+            theme_id: Annotated[str | None, Field(pattern=r"^th_[0-9a-f]{12}$",
+                                                  description="Only calls on this theme")] = None,
+            direction: Annotated[Literal["rise", "fade"] | None, Field(description="rise or fade")] = None,
+            since_date: Annotated[DateStr | None, Field(description="Trade date, inclusive")] = None,
+            limit: Limit = 50,
+    ) -> ir.CallList:
+        """Rise/fade calls on themes (newest trade date first) with score, reasons, per-term contributions,
+        the basket at call time and the 5/20-day excess return vs SPY once graded (null until then)."""
+        compact = since_date.replace("-", "") if since_date else None
+        return await run("intel_calls", {"theme_id": theme_id, "direction": direction}, reading(
+            lambda db: ir.CallList(calls=ir.list_calls(db, theme_id=theme_id, direction=direction,
+                                                       since_date=compact, limit=limit))))

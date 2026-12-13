@@ -83,13 +83,27 @@ def default_service() -> md.MarketDataService:
     return md.MarketDataService(provider)
 
 
+def default_intel_db():
+    """The default Miner database, where the intel collections live."""
+    from detonator import make_db_connection
+    from mongoengine import get_db
+
+    make_db_connection()
+    return get_db()
+
+
 def build_server(settings: Settings, service: md.MarketDataService,
-                 clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> MCPServer:
+                 clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                 intel_db: Callable[[], Any] = default_intel_db) -> MCPServer:
+    from .intel_tools import register_intel_tools   # imports ToolFailure from this module
+
     mcp = MCPServer(
         name=SERVICE_NAME, version=version,
         instructions=("Read-only US equity market data from the Miner database: index constituents and "
                       "OHLCV bars with technical indicators (NYSE regular session only). Call get_capabilities "
-                      "first for supported intervals, indicators and limits."),
+                      "first for supported intervals, indicators and limits. The intel_* tools read the "
+                      "private market-intel store: narrative themes with lifecycle stage and rise/fade scores, "
+                      "stories, collected posts/news/videos per ticker, keyword search and graded calls."),
     )
     limiter = RateLimiter(settings.client_limits, settings.global_limits)
 
@@ -200,6 +214,8 @@ def build_server(settings: Settings, service: md.MarketDataService,
                   description="Same document as the get_capabilities tool")
     def capabilities_resource() -> str:
         return capabilities(settings, service).model_dump_json()
+
+    register_intel_tools(mcp, run, intel_db, clock)
 
     @mcp.custom_route("/healthz", methods=["GET"], include_in_schema=False)
     async def healthz(_request: Request) -> JSONResponse:
@@ -384,10 +400,11 @@ class _AuthAndClient(BaseHTTPMiddleware):
 
 
 def create_app(settings: Settings | None = None, service: md.MarketDataService | None = None,
-               clock: Callable[[], datetime] | None = None) -> Starlette:
+               clock: Callable[[], datetime] | None = None, intel_db: Callable[[], Any] | None = None) -> Starlette:
     settings = settings or Settings.from_env()
     service = service or default_service()
-    mcp = build_server(settings, service, **({"clock": clock} if clock else {}))
+    mcp = build_server(settings, service, **({"clock": clock} if clock else {}),
+                       **({"intel_db": intel_db} if intel_db else {}))
     mcp.middleware.append(_RejectUnknownArguments(mcp))
     app = mcp.streamable_http_app(
         stateless_http=True, json_response=True, host="0.0.0.0",

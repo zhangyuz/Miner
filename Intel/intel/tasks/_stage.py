@@ -10,6 +10,7 @@ from intel.config import DEFAULTS, IntelSettings, load_settings
 from intel.contracts import RoundResult
 from intel.health import record_error, record_ok
 from intel.store import ensure_indexes, intel_db
+from intel.tasks._lease import Leases, default_leases
 
 Round = Callable[[Database, IntelSettings], RoundResult]
 After = Callable[[Database, IntelSettings, RoundResult], None]
@@ -33,32 +34,72 @@ def stage_db() -> Database:
     return db
 
 
-def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database | None = None,
-              settings: IntelSettings | None = None) -> RoundResult | None:
-    """Run one round of stage ``name`` and record its health.
+def _acquire(leases: Leases, name: str, ttl_s: int) -> tuple[bool, str | None]:
+    """(run?, token). A lease store that is down does not stop collection: run unguarded."""
+    try:
+        token = leases.acquire(name, ttl_s)
+    except Exception:  # pylint: disable=broad-exception-caught
+        _logger.exception('lease store unavailable; running stage %s without a lease', name)
+        return True, None
+    return token is not None, token
 
-    Returns None for an unwired stage (nothing recorded), else the round's result; an exception
-    becomes a failed result. ``then`` runs after a recorded round (its errors are only logged).
+
+def _release(leases: Leases, name: str, token: str | None) -> None:
+    if token is None:
+        return
+    try:
+        leases.release(name, token)
+    except Exception:  # pylint: disable=broad-exception-caught
+        _logger.exception('could not release the lease of stage %s (it expires)', name)
+
+
+def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database | None = None,
+              settings: IntelSettings | None = None,
+              leases: Leases | None = None) -> RoundResult | None:
+    """Run one round of stage ``name`` under its lease and record its health.
+
+    Returns None when the stage is unwired or its previous round still runs (nothing recorded),
+    else the round's result; an exception becomes a failed result. ``then`` runs after a recorded
+    round (its errors are only logged).
     """
-    limit = (settings or DEFAULTS).runtime.error_chars
+    leases = default_leases() if leases is None else leases
     try:
         db = stage_db() if db is None else db
         settings = load_settings(db) if settings is None else settings
-        limit = settings.runtime.error_chars
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
+    run, token = _acquire(leases, name, settings.runtime.lease_minutes * 60)
+    if not run:
+        _logger.info('stage %s skipped: its previous round is still running', name)
+        return None
+    try:
+        return _run_round(name, fn, then, db, settings)
+    finally:
+        _release(leases, name, token)
+
+
+def _failed(name: str, exc: Exception, db: Database | None, limit: int) -> RoundResult:
+    _logger.exception('stage %s failed', name)
+    result = RoundResult()
+    result.fail(f'{type(exc).__name__}: {exc}')
+    if db is not None:
+        try:
+            record_error(db, name, result.errors[0], limit=limit)
+        except Exception:  # pylint: disable=broad-exception-caught
+            _logger.exception('could not record the failure of stage %s', name)
+    return result
+
+
+def _run_round(name: str, fn: Round, then: After | None, db: Database,
+               settings: IntelSettings) -> RoundResult | None:
+    limit = settings.runtime.error_chars
+    try:
         result = fn(db, settings)
     except NotWired as exc:
         _logger.info('stage %s is not wired yet (%s)', name, exc)
         return None
     except Exception as exc:  # pylint: disable=broad-exception-caught
-        _logger.exception('stage %s failed', name)
-        result = RoundResult()
-        result.fail(f'{type(exc).__name__}: {exc}')
-        if db is not None:
-            try:
-                record_error(db, name, result.errors[0], limit=limit)
-            except Exception:  # pylint: disable=broad-exception-caught
-                _logger.exception('could not record the failure of stage %s', name)
-        return result
+        return _failed(name, exc, db, limit)
     if result.ok:
         record_ok(db, name)
     else:

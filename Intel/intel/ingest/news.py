@@ -95,13 +95,14 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
     link = entry.get('link', '')
     if not link.startswith(('http://', 'https://')):
         link = ''                         # e.g. a non-URL guid feedparser promoted to the link
-    title = _SPACE.sub(' ', entry.get('title', '')).strip()
+    title = _plain(entry.get('title', ''))            # entities decoded, tags dropped
     publisher = entry.get('source') or {}
     if publisher.get('title'):            # aggregator entry (Google News): link is wrapped
-        title = title.removesuffix(f' - {publisher["title"]}').strip()
+        title = title.removesuffix(f' - {publisher["title"]}').strip()[:cfg.max_title_chars]
         text = title
         author = _host(publisher.get('href', ''))
     else:
+        title = title[:cfg.max_title_chars]
         text = _plain(entry.get('summary', '')) or title
         author = _host(link)
     published = min(_entry_time(entry) or now, now)

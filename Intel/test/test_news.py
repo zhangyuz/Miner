@@ -81,6 +81,18 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(fed.url, 'https://news.google.com/rss/articles/CBMiSyntheticFedArticle01?oc=5')
         self.assertEqual(fed.item_id, 'rss:' + sha1('CBMiSyntheticFedArticle01'))
 
+    def test_title_unescaped_stripped_and_capped(self):
+        date = '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>'
+        body = feed(f'<title><![CDATA[<b>Fed</b> &amp; markets &#8212; S&P 500 < 5000]]></title>'
+                    f'<guid>t-1</guid>{date}',
+                    f'<title>{"Long headline " * 50}</title><guid>t-2</guid>{date}')
+        cfg = CFG.model_copy(update={'max_title_chars': 40})
+        got = {i.item_id: i for i in news.entries_to_items(news.parse_feed(body), source(), cfg, NOW)}
+        self.assertEqual(got['rss:' + sha1('t-1')].title, 'Fed & markets \u2014 S&P 500 < 5000')
+        self.assertEqual(got['rss:' + sha1('t-2')].title, ('Long headline ' * 3)[:40])
+        self.assertEqual(len(got), 2)
+        self.assertEqual(CFG.max_title_chars, 500)
+
     def test_section_and_quote_pages_dropped(self):
         date = '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>'
         src = '<source url="https://www.example-wire.com">Example Wire</source>'

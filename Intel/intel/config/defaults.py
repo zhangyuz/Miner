@@ -142,6 +142,7 @@ class NewsCfg(Section):
     user_agent: str = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 '
                        '(KHTML, like Gecko) Chrome/131.0 Safari/537.36')
     max_entries_per_feed: Count = 100
+    max_title_chars: Count = 500
     max_text_chars: Count = 2000
     # A feed whose newest entry is older than this counts as failed (silently dead feeds).
     stale_feed_hours: Count = 96

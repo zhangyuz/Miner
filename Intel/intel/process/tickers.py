@@ -78,7 +78,7 @@ _SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')            # the contract's Symbo
 _CASHTAG = re.compile(r'(?<![A-Za-z0-9_$])\$([A-Za-z][A-Za-z0-9]{0,5}(?:[.\-][A-Za-z]{1,2})?)'
                       r'(?![A-Za-z0-9_])')
 _ASCII_TOKEN = re.compile(r'[A-Za-z0-9_]+')
-_WORD = re.compile(r'[A-Za-z]{2,}')
+_WORD = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]{2,}(?![A-Za-z0-9])')   # MI300X, H200: not words
 _LETTERS = re.compile(r'[^\W\d_]+')
 _CRYPTO = re.compile(
     r'(?<![A-Za-z0-9])\$(?:' + '|'.join(sorted(ticker_data.CRYPTO_TAGS)) + r')(?![A-Za-z0-9])'

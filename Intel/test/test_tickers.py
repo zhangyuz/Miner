@@ -236,7 +236,8 @@ class LinkerTest(unittest.TestCase):
         self.check({'BREAKING: APPLE TO ACQUIRE PERPLEXITY': [],
                     'BREAKING: NVDA AND AMD HALTED AFTER HEADLINE': [],
                     '英伟达 BREAKING NEWS ALERT TODAY': ['NVDA'],
-                    'Apple and AMD rally today': ['AAPL', 'AMD']})
+                    'Apple and AMD rally today': ['AAPL', 'AMD'],
+                    "NVIDIA's H200, AMD's MI300X; TSMC's N3": ['NVDA', 'AMD']})
 
     def test_longest_match(self):
         self.check({'Bank of America cuts': ['BAC'],

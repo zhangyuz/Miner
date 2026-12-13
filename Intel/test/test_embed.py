@@ -79,13 +79,40 @@ class ItemPointTest(unittest.TestCase):
         self.assertEqual(list(item_point(tweet(2), [1.0] * DIM, None).theme_ids), [])
 
 
+class FakeTokenizer:
+    """The part of ``tokenizers.Tokenizer`` FastEmbedder touches: fastembed loads it capped at 512."""
+
+    def __init__(self, obey=True):
+        self.obey = obey
+        self.truncation = {'max_length': 512, 'stride': 0, 'strategy': 'longest_first',
+                           'direction': 'right'}
+
+    def enable_truncation(self, max_length, stride=0, strategy='longest_first', direction='right'):
+        if self.obey:
+            self.truncation = {'max_length': max_length, 'stride': stride, 'strategy': strategy,
+                               'direction': direction}
+
+
 class FastEmbedderTest(unittest.TestCase):
     """No model is loaded: the fastembed class is replaced by a stub."""
 
-    def _stub(self, size):
+    def _stub(self, size, tokenizer=None):
         model = mock.Mock(embedding_size=size)
         model.embed.side_effect = lambda texts, batch_size: (np.ones(size) for _ in texts)
+        model.model.tokenizer = tokenizer if tokenizer is not None else FakeTokenizer()
         return mock.Mock(return_value=model)
+
+    def test_caps_tokens_after_load(self):
+        tok = FakeTokenizer()
+        emb = FastEmbedder(DEFAULTS.embed, factory=self._stub(768, tok))
+        emb.embed(['a'])
+        self.assertEqual(tok.truncation['max_length'], DEFAULTS.embed.max_tokens)
+        self.assertEqual(tok.truncation['direction'], 'right')      # kept, not reset
+
+    def test_refuses_a_tokenizer_that_ignores_the_cap(self):
+        emb = FastEmbedder(DEFAULTS.embed, factory=self._stub(768, FakeTokenizer(obey=False)))
+        with self.assertRaisesRegex(RuntimeError, 'max_tokens'):
+            emb.embed(['a'])
 
     def test_lazy_load_and_batch_size(self):
         factory = self._stub(768)

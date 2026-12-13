@@ -54,8 +54,22 @@ class FastEmbedder:
             if model.embedding_size != self.cfg.dim:
                 raise RuntimeError(f'{self.cfg.model} gives {model.embedding_size}-d vectors, '
                                    f'EmbedCfg.dim is {self.cfg.dim}')
+            self._cap_tokens(model)
             self._model = model
         return self._model
+
+    def _cap_tokens(self, model) -> None:
+        """Truncate at ``EmbedCfg.max_tokens``: fastembed re-enables truncation at the model's
+        ``model_max_length`` (512) when it loads, which dilutes long items. Verified, not assumed."""
+        tokenizer = getattr(getattr(model, 'model', None), 'tokenizer', None)
+        if tokenizer is None:
+            raise RuntimeError(f'{self.cfg.model}: no tokenizer to apply max_tokens to')
+        direction = (tokenizer.truncation or {}).get('direction', 'right')
+        tokenizer.enable_truncation(max_length=self.cfg.max_tokens, direction=direction)
+        got = (tokenizer.truncation or {}).get('max_length')
+        if got != self.cfg.max_tokens:
+            raise RuntimeError(f'{self.cfg.model}: tokenizer truncates at {got}, '
+                               f'max_tokens is {self.cfg.max_tokens}')
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         model = self._load()
@@ -71,7 +85,8 @@ def item_text(item: Item, cfg: EmbedCfg) -> str:
 
     Tweets: text without the ``RT @user:`` marker. News and videos: title, newline, text (the title
     is dropped when the text already starts with it). URLs and runs of whitespace removed; cut to
-    ``max_chars``; ``text_prefix`` prepended.
+    ``max_chars`` (coarse); ``text_prefix`` prepended. The tokenizer then keeps the first
+    ``max_tokens`` tokens, so a long article is embedded as its title and lead.
     """
     body = _clean(_RT.sub('', item.text))
     title = _clean(item.title)

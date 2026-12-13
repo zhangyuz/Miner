@@ -20,14 +20,17 @@ class EmbedCfgDefaultsTest(unittest.TestCase):
         self.assertEqual(cfg.same_story_threshold, 0.62)
         self.assertEqual(cfg.qdrant_url, 'http://qdrant:6333')
         self.assertEqual(cfg.batch_size, 32)
-        self.assertEqual(cfg.max_chars, 500)
+        self.assertEqual(cfg.max_chars, 1000)          # coarse pre-cut; the token cap decides
+        self.assertEqual(cfg.max_tokens, 128)
+        self.assertEqual(cfg.max_per_round, 300)
 
-    def test_embed_is_last_settings_field(self):
-        self.assertEqual(list(IntelSettings.model_fields)[-1], 'embed')
+    def test_embed_is_a_settings_section(self):
+        self.assertIs(IntelSettings.model_fields['embed'].annotation, EmbedCfg)
 
     def test_rejects_bad_values(self):
         for bad in ({'same_story_threshold': 0}, {'same_story_threshold': 1.5}, {'dim': 0},
-                    {'threads': -1}, {'max_chars': 0}, {'modle': 'x'}):
+                    {'threads': -1}, {'max_chars': 0}, {'max_tokens': 0}, {'max_tokens': 513},
+                    {'modle': 'x'}):
             with self.subTest(bad=bad), self.assertRaises(ValidationError):
                 EmbedCfg(**bad)
 

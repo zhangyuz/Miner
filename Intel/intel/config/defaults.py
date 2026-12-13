@@ -138,14 +138,17 @@ class EmbedCfg(Section):
     dim: Count = 768
     text_prefix: str = ''                     # prepended to every text (e5 models need 'query: ')
     batch_size: Count = 32
-    max_chars: Count = 500                    # ~128 tokens (the model's training length); bounds latency
+    max_chars: Count = 1000                   # coarse pre-cut before tokenising
+    # token cap set on the tokenizer after load (fastembed loads it at 512); 128 = mpnet's
+    # training length, so a news item is embedded as its title + lead
+    max_tokens: Annotated[int, Field(ge=1, le=512)] = 128
     cache_dir: str = '~/.cache/miner-intel-models'
     threads: Annotated[int, Field(ge=0)] = 0  # onnxruntime intra-op threads; 0 = its default
     qdrant_url: str = 'http://qdrant:6333'
     qdrant_timeout_s: Count = 30
     # cosine at/above which two items are one story; spike placeholder, WP3.1 calibrates
     same_story_threshold: Annotated[float, Field(gt=0, le=1)] = 0.62
-    max_per_round: Count = 2000               # items embedded per embed_pending call
+    max_per_round: Count = 300                # items per embed_pending call (and rebuild page)
     centroid_days: Count = 14                 # rebuild: story window for centroid and seed
     rebuild_lease_hours: Count = 12           # a rebuild lease not renewed for this long is stale
 

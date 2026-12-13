@@ -337,16 +337,32 @@ class TranscribeTest(IntelDbTestCase):
                                      (YoutubeStatus.PENDING, 0, None))
                 self.assertEqual(self.items(), [])
 
-    def test_unplayable_counts_attempt_without_fallback(self):
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+    def test_unplayable_records_error_without_attempt_or_fallback(self):
+        # A scheduled livestream/premiere is unplayable until it airs: not a failed attempt.
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=30), attempts=3,
+                   last_attempt_at=NOW - timedelta(hours=2))
         ytdlp = FakeYtdlp()
-        result = self.run_round(FakeApi(raise_(VideoUnplayable('vidA', 'Premieres soon', []))),
-                                ytdlp)
+        unplayable = FakeApi(raise_(VideoUnplayable('vidA', 'Premieres in 3 days', [])))
+        result = self.run_round(unplayable, ytdlp)
         self.assertTrue(result.ok, result.errors)
         self.assertEqual(ytdlp.calls, [])
         video = self.video('vidA')
-        self.assertEqual((video.status, video.attempts), (YoutubeStatus.PENDING, 1))
+        self.assertEqual((video.status, video.attempts, video.last_attempt_at),
+                         (YoutubeStatus.PENDING, 3, NOW))
         self.assertTrue(video.last_error.startswith('VideoUnplayable: '))
+        self.assertEqual(self.items(), [])
+
+    def test_unplayable_gives_up_after_days(self):
+        # Private / members-only videos stay unplayable: they finish after unplayable_give_up_days.
+        days = CFG.unplayable_give_up_days
+        seed_video(self.db, 'vidA', NOW - timedelta(days=days + 1))
+        seed_video(self.db, 'vidB', NOW - timedelta(days=days - 1))
+        result = self.run_round(FakeApi(raise_(VideoUnplayable('x', 'Private video', []))))
+        self.assertEqual(result.saved, 1)
+        self.assertEqual(self.video('vidA').status, YoutubeStatus.NO_TRANSCRIPT)
+        self.assertEqual(self.video('vidA').attempts, 0)
+        self.assertEqual(self.video('vidB').status, YoutubeStatus.PENDING)
+        self.assertEqual([i.item_id for i in self.items()], ['yt:vidA'])
 
     def test_unexpected_error_counts_attempt_fails_round_and_continues(self):
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))

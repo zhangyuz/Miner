@@ -141,6 +141,9 @@ class YoutubeCfg(Section):
     # A pending video becomes no_transcript only when both hold (24 h: spec; floor: old backlog).
     give_up_hours: Count = 24
     min_attempts: Count = 3
+    # Unplayable (scheduled live/premiere, private, members-only) counts no attempt; it gives
+    # up only this many days after published_at.
+    unplayable_give_up_days: Count = 7
     # Named language sets a source's ``languages`` may refer to; order = preference.
     language_sets: dict[str, list[str]] = {
         'zh': ['zh-Hans', 'zh-CN', 'zh', 'zh-Hant', 'zh-TW', 'en'],

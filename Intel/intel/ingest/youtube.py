@@ -19,7 +19,7 @@ import feedparser
 import requests
 from pymongo.database import Database
 from youtube_transcript_api import (CouldNotRetrieveTranscript, NoTranscriptFound, RequestBlocked,
-                                    TranscriptsDisabled, YouTubeTranscriptApi)
+                                    TranscriptsDisabled, VideoUnplayable, YouTubeTranscriptApi)
 
 from intel.config.defaults import IntelSettings, YoutubeCfg
 from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, YoutubeStatus,
@@ -240,6 +240,16 @@ def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, 
     return 0
 
 
+def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source,
+                now: datetime, error: str) -> int:
+    """Not yet airing (or private): note it, count no attempt; give up after days."""
+    fields = {'last_attempt_at': now, 'last_error': error}
+    if now - video.published_at >= timedelta(days=cfg.unplayable_give_up_days):
+        return _finish(db, video, source, now, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
+    set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
+    return 0
+
+
 def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], transcript_api: Any,
                        ytdlp: YtdlpFetch, now: datetime) -> RoundResult:
     """Try a few pending videos of enabled channels: never-tried first (newest first), then
@@ -259,6 +269,10 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
             log.warning('youtube transcripts blocked at %s: %r', video.video_id, exc)
             result.fail(f'youtube blocked: {short_error(exc, cfg.error_max_chars)}')
             break
+        except VideoUnplayable as exc:
+            result.saved += _unplayable(db, cfg, video, source, now,
+                                        short_error(exc, cfg.error_max_chars))
+            continue
         except _MISSING as exc:
             error = (str(exc)[:cfg.error_max_chars] if isinstance(exc, _BothMissing)
                      else short_error(exc, cfg.error_max_chars))

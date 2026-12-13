@@ -45,21 +45,21 @@ def _collect(name: str, fn: Round) -> bool | None:
     return outcome(run_stage(name, fn, then=_chain_enrich))
 
 
-@app.task
+@app.task(ignore_result=True)
 def collect_x() -> bool | None:
     return _collect('x', run_x_round)
 
 
-@app.task
+@app.task(ignore_result=True)
 def collect_news() -> bool | None:
     return _collect('news', run_news_round)
 
 
-@app.task
+@app.task(ignore_result=True)
 def collect_youtube() -> bool | None:
     return _collect('youtube', run_youtube_round)
 
 
-@app.task
+@app.task(ignore_result=True)
 def collect_gdelt() -> bool | None:
     return outcome(run_stage('gdelt', run_gdelt_round))

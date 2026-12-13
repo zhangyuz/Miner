@@ -100,6 +100,13 @@ class RoutingTest(unittest.TestCase):
         for name in names:
             self.assertTrue(queue_of(name).startswith('intel_'), name)
 
+    def test_intel_tasks_store_no_results(self):
+        """Nobody reads intel task results; storing them only fills the Redis backend."""
+        names = [n for n in app.tasks if n.startswith('intel.')]
+        self.assertTrue(names)
+        for name in names:
+            self.assertTrue(app.tasks[name].ignore_result, name)
+
     def test_ingest_tasks_on_ingest_queue_others_on_process(self):
         for task in (ingest.collect_x, ingest.collect_news, ingest.collect_youtube,
                      ingest.collect_gdelt):

@@ -77,51 +77,51 @@ def _chain_annotate(db: Database, settings: IntelSettings, result: RoundResult) 
         annotate.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
 
 
-@app.task
+@app.task(ignore_result=True)
 def enrich() -> bool | None:
     return outcome(run_stage('enrich', run_enrich_round, then=_chain_annotate))
 
 
-@app.task
+@app.task(ignore_result=True)
 def annotate() -> bool | None:
     return outcome(run_stage('annotate', run_annotate_round))
 
 
-@app.task
+@app.task(ignore_result=True)
 def assign_themes() -> bool | None:
     return outcome(run_stage('assign_themes', run_assign_round))
 
 
-@app.task
+@app.task(ignore_result=True)
 def discover_themes() -> bool | None:
     return outcome(run_stage('discover_themes', run_discover_round))
 
 
-@app.task
+@app.task(ignore_result=True)
 def theme_metrics() -> bool | None:
     return outcome(run_stage('theme_metrics', run_theme_metrics_round))
 
 
-@app.task
+@app.task(ignore_result=True)
 def after_close() -> bool | None:
     return outcome(run_stage('after_close', run_after_close_round))
 
 
-@app.task
+@app.task(ignore_result=True)
 def grade_calls() -> bool | None:
     return outcome(run_stage('grade_calls', run_grade_calls_round))
 
 
-@app.task
+@app.task(ignore_result=True)
 def premarket_brief() -> bool | None:
     return outcome(run_stage('premarket_brief', run_premarket_brief))
 
 
-@app.task
+@app.task(ignore_result=True)
 def close_report() -> bool | None:
     return outcome(run_stage('close_report', run_close_report))
 
 
-@app.task
+@app.task(ignore_result=True)
 def check_health() -> bool | None:
     return outcome(run_stage('health', run_health_round))

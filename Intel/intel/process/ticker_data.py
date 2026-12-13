@@ -66,7 +66,9 @@ Ennis | Shattuck | Sinclair | Westwood | Silvia | Trevi | Kemper | Ferguson | Ba
 Dow | Nasdaq | S&P | CME | MSCI | SPX | Cboe | CRISPR | 3D | PDF | NOV | RTX | TKO | IBEX | BILL
 BARK | CARGO | ANI | APA | NI | ON | On | PAR | PROG | REV | SAB | TAT | Tron | Constellation
 # media brands and tech terms that are mostly not the listed company
-Fox | Fox News | APi
+Fox | Fox News | APi | GRAIL
+# words that also name a better-known company (the derived alias would pick the wrong one)
+Pacific | Quantum | Paramount | Superior | Noble | Via | Vertex | Geo | Buckle
 # generic phrases made of common words
 First Bank | First Capital | First Community | First Financial | First National | National Bank
 National Research | Independent Bank | Metropolitan Bank | Preferred Bank | Regional Management

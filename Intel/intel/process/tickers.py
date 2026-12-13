@@ -178,28 +178,30 @@ class Linker:
     def _build_aliases(self, rows: list[tuple[str, str]]) -> dict[str, tuple[str, str]]:
         companies: dict[str, set[str]] = {}
         for symbol, name in rows:
-            if name:
+            # Nasdaq 5th letter W/R/U = warrants, rights, units: they carry the company's name
+            if name and not (len(symbol) == 5 and symbol[-1] in 'WRU'):
                 companies.setdefault(name, set()).add(self._canon[symbol])
-        # folded alias -> rank (0 full form, 1 short form) -> {symbol: form}
-        found: dict[str, dict[int, dict[str, str]]] = {}
+        # folded alias -> {symbol: form}; an alias two companies share is ambiguous and dropped
+        found: dict[str, dict[str, str]] = {}
         for name, symbols in companies.items():
             primary = self._primary(symbols)
-            for rank, forms in enumerate(name_forms(name, self.cfg)):
-                for form in forms:
-                    for variant in {form, form.replace("'", '')}:
-                        found.setdefault(_fold(variant), {}).setdefault(rank, {}) \
-                            .setdefault(primary, variant)
+            for form in (f for forms in name_forms(name, self.cfg) for f in forms):
+                for variant in (form, form.replace("'", '')):
+                    found.setdefault(_fold(variant), {}).setdefault(primary, variant)
         aliases = {}
-        for key, by_rank in found.items():
-            best = by_rank[min(by_rank)]
-            if len(best) == 1 and key not in ticker_data.NAME_STOPLIST:
-                ((symbol, form),) = best.items()
-                aliases[key] = (form, symbol)
+        for key, by_symbol in found.items():
+            if key in ticker_data.NAME_STOPLIST:
+                continue
+            if len({re.split(r'[.\-]', s)[0] for s in by_symbol}) == 1:   # GEF and GEF.B: one company
+                symbol = self._primary(set(by_symbol))
+                aliases[key] = (by_symbol[symbol], symbol)
+        self._curated = set()
         for table in (ticker_data.ALIASES, ticker_data.ZH_NAMES):    # curated: override, unstopped
             for form, symbol in table.items():
                 canonical = self.canonical(symbol)
                 if canonical:
                     aliases[_fold(form)] = (form, canonical)
+                    self._curated.add(_fold(form))
         return aliases
 
     # -- lookups
@@ -308,6 +310,13 @@ def build_dictionary(source: Database | Collection | Iterable[Mapping],
     return linker
 
 
+def audit_aliases(linker: Linker, words: set[str]) -> list[tuple[str, str]]:
+    """Derived single-word aliases that are dictionary ``words`` (lower-case) and not stoplisted:
+    the candidates to review for ``ticker_data.NAME_STOPLIST`` after the universe changes."""
+    return sorted((form, symbol) for key, (form, symbol) in linker._aliases.items()
+                  if ' ' not in key and key in words and key not in linker._curated)
+
+
 # ---------------------------------------------------------------- the stage
 
 @dataclass
@@ -347,3 +356,31 @@ def link_items(db: Database, settings: IntelSettings | None = None,
             result.mentions[it.item_id] = mentions
             result.saved += 1
     return result
+
+
+def _main(argv: list[str] | None = None) -> None:
+    """``python -m intel.process.tickers audit --mongo-uri URI --db NAME --words FILE``: print
+    stoplist candidates from a ticker universe (read-only)."""
+    import argparse
+
+    from pymongo import MongoClient
+
+    parser = argparse.ArgumentParser(prog='python -m intel.process.tickers')
+    parser.add_argument('command', choices=['audit'])
+    parser.add_argument('--mongo-uri', required=True)
+    parser.add_argument('--db', required=True)
+    parser.add_argument('--words', required=True, help='word list, one per line (lower-case kept)')
+    args = parser.parse_args(argv)
+    with open(args.words, encoding='utf-8') as fh:
+        words = {w.strip() for w in fh if w.strip().islower()}
+    client = MongoClient(args.mongo_uri, serverSelectionTimeoutMS=5000)
+    try:
+        linker = build_dictionary(client[args.db])
+    finally:
+        client.close()
+    for form, symbol in audit_aliases(linker, words):
+        print(f'{form}\t{symbol}')
+
+
+if __name__ == '__main__':
+    _main()

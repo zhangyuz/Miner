@@ -6,7 +6,7 @@ from intel.config import DEFAULTS, load_settings, save_overrides
 from datetime import datetime
 
 from intel.contracts import Item
-from intel.process.tickers import build_dictionary, link_items, name_forms
+from intel.process.tickers import audit_aliases, build_dictionary, link_items, name_forms
 from intel.store import find, get, save_items
 
 from _intel_testdb import IntelDbTestCase
@@ -149,6 +149,15 @@ class LinkerTest(unittest.TestCase):
             'BNY Mellon': ['BNY'],
         })
 
+    def test_warrants_and_class_names(self):
+        linker = build_dictionary(universe_rows() + [
+            {'ticker': 'CLSK', 'name': 'CleanSpark, Inc.'},
+            {'ticker': 'CLSKW', 'name': 'CleanSpark Inc'},          # warrant: name not used
+            {'ticker': 'GEF', 'name': 'Greif, Inc.'},
+            {'ticker': 'GEF.B', 'name': 'Greif, Inc. Corporation'}], CFG)
+        self.assertEqual(symbols(linker, 'CleanSpark and Greif'), ['CLSK', 'GEF'])
+        self.assertEqual(symbols(linker, '$CLSKW'), ['CLSKW'])
+
     def test_longest_match(self):
         self.check({'Bank of America cuts': ['BAC'],
                     'American Airlines and American Express': ['AAL', 'AXP']})
@@ -174,6 +183,15 @@ class LinkerTest(unittest.TestCase):
         text = 'Buy $NVDA and Apple'
         found = [(m.symbol, m.kind, text[m.start:m.end]) for m in self.linker.find(text)]
         self.assertEqual(found, [('NVDA', 'cashtag', '$NVDA'), ('AAPL', 'name', 'Apple')])
+
+
+class AuditTest(unittest.TestCase):
+    def test_audit_aliases(self):
+        linker = build_dictionary(universe_rows(), CFG)
+        words = {'apple', 'oracle', 'target', 'ford', 'lucid', 'zzz'}
+        # Target is stoplisted, Ford is a curated alias (a deliberate choice): neither is reported.
+        self.assertEqual(audit_aliases(linker, words), [('Apple', 'AAPL'), ('Lucid', 'LCID'),
+                                                        ('Oracle', 'ORCL')])
 
 
 class DictionaryCacheTest(IntelDbTestCase):

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from intel.config import DEFAULTS, save_overrides
 from intel.contracts import Item, LlmBatch, LlmUsage, utcnow
-from intel.llm import claude, prompts
+from intel.llm import LLMClient, claude, make_client, prompts
 from intel.llm.base import Outcome, decode_custom_id, encode_custom_id
 from intel.llm.schemas import AnnotationOut
 from intel.store import find, get, insert_new
@@ -143,6 +143,18 @@ class AvailabilityTest(ClaudeTestCase):
     def test_unknown_purpose_raises(self):
         with self.assertRaises(ValueError):
             self.client.generate('gossip', Verdict, 'p', system='s')
+
+    def test_make_client_claude(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            client = make_client(self.db, DEFAULTS)
+        self.assertIsInstance(client, claude.ClaudeClient)
+        self.assertIsInstance(client, LLMClient)
+        self.assertFalse(client.available)
+
+    def test_unknown_provider(self):
+        settings = save_overrides(self.db, {'llm': {'provider': 'gemini'}})
+        with self.assertRaises(ValueError):
+            make_client(self.db, settings)
 
 
 class GenerateTest(ClaudeTestCase):

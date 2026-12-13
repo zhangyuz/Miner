@@ -378,6 +378,24 @@ class ClusterPendingTest(StoryDbTest):
         self.assertEqual((st.item_count, st.author_count, st.source_kinds, st.tickers),
                          (4, 3, ['x_account', 'youtube', 'rss'], ['AMD', 'NVDA']))
 
+    def test_stats_recomputed_from_mongo_at_write_time(self):
+        # x:1's tickers change mid-round (another writer); x:3's write must see them
+        self.add(tweet(1), e(0))
+        self.run_round()
+        self.add(tweet(2, minutes=1), e(0))
+        self.add(tweet(3, minutes=2), e(0))
+        real = self.vectors.set_item_payload
+        changed = []
+
+        def payload_then_relink(ids, **kw):
+            real(ids, **kw)
+            if not changed:
+                changed.append(1)
+                set_fields(self.db, Item, {'item_id': 'x:1'}, tickers=['TSLA'])
+        with mock.patch.object(self.vectors, 'set_item_payload', payload_then_relink):
+            self.run_round()
+        self.assertEqual(self.story(story_id_for('x:1')).tickers, ['TSLA'])
+
     def test_keeps_fields_of_later_stages(self):
         self.add(tweet(1), e(0))
         self.run_round()

@@ -20,6 +20,10 @@ Writes per item, in this order: ``Item.story_id`` (the decision's commit point: 
 the story's stats, recomputed from its members (never incremented) → Qdrant payload ``story_id`` →
 ``Item.clustered_at``. A crash anywhere replays to the same state: no double counts, no duplicate
 stories. Story fields owned by later stages (breaking, title, themes) are never written here.
+
+Single writer: one ``cluster_pending`` at a time (the enrich chain on the ``intel_process`` queue,
+concurrency 1). Decisions read a per-round in-memory view of the stories they touch (members, vectors
+for centroids); stats are always recomputed from the members in Mongo at write time.
 """
 from __future__ import annotations
 
@@ -274,7 +278,7 @@ class _Round:
             item = item.model_copy(update={'story_id': story_id})
         st = self.state(story_id)
         st.add(member(item), vec)
-        write_story(self.db, story_id, st.members.values())
+        write_story(self.db, story_id, story_members(self.db, story_id))   # Mongo is the truth
         self.vectors.set_item_payload([item.item_id], story_id=story_id)
         set_fields(self.db, Item, key, clustered_at=utcnow())
         self.result.saved += 1

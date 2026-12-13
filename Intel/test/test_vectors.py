@@ -48,13 +48,15 @@ class HarnessCleanupTest(IntelQdrantTestCase):
         self.assertRegex(self.qprefix, r'^test_[0-9a-f]{32}_$')
         store = VectorStore(self.qdrant, DIM, prefix=self.qprefix)
         store.ensure_collections()
-        names = {c.name for c in self.qdrant.get_collections().collections}
-        self.assertTrue({self.qprefix + ITEMS, self.qprefix + THEMES} <= names)
+        aliases = {a.alias_name for a in self.qdrant.get_aliases().aliases}
+        self.assertTrue({self.qprefix + ITEMS, self.qprefix + THEMES} <= aliases)
         self.doCleanups()          # runs the harness cleanup now
         client = _intel_testqdrant.QdrantClient(url=test_qdrant_url(), check_compatibility=False)
         try:
             left = [c.name for c in client.get_collections().collections
                     if c.name.startswith(self.qprefix)]
+            left += [a.alias_name for a in client.get_aliases().aliases
+                     if a.alias_name.startswith(self.qprefix)]
         finally:
             client.close()
         self.assertEqual(left, [])
@@ -264,10 +266,63 @@ class VectorStoreTest(IntelQdrantTestCase):
         with self.assertRaisesRegex(RuntimeError, 'rebuild_vectors'):
             other.ensure_collections()
 
-    def test_recreate_empties_collections(self):
-        self.store.upsert_items([point('x:1', unit(1, 0, 0, 0))])
-        self.store.recreate_collections()
-        self.assertEqual(self.store.count_items(), 0)
+    def aliases(self):
+        return {a.alias_name: a.collection_name for a in self.qdrant.get_aliases().aliases
+                if a.alias_name.startswith(self.qprefix)}
+
+    def test_ensure_serves_collections_through_aliases(self):
+        aliases = self.aliases()
+        self.assertEqual(set(aliases), {self.store.items, self.store.themes})
+        for alias, target in aliases.items():
+            self.assertRegex(target, '^' + alias + r'_\d{20}$')
+        self.store.ensure_collections()
+        self.assertEqual(self.aliases(), aliases)          # idempotent
+
+    def test_staging_swap_is_atomic_for_readers_and_drops_old(self):
+        self.store.upsert_items([point('x:old', unit(1, 0, 0, 0))])
+        old_targets = set(self.aliases().values())
+        staging = self.store.staging()
+        staging.ensure_collections()
+        staging.upsert_items([point('x:new', unit(1, 0, 0, 0))])
+        staging.upsert_theme('th_aaaaaaaaaaaa', centroid=unit(1, 0, 0, 0), seed=unit(1, 0, 0, 0),
+                             status='active', last_active=T0)
+        # live readers still see the old index until the swap
+        self.assertEqual([h.key for h in self.store.search_items(unit(1, 0, 0, 0), limit=9)],
+                         ['x:old'])
+        self.store.swap_in(staging)
+        self.assertEqual([h.key for h in self.store.search_items(unit(1, 0, 0, 0), limit=9)],
+                         ['x:new'])
+        self.assertIsNotNone(self.store.theme_vector('th_aaaaaaaaaaaa'))
+        self.assertEqual(set(self.aliases().values()), {staging.items, staging.themes})
+        names = {c.name for c in self.qdrant.get_collections().collections}
+        self.assertFalse(old_targets & names)
+
+    def test_discard_staging_leaves_live_untouched(self):
+        self.store.upsert_items([point('x:old', unit(1, 0, 0, 0))])
+        staging = self.store.staging()
+        staging.ensure_collections()
+        staging.drop_collections()
+        names = {c.name for c in self.qdrant.get_collections().collections}
+        self.assertNotIn(staging.items, names)
+        self.assertEqual(self.store.count_items(), 1)
+
+    def test_swap_replaces_a_legacy_plain_collection(self):
+        legacy = VectorStore(self.qdrant, DIM, prefix=self.qprefix + 'legacy_')
+        self.qdrant.create_collection(legacy.items, vectors_config=qm.VectorParams(
+            size=DIM, distance=qm.Distance.COSINE))
+        legacy.ensure_collections()                 # plain items collection is accepted as is
+        staging = legacy.staging()
+        staging.ensure_collections()
+        staging.upsert_items([point('x:new', unit(1, 0, 0, 0))])
+        legacy.swap_in(staging)
+        self.assertEqual(self.aliases()[legacy.items], staging.items)
+        self.assertEqual(legacy.count_items(), 1)
+
+    def test_drop_collections_removes_targets(self):
+        self.store.drop_collections()
+        self.assertEqual(self.aliases(), {})
+        self.assertFalse([c.name for c in self.qdrant.get_collections().collections
+                          if c.name.startswith(self.qprefix)])
 
 
 if __name__ == '__main__':

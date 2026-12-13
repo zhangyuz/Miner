@@ -9,14 +9,17 @@ Datetimes in and out are naive UTC (the contracts' convention); payloads store R
 """
 from __future__ import annotations
 
+import os
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
+
+from intel.contracts import utcnow
 
 ITEMS = 'intel_items'
 THEMES = 'intel_themes'
@@ -39,6 +42,19 @@ _THEME_INDEXES = {
 _DATETIME_FIELDS = ('published_at', 'last_active')
 _MUTABLE_ITEM_FIELDS = frozenset({'story_id', 'theme_ids'})
 _SCROLL_PAGE = 256
+
+
+QDRANT_URL_ENV = 'INTEL_QDRANT_URL'      # set by compose; wins over the configured URL
+
+
+def qdrant_url(configured: str, environ: Mapping[str, str] | None = None) -> str:
+    """The Qdrant URL to use: env ``INTEL_QDRANT_URL`` if set and not blank, else ``configured``."""
+    env = (os.environ if environ is None else environ).get(QDRANT_URL_ENV, '').strip()
+    return env or configured
+
+
+def _new_version() -> str:
+    return utcnow().strftime('%Y%m%d%H%M%S') + f'{uuid.uuid4().int % 10**6:06d}'
 
 
 def item_point_id(item_id: str) -> str:
@@ -100,12 +116,14 @@ class Hit:
 class VectorStore:
     """Both intel collections on one Qdrant. ``prefix`` exists for tests only."""
 
-    def __init__(self, client: QdrantClient, dim: int, prefix: str = ''):
+    def __init__(self, client: QdrantClient, dim: int, prefix: str = '', *, version: str = ''):
         self.client = client
         self.dim = dim
         self.prefix = prefix
-        self.items = prefix + ITEMS
-        self.themes = prefix + THEMES
+        self.version = version            # '' = the live store, read and written through aliases
+        suffix = f'_{version}' if version else ''
+        self.items = prefix + ITEMS + suffix
+        self.themes = prefix + THEMES + suffix
 
     @classmethod
     def connect(cls, url: str, dim: int, timeout: int = 30) -> VectorStore:
@@ -140,20 +158,57 @@ class VectorStore:
                 self._check_schema(name, info.config.params.vectors, named)
                 have = set(info.payload_schema or {})
             else:
-                self.client.create_collection(name, vectors_config=self._vectors_config(named))
+                # the live store serves a versioned collection through an alias, so a rebuild can
+                # fill a new version and switch the alias atomically (swap_in)
+                target = name if self.version else f'{name}_{_new_version()}'
+                self.client.create_collection(target, vectors_config=self._vectors_config(named))
+                if not self.version:
+                    self.client.update_collection_aliases(change_aliases_operations=[
+                        qm.CreateAliasOperation(create_alias=qm.CreateAlias(
+                            collection_name=target, alias_name=name))])
                 have = set()
             for field_name, schema in indexes.items():
                 if field_name not in have:
                     self.client.create_payload_index(name, field_name, field_schema=schema)
 
+    def _alias_targets(self) -> dict[str, str]:
+        return {a.alias_name: a.collection_name for a in self.client.get_aliases().aliases
+                if a.alias_name in (self.items, self.themes)}
+
+    def staging(self) -> VectorStore:
+        """A store over new versioned collections (``intel_items_<version>``, ...) for a rebuild;
+        call ``ensure_collections`` on it, fill it, then ``swap_in`` (or ``drop_collections``)."""
+        if self.version:
+            raise ValueError('staging() is called on the live store')
+        return VectorStore(self.client, self.dim, self.prefix, version=_new_version())
+
+    def swap_in(self, staging: VectorStore) -> None:
+        """Point both live aliases at ``staging``'s collections in one atomic alias update, then
+        delete the collections they pointed at before. A live name that is still a plain
+        collection (created before aliases) is deleted first: only that one-off switch has a gap."""
+        if self.version or not staging.version or staging.prefix != self.prefix:
+            raise ValueError('swap_in(staging) is called on the live store with its staging()')
+        old = self._alias_targets()
+        ops: list[Any] = []
+        for alias, target in ((self.items, staging.items), (self.themes, staging.themes)):
+            if alias in old:
+                ops.append(qm.DeleteAliasOperation(delete_alias=qm.DeleteAlias(alias_name=alias)))
+            elif self.client.collection_exists(alias):
+                self.client.delete_collection(alias)          # legacy plain collection
+            ops.append(qm.CreateAliasOperation(create_alias=qm.CreateAlias(
+                collection_name=target, alias_name=alias)))
+        self.client.update_collection_aliases(change_aliases_operations=ops)
+        for target in old.values():
+            if target not in (staging.items, staging.themes):
+                self.client.delete_collection(target)
+
     def drop_collections(self) -> None:
+        """Delete this store's collections (for the live store: the ones behind its aliases)."""
+        for target in self._alias_targets().values():
+            self.client.delete_collection(target)
         for name in (self.items, self.themes):
             if self.client.collection_exists(name):
                 self.client.delete_collection(name)
-
-    def recreate_collections(self) -> None:
-        self.drop_collections()
-        self.ensure_collections()
 
     def _check(self, vector: Sequence[float]) -> list[float]:
         vec = [float(v) for v in vector]

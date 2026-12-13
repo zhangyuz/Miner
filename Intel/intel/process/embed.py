@@ -11,13 +11,14 @@ import logging
 import os
 import re
 from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from pymongo.database import Database
 
 from intel.config.defaults import EmbedCfg, IntelSettings
-from intel.contracts import Item, RoundResult, Story, utcnow
-from intel.store import find, set_fields
+from intel.contracts import Item, RoundResult, StageState, Story, utcnow
+from intel.store import find, get, set_fields, upsert
 from intel.store.vectors import ItemPoint, VectorStore
 
 log = logging.getLogger(__name__)
@@ -95,42 +96,83 @@ def _stories(db: Database, items: Sequence[Item]) -> dict[str, Story]:
     return {s.story_id: s for s in find(db, Story, {'story_id': {'$in': ids}})} if ids else {}
 
 
+def write_vectors(db: Database, cfg: EmbedCfg, embedder: Embedder, vectors: VectorStore,
+                  items: Sequence[Item]) -> int:
+    """Embed ``items`` and upsert their points into ``vectors`` without touching Mongo.
+    Items with blank text get no point. Returns the number of points written; raises on error."""
+    stories = _stories(db, items)
+    texts = [item_text(item, cfg) for item in items]
+    todo = [(item, text) for item, text in zip(items, texts) if text]
+    for item, text in zip(items, texts):
+        if not text:
+            log.info('item %s has no text to embed; no vector', item.item_id)
+    vecs = embedder.embed([text for _, text in todo]) if todo else []
+    if len(vecs) != len(todo):
+        raise RuntimeError(f'embedder returned {len(vecs)} vectors for {len(todo)} texts')
+    return vectors.upsert_items([item_point(item, vec, stories.get(item.story_id))
+                                 for (item, _), vec in zip(todo, vecs)])
+
+
 def embed_items(db: Database, settings: IntelSettings, embedder: Embedder, vectors: VectorStore,
                 items: Sequence[Item]) -> RoundResult:
-    """Embed ``items`` batch by batch; stop at the first failing batch (its items stay pending)."""
+    """Embed ``items`` batch by batch, marking each batch ``embedded_at`` after its upsert; stop
+    at the first failing batch (its items stay pending)."""
     cfg = settings.embed
     result = RoundResult()
     if embedder.dim != vectors.dim:
         result.fail(f'embedder gives {embedder.dim}-d vectors, vector store expects {vectors.dim}')
         return result
-    stories = _stories(db, items)
     for start in range(0, len(items), cfg.batch_size):
         batch = items[start:start + cfg.batch_size]
-        texts = [item_text(item, cfg) for item in batch]
-        todo = [(item, text) for item, text in zip(batch, texts) if text]
         try:
-            vecs = embedder.embed([text for _, text in todo]) if todo else []
-            if len(vecs) != len(todo):
-                raise RuntimeError(f'embedder returned {len(vecs)} vectors for {len(todo)} texts')
-            vectors.upsert_items([item_point(item, vec, stories.get(item.story_id))
-                                  for (item, _), vec in zip(todo, vecs)])
+            written = write_vectors(db, cfg, embedder, vectors, batch)
             now = utcnow()
             for item in batch:
                 set_fields(db, Item, {'item_id': item.item_id}, embedded_at=now)
         except Exception as exc:  # pylint: disable=broad-exception-caught
             result.fail(f'embed batch from {batch[0].item_id}: {type(exc).__name__}: {exc}')
             return result
-        result.saved += len(todo)
-        for item, text in zip(batch, texts):
-            if not text:
-                log.info('item %s has no text to embed; marked embedded without a vector',
-                         item.item_id)
+        result.saved += written
     return result
+
+
+# ---------------------------------------------------------------- rebuild lease
+
+REBUILD_LEASE = 'vectors_rebuild'     # intel_state name; watermark = lease start / last renewal
+
+
+def rebuild_running(db: Database, settings: IntelSettings, now: datetime | None = None) -> bool:
+    """True while a rebuild holds a lease renewed within ``EmbedCfg.rebuild_lease_hours``."""
+    state = get(db, StageState, name=REBUILD_LEASE)
+    if state is None or state.watermark is None:
+        return False
+    now = now or utcnow()
+    return now - state.watermark < timedelta(hours=settings.embed.rebuild_lease_hours)
+
+
+def claim_rebuild_lease(db: Database, settings: IntelSettings) -> bool:
+    if rebuild_running(db, settings):
+        return False
+    upsert(db, StageState(name=REBUILD_LEASE, watermark=utcnow()))
+    return True
+
+
+def renew_rebuild_lease(db: Database) -> None:
+    set_fields(db, StageState, {'name': REBUILD_LEASE}, watermark=utcnow())
+
+
+def release_rebuild_lease(db: Database) -> None:
+    set_fields(db, StageState, {'name': REBUILD_LEASE}, watermark=None)
 
 
 def embed_pending(db: Database, settings: IntelSettings, embedder: Embedder,
                   vectors: VectorStore) -> RoundResult:
-    """One round over the backlog (items with ``embedded_at`` null), oldest first."""
+    """One round over the backlog (items with ``embedded_at`` null), oldest first. Skipped while
+    ``rebuild_vectors`` holds its lease: the rebuild swaps in a new index built from the items
+    marked embedded, and pending items are embedded into it afterwards."""
+    if rebuild_running(db, settings):
+        log.info('vector rebuild in progress; embed round skipped')
+        return RoundResult()
     items = find(db, Item, {'embedded_at': None}, sort=[('published_at', 1)],
                  limit=settings.embed.max_per_round)
     return embed_items(db, settings, embedder, vectors, items)

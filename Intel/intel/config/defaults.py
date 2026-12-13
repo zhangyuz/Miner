@@ -146,7 +146,8 @@ class EmbedCfg(Section):
     # cosine at/above which two items are one story; spike placeholder, WP3.1 calibrates
     same_story_threshold: Annotated[float, Field(gt=0, le=1)] = 0.62
     max_per_round: Count = 2000               # items embedded per embed_pending call
-    centroid_days: Count = 14                 # rebuild: items before a theme's last_active
+    centroid_days: Count = 14                 # rebuild: story window for centroid and seed
+    rebuild_lease_hours: Count = 12           # a rebuild lease not renewed for this long is stale
 
 
 class IntelSettings(Section):

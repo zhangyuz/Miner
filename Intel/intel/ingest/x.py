@@ -203,29 +203,42 @@ class _ListError(Exception):
     """A list-level failure whose message is complete as it is."""
 
 
-async def _collect_and_save(db: Database, settings: IntelSettings, api, source: Source) -> int:
-    """One list: read to the cursor, save items and authors, then advance the cursor."""
+async def _collect_and_save(db: Database, settings: IntelSettings, api,
+                            source: Source) -> tuple[int, list[str]]:
+    """One list: read to the cursor, save items and authors, then advance the cursor.
+
+    Returns (items inserted, one note per tweet that could not be mapped). Such a tweet is
+    skipped rather than failing the list, or it would block the cursor on every round.
+    """
     list_id = source.key.split(':', 1)[1]
     if not _LIST_ID.fullmatch(list_id):
         raise _ListError('list id is not numeric')
     tweets, seen, newest = await collect_list(api, list_id, source.cursor, settings.x.page_limit)
     if seen == 0:
         raise _ListError('empty timeline (list private or deleted, or the burner session '
-                             'is broken)')
+                         'is broken)')
     now = utcnow()
     items: dict[str, Item] = {}
     authors: dict[str, XAuthor] = {}
+    skipped: list[str] = []
     for tweet in tweets:
-        for item in tweet_to_items(tweet, list_id, source.key, now):
+        try:
+            tweet_items = tweet_to_items(tweet, list_id, source.key, now)
+            tweet_xauthors = tweet_authors(tweet, now)
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # one tweet, not all
+            first_line = str(exc).splitlines()[0] if str(exc) else ''
+            skipped.append(f'tweet {tweet.id} skipped: {type(exc).__name__}: {first_line}')
+            continue
+        for item in tweet_items:
             items.setdefault(item.item_id, item)
-        for author in tweet_authors(tweet, now):
+        for author in tweet_xauthors:
             authors.setdefault(author.username, author)
     saved = store.save_items(db, list(items.values()))
     for author in authors.values():
         store.upsert(db, author)
     if newest != source.cursor:
         store.set_fields(db, Source, {'key': source.key}, cursor=newest)
-    return saved
+    return saved, skipped
 
 
 async def _no_account_message(pool: AccountsPool) -> str:
@@ -274,7 +287,10 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
     for n, source in enumerate(sources):
         await sleep(rng.uniform(*(cfg.start_jitter_s if n == 0 else cfg.list_jitter_s)))
         try:
-            result.saved += await _collect_and_save(db, settings, api, source)
+            saved, skipped = await _collect_and_save(db, settings, api, source)
+            result.saved += saved
+            for note in skipped:
+                fail(f'{source.key}: {note}')
         except NoAccountError:
             fail(f'{source.key}: {await _no_account_message(api.pool)}')
             break

@@ -432,6 +432,18 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertIn('xlist:not-a-number', result.errors[0])
         self.assertEqual(self.cursor(LIST_KEY), '9')
 
+    def test_unmappable_tweet_is_skipped_and_reported_not_blocking(self):
+        self.add_list(LIST_KEY, cursor='10')
+        poison = make_tweet(13)
+        poison.id_str = ''                      # fails the Item key pattern
+        api = self.fake_api({LIST_ID: [poison, make_tweet(12), make_tweet(10)]})
+        result = self.run_round(api)
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.errors), 1)
+        self.assertIn(f'{LIST_KEY}: tweet 13 skipped', result.errors[0])
+        self.assertEqual(result.saved, 1)
+        self.assertEqual(self.cursor(LIST_KEY), '13')
+
     def test_long_error_truncated(self):
         self.add_list(LIST_KEY)
         api = self.fake_api({LIST_ID: RuntimeError('y' * 5000)})

@@ -145,7 +145,7 @@ class XCfg(Section):
     page_limit: Count = 400                              # tweets read per list per round, at most
     start_jitter_s: SecondsRange = (0.0, 20.0)           # sleep before the first list
     list_jitter_s: SecondsRange = (2.0, 6.0)             # sleep between lists
-    pool_db: str = '~/intel/x_accounts.db'               # twscrape account pool (env INTEL_X_POOL_DB wins)
+    pool_db: str = '~/intel/x_accounts.db'               # twscrape pool; env INTEL_X_POOL_DB wins
     max_error_chars: Count = 300                         # one RoundResult error entry, at most
 
 

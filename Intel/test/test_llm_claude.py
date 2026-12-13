@@ -329,6 +329,17 @@ class SubmitTest(ClaudeTestCase):
         self.assertEqual(client.submit_annotations([_item('x:1')]).outcome, Outcome.OVER_BUDGET)
         self.assertEqual(self.sdk.calls, [])
 
+    def test_all_in_flight_while_over_budget_is_ok(self):
+        insert_new(self.db, [LlmBatch(batch_id='open', purpose='annotate', model=HAIKU,
+                                      custom_ids=[encode_custom_id('x:1')], submitted_at=utcnow())])
+        settings = save_overrides(self.db, {'llm': {'daily_usd_caps': {'annotate': 0}}})
+        client = claude.ClaudeClient(self.db, settings, sdk=self.sdk)
+        sub = client.submit_annotations([_item('x:1'), _item('x:' + '9' * 60)])
+        self.assertEqual((sub.outcome, sub.batch_id, sub.in_flight), (Outcome.OK, None, ('x:1',)))
+        self.assertEqual([f.outcome for f in sub.failed], [Outcome.FAILED])
+        self.assertEqual(client.submit_annotations([_item('x:2')]).outcome, Outcome.OVER_BUDGET)
+        self.assertEqual(self.sdk.calls, [])
+
     def test_submit_rate_limited(self):
         self.sdk.batch_replies.append(_http_error(anthropic.RateLimitError, 429, 'rate_limit_error'))
         sub = self.client.submit_annotations([_item('x:1')])

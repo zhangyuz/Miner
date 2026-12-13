@@ -109,6 +109,15 @@ class FakeLLMTest(unittest.TestCase):
         self.assertEqual(capped.submit_annotations([_item('x:1')]).outcome, Outcome.OVER_BUDGET)
         self.assertEqual(capped.calls, 0)
 
+    def test_all_in_flight_while_over_budget_is_ok(self):
+        fake = FakeLLM(synthesize_missing=True)
+        fake.submit_annotations([_item('x:1')])
+        fake.over_budget = {'annotate'}
+        sub = fake.submit_annotations([_item('x:1'), _item('x:' + '9' * 60)])
+        self.assertEqual((sub.outcome, sub.batch_id, sub.in_flight), (Outcome.OK, None, ('x:1',)))
+        self.assertEqual([f.outcome for f in sub.failed], [Outcome.FAILED])
+        self.assertEqual(fake.submit_annotations([_item('x:2')]).outcome, Outcome.OVER_BUDGET)
+
     def test_unknown_purpose_raises(self):
         with self.assertRaises(ValueError):
             FakeLLM().generate('gossip', Verdict, 'p', system='s')

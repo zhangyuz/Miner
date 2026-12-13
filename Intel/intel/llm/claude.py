@@ -200,10 +200,8 @@ class ClaudeClient:
         return {decode_custom_id(cid) for batch in self._open_batches() for cid in batch.custom_ids}
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
+        # Filter first, then gate: nothing to send is OK whatever the budget (same as FakeLLM).
         now = utcnow()
-        blocked = self._gate(ANNOTATE, now)
-        if blocked:
-            return BatchSubmit(blocked[0], error=blocked[1])
         model = self._settings.llm.model_for(ANNOTATE)
         flying = self.in_flight()
         requests, item_ids, skipped, failed = [], [], [], []
@@ -222,6 +220,10 @@ class ClaudeClient:
             item_ids.append(item.item_id)
         if not requests:
             return BatchSubmit(Outcome.OK, in_flight=tuple(skipped), failed=tuple(failed))
+        blocked = self._gate(ANNOTATE, now)
+        if blocked:
+            return BatchSubmit(blocked[0], in_flight=tuple(skipped), failed=tuple(failed),
+                               error=blocked[1])
         try:
             batch = self._sdk.messages.batches.create(requests=requests)
         except anthropic.AnthropicError as exc:

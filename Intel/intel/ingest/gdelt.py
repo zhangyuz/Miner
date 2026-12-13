@@ -16,10 +16,15 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from enum import StrEnum
 from pathlib import Path
 
+import requests
+
 from intel.config.defaults import GdeltClient as GdeltClientCfg
+from intel.config.defaults import IntelSettings
 from intel.contracts import utcnow
 
 log = logging.getLogger(__name__)
@@ -144,3 +149,191 @@ class DiskCache:
         except BaseException:
             Path(tmp).unlink(missing_ok=True)
             raise
+
+
+class Resolution(StrEnum):
+    DAY = 'day'
+    HOUR = 'hour'
+    MIN15 = '15min'
+
+
+_STEP = {Resolution.DAY: timedelta(days=1), Resolution.HOUR: timedelta(hours=1),
+         Resolution.MIN15: timedelta(minutes=15)}
+# ``query_details.date_resolution`` labels. 'day' and '15m' seen live 2026-12-13.
+_GDELT_LABELS = {'day': Resolution.DAY, 'hour': Resolution.HOUR, '1h': Resolution.HOUR,
+                 '15m': Resolution.MIN15}
+_GDELT_TIME = '%Y%m%d%H%M%S'
+_GDELT_ROW_TIME = '%Y%m%dT%H%M%SZ'
+_EMAIL = re.compile(r'\S+@\S+')
+
+
+@dataclass(frozen=True)
+class VolumePoint:
+    """One bucket: ``value`` matching articles, ``norm`` all articles GDELT monitored then."""
+    ts: datetime        # bucket start, naive UTC
+    value: int
+    norm: int
+
+    @property
+    def share(self) -> float | None:
+        return self.value / self.norm if self.norm else None
+
+
+class GdeltError(RuntimeError):
+    """GDELT did not give a usable answer (after retries, or a response of an unexpected shape)."""
+
+
+class GdeltQueryError(GdeltError):
+    """GDELT rejected the query itself; retrying cannot help."""
+
+
+class _Transient(Exception):
+    pass
+
+
+def _scrub(text: str, limit: int = 200) -> str:
+    return _EMAIL.sub('<email>', text.strip())[:limit]
+
+
+def _naive_utc(value: datetime) -> datetime:
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
+def _floor(value: datetime, step: timedelta) -> datetime:
+    return datetime.min + (value - datetime.min) // step * step
+
+
+def _ceil(value: datetime, step: timedelta) -> datetime:
+    floored = _floor(value, step)
+    return floored if floored == value else floored + step
+
+
+class GdeltClient:
+    """DOC 2.0 ``TimelineVolRaw`` client. Thread-safe; shares ``LIMITER`` with every client in the process."""
+
+    MODE = 'TimelineVolRaw'
+
+    def __init__(self, settings: IntelSettings, *, session: requests.Session | None = None,
+                 limiter: RateLimiter = LIMITER, cache: DiskCache | None = None,
+                 now: Callable[[], datetime] = utcnow):
+        self._rate = settings.gdelt
+        self._cfg = settings.gdelt_client
+        self._session = session or requests.Session()
+        self._limiter = limiter
+        self._cache = cache or DiskCache(self._cfg.cache_dir, now=now)
+        self._now = now
+
+    # ------------------------------------------------------------------ public
+
+    def timeline(self, query: str, start: datetime, end: datetime,
+                 resolution: Resolution | str = Resolution.DAY) -> list[VolumePoint]:
+        """Buckets of ``[start, end)`` at ``resolution``, oldest first. Buckets GDELT has no data for are
+        absent (not zero). ``start`` is floored and ``end`` ceiled to the bucket size; a bucket that
+        contains "now" is partial."""
+        resolution = Resolution(resolution)
+        step = _STEP[resolution]
+        start, end = _naive_utc(start), _naive_utc(end)
+        if end <= start:
+            raise ValueError(f'empty GDELT window: {start} .. {end}')
+        if end - start > timedelta(days=self._rate.max_timespan_days):
+            raise ValueError(f'GDELT window longer than {self._rate.max_timespan_days} days: {start} .. {end}')
+        start, end = _floor(start, step), _ceil(end, step)
+        chunk = timedelta(hours=self._cfg.chunk_hours[resolution.value])
+        buckets: dict[datetime, list[int]] = {}
+        lo = start
+        while lo < end:
+            hi = min(lo + chunk, end)
+            for ts, value, norm in self._chunk(query, lo, hi, resolution):
+                bucket = buckets.setdefault(_floor(ts, step), [0, 0])
+                bucket[0] += value
+                bucket[1] += norm
+            lo = hi
+        return [VolumePoint(ts, v, n) for ts, (v, n) in sorted(buckets.items())]
+
+    def timeline_volume(self, query: str, start: datetime, end: datetime,
+                        resolution: Resolution | str = Resolution.DAY, *,
+                        normalized: bool = False) -> list[tuple[datetime, float]]:
+        """``(bucket start, article count)``, or with ``normalized`` the share of all monitored
+        articles (``value / norm``; use it to compare across time, GDELT's coverage varies a lot)."""
+        points = self.timeline(query, start, end, resolution)
+        if normalized:
+            return [(p.ts, p.share) for p in points if p.share is not None]
+        return [(p.ts, p.value) for p in points]
+
+    # ------------------------------------------------------------------ internals
+
+    def _chunk(self, query: str, lo: datetime, hi: datetime,
+               resolution: Resolution) -> list[tuple[datetime, int, int]]:
+        params = {'query': query, 'mode': self.MODE, 'format': 'json',
+                  'startdatetime': lo.strftime(_GDELT_TIME),
+                  'enddatetime': (hi - timedelta(seconds=1)).strftime(_GDELT_TIME)}  # GDELT's end is inclusive
+        settled = hi <= self._now() - timedelta(hours=self._cfg.settle_hours)
+        body = self._cache.get(params, None if settled else self._cfg.recent_ttl_s)
+        if body is None:
+            body = self._fetch(params)
+            rows = _parse(body, resolution)        # validate before caching
+            self._cache.put(params, body)
+        else:
+            rows = _parse(body, resolution)
+        return [r for r in rows if lo <= r[0] < hi]
+
+    def _fetch(self, params: dict) -> dict:
+        cfg = self._cfg
+        reason = ''
+        for attempt in range(cfg.max_attempts):
+            self._limiter.wait(self._rate.min_interval_s)
+            try:
+                return self._request(params)
+            except _Transient as exc:
+                reason = str(exc)
+            delay = min(cfg.backoff_max_s, cfg.backoff_base_s * 2 ** attempt)
+            log.warning('GDELT attempt %d/%d failed (%s); next try in >= %.0f s',
+                        attempt + 1, cfg.max_attempts, reason, delay)
+            if attempt + 1 < cfg.max_attempts:
+                self._limiter.defer(delay)
+        raise GdeltError(f'GDELT failed after {cfg.max_attempts} attempts: {reason}')
+
+    def _request(self, params: dict) -> dict:
+        try:
+            resp = self._session.get(self._cfg.base_url, params=params, timeout=self._cfg.timeout_s,
+                                     headers={'User-Agent': self._cfg.user_agent})
+        except requests.RequestException as exc:
+            raise _Transient(f'{type(exc).__name__}') from exc
+        status, text = resp.status_code, (resp.text or '').strip()
+        if status == 429 or 'limit requests' in text.lower():
+            raise _Transient(f'HTTP {status} rate limited')
+        if status >= 500:
+            raise _Transient(f'HTTP {status}')
+        if status != 200:
+            raise GdeltQueryError(f'GDELT HTTP {status}: {_scrub(text)}')
+        if not text:
+            raise _Transient('empty body')
+        if text.startswith('<'):
+            raise _Transient('HTML body')
+        try:
+            body = json.loads(text)
+        except ValueError:
+            raise GdeltQueryError(f'GDELT rejected the query: {_scrub(text)}') from None
+        if not isinstance(body, dict):
+            raise GdeltError(f'unexpected GDELT body: {_scrub(text, 80)}')
+        return body
+
+
+def _parse(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
+    """Rows of a ``TimelineVolRaw`` JSON body; ``GdeltError`` on any unexpected shape or a resolution
+    coarser than ``wanted`` (finer rows are summed up by the caller)."""
+    try:
+        series = body.get('timeline') or []
+        data = series[0]['data'] if series else []
+        rows = [(datetime.strptime(r['date'], _GDELT_ROW_TIME), int(r['value']), int(r['norm']))
+                for r in data]
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        raise GdeltError(f'unexpected GDELT timeline shape: {exc!r}') from exc
+    if rows:
+        label = (body.get('query_details') or {}).get('date_resolution')
+        got = _GDELT_LABELS.get(label)
+        if got is None:
+            raise GdeltError(f'unknown GDELT date_resolution {label!r}')
+        if _STEP[got] > _STEP[wanted]:
+            raise GdeltError(f'GDELT returned {got} buckets, {wanted} requested')
+    return rows

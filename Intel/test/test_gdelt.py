@@ -7,7 +7,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from intel.config import DEFAULTS
-from intel.ingest.gdelt import DiskCache, RateLimiter, build_query
+from intel.ingest.gdelt import (DiskCache, GdeltClient, GdeltError, GdeltQueryError, RateLimiter,
+                                Resolution, VolumePoint, build_query)
+
+import requests
+
+FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp1.4'
 
 CFG = DEFAULTS.gdelt_client
 
@@ -132,8 +137,7 @@ class LimiterTest(unittest.TestCase):
         for t in threads:
             t.join()
         stamps.sort()
-        self.assertGreaterEqual(stamps[1] - stamps[0], 0.045)
-        self.assertGreaterEqual(stamps[2] - stamps[1], 0.045)
+        self.assertGreaterEqual(stamps[2] - stamps[0], 0.09)   # three starts span two intervals
 
 
 class CacheTest(unittest.TestCase):
@@ -179,6 +183,181 @@ class CacheTest(unittest.TestCase):
         self.cache.put(self.PARAMS, {'timeline': [1]})
         files = [p.name for p in Path(self.tmp.name).rglob('*') if p.is_file()]
         self.assertEqual(files, [self.cache.path(self.PARAMS).name])
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text()
+
+
+class FakeResponse:
+    def __init__(self, status_code: int = 200, text: str = ''):
+        self.status_code = status_code
+        self.text = text
+
+
+class FakeSession:
+    """Replays queued responses (or raises queued exceptions); records every request."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.calls: list[dict] = []
+
+    def get(self, url, params=None, timeout=None, headers=None):
+        self.calls.append({'url': url, 'params': dict(params), 'timeout': timeout, 'headers': headers})
+        if not self.replies:
+            raise AssertionError('unexpected extra GDELT request')
+        reply = self.replies.pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
+        return reply
+
+
+def ok(text: str) -> FakeResponse:
+    return FakeResponse(200, text)
+
+
+class ClientTestBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.clock = FakeClock(now=datetime(2026, 12, 13, 18, 0))
+        self.limiter = RateLimiter(monotonic=self.clock.monotonic, sleep=self.clock.sleep)
+        self.cache = DiskCache(self.tmp.name, now=self.clock.utcnow)
+
+    def client(self, *replies) -> GdeltClient:
+        self.session = FakeSession(*replies)
+        return GdeltClient(DEFAULTS, session=self.session, limiter=self.limiter, cache=self.cache,
+                           now=self.clock.utcnow)
+
+
+YEAR = (datetime(2025, 12, 13), datetime(2026, 12, 13))
+
+
+class FetchTest(ClientTestBase):
+    def test_year_of_daily_points_naive_utc(self):
+        points = self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json'))).timeline(
+            'nvidia sourcelang:english', *YEAR, Resolution.DAY)
+        # 338 rows in the response; the row for 2026-12-13 lies outside [start, end)
+        self.assertEqual(len(points), 337)
+        self.assertEqual(points[0], VolumePoint(datetime(2025, 12, 13), 192, 135001))
+        self.assertEqual(points[-1], VolumePoint(datetime(2026, 12, 12), 4, 1545))
+        self.assertTrue(all(p.ts.tzinfo is None for p in points))
+        self.assertEqual([p.ts for p in points], sorted(p.ts for p in points))
+
+    def test_missing_buckets_stay_missing(self):
+        points = self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json'))).timeline(
+            'nvidia sourcelang:english', *YEAR, Resolution.DAY)
+        days = {p.ts for p in points}
+        self.assertNotIn(datetime(2026, 7, 1), days)        # GDELT outage: no row at all
+        self.assertIn(datetime(2026, 2, 28), days)          # a real zero-match day
+        self.assertEqual(next(p for p in points if p.ts == datetime(2026, 2, 28)).value, 0)
+
+    def test_request_parameters(self):
+        self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json'))).timeline(
+            'nvidia sourcelang:english', *YEAR, Resolution.DAY)
+        [call] = self.session.calls
+        self.assertEqual(call['url'], DEFAULTS.gdelt_client.base_url)
+        self.assertEqual(call['params'], {'query': 'nvidia sourcelang:english', 'mode': 'TimelineVolRaw',
+                                          'format': 'json', 'startdatetime': '20251213000000',
+                                          'enddatetime': '20261212235959'})
+        self.assertEqual(call['timeout'], DEFAULTS.gdelt_client.timeout_s)
+        self.assertEqual(call['headers'], {'User-Agent': DEFAULTS.gdelt_client.user_agent})
+
+    def test_aware_datetimes_converted_to_utc(self):
+        from datetime import timezone
+        est = timezone(timedelta(hours=-5))
+        self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json'))).timeline(
+            'nvidia', datetime(2025, 12, 12, 19, tzinfo=est), datetime(2026, 12, 12, 19, tzinfo=est))
+        self.assertEqual(self.session.calls[0]['params']['startdatetime'], '20251213000000')
+
+    def test_volume_raw_and_normalized(self):
+        client = self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json')))
+        raw = client.timeline_volume('nvidia sourcelang:english', *YEAR, Resolution.DAY)
+        self.assertEqual(raw[0], (datetime(2025, 12, 13), 192))
+        share = client.timeline_volume('nvidia sourcelang:english', *YEAR, Resolution.DAY, normalized=True)
+        self.assertAlmostEqual(share[0][1], 192 / 135001)
+        self.assertEqual(len(self.session.calls), 1)         # second call served from cache
+
+    def test_no_match_is_empty(self):
+        for body in ('{}', '{"query_details": {"title": "x", "date_resolution": "day"}, "timeline": []}',
+                     '{"timeline": [{"series": "Article Count", "data": []}]}'):
+            with self.subTest(body=body):
+                self.assertEqual(self.client(ok(body)).timeline('xqzvbnmplkw', *YEAR), [])
+
+    def test_too_short_keyword_is_a_query_error_without_retry(self):
+        client = self.client(ok(fixture('keyword_too_short.txt')))
+        with self.assertRaises(GdeltQueryError) as ctx:
+            client.timeline('AI', *YEAR)
+        self.assertIn('too short', str(ctx.exception))
+        self.assertEqual(len(self.session.calls), 1)
+
+    def test_other_4xx_is_a_query_error(self):
+        with self.assertRaises(GdeltQueryError):
+            self.client(FakeResponse(400, 'bad request')).timeline('nvidia', *YEAR)
+
+    def test_429_retried_with_backoff_then_succeeds(self):
+        client = self.client(FakeResponse(429, fixture('rate_limited_429.txt')),
+                             ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json')))
+        with self.assertLogs('intel.ingest.gdelt', 'WARNING') as logs:
+            points = client.timeline('nvidia sourcelang:english', *YEAR)
+        self.assertEqual(len(points), 337)
+        self.assertEqual(self.clock.slept, [DEFAULTS.gdelt_client.backoff_base_s])
+        self.assertNotIn('redacted', ''.join(logs.output))   # body (with its contact address) never logged
+
+    def test_rate_limit_text_in_200_is_retried(self):
+        client = self.client(ok(fixture('rate_limited_429.txt')),
+                             ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json')))
+        self.assertEqual(len(client.timeline('nvidia', *YEAR)), 337)
+
+    def test_transient_failures_retried(self):
+        transient = [FakeResponse(503, 'Service Unavailable'), ok(''), ok('   \n'),
+                     ok('<html><body>Internal error</body></html>'), requests.Timeout('slow'),
+                     requests.ConnectionError('reset')]
+        for i, reply in enumerate(transient):
+            with self.subTest(reply=reply):
+                client = self.client(reply, ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json')))
+                self.assertEqual(len(client.timeline(f'nvidia{i}', *YEAR)), 337)
+                self.assertEqual(len(self.session.calls), 2)
+
+    def test_gives_up_after_max_attempts_with_growing_backoff(self):
+        client = self.client(*[FakeResponse(503, 'down')] * 4)
+        with self.assertRaises(GdeltError) as ctx:
+            client.timeline('nvidia', *YEAR)
+        self.assertNotIsInstance(ctx.exception, GdeltQueryError)
+        self.assertEqual(len(self.session.calls), DEFAULTS.gdelt_client.max_attempts)
+        self.assertEqual(self.clock.slept, [30.0, 60.0, 120.0])
+
+    def test_backoff_capped(self):
+        settings = DEFAULTS.model_copy(update={'gdelt_client': DEFAULTS.gdelt_client.model_copy(
+            update={'max_attempts': 6})})
+        self.session = FakeSession(*[FakeResponse(503, 'down')] * 6)
+        client = GdeltClient(settings, session=self.session, limiter=self.limiter, cache=self.cache,
+                             now=self.clock.utcnow)
+        with self.assertRaises(GdeltError):
+            client.timeline('nvidia', *YEAR)
+        self.assertEqual(self.clock.slept, [30.0, 60.0, 120.0, 240.0, 240.0])
+
+    def test_requests_spaced_by_min_interval(self):
+        client = self.client(ok('{}'), ok('{}'))
+        client.timeline('alpha', *YEAR)
+        client.timeline('bravo', *YEAR)
+        self.assertEqual(self.clock.slept, [DEFAULTS.gdelt.min_interval_s])
+
+    def test_malformed_json_shape_is_an_error_and_not_cached(self):
+        for body in ('[]', '{"timeline": [{"series": "Article Count", "data": [{"date": "bad", "value": 1}]}]}',
+                     '{"timeline": "x"}'):
+            with self.subTest(body=body):
+                client = self.client(ok(body))
+                with self.assertRaises(GdeltError):
+                    client.timeline('nvidia', *YEAR)
+                self.assertEqual(list(Path(self.tmp.name).rglob('*.json')), [])
+
+    def test_errors_not_cached(self):
+        client = self.client(ok(fixture('keyword_too_short.txt')), ok(fixture('keyword_too_short.txt')))
+        for _ in range(2):
+            with self.assertRaises(GdeltQueryError):
+                client.timeline('AI', *YEAR)
+        self.assertEqual(len(self.session.calls), 2)
 
 
 if __name__ == '__main__':

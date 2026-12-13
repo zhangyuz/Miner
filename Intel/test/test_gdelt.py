@@ -481,6 +481,24 @@ class ChunkTest(ClientTestBase):
         self.assertEqual(client.timeline('uranium', *window, Resolution.HOUR), first)
         self.assertEqual(len(self.session.calls), 1)
 
+    def test_chunk_fetched_before_it_settled_is_refetched_later(self):
+        def partial(params):          # GDELT had ingested only the first hour when we asked
+            body = json.loads(synthetic(params).text)
+            body['timeline'][0]['data'] = [r for r in body['timeline'][0]['data']
+                                           if r['date'] == '20261209T000000Z']
+            return ok(json.dumps(body))
+
+        self.clock.now = datetime(2026, 12, 10, 1, 0)
+        client = self.client(partial, synthetic)
+        window = (datetime(2026, 12, 9), datetime(2026, 12, 10))
+        self.assertEqual(len(client.timeline('uranium', *window, Resolution.HOUR)), 1)
+        self.clock.advance(2 * 86400)
+        self.assertEqual(len(client.timeline('uranium', *window, Resolution.HOUR)), 24)
+        self.assertEqual(len(self.session.calls), 2)
+        self.clock.advance(30 * 86400)               # fetched after it settled: final, never refetched
+        self.assertEqual(len(client.timeline('uranium', *window, Resolution.HOUR)), 24)
+        self.assertEqual(len(self.session.calls), 2)
+
     def test_recent_window_reused_only_for_ttl(self):
         client = self.client(synthetic, synthetic)
         window = (datetime(2026, 12, 13, 12), datetime(2026, 12, 13, 18))     # ends "now"

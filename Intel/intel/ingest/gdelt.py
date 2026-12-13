@@ -119,8 +119,10 @@ class DiskCache:
         key = hashlib.sha256(self._canonical(params).encode()).hexdigest()
         return self.root / key[:2] / f'{key}.json'
 
-    def get(self, params: dict, max_age_s: float | None) -> dict | None:
-        """The cached body, or None if absent, unreadable, for other params, or older than ``max_age_s``."""
+    def get(self, params: dict, max_age_s: float | None,
+            final_after: datetime | None = None) -> dict | None:
+        """The cached body, or None if absent, unreadable or for other params. An entry fetched at or
+        after ``final_after`` is final (served forever); any other is served for ``max_age_s``."""
         path = self.path(params)
         try:
             entry = json.loads(path.read_text())
@@ -133,6 +135,8 @@ class DiskCache:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             log.warning('ignoring unreadable GDELT cache file %s: %s', path, exc)
             return None
+        if final_after is not None and fetched_at >= final_after:
+            return body
         if max_age_s is not None and (self._now() - fetched_at).total_seconds() > max_age_s:
             return None
         return body
@@ -271,8 +275,10 @@ class GdeltClient:
         params = {'query': query, 'mode': self.MODE, 'format': 'json',
                   'startdatetime': lo.strftime(_GDELT_TIME),
                   'enddatetime': (hi - timedelta(seconds=1)).strftime(_GDELT_TIME)}  # GDELT's end is inclusive
-        settled = hi <= self._now() - timedelta(hours=self._cfg.settle_hours)
-        body = self._cache.get(params, None if settled else self._cfg.recent_ttl_s)
+        # Final = fetched once GDELT had ``settle_hours`` to fill the chunk; judged by the entry's own
+        # fetch time, so a chunk fetched while still filling is never promoted by today's clock.
+        final_after = hi + timedelta(hours=self._cfg.settle_hours)
+        body = self._cache.get(params, self._cfg.recent_ttl_s, final_after=final_after)
         if body is None:
             body = self._fetch(params)
             rows = _parse(body, resolution)        # validate before caching

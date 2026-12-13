@@ -1,5 +1,4 @@
 """WP5.2 basket weights and price confirmation (synthetic bars in the per-test database)."""
-import math
 import random
 import unittest
 from datetime import date, datetime, timedelta

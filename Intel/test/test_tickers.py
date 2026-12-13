@@ -310,6 +310,11 @@ class SnapshotLinkerTest(unittest.TestCase):
         self.assertNotIn('GOOG', self.linker.symbols)
         self.check({'MSFT vs GOOG vs AMZN': ['MSFT', 'GOOGL', 'AMZN'], '$FOX and $LEN.B': ['FOXA', 'LEN']})
 
+    def test_cashtag_code_and_short_lowercase(self):
+        self.check({'const $var = 5; echo $PATH; $HOME/bin; ${TOTAL}': [], 'see $PATH/to/file': [],
+                    'export X=$PATH': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
+                    '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA']})
+
     def test_generic_title_case_names(self):
         self.check({name: [] for name in (
             'Rules for Financial Institutions', 'Critical Metals Supply', 'Public Service Announcement',

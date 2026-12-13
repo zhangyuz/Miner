@@ -84,6 +84,7 @@ _CRYPTO = re.compile(
     r'(?<![A-Za-z0-9])\$(?:' + '|'.join(sorted(ticker_data.CRYPTO_TAGS)) + r')(?![A-Za-z0-9])'
     r'|(?i:(?<![A-Za-z0-9])(?:' + '|'.join(re.escape(w) for w in sorted(ticker_data.CRYPTO_WORDS))
     + r')(?![A-Za-z0-9]))')
+_CODE = re.compile(r'\$\{|\$\(|\becho \$|\bexport \w|\bconst \w')
 _FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
 
 
@@ -346,6 +347,15 @@ class Linker:
         out = []
         for m in _CASHTAG.finditer(text):
             token = m.group(1)
+            if len(token) <= 2 and not token.isupper():
+                continue                              # $u, $f: variables, not tickers
+            line_start = text.rfind('\n', 0, m.start()) + 1
+            line_end = text.find('\n', m.end())
+            line = text[line_start:line_end if line_end >= 0 else len(text)]
+            before = text[m.start() - 1] if m.start() else ''
+            after = text[m.end()] if m.end() < len(text) else ''
+            if _CODE.search(line) or before == '=' or after in ('/', '=', '(', '{', '['):
+                continue                              # shell/code: $PATH/bin, X=$HOME, echo $PATH
             symbol = self.canonical(token)
             if symbol is None and re.search(r'[.\-]', token):
                 token = re.split(r'[.\-]', token)[0]

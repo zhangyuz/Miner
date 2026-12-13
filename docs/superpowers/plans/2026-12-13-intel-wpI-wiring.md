@@ -102,3 +102,12 @@ Mongo 27028 / Qdrant 6343 only; no new dependencies; Python 3.12-compatible code
 ### T9 Compose/Docker + image check
 - env names, volumes; local image build `miner-intel:wave2-test`, offline model load and 32×500-char
   Chinese embed with `--memory 2500m`; peak RSS reported.
+
+## Added during implementation
+10. **Linker below `tickers.min_universe` is not cached** (ticker collection empty or refilling):
+    used once, rebuilt next round, instead of failing linking for 24 h.
+11. **Memory (measured in the arm64 image, offline, `--memory 2500m`):** the embedding process
+    peaks at ~1.97-2.07 GB during model load and holds 1.62-1.67 GB after 32 × 500-char Chinese
+    texts (1.77 GB with onnxruntime's CPU arena on; vectors identical). `runtime.embed_mem_arena`
+    = False; compose `mem_limit` 2560m → 3072m (beat + worker parents + ingest children ~0.13 GB
+    each left almost no headroom at model load).

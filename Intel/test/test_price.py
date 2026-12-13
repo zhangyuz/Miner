@@ -170,6 +170,19 @@ class LoadBarsTest(IntelDbTestCase):
         bars = load_bars(self.db, ['AAA'], ymd(DAYS[10]), 50)['AAA']
         self.assertEqual([(b.close, b.volume) for b in bars], [(1.0, 1.0), (2.0, None), (5.0, 5.0)])
 
+    def test_invalid_rows_do_not_count_against_the_limit(self):
+        insert_bars(self.db, 'AAA', DAYS[:10], [float(i) + 1 for i in range(10)])
+        # a second, broken row on the newest date sorts first (later stored time)
+        self.db[DAILY].insert_one({'ticker': 'AAA', 'interval': '1d', 'close': None,
+                                   'trade_date': DAYS[9].strftime('%Y,%m,%d,16,00,00,000000')})
+        self.db[DAILY].update_one({'ticker': 'AAA', 'close': 8.0}, {'$set': {'close': 0.0}})
+        newest = load_bars(self.db, ['AAA'], ymd(DAYS[9]), 1)['AAA']
+        self.assertEqual(newest, [Bar(date=ymd(DAYS[9]), close=10.0, volume=1e6)])
+        five = load_bars(self.db, ['AAA'], ymd(DAYS[9]), 5)['AAA']
+        self.assertEqual([b.close for b in five], [5.0, 6.0, 7.0, 9.0, 10.0])
+        after = load_bars_after(self.db, ['AAA'], ymd(DAYS[5]), 3)['AAA']
+        self.assertEqual([b.close for b in after], [7.0, 9.0, 10.0])
+
     def test_after_is_strict(self):
         insert_bars(self.db, 'AAA', DAYS[:10], [float(i) + 1 for i in range(10)])
         bars = load_bars_after(self.db, ['AAA'], ymd(DAYS[4]), 3)['AAA']

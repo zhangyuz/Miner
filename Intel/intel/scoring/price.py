@@ -125,19 +125,22 @@ def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: b
                   .find({'ticker': sym, 'interval': '1d', 'trade_date': date_filter},
                         {'_id': 0, 'trade_date': 1, 'close': 1, 'volume': 1})
                   .sort('trade_date', -1 if descending else 1)
-                  .limit(count))
+                  .batch_size(count))
         bars: dict[str, Bar] = {}
-        for doc in cursor:
+        for doc in cursor:              # invalid or repeated rows do not count against ``count``
             bar = _bar(doc)
             if bar is not None and bar.date not in bars:
                 bars[bar.date] = bar
+                if len(bars) == count:
+                    break
+        cursor.close()
         if bars:
             out[sym] = sorted(bars.values(), key=lambda b: b.date)
     return out
 
 
 def load_bars(db: Database, symbols: Iterable[str], as_of: str, count: int) -> dict[str, list[Bar]]:
-    """Up to ``count`` newest valid daily bars dated on or before ``as_of``, oldest first.
+    """Up to ``count`` newest valid daily bars (distinct dates) on or before ``as_of``, oldest first.
 
     Never returns a bar after ``as_of``. Symbols without bars are absent from the result.
     """

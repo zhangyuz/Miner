@@ -82,6 +82,10 @@ def annotate_user(item: Item) -> str:
     return '<item>\n' + '\n'.join(lines) + '\n</item>'
 
 
+# SUMMARY_SYSTEM is about 150 tokens, below the 512-token minimum cacheable prefix, so its
+# cache_control marker usually does nothing. It is kept on purpose: the marker costs nothing, the
+# cached prefix also holds the output schema (a large summary schema can cross 512 tokens), and
+# callers may pass a longer system prompt through the same path.
 SUMMARY_SYSTEM = """\
 You summarise one long text (a video transcript, an article or a report) for a US stock-market \
 intelligence tool used by a Chinese-speaking swing trader. Read the document in the user turn and \

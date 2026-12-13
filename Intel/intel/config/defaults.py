@@ -38,6 +38,19 @@ class Cadence(Section):
     brief_time: HHMM = '08:30'
     close_report_time: HHMM = '17:30'
 
+    @model_validator(mode='after')
+    def _schedulable(self) -> Cadence:
+        """Every value must map onto a schedule (X rows are crontabs: at most hourly)."""
+        if self.x_peak_start_hour >= self.x_peak_end_hour:
+            raise ValueError('x_peak_start_hour must be before x_peak_end_hour')
+        if max(self.x_peak_minutes, self.x_offpeak_minutes) > 60:
+            raise ValueError('X cadence must be at most 60 minutes')
+        too_long = [name for name, value in self.model_dump().items()
+                    if name.endswith('_minutes') and value > 24 * 60]
+        if too_long:
+            raise ValueError(f'cadence above one day: {too_long}')
+        return self
+
 
 class Gdelt(Section):
     min_interval_s: Annotated[float, Field(gt=0)] = 30.0   # 6 s drew 429s in live probes (WP1.4)
@@ -365,6 +378,23 @@ class LlmRuntime(Section):
         return self
 
 
+class Runtime(Section):
+    """WP0.3: schedule cadences not in ``Cadence``, run expiry, health bookkeeping."""
+    gdelt_minutes: Minutes = 60                  # spec §3.3: GDELT hourly
+    theme_metrics_minutes: Minutes = 60          # spec §3.3: hourly theme metrics
+    health_check_minutes: Minutes = 10           # P1 plan: health check every 10 min
+    # A scheduled run left in the queue expires after this share of its interval (P1: 150 s / 3 min).
+    expires_fraction: Annotated[float, Field(gt=0, le=1)] = 0.8
+    daily_expires_minutes: Minutes = 60          # time-of-day runs (after close, briefs)
+    chain_expires_minutes: Minutes = 10          # enrich/annotate enqueued after a round
+    error_chars: Count = 500                     # stored error text per stage
+    # A health alert claimed but unconfirmed for this many check intervals is resent (crash mid-send).
+    pending_resend_after_checks: Count = 2
+    # A stage round holds a lease so it never overlaps itself; a killed holder blocks the stage for
+    # at most this long (below the 30-minute X alert threshold, above any normal round).
+    lease_minutes: Minutes = 15
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -378,6 +408,7 @@ class IntelSettings(Section):
     gdelt_client: GdeltClient = GdeltClient()
     price: PriceCfg = PriceCfg()
     llm_runtime: LlmRuntime = LlmRuntime()
+    runtime: Runtime = Runtime()
 
 
 DEFAULTS = IntelSettings()

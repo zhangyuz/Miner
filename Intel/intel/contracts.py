@@ -413,6 +413,7 @@ class Alert(Contract):
 
 class StageState(Contract):
     name: str
+    since: UtcDatetime | None = None          # first recorded round (staleness of never-ok stages)
     last_ok_at: UtcDatetime | None = None
     last_error: str = ''
     last_error_at: UtcDatetime | None = None

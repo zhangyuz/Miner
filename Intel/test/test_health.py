@@ -1,0 +1,216 @@
+"""Stage health: one alert per outage, one recovery, never two emails for one event."""
+import os
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
+from intel.config import DEFAULTS
+from intel.contracts import Alert, StageState
+from intel.health import check_stale, mail_receivers, record_error, record_ok
+from intel.store import find, get, insert_new, set_fields
+
+from _intel_testdb import IntelDbTestCase
+
+T0 = datetime(2026, 12, 14, 15, 0)
+RECEIVERS = ['me@example.com']
+
+
+class FakeSend:
+    def __init__(self, result=True):
+        self.result = result
+        self.calls = []
+
+    def __call__(self, subject, body, receivers):
+        self.calls.append((subject, body, receivers))
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def minutes(n):
+    return T0 + timedelta(minutes=n)
+
+
+class HealthTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        self.send = FakeSend()
+
+    def check(self, now, settings=DEFAULTS, receivers=RECEIVERS):
+        return check_stale(self.db, settings, now, send=self.send, receivers=receivers)
+
+    def state(self, name='x'):
+        return get(self.db, StageState, name=name)
+
+    def health_alerts(self):
+        return find(self.db, Alert, {'kind': 'health'}, sort=[('created_at', 1)])
+
+    def stop_x_for(self, total_minutes, step=3):
+        """X ok at T0, then every ``step`` minutes a failed round and a health check."""
+        record_ok(self.db, 'x', now=T0)
+        sent = []
+        for m in range(step, total_minutes + 1, step):
+            record_error(self.db, 'x', RuntimeError('timeline empty'), now=minutes(m))
+            sent += self.check(minutes(m))
+        return sent
+
+    # ------------------------------------------------------------ recording
+
+    def test_record_ok_and_error_keep_other_fields(self):
+        record_ok(self.db, 'x', now=T0)
+        set_fields(self.db, StageState, {'name': 'x'}, alerted=True, watermark=T0)
+        record_error(self.db, 'x', 'e' * 2000, now=minutes(1))
+        record_ok(self.db, 'x', now=minutes(2))
+        s = self.state()
+        self.assertEqual((s.last_ok_at, s.last_error_at, s.alerted, s.watermark),
+                         (minutes(2), minutes(1), True, T0))
+        self.assertEqual(len(s.last_error), DEFAULTS.runtime.error_chars)
+
+    def test_error_from_exception_without_message_names_its_type(self):
+        record_error(self.db, 'news', TimeoutError(), now=T0)
+        self.assertEqual(self.state('news').last_error, 'TimeoutError')
+
+    # ------------------------------------------------------------ acceptance #10
+
+    def test_acceptance_10_stop_x_for_31_minutes_alerts_once(self):
+        alerts = self.stop_x_for(33)
+        self.assertEqual(len(self.send.calls), 1)
+        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{T0.isoformat()}'])
+        subject, body, receivers = self.send.calls[0]
+        self.assertIn('x', subject)
+        self.assertIn('timeline empty', body)
+        self.assertEqual(receivers, RECEIVERS)
+        self.assertTrue(self.state().alerted)
+        self.assertEqual(self.health_alerts()[0].status, 'sent')
+        # still down: further checks send nothing
+        self.assertEqual(self.check(minutes(60)), [])
+        self.assertEqual(len(self.send.calls), 1)
+
+    def test_acceptance_10_restore_sends_one_recovery(self):
+        self.stop_x_for(33)
+        record_ok(self.db, 'x', now=minutes(36))
+        recovered = self.check(minutes(36))
+        self.check(minutes(39))
+        self.check(minutes(42))
+        self.assertEqual(len(self.send.calls), 2)
+        self.assertEqual([a.alert_id for a in recovered],
+                         [f'health:x:{T0.isoformat()}:recovered'])
+        self.assertIn('recovered', self.send.calls[1][0])
+        self.assertFalse(self.state().alerted)
+
+    def test_not_alerted_at_exactly_the_threshold(self):
+        self.stop_x_for(30)
+        self.assertEqual(self.send.calls, [])
+
+    # ------------------------------------------------------------ what counts as down
+
+    def test_worker_stopped_without_errors_still_alerts(self):
+        record_ok(self.db, 'news', now=T0)
+        self.check(minutes(31))
+        self.assertEqual(len(self.send.calls), 1)
+
+    def test_never_ran_stage_is_not_alerted(self):
+        self.check(minutes(500))
+        self.assertEqual(self.send.calls, [])
+
+    def test_never_succeeded_stage_alerts_after_threshold_from_first_record(self):
+        record_error(self.db, 'youtube', 'blocked', now=T0)
+        record_error(self.db, 'youtube', 'blocked', now=minutes(60))
+        self.assertEqual(self.state('youtube').since, T0)
+        self.assertEqual(self.check(minutes(120)), [])
+        alerts = self.check(minutes(121))
+        self.assertEqual([a.alert_id for a in alerts], ['health:youtube:never'])
+
+    def test_since_set_once_by_first_record(self):
+        record_ok(self.db, 'news', now=T0)
+        record_error(self.db, 'news', 'e', now=minutes(5))
+        record_ok(self.db, 'news', now=minutes(9))
+        self.assertEqual(self.state('news').since, T0)
+
+    def test_threshold_per_stage_from_settings(self):
+        record_ok(self.db, 'youtube', now=T0)
+        self.check(minutes(119))
+        self.assertEqual(self.send.calls, [])
+        self.check(minutes(121))
+        self.assertEqual(len(self.send.calls), 1)
+        settings = DEFAULTS.model_copy(update={'health': DEFAULTS.health.model_copy(update={
+            'stale_minutes': DEFAULTS.health.stale_minutes.model_copy(update={'x': 5})})})
+        record_ok(self.db, 'x', now=minutes(121))
+        self.check(minutes(127), settings=settings)
+        self.assertEqual(len(self.send.calls), 2)
+        self.assertEqual(self.send.calls[1][0], 'Intel: x down')
+
+    def test_stage_without_threshold_is_ignored(self):
+        record_error(self.db, 'annotate', 'quota', now=T0)
+        self.check(minutes(500))
+        self.assertEqual(self.send.calls, [])
+
+    # ------------------------------------------------------------ delivery
+
+    def test_no_receivers_logs_only(self):
+        record_ok(self.db, 'x', now=T0)
+        with self.assertLogs('Intel.health', level='WARNING'):
+            alerts = self.check(minutes(31), receivers=[])
+        self.assertEqual(self.send.calls, [])
+        self.assertEqual((alerts[0].status, alerts[0].channels), ('sent', ['log']))
+        self.assertTrue(self.state().alerted)
+
+    def test_failed_send_is_retried_then_settles(self):
+        record_ok(self.db, 'x', now=T0)
+        self.send.result = False
+        self.check(minutes(31))
+        self.assertEqual(self.health_alerts()[0].status, 'failed')
+        self.assertFalse(self.state().alerted)
+        self.send.result = True
+        self.check(minutes(41))
+        self.check(minutes(51))
+        self.assertEqual(len(self.send.calls), 2)
+        self.assertEqual(self.health_alerts()[0].status, 'sent')
+        self.assertTrue(self.state().alerted)
+
+    def test_fresh_pending_claim_not_resent_stale_one_is(self):
+        """A crash between claim and send leaves a pending alert. While it may still be in flight
+        it is not resent; older than 2 health-check intervals it counts as failed (at least once)."""
+        record_ok(self.db, 'x', now=T0)
+        insert_new(self.db, [Alert(alert_id=f'health:x:{T0.isoformat()}', kind='health',
+                                   ref_id='x:down', created_at=minutes(31))])
+        self.check(minutes(34))
+        self.check(minutes(51))                    # 20 min after the claim: still in flight
+        self.assertEqual(self.send.calls, [])
+        self.assertFalse(self.state().alerted)
+        self.check(minutes(52))                    # 21 min: stale -> resend
+        self.check(minutes(55))
+        self.assertEqual(len(self.send.calls), 1)
+        self.assertEqual(self.health_alerts()[0].status, 'sent')
+        self.assertTrue(self.state().alerted)
+
+    def test_retry_claim_ages_from_the_retry(self):
+        """A failed send re-claimed later is in flight from that retry, not from its creation."""
+        record_ok(self.db, 'x', now=T0)
+        self.send.result = False
+        self.check(minutes(31))                    # attempt 1 fails
+        self.send.result = RuntimeError('worker killed mid-send')
+        with self.assertRaises(RuntimeError):
+            self.check(minutes(41))                # attempt 2 crashes: left pending
+        self.assertEqual([u.at for u in self.health_alerts()[0].updates], [minutes(31), minutes(41)])
+        self.send.result = True
+        self.check(minutes(61))                    # 20 min after the retry: not resent
+        self.assertEqual(len(self.send.calls), 2)
+        self.check(minutes(62))
+        self.assertEqual(len(self.send.calls), 3)
+        self.assertEqual(self.health_alerts()[0].status, 'sent')
+
+    def test_second_outage_gets_its_own_alert(self):
+        self.stop_x_for(33)
+        record_ok(self.db, 'x', now=minutes(40))
+        self.check(minutes(40))
+        self.check(minutes(80))
+        self.assertEqual([a.alert_id for a in self.health_alerts()],
+                         [f'health:x:{T0.isoformat()}', f'health:x:{T0.isoformat()}:recovered',
+                          f'health:x:{minutes(40).isoformat()}'])
+        self.assertEqual(len(self.send.calls), 3)
+
+    def test_mail_receivers_from_env(self):
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ' a@example.com, ,b@example.com '}):
+            self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(mail_receivers(), [])

@@ -7,10 +7,11 @@ the intel beat starts; US market holidays count as weekdays (the stages themselv
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from celery import Task
 from celery.schedules import crontab
+from celery.utils.time import ffwd
 
 from intel.config import IntelSettings
 from intel.tasks import ingest, process
@@ -21,8 +22,20 @@ WEEKEND = 'sat,sun'
 
 
 class UtcCrontab(crontab):
-    """A crontab read in UTC, whatever the Celery app's timezone (America/Toronto)."""
+    """A crontab read in UTC, whatever the Celery app's timezone (America/Toronto).
+
+    Beat passes ``now`` and ``last_run_at`` aware in the app timezone. celery 5.7 converts them
+    to ``tz``; 5.6.3 (pinned in uv.lock for the container) matches the fields against whatever
+    timezone they carry, so both are converted to UTC here before the crontab arithmetic.
+    """
     tz = timezone.utc
+
+    def now(self) -> datetime:
+        return self.maybe_make_aware(super().now()).astimezone(timezone.utc)
+
+    def remaining_delta(self, last_run_at: datetime, tz=None, ffwd=ffwd):
+        last_run_at = self.maybe_make_aware(last_run_at).astimezone(timezone.utc)
+        return super().remaining_delta(last_run_at, tz, ffwd)
 
 
 Schedule = crontab | timedelta

@@ -1,6 +1,12 @@
 """Schedule table, queue routing and the stage runner behind every intel task."""
+import os
+import re
+import subprocess
+import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from celery.schedules import crontab
@@ -83,9 +89,12 @@ class ScheduleTest(unittest.TestCase):
         self.assertIsInstance(s, UtcCrontab)
         self.assertEqual((s.hour, s.minute, s.day_of_week), ({6}, {0}, set(range(7))))
         self.assertEqual(gdelt.expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
-        # due at 06:00 UTC in winter (01:00 Toronto) and in summer (02:00 Toronto): no DST drift
-        for now in (datetime(2026, 12, 14, 6, 0, 30, tzinfo=timezone.utc),
+        # due at 06:00 UTC in winter (01:00 Toronto) and in summer (02:00 Toronto): no DST drift.
+        # Beat passes Toronto-aware times; CeleryVersionsTest repeats this under uv.lock's celery.
+        et = ZoneInfo('America/Toronto')
+        for utc in (datetime(2026, 12, 14, 6, 0, 30, tzinfo=timezone.utc),
                     datetime(2026, 7, 14, 6, 0, 30, tzinfo=timezone.utc)):
+            now = utc.astimezone(et)
             sched = UtcCrontab(minute=0, hour=6, app=app, nowfun=lambda now=now: now)
             due, _ = sched.is_due(now - timedelta(days=1))
             self.assertTrue(due, now)
@@ -120,6 +129,46 @@ class ScheduleTest(unittest.TestCase):
         n = register_schedules(Sender(), DEFAULTS)
         self.assertEqual(n, len(build_schedules(DEFAULTS)))
         self.assertIn(('intel-news', 'intel.tasks.ingest.collect_news', 240), calls)
+
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def locked_celery_version() -> str:
+    lock = (REPO / 'uv.lock').read_text()
+    return re.search(r'name = "celery"\nversion = "([^"]+)"', lock).group(1)
+
+
+def cached_celery(version: str) -> Path | None:
+    """A celery ``version`` unpacked in the local uv cache (production pins it; conda may differ)."""
+    for info in sorted(Path.home().glob(f'.cache/uv/archive-v0/*/celery-{version}.dist-info')):
+        if (info.parent / 'celery' / 'schedules.py').exists():
+            return info.parent
+    return None
+
+
+class CeleryVersionsTest(unittest.TestCase):
+    """Due times as beat computes them (Toronto-aware now and last_run_at), under the installed
+    celery and under the version uv.lock pins for the container (their crontab code differs)."""
+
+    def run_check(self, celery_dir: Path | None):
+        paths = [str(celery_dir)] if celery_dir else []
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+            paths + [os.environ.get('PYTHONPATH', '')]))
+        out = subprocess.run([sys.executable, str(Path(__file__).with_name('_schedule_due_check.py'))],
+                             capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
+        return out.stdout.split()[-1]
+
+    def test_installed_celery(self):
+        self.run_check(None)
+
+    def test_locked_celery(self):
+        version = locked_celery_version()
+        celery_dir = cached_celery(version)
+        if celery_dir is None:
+            self.skipTest(f'celery {version} (uv.lock) not in the uv cache; run `uv sync` once')
+        self.assertEqual(self.run_check(celery_dir), version)
 
 
 class RoutingTest(unittest.TestCase):

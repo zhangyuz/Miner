@@ -105,6 +105,8 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
         title = title[:cfg.max_title_chars]
         text = _plain(entry.get('summary', '')) or title
         author = _host(link)
+    if not text:                          # no title and no summary: nothing to read
+        return None
     published = min(_entry_time(entry) or now, now)
     return Item(item_id='rss:' + hashlib.sha1(ident.encode()).hexdigest(), kind=ItemKind.NEWS,
                 source_key=source.key, author=author or source.name, published_at=published,

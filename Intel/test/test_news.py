@@ -81,6 +81,14 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(fed.url, 'https://news.google.com/rss/articles/CBMiSyntheticFedArticle01?oc=5')
         self.assertEqual(fed.item_id, 'rss:' + sha1('CBMiSyntheticFedArticle01'))
 
+    def test_entry_with_empty_title_and_text_skipped(self):
+        date = '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>'
+        body = feed(f'<title></title><guid>e-1</guid><description><![CDATA[<p> </p>]]></description>{date}',
+                    f'<guid>e-2</guid>{date}',
+                    f'<title>Only a headline here</title><guid>e-3</guid>{date}')
+        got = news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
+        self.assertEqual([i.title for i in got], ['Only a headline here'])
+
     def test_title_unescaped_stripped_and_capped(self):
         date = '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>'
         body = feed(f'<title><![CDATA[<b>Fed</b> &amp; markets &#8212; S&P 500 < 5000]]></title>'

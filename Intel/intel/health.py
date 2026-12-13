@@ -9,8 +9,12 @@ Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, s
 marked sent/failed afterwards, so a crash or a second check never sends one event twice:
 - down     ``health:<stage>:<last_ok_at ISO | never>``   ref_id ``<stage>:down``
 - recovery ``<down alert id>:recovered``                  ref_id ``<stage>:up``
+- skipped ``health:<stage>:skip:<note>``                   ref_id ``<stage>:skipped``
 A failed send is retried by the next check; a claim left pending by a crash mid-send is resent once
 it is older than ``runtime.pending_resend_after_checks`` check intervals.
+
+Skipped notes (``RoundResult.skipped``: X disabled, page overflow) leave the round ok, so they never
+make a stage stale; each distinct note of a stage is announced once (``note_skipped``).
 Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, alerts are logged only.
 """
 from __future__ import annotations
@@ -142,6 +146,38 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
                 set_fields(db, StageState, _key(name), alerted=False)
         else:
             continue
+        if alert is not None:
+            out.append(alert)
+    return out
+
+
+def _skip_message(name: str, note: str, now: datetime) -> tuple[str, str]:
+    subject = f'Intel: {name} skipped'
+    body = (f'Stage {name} skipped part of its work (the stage still counts as healthy):\n'
+            f'{note}\nFirst seen: {_fmt(now)}\nThis note is sent once.\n')
+    return subject, body
+
+
+def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[str],
+                 now: datetime | None = None, send: Send | None = None,
+                 receivers: list[str] | None = None) -> list[Alert]:
+    """Announce each of stage ``name``'s skipped ``notes`` once (``health.notify_skipped``).
+
+    Returns the alerts sent or attempted by this call; a failed send is retried on the next round
+    that reports the same note.
+    """
+    if not settings.health.notify_skipped:
+        return []
+    now = now or utcnow()
+    send = send or send_plain_email
+    receivers = mail_receivers() if receivers is None else receivers
+    runtime = settings.runtime
+    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
+    out: list[Alert] = []
+    for note in dict.fromkeys(notes):
+        aid = alert_id(AlertKind.HEALTH, f'{name}:skip:{note}')
+        _, alert = _deliver(db, aid, f'{name}:skipped', *_skip_message(name, note, now), now,
+                            receivers, send, stale_after)
         if alert is not None:
             out.append(alert)
     return out

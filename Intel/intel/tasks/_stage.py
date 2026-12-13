@@ -8,7 +8,7 @@ from pymongo.database import Database
 
 from intel.config import DEFAULTS, IntelSettings, load_settings
 from intel.contracts import RoundResult
-from intel.health import record_error, record_ok
+from intel.health import note_skipped, record_error, record_ok
 from intel.store import ensure_indexes, intel_db
 from intel.tasks._env import with_env_paths
 from intel.tasks._lease import Leases, default_leases
@@ -106,6 +106,12 @@ def _run_round(name: str, fn: Round, then: After | None, db: Database,
     else:
         record_error(db, name, '; '.join(result.errors) or 'round failed', limit=limit)
         _logger.warning('stage %s round failed: %s', name, result.errors)
+    if result.skipped:
+        _logger.info('stage %s skipped: %s', name, result.skipped)
+        try:
+            note_skipped(db, settings, name, result.skipped)
+        except Exception:  # pylint: disable=broad-exception-caught  # a note never fails a stage
+            _logger.exception('could not announce the skipped notes of stage %s', name)
     if then is not None:
         try:
             then(db, settings, result)

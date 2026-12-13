@@ -562,8 +562,20 @@ class ChunkTest(ClientTestBase):
             update={'cache_dir': str(Path(self.tmp.name) / 'from-settings')})})
         client = GdeltClient(settings, session=FakeSession(ok('{}')), limiter=self.limiter,
                              now=self.clock.utcnow)
-        client.timeline('uranium', *YEAR)
+        client.timeline('uranium', datetime(2025, 11, 1), datetime(2026, 11, 1))     # settled: on disk
         self.assertEqual(len(list((Path(self.tmp.name) / 'from-settings').rglob('*.json'))), 1)
+
+    def test_non_final_chunk_kept_in_memory_only(self):
+        client = self.client(synthetic, synthetic)
+        window = (datetime(2026, 12, 13, 12), datetime(2026, 12, 13, 18))
+        client.timeline('uranium', *window, Resolution.HOUR)
+        self.assertEqual(list(Path(self.tmp.name).rglob('*.json')), [])
+        client.timeline('uranium', *window, Resolution.HOUR)                  # served from memory
+        self.assertEqual(len(self.session.calls), 1)
+        self.clock.advance(DEFAULTS.gdelt_client.recent_ttl_s + 1)
+        client.timeline('uranium', *window, Resolution.HOUR)
+        self.assertEqual(len(self.session.calls), 2)
+        self.assertEqual(list(Path(self.tmp.name).rglob('*.json')), [])
 
 
 if __name__ == '__main__':

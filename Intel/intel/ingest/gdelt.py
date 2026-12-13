@@ -2,8 +2,8 @@
 
 ``build_query`` turns theme keywords into a GDELT query; ``GdeltClient.timeline`` returns per-bucket
 article counts (``value``) and GDELT's total monitored articles (``norm``) for a half-open window
-``[start, end)`` at day, hour or 15-minute resolution. Everything is naive UTC. No Mongo: responses
-are cached on disk, one JSON file per request. Plan: docs/superpowers/plans/2026-12-13-intel-wp1.4.md.
+``[start, end)`` at day, hour or 15-minute resolution. Everything is naive UTC. No Mongo: settled
+responses are cached on disk (one JSON file per request), recent ones in memory for a short TTL. Plan: docs/superpowers/plans/2026-12-13-intel-wp1.4.md.
 """
 from __future__ import annotations
 
@@ -241,6 +241,10 @@ class GdeltClient:
         self._limiter = limiter
         self._cache = cache or DiskCache(self._cfg.cache_dir, now=now)
         self._now = now
+        # Chunks fetched before they settled: kept for recent_ttl_s in memory only, so the disk holds
+        # just final chunks and does not grow with every hourly run.
+        self._recent: dict[str, tuple[datetime, dict]] = {}
+        self._recent_lock = threading.Lock()
 
     # ------------------------------------------------------------------ public
 
@@ -299,12 +303,32 @@ class GdeltClient:
         final_after = hi + timedelta(hours=self._cfg.settle_hours)
         body = self._cache.get(params, self._cfg.recent_ttl_s, final_after=final_after)
         if body is None:
+            body = self._recent_get(params)
+        if body is None:
             body = self._fetch(params, deadline)
             rows = _parse(body, resolution)        # validate before caching
-            self._cache.put(params, body)
+            if self._now() >= final_after:
+                self._cache.put(params, body)
+            else:
+                self._recent_put(params, body)
         else:
             rows = _parse(body, resolution)
         return [r for r in rows if lo <= r[0] < hi]
+
+    def _recent_get(self, params: dict) -> dict | None:
+        key = DiskCache._canonical(params)
+        with self._recent_lock:
+            hit = self._recent.get(key)
+        if hit is None or (self._now() - hit[0]).total_seconds() > self._cfg.recent_ttl_s:
+            return None
+        return hit[1]
+
+    def _recent_put(self, params: dict, body: dict) -> None:
+        now, ttl = self._now(), self._cfg.recent_ttl_s
+        with self._recent_lock:
+            for key in [k for k, (at, _) in self._recent.items() if (now - at).total_seconds() > ttl]:
+                del self._recent[key]
+            self._recent[DiskCache._canonical(params)] = (now, body)
 
     def _fetch(self, params: dict, deadline: datetime | None) -> dict:
         cfg = self._cfg

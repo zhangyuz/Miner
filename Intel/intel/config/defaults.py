@@ -145,8 +145,10 @@ class NewsCfg(Section):
     max_text_chars: Count = 2000
     # A feed whose newest entry is older than this counts as failed (silently dead feeds).
     stale_feed_hours: Count = 96
-    # Regexes searched in the cleaned title; matches are not news (quote pages, bare tickers).
-    exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'^\S+$']
+    # Regexes searched in the cleaned title; matches are not news (quote and analysis pages,
+    # section landing pages, bare tickers).
+    exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',
+                                         r'\| Breaking Stock Market News', r'^\S+$']
     rss_flash_default: bool = False              # 快讯源 is opt-in: the user marks them (spec J7)
     youtube_handle_url: str = 'https://www.youtube.com/@{}'
     # slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved to
@@ -164,8 +166,11 @@ class NewsCfg(Section):
                               'https://www.bloomberg.com/feeds/markets/news.rss', False),
         'bloomberg_economics': ('Bloomberg Economics',
                                 'https://www.bloomberg.com/feeds/economics/news.rss', False),
+        # Quote pages excluded in the query (they filled all 100 slots on 2026-12-13); 3 days so a
+        # weekend still has Friday's articles (when:1d on a Sunday returned none).
         'reuters_markets': ('Reuters Markets', 'https://news.google.com/rss/search?q=site:reuters.com/'
-                            'markets+when:1d&hl=en-US&gl=US&ceid=US:en', False),
+                            'markets+-%22Stock+Price%22+-%22Stock+Analysis%22+when:3d'
+                            '&hl=en-US&gl=US&ceid=US:en', False),
         'reuters_business': ('Reuters Business', 'https://news.google.com/rss/search?q=site:reuters.com/'
                              'business+when:1d&hl=en-US&gl=US&ceid=US:en', False),
     }

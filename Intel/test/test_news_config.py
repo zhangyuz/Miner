@@ -16,6 +16,11 @@ class NewsDefaultsTest(unittest.TestCase):
         for slug, (name, url, flash) in feeds.items():
             self.assertTrue(name and url.startswith('https://'), slug)
             self.assertFalse(flash, slug)          # the user marks 快讯源 (spec J7)
+
+    def test_reuters_markets_query_excludes_quote_pages(self):
+        url = DEFAULTS.news.default_feeds['reuters_markets'][1]
+        self.assertIn('-%22Stock+Price%22+-%22Stock+Analysis%22', url)
+        self.assertIn('when:3d', url)
         self.assertFalse(DEFAULTS.news.rss_flash_default)
 
 

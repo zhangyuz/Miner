@@ -81,6 +81,18 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(fed.url, 'https://news.google.com/rss/articles/CBMiSyntheticFedArticle01?oc=5')
         self.assertEqual(fed.item_id, 'rss:' + sha1('CBMiSyntheticFedArticle01'))
 
+    def test_section_and_quote_pages_dropped(self):
+        date = '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>'
+        src = '<source url="https://www.example-wire.com">Example Wire</source>'
+        body = feed(f'<title>Commodities Market Headlines | Breaking Stock Market News - Example Wire'
+                    f'</title><guid>s-1</guid>{date}{src}',
+                    f'<title>2419.HK Stock Analysis: Prediction, Earnings, Dividend - Example Wire'
+                    f'</title><guid>s-2</guid>{date}{src}',
+                    f'<title>Gold slides as dollar firms - Example Wire</title><guid>s-3</guid>'
+                    f'{date}{src}')
+        got = news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
+        self.assertEqual([i.title for i in got], ['Gold slides as dollar firms'])
+
     def test_excluded_titles_dropped(self):
         cfg = CFG.model_copy(update={'exclude_title_patterns': ['^Stocks ']})
         titles = {i.title for i in items_of('rss_basic.xml', cfg=cfg)}

@@ -154,3 +154,66 @@ class HsiPeStoreTest(unittest.TestCase):
         self.assertEqual(self.snapshot(), first)
         self.assertIn(('spx', datetime(2026, 11, 2), 'gurufocus', 25.0, True), first)
         self.assertEqual(len(first), 6)          # spx + 2 anchors + 3 derived, one per (idx, day)
+
+
+from unittest.mock import Mock  # noqa: E402
+
+from browserscraper import MarketValuationScraper  # noqa: E402
+
+SCRAPER = 'browserscraper._market_valuation_scraper'
+
+
+def page(*days):
+    return DataFrame({'Date': [f'{d[:4]}-{d[4:6]}-{d[6:]}' for d in days], 'Value': ['12.0'] * len(days),
+                      'YOY (%)': ['-'] * len(days)})
+
+
+class HsiPeFlowTest(unittest.TestCase):
+    def setUp(self):
+        self.scraper = MarketValuationScraper.get_instance()
+        self.consumed = 0
+
+    def pages(self, *pages):
+        def gen(idx):
+            for p in pages:
+                self.consumed += 1
+                yield p
+        return gen
+
+    def test_hsi_update_recomputes_from_earliest_new_anchor(self):
+        calendar = Mock()
+        calendar.last_closed_trade_date.return_value = '20261202'
+        latest = Mock(trade_date=datetime(2026, 12, 2))
+        with patch.object(self.scraper, '_iter_pe_pages', self.pages(page('20261201', '20261101'), page('20261001'))), \
+                patch.object(self.scraper, '_tcs', calendar), \
+                patch(f'{SCRAPER}.store_hsi_anchors', side_effect=[['20261201', '20261101'], []]), \
+                patch(f'{SCRAPER}.recompute_hsi_derived') as recompute, \
+                patch(f'{SCRAPER}.MarketPe.series') as series:
+            series.return_value.order_by.return_value.first.return_value = latest
+            self.assertTrue(self.scraper.update_idx_pe_to_latest.__wrapped__(self.scraper, 'hsi'))
+        recompute.assert_called_once_with('20261101')
+
+    def test_hsi_update_reports_failure_when_series_is_behind(self):
+        calendar = Mock()
+        calendar.last_closed_trade_date.return_value = '20261203'
+        latest = Mock(trade_date=datetime(2026, 12, 2))
+        with patch.object(self.scraper, '_iter_pe_pages', self.pages(page('20261201'))), \
+                patch.object(self.scraper, '_tcs', calendar), \
+                patch(f'{SCRAPER}.store_hsi_anchors', return_value=[]), \
+                patch(f'{SCRAPER}.recompute_hsi_derived'), \
+                patch(f'{SCRAPER}.MarketPe.series') as series:
+            series.return_value.order_by.return_value.first.return_value = latest
+            self.assertFalse(self.scraper.update_idx_pe_to_latest.__wrapped__(self.scraper, 'hsi'))
+
+    def test_hsi_scrape_stops_after_page_with_known_rows(self):
+        with patch.object(self.scraper, '_iter_pe_pages',
+                          self.pages(page('20261201', '20261101'), page('20261001', '20260901'), page('20260801'))), \
+                patch(f'{SCRAPER}.store_hsi_anchors', side_effect=[['20261101', '20261201'], ['20261001']]):
+            self.assertEqual(self.scraper.scrape_hsi_anchors(), ['20261101', '20261201', '20261001'])
+        self.assertEqual(self.consumed, 2)
+
+    def test_full_hsi_scrape_reads_every_page(self):
+        with patch.object(self.scraper, '_iter_pe_pages', self.pages(page('20261201'), page('20261101'), page('20261001'))), \
+                patch(f'{SCRAPER}.store_hsi_anchors', side_effect=[[], [], ['20261001']]):
+            self.assertEqual(self.scraper.scrape_hsi_anchors(full=True), ['20261001'])
+        self.assertEqual(self.consumed, 3)

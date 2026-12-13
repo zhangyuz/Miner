@@ -130,6 +130,18 @@ class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
 
 
+class Runtime(Section):
+    """WP0.3: schedule cadences not in ``Cadence``, run expiry, health bookkeeping."""
+    gdelt_minutes: Minutes = 60                  # spec §3.3: GDELT hourly
+    theme_metrics_minutes: Minutes = 60          # spec §3.3: hourly theme metrics
+    health_check_minutes: Minutes = 10           # P1 plan: health check every 10 min
+    # A scheduled run left in the queue expires after this share of its interval (P1: 150 s / 3 min).
+    expires_fraction: Annotated[float, Field(gt=0, le=1)] = 0.8
+    daily_expires_minutes: Minutes = 60          # time-of-day runs (after close, briefs)
+    chain_expires_minutes: Minutes = 10          # enrich/annotate enqueued after a round
+    error_chars: Count = 500                     # stored error text per stage
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -137,6 +149,7 @@ class IntelSettings(Section):
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
     health: Health = Health()
+    runtime: Runtime = Runtime()
 
 
 DEFAULTS = IntelSettings()

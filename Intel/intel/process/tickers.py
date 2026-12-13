@@ -11,15 +11,17 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import ahocorasick
 from pymongo.collection import Collection
 from pymongo.database import Database
 
-from intel.config.defaults import DEFAULTS, TickerCfg
-from intel.contracts import MentionSource, TickerMention
+from intel.config import load_settings
+from intel.config.defaults import DEFAULTS, IntelSettings, TickerCfg
+from intel.contracts import Item, MentionSource, RoundResult, TickerMention, utcnow
+from intel.store import add_to_set, find, set_fields
 from intel.process import ticker_data
 
 _CONNECTORS = frozenset({'and', 'of', '&', 'the', 'for', 'de'})
@@ -304,3 +306,44 @@ def build_dictionary(source: Database | Collection | Iterable[Mapping],
         _cache.clear()
         _cache[digest] = linker
     return linker
+
+
+# ---------------------------------------------------------------- the stage
+
+@dataclass
+class LinkResult(RoundResult):
+    """A linking round; ``mentions`` maps each linked item to its mentions (cashtag or name)."""
+    mentions: dict[str, list[TickerMention]] = field(default_factory=dict)
+
+
+def link_items(db: Database, settings: IntelSettings | None = None,
+               linker: Linker | None = None) -> LinkResult:
+    """Link items whose ``linked_at`` is null: add found symbols to ``Item.tickers`` (existing ones
+    kept) and stamp ``linked_at``. The universe is read from ``db`` unless ``linker`` is given."""
+    cfg = (settings or load_settings(db)).tickers
+    result = LinkResult()
+    linker = linker or build_dictionary(db, cfg)
+    if len(linker.symbols) < cfg.min_universe:
+        result.fail(f'ticker universe has {len(linker.symbols)} symbols (< {cfg.min_universe}); '
+                    f'nothing linked')
+        return result
+    failed: list[str] = []
+    for _ in range(cfg.max_batches):
+        batch = find(db, Item, {'linked_at': None, 'item_id': {'$nin': failed}},
+                     limit=cfg.batch_size)
+        if not batch:
+            break
+        for it in batch:
+            key = {'item_id': it.item_id}
+            try:
+                mentions = linker.link(f'{it.title}\n{it.text}' if it.title else it.text)
+                if mentions:
+                    add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
+                set_fields(db, Item, key, linked_at=utcnow())
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                failed.append(it.item_id)
+                result.fail(f'{it.item_id}: {type(exc).__name__}: {exc}')
+                continue
+            result.mentions[it.item_id] = mentions
+            result.saved += 1
+    return result

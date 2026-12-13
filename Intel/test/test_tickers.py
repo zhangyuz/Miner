@@ -2,9 +2,12 @@
 import json
 import unittest
 from pathlib import Path
-
 from intel.config import DEFAULTS, load_settings, save_overrides
-from intel.process.tickers import build_dictionary, name_forms
+from datetime import datetime
+
+from intel.contracts import Item
+from intel.process.tickers import build_dictionary, link_items, name_forms
+from intel.store import find, get, save_items
 
 from _intel_testdb import IntelDbTestCase
 
@@ -188,6 +191,60 @@ class DictionaryCacheTest(IntelDbTestCase):
         linker = build_dictionary(self.db, CFG)
         self.assertEqual(linker.universe_hash, build_dictionary(universe_rows(), CFG).universe_hash)
         self.assertEqual(symbols(linker, '$AAPL'), ['AAPL'])
+
+
+SMALL = DEFAULTS.model_copy(update={'tickers': CFG.model_copy(update={'min_universe': 50})})
+T0 = datetime(2026, 12, 13, 15, 0)
+
+
+def item(n: int, text: str, title: str = '', tickers: list[str] | None = None) -> Item:
+    return Item(item_id=f'x:{n}', kind='tweet', source_key='x:someone', published_at=T0,
+                fetched_at=T0, text=text, title=title, tickers=tickers or [])
+
+
+class LinkItemsTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        self.db['ticker'].insert_many([dict(r) for r in universe_rows()])
+
+    def test_link_items_merges_and_marks(self):
+        save_items(self.db, [item(1, '$NVDA and Apple', tickers=['MSFT']),
+                             item(2, 'nothing to see'),
+                             item(3, '英伟达大涨', title='Tesla news')])
+        result = link_items(self.db, SMALL)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(result.saved, 3)
+        self.assertEqual(get(self.db, Item, item_id='x:1').tickers, ['MSFT', 'NVDA', 'AAPL'])
+        self.assertEqual(get(self.db, Item, item_id='x:2').tickers, [])
+        self.assertEqual(get(self.db, Item, item_id='x:3').tickers, ['TSLA', 'NVDA'])
+        self.assertEqual(find(self.db, Item, {'linked_at': None}), [])
+        self.assertEqual([(m.symbol, m.source) for m in result.mentions['x:1']],
+                         [('NVDA', 'cashtag'), ('AAPL', 'name')])
+        self.assertEqual(result.mentions['x:2'], [])
+        self.assertEqual([m.symbol for m in result.mentions['x:3']], ['TSLA', 'NVDA'])
+
+    def test_second_round_links_nothing(self):
+        save_items(self.db, [item(1, '$NVDA')])
+        link_items(self.db, SMALL)
+        first = get(self.db, Item, item_id='x:1')
+        again = link_items(self.db, SMALL)
+        self.assertEqual((again.ok, again.saved, again.mentions), (True, 0, {}))
+        self.assertEqual(get(self.db, Item, item_id='x:1'), first)
+
+    def test_batches_until_done(self):
+        save_items(self.db, [item(n, f'$AAPL {n}') for n in range(7)])
+        cfg = SMALL.tickers.model_copy(update={'batch_size': 2, 'max_batches': 3})
+        result = link_items(self.db, SMALL.model_copy(update={'tickers': cfg}))
+        self.assertEqual(result.saved, 6)
+        self.assertEqual(len(find(self.db, Item, {'linked_at': None})), 1)
+
+    def test_small_universe_fails_without_marking(self):
+        save_items(self.db, [item(1, '$NVDA')])
+        result = link_items(self.db, DEFAULTS)            # 160 symbols < min_universe 500
+        self.assertFalse(result.ok)
+        self.assertIn('universe', result.errors[0])
+        self.assertEqual(result.saved, 0)
+        self.assertIsNone(get(self.db, Item, item_id='x:1').linked_at)
 
 
 class PrecisionRecallTest(unittest.TestCase):

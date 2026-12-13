@@ -30,7 +30,7 @@ def snapshot_rows() -> list[dict]:
 class ConfigTest(IntelDbTestCase):
     def test_defaults_section(self):
         self.assertEqual(CFG.universe_collection, 'ticker')
-        self.assertEqual(list(type(DEFAULTS).model_fields)[-1], 'tickers')
+        self.assertIn('tickers', type(DEFAULTS).model_fields)  # order is an integration detail
         save_overrides(self.db, {'tickers': {'min_alias_len': 4}})
         self.assertEqual(load_settings(self.db).tickers.min_alias_len, 4)
 

@@ -16,7 +16,8 @@ from intel.contracts import Item, Source, YoutubeStatus, YoutubeVideo
 from intel.ingest.youtube import (SubtitlesBlocked, SubtitlesNotFound, Transcript,
                                   parse_channel_feed, parse_json3, pick_subtitle_track,
                                   poll_channels, resolve_languages, run_youtube_round,
-                                  short_error, transcribe_pending, ytdlp_subtitles)
+                                  short_error, transcribe_pending, transcript_client,
+                                  ytdlp_subtitles)
 from intel.store import find, get, insert_new, upsert
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp1.3'
@@ -464,6 +465,22 @@ class LibraryAdaptersTest(unittest.TestCase):
         self.assertTrue(ydl.opts['skip_download'])
         self.assertEqual(ydl.extracted, [(CFG.watch_url.format(video_id='vidA'), False, False)])
         self.assertEqual(ydl.opened, ['https://subs.example/zh-Hans-orig/json3'])
+
+    def test_transcript_client_session_applies_default_timeout(self):
+        api = transcript_client(CFG)
+        session = api._fetcher._http_client           # pylint: disable=protected-access
+        seen = []
+
+        def fake_request(_self, method, url, **kwargs):
+            seen.append((method, url, kwargs.get('timeout')))
+            return mock.Mock(status_code=200)
+
+        with mock.patch.object(requests.Session, 'request', fake_request):
+            session.get('https://www.youtube.com/watch?v=vidA')        # library passes none
+            session.post('https://www.youtube.com/x', json={}, timeout=3)
+        self.assertEqual(seen, [('GET', 'https://www.youtube.com/watch?v=vidA',
+                                 CFG.http_timeout_s),
+                                ('POST', 'https://www.youtube.com/x', 3)])
 
     def test_ytdlp_subtitles_errors(self):
         with self.assertRaises(SubtitlesNotFound):

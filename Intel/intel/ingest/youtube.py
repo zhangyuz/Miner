@@ -279,6 +279,25 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
 
 # ---------------------------------------------------------------- round
 
+class _TimeoutSession(requests.Session):
+    """youtube-transcript-api calls get/post without a timeout; a half-open connection would
+    block the worker forever. Requests without one get ``timeout``."""
+
+    def __init__(self, timeout: float):
+        super().__init__()
+        self._timeout = timeout
+
+    def request(self, method, url, *args, **kwargs):  # pylint: disable=arguments-differ
+        if kwargs.get('timeout') is None:
+            kwargs['timeout'] = self._timeout
+        return super().request(method, url, *args, **kwargs)
+
+
+def transcript_client(cfg: YoutubeCfg) -> YouTubeTranscriptApi:
+    """The default transcript client: every request has ``cfg.http_timeout_s``."""
+    return YouTubeTranscriptApi(http_client=_TimeoutSession(cfg.http_timeout_s))
+
+
 def _http_fetch(cfg: YoutubeCfg) -> FeedFetch:
     def fetch(url: str) -> bytes:
         resp = requests.get(url, headers={'User-Agent': cfg.user_agent},
@@ -298,7 +317,7 @@ def run_youtube_round(db: Database, settings: IntelSettings, feed_fetch: FeedFet
                    sort=[('added_at', 1)])
     polled = poll_channels(db, cfg, sources, feed_fetch or _http_fetch(cfg), now)
     transcribed = transcribe_pending(
-        db, cfg, sources, transcript_api if transcript_api is not None else YouTubeTranscriptApi(),
+        db, cfg, sources, transcript_api if transcript_api is not None else transcript_client(cfg),
         ytdlp or (lambda video_id, languages: ytdlp_subtitles(video_id, languages, cfg)), now)
     return RoundResult(ok=polled.ok and transcribed.ok, saved=polled.saved + transcribed.saved,
                        errors=polled.errors + transcribed.errors)

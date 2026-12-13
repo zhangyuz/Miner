@@ -342,9 +342,9 @@ class SnapshotLinkerTest(unittest.TestCase):
             'Oil States Push Back', 'Community Health Centers', 'Power Solutions for AI',
             'Information Services Sector', 'Diversified Energy Sources', 'Citizens Rally',
             'Holiday Travelers', 'Diodes and Transistors', 'Global Payments Volume Hits Record',
-            'Green Dot on the chart')})
+            'Green Dot on the chart', 'New York Times reports Fed split')})
         self.check({'Community Health Systems cuts': ['CYH'], 'Travelers Companies beats': ['TRV'],
-                    'Oil States International': ['OIS']})
+                    'Oil States International': ['OIS'], 'New York Times Company subscribers': ['NYT']})
 
 
 class AuditTest(unittest.TestCase):

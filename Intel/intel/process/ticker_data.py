@@ -70,7 +70,7 @@ Financial Institutions | Critical Metals | Public Service | Oil States | Communi
 Power Solutions | Information Services | Diversified Energy | Citizens | Travelers | Diodes
 Global Payments | Green Dot | Group 1 | Service Corporation | People Incorporated
 # media brands and tech terms that are mostly not the listed company
-Fox | Fox News | APi | GRAIL
+Fox | Fox News | APi | GRAIL | New York Times
 # words that also name a better-known company (the derived alias would pick the wrong one)
 Pacific | Quantum | Paramount | Superior | Noble | Via | Vertex | Geo | Buckle
 # generic phrases made of common words

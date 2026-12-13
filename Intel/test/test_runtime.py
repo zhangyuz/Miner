@@ -59,6 +59,18 @@ class RuntimeTest(unittest.TestCase):
             runtime.setup_periodic_tasks(sender)
         self.assertEqual(sender.names, [e.name for e in build_schedules(DEFAULTS)])
 
+    def test_unschedulable_settings_fall_back_to_default_schedules(self):
+        """A valid-looking but unschedulable override must not leave beat with no intel schedules."""
+        from intel import runtime
+        bad = DEFAULTS.model_copy(update={'cadence': DEFAULTS.cadence.model_copy(
+            update={'x_peak_start_hour': 20, 'x_peak_end_hour': 4})})   # bypasses validation
+        sender = RecordingSender()
+        with patch.dict(os.environ, {'RUNTIME_ENV': 'PROD'}), \
+                patch.object(runtime, 'beat_settings', return_value=bad), \
+                self.assertLogs('Intel.runtime', level='ERROR'):
+            runtime.setup_periodic_tasks(sender)
+        self.assertEqual(sender.names, [e.name for e in build_schedules(DEFAULTS)])
+
     def test_beat_settings_fall_back_to_defaults(self):
         from intel import runtime
         with patch.object(runtime, 'stage_db', side_effect=ConnectionError('mongo down')):

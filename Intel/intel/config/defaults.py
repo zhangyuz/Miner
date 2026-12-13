@@ -34,6 +34,19 @@ class Cadence(Section):
     brief_time: HHMM = '08:30'
     close_report_time: HHMM = '17:30'
 
+    @model_validator(mode='after')
+    def _schedulable(self) -> Cadence:
+        """Every value must map onto a schedule (X rows are crontabs: at most hourly)."""
+        if self.x_peak_start_hour >= self.x_peak_end_hour:
+            raise ValueError('x_peak_start_hour must be before x_peak_end_hour')
+        if max(self.x_peak_minutes, self.x_offpeak_minutes) > 60:
+            raise ValueError('X cadence must be at most 60 minutes')
+        too_long = [name for name, value in self.model_dump().items()
+                    if name.endswith('_minutes') and value > 24 * 60]
+        if too_long:
+            raise ValueError(f'cadence above one day: {too_long}')
+        return self
+
 
 class Gdelt(Section):
     min_interval_s: Annotated[float, Field(gt=0)] = 6.0

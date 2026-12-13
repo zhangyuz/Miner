@@ -41,7 +41,11 @@ def setup_periodic_tasks(sender: Celery, **kwargs) -> None:
     if not is_prod():
         _logger.info('Skipping intel periodic tasks outside production')
         return
-    count = register_schedules(sender, beat_settings())
+    try:
+        count = register_schedules(sender, beat_settings())
+    except Exception:  # pylint: disable=broad-exception-caught
+        _logger.exception('INTEL SCHEDULES FROM SETTINGS FAILED; scheduling with defaults')
+        count = register_schedules(sender, DEFAULTS)
     _logger.info('Registered %d intel periodic tasks', count)
 
 

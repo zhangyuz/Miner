@@ -131,7 +131,10 @@ class LinkerTest(unittest.TestCase):
             'BREAKING: NVDA HALTED AFTER HEADLINE': [],
             'ALL IN NOW ON NVDA': [],                    # stoplisted symbols count as shouting
         })
-        self.assertEqual([m.source for m in self.linker.link('NVDA up')], ['cashtag'])
+        self.assertEqual([m.source for m in self.linker.link('NVDA up')], ['symbol'])
+        self.assertEqual([(m.symbol, m.source) for m in self.linker.link('Nvidia, NVDA, then $NVDA')],
+                         [('NVDA', 'cashtag')])
+        self.assertEqual([m.source for m in self.linker.link('Nvidia, then NVDA')], ['symbol'])
 
     def test_chinese(self):
         self.check({

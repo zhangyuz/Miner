@@ -147,6 +147,8 @@ class Match:
 
 
 _KIND_RANK = {'cashtag': 0, 'symbol': 1, 'name': 2}
+_SOURCE = {'cashtag': MentionSource.CASHTAG, 'symbol': MentionSource.SYMBOL,
+           'name': MentionSource.NAME}
 
 
 def _rows(source: Database | Collection | Iterable[Mapping], cfg: TickerCfg) -> list[tuple[str, str]]:
@@ -256,13 +258,13 @@ class Linker:
         return out
 
     def link(self, text: str) -> list[TickerMention]:
-        """One mention per symbol, in order of first appearance; a cashtag or symbol beats a name."""
-        best: dict[str, MentionSource] = {}
+        """One mention per symbol, in order of first appearance; the strongest source wins
+        (cashtag, then bare symbol, then name)."""
+        best: dict[str, str] = {}                     # symbol -> kind; insertion = first seen
         for m in self.find(text):
-            source = MentionSource.NAME if m.kind == 'name' else MentionSource.CASHTAG
-            if best.get(m.symbol) != MentionSource.CASHTAG:
-                best[m.symbol] = source
-        return [TickerMention(symbol=s, source=src) for s, src in best.items()]
+            if _KIND_RANK[m.kind] < _KIND_RANK[best.get(m.symbol, 'name')] or m.symbol not in best:
+                best[m.symbol] = m.kind
+        return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in best.items()]
 
     def _cashtags(self, text: str) -> list[Match]:
         out = []

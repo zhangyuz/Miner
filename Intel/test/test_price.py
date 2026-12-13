@@ -245,6 +245,32 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertAlmostEqual(res.rs_spy_20d, jump - (1.001 ** 20 - 1))
         self.assertAlmostEqual(res.rs_change, jump)   # RS_20 then = -SPY_20, now = jump - SPY_20
 
+    def test_ma20_and_ma50_disagree(self):
+        # MA20 = 102.5 (close 110 above), MA50 = 119.0 (below); 130 avoids a 3:2 split-like jump
+        closes = [100.0] * 20 + [130.0] * 30 + [100.0] * 15 + [110.0] * 5
+        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
+        insert_bars(self.db, 'AAA', DAYS[:70], closes)
+        res = self.confirm(members(AAA=0.25))
+        self.assertEqual((res.pct_above_ma20, res.pct_above_ma50), (1.0, 0.0))
+
+    def test_ma_window_is_exactly_l_bars(self):
+        # close 101 is above the mean of the last 20 closes (100.05) but equals the mean of 21 (101)
+        closes = [120.0] * 50 + [100.0] * 19 + [101.0]
+        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
+        insert_bars(self.db, 'AAA', DAYS[:70], closes)
+        self.assertEqual(self.confirm(members(AAA=0.25)).pct_above_ma20, 1.0)
+
+    def test_rs_change_lag_is_exact(self):
+        # +10% on the bar 6 sessions back (t[-6]): inside both 20-day windows, so no change;
+        # a lag of 6 would leave it out of the earlier window and report +0.10
+        closes = [10.0] * 64 + [11.0] * 6
+        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
+        insert_bars(self.db, 'AAA', DAYS[:70], closes)
+        res = self.confirm(members(AAA=0.25))
+        self.assertAlmostEqual(res.rs_spy_20d, 0.1)
+        self.assertAlmostEqual(res.rs_change, 0.0)
+        self.assertAlmostEqual(res.rs_spy_5d, 0.0)       # t[-6] -> t0 excludes the jump
+
     def test_volume_ratio_median(self):
         insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
         for sym, recent in (('AAA', 2e6), ('BBB', 3e6), ('CCC', 1e6)):

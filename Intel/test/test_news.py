@@ -114,6 +114,13 @@ class MappingTest(unittest.TestCase):
         got = news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
         self.assertEqual([i.title for i in got], ['Gold slides as dollar firms'])
 
+    def test_bare_ticker_title_dropped_but_unspaced_chinese_kept(self):
+        date = '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>'
+        body = feed(f'<title>NVDA</title><guid>b-1</guid>{date}',
+                    f'<title>美联储紧急降息50个基点</title><guid>b-2</guid>{date}')
+        got = news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
+        self.assertEqual([i.title for i in got], ['美联储紧急降息50个基点'])
+
     def test_excluded_titles_dropped(self):
         cfg = CFG.model_copy(update={'exclude_title_patterns': ['^Stocks ']})
         titles = {i.title for i in items_of('rss_basic.xml', cfg=cfg)}

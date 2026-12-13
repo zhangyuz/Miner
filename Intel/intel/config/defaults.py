@@ -165,7 +165,8 @@ class NewsCfg(Section):
     # Regexes searched in the cleaned title; matches are not news (quote and analysis pages,
     # section landing pages, bare tickers).
     exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',
-                                         r'\| Breaking Stock Market News', r'^\S+$']
+                                         r'\| Breaking Stock Market News',
+                                         r'^[!-~]+$']   # one ASCII token (bare ticker); not unspaced zh
     rss_flash_default: bool = False              # 快讯源 is opt-in: the user marks them (spec J7)
     youtube_handle_url: str = 'https://www.youtube.com/@{}'
     # slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved to

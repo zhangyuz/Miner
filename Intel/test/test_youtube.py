@@ -238,6 +238,19 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual((again.ok, again.saved, len(api.calls)), (True, 0, 1))
         self.assertEqual(len(self.items()), 1)
 
+    def test_crash_between_item_and_status_is_repaired_without_rewriting_item(self):
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        self.run_round(FakeApi())
+        first_text = self.items()[0].text
+        self.db.intel_youtube.update_one({'video_id': 'vidA'},     # status write "lost"
+                                         {'$set': {'status': 'pending'}})
+        result = self.run_round(FakeApi(lambda vid: ('other words', 'en', True)),
+                                now=NOW + timedelta(minutes=30))
+        self.assertEqual((result.ok, result.saved), (True, 0))
+        self.assertEqual(self.video('vidA').status, YoutubeStatus.TRANSCRIBED)
+        [item] = self.items()
+        self.assertEqual(item.text, first_text)
+
     def test_no_transcript_falls_back_to_ytdlp(self):
         for exc in (NoTranscriptFound('vidA', ['zh'], 'none'), TranscriptsDisabled('vidA')):
             with self.subTest(exc=type(exc).__name__):
@@ -458,7 +471,8 @@ class LibraryAdaptersTest(unittest.TestCase):
         with self.assertRaises(SubtitlesNotFound):
             self.ytdlp({'automatic_captions': {'zh': track('zh')}}, b'{"events": []}')
         with self.assertRaises(SubtitlesBlocked):
-            self.ytdlp(DownloadError("ERROR: [youtube] vidA: Sign in to confirm you\u2019re not a bot"))
+            self.ytdlp(DownloadError('ERROR: [youtube] vidA: '
+                                     'Sign in to confirm you\u2019re not a bot'))
         with self.assertRaises(SubtitlesBlocked):
             self.ytdlp({'automatic_captions': {'zh': track('zh')}},
                        DownloadError('HTTP Error 429: Too Many Requests'))

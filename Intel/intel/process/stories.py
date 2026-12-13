@@ -45,6 +45,10 @@ _KIND_BY_ITEM = {ItemKind.TWEET: SourceKind.X_ACCOUNT, ItemKind.VIDEO: SourceKin
                  ItemKind.NEWS: SourceKind.RSS}
 _KIND_ORDER = list(SourceKind)
 
+# Skip notes are fixed strings: health mails each distinct note once, so ids go to the log only.
+NO_VECTOR_NOTE = 'stories: embedded items without a vector (no story)'
+REBUILD_NOTE = 'stories: vector rebuild in progress; clustering skipped'
+
 
 # ---------------------------------------------------------------- members and stats
 
@@ -192,6 +196,7 @@ class _Round:
         self.db, self.settings, self.vectors, self.result = db, settings, vectors, result
         self.window = timedelta(hours=settings.story.window_hours)
         self.states: dict[str, _StoryState] = {}
+        self.no_vector: list[str] = []        # embedded, non-blank, but no point in Qdrant
 
     def state(self, story_id: str) -> _StoryState:
         if story_id not in self.states:
@@ -246,8 +251,7 @@ class _Round:
         story_id = item.story_id or self.decide(item, vec)       # a replay keeps its decision
         if story_id is None:
             if item_text(item, self.settings.embed):
-                log.warning('item %s is embedded but has no vector; no story', item.item_id)
-                self.result.skip(f'{item.item_id}: embedded but no vector in Qdrant; no story')
+                self.no_vector.append(item.item_id)
             set_fields(self.db, Item, key, clustered_at=utcnow())
             return
         if item.story_id is None:
@@ -271,7 +275,7 @@ def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore)
     during a rebuild would be lost at the swap)."""
     result = ClusterResult()
     if rebuild_running(db, settings):
-        result.skip('vector rebuild in progress; clustering skipped')
+        result.skip(REBUILD_NOTE)
         return result
     items = find(db, Item, {'embedded_at': {'$ne': None}, 'clustered_at': None},
                  sort=[('published_at', 1), ('item_id', 1)],
@@ -290,4 +294,8 @@ def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore)
         except Exception as exc:  # pylint: disable=broad-exception-caught
             result.fail(f'cluster {item.item_id}: {type(exc).__name__}: {exc}')
             break
+    if rnd.no_vector:
+        log.warning('%d embedded items have no vector in Qdrant; clustered without a story: %s',
+                    len(rnd.no_vector), ', '.join(rnd.no_vector))
+        result.skip(NO_VECTOR_NOTE)
     return result

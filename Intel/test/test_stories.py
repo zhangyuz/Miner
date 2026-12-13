@@ -309,14 +309,28 @@ class ClusterPendingTest(StoryDbTest):
     def test_blank_item_marked_no_story(self):
         self.add(tweet(1, text='https://t.co/x'))                         # blank: no point
         self.add(tweet(2, text='real words here'))                        # point lost
-        res = self.run_round()
+        self.add(tweet(3, minutes=1, text='more real words'))             # point lost
+        with self.assertLogs(stories_mod.log, 'WARNING') as logs:
+            res = self.run_round()
         self.assertTrue(res.ok)
         self.assertEqual((res.saved, self.pending()), (0, []))
-        self.assertIsNone(self.story_of('x:1'))
-        self.assertIsNone(self.story_of('x:2'))
-        self.assertEqual(len(res.skipped), 1)
-        self.assertIn('x:2', res.skipped[0])
+        for n in (1, 2, 3):
+            self.assertIsNone(self.story_of(f'x:{n}'))
+        # one stable note per round (health mails each distinct note once); ids go to the log
+        self.assertEqual(res.skipped, [stories_mod.NO_VECTOR_NOTE])
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn('2 ', logs.output[0])
+        self.assertIn('x:2', logs.output[0])
+        self.assertIn('x:3', logs.output[0])
         self.assertEqual(self.db.intel_story.count_documents({}), 0)
+
+    def test_skip_notes_are_stable(self):
+        self.add(tweet(1, text='words'))
+        first = self.run_round().skipped
+        self.add(tweet(2, minutes=1, text='other words'))
+        self.assertEqual(self.run_round().skipped, first)
+        claim_rebuild_lease(self.db, self.settings)
+        self.assertEqual(self.run_round().skipped, self.run_round().skipped)
 
     def test_stats_distinct_authors_kinds_tickers(self):
         self.add(tweet(1, author='Alice', tickers=['NVDA']), e(0))

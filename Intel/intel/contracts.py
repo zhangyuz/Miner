@@ -433,7 +433,11 @@ class LlmUsage(Contract):
 
 
 class LlmBatch(Contract):
-    """A submitted Message Batches job; results are collected on a later run."""
+    """A submitted Message Batches job; results are collected on a later run.
+
+    ``ended``: results readable and delivered to the caller until it acks (``collected``).
+    ``usage_booked_at``: the batch's usage is on the ledger; re-reads must not book it again.
+    """
     batch_id: str
     purpose: str
     model: str
@@ -442,6 +446,7 @@ class LlmBatch(Contract):
     status: Literal['in_progress', 'ended', 'collected', 'failed'] = 'in_progress'
     ended_at: UtcDatetime | None = None
     collected_at: UtcDatetime | None = None
+    usage_booked_at: UtcDatetime | None = None
     last_error: str = ''
 
 

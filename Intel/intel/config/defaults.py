@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
@@ -321,6 +322,49 @@ class PriceCfg(Section):
         return self
 
 
+Effort = Literal['low', 'medium', 'high', 'xhigh', 'max']
+# Above ~21k max_tokens the SDK refuses a non-streaming request (expected time > 10 min).
+MaxTokens = Annotated[int, Field(ge=1, le=21_000)]
+
+
+class LlmRuntime(Section):
+    """How the LLM layer (WP0.2) calls models. Dict keys are exactly the purposes."""
+    effort: dict[str, Effort] = {
+        'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
+        'theme_judge': 'high', 'brief': 'medium', 'video_summary': 'medium',
+    }
+    max_tokens: dict[str, MaxTokens] = {
+        'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
+        'theme_judge': 8192, 'brief': 16000, 'video_summary': 16000,
+    }
+    batch_poll_minutes: Minutes = 5          # leave a batch alone this long after submit
+    batch_give_up_hours: Count = 30          # API expires batches at 24 h; past this mark failed
+    batch_results_give_up_hours: Count = 72  # after ended_at, unreadable results; API keeps 29 days
+    max_ann_attempts: Count = 3              # WP2.3: stop retrying an item after this many failures
+    rate_limit_backoff_s: Annotated[float, Field(gt=0)] = 60.0
+    # Cache pricing as multiples of the model's input price (5-minute TTL writes; reads per model).
+    cache_write_multiplier: Annotated[float, Field(gt=0)] = 1.25
+    cache_read_multiplier: dict[str, Annotated[float, Field(gt=0, le=1)]] = {
+        'claude-haiku-5-5': 0.1, 'claude-sonnet-5-5': 0.05, 'claude-opus-5-5': 0.05,
+    }
+    ledger_tz: str = 'America/New_York'      # day boundary of intel_llm_usage.date
+
+    @model_validator(mode='after')
+    def _complete(self) -> LlmRuntime:
+        for name in ('effort', 'max_tokens'):
+            keys = set(getattr(self, name))
+            if keys != set(PURPOSES):
+                raise ValueError(f'llm_runtime.{name} keys {sorted(keys)} != purposes {sorted(PURPOSES)}')
+        unknown = sorted(set(self.cache_read_multiplier) - KNOWN_MODELS)
+        if unknown:
+            raise ValueError(f'cache multipliers for unknown models: {unknown}')
+        try:
+            ZoneInfo(self.ledger_tz)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f'unknown ledger_tz {self.ledger_tz!r}') from exc
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -333,6 +377,7 @@ class IntelSettings(Section):
     x: XCfg = XCfg()
     gdelt_client: GdeltClient = GdeltClient()
     price: PriceCfg = PriceCfg()
+    llm_runtime: LlmRuntime = LlmRuntime()
 
 
 DEFAULTS = IntelSettings()

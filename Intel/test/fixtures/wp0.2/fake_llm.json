@@ -1,0 +1,22 @@
+{
+  "annotate": {
+    "x:1001": {
+      "lang": "en", "market_relevant": true, "event_type": "guidance", "stance": "bullish",
+      "is_fact": true, "breaking_candidate": true,
+      "summary_zh": "示例公司上调全年收入指引，股价盘前上涨。",
+      "entities": ["Example Corp"], "tickers": [{"symbol": "EXMP", "stance": "bullish"}]
+    },
+    "rss:0000000000000000000000000000000000000001": {
+      "lang": "en", "market_relevant": true, "event_type": "macro_data", "stance": "bearish",
+      "is_fact": true, "breaking_candidate": false,
+      "summary_zh": "合成数据：通胀高于预期，利率期货下调降息概率。",
+      "entities": ["BLS"], "tickers": []
+    }
+  },
+  "generate": {
+    "breaking_confirm": [
+      {"match": "Example Corp", "output": {"new_event": true, "reason": "first report of the raise"}},
+      {"match": "", "output": {"new_event": false, "reason": "default"}}
+    ]
+  }
+}

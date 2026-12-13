@@ -9,6 +9,7 @@ description = "Market intel: collect, enrich, track themes, score rise/fade"
 license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic==2.20.0",
     "detonator",
     "feedparser==6.0.14",
     "minerworkers",

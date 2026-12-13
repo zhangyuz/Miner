@@ -7,6 +7,7 @@ from intel.config import DEFAULTS, load_settings, save_overrides
 from datetime import datetime
 
 from intel.contracts import Item
+from intel.process import ticker_data, tickers
 from intel.process.tickers import audit, build_dictionary, link_items, name_forms
 from intel.store import find, get, save_items
 
@@ -479,6 +480,65 @@ class PrecisionRecallTest(unittest.TestCase):
               f'precision={precision:.3f} recall={recall:.3f}')
         self.assertGreaterEqual(precision, 0.95)
         self.assertGreaterEqual(recall, 0.90)
+
+
+class PrecisionGateTest(unittest.TestCase):
+    """The real precision gate: the full 2026-12-13 universe snapshot against adversarial lines
+    (review corpora: macro, crypto, code, Chinese, Title-Case, acronym traps), labelled before the
+    fixes. Each class has an FP budget; the budgets are today's residue, named in FP_ACCEPTED."""
+
+    # Accepted residue: 'Red Cat Signals Bearish Reversal' (RCAT, a real Title-Case name),
+    # 'Intel: the Fed is about to pivot' (INTC), 'APP of the day' (APP kept bare for AppLovin).
+    FP_BUDGET = {'titlecase': 2, 'bare_traps': 1}
+    MIN_TP = 130                       # of 139 labelled mentions; today 133
+
+    def setUp(self):
+        tickers._cache.clear()
+        self.addCleanup(tickers._cache.clear)
+
+    def evaluate(self) -> tuple[dict[str, int], int, dict[str, int]]:
+        linker = build_dictionary(snapshot_rows(), CFG)
+        fp: dict[str, int] = {}
+        tp = 0
+        for sample in json.loads((FIXTURES / 'adversarial.json').read_text())['samples']:
+            got = {m.symbol for m in linker.link(sample['text'])}
+            expected = set(sample['expected'])
+            fp[sample['class']] = fp.get(sample['class'], 0) + len(got - expected)
+            tp += len(got & expected)
+        sample_fp = 0
+        for sample in json.loads((FIXTURES / 'labeled_sample.json').read_text())['samples']:
+            sample_fp += len({m.symbol for m in linker.link(sample['text'])} - set(sample['expected']))
+        return fp, tp, {'labeled_sample': sample_fp}
+
+    def failures(self) -> list[str]:
+        fp, tp, sample = self.evaluate()
+        out = [f'{c}: fp {n} > {self.FP_BUDGET.get(c, 0)}' for c, n in sorted(fp.items())
+               if n > self.FP_BUDGET.get(c, 0)]
+        out += [f'labeled_sample on snapshot: fp {sample["labeled_sample"]} > 0'] * bool(
+            sample['labeled_sample'])
+        if tp < self.MIN_TP:
+            out.append(f'tp {tp} < {self.MIN_TP}')
+        return out
+
+    def test_gate(self):
+        fp, tp, sample = self.evaluate()
+        print(f'\nWP2.2 gate: tp={tp} fp={sum(fp.values())} {fp} sample_fp={sample}')
+        self.assertEqual(self.failures(), [])
+
+    def test_mutations_fail_the_gate(self):
+        mutations = {
+            'empty SYMBOL_STOPLIST': mock.patch.object(ticker_data, 'SYMBOL_STOPLIST', frozenset()),
+            'empty NAME_STOPLIST': mock.patch.object(ticker_data, 'NAME_STOPLIST', frozenset()),
+            'no case rule': mock.patch.object(tickers, '_case_ok', lambda *a: True),
+            'no word boundary': mock.patch.object(tickers, '_is_word_char', lambda c: False),
+            'no shouting rule': mock.patch.object(tickers.Linker, '_shouting', lambda self, t: False),
+            'no block phrases': mock.patch.object(ticker_data, 'BLOCK_PHRASES', frozenset()),
+            'no crypto rule': mock.patch.object(ticker_data, 'CRYPTO_COLLISIONS', frozenset()),
+        }
+        for name, patch in mutations.items():
+            with self.subTest(mutation=name), patch:
+                tickers._cache.clear()
+                self.assertNotEqual(self.failures(), [], f'{name} passed the gate')
 
 
 if __name__ == '__main__':

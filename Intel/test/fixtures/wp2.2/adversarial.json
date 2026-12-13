@@ -279,6 +279,14 @@
   {"class": "acronym_alias", "text": "The RPC call failed again", "expected": []},
   {"class": "acronym_alias", "text": "TTM Technologies beats estimates", "expected": ["TTMI"]},
   {"class": "acronym_alias", "text": "SBA Communications raises outlook", "expected": ["SBAC"]},
-  {"class": "acronym_alias", "text": "RPM International earnings top", "expected": ["RPM"]}
+  {"class": "acronym_alias", "text": "RPM International earnings top", "expected": ["RPM"]},
+  {"class": "shouting", "text": "SHOP NOW AND SAVE BIG TODAY", "expected": []},
+  {"class": "shouting", "text": "HEAVY SNOW STORM HITS EAST COAST", "expected": []},
+  {"class": "shouting", "text": "COIN TOSS FOR THE FED DECISION", "expected": []},
+  {"class": "shouting", "text": "THE PATH TO RECOVERY IS LONG", "expected": []},
+  {"class": "shouting", "text": "APPLE PIE RECIPE FOR THANKSGIVING", "expected": []},
+  {"class": "shouting", "text": "PLUG IN YOUR CAR TONIGHT", "expected": []},
+  {"class": "shouting", "text": "BIG CAT VIDEO OF THE DAY", "expected": []},
+  {"class": "shouting", "text": "DELL STREET FLOODED AFTER STORM", "expected": []}
  ]
 }

@@ -29,13 +29,14 @@ def ymd(day: date) -> str:
     return day.strftime('%Y%m%d')
 
 
-def insert_bars(db, ticker, days, closes, volumes=None, interval='1d', hour='00'):
+def insert_bars(db, ticker, days, closes, volumes=None, interval='1d', hour='00', splits=None):
     volumes = volumes if volumes is not None else [1e6] * len(days)
+    splits = splits if splits is not None else [0.0] * len(days)
     db[DAILY].insert_many([
         {'ticker': ticker, 'interval': interval,
          'trade_date': day.strftime('%Y,%m,%d,') + hour + ',00,00,000000',
-         'open': c, 'high': c, 'low': c, 'close': c, 'volume': v}
-        for day, c, v in zip(days, closes, volumes)])
+         'open': c, 'high': c, 'low': c, 'close': c, 'volume': v, 'stock_splits': k}
+        for day, c, v, k in zip(days, closes, volumes, splits)])
 
 
 def _sums(members):
@@ -180,7 +181,7 @@ class LoadBarsTest(IntelDbTestCase):
                                    'trade_date': DAYS[9].strftime('%Y,%m,%d,16,00,00,000000')})
         self.db[DAILY].update_one({'ticker': 'AAA', 'close': 8.0}, {'$set': {'close': 0.0}})
         newest = load_bars(self.db, ['AAA'], ymd(DAYS[9]), 1)['AAA']
-        self.assertEqual(newest, [Bar(date=ymd(DAYS[9]), close=10.0, volume=1e6)])
+        self.assertEqual(newest, [Bar(date=ymd(DAYS[9]), close=10.0, volume=1e6, split=0.0)])
         five = load_bars(self.db, ['AAA'], ymd(DAYS[9]), 5)['AAA']
         self.assertEqual([b.close for b in five], [5.0, 6.0, 7.0, 9.0, 10.0])
         after = load_bars_after(self.db, ['AAA'], ymd(DAYS[5]), 3)['AAA']
@@ -270,6 +271,45 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertAlmostEqual(res.rs_spy_20d, 0.1)
         self.assertAlmostEqual(res.rs_change, 0.0)
         self.assertAlmostEqual(res.rs_spy_5d, 0.0)       # t[-6] -> t0 excludes the jump
+
+    def _seed_flat_plus(self, sym, closes, splits=None):
+        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
+        insert_bars(self.db, 'BBB', DAYS[:70], growth(20.0, 0.002, 70))
+        insert_bars(self.db, sym, DAYS[:70], closes, splits=splits)
+        return self.confirm(members(**{sym: 0.25, 'BBB': 0.25}))
+
+    def test_unadjusted_forward_split_excluded(self):
+        # 2:1 split left unadjusted: a flat stock would show rs_spy_5d -0.5 and volume_ratio 1.6
+        res = self._seed_flat_plus('AAA', [20.0] * 66 + [10.0] * 4)
+        self.assertEqual(res.excluded, {'AAA': 'suspect_split'})
+        self.assertEqual(res.used['rs_spy_5d'], 1)
+        self.assertAlmostEqual(res.rs_spy_5d, 1.002 ** 5 - 1)
+
+    def test_unadjusted_reverse_split_excluded(self):
+        # LXP-style 1:5 reverse split: close 9.49 -> 47.89 (x5.05)
+        res = self._seed_flat_plus('LXP', [9.49] * 66 + [47.89] * 4)
+        self.assertEqual(res.excluded, {'LXP': 'suspect_split'})
+
+    def test_recorded_split_far_from_ratio_excluded(self):
+        # SST-style 1:10 with x10.94 (9% off 10): only the recorded stock_splits field catches it
+        splits = [0.0] * 66 + [0.1] + [0.0] * 3
+        res = self._seed_flat_plus('SST', [0.3802] * 66 + [4.16] * 4, splits=splits)
+        self.assertEqual(res.excluded, {'SST': 'suspect_split'})
+
+    def test_adjusted_split_day_kept(self):
+        splits = [0.0] * 66 + [2.0] + [0.0] * 3        # recorded, but history was adjusted
+        res = self._seed_flat_plus('AAA', [10.0] * 70, splits=splits)
+        self.assertEqual(res.excluded, {})
+
+    def test_genuine_crash_kept(self):
+        res = self._seed_flat_plus('AAA', [10.0] * 66 + [7.0] * 4)   # -30% in one day
+        self.assertEqual(res.excluded, {})
+        self.assertAlmostEqual(res.ret_eq[5], (-0.3 + 1.002 ** 5 - 1) / 2)
+
+    def test_split_before_the_bars_used_is_ignored(self):
+        closes = [20.0] * 10 + [10.0] * 60               # jump 60 bars back, outside 55 used
+        res = self._seed_flat_plus('AAA', closes)
+        self.assertEqual(res.excluded, {})
 
     def test_volume_ratio_median(self):
         insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
@@ -474,6 +514,16 @@ class ForwardExcessTest(IntelDbTestCase):
         strict = self.cfg.model_copy(update={'min_coverage': 0.9})
         self.assertIsNone(self.excess(basket, cfg=strict))
         self.assertIsNone(self.excess([]))
+
+    def test_split_inside_horizon_excluded(self):
+        insert_bars(self.db, 'SPY', DAYS[:50], [100.0] * 50)
+        insert_bars(self.db, 'AAA', DAYS[:50], [20.0] * 43 + [10.0] * 7)    # 2:1 on call + 3
+        insert_bars(self.db, 'BBB', DAYS[:50], [20.0] * 50)
+        res = self.grade(members(AAA=0.25, BBB=0.25))
+        self.assertEqual((res.used, res.excluded), (1, {'AAA': 'suspect_split'}))
+        self.assertEqual(res.value, 0.0)
+        before = self.grade(members(AAA=0.25), call=ymd(DAYS[44]))          # jump before base
+        self.assertEqual((before.used, before.value), (1, 0.0))
 
     def test_bad_horizon_raises(self):
         with self.assertRaises(ValueError):

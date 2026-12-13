@@ -150,6 +150,13 @@ class PriceCfg(Section):
     rs_basis: Literal['weighted', 'equal'] = 'weighted'       # basket return used for RS / excess
     basket_min_members: Count = 1
     basket_max_members: Count = 10
+    # Unadjusted-split guard: a member whose day-over-day close ratio (over the bars it would use)
+    # leaves [1/split_band, split_band] and lands within split_tolerance of a split ratio or its
+    # inverse, or matches a recorded ``stock_splits`` value, is excluded as ``suspect_split``.
+    split_ratios: tuple[Annotated[float, Field(gt=1)], ...] = (2.0, 3.0, 4.0, 5.0, 10.0, 1.5, 4 / 3)
+    split_tolerance: Annotated[float, Field(gt=0, lt=0.2)] = 0.03
+    split_band: Annotated[float, Field(gt=1)] = 1.4
+    split_recorded_min: Annotated[float, Field(gt=0, lt=1)] = 0.2   # ignore recorded |k - 1| <= this
 
     @model_validator(mode='after')
     def _ordered(self) -> PriceCfg:

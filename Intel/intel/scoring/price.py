@@ -7,6 +7,11 @@ Bars: daily bars from ``ticker_daily_info`` (written by DataMiner, read-only her
 ``close`` (yfinance ``auto_adjust``). Trade dates in this module are ``YYYYMMDD`` strings.
 Look-ahead guard: nothing dated after ``as_of`` is read, and the pure functions drop such bars
 again if a caller hands them in.
+
+Returns are close-to-close on these stored closes. Their dividend adjustment is as of each fetch
+(DataMiner appends bars incrementally), so they sit between price and total return; for 5-20
+session windows the difference is at most one dividend. Splits left unadjusted in storage are
+caught by ``suspect_split`` and the member is excluded.
 """
 from __future__ import annotations
 
@@ -79,6 +84,7 @@ class Bar:
     date: str                 # YYYYMMDD session date
     close: float              # adjusted close, finite and > 0
     volume: float | None      # None when the stored volume is missing or not finite
+    split: float = 0.0        # stored ``stock_splits`` on this day (0: none recorded)
 
 
 def _check_trade_date(value: str) -> str:
@@ -114,7 +120,9 @@ def _bar(doc: dict) -> Bar | None:
     if close is None or close <= 0:
         return None
     volume = _finite(doc.get('volume'))
-    return Bar(date=day, close=close, volume=volume if volume is None or volume >= 0 else None)
+    split = _finite(doc.get('stock_splits'))
+    return Bar(date=day, close=close, volume=volume if volume is None or volume >= 0 else None,
+               split=split if split is not None and split > 0 else 0.0)
 
 
 def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: bool,
@@ -123,7 +131,7 @@ def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: b
     for sym in sorted(set(symbols)):
         cursor = (db[DAILY_COLLECTION]
                   .find({'ticker': sym, 'interval': '1d', 'trade_date': date_filter},
-                        {'_id': 0, 'trade_date': 1, 'close': 1, 'volume': 1})
+                        {'_id': 0, 'trade_date': 1, 'close': 1, 'volume': 1, 'stock_splits': 1})
                   .sort('trade_date', -1 if descending else 1))
         if count:
             cursor = cursor.batch_size(count)
@@ -165,6 +173,32 @@ MA_SHORT, MA_LONG, VOLUME = 'pct_above_ma20', 'pct_above_ma50', 'volume_ratio'
 METRIC_FIELDS = (RS_SHORT, RS_LONG, RS_CHANGE, MA_SHORT, MA_LONG, VOLUME)
 
 NO_BARS, STALE, SHORT_HISTORY = 'no_bars', 'stale', 'short_history'
+SUSPECT_SPLIT = 'suspect_split'
+
+
+def suspect_split(bars: Sequence[Bar], cfg: PriceCfg) -> bool:
+    """Whether consecutive closes in ``bars`` look like a split left unadjusted in storage.
+
+    Two signals, either is enough:
+    - the close ratio leaves ``[1/split_band, split_band]`` and is within ``split_tolerance``
+      of a common split ratio or its inverse (2:1 shows as 0.5, a 1:5 reverse split as 5);
+    - the bar records ``stock_splits`` k (``|k - 1| > split_recorded_min``) and the close ratio
+      is nearer 1/k than 1 in log terms (as DataMiner's split repair tests it; this catches a
+      split day that also moved, e.g. a 1:10 at x10.9).
+    A genuine -30% day (0.70) is neither and is kept. A real move that happens to sit on a
+    split ratio (exactly -50%) is excluded too: a member lost, never a wrong number.
+    """
+    ratios = [k for r in cfg.split_ratios for k in (r, 1 / r)]
+    for prev, cur in zip(bars, bars[1:]):
+        move = cur.close / prev.close
+        if not 1 / cfg.split_band <= move <= cfg.split_band and any(
+                abs(move / k - 1) <= cfg.split_tolerance for k in ratios):
+            return True
+        k = cur.split
+        if k > 0 and abs(k - 1) > cfg.split_recorded_min and \
+                abs(math.log(move) + math.log(k)) < abs(math.log(move)):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -175,8 +209,9 @@ class PriceConfirmation:
     bars). Returns are keyed by window length. ``used`` counts the members behind each metric
     field; ``excluded`` names members left out of at least one computable metric and why:
     ``no_bars`` (none on or before as_of), ``stale`` (newest bar before t0: halted, delisted or not
-    yet updated) or ``short_history`` (too few bars). A metric is None when its members cover less
-    than ``min_coverage`` of the basket, or the benchmark history is too short.
+    yet updated), ``suspect_split`` (an unadjusted split among the bars it would use, see
+    ``suspect_split``) or ``short_history`` (too few bars). A metric is None when its members
+    cover less than ``min_coverage`` of the basket, or the benchmark history is too short.
     """
     as_of: str
     bar_date: str | None
@@ -245,6 +280,8 @@ def confirm_from_bars(basket: Sequence[BasketMember], bars: Mapping[str, Sequenc
             excluded[sym] = NO_BARS
         elif seq[-1].date != t0:
             excluded[sym] = STALE
+        elif suspect_split(seq[-bars_needed(cfg):], cfg):
+            excluded[sym] = SUSPECT_SPLIT
     fresh = [sym for sym in sorted(weights) if sym not in excluded]
 
     values: dict[str, float | None] = dict.fromkeys(METRIC_FIELDS)
@@ -339,8 +376,9 @@ class ForwardExcess:
     ``value`` is None until the benchmark has the horizon's sessions after the call date
     (``end_date`` None), for an empty basket, or below ``min_coverage``. ``used`` members of
     ``members`` had bars on both ``base_date`` and ``end_date``; ``excluded`` says why the others
-    did not: ``no_bars`` (none in the span), ``stale`` (none on the base date) or ``missing_end``
-    (none on the end date).
+    did not: ``no_bars`` (none in the span), ``suspect_split`` (an unadjusted split between base
+    and end, see ``suspect_split``), ``stale`` (none on the base date) or ``missing_end`` (none on
+    the end date).
 
     WP6.1 should store a grade only when ``complete`` (every member priced). For a partial one,
     wait an extra session or two (a late bar may still arrive) and then store it with its
@@ -401,6 +439,8 @@ def forward_excess(db: Database, basket: Sequence[BasketMember], trade_date: str
         closes = {b.date: b.close for b in span.get(sym, ())}
         if not closes:
             excluded[sym] = NO_BARS
+        elif suspect_split(span[sym], cfg):
+            excluded[sym] = SUSPECT_SPLIT
         elif base_date not in closes:
             excluded[sym] = STALE
         elif end_date not in closes:

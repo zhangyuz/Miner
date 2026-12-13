@@ -449,6 +449,15 @@ class EmbedCfg(Section):
     rebuild_lease_hours: Count = 12           # a rebuild lease not renewed for this long is stale
 
 
+class AnnotateCfg(Section):
+    """WP2.3 LLM annotator; decisions in docs/superpowers/plans/2026-12-13-intel-wp2.3.md. Batch size
+    is ``llm.batch_size``, the retry cap ``llm_runtime.max_ann_attempts``."""
+    max_text_chars: Count = 6000          # item text cut for the request (transcripts reach 2 M chars)
+    max_age_days: Count = 14              # older items are not queued (nor counted in the backlog)
+    batches_per_round: Count = 1          # spec: 100 items per run; the enrich chain re-triggers
+    error_chars: Count = 300              # stored ann_error / RoundResult entry, at most
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -465,6 +474,7 @@ class IntelSettings(Section):
     runtime: Runtime = Runtime()
     tickers: TickerCfg = TickerCfg()
     embed: EmbedCfg = EmbedCfg()
+    annotate: AnnotateCfg = AnnotateCfg()
 
 
 DEFAULTS = IntelSettings()

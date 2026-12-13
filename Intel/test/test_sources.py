@@ -135,6 +135,11 @@ class SourcesDbTest(IntelDbTestCase):
         self.assertEqual((someone.flash, someone.weight), (True, 2.0))
         self.assertEqual(get(self.db, Source, key=f'yt:{UC}').languages, ['zh-Hans', 'en'])
 
+    def test_cli_readd_without_name_keeps_name(self):
+        self.assertEqual(self._cli('add-youtube', UC, '--name', 'Macro Channel')[0], 0)
+        self.assertEqual(self._cli('add-youtube', UC)[0], 0)
+        self.assertEqual(get(self.db, Source, key=f'yt:{UC}').name, 'Macro Channel')
+
     def test_cli_seed_and_flash(self):
         code, out = self._cli('seed')
         self.assertEqual(code, 0)

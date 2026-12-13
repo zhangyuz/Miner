@@ -188,12 +188,13 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
             added = add_source(db, SourceKind.X_ACCOUNT, args.ident, name=args.name,
                                flash=args.flash)
         case 'add-youtube':
-            ident = args.ident
+            ident, name = args.ident, args.name
             if ident.startswith('@'):
                 ident = resolve_youtube_channel(ident, settings.news)
+                if not name and get(db, Source, key=source_key(SourceKind.YOUTUBE, ident)) is None:
+                    name = args.ident            # a new channel is named by its handle
             langs = [x.strip() for x in args.lang.split(',') if x.strip()]
-            added = add_source(db, SourceKind.YOUTUBE, ident, name=args.name or args.ident,
-                               languages=langs)
+            added = add_source(db, SourceKind.YOUTUBE, ident, name=name, languages=langs)
         case 'enable' | 'disable' | 'flash' | 'unflash' | 'weight':
             setter = {'enable': lambda k: set_enabled(db, k, True),
                       'disable': lambda k: set_enabled(db, k, False),

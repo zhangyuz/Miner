@@ -130,6 +130,25 @@ class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
 
 
+class EmbedCfg(Section):
+    """Local embedding model and Qdrant (WP2.1). Model, prefix and threshold come from the spike:
+    docs/superpowers/specs/2026-12-13-intel-embedding-spike.md. Changing ``model``/``dim`` needs
+    ``python -m intel.store.rebuild_vectors``."""
+    model: str = 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2'
+    dim: Count = 768
+    text_prefix: str = ''                     # prepended to every text (e5 models need 'query: ')
+    batch_size: Count = 32
+    max_chars: Count = 1000                   # cut before tokenising; bounds per-item latency
+    cache_dir: str = '~/.cache/miner-intel-models'
+    threads: Annotated[int, Field(ge=0)] = 0  # onnxruntime intra-op threads; 0 = its default
+    qdrant_url: str = 'http://qdrant:6333'
+    qdrant_timeout_s: Count = 30
+    # cosine at/above which two items are one story; spike placeholder, WP3.1 calibrates
+    same_story_threshold: Annotated[float, Field(gt=0, le=1)] = 0.62
+    max_per_round: Count = 2000               # items embedded per embed_pending call
+    centroid_days: Count = 14                 # rebuild: items before a theme's last_active
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -137,6 +156,7 @@ class IntelSettings(Section):
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
     health: Health = Health()
+    embed: EmbedCfg = EmbedCfg()
 
 
 DEFAULTS = IntelSettings()

@@ -18,8 +18,9 @@ class LlmRuntimeDefaultsTest(unittest.TestCase):
         self.assertEqual(rt.cache_read_multiplier['claude-opus-5-5'], 0.05)
         self.assertEqual(rt.cache_read_multiplier['claude-haiku-5-5'], 0.1)
 
-    def test_runtime_is_last_settings_field(self):
-        self.assertEqual(list(type(DEFAULTS).model_fields)[-1], 'llm_runtime')
+    def test_runtime_is_a_settings_field(self):
+        # Field order is an integration detail (each lane appended its own section).
+        self.assertIn('llm_runtime', type(DEFAULTS).model_fields)
 
 
 class LlmRuntimeOverrideTest(IntelDbTestCase):

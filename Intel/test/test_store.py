@@ -88,6 +88,12 @@ class StoreTest(IntelDbTestCase):
         with self.assertRaises(DuplicateKeyError):
             self.db.intel_theme.insert_one({'theme_id': TH})
 
+    def test_read_api_indexes_exist(self):
+        keys = lambda coll: {tuple(ix['key'].items()) for ix in self.db[coll].list_indexes()}
+        self.assertIn((('secondary_theme_ids', 1),), keys('intel_story'))
+        self.assertIn((('tickers', 1),), keys('intel_story'))
+        self.assertIn((('fetched_at', -1),), keys('intel_item'))
+
     def test_insert_new_never_overwrites(self):
         first = SAMPLES[Theme].model_copy(update={'name_en': 'A'})
         upsert(self.db, first)

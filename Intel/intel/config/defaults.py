@@ -6,7 +6,7 @@ library), master plan (GDELT rate, health thresholds). Lanes that calibrate a va
 """
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -130,6 +130,26 @@ class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
 
 
+class PriceCfg(Section):
+    """Price confirmation of a theme basket (spec §2.3 价格确认, WP5.2). Lengths are trading days.
+
+    ``short_window``/``long_window`` feed ``ThemeMetric.rs_spy_5d``/``rs_spy_20d`` and ``ma_short``/
+    ``ma_long`` feed ``pct_above_ma20``/``pct_above_ma50``: the metric names follow these defaults.
+    """
+    benchmark: str = 'SPY'
+    short_window: Count = 5
+    long_window: Count = 20
+    change_lag: Count = 5                  # rs_change = RS_long(t0) - RS_long(change_lag bars earlier)
+    ma_short: Count = 20
+    ma_long: Count = 50
+    volume_recent: Count = 5               # volume_ratio = mean(recent) / mean(baseline before it)
+    volume_baseline: Count = 50
+    min_coverage: Annotated[float, Field(gt=0, le=1)] = 0.5   # share of members an indicator needs
+    rs_basis: Literal['weighted', 'equal'] = 'weighted'       # basket return used for RS / excess
+    basket_min_members: Count = 1
+    basket_max_members: Count = 10
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -137,6 +157,7 @@ class IntelSettings(Section):
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
     health: Health = Health()
+    price: PriceCfg = PriceCfg()
 
 
 DEFAULTS = IntelSettings()

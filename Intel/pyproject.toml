@@ -10,10 +10,14 @@ license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
     "detonator",
+    "feedparser==6.0.14",
     "minerworkers",
     "mongoengine",
     "pydantic",
     "pymongo",
+    "requests",
+    "youtube-transcript-api==1.2.6",
+    "yt-dlp==2026.12.12",
 ]
 
 [tool.setuptools.dynamic]

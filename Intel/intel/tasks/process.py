@@ -1,33 +1,92 @@
 """Processing tasks (queue ``intel_process``, concurrency 1). Thin: each runs one round and records health.
 
+The embedding model, Qdrant store and ticker dictionary are per-process objects
+(``intel.tasks._resources``), built lazily in the ``intel_process`` worker child on first use.
+
 The ``run_*`` placeholders are where the integrator connects the lane functions; each takes
 ``(db, settings)`` and returns a ``RoundResult``.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
+from detonator import get_logger
 from minerworkers import app
 from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, utcnow
 from intel.health import check_stale, mail_receivers
+from intel.tasks import _resources
 from intel.tasks._stage import NotWired, outcome, run_stage
+
+Stage = Callable[[Database, IntelSettings], RoundResult]
+
+_logger = get_logger('Intel.tasks.process')
+
+
+def link_tickers_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP2.2: items with ``linked_at`` null, with this process's ticker dictionary."""
+    from intel.process.tickers import link_items  # pylint: disable=import-outside-toplevel
+    return link_items(db, settings, linker=_resources.linker(db, settings))
+
+
+def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP2.1: items with ``embedded_at`` null into Qdrant, with this process's model and store."""
+    from intel.process.embed import embed_pending  # pylint: disable=import-outside-toplevel
+    embedder = _resources.embedder(settings.embed, settings.runtime.embed_mem_arena)
+    try:
+        result = embed_pending(db, settings, embedder, _resources.vector_store(settings.embed))
+    except Exception:
+        _resources.drop_vector_store()
+        raise
+    if not result.ok:
+        _resources.drop_vector_store()      # reconnect and re-ensure next round
+    return result
+
+
+# Enrichment stages in order, each over its own backlog marker. Tickers come first so a point's
+# Qdrant payload carries them; stories need the vectors. Integration hook points:
+ENRICH_STAGES: list[tuple[str, Stage]] = [
+    ('tickers', link_tickers_stage),
+    ('embed', embed_stage),
+    # WP3.1 hook: append ('stories', <WP3.1 story clustering round(db, settings)>) here.
+    # WP3.2 hook: breaking rule/confirm after stories.
+]
 
 
 def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.1 embed → WP2.2 link tickers → WP3.1 cluster stories → WP3.2 breaking rule/confirm,
-    each over its backlog marker (``embedded_at``, ``linked_at``, ``story_id``)."""
-    raise NotWired('WP2.1/2.2/3.1/3.2 enrichment')
+    """Every ``ENRICH_STAGES`` entry in order. A failing or raising stage fails the round but the
+    later stages still run (each works on its own backlog); errors and skipped notes are prefixed
+    with the stage name; ``saved`` is the sum. A stage raising ``NotWired`` is left out."""
+    out = RoundResult()
+    for name, stage in ENRICH_STAGES:
+        try:
+            got = stage(db, settings)
+        except NotWired as exc:
+            _logger.info('enrich stage %s is not wired yet (%s)', name, exc)
+            continue
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # one stage, not all
+            _logger.exception('enrich stage %s failed', name)
+            out.fail(f'{name}: {type(exc).__name__}: {exc}')
+            continue
+        out.saved += got.saved
+        out.skipped.extend(f'{name}: {msg}' for msg in got.skipped)
+        if not got.ok:
+            for msg in got.errors or ['failed']:
+                out.fail(f'{name}: {msg}')
+    return out
 
 
 def count_annotation_backlog(db: Database, settings: IntelSettings) -> int:
-    """WP2.3: items waiting for annotation and not in an in-flight batch (else every enrich
-    round would enqueue another annotate while a batch runs)."""
+    """WP2.3 hook: items waiting for annotation and not in an in-flight batch (else every enrich
+    round would enqueue another annotate while a batch runs). Until wired, ``_chain_annotate``
+    raises NotWired, which ``run_stage`` logs; enrich health is recorded before it runs."""
     raise NotWired('WP2.3 annotation backlog')
 
 
 def run_annotate_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.3 ``intel.process.annotate``: submit/collect Message Batches of un-annotated items."""
+    """WP2.3 hook ``intel.process.annotate``: submit/collect Message Batches of un-annotated items."""
     raise NotWired('WP2.3 annotator')
 
 

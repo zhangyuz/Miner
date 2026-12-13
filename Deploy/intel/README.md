@@ -1,0 +1,35 @@
+# miner-intel operations
+
+`miner-intel` runs two Celery workers and its own beat (`docker_entry.sh`). The `intel_process`
+worker child holds the embedding model: about 2 GB while it loads, about 1.6 GB after, inside the
+container's 3 GB limit. There is room for **one** model per container.
+
+## Running intel CLIs
+
+Never `docker exec` a CLI that loads the embedding model (for example
+`python -m intel.store.rebuild_vectors`) into `miner-intel`: a second model beside the process
+worker exceeds the memory limit and the kernel kills a worker. Run it as a one-off container of the
+same image, with the service's environment and volumes, from `Deploy/`:
+
+```bash
+docker compose --env-file "$MINER_ENV" --profile intel run --rm --no-deps \
+    --entrypoint python intel -m intel.store.rebuild_vectors --yes
+```
+
+`--entrypoint python` is required: the image's entry script ignores arguments and would start a
+second set of workers and a second beat. `--no-deps` leaves the running services alone; Mongo,
+RabbitMQ and Qdrant must already be up. The one-off gets the same env as the service
+(`INTEL_QDRANT_URL`, `INTEL_EMBED_CACHE_DIR`, `INTEL_GDELT_CACHE_DIR`, `INTEL_X_POOL_DB`, ...) and
+the same volumes, so it reads the model files the worker already downloaded, provided the CLI
+resolves its settings with `intel.tasks._env.with_env_paths` (stage tasks always do).
+
+Read-only CLIs that do not load the model (`python -m intel.sources ...`) may use `docker exec`.
+
+## Persistent paths
+
+| Path | Volume | What |
+|---|---|---|
+| `/home/miner/intel/celerybeat-schedule` | intel-data | beat state |
+| `/home/miner/intel/x_accounts.db` | intel-data | twscrape account pool (`INTEL_X_POOL_DB`) |
+| `/home/miner/intel/gdelt` | intel-data | GDELT response cache (`INTEL_GDELT_CACHE_DIR`) |
+| `/home/miner/models/fastembed` | intel-models | embedding model files (`INTEL_EMBED_CACHE_DIR`) |

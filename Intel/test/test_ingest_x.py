@@ -489,7 +489,8 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         for environ in ({}, {'INTEL_X_ACCOUNTS': ''}, {'INTEL_X_ACCOUNTS': '[]'}):
             with self.subTest(environ=environ):
                 result = self.run_round(self.fake_api({}), environ=environ)
-                self.assertEqual((result.ok, result.saved, result.errors), (True, 0, [DISABLED]))
+                self.assertEqual((result.ok, result.saved, result.errors, result.skipped),
+                                 (True, 0, [], [DISABLED]))
                 self.assertEqual(self.factory_paths, [])
 
     def test_only_bad_accounts_fails_without_api(self):
@@ -565,7 +566,8 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         api = self.fake_api({LIST_ID: [gql.ids_page([1010, 1009]), gql.ids_page([1008])]})
         result = self.run_round(api, settings=settings)
         self.assertTrue(result.ok)
-        self.assertEqual(result.errors, [
+        self.assertEqual(result.errors, [])
+        self.assertEqual(result.skipped, [
             f'{LIST_KEY}: page limit 2 reached before the cursor; older new tweets skipped'])
         self.assertEqual((result.saved, self.cursor(LIST_KEY)), (2, '1010'))
 

@@ -7,16 +7,35 @@ the intel beat starts; US market holidays count as weekdays (the stages themselv
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from celery import Task
 from celery.schedules import crontab
+from celery.utils.time import ffwd
 
 from intel.config import IntelSettings
 from intel.tasks import ingest, process
 
 WEEKDAYS = 'mon-fri'
 WEEKEND = 'sat,sun'
+
+
+class UtcCrontab(crontab):
+    """A crontab read in UTC, whatever the Celery app's timezone (America/Toronto).
+
+    Beat passes ``now`` and ``last_run_at`` aware in the app timezone. celery 5.7 converts them
+    to ``tz``; 5.6.3 (pinned in uv.lock for the container) matches the fields against whatever
+    timezone they carry, so both are converted to UTC here before the crontab arithmetic.
+    """
+    tz = timezone.utc
+
+    def now(self) -> datetime:
+        return self.maybe_make_aware(super().now()).astimezone(timezone.utc)
+
+    def remaining_delta(self, last_run_at: datetime, tz=None, ffwd=ffwd):
+        last_run_at = self.maybe_make_aware(last_run_at).astimezone(timezone.utc)
+        return super().remaining_delta(last_run_at, tz, ffwd)
+
 
 Schedule = crontab | timedelta
 
@@ -53,6 +72,11 @@ def _at(hhmm: str) -> crontab:
     return crontab(hour=int(hour), minute=int(minute), day_of_week=WEEKDAYS)
 
 
+def _daily_utc(hhmm: str) -> UtcCrontab:
+    hour, minute = hhmm.split(':')
+    return UtcCrontab(hour=int(hour), minute=int(minute))
+
+
 def _x_entries(settings: IntelSettings, expires) -> list[Entry]:
     """X: every ``x_peak_minutes`` in [start, end) ET on weekdays, every ``x_offpeak_minutes`` otherwise."""
     c = settings.cadence
@@ -75,7 +99,8 @@ def _x_entries(settings: IntelSettings, expires) -> list[Entry]:
 
 
 def build_schedules(settings: IntelSettings) -> list[Entry]:
-    """The §3.3 schedule table. Enrichment is chained after each ingest round, not scheduled."""
+    """The §3.3 schedule table. Enrichment is chained after each ingest round that saved items,
+    with ``intel-enrich`` as a backstop; GDELT runs once a day at a UTC time."""
     c, r = settings.cadence, settings.runtime
 
     def expires(minutes: int) -> int:
@@ -91,7 +116,9 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         *_x_entries(settings, expires),
         every('intel-news', ingest.collect_news, c.news_minutes),
         every('intel-youtube', ingest.collect_youtube, c.youtube_minutes),
-        every('intel-gdelt', ingest.collect_gdelt, r.gdelt_minutes),
+        every('intel-enrich', process.enrich, c.enrich_minutes),
+        Entry('intel-gdelt', ingest.collect_gdelt, _daily_utc(r.gdelt_time_utc),
+              r.daily_expires_minutes * 60),
         every('intel-annotate', process.annotate, c.annotate_minutes),
         every('intel-assign-themes', process.assign_themes, c.assign_minutes),
         every('intel-discover-themes', process.discover_themes, c.discover_minutes),
@@ -112,4 +139,4 @@ def register_schedules(sender, settings: IntelSettings) -> int:
     return len(entries)
 
 
-__all__ = ['Entry', 'build_schedules', 'ingest', 'process', 'register_schedules']
+__all__ = ['Entry', 'UtcCrontab', 'build_schedules', 'ingest', 'process', 'register_schedules']

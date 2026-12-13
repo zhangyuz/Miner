@@ -9,13 +9,18 @@ Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, s
 marked sent/failed afterwards, so a crash or a second check never sends one event twice:
 - down     ``health:<stage>:<last_ok_at ISO | never>``   ref_id ``<stage>:down``
 - recovery ``<down alert id>:recovered``                  ref_id ``<stage>:up``
+- skipped ``health:<stage>:skip:<note>``                   ref_id ``<stage>:skipped``
 A failed send is retried by the next check; a claim left pending by a crash mid-send is resent once
 it is older than ``runtime.pending_resend_after_checks`` check intervals.
+
+Skipped notes (``RoundResult.skipped``: X disabled, page overflow) leave the round ok, so they never
+make a stage stale; each distinct note of a stage is announced once (``note_skipped``).
 Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, alerts are logged only.
 """
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
@@ -144,4 +149,98 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
             continue
         if alert is not None:
             out.append(alert)
+    return out
+
+
+_ITEM_ID = re.compile(r'\b[\w.-]+:[\w.-]+')     # x:123, rss:9f3a.., xlist:42
+_DIGITS = re.compile(r'\d+')
+_KEY_CHARS = 200
+
+
+def skip_note_key(note: str) -> str:
+    """The alert key of a skipped note: ids and numbers removed, so per-item or per-count
+    variants of one note are one announcement."""
+    return _DIGITS.sub('#', _ITEM_ID.sub('<id>', note))[:_KEY_CHARS]
+
+
+def _skip_message(name: str, note: str, now: datetime) -> tuple[str, str]:
+    subject = f'Intel: {name} skipped'
+    body = (f'Stage {name} skipped part of its work (the stage still counts as healthy):\n'
+            f'{note}\nFirst seen: {_fmt(now)}\nThis note is sent once.\n')
+    return subject, body
+
+
+def _summary_message(name: str, notes: list[str], now: datetime) -> tuple[str, str]:
+    subject = f'Intel: {name} skipped (more notes)'
+    shown = '\n'.join(f'- {n}' for n in notes[:5])
+    body = (f'Stage {name} reported {len(notes)} more new skipped notes than are mailed one by one '
+            f'(the stage still counts as healthy). First of them:\n{shown}\n'
+            f'Checked: {_fmt(now)}\nAt most one such summary per stage and day; the rest are '
+            f'only logged.\n')
+    return subject, body
+
+
+def _last_attempt(alert: Alert) -> datetime:
+    return alert.updates[-1].at if alert.updates else alert.created_at
+
+
+def _claim_silently(db: Database, aid: str, ref_id: str, now: datetime) -> None:
+    insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id, created_at=now,
+                          status='sent', sent_at=now, channels=['summary'])])
+
+
+def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[str],
+                 now: datetime | None = None, send: Send | None = None,
+                 receivers: list[str] | None = None) -> list[Alert]:
+    """Announce stage ``name``'s new skipped ``notes`` once each (``health.notify_skipped``).
+
+    Skipped notes must be stable text: the alert key is ``skip_note_key(note)`` (ids and numbers
+    removed), so a note that embeds item ids or counts is still one announcement, but other
+    variable text (error messages) would announce each variant. At most
+    ``health.max_skip_notes_per_round`` new notes are mailed per call; further new notes are
+    recorded without a mail and summarised in one message per stage and UTC day.
+    A failed mail is retried once ``pending_resend_after_checks`` check intervals have passed.
+    Returns the alerts sent or attempted by this call.
+    """
+    if not settings.health.notify_skipped:
+        return []
+    now = now or utcnow()
+    send = send or send_plain_email
+    receivers = mail_receivers() if receivers is None else receivers
+    runtime = settings.runtime
+    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
+    ref_id = f'{name}:skipped'
+    out: list[Alert] = []
+    announced = 0
+    overflow: list[str] = []
+    distinct: dict[str, str] = {}
+    for note in notes:
+        distinct.setdefault(skip_note_key(note), note)
+    for key, note in distinct.items():
+        aid = alert_id(AlertKind.HEALTH, f'{name}:skip:{key}')
+        existing = get(db, Alert, alert_id=aid)
+        if existing is None and announced >= settings.health.max_skip_notes_per_round:
+            overflow.append(note)
+            continue
+        if existing is not None and existing.status == 'sent':
+            continue
+        if existing is not None and existing.status == 'failed' and \
+                now - _last_attempt(existing) <= stale_after:
+            continue                       # back off a failing mail server, retry later
+        announced += existing is None
+        _, alert = _deliver(db, aid, ref_id, *_skip_message(name, note, now), now, receivers,
+                            send, stale_after)
+        if alert is not None:
+            out.append(alert)
+    if overflow:
+        _logger.warning('stage %s: %d more new skipped notes: %s', name, len(overflow), overflow)
+        summary = alert_id(AlertKind.HEALTH, f'{name}:skip-summary:{now:%Y-%m-%d}')
+        if get(db, Alert, alert_id=summary) is None:
+            _, alert = _deliver(db, summary, ref_id, *_summary_message(name, overflow, now), now,
+                                receivers, send, stale_after)
+            if alert is not None:
+                out.append(alert)
+        for note in overflow:
+            _claim_silently(db, alert_id(AlertKind.HEALTH, f'{name}:skip:{skip_note_key(note)}'),
+                            ref_id, now)
     return out

@@ -1,6 +1,12 @@
 """Schedule table, queue routing and the stage runner behind every intel task."""
+import os
+import re
+import subprocess
+import sys
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from celery.schedules import crontab
@@ -9,7 +15,7 @@ from minerworkers import app
 from intel.config import DEFAULTS
 from intel.contracts import RoundResult, StageState
 from intel.store import get
-from intel.tasks import build_schedules, ingest, process, register_schedules
+from intel.tasks import UtcCrontab, build_schedules, ingest, process, register_schedules
 from intel.tasks._stage import NotWired, run_stage
 
 from _intel_testdb import IntelDbTestCase
@@ -76,6 +82,38 @@ class ScheduleTest(unittest.TestCase):
             self.assertEqual((s.hour, s.minute, s.day_of_week), ({hour}, {minute}, {1, 2, 3, 4, 5}))
             self.assertEqual(by_name[name].expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
 
+    def test_gdelt_daily_at_six_utc_every_day(self):
+        gdelt = {e.name: e for e in build_schedules(DEFAULTS)}['intel-gdelt']
+        self.assertIs(gdelt.task, ingest.collect_gdelt)
+        s = gdelt.schedule
+        self.assertIsInstance(s, UtcCrontab)
+        self.assertEqual((s.hour, s.minute, s.day_of_week), ({6}, {0}, set(range(7))))
+        self.assertEqual(gdelt.expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
+        # due at 06:00 UTC in winter (01:00 Toronto) and in summer (02:00 Toronto): no DST drift.
+        # Beat passes Toronto-aware times; CeleryVersionsTest repeats this under uv.lock's celery.
+        et = ZoneInfo('America/Toronto')
+        for utc in (datetime(2026, 12, 14, 6, 0, 30, tzinfo=timezone.utc),
+                    datetime(2026, 7, 14, 6, 0, 30, tzinfo=timezone.utc)):
+            now = utc.astimezone(et)
+            sched = UtcCrontab(minute=0, hour=6, app=app, nowfun=lambda now=now: now)
+            due, _ = sched.is_due(now - timedelta(days=1))
+            self.assertTrue(due, now)
+            due, _ = sched.is_due(now - timedelta(seconds=30))     # ran at 06:00 today
+            self.assertFalse(due, now)
+            self.assertEqual(sched.remaining_estimate(now - timedelta(hours=1)),
+                             timedelta(seconds=-30))
+
+    def test_gdelt_time_from_settings(self):
+        settings = DEFAULTS.model_copy(update={
+            'runtime': DEFAULTS.runtime.model_copy(update={'gdelt_time_utc': '05:45'})})
+        s = {e.name: e for e in build_schedules(settings)}['intel-gdelt'].schedule
+        self.assertEqual((s.hour, s.minute), ({5}, {45}))
+
+    def test_enrich_backstop_schedule(self):
+        enrich = {e.name: e for e in build_schedules(DEFAULTS)}['intel-enrich']
+        self.assertIs(enrich.task, process.enrich)
+        self.assertEqual(enrich.schedule.minute, set(range(0, 60, 15)))
+
     def test_schedule_names_unique_and_expiry_positive(self):
         entries = build_schedules(DEFAULTS)
         self.assertEqual(len({e.name for e in entries}), len(entries))
@@ -91,6 +129,46 @@ class ScheduleTest(unittest.TestCase):
         n = register_schedules(Sender(), DEFAULTS)
         self.assertEqual(n, len(build_schedules(DEFAULTS)))
         self.assertIn(('intel-news', 'intel.tasks.ingest.collect_news', 240), calls)
+
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def locked_celery_version() -> str:
+    lock = (REPO / 'uv.lock').read_text()
+    return re.search(r'name = "celery"\nversion = "([^"]+)"', lock).group(1)
+
+
+def cached_celery(version: str) -> Path | None:
+    """A celery ``version`` unpacked in the local uv cache (production pins it; conda may differ)."""
+    for info in sorted(Path.home().glob(f'.cache/uv/archive-v0/*/celery-{version}.dist-info')):
+        if (info.parent / 'celery' / 'schedules.py').exists():
+            return info.parent
+    return None
+
+
+class CeleryVersionsTest(unittest.TestCase):
+    """Due times as beat computes them (Toronto-aware now and last_run_at), under the installed
+    celery and under the version uv.lock pins for the container (their crontab code differs)."""
+
+    def run_check(self, celery_dir: Path | None):
+        paths = [str(celery_dir)] if celery_dir else []
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+            paths + [os.environ.get('PYTHONPATH', '')]))
+        out = subprocess.run([sys.executable, str(Path(__file__).with_name('_schedule_due_check.py'))],
+                             capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
+        return out.stdout.split()[-1]
+
+    def test_installed_celery(self):
+        self.run_check(None)
+
+    def test_locked_celery(self):
+        version = locked_celery_version()
+        celery_dir = cached_celery(version)
+        if celery_dir is None:
+            self.skipTest(f'celery {version} (uv.lock) not in the uv cache; run `uv sync` once')
+        self.assertEqual(self.run_check(celery_dir), version)
 
 
 class RoutingTest(unittest.TestCase):
@@ -136,6 +214,23 @@ class StageRunnerTest(IntelDbTestCase):
         result = self.run_stage('x', boom)
         self.assertFalse(result.ok)
         self.assertIn('network unreachable', get(self.db, StageState, name='x').last_error)
+
+    def test_gdelt_lease_outlives_a_slow_daily_run(self):
+        """GDELT spaces requests 30 s+ apart: its lease must not expire mid-run (WP5.1)."""
+        ttls = {}
+
+        class Leases:
+            def acquire(self, name, ttl_s):
+                ttls[name] = ttl_s
+                return 'token'
+
+            def release(self, name, token):
+                pass
+
+        for name in ('gdelt', 'news'):
+            run_stage(name, lambda db, s: RoundResult(), db=self.db, settings=DEFAULTS,
+                      leases=Leases())
+        self.assertEqual(ttls, {'gdelt': 90 * 60, 'news': DEFAULTS.runtime.lease_minutes * 60})
 
     def test_unwired_stage_is_silent(self):
         def unwired(db, s):

@@ -1,7 +1,7 @@
 """News RSS collector: feed -> news items, per-source isolation, idempotent rounds."""
 import hashlib
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -135,6 +135,19 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(items['No date at all'].published_at, NOW)
         self.assertEqual(items['From the future'].published_at, NOW)
         self.assertIsNone(items['Offset dated'].published_at.tzinfo)
+        # fetch time stands in for the missing or future date: marked estimated
+        self.assertEqual({t: i.date_estimated for t, i in items.items()},
+                         {'Offset dated': False, 'No date at all': True, 'From the future': True})
+
+    def test_slightly_future_date_is_clock_skew_not_estimated(self):
+        """A feed clock a few minutes ahead keeps its date (clamped to fetch time), not estimated."""
+        tol = CFG.future_tolerance_minutes
+        future = datetime(2026, 12, 14, 12, 0)                  # 'From the future' in the fixture
+        for now, estimated in ((future - timedelta(minutes=tol), False),
+                               (future - timedelta(minutes=tol, seconds=1), True)):
+            items = {i.title: i for i in items_of('undated_offsets.xml', now=now)}
+            self.assertEqual(items['From the future'].date_estimated, estimated, now)
+            self.assertEqual(items['From the future'].published_at, now)
 
     def test_max_entries_keeps_newest(self):
         cfg = CFG.model_copy(update={'max_entries_per_feed': 2})

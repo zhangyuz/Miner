@@ -30,6 +30,9 @@ class Cadence(Section):
     x_peak_end_hour: Annotated[int, Field(ge=1, le=24)] = 20
     news_minutes: Minutes = 5
     youtube_minutes: Minutes = 30
+    # Enrichment is chained after every ingest round that saved items; this backstop also drains a
+    # backlog left by a failed batch or a dropped chain message, and keeps enrich health meaningful.
+    enrich_minutes: Minutes = 15
     annotate_minutes: Minutes = 15
     annotate_backlog: Count = 100
     assign_minutes: Minutes = 30
@@ -141,10 +144,16 @@ class StaleMinutes(Section):
     x: Minutes = 30
     news: Minutes = 30
     youtube: Minutes = 120
+    enrich: Minutes = 60             # four backstop intervals (cadence.enrich_minutes)
 
 
 class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
+    # Announce each distinct skipped note of a stage once (X disabled, page overflow): email when
+    # INTEL_MAIL_RECEIVERS is set, else the log. Skipped notes never make a round fail.
+    notify_skipped: bool = True
+    # New notes announced per stage round, at most; the rest get one summary per stage per UTC day.
+    max_skip_notes_per_round: Count = 3
 
 
 _RSS_SLUG = re.compile(r'[a-z0-9_-]+')
@@ -162,6 +171,9 @@ class NewsCfg(Section):
     max_text_chars: Count = 2000
     # A feed whose newest entry is older than this counts as failed (silently dead feeds).
     stale_feed_hours: Count = 96
+    # An entry dated up to this far past fetch time is clock skew: stored at fetch time but not
+    # marked date_estimated (WP-I). Further in the future, the date is not trusted.
+    future_tolerance_minutes: Annotated[int, Field(ge=0)] = 10
     # Regexes searched in the cleaned title; matches are not news (quote and analysis pages,
     # section landing pages, bare tickers).
     exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',
@@ -381,7 +393,9 @@ class LlmRuntime(Section):
 
 class Runtime(Section):
     """WP0.3: schedule cadences not in ``Cadence``, run expiry, health bookkeeping."""
-    gdelt_minutes: Minutes = 60                  # spec §3.3: GDELT hourly
+    # GDELT is a daily D-1 breadth feature (user decision 2026-12-13): one run a day, every day,
+    # at this time in UTC (not the Celery timezone, so DST does not move it).
+    gdelt_time_utc: HHMM = '06:00'
     theme_metrics_minutes: Minutes = 60          # spec §3.3: hourly theme metrics
     health_check_minutes: Minutes = 10           # P1 plan: health check every 10 min
     # A scheduled run left in the queue expires after this share of its interval (P1: 150 s / 3 min).
@@ -394,6 +408,14 @@ class Runtime(Section):
     # A stage round holds a lease so it never overlaps itself; a killed holder blocks the stage for
     # at most this long (below the 30-minute X alert threshold, above any normal round).
     lease_minutes: Minutes = 15
+    # Stages whose rounds run longer get their own lease (GDELT: 30 s+ between requests, many themes).
+    stage_lease_minutes: dict[str, Minutes] = {'gdelt': 90}
+    # The enrich worker builds the ticker dictionary once and rebuilds it when older than this
+    # (the ticker universe changes daily at most).
+    linker_max_age_hours: Count = 24
+    # onnxruntime CPU memory arena of the embedding session. Off: measured in the arm64 image
+    # (mpnet, 32 x 500 Chinese chars) steady RSS 1617 MB vs 1766 MB on; same vectors.
+    embed_mem_arena: bool = False
 
 
 class TickerCfg(Section):

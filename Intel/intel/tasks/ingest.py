@@ -1,7 +1,8 @@
 """Collector tasks (queue ``intel_ingest``, concurrency 2). Thin: each runs one round and records health.
 
-The ``run_*_round`` placeholders are where the integrator connects the lane functions; each takes
-``(db, settings)`` and returns a ``RoundResult`` (``saved`` = new items stored).
+Each ``run_*_round`` calls its lane function (imported on first use, so beat and the process worker
+never load collector libraries); each takes ``(db, settings)`` and returns a ``RoundResult``
+(``saved`` = new items stored).
 """
 from __future__ import annotations
 
@@ -15,24 +16,29 @@ from intel.tasks._stage import NotWired, Round, outcome, run_stage
 
 
 def run_x_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP1.1 ``intel.ingest.x``: one pass over enabled X lists (twscrape is async: wrap it in
-    ``asyncio.run`` with accounts from env ``INTEL_X_ACCOUNTS``)."""
-    raise NotWired('WP1.1 X collector')
+    """WP1.1: one pass over enabled X lists (burner accounts from env ``INTEL_X_ACCOUNTS``;
+    none -> ok with a skipped note)."""
+    from intel.ingest import x  # pylint: disable=import-outside-toplevel  # twscrape: ingest only
+    return x.run_x_round(db, settings)
 
 
 def run_news_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP1.2 ``intel.ingest.news``: one pass over enabled RSS feeds."""
-    raise NotWired('WP1.2 RSS collector')
+    """WP1.2: one pass over enabled RSS feeds."""
+    from intel.ingest import news  # pylint: disable=import-outside-toplevel
+    return news.run_news_round(db, settings)
 
 
 def run_youtube_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP1.3 ``intel.ingest.youtube``: new videos of enabled channels + pending transcripts."""
-    raise NotWired('WP1.3 YouTube collector')
+    """WP1.3: new videos of enabled channels + pending transcripts."""
+    from intel.ingest import youtube  # pylint: disable=import-outside-toplevel
+    return youtube.run_youtube_round(db, settings)
 
 
 def run_gdelt_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP1.4 ``intel.ingest.gdelt``: hourly attention volume for active themes' queries."""
-    raise NotWired('WP1.4 GDELT client')
+    """WP5.1 hook: daily D-1 GDELT breadth per active theme (``intel.ingest.gdelt.GdeltClient``,
+    single process; ``GdeltRateLimited``/``GdeltDeadlineExceeded`` stop the run). Themes arrive in
+    Wave 3/4."""
+    raise NotWired('WP5.1 GDELT daily breadth')
 
 
 def _chain_enrich(db: Database, settings: IntelSettings, result: RoundResult) -> None:

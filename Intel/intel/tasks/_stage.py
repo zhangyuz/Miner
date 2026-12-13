@@ -8,8 +8,9 @@ from pymongo.database import Database
 
 from intel.config import DEFAULTS, IntelSettings, load_settings
 from intel.contracts import RoundResult
-from intel.health import record_error, record_ok
+from intel.health import note_skipped, record_error, record_ok
 from intel.store import ensure_indexes, intel_db
+from intel.tasks._env import with_env_paths
 from intel.tasks._lease import Leases, default_leases
 
 Round = Callable[[Database, IntelSettings], RoundResult]
@@ -65,10 +66,11 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
     leases = default_leases() if leases is None else leases
     try:
         db = stage_db() if db is None else db
-        settings = load_settings(db) if settings is None else settings
+        settings = with_env_paths(load_settings(db) if settings is None else settings)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
-    run, token = _acquire(leases, name, settings.runtime.lease_minutes * 60)
+    lease_minutes = settings.runtime.stage_lease_minutes.get(name, settings.runtime.lease_minutes)
+    run, token = _acquire(leases, name, lease_minutes * 60)
     if not run:
         _logger.info('stage %s skipped: its previous round is still running', name)
         return None
@@ -105,6 +107,14 @@ def _run_round(name: str, fn: Round, then: After | None, db: Database,
     else:
         record_error(db, name, '; '.join(result.errors) or 'round failed', limit=limit)
         _logger.warning('stage %s round failed: %s', name, result.errors)
+    if result.skipped:
+        # Skipped notes must be stable text (no error messages; ids and numbers are folded out
+        # of the alert key): each distinct note is mailed once, capped per round (note_skipped).
+        _logger.info('stage %s skipped: %s', name, result.skipped)
+        try:
+            note_skipped(db, settings, name, result.skipped)
+        except Exception:  # pylint: disable=broad-exception-caught  # a note never fails a stage
+            _logger.exception('could not announce the skipped notes of stage %s', name)
     if then is not None:
         try:
             then(db, settings, result)

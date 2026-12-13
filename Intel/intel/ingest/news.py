@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 
 import feedparser
 import requests
+from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import ValidationError
 from pymongo.database import Database
 
@@ -147,6 +148,8 @@ def run_news_round(db: Database, settings: IntelSettings,
         try:
             parsed = parse_feed(fetch(source.url), source.url)
             result.saved += save_items(db, entries_to_items(parsed, source, cfg, utcnow()))
+        except SoftTimeLimitExceeded:
+            raise                         # the Celery task's time limit ends the whole round
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one feed never stops the round
             result.fail(f'{source.key}: {exc!r}')
     return result

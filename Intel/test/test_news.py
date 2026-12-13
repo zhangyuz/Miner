@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 import requests
+from celery.exceptions import SoftTimeLimitExceeded
 
 from intel import sources
 from intel.config import DEFAULTS
@@ -240,6 +241,13 @@ class RoundTest(IntelDbTestCase):
         result = self.run_round()
         self.assertEqual([e.split(':', 2)[1] for e in result.errors], ['wall'])
         self.assertEqual(result.saved, 3)
+
+    def test_soft_time_limit_is_not_swallowed(self):
+        self.add('slow', SoftTimeLimitExceeded())
+        self.add('basic', fixture('rss_basic.xml'))
+        with self.assertRaises(SoftTimeLimitExceeded):
+            self.run_round()
+        self.assertEqual(self.fetched, ['https://feeds.example.com/slow.xml'])
 
     def test_round_twice_saves_nothing_new(self):
         self.add('basic', fixture('rss_basic.xml'))

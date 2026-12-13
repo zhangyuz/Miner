@@ -426,6 +426,29 @@ class TickerCfg(Section):
         'markets', 'computing', 'quantum')
 
 
+class EmbedCfg(Section):
+    """Local embedding model and Qdrant (WP2.1). Model, prefix and threshold come from the spike:
+    docs/superpowers/specs/2026-12-13-intel-embedding-spike.md. Changing ``model``/``dim`` needs
+    ``python -m intel.store.rebuild_vectors``."""
+    model: str = 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2'
+    dim: Count = 768
+    text_prefix: str = ''                     # prepended to every text (e5 models need 'query: ')
+    batch_size: Count = 32
+    max_chars: Count = 1000                   # coarse pre-cut before tokenising
+    # token cap set on the tokenizer after load (fastembed loads it at 512); 128 = mpnet's
+    # training length, so a news item is embedded as its title + lead
+    max_tokens: Annotated[int, Field(ge=1, le=512)] = 128
+    cache_dir: str = '~/.cache/miner-intel-models'
+    threads: Annotated[int, Field(ge=0)] = 0  # onnxruntime intra-op threads; 0 = its default
+    qdrant_url: str = 'http://qdrant:6333'
+    qdrant_timeout_s: Count = 30
+    # cosine at/above which two items are one story; spike placeholder, WP3.1 calibrates
+    same_story_threshold: Annotated[float, Field(gt=0, le=1)] = 0.62
+    max_per_round: Count = 300                # items per embed_pending call (and rebuild page)
+    centroid_days: Count = 14                 # rebuild: story window for centroid and seed
+    rebuild_lease_hours: Count = 12           # a rebuild lease not renewed for this long is stale
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -441,6 +464,7 @@ class IntelSettings(Section):
     llm_runtime: LlmRuntime = LlmRuntime()
     runtime: Runtime = Runtime()
     tickers: TickerCfg = TickerCfg()
+    embed: EmbedCfg = EmbedCfg()
 
 
 DEFAULTS = IntelSettings()

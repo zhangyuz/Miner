@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 Minutes = Annotated[int, Field(gt=0)]
 Count = Annotated[int, Field(ge=1)]
@@ -226,6 +226,25 @@ class YoutubeCfg(Section):
         return self
 
 
+def _ordered_range(value: tuple[float, float]) -> tuple[float, float]:
+    low, high = value
+    if not 0 <= low <= high:
+        raise ValueError(f'need 0 <= low <= high, got {value}')
+    return value
+
+
+SecondsRange = Annotated[tuple[float, float], AfterValidator(_ordered_range)]
+
+
+class XCfg(Section):
+    """X list collector (WP1.1). Values from the P1 plan Task 3."""
+    page_limit: Count = 400                              # tweets read per list per round, at most
+    start_jitter_s: SecondsRange = (0.0, 20.0)           # sleep before the first list
+    list_jitter_s: SecondsRange = (2.0, 6.0)             # sleep between lists
+    pool_db: str = '~/intel/x_accounts.db'               # twscrape pool; env INTEL_X_POOL_DB wins
+    max_error_chars: Count = 300                         # one RoundResult error entry, at most
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -235,6 +254,7 @@ class IntelSettings(Section):
     health: Health = Health()
     news: NewsCfg = NewsCfg()
     youtube: YoutubeCfg = YoutubeCfg()
+    x: XCfg = XCfg()
 
 
 DEFAULTS = IntelSettings()

@@ -42,17 +42,41 @@ class Gdelt(Section):
 
 _JUDGE = 'claude-opus-5-5'
 
+# Model ids the pipeline may be configured with (a price key outside this set is a typo).
+KNOWN_MODELS = frozenset({'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'})
+
+
+class LlmModels(Section):
+    """Model per LLM purpose. Field names are the purposes (plan B, user 2026-12-13)."""
+    annotate: str = 'claude-haiku-5-5'
+    breaking_confirm: str = _JUDGE
+    theme_name: str = _JUDGE
+    theme_judge: str = _JUDGE
+    brief: str = _JUDGE
+    video_summary: str = _JUDGE
+
+
+UsdCap = Annotated[float, Field(ge=0)]
+
+
+class LlmCaps(Section):
+    """Daily USD cap per purpose; same field names as ``LlmModels``."""
+    annotate: UsdCap = 1.0
+    breaking_confirm: UsdCap = 2.0
+    theme_name: UsdCap = 1.0
+    theme_judge: UsdCap = 1.0
+    brief: UsdCap = 1.5
+    video_summary: UsdCap = 2.0
+
+
+assert set(LlmModels.model_fields) == set(LlmCaps.model_fields), 'purposes differ'
+PURPOSES = tuple(LlmModels.model_fields)
+
 
 class Llm(Section):
     provider: str = 'claude'
-    models: dict[str, str] = {
-        'annotate': 'claude-haiku-5-5',
-        'breaking_confirm': _JUDGE,
-        'theme_name': _JUDGE,
-        'theme_judge': _JUDGE,
-        'brief': _JUDGE,
-        'video_summary': _JUDGE,
-    }
+    models: LlmModels = LlmModels()
+    daily_usd_caps: LlmCaps = LlmCaps()
     batch_size: Count = 100
     # USD per million tokens: (input, output). Official list prices, 2026-11.
     prices_per_mtok: dict[str, tuple[float, float]] = {
@@ -61,21 +85,19 @@ class Llm(Section):
         'claude-opus-5-5': (4.0, 20.0),
     }
     batch_discount: Annotated[float, Field(gt=0, le=1)] = 0.5
-    daily_usd_caps: dict[str, Annotated[float, Field(ge=0)]] = {
-        'annotate': 1.0,
-        'breaking_confirm': 2.0,
-        'theme_name': 1.0,
-        'theme_judge': 1.0,
-        'brief': 1.5,
-        'video_summary': 2.0,
-    }
+
+    def model_for(self, purpose: str) -> str:
+        return getattr(self.models, purpose)
+
+    def cap_for(self, purpose: str) -> float:
+        return getattr(self.daily_usd_caps, purpose)
 
     @model_validator(mode='after')
-    def _every_purpose_capped_and_priced(self) -> Llm:
-        uncapped = sorted(set(self.models) - set(self.daily_usd_caps))
-        if uncapped:
-            raise ValueError(f'purposes without a daily USD cap: {uncapped}')
-        unpriced = sorted(set(self.models.values()) - set(self.prices_per_mtok))
+    def _known_and_priced(self) -> Llm:
+        unknown = sorted(set(self.prices_per_mtok) - KNOWN_MODELS)
+        if unknown:
+            raise ValueError(f'prices for unknown models: {unknown}')
+        unpriced = sorted({self.model_for(p) for p in PURPOSES} - set(self.prices_per_mtok))
         if unpriced:
             raise ValueError(f'models without a price: {unpriced}')
         return self
@@ -97,8 +119,15 @@ class ThemeCfg(Section):
     basket_max_weight: Annotated[float, Field(gt=0, le=0.25)] = 0.25
 
 
+class StaleMinutes(Section):
+    """Minutes without a successful round before a collector counts as down."""
+    x: Minutes = 30
+    news: Minutes = 30
+    youtube: Minutes = 120
+
+
 class Health(Section):
-    stale_minutes: dict[str, Minutes] = {'x': 30, 'news': 30, 'youtube': 120}
+    stale_minutes: StaleMinutes = StaleMinutes()
 
 
 class IntelSettings(Section):

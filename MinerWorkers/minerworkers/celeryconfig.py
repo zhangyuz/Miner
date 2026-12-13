@@ -34,4 +34,5 @@ task_routes = {
     'maintainer.tasks.*': {'queue': 'maintainer'},
     'intel.tasks.ingest.*': {'queue': 'intel_ingest'},
     'intel.tasks.process.*': {'queue': 'intel_process'},
+    'intel.*': {'queue': 'intel_process'},   # after the specific routes: patterns match in order
 }

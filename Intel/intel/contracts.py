@@ -105,9 +105,15 @@ class MentionSource(StrEnum):
 # ---------------------------------------------------------------- value types
 
 def _naive_utc(value: datetime) -> datetime:
+    """Aware -> UTC; drop tzinfo; truncate to milliseconds (what BSON stores)."""
     if value.tzinfo is not None:
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
-    return value
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.replace(microsecond=value.microsecond // 1000 * 1000)
+
+
+def utcnow() -> datetime:
+    """The current time as the contracts store it. The only way package code reads the clock."""
+    return _naive_utc(datetime.now(timezone.utc))
 
 
 UtcDatetime = Annotated[datetime, AfterValidator(_naive_utc)]
@@ -134,6 +140,11 @@ def new_theme_id() -> str:
 
 def new_story_id() -> str:
     return f'st_{uuid.uuid4().hex[:12]}'
+
+
+def alert_id(kind: str, ref_id: str) -> str:
+    """Deterministic alert key: one alert per (kind, subject), so a claim is idempotent."""
+    return f'{kind}:{ref_id}'
 
 
 class Contract(BaseModel):
@@ -200,6 +211,8 @@ class Item(Contract):
     tickers: list[Symbol] = []
     story_id: StoryId | None = None
     ann: Annotation | None = None
+    ann_attempts: int = 0                     # failed/refused annotation tries; capped by config
+    ann_error: str = ''
 
     @model_validator(mode='after')
     def _kind_matches_prefix(self) -> Item:
@@ -207,6 +220,15 @@ class Item(Contract):
         if self.kind != expected:
             raise ValueError(f'{self.item_id} must have kind {expected}, not {self.kind}')
         return self
+
+
+class XAuthor(Contract):
+    """An X account seen in collected posts; reach feeds the diffusion indicator."""
+    username: Annotated[str, Field(pattern=r'^[a-z0-9_]{1,15}$')]   # lower-cased handle
+    display_name: str = ''
+    followers: int | None = None
+    verified: bool = False
+    updated_at: UtcDatetime
 
 
 class YoutubeVideo(Contract):
@@ -258,7 +280,8 @@ class BasketMember(Contract):
 
 class LineageEvent(Contract):
     at: UtcDatetime
-    op: Literal['merge_in', 'merged_into', 'split_from', 'split_out', 'rename']
+    op: Literal['merge_in', 'merged_into', 'split_from', 'split_out', 'rename', 'dormant',
+                'reactivate']
     other_id: str | None = None
 
 
@@ -282,6 +305,8 @@ class Theme(Contract):
     first_seen: UtcDatetime
     last_active: UtcDatetime
     merged_into: ThemeId | None = None
+    reactivated_at: UtcDatetime | None = None      # last return from dormancy (novelty signal)
+    split_candidate: bool = False                  # centroid drifted far from the seed (§9.3)
     lineage: list[LineageEvent] = []
 
     @model_validator(mode='after')
@@ -289,19 +314,32 @@ class Theme(Contract):
         _check_basket(self.basket)
         if (self.status == ThemeStatus.MERGED) != (self.merged_into is not None):
             raise ValueError('merged_into is required exactly when status is merged')
+        if self.merged_into == self.theme_id:
+            raise ValueError('a theme cannot be merged into itself')
+        if self.last_active < self.first_seen:
+            raise ValueError('last_active is before first_seen')
         return self
 
 
 class ThemeMetric(Contract):
+    """One row per theme per hour (``ts`` = start of the UTC hour) or per trading day
+    (``ts`` = 00:00 of the US/Eastern trade date, e.g. 2026-12-11 00:00 for that session)."""
     theme_id: ThemeId
     period: Period
     ts: UtcDatetime
+    stage: ThemeStage | None = None
     mentions_w: float | None = None
     authors: float | None = None
     source_kinds: float | None = None
     diffusion: float | None = None
     sentiment: float | None = None
+    sentiment_extreme: float | None = None
     disagreement: float | None = None
+    new_authors: float | None = None
+    news_share: float | None = None
+    gdelt_volume: float | None = None
+    age_days: float | None = None
+    reactivated: bool | None = None
     attn_ratio: float | None = None
     attn_accel: float | None = None
     attn_z30: float | None = None
@@ -315,10 +353,19 @@ class ThemeMetric(Contract):
     fade_score: float | None = None
     contributions: dict[str, float] = {}
 
+    @model_validator(mode='after')
+    def _aligned(self) -> ThemeMetric:
+        ts = self.ts
+        if ts.minute or ts.second or ts.microsecond or (self.period == Period.DAY and ts.hour):
+            raise ValueError(f'ts {ts} is not aligned to the start of its {self.period}')
+        return self
+
 
 class Call(Contract):
     theme_id: ThemeId
     trade_date: TradeDate
+    as_of: UtcDatetime                 # newest data the call used (look-ahead audit)
+    created_at: UtcDatetime
     direction: Direction
     score: float
     stage: ThemeStage
@@ -327,7 +374,8 @@ class Call(Contract):
     basket: Annotated[list[BasketMember], Field(min_length=1)]
     excess_5d: float | None = None
     excess_20d: float | None = None
-    graded_at: UtcDatetime | None = None
+    graded_5d_at: UtcDatetime | None = None
+    graded_20d_at: UtcDatetime | None = None
 
     @model_validator(mode='after')
     def _consistent(self) -> Call:
@@ -337,12 +385,28 @@ class Call(Contract):
 
 # ---------------------------------------------------------------- operations
 
+class AlertUpdate(Contract):
+    at: UtcDatetime
+    text: str
+
+
 class Alert(Contract):
+    """Claimed (``insert_new``, status pending) before sending; marked sent afterwards."""
     alert_id: str
     kind: AlertKind
     ref_id: str
-    sent_at: UtcDatetime
+    created_at: UtcDatetime
+    status: Literal['pending', 'sent', 'failed'] = 'pending'
+    sent_at: UtcDatetime | None = None
     channels: list[str] = []
+    updates: list[AlertUpdate] = []
+    last_error: str = ''
+
+    @model_validator(mode='after')
+    def _consistent(self) -> Alert:
+        if (self.status == 'sent') != (self.sent_at is not None):
+            raise ValueError('sent_at is required exactly when status is sent')
+        return self
 
 
 class StageState(Contract):

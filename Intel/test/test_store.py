@@ -1,7 +1,9 @@
 """Store: every contract round-trips through its collection; writes are idempotent."""
 import inspect
 import os
+import threading
 import unittest
+import uuid
 from datetime import datetime
 from unittest import mock
 
@@ -9,9 +11,11 @@ from pydantic import BaseModel
 from pymongo.errors import DuplicateKeyError
 
 import intel.contracts as contracts
-from intel.contracts import (Alert, BasketMember, Call, Item, LlmUsage, Source, StageState, Story,
-                             Theme, ThemeMetric, YoutubeVideo, new_story_id, new_theme_id)
-from intel.store import SPECS, find, get, insert_new, save_items, upsert
+from intel.contracts import (Alert, Annotation, BasketMember, Call, Item, LlmUsage, Source,
+                             StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo,
+                             new_story_id, new_theme_id)
+from intel.store import (SPECS, add_to_set, find, get, increment, insert_new, save_items,
+                         set_fields, upsert)
 
 from _intel_testdb import IntelDbTestCase, test_mongo_uri
 
@@ -28,13 +32,15 @@ SAMPLES = {
                  author_count=2, source_kinds=['x_list', 'rss'], primary_theme_id=TH),
     Theme: Theme(theme_id=TH, name_zh='核电', name_en='Nuclear', first_seen=T0, last_active=T0,
                  basket=[BasketMember(symbol='OKLO', weight=0.25)], keywords=['smr']),
-    ThemeMetric: ThemeMetric(theme_id=TH, period='day', ts=T0, attn_ratio=1.4,
+    ThemeMetric: ThemeMetric(theme_id=TH, period='day', ts=datetime(2026, 12, 11), attn_ratio=1.4,
                              contributions={'attn': 0.3}),
-    Call: Call(theme_id=TH, trade_date='20261211', direction='rise', score=0.7, stage='emerging',
+    Call: Call(theme_id=TH, trade_date='20261211', as_of=T0, created_at=T0, direction='rise', score=0.7, stage='emerging',
                reasons=['r'], contributions={'attn': 0.3},
                basket=[BasketMember(symbol='OKLO', weight=0.25)]),
-    Alert: Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', sent_at=T0,
-                 channels=['email']),
+    Alert: Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0,
+                 status='sent', sent_at=T0, channels=['email']),
+    XAuthor: XAuthor(username='reuters', display_name='Reuters', followers=25_000_000,
+                     updated_at=T0),
     StageState: StageState(name='x', last_ok_at=T0),
     LlmUsage: LlmUsage(date='20261213', model='claude-haiku-5-5', purpose='annotate', calls=3,
                        usd=0.01),
@@ -49,17 +55,21 @@ class StoreTest(IntelDbTestCase):
     def test_every_contract_round_trips(self):
         for model, sample in SAMPLES.items():
             with self.subTest(model=model.__name__):
-                self.assertTrue(upsert(self.db, sample))
+                if model is Item:
+                    self.assertEqual(save_items(self.db, [sample]), 1)
+                else:
+                    self.assertTrue(upsert(self.db, sample))
                 self.assertEqual(get(self.db, model, **key_of(sample)), sample)
                 raw = self.db[SPECS[model].name].find_one()
                 self.assertNotIn('tzinfo', repr(raw))
 
     def test_every_contract_is_registered(self):
         stored = {Source, Item, YoutubeVideo, Story, Theme, ThemeMetric, Call, Alert, StageState,
-                  LlmUsage}
+                  LlmUsage, XAuthor}
         self.assertEqual(set(SPECS), stored)
         self.assertEqual(set(SAMPLES), stored)
-        nested = {'Contract', 'Annotation', 'TickerMention', 'BasketMember', 'LineageEvent'}
+        nested = {'Contract', 'Annotation', 'TickerMention', 'BasketMember', 'LineageEvent',
+                  'AlertUpdate'}
         declared = {name for name, obj in inspect.getmembers(contracts, inspect.isclass)
                     if issubclass(obj, BaseModel) and obj.__module__ == contracts.__name__}
         self.assertEqual(declared - nested, {m.__name__ for m in stored})
@@ -98,6 +108,87 @@ class StoreTest(IntelDbTestCase):
     def test_save_items_empty_is_noop(self):
         self.assertEqual(save_items(self.db, []), 0)
         self.assertEqual(insert_new(self.db, []), 0)
+
+
+    def test_upsert_refuses_append_only_items(self):
+        with self.assertRaises(ValueError):
+            upsert(self.db, SAMPLES[Item])
+
+    def test_set_fields_validates_and_keeps_other_fields(self):
+        save_items(self.db, [SAMPLES[Item]])
+        ann = Annotation(lang='en', market_relevant=True, event_type='earnings', stance='bullish',
+                         is_fact=True, breaking_candidate=False, summary_zh='英伟达上涨',
+                         model='claude-haiku-5-5', annotated_at=T0)
+        self.assertTrue(set_fields(self.db, Item, {'item_id': 'x:1'}, ann=ann,
+                                   story_id=SAMPLES[Story].story_id))
+        stored = get(self.db, Item, item_id='x:1')
+        self.assertEqual(stored.ann, ann)
+        self.assertEqual(stored.text, '$NVDA up')
+        self.assertEqual(stored.list_ids, ['L1'])
+        self.assertFalse(set_fields(self.db, Item, {'item_id': 'x:404'}, ann_attempts=1))
+
+    def test_set_fields_rejects_immutable_unknown_and_invalid(self):
+        save_items(self.db, [SAMPLES[Item]])
+        key = {'item_id': 'x:1'}
+        for fields in ({'text': 'edited'}, {'bogus': 1}, {'story_id': 'not-a-story'}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                set_fields(self.db, Item, key, **fields)
+        self.assertEqual(get(self.db, Item, item_id='x:1').text, '$NVDA up')
+
+    def test_set_fields_normalizes_datetimes(self):
+        upsert(self.db, SAMPLES[StageState])
+        set_fields(self.db, StageState, {'name': 'x'}, watermark='2026-12-13T10:00:00-05:00')
+        self.assertEqual(get(self.db, StageState, name='x').watermark, datetime(2026, 12, 13, 15))
+
+    def test_increment_is_atomic_and_creates(self):
+        key = {'date': '20261213', 'model': 'claude-haiku-5-5', 'purpose': 'annotate'}
+
+        def spend():
+            for _ in range(50):
+                increment(self.db, LlmUsage, key, calls=1, usd=0.5)
+
+        threads = [threading.Thread(target=spend) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        usage = get(self.db, LlmUsage, **key)
+        self.assertEqual(usage.calls, 200)
+        self.assertEqual(usage.usd, 100.0)
+        with self.assertRaises(ValueError):
+            increment(self.db, LlmUsage, key, model=1)
+
+    def test_add_to_set_merges(self):
+        upsert(self.db, SAMPLES[Story])
+        add_to_set(self.db, Story, {'story_id': SAMPLES[Story].story_id},
+                   source_kinds=['rss', 'youtube'])
+        self.assertEqual(get(self.db, Story, story_id=SAMPLES[Story].story_id).source_kinds,
+                         ['x_list', 'rss', 'youtube'])
+
+    def test_concurrent_save_items_leaves_one_document(self):
+        def save(n):
+            item = SAMPLES[Item].model_copy(update={'list_ids': [f'L{n}']})
+            for _ in range(20):
+                save_items(self.db, [item])
+
+        threads = [threading.Thread(target=save, args=(n,)) for n in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(self.db.intel_item.count_documents({}), 1)
+        self.assertEqual(sorted(get(self.db, Item, item_id='x:1').list_ids),
+                         ['L0', 'L1', 'L2', 'L3'])
+
+    def test_writes_refuse_unindexed_collection(self):
+        bare = self._client[f'intel_test_{uuid.uuid4().hex}']
+        try:
+            with self.assertRaises(RuntimeError):
+                upsert(bare, SAMPLES[Theme])
+            with self.assertRaises(RuntimeError):
+                save_items(bare, [SAMPLES[Item]])
+        finally:
+            self._client.drop_database(bare.name)
 
 
 class HarnessTest(unittest.TestCase):

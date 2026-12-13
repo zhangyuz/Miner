@@ -4,7 +4,7 @@ from __future__ import annotations
 from pydantic import ValidationError
 from pymongo.database import Database
 
-from intel.config.defaults import DEFAULTS, IntelSettings
+from intel.config.defaults import DEFAULTS, KNOWN_MODELS, PURPOSES, IntelSettings
 from intel.store import SETTINGS_COLLECTION
 
 _DOC_ID = 'global'
@@ -40,4 +40,5 @@ def save_overrides(db: Database, overrides: dict) -> IntelSettings:
     return settings
 
 
-__all__ = ['DEFAULTS', 'IntelSettings', 'load_settings', 'save_overrides']
+__all__ = ['DEFAULTS', 'KNOWN_MODELS', 'PURPOSES', 'IntelSettings', 'load_settings',
+           'save_overrides']

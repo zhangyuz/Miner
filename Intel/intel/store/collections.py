@@ -8,7 +8,7 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 from pymongo.database import Database
 
 from intel.contracts import (Alert, Call, Item, LlmUsage, Source, StageState, Story, Theme,
-                             ThemeMetric, YoutubeVideo)
+                             ThemeMetric, XAuthor, YoutubeVideo)
 
 SETTINGS_COLLECTION = 'intel_setting'
 
@@ -19,13 +19,19 @@ class Spec:
     model: type[BaseModel]
     key: tuple[str, ...]
     indexes: tuple[IndexModel, ...] = ()
+    # Fields fixed once stored. A spec with any is append-only: no whole-document replace.
+    immutable: frozenset[str] = frozenset()
+
+    @property
+    def key_index_name(self) -> str:
+        return 'key_' + '_'.join(self.key)
 
     def key_filter(self, obj: BaseModel) -> dict:
         return {f: getattr(obj, f) for f in self.key}
 
     def all_indexes(self) -> list[IndexModel]:
         unique = IndexModel([(f, ASCENDING) for f in self.key], unique=True,
-                            name='key_' + '_'.join(self.key))
+                            name=self.key_index_name)
         return [unique, *self.indexes]
 
 
@@ -37,7 +43,11 @@ def _ix(*fields: str) -> IndexModel:
 SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
     Spec('intel_source', Source, ('key',)),
     Spec('intel_item', Item, ('item_id',),
-         (_ix('-published_at'), _ix('kind', '-published_at'), _ix('story_id'), _ix('tickers'))),
+         (_ix('-published_at'), _ix('kind', '-published_at'), _ix('story_id'), _ix('tickers')),
+         immutable=frozenset({'item_id', 'kind', 'source_key', 'author', 'published_at',
+                              'fetched_at', 'title', 'text', 'url', 'links', 'media',
+                              'quoted_id', 'retweeted_id', 'reply_to_id'})),
+    Spec('intel_x_author', XAuthor, ('username',)),
     Spec('intel_youtube', YoutubeVideo, ('video_id',), (_ix('status', 'published_at'),)),
     Spec('intel_story', Story, ('story_id',), (_ix('-last_seen'), _ix('primary_theme_id'))),
     Spec('intel_theme', Theme, ('theme_id',), (_ix('status', '-last_active'),)),
@@ -50,5 +60,6 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
 
 
 def ensure_indexes(db: Database) -> None:
+    """Create every collection's indexes. Run at worker start (WP0.3) and by the test harness."""
     for spec in SPECS.values():
         db[spec.name].create_indexes(spec.all_indexes())

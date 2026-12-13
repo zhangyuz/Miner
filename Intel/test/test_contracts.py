@@ -4,8 +4,9 @@ from datetime import datetime
 
 from pydantic import ValidationError
 
-from intel.contracts import (BasketMember, Call, Item, RoundResult, Story, Theme, TickerMention,
-                             new_story_id, new_theme_id)
+from intel.contracts import (Alert, BasketMember, Call, Item, RoundResult, Story, Theme,
+                             ThemeMetric, TickerMention, alert_id, new_story_id, new_theme_id,
+                             utcnow)
 
 T0 = datetime(2026, 12, 13, 15, 0)
 
@@ -32,7 +33,8 @@ def story(**kw):
 
 
 def call(**kw):
-    base = dict(theme_id=new_theme_id(), trade_date='20261211', direction='rise', score=0.8,
+    base = dict(theme_id=new_theme_id(), trade_date='20261211', as_of=T0, created_at=T0,
+                direction='rise', score=0.8,
                 stage='emerging', reasons=['attention accelerating'], contributions={'attn': 0.5},
                 basket=[BasketMember(symbol='OKLO', weight=0.25)])
     base.update(kw)
@@ -115,6 +117,40 @@ class ContractsTest(unittest.TestCase):
         story(story_id=new_story_id())
         with self.assertRaises(ValidationError):
             theme(theme_id='th_XYZ')
+
+    def test_datetimes_truncated_to_milliseconds(self):
+        it = item(published_at=datetime(2026, 12, 13, 15, 0, 0, 123456))
+        self.assertEqual(it.published_at.microsecond, 123000)
+
+    def test_utcnow_is_naive_and_millisecond(self):
+        now = utcnow()
+        self.assertIsNone(now.tzinfo)
+        self.assertEqual(now.microsecond % 1000, 0)
+
+    def test_theme_cannot_merge_into_itself_or_end_before_start(self):
+        tid = new_theme_id()
+        with self.assertRaises(ValidationError):
+            theme(theme_id=tid, status='merged', merged_into=tid)
+        with self.assertRaises(ValidationError):
+            theme(first_seen=T0, last_active=datetime(2026, 12, 13, 14, 0))
+
+    def test_metric_ts_aligned_to_period(self):
+        tid = new_theme_id()
+        ThemeMetric(theme_id=tid, period='hour', ts=datetime(2026, 12, 13, 15, 0))
+        ThemeMetric(theme_id=tid, period='day', ts=datetime(2026, 12, 11))
+        with self.assertRaises(ValidationError):
+            ThemeMetric(theme_id=tid, period='hour', ts=datetime(2026, 12, 13, 15, 7, 3))
+        with self.assertRaises(ValidationError):
+            ThemeMetric(theme_id=tid, period='day', ts=datetime(2026, 12, 11, 15, 0))
+
+    def test_alert_claim_before_send(self):
+        a = Alert(alert_id=alert_id('breaking', 'st_1'), kind='breaking', ref_id='st_1',
+                  created_at=T0)
+        self.assertEqual(a.alert_id, 'breaking:st_1')
+        self.assertEqual(a.status, 'pending')
+        self.assertIsNone(a.sent_at)
+        with self.assertRaises(ValidationError):
+            Alert(alert_id='x', kind='breaking', ref_id='st_1', created_at=T0, status='sent')
 
     def test_round_result_fail(self):
         r = RoundResult()

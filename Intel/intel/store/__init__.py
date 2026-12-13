@@ -2,7 +2,8 @@
 from pymongo.database import Database
 
 from intel.store.collections import SETTINGS_COLLECTION, SPECS, Spec, ensure_indexes
-from intel.store.repo import find, get, insert_new, save_items, upsert
+from intel.store.repo import (add_to_set, find, get, increment, insert_new, save_items, set_fields,
+                              upsert)
 
 
 def intel_db() -> Database:
@@ -11,5 +12,6 @@ def intel_db() -> Database:
     return get_db()
 
 
-__all__ = ['SETTINGS_COLLECTION', 'SPECS', 'Spec', 'ensure_indexes', 'find', 'get', 'insert_new',
+__all__ = ['SETTINGS_COLLECTION', 'SPECS', 'Spec', 'add_to_set', 'ensure_indexes', 'find', 'get',
+           'increment', 'insert_new', 'set_fields',
            'intel_db', 'save_items', 'upsert']

@@ -130,6 +130,33 @@ class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
 
 
+class TickerCfg(Section):
+    """WP2.2 ticker linker: dictionary building and matching rules (decisions in the WP2.2 plan)."""
+    universe_collection: str = 'ticker'
+    min_universe: Count = 500             # fewer symbols = wrong source: link nothing, fail the round
+    batch_size: Count = 500
+    max_batches: Count = 20               # per round
+    max_text_chars: Count = 200_000       # longer texts (transcripts) are scanned up to this length
+    min_alias_len: Count = 3
+    bare_symbol_min_len: Count = 3        # shorter symbols need a cashtag
+    shout_upper_ratio: Annotated[float, Field(gt=0, le=1)] = 0.6   # above: no bare symbols
+    shout_min_letters: Count = 12
+    truncated_name_len: Count = 31        # the ticker collection cuts names at this length
+    legal_suffixes: tuple[str, ...] = (
+        'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'companies', 'ltd',
+        'limited', 'plc', 'llc', 'lp', 'l.p', 'n.v', 'nv', 's.a', 'sa', 'ag', 'se', 'holdings',
+        'holding', 'group', 'reit', 'new', 'common', 'stock', 'class', 'a', 'b', 'c', 'and', 'of',
+        '&', 'the')
+    descriptors: tuple[str, ...] = (
+        'technologies', 'technology', 'pharmaceuticals', 'pharmaceutical', 'therapeutics',
+        'biosciences', 'bioscience', 'biotherapeutics', 'biopharma', 'pharma', 'sciences',
+        'systems', 'solutions', 'software', 'semiconductor', 'semiconductors', 'networks',
+        'entertainment', 'communications', 'industries', 'enterprises', 'enterprise', 'brands',
+        'international', 'worldwide', 'global', 'automotive', 'laboratories', 'labs',
+        'interactive', 'platforms', 'media', 'motor', 'motors', 'robotics', 'transportation',
+        'markets', 'computing', 'quantum')
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -137,6 +164,7 @@ class IntelSettings(Section):
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
     health: Health = Health()
+    tickers: TickerCfg = TickerCfg()
 
 
 DEFAULTS = IntelSettings()

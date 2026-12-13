@@ -55,7 +55,7 @@ Legend: **Dep** = must be merged first. **Lane** = can run in parallel with othe
 | WP1.1 X | `ingest/x.py` (twscrape 0.21.1, cookie accounts from env, `raise_when_no_account`, int cursor, empty-timeline = failure, jitter) — P1 plan Task 3 | WP0.1 | M |
 | WP1.2 RSS + sources CLI | `ingest/news.py` + `sources.py` CLI with `DEFAULT_RSS` (9 feeds verified 2026-12-13) — P1 plan Tasks 2, 4 | WP0.1 | M |
 | WP1.3 YouTube | `ingest/youtube.py` channel RSS + youtube-transcript-api 1.2.6, yt-dlp fallback for auto-subs, pending → transcribed / no_transcript (24 h) — P1 plan Task 5 + fallback | WP0.1 | M |
-| WP1.4 GDELT | `ingest/gdelt.py` DOC 2.0 `TimelineVolRaw` client: query → daily/hourly volume series, 1 request / 6 s limiter, disk/Mongo cache, `timespan` up to 1 y; used for theme attention (hourly) and replay (one-off) | WP0.1 | S |
+| WP1.4 GDELT | `ingest/gdelt.py` DOC 2.0 `TimelineVolRaw` client: query → daily/hourly volume series, 1 request / 6 s limiter, disk/Mongo cache, `timespan` up to 1 y; used for a daily D−1 breadth feature (~06:00 UTC, gated: valid only if that day's `norm` ≥ 0.5 × 90-day median, else null) and replay (one-off) — user decision 2026-12-13 | WP0.1 | S |
 
 ### M2 Enrichment
 
@@ -84,7 +84,7 @@ Legend: **Dep** = must be merged first. **Lane** = can run in parallel with othe
 
 | WP | Deliverable | Dep | Size |
 |---|---|---|---|
-| WP5.1 Attention metrics | `scoring/attention.py` (pure functions, explicit `as_of`): weighted mentions, distinct authors, EWMA short/long, acceleration, 30-day z-score, diffusion by source type, news share (incl. GDELT volume), sentiment balance & extremeness → `intel_theme_metric` hourly/daily | WP4.1, WP1.4 | M |
+| WP5.1 Attention metrics | `scoring/attention.py` (pure functions, explicit `as_of`): weighted mentions, distinct authors, EWMA short/long, acceleration, 30-day z-score, diffusion by source type, news share = theme share of our own RSS items (primary), GDELT daily breadth as a secondary nullable feature, sentiment balance & extremeness → `intel_theme_metric` hourly/daily | WP4.1, WP1.4 | M |
 | WP5.2 Basket & price confirmation | `scoring/price.py`: basket weights (mention share, capped), equal-weight and weighted basket returns from `ticker_daily_info` (read-only), RS vs SPY 5/20 d and its change, % above 20/50-day MA, volume expansion; no bar after `as_of` | WP0.1 | M |
 | WP5.3 Lifecycle & scores | `scoring/lifecycle.py`: stage rules (nascent/emerging/mainstream/crowded/fading/dormant), rise and fade scores = weighted sums with per-term contributions (weights in config) | WP5.1, WP5.2 | M |
 | WP5.4 Calls | `scoring/calls.py`: after-close job writes `intel_call` for scores over threshold or stage changes (one per theme/day/direction), with basket snapshot | WP5.3 | S |
@@ -94,7 +94,7 @@ Legend: **Dep** = must be merged first. **Lane** = can run in parallel with othe
 | WP | Deliverable | Dep | Size |
 |---|---|---|---|
 | WP6.1 Forward grading | `evaluate/forward.py`: for each call, 5 and 20 trading-day basket excess return vs SPY using bars strictly after the call date; hit-rate aggregates by stage/direction/source | WP5.4 | S |
-| WP6.2 GDELT replay | `evaluate/replay.py` + report: ~30 curated past themes (query + basket, curated by the integrator, reviewed by the user), daily replay over the last 12 months through WP5.1–5.3 functions with GDELT as the only attention input; outputs hit rates and suggested thresholds → `docs/superpowers/reports/2026-12-intel-replay.md` | WP1.4, WP5.3 | M |
+| WP6.2 GDELT replay | `evaluate/replay.py` + report: ~30 curated past themes (query + basket, curated by the integrator, reviewed by the user), daily replay over 2024-01 → mid-Sep 2026 (daily share); Sep–Dec 2026 reported separately as a GDELT coverage break, excluded from fitting through WP5.1–5.3 functions with GDELT as the only attention input; outputs hit rates and suggested thresholds → `docs/superpowers/reports/2026-12-intel-replay.md` | WP1.4, WP5.3 | M |
 
 ### M7 Delivery (contract-first: may start with fixtures right after WP0.1, finish after M5)
 

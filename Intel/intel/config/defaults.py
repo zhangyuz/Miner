@@ -7,9 +7,11 @@ library), master plan (GDELT rate, health thresholds). Lanes that calibrate a va
 from __future__ import annotations
 
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+from intel.contracts import Symbol
 
 Minutes = Annotated[int, Field(gt=0)]
 Count = Annotated[int, Field(ge=1)]
@@ -280,6 +282,45 @@ class GdeltClient(Section):
         return self
 
 
+class PriceCfg(Section):
+    """Price confirmation of a theme basket (spec §2.3 价格确认, WP5.2). Lengths are trading days.
+
+    ``short_window``/``long_window`` feed ``ThemeMetric.rs_spy_5d``/``rs_spy_20d`` and ``ma_short``/
+    ``ma_long`` feed ``pct_above_ma20``/``pct_above_ma50``: the metric names follow these defaults.
+    """
+    benchmark: Symbol = 'SPY'
+    short_window: Count = 5
+    long_window: Count = 20
+    change_lag: Count = 5                  # rs_change = RS_long(t0) - RS_long(change_lag bars earlier)
+    ma_short: Count = 20
+    ma_long: Count = 50
+    volume_recent: Count = 5               # volume_ratio = mean(recent) / mean(baseline before it)
+    volume_baseline: Count = 50
+    min_coverage: Annotated[float, Field(gt=0, le=1)] = 0.5   # share of members an indicator needs
+    rs_basis: Literal['weighted', 'equal'] = 'weighted'       # basket return used for RS / excess
+    basket_min_members: Count = 1
+    basket_max_members: Count = 10
+    # Unadjusted-split guard: a member whose day-over-day close ratio (over the bars it would use)
+    # leaves [1/split_band, split_band] and lands within split_tolerance of a split ratio or its
+    # inverse, or matches a recorded ``stock_splits`` value, is excluded as ``suspect_split``.
+    # 3:2 and 4:3 left out: +50% / -33% earnings days sit on them (1.2% of 2922 tickers flagged
+    # on 2026-12-11 vs 0.14% without); a recorded stock_splits value still catches those splits.
+    split_ratios: tuple[Annotated[float, Field(gt=1)], ...] = (2.0, 3.0, 4.0, 5.0, 10.0)
+    split_tolerance: Annotated[float, Field(gt=0, lt=0.2)] = 0.03
+    split_band: Annotated[float, Field(gt=1)] = 1.4
+    split_recorded_min: Annotated[float, Field(gt=0, lt=1)] = 0.2   # ignore recorded |k - 1| <= this
+
+    @model_validator(mode='after')
+    def _ordered(self) -> PriceCfg:
+        if self.short_window >= self.long_window:
+            raise ValueError('short_window must be below long_window')
+        if self.ma_short >= self.ma_long:
+            raise ValueError('ma_short must be below ma_long')
+        if self.basket_min_members > self.basket_max_members:
+            raise ValueError('basket_min_members must not exceed basket_max_members')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -291,6 +332,7 @@ class IntelSettings(Section):
     youtube: YoutubeCfg = YoutubeCfg()
     x: XCfg = XCfg()
     gdelt_client: GdeltClient = GdeltClient()
+    price: PriceCfg = PriceCfg()
 
 
 DEFAULTS = IntelSettings()

@@ -98,6 +98,7 @@ class YoutubeStatus(StrEnum):
 
 class MentionSource(StrEnum):
     CASHTAG = 'cashtag'
+    SYMBOL = 'symbol'                      # upper-case symbol without $ (WP2.2)
     NAME = 'name'
     LLM = 'llm'
 

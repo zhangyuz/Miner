@@ -26,7 +26,7 @@ dependencies = [
     "requests-html",
     "scipy",
     "yahoo-fin",
-    "yfinance",
+    "yfinance[repair]",  # repair=True (intraday fetch) imports sklearn
 ]
 
 [project.optional-dependencies]

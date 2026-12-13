@@ -89,6 +89,17 @@ class SplitRefreshTest(unittest.TestCase):
         self.assertTrue(self.fetch(self.yticker(plain, FULL)))
         self.assertEqual(self.closes(), [1154.2, 1112.2, 1102.9])
 
+    def test_stored_bar_returned_before_the_requested_start_is_skipped(self):
+        # Yahoo answers a 11-17 request with the already-stored 11-14 bar as well (seen for OGN on 2026-12-11)
+        stale = bars([('2025-11-14', 1142.2, 1112.2, 0.0), ('2025-11-17', 1110.0, 1102.9, 0.0)])
+        self.assertTrue(self.fetch(self.yticker(stale, FULL)))
+        self.assertEqual(self.closes(), [1154.2, 1112.2, 1102.9])
+
+    def test_only_bars_before_the_requested_start_means_no_new_bar(self):
+        stale = bars([('2025-11-14', 1142.2, 1112.2, 0.0)])
+        self.assertFalse(self.fetch(self.yticker(stale, FULL)))
+        self.assertEqual(self.closes(), [1154.2, 1112.2])
+
     def test_refresh_refuses_dates_that_do_not_match_stored_keys(self):
         shifted = FULL.copy()
         shifted.index = shifted.index + pd.Timedelta(hours=5)       # same days, different stored key

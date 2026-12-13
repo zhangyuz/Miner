@@ -449,6 +449,16 @@ class EmbedCfg(Section):
     rebuild_lease_hours: Count = 12           # a rebuild lease not renewed for this long is stale
 
 
+class StoryClusterCfg(Section):
+    """Story clustering (WP3.1, plan docs/superpowers/plans/2026-12-13-intel-wp3.1.md). The join
+    threshold is ``embed.same_story_threshold`` (item-to-item cosine, calibrated by the WP2.1 spike);
+    the window and the longest story span are ``story.window_hours``."""
+    max_per_round: Count = 300                # items per cluster_pending call (embed's round size)
+    search_limit: Count = 20                  # nearest clustered items read per item
+    # anti-chaining guard: cosine of the item to the candidate story's normalised centroid
+    centroid_min: Annotated[float, Field(gt=0, le=1)] = 0.55
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -465,6 +475,7 @@ class IntelSettings(Section):
     runtime: Runtime = Runtime()
     tickers: TickerCfg = TickerCfg()
     embed: EmbedCfg = EmbedCfg()
+    stories: StoryClusterCfg = StoryClusterCfg()
 
 
 DEFAULTS = IntelSettings()

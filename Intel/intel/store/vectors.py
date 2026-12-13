@@ -1,0 +1,265 @@
+"""Qdrant adapter: the only code that talks to the vector index (spec §5.2).
+
+Collections (cosine): ``intel_items`` (one point per embedded item) and ``intel_themes`` (one centroid
+per theme). Point ids are UUIDv5 of the natural key, so every write is an idempotent upsert; the
+natural key is also in the payload and comes back in ``Hit.key``. Mongo stays the source of truth:
+``python -m intel.store.rebuild_vectors`` recreates both collections from it.
+
+Datetimes in and out are naive UTC (the contracts' convention); payloads store RFC 3339 ``...Z``.
+"""
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any
+
+from qdrant_client import QdrantClient
+from qdrant_client.http import models as qm
+
+ITEMS = 'intel_items'
+THEMES = 'intel_themes'
+
+_ITEM_INDEXES = {
+    'item_id': qm.PayloadSchemaType.KEYWORD,
+    'published_at': qm.PayloadSchemaType.DATETIME,
+    'kind': qm.PayloadSchemaType.KEYWORD,
+    'source_key': qm.PayloadSchemaType.KEYWORD,
+    'tickers': qm.PayloadSchemaType.KEYWORD,
+    'story_id': qm.PayloadSchemaType.KEYWORD,
+    'theme_ids': qm.PayloadSchemaType.KEYWORD,
+}
+_THEME_INDEXES = {
+    'theme_id': qm.PayloadSchemaType.KEYWORD,
+    'status': qm.PayloadSchemaType.KEYWORD,
+    'last_active': qm.PayloadSchemaType.DATETIME,
+}
+_DATETIME_FIELDS = ('published_at', 'last_active')
+_MUTABLE_ITEM_FIELDS = frozenset({'story_id', 'theme_ids'})
+_SCROLL_PAGE = 256
+
+
+def item_point_id(item_id: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, 'intel:item:' + item_id))
+
+
+def theme_point_id(theme_id: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, 'intel:theme:' + theme_id))
+
+
+def _rfc3339(value: datetime) -> str:
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.isoformat(timespec='milliseconds') + 'Z'
+
+
+def _aware(value: datetime) -> datetime:
+    """Naive UTC -> aware UTC, so the filter is serialised with an explicit ``Z``."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def _naive(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc) \
+        .replace(tzinfo=None)
+
+
+def _out(payload: dict[str, Any] | None) -> dict[str, Any]:
+    out = dict(payload or {})
+    for name in _DATETIME_FIELDS:
+        if isinstance(out.get(name), str):
+            out[name] = _naive(out[name])
+    return out
+
+
+@dataclass(frozen=True)
+class ItemPoint:
+    item_id: str
+    vector: Sequence[float]
+    published_at: datetime
+    kind: str
+    source_key: str
+    tickers: Sequence[str] = ()
+    story_id: str | None = None
+    theme_ids: Sequence[str] = ()
+
+    def payload(self) -> dict[str, Any]:
+        return {'item_id': self.item_id, 'published_at': _rfc3339(self.published_at),
+                'kind': self.kind, 'source_key': self.source_key, 'tickers': list(self.tickers),
+                'story_id': self.story_id, 'theme_ids': list(self.theme_ids)}
+
+
+@dataclass(frozen=True)
+class Hit:
+    key: str                      # item_id or theme_id
+    score: float                  # cosine similarity
+    payload: dict[str, Any] = field(default_factory=dict)
+
+
+class VectorStore:
+    """Both intel collections on one Qdrant. ``prefix`` exists for tests only."""
+
+    def __init__(self, client: QdrantClient, dim: int, prefix: str = ''):
+        self.client = client
+        self.dim = dim
+        self.prefix = prefix
+        self.items = prefix + ITEMS
+        self.themes = prefix + THEMES
+
+    @classmethod
+    def connect(cls, url: str, dim: int, timeout: int = 30) -> VectorStore:
+        return cls(QdrantClient(url=url, timeout=timeout), dim)
+
+    # ------------------------------------------------------------ collections
+
+    def ensure_collections(self) -> None:
+        """Create missing collections and payload indexes; refuse a stored vector size != ``dim``."""
+        for name, indexes in ((self.items, _ITEM_INDEXES), (self.themes, _THEME_INDEXES)):
+            if self.client.collection_exists(name):
+                info = self.client.get_collection(name)
+                params = info.config.params.vectors
+                if params.size != self.dim or params.distance != qm.Distance.COSINE:
+                    raise RuntimeError(
+                        f'Qdrant collection {name} holds {params.size}-d {params.distance} vectors, '
+                        f'configured {self.dim}-d Cosine; run `python -m intel.store.rebuild_vectors`')
+                have = set(info.payload_schema or {})
+            else:
+                self.client.create_collection(
+                    name, vectors_config=qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE))
+                have = set()
+            for field_name, schema in indexes.items():
+                if field_name not in have:
+                    self.client.create_payload_index(name, field_name, field_schema=schema)
+
+    def drop_collections(self) -> None:
+        for name in (self.items, self.themes):
+            if self.client.collection_exists(name):
+                self.client.delete_collection(name)
+
+    def recreate_collections(self) -> None:
+        self.drop_collections()
+        self.ensure_collections()
+
+    def _check(self, vector: Sequence[float]) -> list[float]:
+        vec = [float(v) for v in vector]
+        if len(vec) != self.dim:
+            raise ValueError(f'vector has {len(vec)} dimensions, store expects {self.dim}')
+        return vec
+
+    # ------------------------------------------------------------ items
+
+    def upsert_items(self, points: Sequence[ItemPoint]) -> int:
+        if not points:
+            return 0
+        self.client.upsert(self.items, points=[
+            qm.PointStruct(id=item_point_id(p.item_id), vector=self._check(p.vector),
+                           payload=p.payload()) for p in points])
+        return len(points)
+
+    def set_item_payload(self, item_ids: Sequence[str], **fields: Any) -> None:
+        """Update ``story_id`` / ``theme_ids`` of stored item points (the only mutable payload)."""
+        bad = set(fields) - _MUTABLE_ITEM_FIELDS
+        if bad or not fields:
+            raise ValueError(f'only {sorted(_MUTABLE_ITEM_FIELDS)} can be set, got {sorted(fields)}')
+        if 'theme_ids' in fields:
+            fields['theme_ids'] = list(fields['theme_ids'])
+        if item_ids:
+            self.client.set_payload(self.items, payload=fields,
+                                    points=[item_point_id(i) for i in item_ids])
+
+    def item_vectors(self, item_ids: Sequence[str]) -> dict[str, list[float]]:
+        if not item_ids:
+            return {}
+        recs = self.client.retrieve(self.items, ids=[item_point_id(i) for i in item_ids],
+                                    with_payload=['item_id'], with_vectors=True)
+        return {r.payload['item_id']: list(r.vector) for r in recs}
+
+    def delete_items(self, item_ids: Sequence[str]) -> None:
+        if item_ids:
+            self.client.delete(self.items, points_selector=qm.PointIdsList(
+                points=[item_point_id(i) for i in item_ids]))
+
+    def count_items(self) -> int:
+        return self.client.count(self.items, exact=True).count
+
+    @staticmethod
+    def _item_filter(*, since: datetime | None = None, until: datetime | None = None,
+                     tickers: Sequence[str] | None = None, kinds: Sequence[str] | None = None,
+                     theme_id: str | None = None, with_story: bool | None = None,
+                     exclude_ids: Sequence[str] = ()) -> qm.Filter | None:
+        must: list[Any] = []
+        must_not: list[Any] = []
+        if since is not None or until is not None:
+            must.append(qm.FieldCondition(key='published_at', range=qm.DatetimeRange(
+                gte=_aware(since) if since else None, lt=_aware(until) if until else None)))
+        if tickers:
+            must.append(qm.FieldCondition(key='tickers', match=qm.MatchAny(any=list(tickers))))
+        if kinds:
+            must.append(qm.FieldCondition(key='kind', match=qm.MatchAny(any=list(kinds))))
+        if theme_id:
+            must.append(qm.FieldCondition(key='theme_ids', match=qm.MatchValue(value=theme_id)))
+        if with_story is not None:
+            empty = qm.IsEmptyCondition(is_empty=qm.PayloadField(key='story_id'))
+            (must_not if with_story else must).append(empty)
+        if exclude_ids:
+            must_not.append(qm.FieldCondition(key='item_id', match=qm.MatchAny(any=list(exclude_ids))))
+        if not must and not must_not:
+            return None
+        return qm.Filter(must=must or None, must_not=must_not or None)
+
+    def search_items(self, vector: Sequence[float], *, limit: int,
+                     since: datetime | None = None, until: datetime | None = None,
+                     tickers: Sequence[str] | None = None, kinds: Sequence[str] | None = None,
+                     with_story: bool | None = None, exclude_ids: Sequence[str] = (),
+                     score_threshold: float | None = None) -> list[Hit]:
+        """Nearest items by cosine. ``since`` inclusive, ``until`` exclusive (naive UTC);
+        ``tickers``/``kinds`` match any; ``with_story`` True/False keeps only clustered/unclustered."""
+        res = self.client.query_points(
+            self.items, query=self._check(vector), limit=limit, with_payload=True,
+            score_threshold=score_threshold,
+            query_filter=self._item_filter(since=since, until=until, tickers=tickers, kinds=kinds,
+                                           with_story=with_story, exclude_ids=exclude_ids))
+        return [Hit(p.payload['item_id'], p.score, _out(p.payload)) for p in res.points]
+
+    def scroll_items(self, *, theme_id: str | None = None, since: datetime | None = None,
+                     until: datetime | None = None, with_vectors: bool = False
+                     ) -> Iterator[tuple[str, dict[str, Any], list[float] | None]]:
+        """Every matching item point as ``(item_id, payload, vector or None)``."""
+        flt = self._item_filter(theme_id=theme_id, since=since, until=until)
+        offset = None
+        while True:
+            recs, offset = self.client.scroll(self.items, scroll_filter=flt, limit=_SCROLL_PAGE,
+                                              offset=offset, with_payload=True,
+                                              with_vectors=with_vectors)
+            for r in recs:
+                yield r.payload['item_id'], _out(r.payload), list(r.vector) if with_vectors else None
+            if offset is None:
+                return
+
+    # ------------------------------------------------------------ themes
+
+    def upsert_theme(self, theme_id: str, vector: Sequence[float], *, status: str,
+                     last_active: datetime) -> None:
+        self.client.upsert(self.themes, points=[qm.PointStruct(
+            id=theme_point_id(theme_id), vector=self._check(vector),
+            payload={'theme_id': theme_id, 'status': status,
+                     'last_active': _rfc3339(last_active)})])
+
+    def theme_vector(self, theme_id: str) -> list[float] | None:
+        recs = self.client.retrieve(self.themes, ids=[theme_point_id(theme_id)], with_vectors=True)
+        return list(recs[0].vector) if recs else None
+
+    def search_themes(self, vector: Sequence[float], *, limit: int,
+                      statuses: Sequence[str] | None = None,
+                      score_threshold: float | None = None) -> list[Hit]:
+        flt = qm.Filter(must=[qm.FieldCondition(key='status', match=qm.MatchAny(any=list(statuses)))]) \
+            if statuses else None
+        res = self.client.query_points(self.themes, query=self._check(vector), limit=limit,
+                                       query_filter=flt, with_payload=True,
+                                       score_threshold=score_threshold)
+        return [Hit(p.payload['theme_id'], p.score, _out(p.payload)) for p in res.points]
+
+    def delete_themes(self, theme_ids: Sequence[str]) -> None:
+        if theme_ids:
+            self.client.delete(self.themes, points_selector=qm.PointIdsList(
+                points=[theme_point_id(t) for t in theme_ids]))

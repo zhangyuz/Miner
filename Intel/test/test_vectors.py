@@ -131,6 +131,30 @@ class VectorStoreTest(IntelQdrantTestCase):
         hits = self.store.search_items(v, limit=10, since=aware)
         self.assertEqual(sorted(h.key for h in hits), ['x:12', 'x:14'])
 
+    def test_search_until_only_and_microseconds(self):
+        v = unit(1, 0, 0, 0)
+        at = T0 + timedelta(microseconds=500)
+        self.store.upsert_items([point('x:a', v, at=at), point('x:b', v, at=T0 + timedelta(hours=1))])
+        self.assertEqual([h.key for h in self.store.search_items(
+            v, limit=9, until=T0 + timedelta(minutes=1))],
+                         ['x:a'])
+        hits = self.store.search_items(v, limit=9, since=T0 + timedelta(microseconds=400),
+                                       until=T0 + timedelta(microseconds=600))
+        self.assertEqual([h.key for h in hits], ['x:a'])
+        self.assertEqual(hits[0].payload['published_at'], at)
+
+    def test_ensure_adds_missing_payload_indexes(self):
+        self.qdrant.delete_payload_index(self.store.items, 'tickers')
+        self.qdrant.delete_payload_index(self.store.themes, 'status')
+        self.store.ensure_collections()
+        self.assertIn('tickers', self.qdrant.get_collection(self.store.items).payload_schema)
+        self.assertIn('status', self.qdrant.get_collection(self.store.themes).payload_schema)
+
+    def test_scroll_pages_past_one_page(self):
+        n = 300                                   # scroll pages hold 256 points
+        self.store.upsert_items([point(f'x:{i}', unit(1, i, 0, 0)) for i in range(n)])
+        self.assertEqual(len({k for k, _, _ in self.store.scroll_items()}), n)
+
     def test_search_ticker_and_kind_filters_match_any(self):
         v = unit(1, 0, 0, 0)
         self.store.upsert_items([point('x:1', v, tickers=['NVDA', 'AMD']),

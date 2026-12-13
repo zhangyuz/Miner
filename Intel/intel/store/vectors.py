@@ -51,7 +51,7 @@ def theme_point_id(theme_id: str) -> str:
 def _rfc3339(value: datetime) -> str:
     if value.tzinfo is not None:
         value = value.astimezone(timezone.utc).replace(tzinfo=None)
-    return value.isoformat(timespec='milliseconds') + 'Z'
+    return value.isoformat(timespec='microseconds') + 'Z'
 
 
 def _aware(value: datetime) -> datetime:
@@ -172,6 +172,8 @@ class VectorStore:
                     key='item_id', match=qm.MatchAny(any=list(item_ids)))])))
 
     def item_vectors(self, item_ids: Sequence[str]) -> dict[str, list[float]]:
+        """Stored vectors by item id (missing ids left out). Qdrant normalises vectors of a cosine
+        collection on write, so these are unit length whatever the embedder returned."""
         if not item_ids:
             return {}
         recs = self.client.retrieve(self.items, ids=[item_point_id(i) for i in item_ids],

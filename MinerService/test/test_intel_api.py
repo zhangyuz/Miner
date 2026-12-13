@@ -101,9 +101,12 @@ class IntelApiTest(TestCase):
         self.assertEqual(self.get('/search', q='').status_code, 422)
         self.assertEqual(self.get('/search', q='a b c d e f').status_code, 422)
 
-    def test_tunnel_requests_need_access(self):
+    def test_exposure_tripwire_pins_header_presence_only(self):
+        # A tunnelled request (Cloudflare adds cf-connecting-ip) without the Access header trips the wire.
         tunnelled = self.client.get('/api/v1/intel/themes', headers={'cf-connecting-ip': '203.0.113.9'})
         self.assertEqual(tunnelled.status_code, 403)
-        with_access = self.client.get('/api/v1/intel/themes', headers={'cf-connecting-ip': '203.0.113.9',
-                                                                       'cf-access-jwt-assertion': 'x.y.z'})
-        self.assertEqual(with_access.status_code, 200)
+        # Any value passes: the tripwire is NOT authentication (the JWT is not validated; see docs/TODO.md).
+        any_header = self.client.get('/api/v1/intel/themes', headers={'cf-connecting-ip': '203.0.113.9',
+                                                                      'cf-access-jwt-assertion': 'x'})
+        self.assertEqual(any_header.status_code, 200)
+        self.assertIs(intel_api.router.dependencies[0].dependency, intel_api.exposure_tripwire)

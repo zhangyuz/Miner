@@ -4,8 +4,10 @@ Reads the intel collections through ``dataminer.intel_read`` (never the ``intel`
 pull the embedding and LLM libraries into this image). Search is keyword search, not semantic: the
 embedding model may only run in miner-intel (WP7.3 plan, decision 2).
 
-Intel data is private. The service is reachable on loopback only; ``private_only`` refuses requests that
-arrive through a Cloudflare Tunnel without Cloudflare Access (WP7.3 plan, decision 8).
+Intel data is private. The service is reachable on loopback only. ``exposure_tripwire`` is NOT access
+control: it only catches the accidental case of the API being published through a Cloudflare Tunnel
+before Cloudflare Access is in front of it (WP7.3 plan, decision 8). A client that adds the Access header
+itself passes; real protection is Access plus JWT validation (docs/TODO.md, cloudflare-tunnel).
 """
 
 from datetime import datetime
@@ -18,8 +20,9 @@ from mongoengine.connection import get_db
 from pymongo.database import Database
 
 
-def private_only(request: Request) -> None:
-    """403 for tunnelled requests that did not pass Cloudflare Access."""
+def exposure_tripwire(request: Request) -> None:
+    """403 when a request came through a Cloudflare Tunnel (``cf-connecting-ip``) without any
+    ``cf-access-jwt-assertion`` header. Checks header presence only; the JWT is not validated."""
     if 'cf-connecting-ip' in request.headers and 'cf-access-jwt-assertion' not in request.headers:
         raise HTTPException(status_code=403, detail='intel is private: use Cloudflare Access')
 
@@ -30,7 +33,7 @@ def intel_db() -> Database:
     return get_db()
 
 
-router = APIRouter(prefix='/intel', tags=['intel'], dependencies=[Depends(private_only)])
+router = APIRouter(prefix='/intel', tags=['intel'], dependencies=[Depends(exposure_tripwire)])
 
 Limit = Query(ir.limits.DEFAULT_LIMIT, ge=1, le=ir.limits.MAX_LIMIT)
 ThemeIdPath = Path(pattern=ir.THEME_ID.pattern)

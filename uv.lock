@@ -11,6 +11,7 @@ members = [
     "browserscraper",
     "dataminer",
     "detonator",
+    "intel",
     "maintainer",
     "marketbreadth",
     "miner-workspace",
@@ -1237,6 +1238,26 @@ wheels = [
 ]
 
 [[package]]
+name = "intel"
+source = { editable = "Intel" }
+dependencies = [
+    { name = "detonator" },
+    { name = "minerworkers" },
+    { name = "mongoengine" },
+    { name = "pydantic" },
+    { name = "pymongo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "detonator", editable = "Detonator" },
+    { name = "minerworkers", editable = "MinerWorkers" },
+    { name = "mongoengine" },
+    { name = "pydantic" },
+    { name = "pymongo" },
+]
+
+[[package]]
 name = "joblib"
 version = "1.6.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1496,6 +1517,7 @@ dependencies = [
     { name = "browserscraper" },
     { name = "dataminer" },
     { name = "detonator" },
+    { name = "intel" },
     { name = "maintainer" },
     { name = "marketbreadth" },
     { name = "minermcp" },
@@ -1509,6 +1531,7 @@ requires-dist = [
     { name = "browserscraper", editable = "BrowserScraper" },
     { name = "dataminer", editable = "DataMiner" },
     { name = "detonator", editable = "Detonator" },
+    { name = "intel", editable = "Intel" },
     { name = "maintainer", editable = "Maintainer" },
     { name = "marketbreadth", editable = "MarketBreadth" },
     { name = "minermcp", editable = "MinerMCP" },

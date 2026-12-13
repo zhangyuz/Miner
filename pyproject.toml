@@ -14,6 +14,7 @@ dependencies = [
     "maintainer",
     "minertrader",
     "minermcp",
+    "intel",
 ]
 
 [tool.uv.sources]
@@ -26,6 +27,7 @@ minerservice = { workspace = true }
 maintainer = { workspace = true }
 minertrader = { workspace = true }
 minermcp = { workspace = true }
+intel = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -38,4 +40,5 @@ members = [
     "Maintainer",
     "MinerTrader",
     "MinerMCP",
+    "Intel",
 ]

@@ -23,6 +23,8 @@ task_queues = (
     Queue('minerservice'),
     Queue('browserscraper'),
     Queue('maintainer'),
+    Queue('intel_ingest'),
+    Queue('intel_process'),
 )
 
 task_routes = {
@@ -30,4 +32,6 @@ task_routes = {
     'minerservice.tasks.*': {'queue': 'minerservice'},
     'browserscraper.tasks.*': {'queue': 'browserscraper'},
     'maintainer.tasks.*': {'queue': 'maintainer'},
+    'intel.tasks.ingest.*': {'queue': 'intel_ingest'},
+    'intel.tasks.process.*': {'queue': 'intel_process'},
 }

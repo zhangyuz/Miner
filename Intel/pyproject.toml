@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "intel"
+dynamic = ["version"]
+description = "Market intel: collect, enrich, track themes, score rise/fade"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "detonator",
+    "minerworkers",
+    "mongoengine",
+    "pydantic",
+    "pymongo",
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "intel._version.version" }
+
+[tool.setuptools.packages.find]
+include = ["intel*"]

@@ -180,6 +180,10 @@ def _summary_message(name: str, notes: list[str], now: datetime) -> tuple[str, s
     return subject, body
 
 
+def _last_attempt(alert: Alert) -> datetime:
+    return alert.updates[-1].at if alert.updates else alert.created_at
+
+
 def _claim_silently(db: Database, aid: str, ref_id: str, now: datetime) -> None:
     insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id, created_at=now,
                           status='sent', sent_at=now, channels=['summary'])])
@@ -195,6 +199,7 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
     variable text (error messages) would announce each variant. At most
     ``health.max_skip_notes_per_round`` new notes are mailed per call; further new notes are
     recorded without a mail and summarised in one message per stage and UTC day.
+    A failed mail is retried once ``pending_resend_after_checks`` check intervals have passed.
     Returns the alerts sent or attempted by this call.
     """
     if not settings.health.notify_skipped:
@@ -219,6 +224,9 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
             continue
         if existing is not None and existing.status == 'sent':
             continue
+        if existing is not None and existing.status == 'failed' and \
+                now - _last_attempt(existing) <= stale_after:
+            continue                       # back off a failing mail server, retry later
         announced += existing is None
         _, alert = _deliver(db, aid, ref_id, *_skip_message(name, note, now), now, receivers,
                             send, stale_after)

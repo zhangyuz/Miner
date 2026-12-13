@@ -52,9 +52,15 @@ class NoteSkippedTest(IntelDbTestCase):
         self.assertEqual(len(self.send.calls), 3)
         self.assertIn('xlist:1:', self.send.calls[0][1])       # the first variant is the one sent
 
-    def test_failed_send_retried_next_round(self):
+    def test_failed_send_retried_after_backoff(self):
+        """A failing mail server is not hit every round (X runs every 3 minutes)."""
+        r = DEFAULTS.runtime
+        backoff = timedelta(minutes=r.health_check_minutes * r.pending_resend_after_checks)
         self.note('x', [DISABLED], send=Send(ok=False))
         self.note('x', [DISABLED], now=T0 + timedelta(minutes=3))
+        self.note('x', [DISABLED], now=T0 + backoff)
+        self.assertEqual(self.send.calls, [])
+        self.note('x', [DISABLED], now=T0 + backoff + timedelta(minutes=1))
         self.assertEqual(len(self.send.calls), 1)
         self.assertEqual(find(self.db, Alert, {'ref_id': 'x:skipped'})[0].status, 'sent')
 

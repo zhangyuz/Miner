@@ -6,6 +6,9 @@ from unittest import mock
 
 from pymongo.errors import ExecutionTimeout, NetworkTimeout, ServerSelectionTimeoutError
 
+from intel.contracts import Item
+from intel.store import save_items
+
 from _intel_testdb import IntelDbTestCase
 from _wp73 import import_safely, load_seed, seed_through_store
 
@@ -23,7 +26,8 @@ class IntelReadTest(IntelDbTestCase):
         page = ir.latest_items(self.db)
         self.assertEqual([i.item_id for i in page.items],
                          ['yt:vid0001', 'rss:feed-a:abc', 'x:1002', 'x:1001', 'x:1003'])
-        self.assertIsNone(page.next_before)
+        self.assertIsNone(page.next_cursor)
+        self.assertEqual(page.order, 'published_desc')
         first = page.items[0]
         self.assertTrue(first.text_truncated)
         self.assertEqual(len(first.text), ir.limits.TEXT_PREVIEW_CHARS)
@@ -40,8 +44,9 @@ class IntelReadTest(IntelDbTestCase):
         self.assertEqual([i.item_id for i in ir.latest_items(self.db, since=since).items],
                          ['yt:vid0001', 'rss:feed-a:abc'])
         two = ir.latest_items(self.db, limit=2)
-        self.assertEqual(two.next_before, (S.BASE + timedelta(hours=1)).replace(tzinfo=UTC))
-        older = ir.latest_items(self.db, before=two.next_before, limit=2)
+        self.assertEqual((two.next_cursor.at, two.next_cursor.item_id),
+                         ((S.BASE + timedelta(hours=1)).replace(tzinfo=UTC), 'rss:feed-a:abc'))
+        older = ir.latest_items(self.db, before=two.next_cursor.at, before_id=two.next_cursor.item_id, limit=2)
         self.assertEqual([i.item_id for i in older.items], ['x:1002', 'x:1001'])
 
     def test_stories_and_detail(self):
@@ -142,6 +147,58 @@ class IntelReadTest(IntelDbTestCase):
             ir.search(self.db, 'a b c d e f')
         with self.assertRaises(ir.InvalidQuery):
             ir.latest_items(self.db, limit=ir.limits.MAX_LIMIT + 1)
+
+    def _undated_round(self, fetched_at, n=5, prefix='rss:feed-b:'):
+        """One RSS round without usable dates: every item shares published_at (= fetch time)."""
+        items = [Item(item_id=f'{prefix}{i}', kind='news', source_key='rss:feed-b', published_at=fetched_at,
+                      fetched_at=fetched_at, text=f'undated {i}', date_estimated=True) for i in range(n)]
+        save_items(self.db, items)
+        return [i.item_id for i in items]
+
+    def test_browse_pages_split_a_timestamp_tie(self):
+        ids = self._undated_round(S.BASE + timedelta(minutes=45))     # between x:1002 and rss:feed-a:abc
+        seen, cursor = [], None
+        while True:
+            page = ir.latest_items(self.db, limit=2, before=cursor and cursor.at,
+                                   before_id=cursor and cursor.item_id)
+            seen += [i.item_id for i in page.items]
+            cursor = page.next_cursor
+            if cursor is None:
+                break
+        everything = [i.item_id for i in ir.latest_items(self.db, limit=ir.limits.MAX_LIMIT).items]
+        self.assertEqual(seen, everything)
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertEqual(seen[2:7], sorted(ids, reverse=True))      # tie broken by item_id, newest first
+        with self.assertRaises(ir.InvalidQuery) as ctx:
+            ir.latest_items(self.db, before_id='x:1')
+        self.assertEqual(ctx.exception.field, 'before_id')
+
+    def test_polling_by_fetch_time_sees_late_and_tied_items(self):
+        now = S.NOW
+        first = ir.items_fetched_since(self.db, fetched_since=S.BASE, limit=3, now=now)
+        self.assertEqual(first.order, 'fetched_asc')
+        # x:1001 was fetched at BASE+1min, so it is after BASE; the 40-day-old tweet is not.
+        self.assertEqual([i.item_id for i in first.items], ['x:1001', 'x:1002', 'rss:feed-a:abc'])
+        cursor = first.next_cursor
+        # A late arrival: published long ago (outside any `since` window), fetched now; plus a tied round.
+        late = Item(item_id='x:2001', kind='tweet', source_key='x:list-synthetic', published_at=S.BASE - timedelta(days=3),
+                    fetched_at=now - timedelta(minutes=10), text='late backfill')
+        save_items(self.db, [late])
+        tied = self._undated_round(now - timedelta(minutes=10), n=3, prefix='rss:feed-c:')
+        fresh = self._undated_round(now - timedelta(seconds=5), n=1, prefix='rss:feed-d:')   # not settled yet
+        seen = []
+        while True:
+            page = ir.items_fetched_since(self.db, fetched_since=cursor.at, fetched_since_id=cursor.item_id,
+                                          limit=2, now=now)
+            seen += [i.item_id for i in page.items]
+            if not page.items:
+                break
+            cursor = page.next_cursor
+        self.assertEqual(seen, ['yt:vid0001', *sorted(tied), 'x:2001'])
+        self.assertNotIn('x:2001', [i.item_id for i in ir.latest_items(self.db, since=S.BASE).items])
+        later = ir.items_fetched_since(self.db, fetched_since=cursor.at, fetched_since_id=cursor.item_id,
+                                       now=now + timedelta(minutes=5))
+        self.assertEqual([i.item_id for i in later.items], fresh)
 
     def test_mongo_errors_are_translated(self):
         cases = [(ExecutionTimeout('operation exceeded time limit'), ir.DeadlineExceeded),

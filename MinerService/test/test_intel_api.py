@@ -59,14 +59,25 @@ class IntelApiTest(TestCase):
         body = self.get('/items', limit=2).json()
         self.assertEqual([i['item_id'] for i in body['items']], ['yt:vid0001', 'rss:feed-a:abc'])
         self.assertTrue(body['items'][0]['text_truncated'])
-        self.assertEqual(body['next_before'], '2026-12-10T15:00:00Z')
-        older = self.get('/items', before=body['next_before'], kind='tweet').json()
+        self.assertEqual(body['next_cursor'], {'at': '2026-12-10T15:00:00Z', 'item_id': 'rss:feed-a:abc'})
+        older = self.get('/items', before=body['next_cursor']['at'], before_id=body['next_cursor']['item_id'],
+                         kind='tweet').json()
         self.assertEqual([i['item_id'] for i in older['items']], ['x:1002', 'x:1001', 'x:1003'])
         self.assertNotIn('ann_error', older['items'][1])
         self.assertEqual([i['item_id'] for i in self.get('/items', ticker='$nvda').json()['items']],
                          ['x:1002', 'x:1001'])
         since = self.get('/items', since='2026-12-10T10:30:00-05:00').json()      # = 15:30 UTC
         self.assertEqual([i['item_id'] for i in since['items']], ['yt:vid0001'])
+
+    def test_items_polling_by_fetch_time(self):
+        first = self.get('/items', fetched_since='2026-12-10T14:00:00Z', limit=2).json()
+        self.assertEqual((first['order'], [i['item_id'] for i in first['items']]),
+                         ('fetched_asc', ['x:1001', 'x:1002']))
+        cursor = first['next_cursor']
+        rest = self.get('/items', fetched_since=cursor['at'], fetched_since_id=cursor['item_id']).json()
+        self.assertEqual([i['item_id'] for i in rest['items']], ['rss:feed-a:abc', 'yt:vid0001'])
+        mixed = self.get('/items', fetched_since='2026-12-10T14:00:00Z', before='2026-12-11T00:00:00Z')
+        self.assertEqual((mixed.status_code, mixed.json()['detail']['field']), (422, 'fetched_since'))
 
     def test_stories(self):
         stories = self.get('/stories', breaking='true').json()['stories']

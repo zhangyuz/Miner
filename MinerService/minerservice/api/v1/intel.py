@@ -60,13 +60,28 @@ def _found(value, what: str):
     return value
 
 
-@router.get('/items', response_model=ir.ItemPage, description='Newest items first (text cut in lists)')
+@router.get('/items', response_model=ir.ItemPage, description=(
+    'Browse (default): newest source time first, page with next_cursor as before/before_id. '
+    'Poll: give fetched_since (+ fetched_since_id) to get items stored after it, oldest first; this also '
+    'returns late arrivals whose source time is old. Text is cut in lists.'))
 def get_items(kind: Optional[str] = Query(None, description='tweet | video | news'),
               ticker: Optional[str] = None,
-              since: Optional[datetime] = Query(None, description='exclusive lower bound on published_at'),
-              before: Optional[datetime] = Query(None, description='exclusive upper bound (next_before)'),
+              since: Optional[datetime] = Query(None, description='published after (exclusive)'),
+              before: Optional[datetime] = Query(None, description='browse cursor: next_cursor.at'),
+              before_id: Optional[str] = Query(None, description='browse cursor: next_cursor.item_id'),
+              fetched_since: Optional[datetime] = Query(None, description='poll cursor: next_cursor.at'),
+              fetched_since_id: Optional[str] = Query(None, description='poll cursor: next_cursor.item_id'),
               limit: int = Limit, db: Database = Depends(intel_db)) -> ir.ItemPage:
-    return _call(ir.latest_items, db, kind=kind, ticker=ticker, since=since, before=before, limit=limit)
+    if fetched_since is None and fetched_since_id is None:
+        return _call(ir.latest_items, db, kind=kind, ticker=ticker, since=since, before=before,
+                     before_id=before_id, limit=limit)
+    if any(v is not None for v in (since, before, before_id)):
+        raise HTTPException(status_code=422, detail={'field': 'fetched_since',
+                                                     'message': 'polling cannot be combined with since/before'})
+    if fetched_since is None:
+        raise HTTPException(status_code=422, detail={'field': 'fetched_since_id', 'message': 'needs fetched_since'})
+    return _call(ir.items_fetched_since, db, fetched_since=fetched_since, fetched_since_id=fetched_since_id,
+                 kind=kind, ticker=ticker, limit=limit)
 
 
 @router.get('/stories', response_model=ir.StoryList, description='Most recently active stories first')

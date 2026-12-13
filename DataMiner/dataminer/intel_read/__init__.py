@@ -5,20 +5,20 @@ the embedding and LLM libraries into those images. Nothing here writes to MongoD
 """
 
 from . import _limits as limits
-from ._models import (AnnotationView, BasketMemberView, CallList, CallView, ItemPage, ItemView,
+from ._models import (AnnotationView, BasketMemberView, CallList, CallView, ItemCursor, ItemPage, ItemView,
                       LineageEventView, SearchResult, StoryDetail, StoryList, StoryView, ThemeDetail,
                       ThemeList, ThemeMetricView, ThemeView, TickerMentionView, TickerView, View)
 from ._queries import (DIRECTIONS, KINDS, PERIODS, STAGES, STATUSES, STORY_ID, THEME_ID, DeadlineExceeded,
                        InvalidQuery, Unavailable, translate_db_errors,
-                       latest_items, list_calls, list_stories, list_themes, normalize_symbol, search,
+                       items_fetched_since, latest_items, list_calls, list_stories, list_themes, normalize_symbol, search,
                        story_detail, theme_detail, ticker_view, to_naive_utc)
 
 __all__ = [
-    'limits', 'View', 'AnnotationView', 'BasketMemberView', 'CallList', 'CallView', 'ItemPage', 'ItemView',
+    'limits', 'View', 'AnnotationView', 'BasketMemberView', 'CallList', 'CallView', 'ItemCursor', 'ItemPage', 'ItemView',
     'LineageEventView', 'SearchResult', 'StoryDetail', 'StoryList', 'StoryView', 'ThemeDetail', 'ThemeList',
     'ThemeMetricView', 'ThemeView', 'TickerMentionView', 'TickerView',
     'DIRECTIONS', 'KINDS', 'PERIODS', 'STAGES', 'STATUSES', 'STORY_ID', 'THEME_ID', 'DeadlineExceeded',
     'InvalidQuery', 'Unavailable', 'translate_db_errors',
-    'latest_items', 'list_calls', 'list_stories', 'list_themes', 'normalize_symbol', 'search', 'story_detail',
+    'items_fetched_since', 'latest_items', 'list_calls', 'list_stories', 'list_themes', 'normalize_symbol', 'search', 'story_detail',
     'theme_detail', 'ticker_view', 'to_naive_utc',
 ]

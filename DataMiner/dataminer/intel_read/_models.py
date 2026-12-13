@@ -51,14 +51,15 @@ class AnnotationView(View):
 
 class ItemView(View):
     OMITTED: ClassVar[frozenset[str]] = frozenset({
-        'fetched_at', 'links', 'media', 'list_ids', 'quoted_id', 'retweeted_id', 'reply_to_id',
+        'links', 'media', 'list_ids', 'quoted_id', 'retweeted_id', 'reply_to_id',
         'ann_attempts', 'ann_error', 'embedded_at', 'linked_at', 'clustered_at'})
     DERIVED: ClassVar[frozenset[str]] = frozenset({'text_truncated'})
     item_id: str
     kind: str = Field(description='tweet | video | news')
     source_key: str
     author: str = ''
-    published_at: UtcTime
+    published_at: UtcTime = Field(description='source time (fetch time when date_estimated)')
+    fetched_at: UtcTime = Field(description='when the collector stored it (polling key)')
     title: str = ''
     text: str
     text_truncated: bool = Field(default=False, description='text was cut for this list')
@@ -70,10 +71,18 @@ class ItemView(View):
     date_estimated: bool = Field(default=False, description='published_at is the fetch time')
 
 
+class ItemCursor(BaseModel):
+    at: UtcTime = Field(description='published_at (browsing) or fetched_at (polling) of the last item')
+    item_id: str
+
+
 class ItemPage(BaseModel):
+    order: Literal['published_desc', 'fetched_asc'] = Field(description=(
+        'published_desc: browsing, newest source time first; fetched_asc: polling, oldest fetch first'))
     items: list[ItemView]
-    next_before: UtcTime | None = Field(
-        default=None, description='pass as `before` for the next (older) page; null when this page is the last')
+    next_cursor: ItemCursor | None = Field(default=None, description=(
+        'browsing: pass as before/before_id for the next older page, null on the last page; '
+        'polling: pass as fetched_since/fetched_since_id next time, null when nothing new (keep yours)'))
 
 
 # ---------------------------------------------------------------- stories

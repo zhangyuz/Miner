@@ -17,7 +17,7 @@ from pymongo.database import Database
 from pymongo.errors import ExecutionTimeout, PyMongoError
 
 from . import _limits as L
-from ._models import (CallView, ItemPage, ItemView, LineageEventView, SearchResult, StoryDetail,
+from ._models import (CallView, ItemCursor, ItemPage, ItemView, LineageEventView, SearchResult, StoryDetail,
                       StoryView, ThemeDetail, ThemeMetricView, ThemeView, TickerView)
 
 ITEMS, STORIES, THEMES, METRICS, CALLS = (
@@ -128,26 +128,67 @@ def _item_view(doc: dict, *, preview: bool) -> ItemView:
 
 # ---------------------------------------------------------------- items and stories
 
-def latest_items(db: Database, *, kind: str | None = None, ticker: str | None = None,
-                 since: datetime | None = None, before: datetime | None = None,
-                 limit: int = L.DEFAULT_LIMIT) -> ItemPage:
-    """Newest items first. ``since``/``before`` are exclusive bounds on ``published_at``."""
-    limit = _limit(limit)
+def _item_filter(kind: str | None, ticker: str | None) -> dict[str, Any]:
     flt: dict[str, Any] = {}
     if _one_of(kind, KINDS, 'kind'):
         flt['kind'] = kind
     if ticker is not None:
         flt['tickers'] = {'$in': _symbol_variants(normalize_symbol(ticker))}
-    window = {}
+    return flt
+
+
+def _item_id(value: str | None, field: str) -> str | None:
+    if value is not None and not (0 < len(value) <= L.MAX_ITEM_ID_CHARS and ':' in value):
+        raise InvalidQuery(field, 'malformed item id')
+    return value
+
+
+def _after(field: str, at: datetime, item_id: str | None, op: str) -> dict:
+    """Strictly past the cursor in (field, item_id) order: ``op`` is ``$lt`` (descending) or ``$gt``."""
+    if item_id is None:
+        return {field: {op: at}}
+    return {'$or': [{field: {op: at}}, {field: at, 'item_id': {op: item_id}}]}
+
+
+def latest_items(db: Database, *, kind: str | None = None, ticker: str | None = None,
+                 since: datetime | None = None, before: datetime | None = None, before_id: str | None = None,
+                 limit: int = L.DEFAULT_LIMIT) -> ItemPage:
+    """Browse: newest source time first, ties by ``item_id``. ``since`` = published after (exclusive);
+    page with ``next_cursor`` as ``before``/``before_id``. Items that arrive late with an old source time
+    never show up above ``since``: pollers use ``items_fetched_since``."""
+    limit = _limit(limit)
+    _item_id(before_id, 'before_id')
+    if before_id is not None and before is None:
+        raise InvalidQuery('before_id', 'needs before')
+    clauses: list[dict] = [_item_filter(kind, ticker)]
     if since is not None:
-        window['$gt'] = to_naive_utc(since, 'since')
+        clauses.append({'published_at': {'$gt': to_naive_utc(since, 'since')}})
     if before is not None:
-        window['$lt'] = to_naive_utc(before, 'before')
-    if window:
-        flt['published_at'] = window
-    docs = _find(db, ITEMS, flt, [('published_at', DESCENDING)], limit)
+        clauses.append(_after('published_at', to_naive_utc(before, 'before'), before_id, '$lt'))
+    docs = _find(db, ITEMS, {'$and': clauses}, [('published_at', DESCENDING), ('item_id', DESCENDING)], limit)
     items = [_item_view(d, preview=True) for d in docs]
-    return ItemPage(items=items, next_before=items[-1].published_at if len(items) == limit else None)
+    last = items[-1] if len(items) == limit else None
+    return ItemPage(order='published_desc', items=items,
+                    next_cursor=ItemCursor(at=last.published_at, item_id=last.item_id) if last else None)
+
+
+def items_fetched_since(db: Database, *, fetched_since: datetime, fetched_since_id: str | None = None,
+                        kind: str | None = None, ticker: str | None = None, limit: int = L.DEFAULT_LIMIT,
+                        now: datetime | None = None) -> ItemPage:
+    """Poll: items stored after the cursor, oldest fetch first (ties by ``item_id``), so late arrivals with
+    old source times are not missed. Items fetched in the last ``POLL_SETTLE_S`` are held back: a collector
+    stamps ``fetched_at`` before it saves, and a poll in between must not move past an unsaved item."""
+    limit = _limit(limit)
+    _item_id(fetched_since_id, 'fetched_since_id')
+    now = to_naive_utc(now, 'now') if now is not None else datetime.now(timezone.utc).replace(tzinfo=None)
+    clauses = [_item_filter(kind, ticker),
+               _after('fetched_at', to_naive_utc(fetched_since, 'fetched_since'), fetched_since_id, '$gt'),
+               {'fetched_at': {'$lte': now - timedelta(seconds=L.POLL_SETTLE_S)}}]
+    docs = _find(db, ITEMS, {'$and': clauses}, [('fetched_at', ASCENDING), ('item_id', ASCENDING)], limit)
+    items = [_item_view(d, preview=True) for d in docs]
+    last = items[-1] if items else None
+    return ItemPage(order='fetched_asc', items=items,
+                    next_cursor=ItemCursor(at=last.fetched_at, item_id=last.item_id) if last else None)
 
 
 def list_stories(db: Database, *, since: datetime | None = None, ticker: str | None = None,

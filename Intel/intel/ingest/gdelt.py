@@ -305,8 +305,8 @@ class GdeltClient:
         except requests.RequestException as exc:
             raise _Transient(f'{type(exc).__name__}') from exc
         status, text = resp.status_code, (resp.text or '').strip()
-        if status == 429 or 'limit requests' in text.lower():
-            raise _Transient(f'HTTP {status} rate limited')
+        if status == 429 or (not text.startswith('{') and 'limit requests' in text.lower()):
+            raise _Transient(f'HTTP {status} rate limited')     # body (with a contact address) not logged
         if status >= 500:
             raise _Transient(f'HTTP {status}')
         if status != 200:

@@ -310,6 +310,12 @@ class FetchTest(ClientTestBase):
                              ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json')))
         self.assertEqual(len(client.timeline('nvidia', *YEAR)), 337)
 
+    def test_query_text_mentioning_rate_limits_is_not_a_429(self):
+        body = json.loads(fixture('nvidia_daily_2025-12-13_2026-12-13.json'))
+        body['query_details']['title'] = '"please limit requests"'
+        client = self.client(ok(json.dumps(body)))
+        self.assertEqual(len(client.timeline('"please limit requests"', *YEAR)), 337)
+
     def test_transient_failures_retried(self):
         transient = [FakeResponse(503, 'Service Unavailable'), ok(''), ok('   \n'),
                      ok('<html><body>Internal error</body></html>'), requests.Timeout('slow'),

@@ -366,6 +366,13 @@ class MarketDataShovel(SingletonParent):
             his = self._daily_frame(his, yticker, interval)
             if his is None:
                 return False
+            if start_date:
+                # Yahoo may answer with the last bar it has even when it is older than the window; that bar is
+                # already stored, and inserting it again fails the whole batch on the unique key.
+                his = his[his['trade_date'] >= start_date.replace('-', ',')]
+                if his.empty:
+                    _logger.warning('No new bar for %s since %s from yahoo', yticker.ticker, start_date)
+                    return False
             make_db_connection()
             if start_date and 'stock_splits' in his and (his['stock_splits'].fillna(0) != 0).any():
                 # Yahoo re-adjusts the whole history for a split; the stored rows before it are now off by the ratio.

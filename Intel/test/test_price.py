@@ -306,6 +306,11 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertEqual(res.excluded, {})
         self.assertAlmostEqual(res.ret_eq[5], (-0.3 + 1.002 ** 5 - 1) / 2)
 
+    def test_plus_50_and_minus_33_percent_days_kept(self):
+        # earnings-sized moves that sit on 3:2 / 4:3 ratios are common in small-cap theme baskets
+        res = self._seed_flat_plus('AAA', [10.0] * 60 + [15.0] * 5 + [10.0] * 5)
+        self.assertEqual(res.excluded, {})
+
     def test_split_before_the_bars_used_is_ignored(self):
         closes = [20.0] * 10 + [10.0] * 60               # jump 60 bars back, outside 55 used
         res = self._seed_flat_plus('AAA', closes)

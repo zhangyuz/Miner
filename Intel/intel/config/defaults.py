@@ -153,7 +153,9 @@ class PriceCfg(Section):
     # Unadjusted-split guard: a member whose day-over-day close ratio (over the bars it would use)
     # leaves [1/split_band, split_band] and lands within split_tolerance of a split ratio or its
     # inverse, or matches a recorded ``stock_splits`` value, is excluded as ``suspect_split``.
-    split_ratios: tuple[Annotated[float, Field(gt=1)], ...] = (2.0, 3.0, 4.0, 5.0, 10.0, 1.5, 4 / 3)
+    # 3:2 and 4:3 left out: +50% / -33% earnings days sit on them (1.2% of 2922 tickers flagged
+    # on 2026-12-11 vs 0.14% without); a recorded stock_splits value still catches those splits.
+    split_ratios: tuple[Annotated[float, Field(gt=1)], ...] = (2.0, 3.0, 4.0, 5.0, 10.0)
     split_tolerance: Annotated[float, Field(gt=0, lt=0.2)] = 0.03
     split_band: Annotated[float, Field(gt=1)] = 1.4
     split_recorded_min: Annotated[float, Field(gt=0, lt=1)] = 0.2   # ignore recorded |k - 1| <= this

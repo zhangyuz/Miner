@@ -12,10 +12,12 @@ import ast
 import os
 import subprocess
 import sys
+import types
 import unittest
 from datetime import datetime, timezone
+from enum import Enum
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
@@ -50,8 +52,33 @@ def _full_contracts() -> list[BaseModel]:
                                                if m['rise_score'] == 0.72))
     call = C.Call.model_validate(next(c for c in docs['intel_call'] if c['graded_20d_at']))
     theme = C.Theme.model_validate(pick('intel_theme', 'theme_id', S.TH_AI))
+    merged = C.Theme.model_validate(pick('intel_theme', 'theme_id', S.TH_OLD))
     return [item, item.ann, item.ann.tickers[0], C.Story.model_validate(pick('intel_story', 'story_id', S.ST_AI)),
-            theme, theme.basket[0], theme.lineage[0], metric, call]
+            theme, merged, theme.basket[0], theme.lineage[0], metric, call]
+
+
+_CONTRACT_OF = {view: contract for view, contract in VIEWS.items()}
+
+
+def _shape(tp: Any) -> Any:
+    """A comparable type shape: enums and literals are str, UtcDatetime/UtcTime are datetime, constrained
+    aliases are their base type, views stand for the contract they mirror."""
+    origin = get_origin(tp)
+    if origin is Annotated:
+        return _shape(get_args(tp)[0])
+    if origin in (Union, types.UnionType):
+        return ('union', frozenset(_shape(a) for a in get_args(tp)))
+    if origin is Literal:
+        return 'str' if all(isinstance(a, str) for a in get_args(tp)) else ('literal', get_args(tp))
+    if origin in (list, dict, tuple):
+        return (origin.__name__, *(_shape(a) for a in get_args(tp)))
+    if tp is type(None):
+        return 'none'
+    if isinstance(tp, type) and issubclass(tp, Enum):
+        return 'str'
+    if isinstance(tp, type) and issubclass(tp, BaseModel):
+        return ('model', _CONTRACT_OF.get(tp, tp).__name__)
+    return getattr(tp, '__name__', repr(tp))
 
 
 def _plain(value: Any) -> Any:
@@ -96,6 +123,14 @@ class ViewContractTest(unittest.TestCase):
                 self.assertFalse(view.OMITTED & fields, 'a field is both kept and OMITTED')
                 self.assertEqual((fields - view.DERIVED) | view.OMITTED, wanted,
                                  'contract and view disagree: add the field to the view or to OMITTED')
+
+    def test_field_types_agree(self):
+        for view, contract in VIEWS.items():
+            for name, info in view.model_fields.items():
+                if name in view.DERIVED:
+                    continue
+                with self.subTest(field=f'{view.__name__}.{name}'):
+                    self.assertEqual(_shape(info.annotation), _shape(contract.model_fields[name].annotation))
 
     def test_views_round_trip_full_contracts(self):
         full = _full_contracts()

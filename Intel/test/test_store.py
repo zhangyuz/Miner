@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from pymongo.errors import DuplicateKeyError
 
 import intel.contracts as contracts
-from intel.contracts import (Alert, Annotation, BasketMember, Call, Item, LlmUsage, Source,
+from intel.contracts import (Alert, Annotation, BasketMember, Call, Item, LlmBatch, LlmUsage, Source,
                              StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo,
                              new_story_id, new_theme_id)
 from intel.store import (SPECS, add_to_set, find, get, increment, insert_new, save_items,
@@ -39,6 +39,8 @@ SAMPLES = {
                basket=[BasketMember(symbol='OKLO', weight=0.25)]),
     Alert: Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0,
                  status='sent', sent_at=T0, channels=['email']),
+    LlmBatch: LlmBatch(batch_id='msgbatch_01', purpose='annotate', model='claude-haiku-5-5',
+                       custom_ids=['x:1', 'x:2'], submitted_at=T0),
     XAuthor: XAuthor(username='reuters', display_name='Reuters', followers=25_000_000,
                      updated_at=T0),
     StageState: StageState(name='x', last_ok_at=T0),
@@ -65,7 +67,7 @@ class StoreTest(IntelDbTestCase):
 
     def test_every_contract_is_registered(self):
         stored = {Source, Item, YoutubeVideo, Story, Theme, ThemeMetric, Call, Alert, StageState,
-                  LlmUsage, XAuthor}
+                  LlmUsage, XAuthor, LlmBatch}
         self.assertEqual(set(SPECS), stored)
         self.assertEqual(set(SAMPLES), stored)
         nested = {'Contract', 'Annotation', 'TickerMention', 'BasketMember', 'LineageEvent',
@@ -109,6 +111,12 @@ class StoreTest(IntelDbTestCase):
         self.assertEqual(save_items(self.db, []), 0)
         self.assertEqual(insert_new(self.db, []), 0)
 
+
+    def test_stage_markers_settable(self):
+        save_items(self.db, [SAMPLES[Item]])
+        set_fields(self.db, Item, {'item_id': 'x:1'}, embedded_at=T0, linked_at=T0)
+        stored = get(self.db, Item, item_id='x:1')
+        self.assertEqual((stored.embedded_at, stored.linked_at), (T0, T0))
 
     def test_upsert_refuses_append_only_items(self):
         with self.assertRaises(ValueError):

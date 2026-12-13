@@ -213,6 +213,8 @@ class Item(Contract):
     ann: Annotation | None = None
     ann_attempts: int = 0                     # failed/refused annotation tries; capped by config
     ann_error: str = ''
+    embedded_at: UtcDatetime | None = None    # vector written to Qdrant (backlog marker)
+    linked_at: UtcDatetime | None = None      # ticker linker ran (backlog marker)
 
     @model_validator(mode='after')
     def _kind_matches_prefix(self) -> Item:
@@ -428,6 +430,19 @@ class LlmUsage(Contract):
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     usd: float = 0.0
+
+
+class LlmBatch(Contract):
+    """A submitted Message Batches job; results are collected on a later run."""
+    batch_id: str
+    purpose: str
+    model: str
+    custom_ids: Annotated[list[str], Field(min_length=1)]
+    submitted_at: UtcDatetime
+    status: Literal['in_progress', 'ended', 'collected', 'failed'] = 'in_progress'
+    ended_at: UtcDatetime | None = None
+    collected_at: UtcDatetime | None = None
+    last_error: str = ''
 
 
 @dataclass

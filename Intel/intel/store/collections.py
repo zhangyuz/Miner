@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pymongo.database import Database
 
-from intel.contracts import (Alert, Call, Item, LlmUsage, Source, StageState, Story, Theme,
+from intel.contracts import (Alert, Call, Item, LlmBatch, LlmUsage, Source, StageState, Story, Theme,
                              ThemeMetric, XAuthor, YoutubeVideo)
 
 SETTINGS_COLLECTION = 'intel_setting'
@@ -43,7 +43,8 @@ def _ix(*fields: str) -> IndexModel:
 SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
     Spec('intel_source', Source, ('key',)),
     Spec('intel_item', Item, ('item_id',),
-         (_ix('-published_at'), _ix('kind', '-published_at'), _ix('story_id'), _ix('tickers')),
+         (_ix('-published_at'), _ix('kind', '-published_at'), _ix('story_id'), _ix('tickers'),
+          _ix('embedded_at'), _ix('linked_at')),
          immutable=frozenset({'item_id', 'kind', 'source_key', 'author', 'published_at',
                               'fetched_at', 'title', 'text', 'url', 'links', 'media',
                               'quoted_id', 'retweeted_id', 'reply_to_id'})),
@@ -56,6 +57,7 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
     Spec('intel_alert', Alert, ('alert_id',)),
     Spec('intel_state', StageState, ('name',)),
     Spec('intel_llm_usage', LlmUsage, ('date', 'model', 'purpose')),
+    Spec('intel_llm_batch', LlmBatch, ('batch_id',), (_ix('status', 'submitted_at'),)),
 )}
 
 

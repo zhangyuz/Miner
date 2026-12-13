@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WP8.1 synthetic YouTube channel feed: invented channel and videos. -->
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCsynEnMarkets00000000b2"/>
+ <id>yt:channel:synEnMarkets00000000b2</id>
+ <yt:channelId>synEnMarkets00000000b2</yt:channelId>
+ <title>Synthetic Markets TV</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCsynEnMarkets00000000b2"/>
+ <author><name>Synthetic Markets TV</name><uri>https://www.youtube.com/channel/UCsynEnMarkets00000000b2</uri></author>
+ <published>2021-03-01T00:00:00+00:00</published>
+ <entry>
+  <id>yt:video:synVid0001a</id>
+  <yt:videoId>synVid0001a</yt:videoId>
+  <yt:channelId>UCsynEnMarkets00000000b2</yt:channelId>
+  <title>Why GLP-1 stocks only go up: Lilly, Viking, Hims &amp; Hers</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=synVid0001a"/>
+  <author><name>Synthetic Markets TV</name></author>
+  <published>2026-12-08T16:40:00+00:00</published>
+  <updated>2026-12-08T16:40:00+00:00</updated>
+  <media:group>
+   <media:title>Why GLP-1 stocks only go up: Lilly, Viking, Hims &amp; Hers</media:title>
+   <media:description>Obesity drugs are the trade of the decade. Here is why we stay long.</media:description>
+  </media:group>
+ </entry>
+</feed>

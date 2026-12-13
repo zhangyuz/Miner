@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WP8.1 synthetic feed: fictional events. -->
+<rss version="2.0">
+<channel>
+<title>Synthetic Power Trade Press</title>
+<link>https://power.example.com/</link>
+<description>Synthetic Power Trade Press</description>
+<language>en-us</language>
+<item>
+<title>Transmission permitting reform bill advances in committee</title>
+<link>https://power.example.com/2026/12/08/n029</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/08/n029</guid>
+<pubDate>Tue, 08 Dec 2026 13:30:00 +0000</pubDate>
+<description>&lt;p&gt;A bill to speed up permits for interstate transmission lines advanced in committee.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Grid operator issues winter reliability outlook</title>
+<link>https://power.example.com/2026/12/07/n043</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/07/n043</guid>
+<pubDate>Mon, 07 Dec 2026 20:00:00 +0000</pubDate>
+<description>&lt;p&gt;A regional grid operator said winter reserves look adequate under normal weather.&lt;/p&gt;</description>
+</item>
+</channel>
+</rss>

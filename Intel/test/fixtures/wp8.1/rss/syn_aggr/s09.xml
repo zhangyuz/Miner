@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WP8.1 synthetic feed: fictional events. -->
+<rss version="2.0">
+<channel>
+<title>"site:wire.example.org" - Synthetic Aggregator</title>
+<link>https://aggr.example.com/</link>
+<description>"site:wire.example.org" - Synthetic Aggregator</description>
+<language>en-US</language>
+<item>
+<title>Streaming price hikes test subscriber loyalty - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n032?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n032?oc=5</guid>
+<pubDate>Wed, 09 Dec 2026 22:00:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n032?oc=5" target="_blank"&gt;Streaming price hikes test subscriber loyalty&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Obesity drug stocks slip as price war fears grow - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n021?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n021?oc=5</guid>
+<pubDate>Wed, 09 Dec 2026 20:00:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n021?oc=5" target="_blank"&gt;Obesity drug stocks slip as price war fears grow&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Nuclear operators rally as AI data-center deals pile up - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n011?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n011?oc=5</guid>
+<pubDate>Wed, 09 Dec 2026 17:10:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n011?oc=5" target="_blank"&gt;Nuclear operators rally as AI data-center deals pile up&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Consumer confidence edges up in early December survey - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n031?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n031?oc=5</guid>
+<pubDate>Wed, 09 Dec 2026 11:00:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n031?oc=5" target="_blank"&gt;Consumer confidence edges up in early December survey&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>NVDA - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n045?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n045?oc=5</guid>
+<pubDate>Wed, 09 Dec 2026 09:00:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n045?oc=5" target="_blank"&gt;NVDA&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Airline stocks rise as fuel costs ease - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n039?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n039?oc=5</guid>
+<pubDate>Tue, 08 Dec 2026 19:45:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n039?oc=5" target="_blank"&gt;Airline stocks rise as fuel costs ease&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Holiday travel demand seen at record, airlines say - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n030?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n030?oc=5</guid>
+<pubDate>Tue, 08 Dec 2026 16:15:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n030?oc=5" target="_blank"&gt;Holiday travel demand seen at record, airlines say&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Viking Therapeutics shares jump on obesity drug data, deal talk - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n016?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n016?oc=5</guid>
+<pubDate>Tue, 08 Dec 2026 14:20:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n016?oc=5" target="_blank"&gt;Viking Therapeutics shares jump on obesity drug data, deal talk&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Oklo Inc. (OKLO) | Stock Price &amp; Latest News - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n046?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n046?oc=5</guid>
+<pubDate>Tue, 08 Dec 2026 12:00:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n046?oc=5" target="_blank"&gt;Oklo Inc. (OKLO) | Stock Price &amp;amp; Latest News&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+<item>
+<title>Holiday shipping volumes hit a seasonal peak - Example Wire</title>
+<link>https://aggr.example.com/rss/articles/n044?oc=5</link>
+<guid isPermaLink="false">https://aggr.example.com/rss/articles/n044?oc=5</guid>
+<pubDate>Mon, 07 Dec 2026 21:30:00 +0000</pubDate>
+<description>&lt;a href="https://aggr.example.com/rss/articles/n044?oc=5" target="_blank"&gt;Holiday shipping volumes hit a seasonal peak&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Example Wire&lt;/font&gt;</description>
+<source url="https://www.wire.example.org">Example Wire</source>
+</item>
+</channel>
+</rss>

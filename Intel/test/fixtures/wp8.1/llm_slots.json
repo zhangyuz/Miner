@@ -1,0 +1,73 @@
+{
+ "about": "Responses for purposes whose output schemas arrive in Wave 3. Fill llm.json \"generate\" with entries {\"match\": <prompt substring>, \"output\": <schema fields>} once WP3.2 (breaking_confirm) and WP4.2 (theme_name) define their schemas.",
+ "breaking_confirm": [
+  {
+   "story": "brk_fed_cut",
+   "match": "emergency",
+   "verdict": {
+    "new_event": true,
+    "market_relevant": true
+   }
+  },
+  {
+   "item": "rss:9573d2a256e98fa708060a1b33295c94fd7996fc",
+   "match": "Treasury keeps 4-week bill auc",
+   "verdict": {
+    "new_event": false,
+    "market_relevant": false
+   }
+  },
+  {
+   "item": "rss:200963f5387fbb5673b9633913a31cc423e322d9",
+   "match": "EIA: crude inventories fall 2.",
+   "verdict": {
+    "new_event": false,
+    "market_relevant": false
+   }
+  },
+  {
+   "item": "rss:9146b6a88e826cbee1268e931daa5cc4cc75e62c",
+   "match": "Mortgage applications rise 3% ",
+   "verdict": {
+    "new_event": false,
+    "market_relevant": false
+   }
+  },
+  {
+   "item": "rss:49d8f3e00781cad0bf050118be2e3f434092327e",
+   "match": "Asian markets open mixed",
+   "verdict": {
+    "new_event": false,
+    "market_relevant": false
+   }
+  },
+  {
+   "default": true,
+   "match": "",
+   "verdict": {
+    "new_event": false,
+    "market_relevant": false
+   }
+  }
+ ],
+ "theme_name": [
+  {
+   "theme": "ai_nuclear",
+   "match": "nuclear",
+   "name_zh": "AI 数据中心核电",
+   "name_en": "Nuclear power for AI data centers",
+   "description": "Day 1: four niche X accounts and a niche trade-press feed; Day 2: mainstream X accounts (en and zh), two mainstream feeds, the aggregator and a zh video.",
+   "market_relevant": true,
+   "duplicate_of": null
+  },
+  {
+   "theme": "glp1",
+   "match": "GLP-1",
+   "name_zh": "GLP-1 减肥药",
+   "name_en": "GLP-1 weight-loss drugs",
+   "description": "Day 1: heavy, one-sided bullish coverage on every source kind (incl. an en video and a \"most crowded trade\" survey); Day 2: sparse, doubtful, pricing pressure.",
+   "market_relevant": true,
+   "duplicate_of": null
+  }
+ ]
+}

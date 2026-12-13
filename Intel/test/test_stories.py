@@ -293,6 +293,59 @@ class ClusterPendingTest(StoryDbTest):
         self.run_round()
         self.assertEqual(self.story_of('x:5'), story_id_for('x:4'))
 
+    def merge_setup(self):
+        """S1 = {x:1 (e0, T0)}, S6 = {x:6 (e1, T0+5m), x:7 retweet of x:6}; returns their ids."""
+        self.add(tweet(1), e(0))
+        self.add(tweet(6, minutes=5), e(1))
+        self.add(tweet(7, minutes=6, retweeted_id='x:6'), e(1))
+        self.run_round()
+        s1, s6 = story_id_for('x:1'), story_id_for('x:6')
+        self.assertEqual((self.story_of('x:6'), self.story_of('x:7')), (s6, s6))
+        return s1, s6
+
+    def test_item_matching_two_stories_merges_them_into_the_oldest(self):
+        s1, s6 = self.merge_setup()
+        th = new_theme_id()
+        set_fields(self.db, Story, {'story_id': s6}, primary_theme_id=th)
+        # x:8: best hit x:6 (0.75, S6), next x:1 (0.65, S1); passes both guards -> S6 folds into
+        # S1, the older story, although S6 had the best hit
+        self.add(tweet(8, minutes=7), rest((0, 0.65), (1, 0.75)))
+        res = self.run_round()
+        self.assertTrue(res.ok)
+        for n in (1, 6, 7, 8):
+            self.assertEqual(self.story_of(f'x:{n}'), s1)
+            self.assertEqual(self.payload_story(f'x:{n}'), s1)
+        survivor, loser = self.story(s1), self.story(s6)
+        self.assertEqual((survivor.item_count, survivor.author_count, survivor.first_seen,
+                          survivor.last_seen, survivor.merged_into),
+                         (4, 4, T0, T0 + timedelta(minutes=7), None))
+        self.assertEqual((loser.merged_into, loser.item_count, loser.author_count,
+                          loser.source_kinds, loser.primary_theme_id), (s1, 0, 0, [], th))
+        self.assertEqual((res.merged, res.touched, res.created), ([(s6, s1)], [s1], []))
+
+    def test_merged_story_is_never_a_candidate_again(self):
+        s1, s6 = self.merge_setup()
+        self.add(tweet(8, minutes=7), rest((0, 0.65), (1, 0.75)))
+        self.run_round()
+        # a stale payload still naming the merged story must lead to its survivor
+        self.vectors.set_item_payload(['x:6'], story_id=s6)
+        self.add(tweet(9, minutes=8), e(1))
+        res = self.run_round()
+        self.assertEqual(self.story_of('x:9'), s1)
+        self.assertEqual((self.story(s6).item_count, self.story(s6).merged_into), (0, s1))
+        self.assertEqual(res.merged, [])
+
+    def test_no_merge_beyond_the_span(self):
+        # S1 at T0, S2 at T0+50h; x:3 at T0+30h fits each alone but not both together
+        self.add(tweet(1), e(0))
+        self.add(tweet(2, minutes=50 * 60), e(1))
+        self.run_round()
+        self.add(tweet(3, minutes=30 * 60), rest((0, 0.65), (1, 0.75)))
+        res = self.run_round()
+        self.assertEqual(self.story_of('x:3'), story_id_for('x:1'))     # the oldest candidate
+        self.assertEqual(self.story_of('x:2'), story_id_for('x:2'))
+        self.assertEqual(res.merged, [])
+
     def test_retweet_joins_original_story(self):
         self.add(tweet(1), e(0))
         self.run_round()
@@ -439,6 +492,9 @@ class ReplayTest(StoryDbTest):
         self.add(tweet(3, minutes=2, author='c', retweeted_id='x:1'), e(0))
         self.add(tweet(4, minutes=3, author='a'), e(4))
         self.add(tweet(5, minutes=4, text=''))                             # blank
+        self.add(tweet(6, minutes=5, author='d'), e(1))                    # own story ...
+        self.add(tweet(7, minutes=6, author='e', retweeted_id='x:6'), e(1))
+        self.add(tweet(8, minutes=7, author='f'), rest((0, 0.65), (1, 0.75)))  # ... merged
 
     def snapshot(self):
         items = {i.item_id: (i.story_id, i.clustered_at is not None)
@@ -450,7 +506,7 @@ class ReplayTest(StoryDbTest):
     def reset(self):
         self.db.intel_item.delete_many({})
         self.db.intel_story.delete_many({})
-        self.vectors.delete_items([f'x:{n}' for n in range(1, 6)])
+        self.vectors.delete_items([f'x:{n}' for n in range(1, 9)])
 
     def crashing(self, crash_at):
         """Patch every write; the ``crash_at``-th (1-based) raises. Returns the call counter."""
@@ -494,7 +550,9 @@ class ReplayTest(StoryDbTest):
         total = calls[0]
         clean = self.snapshot()
         self.assertGreater(total, 10)
-        self.assertEqual(len(clean[1]), 2)
+        self.assertEqual(len(clean[1]), 3)
+        self.assertEqual(clean[1][story_id_for('x:6')]['merged_into'], story_id_for('x:1'))
+        self.assertEqual(clean[0]['x:7'], (story_id_for('x:1'), True))
         for crash_at in range(1, total + 1):
             with self.subTest(crash_at=crash_at):
                 self.reset()

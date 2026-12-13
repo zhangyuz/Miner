@@ -130,6 +130,36 @@ class Health(Section):
     stale_minutes: StaleMinutes = StaleMinutes()
 
 
+class YoutubeCfg(Section):
+    """WP1.3 collector: channel RSS feeds, transcripts, yt-dlp auto-subtitle fallback."""
+    feed_url: str = 'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
+    watch_url: str = 'https://www.youtube.com/watch?v={video_id}'
+    user_agent: str = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+    http_timeout_s: Annotated[float, Field(gt=0)] = 20.0
+    transcripts_per_round: Count = 5
+    # A pending video becomes no_transcript only when both hold (24 h: spec; floor: old backlog).
+    give_up_hours: Count = 24
+    min_attempts: Count = 3
+    # Named language sets a source's ``languages`` may refer to; order = preference.
+    language_sets: dict[str, list[str]] = {
+        'zh': ['zh-Hans', 'zh-CN', 'zh', 'zh-Hant', 'zh-TW', 'en'],
+        'en': ['en', 'en-US', 'en-GB'],
+    }
+    default_language_set: str = 'zh'
+    ytdlp_fallback: bool = True
+    # yt-dlp error texts meaning "YouTube is blocking us" (back off, count no attempt).
+    ytdlp_block_markers: list[str] = ["not a bot", 'HTTP Error 429', 'Too Many Requests']
+    error_max_chars: Count = 300
+
+    @model_validator(mode='after')
+    def _default_set_exists(self) -> YoutubeCfg:
+        if self.default_language_set not in self.language_sets:
+            raise ValueError(f'default_language_set {self.default_language_set!r} '
+                             'is not a key of language_sets')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -137,6 +167,7 @@ class IntelSettings(Section):
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
     health: Health = Health()
+    youtube: YoutubeCfg = YoutubeCfg()
 
 
 DEFAULTS = IntelSettings()

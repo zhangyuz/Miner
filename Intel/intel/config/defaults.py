@@ -407,6 +407,8 @@ class Runtime(Section):
     # A stage round holds a lease so it never overlaps itself; a killed holder blocks the stage for
     # at most this long (below the 30-minute X alert threshold, above any normal round).
     lease_minutes: Minutes = 15
+    # Stages whose rounds run longer get their own lease (GDELT: 30 s+ between requests, many themes).
+    stage_lease_minutes: dict[str, Minutes] = {'gdelt': 90}
     # The enrich worker builds the ticker dictionary once and rebuilds it when older than this
     # (the ticker universe changes daily at most).
     linker_max_age_hours: Count = 24

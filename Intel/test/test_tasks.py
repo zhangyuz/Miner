@@ -215,6 +215,23 @@ class StageRunnerTest(IntelDbTestCase):
         self.assertFalse(result.ok)
         self.assertIn('network unreachable', get(self.db, StageState, name='x').last_error)
 
+    def test_gdelt_lease_outlives_a_slow_daily_run(self):
+        """GDELT spaces requests 30 s+ apart: its lease must not expire mid-run (WP5.1)."""
+        ttls = {}
+
+        class Leases:
+            def acquire(self, name, ttl_s):
+                ttls[name] = ttl_s
+                return 'token'
+
+            def release(self, name, token):
+                pass
+
+        for name in ('gdelt', 'news'):
+            run_stage(name, lambda db, s: RoundResult(), db=self.db, settings=DEFAULTS,
+                      leases=Leases())
+        self.assertEqual(ttls, {'gdelt': 90 * 60, 'news': DEFAULTS.runtime.lease_minutes * 60})
+
     def test_unwired_stage_is_silent(self):
         def unwired(db, s):
             raise NotWired('WP4.2')

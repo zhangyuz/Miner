@@ -69,7 +69,8 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
         settings = with_env_paths(load_settings(db) if settings is None else settings)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
-    run, token = _acquire(leases, name, settings.runtime.lease_minutes * 60)
+    lease_minutes = settings.runtime.stage_lease_minutes.get(name, settings.runtime.lease_minutes)
+    run, token = _acquire(leases, name, lease_minutes * 60)
     if not run:
         _logger.info('stage %s skipped: its previous round is still running', name)
         return None

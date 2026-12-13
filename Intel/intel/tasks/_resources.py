@@ -58,10 +58,10 @@ def _fast_embedder(cfg: EmbedCfg):
     return FastEmbedder(cfg)
 
 
-def embedder(cfg: EmbedCfg, factory: Callable[[EmbedCfg], Any] = _fast_embedder):
+def embedder(cfg: EmbedCfg, factory: Callable[[EmbedCfg], Any] | None = None):
     """This process's embedder for ``cfg``."""
     held = _current('embedder', cfg)
-    return held.obj if held else _keep('embedder', cfg, factory(cfg))
+    return held.obj if held else _keep('embedder', cfg, (factory or _fast_embedder)(cfg))
 
 
 def _connect(url: str, dim: int, timeout: int):
@@ -69,14 +69,14 @@ def _connect(url: str, dim: int, timeout: int):
     return VectorStore.connect(url, dim, timeout)
 
 
-def vector_store(cfg: EmbedCfg, connect: Callable[[str, int, int], Any] = _connect):
+def vector_store(cfg: EmbedCfg, connect: Callable[[str, int, int], Any] | None = None):
     """This process's vector store, collections ensured. Raises when Qdrant is unreachable."""
     from intel.store.vectors import qdrant_url   # pylint: disable=import-outside-toplevel
     key = (qdrant_url(cfg.qdrant_url), cfg.dim, cfg.qdrant_timeout_s)
     held = _current('vector_store', key)
     if held:
         return held.obj
-    store = connect(*key)
+    store = (connect or _connect)(*key)
     try:
         store.ensure_collections()
     except Exception:
@@ -94,7 +94,7 @@ def _build_dictionary(db: Database, cfg):
 
 
 def linker(db: Database, settings: IntelSettings, now: datetime | None = None,
-           build: Callable[[Database, Any], Any] = _build_dictionary):
+           build: Callable[[Database, Any], Any] | None = None):
     """This process's ticker linker, rebuilt from ``db`` when older than the configured age."""
     now = now or utcnow()
     cfg = settings.tickers
@@ -102,4 +102,4 @@ def linker(db: Database, settings: IntelSettings, now: datetime | None = None,
     max_age = timedelta(hours=settings.runtime.linker_max_age_hours)
     if held and now - held.built_at <= max_age:
         return held.obj
-    return _keep('linker', cfg, build(db, cfg), now)
+    return _keep('linker', cfg, (build or _build_dictionary)(db, cfg), now)

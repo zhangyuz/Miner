@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass, field
 
 from intel.contracts import RoundResult
+from intel.redact import redact_urls
 
 
 @dataclass
@@ -22,7 +23,8 @@ class SourceTally:
         self.successes += 1
 
     def failure(self, error: str) -> None:
-        """``error`` names the source (``<key>: <cause>``)."""
+        """``error`` names the source (``<key>: <cause>``); URL secrets are removed."""
+        error = redact_urls(error)
         self.logger.warning('source failed: %s', error)
         self.failures.append(error)
 

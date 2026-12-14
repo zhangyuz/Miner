@@ -266,6 +266,17 @@ class RoundTest(IntelDbTestCase):
         self.assertIn('rss:wall', '\n'.join(logs.output))
         self.assertEqual(result.saved, 3)
 
+    def test_feed_errors_logged_and_reported_without_query_strings(self):
+        url = 'https://paid.example.com/rss?token=SECRET'
+        self.bodies[url] = requests.HTTPError(f'403 Client Error: Forbidden for url: {url}')
+        sources.add_source(self.db, 'rss', 'paid', url=url)
+        with self.assertLogs(news.__name__, level='WARNING') as logs:
+            result = self.run_round()
+        self.assertFalse(result.ok)
+        for text in (*result.errors, *logs.output):
+            self.assertNotIn('SECRET', text)
+        self.assertIn('https://paid.example.com/rss', result.errors[0])
+
     def test_every_feed_failing_fails_the_round(self):
         self.add('down', requests.ConnectionError('connection refused'))
         self.add('wall', b'<!DOCTYPE html><html><body>robot?</body></html>')

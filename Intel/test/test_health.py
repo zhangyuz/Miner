@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
+import requests
+
 from intel.config import DEFAULTS
 from intel.contracts import Alert, StageState
 from intel.health import check_stale, mail_receivers, record_error, record_ok
@@ -65,6 +67,21 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual((s.last_ok_at, s.last_error_at, s.alerted, s.watermark),
                          (minutes(2), minutes(1), True, T0))
         self.assertEqual(len(s.last_error), DEFAULTS.runtime.error_chars)
+
+    def test_stored_and_mailed_errors_carry_no_url_secrets(self):
+        """A paid feed URL may carry a token in its query or credentials in its authority."""
+        err = requests.HTTPError('403 Client Error: Forbidden for url: '
+                                 'https://feeds.example.com/rss?key=SECRET1&x=1#frag')
+        record_ok(self.db, 'news', now=T0)
+        record_error(self.db, 'news', f'rss:paid: {err!r}; https://user:SECRET2@feeds.example.com/a',
+                     now=minutes(1))
+        stored = self.state('news').last_error
+        self.assertIn('https://feeds.example.com/rss', stored)
+        self.check(minutes(31))
+        for text in (stored, self.send.calls[0][1]):
+            self.assertNotIn('SECRET1', text)
+            self.assertNotIn('SECRET2', text)
+            self.assertNotIn('x=1', text)
 
     def test_error_from_exception_without_message_names_its_type(self):
         record_error(self.db, 'news', TimeoutError(), now=T0)

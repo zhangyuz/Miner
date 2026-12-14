@@ -35,6 +35,7 @@ from pymongo.database import Database
 
 from intel.config import DEFAULTS, IntelSettings, InvalidOverrides, load_settings, stored_overrides
 from intel.contracts import Alert, AlertKind, AlertUpdate, StageState, alert_id, utcnow
+from intel.redact import redact_urls
 from intel.store import add_to_set, find, get, insert_new, set_fields
 
 RECEIVERS_ENV = 'INTEL_MAIL_RECEIVERS'
@@ -61,8 +62,9 @@ def record_ok(db: Database, name: str, now: datetime | None = None) -> None:
 
 def record_error(db: Database, name: str, err: BaseException | str, now: datetime | None = None,
                  limit: int = DEFAULTS.runtime.error_chars) -> None:
-    """A failed round of stage ``name``; ``err`` is stored truncated to ``limit`` characters."""
-    text = str(err) or (type(err).__name__ if isinstance(err, BaseException) else 'error')
+    """A failed round of stage ``name``; ``err`` is stored without URL secrets (``redact_urls``),
+    truncated to ``limit`` characters."""
+    text = redact_urls(str(err) or (type(err).__name__ if isinstance(err, BaseException) else 'error'))
     now = now or utcnow()
     insert_new(db, [StageState(name=name, since=now)])
     set_fields(db, StageState, _key(name), last_error=text[:limit], last_error_at=now)

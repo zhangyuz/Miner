@@ -7,9 +7,10 @@ from typing import Optional
 # yfinance import removed - using BarsManager integration only
 from detonator import get_logger, is_prod
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
 
+from ._cors import CorsOutsidePrivatePaths
 from .api.v1 import api_v1_router
+from .api.v1.intel import MOUNT_PATH as INTEL_PATH
 from .services.vegas_tunnel_integration import VegasTunnelIntegration
 from .utils import send_message
 from .ws.connection_manager_v2 import (WebSocketConnectionManager, WsMsgTypes,
@@ -53,9 +54,9 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-# Add CORS middleware
 app.add_middleware(
-    CORSMiddleware,
+    CorsOutsidePrivatePaths,
+    private_prefixes=(INTEL_PATH,),
     allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],

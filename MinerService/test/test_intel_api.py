@@ -14,11 +14,12 @@ os.environ.update({'RUNTIME_ENV': 'TEST', 'MONGO_HOST': '127.0.0.1', 'MONGO_PORT
 sys.path.insert(0, str(REPO / 'DataMiner' / 'test'))
 from market_data._mongo import TestDatabase, available  # noqa: E402
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from minerservice.api.v1 import api_v1_router  # noqa: E402
 from minerservice.api.v1 import intel as intel_api  # noqa: E402
 
+LOCAL = 'http://localhost'
 _spec = importlib.util.spec_from_file_location(
     'intel_seed_wp73', REPO / 'Intel' / 'test' / 'fixtures' / 'wp7.3' / 'intel_seed.py')
 S = importlib.util.module_from_spec(_spec)
@@ -53,7 +54,7 @@ class IntelApiTest(TestCase):
         app = FastAPI()
         app.include_router(api_v1_router)
         app.dependency_overrides[intel_api.intel_db] = lambda: cls.db
-        cls.client = TestClient(app)
+        cls.client = TestClient(app, base_url=LOCAL)
 
     @classmethod
     def tearDownClass(cls):
@@ -143,7 +144,7 @@ class IntelApiErrorTest(TestCase):
         app = FastAPI()
         app.include_router(api_v1_router)
         app.dependency_overrides[intel_api.intel_db] = provider
-        return TestClient(app, raise_server_exceptions=False)
+        return TestClient(app, base_url=LOCAL, raise_server_exceptions=False)
 
     @staticmethod
     def failing_db(error):
@@ -161,7 +162,7 @@ class IntelApiErrorTest(TestCase):
     def test_db_provider_failure_is_503(self):
         app = FastAPI()
         app.include_router(api_v1_router)
-        client = TestClient(app, raise_server_exceptions=False)
+        client = TestClient(app, base_url=LOCAL, raise_server_exceptions=False)
         with mock.patch.object(intel_api, 'make_db_connection', side_effect=ServerSelectionTimeoutError('down')):
             self.assertEqual(client.get('/api/v1/intel/themes').status_code, 503)
 
@@ -170,3 +171,76 @@ class IntelApiErrorTest(TestCase):
         self.assertEqual(client.get('/api/v1/intel/search', params={'q': 'a\x00b'}).status_code, 422)
         far = client.get('/api/v1/intel/items', params={'since': '0001-01-01T00:00:00+05:00'})
         self.assertEqual((far.status_code, far.json()['detail']['field']), (422, 'since'))
+
+
+def _db_down():
+    raise HTTPException(status_code=503, detail='test: no database')
+
+
+class IntelPrivacyTest(TestCase):
+    """A web page on another origin must not read the private intel API (review_C I1)."""
+    EVIL = {'Origin': 'http://evil.example'}
+    PREFLIGHT = {**EVIL, 'Access-Control-Request-Method': 'GET'}
+
+    @classmethod
+    def setUpClass(cls):
+        from minerservice import main  # pylint: disable=import-outside-toplevel
+        cls.app = main.app
+
+    def setUp(self):
+        self.app.dependency_overrides[intel_api.intel_db] = _db_down
+        self.addCleanup(self.app.dependency_overrides.pop, intel_api.intel_db, None)
+        self.client = TestClient(self.app, base_url=LOCAL, raise_server_exceptions=False)
+
+    def test_intel_answers_carry_no_cors_header(self):
+        got = self.client.get('/api/v1/intel/themes', headers=self.EVIL)
+        self.assertEqual(got.status_code, 503)
+        self.assertNotIn('access-control-allow-origin', got.headers)
+        preflight = self.client.options('/api/v1/intel/themes', headers=self.PREFLIGHT)
+        self.assertNotIn('access-control-allow-origin', preflight.headers)
+
+    def test_other_endpoints_keep_the_wildcard(self):
+        got = self.client.get('/api/v1/no-such-endpoint', headers=self.EVIL)
+        self.assertEqual(got.headers.get('access-control-allow-origin'), '*')
+        preflight = self.client.options('/api/v1/market-data/realtime/quote/SPY', headers=self.PREFLIGHT)
+        self.assertEqual(preflight.headers.get('access-control-allow-origin'), '*')
+
+    def test_intel_refuses_unknown_hosts(self):
+        for host in ('evil.example', 'attacker.test:80', '127.0.0.1.nip.io'):
+            with self.subTest(host=host):
+                self.assertEqual(self.client.get('/api/v1/intel/themes', headers={'Host': host}).status_code, 400)
+        for host in ('localhost', '127.0.0.1:3080', 'localhost:80', 'miner', 'miner:80', '[::1]:3080'):
+            with self.subTest(host=host):
+                self.assertEqual(self.client.get('/api/v1/intel/themes', headers={'Host': host}).status_code, 503)
+        self.assertEqual(self.client.get('/api/v1/no-such-endpoint', headers={'Host': 'evil.example'}).status_code,
+                         404)
+
+    def test_allowed_hosts_are_configurable(self):
+        with mock.patch.dict(os.environ, {'INTEL_ALLOWED_HOSTS': 'intel.example.com, localhost'}):
+            self.assertEqual(self.client.get('/api/v1/intel/themes', headers={'Host': 'intel.example.com'}).status_code,
+                             503)
+            self.assertEqual(self.client.get('/api/v1/intel/themes', headers={'Host': 'miner'}).status_code, 400)
+        with mock.patch.dict(os.environ, {'INTEL_ALLOWED_HOSTS': ' '}):
+            self.assertEqual(self.client.get('/api/v1/intel/themes', headers={'Host': 'miner'}).status_code, 503)
+
+
+class NginxIntelLocationTest(TestCase):
+    """The miner nginx proxies /api/v1/intel/ without its wildcard CORS headers."""
+
+    @staticmethod
+    def location(conf: str, prefix: str) -> str:
+        start = conf.index(f'location {prefix} {{')
+        depth, end = 0, start
+        for end, char in enumerate(conf[start:], start):
+            depth += {'{': 1, '}': -1}.get(char, 0)
+            if char == '}' and depth == 0:
+                break
+        return conf[start:end + 1]
+
+    def test_intel_location_proxies_without_cors(self):
+        conf = (REPO / 'Deploy' / 'miner' / 'nginx.conf').read_text(encoding='utf-8')
+        intel = self.location(conf, '/api/v1/intel/')
+        self.assertIn('proxy_pass http://uvicorn;', intel)
+        self.assertIn('proxy_set_header Host $http_host;', intel)
+        self.assertNotIn('Access-Control', intel)
+        self.assertIn("add_header 'Access-Control-Allow-Origin' '*' always;", self.location(conf, '/'))

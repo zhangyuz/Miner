@@ -177,8 +177,8 @@ class AfterCloseTest(IntelDbTestCase):
         run_after_close_round(self.db, DEFAULTS, now=NOW)
         self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'fading')
 
-    def test_a_recent_same_direction_call_cools_a_stage_change_call(self):
-        recent = Call(theme_id=T1, trade_date='20261204', as_of=AS_OF - timedelta(days=6), created_at=AS_OF,
+    def test_a_call_on_the_oldest_cooldown_session_cools_a_stage_change_call(self):
+        recent = Call(theme_id=T1, trade_date='20261203', as_of=AS_OF - timedelta(days=7), created_at=AS_OF,
                       direction='rise', score=0.6, stage='emerging', reasons=['理由'], contributions={},
                       basket=[BasketMember(symbol='AAA', weight=0.25)])
         insert_new(self.db, [recent])

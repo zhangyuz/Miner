@@ -322,9 +322,9 @@ class IntervalTest(unittest.TestCase):
 
     def test_groups_come_in_label_order(self):
         rows = [graded('20240401', 0.01, key='beta'), graded('20240402', 0.02), graded('20240403', 0.03, key='beta')]
-        got = grouped(rows, lambda g: g.call.key, DEFAULTS.replay)
-        self.assertEqual(list(got), ['alpha', 'beta'])
-        self.assertEqual(got['beta'].n, 2)
+        got = grouped(rows, lambda g: 'z' if g.call.key == 'alpha' else 'a', DEFAULTS.replay)
+        self.assertEqual(list(got), ['a', 'z'])
+        self.assertEqual(got['a'].n, 2)
 
     def test_summary(self):
         rows = [graded('20240401', 0.03, 0.01), graded('20240402', -0.01, 0.01, key='beta'),
@@ -440,7 +440,7 @@ class RunReplayTest(unittest.TestCase):
         plan = scenario_plan()
         bars = BarIndex(bars_for(('SPY', *BASKET5, 'FFF', 'GGG', 'HHH', 'III', 'JJJ'), weekdays(date(2023, 9, 1), 250),
                                  step=lambda s, i: 1.004 if s in BASKET5 else 1.0))
-        points = {'alpha': points_from(lambda d: 0.004 if d.day in (3, 4, 5) else 0.001),
+        points = {'alpha': points_from(lambda d: 0.004 if d.day in (3, 4, 5) or (d.month, d.day) == (3, 20) else 0.001),
                   'beta': points_from(lambda d: 0.001)}
         settings = small()
         got = run_replay(plan, points, bars, settings)
@@ -455,11 +455,15 @@ class RunReplayTest(unittest.TestCase):
         default_rise = next(p for p in got.sweep if p.direction == 'rise' and p.ratio == 1.5)
         fit_rises = [c for c in starts if c.direction == 'rise' and period_of(c.trade_date, plan) in (SELECT, CHECK)]
         self.assertEqual(default_rise.windows['fit'][5].n, len(fit_rises))
+        fade_point = next(p for p in got.sweep if p.direction == 'fade')
+        fit_fades = [c for c in starts if c.direction == 'fade' and period_of(c.trade_date, plan) in (SELECT, CHECK)]
+        self.assertNotEqual(len(fit_fades), len(fit_rises))
+        self.assertEqual(fade_point.windows['fit'][5].n, len(fit_fades))
         self.assertEqual(default_rise.windows['select'][20].n + default_rise.windows['check'][20].n,
                          default_rise.windows['fit'][20].n)
 
     def test_replay_dates_and_graded_dates_follow_the_plan_bounds(self):
-        plan = scenario_plan()
+        plan = scenario_plan().model_copy(update={'end': date(2024, 6, 3)})
         bars = BarIndex(bars_for(('SPY', *BASKET5), weekdays(date(2023, 9, 1), 250)))
         dates = replay_report.replay_dates(bars, plan, DEFAULTS)
         self.assertEqual((dates[0], dates[-1]), ('20240101', '20240531'))

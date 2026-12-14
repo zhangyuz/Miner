@@ -4,6 +4,11 @@ System prompts are module constants, byte-for-byte stable: they are the cached p
 request (with the output schema), so nothing volatile (dates, ids, counts) may enter them. Anything
 that varies goes into the user turn, after the cache breakpoint. Changing a system prompt is allowed
 but invalidates the cache once; ``test_llm_base`` pins its hash so the change is deliberate.
+
+``SUMMARY_SYSTEM`` is about 150 tokens, below the 512-token minimum cacheable prefix, so its
+cache_control marker usually does nothing. It is kept on purpose: the marker costs nothing, the cached
+prefix also holds the output schema (a large summary schema can cross 512 tokens), and callers may pass
+a longer system prompt through the same path.
 """
 from __future__ import annotations
 
@@ -88,10 +93,6 @@ def annotate_user(item: Item) -> str:
     return '<item>\n' + '\n'.join(lines) + '\n</item>'
 
 
-# SUMMARY_SYSTEM is about 150 tokens, below the 512-token minimum cacheable prefix, so its
-# cache_control marker usually does nothing. It is kept on purpose: the marker costs nothing, the
-# cached prefix also holds the output schema (a large summary schema can cross 512 tokens), and
-# callers may pass a longer system prompt through the same path.
 SUMMARY_SYSTEM = """\
 You summarise one long text (a video transcript, an article or a report) for a US stock-market \
 intelligence tool used by a Chinese-speaking swing trader. Read the document in the user turn and \

@@ -71,8 +71,6 @@ class FakeLLM:
         self.calls += 1
         return None
 
-    # ------------------------------------------------------------ synchronous
-
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
                  system: str) -> LlmResult[T]:
         blocked = self._gate(purpose)
@@ -97,12 +95,11 @@ class FakeLLM:
                   system: str = prompts.SUMMARY_SYSTEM) -> LlmResult[T]:
         return self.generate(purpose, schema, prompts.summarize_user(text), system=system)
 
-    # ------------------------------------------------------------ batch annotation
-
     def in_flight(self) -> set[str]:
         return {item.item_id for batch in self._batches.values() for item in batch['items']}
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
+        """Nothing to send is not a request: it does not count toward ``rate_limit_after``."""
         flying = self.in_flight()
         todo, skipped, failed = [], [], []
         for item in items:
@@ -114,7 +111,6 @@ class FakeLLM:
             elif item.item_id not in {i.item_id for i in todo}:
                 todo.append(item)
         if not todo:
-            # Nothing to send is not a request (does not count toward rate_limit_after).
             return BatchSubmit(Outcome.OK, in_flight=tuple(skipped), failed=tuple(failed))
         blocked = self._gate(ANNOTATE)
         if blocked:

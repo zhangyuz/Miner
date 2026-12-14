@@ -6,6 +6,9 @@ with its local work. Exceptions mean programming errors (unknown purpose, wrong 
 
 Annotation is two-phase because Message Batches finish minutes to hours later: a stage submits
 un-annotated items, and a later run collects the results (keyed by ``item_id``, never by position).
+
+The ``Purpose`` values are the field names of config ``LlmModels`` (each has a model, cap, effort and
+max_tokens).
 """
 from __future__ import annotations
 
@@ -22,7 +25,6 @@ from pydantic import BaseModel
 from intel.config import PURPOSES
 from intel.contracts import Annotation, Item
 
-# The purposes are the field names of config ``LlmModels`` (model, cap, effort and max_tokens each).
 Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_assign', 'theme_judge', 'brief',
                   'video_summary']
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
@@ -134,8 +136,6 @@ class LLMClient(Protocol):
                   system: str = ...) -> LlmResult[T]:
         """Structured summary of a long text (video transcript, article)."""
 
-
-# ---------------------------------------------------------------- batch custom ids
 
 _CUSTOM_ID = re.compile(r'[a-zA-Z0-9_-]{1,64}')    # the API's custom_id pattern
 

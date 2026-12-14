@@ -139,6 +139,9 @@ def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) 
     key = {'item_id': item.item_id}
     if mentions:
         add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
+        if item.story_id:                       # story tickers are the union of its items'
+            from intel.process.stories import refresh_story
+            refresh_story(db, item.story_id)
     set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), ann_error='')
 
 

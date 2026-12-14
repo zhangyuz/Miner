@@ -45,12 +45,18 @@ def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
     return result
 
 
+def stories_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP3.1: embedded, linked, unclustered items into stories (single writer: intel_process)."""
+    from intel.process.stories import cluster_pending  # pylint: disable=import-outside-toplevel
+    return cluster_pending(db, settings, _resources.vector_store(settings.embed))
+
+
 # Enrichment stages in order, each over its own backlog marker. Tickers come first so a point's
 # Qdrant payload carries them; stories need the vectors. Integration hook points:
 ENRICH_STAGES: list[tuple[str, Stage]] = [
     ('tickers', link_tickers_stage),
     ('embed', embed_stage),
-    # WP3.1 hook: append ('stories', <WP3.1 story clustering round(db, settings)>) here.
+    ('stories', stories_stage),
     # WP3.2 hook: breaking rule/confirm after stories.
 ]
 

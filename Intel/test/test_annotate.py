@@ -13,11 +13,11 @@ from intel.process import annotate
 from intel.process.annotate import (annotation_backlog, annotation_input, run_annotate_round,
                                     validate_tickers)
 from intel.process.tickers import build_dictionary
-from intel.contracts import LlmBatch, LlmUsage
+from intel.contracts import LlmBatch, LlmUsage, Story
 from intel.llm import claude
 from intel.store import find
 from types import SimpleNamespace
-from intel.store import get, save_items, set_fields
+from intel.store import get, save_items, set_fields, upsert
 
 from _intel_testdb import IntelDbTestCase
 from test_llm_claude import ANN, StubSdk, _batch, _entry, _msg
@@ -177,6 +177,18 @@ class RoundTest(IntelDbTestCase):
         return get(self.db, Item, item_id=item_id)
 
     # ---------------------------------------------------------------- collect
+
+    def test_llm_tickers_reach_the_items_story(self):
+        save_items(self.db, [_item('x:1', text='chip names', tickers=['TSLA']).model_copy(
+            update={'story_id': 'st_aaaaaaaaaaaa', 'clustered_at': utcnow()})])
+        upsert(self.db, Story(story_id='st_aaaaaaaaaaaa', first_seen=utcnow(), last_seen=utcnow(),
+                              item_count=1, author_count=1, source_kinds=['x_account'],
+                              tickers=['TSLA']))
+        fake = FakeLLM({'annotate': {'x:1': _out(tickers=[{'symbol': 'NVDA', 'stance': None}])}})
+        self._run(fake)
+        self._run(fake)
+        self.assertEqual(set(get(self.db, Story, story_id='st_aaaaaaaaaaaa').tickers),
+                         {'TSLA', 'NVDA'})
 
     def test_collect_saves_annotation_and_tickers(self):
         save_items(self.db, [_item('x:1', text='$TSLA and the chip names', tickers=['TSLA'])])

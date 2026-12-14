@@ -33,6 +33,16 @@ class AnnotateHooksTest(unittest.TestCase):
             self.assertIs(process.run_annotate_round(DB, DEFAULTS), result)
         ran.assert_called_once_with(DB, DEFAULTS, client, linker)
 
+    def test_stories_cluster_after_linking_and_embedding(self):
+        self.assertEqual([name for name, _ in process.ENRICH_STAGES], ['tickers', 'embed', 'stories'])
+
+    def test_stories_stage_uses_the_shared_vector_store(self):
+        store, result = object(), object()
+        with patch('intel.tasks._resources.vector_store', return_value=store), \
+                patch('intel.process.stories.cluster_pending', return_value=result) as ran:
+            self.assertIs(process.stories_stage(DB, DEFAULTS), result)
+        ran.assert_called_once_with(DB, DEFAULTS, store)
+
     def test_annotate_stage_has_a_stale_threshold(self):
         self.assertIn('annotate', type(DEFAULTS.health.stale_minutes).model_fields)
 

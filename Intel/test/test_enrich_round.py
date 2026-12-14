@@ -40,7 +40,7 @@ def result(saved=0, error='', skipped=''):
 
 class StageListTest(unittest.TestCase):
     def test_default_order_links_before_embedding(self):
-        self.assertEqual([name for name, _ in process.ENRICH_STAGES], ['tickers', 'embed'])
+        self.assertEqual([name for name, _ in process.ENRICH_STAGES], ['tickers', 'embed', 'stories'])
 
     def run_with(self, stages):
         with patch.object(process, 'ENRICH_STAGES', stages):
@@ -110,9 +110,9 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
                  title='Apple unveils new chips', text='Apple said on Monday ...')])
         got = self.run_round()
         self.assertTrue(got.ok, got.errors)
-        self.assertEqual(got.saved, 4)                     # 2 linked + 2 points
-        self.assertEqual(find(self.db, Item, {'$or': [{'linked_at': None},
-                                                      {'embedded_at': None}]}), [])
+        self.assertEqual(got.saved, 6)                     # 2 linked + 2 points + 2 clustered
+        self.assertEqual(find(self.db, Item, {'$or': [{'linked_at': None}, {'embedded_at': None},
+                                                      {'clustered_at': None}]}), [])
         self.assertEqual(self.vectors.count_items(), 2)
         self.assertEqual(get(self.db, Item, item_id='x:1').tickers, ['NVDA'])
         # tickers were linked before the point was written: the payload carries them

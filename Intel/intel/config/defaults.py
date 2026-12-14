@@ -508,6 +508,7 @@ class EmailCfg(Section):
     max_calls: Count = 10
     max_reasons: Count = 5                    # reason terms shown per theme
     items_per_story: Count = 3                # top items (with links) under a story
+    items_scan: Count = 50                    # earliest members read per story to pick them from
     title_chars: Count = 120
     text_chars: Count = 280                   # item text / video summary / reason text
     narrative_chars: Count = 600              # LLM narrative, cut after the response

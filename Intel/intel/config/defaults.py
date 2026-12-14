@@ -495,6 +495,44 @@ class StoryClusterCfg(Section):
     centroid_min: Annotated[float, Field(gt=0, le=1)] = 0.55
 
 
+Cosine = Annotated[float, Field(gt=0, le=1)]
+
+
+class ThemeAssignCfg(Section):
+    """Theme assignment (WP4.1) and maintenance (WP4.3); plan docs/superpowers/plans/2026-12-13-intel-wp4.1-4.3.md.
+    Reused from other sections: ``theme.dormant_after_hours``, ``theme.basket_window_days``,
+    ``theme.basket_max_weight``, ``price.basket_min_members``/``basket_max_members``, ``embed.centroid_days``.
+
+    Thresholds are story-vector-to-theme-centroid cosines, calibrated on the WP8.1 corpus with the real model
+    (GLP-1 stories 0.53-0.78 to the GLP-1 seed, 0.57-0.79 to the other GLP-1 stories' mean; noise stories at most
+    0.50 / 0.53). Placeholders: recalibrate in the first two weeks (spec §9.3)."""
+    max_per_round: Count = 500                # stories handled per assignment round
+    search_limit: Count = 5                   # nearest themes read per story
+    assign_threshold: Cosine = 0.58           # at/above: primary theme without the LLM
+    secondary_threshold: Cosine = 0.58        # other themes at/above: secondary
+    max_secondary: Annotated[int, Field(ge=0)] = 2
+    ambiguous_low: Cosine = 0.48              # [ambiguous_low, assign_threshold): ask the LLM judge
+    keep_margin: Annotated[float, Field(ge=0, lt=1)] = 0.02   # current primary kept within this of the best
+    judge_max_stories: Count = 20             # band stories per theme_judge call
+    judge_calls_per_round: Annotated[int, Field(ge=0)] = 1    # the rest of the band waits a round
+    judge_max_themes: Count = 3               # candidate themes shown per story
+    judge_items_per_story: Count = 3          # item texts shown per story
+    judge_item_chars: Count = 300             # each cut to this length
+    story_max_items: Count = 200              # items averaged into a story vector (oldest first)
+    centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
+    merge_threshold: Cosine = 0.9             # two live themes' centroids at/above: merge (no LLM check)
+    merge_search_limit: Count = 5
+    split_drift: Cosine = 0.7                 # cosine(centroid, seed) below: split_candidate
+
+    @model_validator(mode='after')
+    def _ordered(self) -> ThemeAssignCfg:
+        if self.ambiguous_low >= self.assign_threshold:
+            raise ValueError('ambiguous_low must be below assign_threshold')
+        if self.secondary_threshold < self.ambiguous_low:
+            raise ValueError('secondary_threshold must not be below ambiguous_low')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -513,6 +551,7 @@ class IntelSettings(Section):
     embed: EmbedCfg = EmbedCfg()
     annotate: AnnotateCfg = AnnotateCfg()
     stories: StoryClusterCfg = StoryClusterCfg()
+    theme_assign: ThemeAssignCfg = ThemeAssignCfg()
 
 
 DEFAULTS = IntelSettings()

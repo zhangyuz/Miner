@@ -211,8 +211,9 @@ class CallLine:
 @dataclass(frozen=True)
 class BriefInput:
     """Everything a brief shows. A ``None`` section is not available (not rendered); an empty tuple
-    is available and empty (rendered as 无). Wave 5 fills ``themes`` / ``rising`` / ``fading`` /
-    ``calls``. ``day`` is the ET date (the once-per-day key); the window ``start``..``end`` is naive UTC."""
+    is available and empty (rendered as 无). ``themes`` / ``rising`` / ``fading`` / ``calls`` come from the
+    after-close round of ``scored_date`` (shown in their headings: it can be an earlier session than
+    ``day``). ``day`` is the ET date (the once-per-day key); the window ``start``..``end`` is naive UTC."""
     kind: BriefKind
     day: date
     start: datetime
@@ -224,6 +225,7 @@ class BriefInput:
     rising: tuple[ThemeLine, ...] | None = None
     fading: tuple[ThemeLine, ...] | None = None
     calls: tuple[CallLine, ...] | None = None
+    scored_date: date | None = None
     narrative: str = ''
 
     def has_content(self) -> bool:
@@ -466,9 +468,15 @@ def render_breaking(payload: BreakingPayloadLike, settings: IntelSettings) -> Re
                     html=page)
 
 
+def scored_label(scored: date | None) -> str:
+    """The after-close session the theme sections come from, e.g. ``（基于 12月11日收盘）``."""
+    return '' if scored is None else f'（基于 {scored.month}月{scored.day}日收盘）'
+
+
 def _sections(brief: BriefInput, settings: IntelSettings) -> list[tuple[str, list[str], list[str]]]:
     """(heading, html blocks, text lines) per rendered section, in display order."""
     out: list[tuple[str, list[str], list[str]]] = []
+    scored = scored_label(brief.scored_date)
 
     def add(heading, values, to_html, to_text, rows=False):
         if values is None:
@@ -481,14 +489,14 @@ def _sections(brief: BriefInput, settings: IntelSettings) -> list[tuple[str, lis
     add('突发', brief.breaking, lambda s: _story_html(s, settings), lambda s: _story_text(s, settings))
     add('热门事件（按作者数）', brief.top_stories, lambda s: _story_html(s, settings),
         lambda s: _story_text(s, settings))
-    add('即将上涨', brief.rising, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
-    add('即将向下', brief.fading, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
-    add('活跃主题', brief.themes, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
+    add(f'即将上涨{scored}', brief.rising, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
+    add(f'即将向下{scored}', brief.fading, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
+    add(f'活跃主题{scored}', brief.themes, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
     add('视频摘要', brief.videos,
         lambda v: tpl.ROW.substitute(content=_esc(_video_line(v, settings)) + _link(v.url)),
         lambda v: [f'- {_video_line(v, settings)}' + (f' {safe_url(v.url)}' if safe_url(v.url) else '')],
         rows=True)
-    add('判断记录', brief.calls,
+    add(f'判断记录{scored}', brief.calls,
         lambda c: tpl.ROW.substitute(content=_esc(_call_line(c, settings))),
         lambda c: [f'- {_call_line(c, settings)}'], rows=True)
     return out
@@ -751,13 +759,14 @@ def _active_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings)
     return tuple(_theme_line(theme, row, settings, None) for theme, row in active)
 
 
-def _calls(db: Database, settings: IntelSettings, start: datetime, end: datetime,
+def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime, end: datetime,
            themes: _Themes) -> tuple[CallLine, ...]:
-    """Calls created or graded in the window, newest call first (bounded by the grading age)."""
+    """Calls of the scored trade date and calls graded in the window, newest call first (bounded by the
+    grading age)."""
     window = {'$gte': start, '$lt': end}
     oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
     calls = find(db, Call, {'trade_date': {'$gte': oldest},
-                            '$or': [{'created_at': window}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
+                            '$or': [{'trade_date': scored}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
                  sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
     out = []
     for call in calls:
@@ -769,13 +778,16 @@ def _calls(db: Database, settings: IntelSettings, start: datetime, end: datetime
 
 
 def _theme_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> dict:
-    """``themes``/``rising``/``fading``/``calls`` of a brief; all None before any daily row exists."""
+    """``themes``/``rising``/``fading``/``calls`` and ``scored_date`` of a brief: the newest scored trade date
+    at or before the window end; all None before any daily row exists."""
     rows = _latest_day_rows(db, end)
     if not rows:
-        return dict.fromkeys(('themes', 'rising', 'fading', 'calls'))
+        return dict.fromkeys(('themes', 'rising', 'fading', 'calls', 'scored_date'))
+    scored = rows[0][1].ts
     return {'themes': _active_list(rows, settings), 'rising': _score_list(rows, settings, Direction.RISE.value),
             'fading': _score_list(rows, settings, Direction.FADE.value),
-            'calls': _calls(db, settings, start, end, _Themes(db))}
+            'calls': _calls(db, settings, scored.strftime('%Y%m%d'), start, end, _Themes(db)),
+            'scored_date': scored.date()}
 
 
 def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
@@ -817,6 +829,8 @@ def _facts(brief: BriefInput, settings: IntelSettings) -> str:
     label = _LABEL[brief.kind]
     lines = [f'请写今天的{label}要点。', f'日期：{brief.day.isoformat()}',
              f'窗口：{_fmt(brief.start, settings)} 至 {_fmt(brief.end, settings)}']
+    if brief.scored_date is not None:
+        lines.append(f'主题与判断数据{scored_label(brief.scored_date)}')
     for title, values, fmt in (('突发', brief.breaking, stories), ('热门事件', brief.top_stories, stories),
                                ('即将上涨', brief.rising, themes), ('即将向下', brief.fading, themes),
                                ('活跃主题', brief.themes, themes)):

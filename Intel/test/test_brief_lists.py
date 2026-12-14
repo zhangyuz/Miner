@@ -1,6 +1,6 @@
 """WP7.1 brief / close report lists from intel_theme_metric and intel_call (real-shaped rows)."""
 from dataclasses import fields, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from intel.config import DEFAULTS
 from intel.contracts import BasketMember, Call, ThemeMetric
@@ -68,6 +68,24 @@ class BriefListsTest(IntelDbTestCase):
         self.assertIn('观点一边倒看多（看多 95%）', [r.text for r in fading.reasons])
         self.assertEqual([t.name_zh for t in brief.themes], ['减肥药', '核电', '安静'])
 
+    def test_lists_are_labelled_with_the_scored_trade_date(self):
+        self.rows()
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
+        self.assertEqual(brief.scored_date, DAY.date())
+        text = em.render_brief(brief, DEFAULTS).text
+        for heading in ('即将上涨（基于 12月10日收盘）', '即将向下（基于 12月10日收盘）', '活跃主题（基于 12月10日收盘）',
+                        '判断记录（基于 12月10日收盘）'):
+            self.assertIn(heading, text)
+
+    def test_next_close_report_before_scoring_shows_the_previous_session_labelled(self):
+        self.rows()
+        insert_new(self.db, [a_call(1, 'rise', datetime(2026, 12, 10, 23, 30))])
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW + timedelta(days=1))
+        self.assertEqual(brief.scored_date, DAY.date())
+        self.assertEqual([t.name_zh for t in brief.rising], ['核电'])
+        self.assertEqual([c.trade_date for c in brief.calls], ['20261210'])
+        self.assertIn('即将上涨（基于 12月10日收盘）', em.render_brief(brief, DEFAULTS).text)
+
     def test_premarket_uses_the_previous_after_close_rows(self):
         self.rows()
         upsert(self.db, metric_row(1, RISING, 'emerging', ts=datetime(2026, 12, 9)).model_copy(
@@ -80,7 +98,8 @@ class BriefListsTest(IntelDbTestCase):
         brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
         self.assertEqual((brief.rising, brief.fading, brief.calls), ((), (), ()))
         rendered = em.render_brief(brief, DEFAULTS)
-        for heading in ('即将上涨：\n  无', '即将向下：\n  无', '判断记录：\n  无'):
+        for heading in ('即将上涨（基于 12月10日收盘）：\n  无', '即将向下（基于 12月10日收盘）：\n  无',
+                        '判断记录（基于 12月10日收盘）：\n  无'):
             self.assertIn(heading, rendered.text)
 
     def test_calls_created_or_graded_in_the_window(self):

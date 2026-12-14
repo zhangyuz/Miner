@@ -4,7 +4,8 @@ The share (matching / monitored articles) of one UTC day is valid only when that
 ``attention.gdelt_min_norm_ratio`` times the median norm of the ``gdelt_baseline_days`` before it; otherwise,
 or when GDELT has no point for the day, it is None (never 0 as a stand-in). Shares live in the ``intel_state``
 row ``gdelt_breadth`` (``data['days'][YYYYMMDD][theme_id]``) for ``gdelt_keep_days`` days; metric rows copy
-the share of the UTC day before their ``as_of``.
+the share of the UTC day before their ``as_of``, and rows written before their day's share existed get it when
+it is stored.
 """
 from __future__ import annotations
 
@@ -17,10 +18,10 @@ from typing import Protocol
 from pymongo.database import Database
 
 from intel.config.defaults import AttentionCfg, IntelSettings
-from intel.contracts import RoundResult, StageState, Theme, ThemeStatus, utcnow
+from intel.contracts import Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStatus, utcnow
 from intel.ingest.gdelt import (GdeltDeadlineExceeded, GdeltError, GdeltRateLimited, Resolution,
                                 VolumePoint, build_query)
-from intel.store import find, get, upsert
+from intel.store import find, get, set_fields, upsert
 
 log = logging.getLogger(__name__)
 
@@ -65,39 +66,62 @@ def _save(db: Database, days: dict, keep: int) -> None:
     upsert(db, StageState(name=STATE_NAME, data={DAYS_KEY: newest}))
 
 
+def fill_rows(db: Database, theme_id: str, day: datetime, share: float) -> int:
+    """Copy ``share`` into the theme's metric rows that read ``day`` and still hold None: hourly rows whose
+    ``as_of`` falls on the next UTC day, and the daily row of that date (its ``as_of`` is that evening)."""
+    reader_start = day + timedelta(days=1)
+    hourly = {'period': Period.HOUR.value, 'ts': {'$gte': reader_start - timedelta(hours=1),
+                                                  '$lt': reader_start + timedelta(hours=23)}}
+    daily = {'period': Period.DAY.value, 'ts': reader_start}
+    rows = find(db, ThemeMetric, {'theme_id': theme_id, 'gdelt_volume': None, '$or': [hourly, daily]})
+    for row in rows:
+        key = {'theme_id': theme_id, 'period': row.period, 'ts': row.ts}
+        set_fields(db, ThemeMetric, key, gdelt_volume=share)
+    return len(rows)
+
+
+def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[datetime]:
+    return [day for day in wanted if theme_id not in days.get(day_key(day), {})]
+
+
 def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timeline,
                             now: datetime | None = None) -> RoundResult:
-    """The previous UTC day's share for every active theme with a usable English keyword (spec §3.3 GDELT
-    row: once a day, D-1). Progress is saved after each theme; a rerun skips the themes already done; a rate
+    """Each active theme's share of the last ``attention.gdelt_catch_up_days`` UTC days that it misses (spec
+    §3.3 GDELT row: once a day, D-1; a stopped run's days are caught up the next run), with one request per
+    theme covering all of them; themes without a usable English keyword get None. Each share is also copied
+    into the metric rows that read its day and still hold None. Progress is saved after each theme; a rate
     limit or deadline stops the run (``ok`` False)."""
     cfg = settings.attention
     today = (now or utcnow()).replace(hour=0, minute=0, second=0, microsecond=0)
-    day = today - timedelta(days=1)
+    wanted = [today - timedelta(days=n) for n in range(cfg.gdelt_catch_up_days, 0, -1)]
     state = get(db, StageState, name=STATE_NAME)
-    days = dict(state.data.get(DAYS_KEY, {})) if state else {}
-    shares = dict(days.get(day_key(day), {}))
+    days = {key: dict(value) for key, value in state.data.get(DAYS_KEY, {}).items()} if state else {}
     result = RoundResult()
     for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('theme_id', 1)]):
-        if theme.theme_id in shares:
+        missing = _missing_days(days, theme.theme_id, wanted)
+        if not missing:
             continue
         try:
             query = build_query(theme.keywords, settings.gdelt_client)
-            points = client.timeline(query, day - timedelta(days=cfg.gdelt_baseline_days), today,
+            points = client.timeline(query, missing[0] - timedelta(days=cfg.gdelt_baseline_days), today,
                                      Resolution.DAY.value)
         except ValueError:
-            shares[theme.theme_id] = None
+            points = None
         except (GdeltRateLimited, GdeltDeadlineExceeded) as exc:
             log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
             break
         except GdeltError:
             log.exception('gdelt breadth query failed for %s', theme.theme_id)
-            shares[theme.theme_id] = None
+            points = None
             if QUERY_FAILED_NOTE not in result.skipped:
                 result.skip(QUERY_FAILED_NOTE)
         else:
-            shares[theme.theme_id] = gated_share(points, day, cfg)
             result.saved += 1
-        days[day_key(day)] = shares
+        for day in missing:
+            share = gated_share(points, day, cfg) if points is not None else None
+            days.setdefault(day_key(day), {})[theme.theme_id] = share
+            if share is not None:
+                fill_rows(db, theme.theme_id, day, share)
         _save(db, days, cfg.gdelt_keep_days)
     return result

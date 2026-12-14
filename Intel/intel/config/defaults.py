@@ -925,7 +925,8 @@ class AttentionCfg(Section):
     ``reactivated_days``: a theme reactivated this recently counts as reactivated.
     ``gdelt_*``: a GDELT day is valid when its monitored-article ``norm`` is at least
     ``gdelt_min_norm_ratio`` times the median norm of the ``gdelt_baseline_days`` before it (with at least
-    ``gdelt_min_baseline_days`` of them); the ``intel_state`` row keeps ``gdelt_keep_days`` days.
+    ``gdelt_min_baseline_days`` of them); the ``intel_state`` row keeps ``gdelt_keep_days`` days; each run
+    fills the last ``gdelt_catch_up_days`` days a theme misses (a rate-limited run's days are caught up).
     """
     secondary_weight: Unit = 0.5
     big_account_followers: Annotated[int, Field(ge=0)] = 100_000
@@ -945,6 +946,7 @@ class AttentionCfg(Section):
     gdelt_min_norm_ratio: Positive = 0.5
     gdelt_min_baseline_days: Count = 30
     gdelt_keep_days: Count = 7
+    gdelt_catch_up_days: Count = 3
     hourly_keep_days: Count = 63
 
     @model_validator(mode='after')
@@ -953,6 +955,8 @@ class AttentionCfg(Section):
             raise ValueError('short_half_life_hours must be below long_half_life_hours')
         if self.min_history_days > self.baseline_days:
             raise ValueError('min_history_days must not exceed baseline_days')
+        if self.gdelt_catch_up_days > self.gdelt_keep_days:
+            raise ValueError('gdelt_catch_up_days must not exceed gdelt_keep_days')
         if self.hourly_keep_days <= 2 * (self.baseline_days + 1):
             raise ValueError('hourly_keep_days must exceed two trend windows (2 x (baseline_days + 1))')
         return self

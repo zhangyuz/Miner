@@ -37,7 +37,7 @@ class GdeltHookTest(IntelDbTestCase):
         client.assert_called_once_with(DEFAULTS)
         self.assertEqual((result.ok, result.saved), (True, 1))
         state = get(self.db, StageState, name=STATE_NAME)
-        self.assertEqual(state.data['days'], {'20261209': {hexid('th', 1): 0.01}})
+        self.assertEqual(state.data['days']['20261209'], {hexid('th', 1): 0.01})
         self.assertEqual(len(fake.queries), 1)
 
     def test_beat_entry_still_runs_the_gdelt_task(self):

@@ -125,20 +125,30 @@ def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings,
     return out
 
 
-
-def settings_with_cache(cache_dir: str, base: IntelSettings = DEFAULTS) -> IntelSettings:
-    """``base`` with the GDELT disk cache at ``cache_dir`` (request spacing and retries unchanged)."""
+def settings_with_cache(cache_dir: str, base: IntelSettings = DEFAULTS,
+                        min_interval_s: float | None = None) -> IntelSettings:
+    """``base`` with the GDELT disk cache at ``cache_dir`` and, when given, another request spacing (the CLI
+    accepts only a slower one; retries unchanged)."""
     raw = base.model_dump()
     raw['gdelt_client']['cache_dir'] = cache_dir
+    if min_interval_s is not None:
+        raw['gdelt']['min_interval_s'] = min_interval_s
     return IntelSettings.model_validate(raw)
 
 
 def _fetch(args: argparse.Namespace) -> int:
     plan = load_plan(args.themes)
-    settings = settings_with_cache(args.cache)
+    settings = settings_with_cache(args.cache, min_interval_s=args.min_interval)
     got = fetch_all(GdeltClient(settings), plan, settings)
     log.info('fetched %d themes; missing %s', len(got.points), got.missing)
     return 1 if got.missing else 0
+
+
+def _spacing(text: str) -> float:
+    value = float(text)
+    if value < DEFAULTS.gdelt.min_interval_s:
+        raise argparse.ArgumentTypeError(f'at least {DEFAULTS.gdelt.min_interval_s} s')
+    return value
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -147,6 +157,7 @@ def _parser() -> argparse.ArgumentParser:
     fetch = sub.add_parser('fetch', help='fetch (and cache) every theme\'s GDELT daily points')
     fetch.add_argument('--themes', default=str(REPLAY_THEMES))
     fetch.add_argument('--cache', required=True, help='GDELT disk cache directory')
+    fetch.add_argument('--min-interval', type=_spacing, help='seconds between GDELT requests (>= the default)')
     fetch.set_defaults(run=_fetch)
     return parser
 

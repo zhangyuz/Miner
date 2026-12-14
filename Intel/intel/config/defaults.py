@@ -1114,8 +1114,24 @@ class ReplayCfg(Section):
     """WP6.2 GDELT historical replay (spec §6 历史回放): research settings, never read by the live pipeline.
 
     ``gdelt_window_days``: longest GDELT request window (the client refuses longer than ``gdelt.max_timespan_days``).
+    ``share_scale``: GDELT daily share times this is the replay's ``mentions_w`` (articles per 100k monitored).
+    ``horizons``: forward sessions graded (the live ``Call`` grades 5 and 20).
+    ``bootstrap_reps`` / ``bootstrap_seed``: cluster bootstrap (by ISO week) of the confidence intervals.
+    ``confidence``: two-sided level of the intervals.
+    ``sweep_*``: the threshold grids of the GDELT-adapted rules; ``min_suggest_calls``: fewest fit-window calls a
+    grid point needs before it can be suggested.
     """
     gdelt_window_days: Count = 365
+    share_scale: Positive = 100_000.0
+    horizons: tuple[Count, ...] = (5, 20)
+    bootstrap_reps: Count = 2000
+    bootstrap_seed: int = 20261214
+    confidence: Annotated[float, Field(gt=0, lt=1)] = 0.95
+    sweep_emerging_min_ratio: tuple[Positive, ...] = (1.2, 1.5, 2.0, 2.5, 3.0)
+    sweep_rise_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
+    sweep_fading_max_ratio: tuple[Positive, ...] = (0.6, 0.7, 0.8, 0.9)
+    sweep_fade_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
+    min_suggest_calls: Count = 30
 
 
 class IntelSettings(Section):

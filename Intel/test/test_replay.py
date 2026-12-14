@@ -127,6 +127,16 @@ class FetchCliTest(unittest.TestCase):
         self.assertEqual(settings.gdelt.min_interval_s, DEFAULTS.gdelt.min_interval_s)
         self.assertEqual(code, 1)
 
+    def test_a_slower_request_spacing_can_be_asked_but_not_a_faster_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            themes = Path(tmp) / 'themes.json'
+            themes.write_text(plan_with([a_theme()]).model_dump_json())
+            with patch.object(replay, 'GdeltClient', return_value=FakeTimeline()) as client:
+                replay.main(['fetch', '--themes', str(themes), '--cache', tmp, '--min-interval', '90'])
+            self.assertEqual(client.call_args.args[0].gdelt.min_interval_s, 90.0)
+            with self.assertRaises(SystemExit):
+                replay.main(['fetch', '--themes', str(themes), '--cache', tmp, '--min-interval', '10'])
+
     def test_fetch_of_every_theme_exits_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             themes = Path(tmp) / 'themes.json'

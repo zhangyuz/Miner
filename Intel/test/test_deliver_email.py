@@ -564,6 +564,17 @@ class NarrativeTest(unittest.TestCase):
             self.assertEqual(got, outcome)
             self.assertEqual(text, '收盘日报：突发 0 条，热门事件 1 个。重点：一家超大规模云厂商与Oklo签署20年购电协议，为数据中心供电。')
 
+    def test_client_exception_gives_fallback(self):
+        class Broken:
+            available = True
+
+            def generate(self, *args, **kwargs):
+                raise RuntimeError('sdk bug')
+
+        brief = _brief(top_stories=(_story_line('rs1_oklo_ppa'),))
+        text, outcome = em.narrative(brief, S, Broken())
+        self.assertEqual((text, outcome), (em.fallback_narrative(brief), Outcome.FAILED))
+
     def test_long_answer_cut(self):
         llm = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'summary_zh': '长' * 5000}}]}})
         text, _ = em.narrative(_brief(top_stories=(_story_line('rs1_oklo_ppa'),)), S, llm)
@@ -672,6 +683,18 @@ class SendBriefTest(IntelDbTestCase):
                                      receivers=RECEIVERS)
         self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, [em.NARRATIVE_NOTE]))
         self.assertIn('收盘日报：突发 0 条，热门事件 1 个。', sender.calls[0][1])
+
+    def test_client_exception_still_sends(self):
+        class Broken:
+            available = True
+
+            def generate(self, *args, **kwargs):
+                raise RuntimeError('sdk bug')
+
+        sender = Recorder()
+        result = em.run_close_report(self.db, S, Broken(), sender, now=CLOSE_NOW, receivers=RECEIVERS)
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, [em.NARRATIVE_NOTE]))
+        self.assertEqual(len(sender.calls), 1)
 
     def test_without_client_uses_fallback_without_note(self):
         sender = Recorder()

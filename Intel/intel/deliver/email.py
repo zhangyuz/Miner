@@ -734,11 +734,15 @@ def fallback_narrative(brief: BriefInput) -> str:
 
 def narrative(brief: BriefInput, settings: IntelSettings,
               client: LLMClient | None) -> tuple[str, Outcome | None]:
-    """(text, outcome of the LLM call or None if none was made). Any non-OK outcome or an empty
-    answer gives the fallback text."""
+    """(text, outcome of the LLM call or None if none was made). Any non-OK outcome, an empty answer
+    or an exception from the client gives the fallback text (exception = FAILED)."""
     if client is None or not brief.has_content():
         return fallback_narrative(brief), None
-    result = client.generate('brief', BriefOut, _facts(brief, settings), system=BRIEF_SYSTEM)
+    try:
+        result = client.generate('brief', BriefOut, _facts(brief, settings), system=BRIEF_SYSTEM)
+    except Exception:  # pylint: disable=broad-exception-caught  # the brief must still go out
+        log.exception('brief narrative: LLM client raised; fallback used')
+        return fallback_narrative(brief), Outcome.FAILED
     text = cut(result.value.summary_zh, settings.email.narrative_chars) if result.ok else ''
     if not text:
         log.warning('brief narrative unavailable (%s: %s); fallback used', result.outcome, result.error)

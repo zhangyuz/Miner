@@ -32,6 +32,7 @@ task_routes = {
     'minerservice.tasks.*': {'queue': 'minerservice'},
     'browserscraper.tasks.*': {'queue': 'browserscraper'},
     'maintainer.tasks.*': {'queue': 'maintainer'},
+    'intel.tasks.process.check_health': {'queue': 'intel_ingest'},
     'intel.tasks.ingest.*': {'queue': 'intel_ingest'},
     'intel.tasks.process.*': {'queue': 'intel_process'},
     'intel.*': {'queue': 'intel_process'},   # after the specific routes: patterns match in order

@@ -189,8 +189,16 @@ class RoutingTest(unittest.TestCase):
         for task in (ingest.collect_x, ingest.collect_news, ingest.collect_youtube,
                      ingest.collect_gdelt):
             self.assertEqual(queue_of(task.name), 'intel_ingest')
-        for task in (process.enrich, process.annotate, process.check_health, process.after_close):
+        for task in (process.enrich, process.annotate, process.after_close):
             self.assertEqual(queue_of(task.name), 'intel_process')
+
+    def test_health_check_runs_outside_the_queue_it_watches(self):
+        """A wedged or backlogged intel_process worker must not hold up the check that reports it."""
+        self.assertEqual(queue_of(process.check_health.name), 'intel_ingest')
+
+    def test_ingest_worker_consumes_the_health_queue(self):
+        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
+        self.assertRegex(entry, r'worker -Q intel_ingest\b')
 
 
 class StageRunnerTest(IntelDbTestCase):

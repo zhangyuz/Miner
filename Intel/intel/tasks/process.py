@@ -1,4 +1,5 @@
-"""Processing tasks (queue ``intel_process``, concurrency 1). Thin: each runs one round and records health.
+"""Processing tasks (queue ``intel_process``, concurrency 1; ``check_health`` on ``intel_ingest``).
+Thin: each runs one round and records health.
 
 The embedding model, Qdrant store and ticker dictionary are per-process objects
 (``intel.tasks._resources``), built lazily in the ``intel_process`` worker child on first use.
@@ -252,4 +253,6 @@ def close_report() -> bool | None:
 
 @app.task(ignore_result=True)
 def check_health() -> bool | None:
+    """Routed to ``intel_ingest`` (``minerworkers.celeryconfig``): a wedged or backlogged
+    ``intel_process`` worker cannot hold up the check that reports it."""
     return outcome(run_stage('health', run_health_round))

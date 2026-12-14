@@ -514,8 +514,9 @@ class ThemeDiscoverCfg(Section):
     min_cohesion: Share = 0.65                # mean cosine of member stories to the cluster centroid
     max_pool: Count = 3000                    # most recent unassigned stories clustered (dense n x n)
     max_named_per_round: Count = 5            # LLM theme_name calls per round, at most
-    reject_overlap: Share = 0.5               # share of earlier rejected stories that skips a cluster
+    reject_overlap: Share = 0.5               # share of recently rejected (or failed) stories that skips a cluster
     reject_ttl_hours: Count = 24              # a not-market-relevant verdict is trusted this long
+    fail_ttl_hours: Count = 6                 # a cluster the LLM could not name waits this long
     nearest_themes: Count = 5                 # existing themes shown to the LLM for the duplicate check
     keywords: Count = 10
     keyword_min_stories: Count = 2            # a keyword is used by at least this many member stories

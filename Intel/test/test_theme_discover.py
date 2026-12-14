@@ -52,7 +52,7 @@ class DiscoverCfgTest(unittest.TestCase):
         cfg = DEFAULTS.discover
         self.assertEqual((cfg.min_cluster_size, cfg.min_samples, cfg.min_cohesion), (5, 3, 0.65))
         self.assertEqual((cfg.max_pool, cfg.max_named_per_round, cfg.reject_overlap), (3000, 5, 0.5))
-        self.assertEqual(cfg.reject_ttl_hours, 24)
+        self.assertEqual((cfg.reject_ttl_hours, cfg.fail_ttl_hours), (24, 6))
         self.assertEqual((cfg.nearest_themes, cfg.keywords, cfg.representatives), (5, 10, 5))
         self.assertEqual(cfg.name_max_chars, {'zh': 40, 'en': 80})
 
@@ -127,6 +127,19 @@ class DiscoverDbTest(IntelDbTestCase, IntelQdrantTestCase):
                 kinds.append('rss')
             out.append(self.story(vecs, authors=authors, kinds=kinds, hours_ago=hours_ago + k,
                                   tickers=('OKLO', 'CEG') if k < 4 else ('OKLO',), **kw))
+        return out
+
+    def cluster(self, axis, n, tag, text):
+        """n stories near e<axis> (theme_a's shape: distinct authors, x + rss), every item saying text."""
+        out = []
+        for k in range(n):
+            vecs, authors, kinds = [unit((axis, 1.0), (12 + k % 4, 0.15), (axis + 1, 0.03 * k))], [f'{tag}{k}'], ['x']
+            if k % 2 == 0:
+                vecs.append(unit((axis, 1.0), (12 + k % 4, 0.12), (axis + 1, 0.05)))
+                authors.append(f'{tag}feed{k}')
+                kinds.append('rss')
+            out.append(self.story(vecs, authors=authors, kinds=kinds, hours_ago=10 + k,
+                                  texts={0: text, 1: text}))
         return out
 
     def group_b(self, n=6):
@@ -359,14 +372,41 @@ class DiscoverRoundTest(DiscoverDbTest):
                                  (True, 0, [note], []))
                 self.assertEqual(client.requests, [])
 
-    def test_refused_or_empty_name_skips_cluster(self):
-        self.pool()
-        res = self.run_round(self.llm(('reactor', A_NAME), refuse=['theme_name']))
-        self.assertEqual((res.ok, res.saved, res.skipped), (True, 0, [NAME_FAILED_NOTE]))
-        res = self.run_round(self.llm(('reactor', {**A_NAME, 'name_en': '  '})))
-        self.assertEqual((res.ok, res.saved, res.skipped), (True, 0, [NAME_FAILED_NOTE]))
+    def test_refused_truncated_or_empty_name_skips_cluster(self):
+        a = self.pool()
+        ttl = timedelta(hours=self.settings.discover.fail_ttl_hours)
+        clients = (self.llm(('reactor', A_NAME), refuse=['theme_name']),
+                   self.llm(('reactor', A_NAME), truncate=['theme_name']),
+                   self.llm(('reactor', {**A_NAME, 'name_en': '  '})))
+        for n, client in enumerate(clients):
+            now = NOW + n * ttl
+            res = self.run_round(client, now=now)
+            self.assertEqual((res.ok, res.saved, res.skipped, client.calls),
+                             (True, 0, [NAME_FAILED_NOTE], 1))
+            self.assertEqual({get(self.db, Story, story_id=s).discover_failed_at for s in a}, {now})
         self.assertEqual(self.themes(), [])
         self.assertEqual(find(self.db, StageState, {}), [])
+        self.assertEqual({get(self.db, Story, story_id=s).discover_rejected_at for s in a}, {None})
+
+    def test_naming_failures_back_off(self):
+        # five bigger clusters the LLM never names must not block a sixth, nameable one
+        bad = [self.cluster(axis, 7, f'm{axis}', f'mystery topic {axis}') for axis in (0, 2, 4, 6, 8)]
+        good = self.cluster(10, 6, 'g', 'reactor uprate deal')
+        client = self.llm(('mystery', {**A_NAME, 'name_en': ' '}), ('reactor', A_NAME))
+        res = self.run_round(client)
+        self.assertEqual((res.ok, res.saved, res.candidates, client.calls), (True, 0, 6, 5))
+        self.assertEqual(res.skipped, [CALL_CAP_NOTE, NAME_FAILED_NOTE])
+        self.assertEqual({get(self.db, Story, story_id=s).discover_failed_at for c in bad for s in c},
+                         {NOW})
+        later = NOW + timedelta(hours=2)
+        res = self.run_round(client, now=later)                # the failed ones wait: one call
+        self.assertEqual((res.saved, len(res.created), client.calls), (1, 1, 6))
+        self.assertEqual({self.primary(s) for s in good}, set(res.created))
+        ttl = timedelta(hours=self.settings.discover.fail_ttl_hours)
+        self.run_round(client, now=NOW + ttl - timedelta(minutes=1))
+        self.assertEqual(client.calls, 6)
+        self.run_round(client, now=NOW + ttl)                  # backoff over: asked again
+        self.assertEqual(client.calls, 11)
 
     def test_max_named_per_round(self):
         self.pool()

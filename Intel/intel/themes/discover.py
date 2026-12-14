@@ -12,12 +12,14 @@
    (non-retweet items), ≥ ``theme.min_source_kinds`` source families (X lists/accounts = x, RSS/GDELT = news,
    YouTube), cohesion (mean cosine of member stories to the centroid) ≥ ``discover.min_cohesion``; a cluster
    whose stories were mostly (``discover.reject_overlap``) judged not market relevant within
-   ``discover.reject_ttl_hours`` is skipped;
+   ``discover.reject_ttl_hours``, or failed naming within ``discover.fail_ttl_hours``, waits;
 6. **naming**: c-TF-IDF keywords, representative items and the nearest existing themes go to the LLM
    (purpose ``theme_name``), biggest clusters first, at most ``discover.max_named_per_round`` calls; then
    - not market relevant → each story remembered (``Story.discover_rejected_at``);
    - duplicate of an existing theme (followed through merges) → the stories are attached to it;
-   - else a new theme (stage nascent) is created.
+   - else a new theme (stage nascent) is created;
+   - no usable answer (refused, truncated, failed, empty name) → each story's ``discover_failed_at``, so the
+     cluster waits ``discover.fail_ttl_hours`` instead of taking a call every round.
 
 Never an unnamed theme: without a usable LLM (no key, over budget, rate limited) naming waits for a later round.
 
@@ -61,7 +63,7 @@ REBUILD_NOTE = 'discover: vector rebuild in progress; discovery skipped'
 NO_LLM_NOTE = 'discover: LLM unavailable; theme naming skipped'
 OVER_BUDGET_NOTE = 'discover: LLM over budget; theme naming skipped'
 RATE_LIMIT_NOTE = 'discover: LLM rate limited; theme naming skipped'
-NAME_FAILED_NOTE = 'discover: LLM could not name a cluster; retried next round'
+NAME_FAILED_NOTE = 'discover: LLM could not name a cluster; retried after fail_ttl_hours'
 POOL_CAP_NOTE = 'discover: unassigned pool above max_pool; oldest stories left out'
 CALL_CAP_NOTE = 'discover: more candidate clusters than max_named_per_round; the rest wait'
 
@@ -296,13 +298,22 @@ class _Round:
                 cand.keywords = terms[classes.index(k)]
         return sorted((c for _, c in out), key=Candidate.rank)
 
-    def rejected_share(self, cand: Candidate) -> float:
-        """Share of the candidate's stories judged not market relevant within the last
-        ``discover.reject_ttl_hours`` (an early wrong verdict must not hide a rising theme for the
-        whole window)."""
-        since = self.now - timedelta(hours=self.cfg.reject_ttl_hours)
-        marked = [s for s in cand.stories if s.discover_rejected_at and s.discover_rejected_at > since]
+    def _recent_share(self, cand: Candidate, attr: str, hours: int) -> float:
+        since = self.now - timedelta(hours=hours)
+        marked = [s for s in cand.stories if (t := getattr(s, attr)) is not None and t > since]
         return len(marked) / len(cand.stories)
+
+    def waits(self, cand: Candidate) -> str | None:
+        """Why the candidate is not asked this round: most (``discover.reject_overlap``) of its stories
+        were judged not market relevant within ``discover.reject_ttl_hours`` (an early wrong verdict must
+        not hide a rising theme for the whole window), or the LLM failed to name them within
+        ``discover.fail_ttl_hours`` (clusters it cannot name must not take every call of every round)."""
+        cfg = self.cfg
+        if self._recent_share(cand, 'discover_rejected_at', cfg.reject_ttl_hours) >= cfg.reject_overlap:
+            return 'rejected'
+        if self._recent_share(cand, 'discover_failed_at', cfg.fail_ttl_hours) >= cfg.reject_overlap:
+            return 'failed'
+        return None
 
     # ------------------------------------------------------------ prompt
 
@@ -437,6 +448,8 @@ class _Round:
         if not res.ok or (res.value.market_relevant and not all(names)):
             log.warning('discover: no usable name for stories %s (%s): %s', ', '.join(cand.story_ids),
                         res.outcome, res.error or 'empty name')
+            for sid in cand.story_ids:
+                set_fields(self.db, Story, {'story_id': sid}, discover_failed_at=self.now)
             if NAME_FAILED_NOTE not in self.result.skipped:
                 self.result.skip(NAME_FAILED_NOTE)
             return True
@@ -483,9 +496,10 @@ def run_discover_round(db: Database, settings: IntelSettings, vectors: VectorSto
         result.fail(f'cluster: {type(exc).__name__}: {exc}')
         return result
     result.candidates = len(cands)
-    todo = [c for c in cands if rnd.rejected_share(c) < settings.discover.reject_overlap]
-    if len(cands) > len(todo):
-        log.info('discover: %d candidates skipped as mostly rejected before', len(cands) - len(todo))
+    waiting = Counter(w for c in cands if (w := rnd.waits(c)))
+    todo = [c for c in cands if rnd.waits(c) is None]
+    if waiting:
+        log.info('discover: candidates waiting after a recent verdict: %s', dict(waiting))
     if len(todo) > settings.discover.max_named_per_round:
         log.info('discover: %d candidates, naming %d this round', len(todo),
                  settings.discover.max_named_per_round)

@@ -3,12 +3,14 @@
 A theme gets a call per direction when that direction's score reaches ``calls.rise_min_score`` /
 ``fade_min_score``, or when its stage changed that day into one of ``calls.rise_stages`` / ``fade_stages``
 (the stage change is then the first reason). A call needs at least one reason and a basket (it is graded on
-the basket). The store's unique key (theme, trade date, direction) makes writing idempotent.
+the basket). The store's unique key (theme, trade date, direction) makes writing idempotent. A call made by
+a catch-up run (created on a later market date) ends with a reason saying so (plan ruling 3).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from intel.config.defaults import IntelSettings
 from intel.contracts import Call, Direction, Theme, ThemeMetric
@@ -36,6 +38,21 @@ def _min_score(direction: str, settings: IntelSettings) -> float:
     return calls.rise_min_score if direction == Direction.RISE.value else calls.fade_min_score
 
 
+def trade_date_of(at: datetime, settings: IntelSettings) -> str:
+    """The market-zone date (YYYYMMDD) of the naive UTC time ``at``."""
+    tz = ZoneInfo(settings.lifecycle.market_tz)
+    return at.replace(tzinfo=timezone.utc).astimezone(tz).strftime('%Y%m%d')
+
+
+def late_reason(trade_date: str, created_at: datetime, settings: IntelSettings) -> str | None:
+    """The closing reason of a catch-up call (created on a market date after its trade date; graded from
+    that date's close, ``forward.grade_base_date``), else None."""
+    created = trade_date_of(created_at, settings)
+    if created <= trade_date:
+        return None
+    return f'补算：{int(created[4:6])}月{int(created[6:])}日生成，自该日收盘起评'
+
+
 def _score(row: ThemeMetric, direction: str) -> float:
     value = row.rise_score if direction == Direction.RISE.value else row.fade_score
     return value or 0.0
@@ -55,6 +72,9 @@ def decide_calls(theme: Theme, row: ThemeMetric, previous_stage: str | None, tra
             texts.insert(0, f'阶段变为{STAGE_ZH.get(row.stage, row.stage)}')
         if not texts:
             continue
+        late = late_reason(trade_date, now, settings)
+        if late:
+            texts.append(late)
         if not theme.basket:
             out.append(CallDecision(direction, None, missing_basket=True))
             continue

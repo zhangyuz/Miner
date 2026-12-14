@@ -36,7 +36,7 @@ from intel.contracts import (Period, RoundResult, StageState, Theme, ThemeMetric
 from intel.scoring import gdelt_breadth
 from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
                                      is_reactivated, trend_rows, update_hourly)
-from intel.scoring.calls import decide_calls
+from intel.scoring.calls import decide_calls, trade_date_of
 from intel.scoring.lifecycle import StageInputs, stage_for
 from intel.scoring.price import METRIC_FIELDS, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
@@ -68,11 +68,6 @@ class AfterCloseResult(RoundResult):
     coverage: dict[str, float] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
     stages: dict[str, str] = field(default_factory=dict)
-
-
-def trade_date_of(now: datetime, settings: IntelSettings) -> str:
-    tz = ZoneInfo(settings.lifecycle.market_tz)
-    return now.replace(tzinfo=timezone.utc).astimezone(tz).strftime('%Y%m%d')
 
 
 def market_time(trade_date: str, hhmm: str, settings: IntelSettings) -> datetime:

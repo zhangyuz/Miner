@@ -2,7 +2,8 @@
 
 Each call is graded 5 and 20 trading sessions after its trade date: basket return minus benchmark return
 from the call-date close (``scoring.price.forward_excess``: the end bar is strictly after the call date, so
-nothing the call could not know is used as its base, and a window not yet elapsed is not graded). A grade
+nothing the call could not know is used as its base, and a window not yet elapsed is not graded). A catch-up
+call is graded from the close of the market date it was created on (``grade_base_date``). A grade
 is stored when every member is priced, or, once the benchmark has ``calls.grade_grace_sessions`` more
 sessions after the window end, with partial coverage (fixed skip note, never silently). Graded calls are
 never graded again; calls older than ``calls.max_grade_age_days`` are left.
@@ -20,6 +21,7 @@ from pymongo.database import Database
 
 from intel.config.defaults import IntelSettings
 from intel.contracts import Call, Direction, RoundResult, utcnow
+from intel.scoring.calls import trade_date_of
 from intel.scoring.price import ForwardExcess, forward_excess, load_bars_after
 from intel.store import find, set_fields
 
@@ -37,12 +39,18 @@ def _grace_passed(db: Database, fx: ForwardExcess, settings: IntelSettings) -> b
     return len(later) >= grace
 
 
+def grade_base_date(call: Call, settings: IntelSettings) -> str:
+    """The date whose close a call is graded from: its trade date, or for a catch-up call the market date it
+    was created on (what the owner could act on; plan ruling 3)."""
+    return max(call.trade_date, trade_date_of(call.created_at, settings))
+
+
 def _grade(db: Database, settings: IntelSettings, call: Call, horizon: int, now: datetime,
            result: RoundResult) -> None:
     value_field, at_field = HORIZONS[horizon]
     if getattr(call, at_field) is not None:
         return
-    fx = forward_excess(db, call.basket, call.trade_date, horizon, settings.price)
+    fx = forward_excess(db, call.basket, grade_base_date(call, settings), horizon, settings.price)
     if fx.value is None:
         return
     if not fx.complete:

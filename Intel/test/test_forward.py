@@ -16,9 +16,9 @@ AFTER = [d for d in DAYS if d > CALL_DAY]
 
 
 def call(direction='rise', trade_date='20261210', basket=(('AAA', 0.25), ('BBB', 0.25)), n=1,
-         stage='emerging', **grades):
+         stage='emerging', created_at=datetime(2026, 12, 10, 22, 20), **grades):
     return Call(theme_id=hexid('th', n), trade_date=trade_date, as_of=datetime(2026, 12, 10, 22),
-                created_at=datetime(2026, 12, 10, 22, 20), direction=direction, score=0.6, stage=stage,
+                created_at=created_at, direction=direction, score=0.6, stage=stage,
                 reasons=['理由'], contributions={'attn_ratio': 0.6},
                 basket=[BasketMember(symbol=s, weight=w) for s, w in basket], **grades)
 
@@ -97,6 +97,14 @@ class GradeTest(IntelDbTestCase):
         self.market(5)
         settings = IntelSettings.model_validate({'calls': {'max_grade_age_days': 3}})
         self.assertEqual(run_grade_calls_round(self.db, settings, now=datetime(2026, 12, 17, 23)).saved, 0)
+
+    def test_a_late_call_is_graded_from_the_close_of_its_creation_date(self):
+        insert_new(self.db, [call(created_at=datetime(2026, 12, 11, 23, 0))])
+        self.market(5)
+        self.assertEqual(run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 17, 23)).saved, 0)
+        self.market(6)
+        run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 18, 23))
+        self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
 
     def test_fade_call_graded_the_same_way(self):
         insert_new(self.db, [call(direction='fade', stage='fading')])

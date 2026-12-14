@@ -4,7 +4,6 @@ Qdrant with crafted unit vectors and a FakeLLM.
 The crafted pool: theme A (6 stories near e0, distinct authors, x + rss, tickers OKLO/CEG), group B
 (6 stories near e1, one author, x only: fails the gates) and scattered single stories (noise). Two
 dense groups, because HDBSCAN never makes the root its cluster (one lone group = all noise)."""
-import math
 import unittest
 from datetime import datetime, timedelta
 from unittest import mock
@@ -16,7 +15,7 @@ from intel.config.defaults import IntelSettings, ThemeDiscoverCfg
 from intel.contracts import Item, StageState, Story, Theme, new_theme_id
 from intel.llm.fake import FakeLLM
 from intel.process.embed import claim_rebuild_lease
-from intel.store import find, get, insert_new, save_items, set_fields
+from intel.store import find, get, insert_new, save_items
 from intel.store.vectors import ItemPoint, VectorStore
 from intel.themes import discover as disc
 from intel.themes.discover import (CALL_CAP_NOTE, NAME_FAILED_NOTE, NO_LLM_NOTE, OVER_BUDGET_NOTE,

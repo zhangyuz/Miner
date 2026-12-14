@@ -5,12 +5,13 @@ import inspect
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
+from pymongo import MongoClient, monitoring
 from pymongo.errors import ExecutionTimeout, NetworkTimeout, ServerSelectionTimeoutError
 
 from intel.contracts import Item
 from intel.store import save_items
 
-from _intel_testdb import IntelDbTestCase
+from _intel_testdb import IntelDbTestCase, test_mongo_uri
 from _wp73 import import_safely, load_seed, seed_through_store
 
 ir = import_safely('dataminer.intel_read')
@@ -260,3 +261,62 @@ class IntelReadTest(IntelDbTestCase):
         self.db.intel_item.drop()
         self.assertEqual(ir.latest_items(self.db).items, [])
         self.assertIsInstance(ir.search(self.db, 'x', now=datetime(2026, 1, 1)).items, list)
+
+
+class _ReplySizes(monitoring.CommandListener):
+    def __init__(self):
+        self.largest = 0
+
+    def started(self, event):
+        pass
+
+    def succeeded(self, event):
+        if event.command_name in ('find', 'aggregate', 'getMore'):
+            self.largest = max(self.largest, len(str(event.reply)))
+
+    def failed(self, event):
+        pass
+
+
+class LargeTextTest(IntelDbTestCase):
+    """Item lists cut text in MongoDB: a transcript never travels to the reader whole."""
+
+    BIG = '英伟达' * 200_000
+
+    def setUp(self):
+        super().setUp()
+        base = datetime(2026, 12, 13, 12)
+        save_items(self.db, [Item(item_id=f'yt:v{i:04d}', kind='video', source_key='youtube:UCx',
+                                  author='ch', published_at=base - timedelta(minutes=i),
+                                  fetched_at=base - timedelta(minutes=i), text=self.BIG,
+                                  tickers=['NVDA'], story_id='st_0123456789ab')
+                             for i in range(5)] + [
+            Item(item_id='x:short', kind='tweet', source_key='x:a', author='a',
+                 published_at=base - timedelta(hours=1), fetched_at=base - timedelta(hours=1),
+                 text='x' * ir.limits.TEXT_PREVIEW_CHARS, tickers=['NVDA'], story_id='st_0123456789ab')])
+        self.db.intel_story.insert_one({'story_id': 'st_0123456789ab', 'first_seen': base, 'last_seen': base,
+                                        'item_count': 6, 'author_count': 2, 'source_kinds': ['video']})
+        self.listener = _ReplySizes()
+        client = MongoClient(test_mongo_uri(), event_listeners=[self.listener])
+        self.addCleanup(client.close)
+        self.watched = client[self.db.name]
+        self.now = base + timedelta(minutes=5)
+
+    def test_lists_receive_only_the_preview(self):
+        reads = {'latest': lambda: ir.latest_items(self.watched, kind='video').items,
+                 'polling': lambda: ir.items_fetched_since(self.watched, fetched_since=datetime(2026, 1, 1),
+                                                           now=self.now).items,
+                 'story': lambda: ir.story_detail(self.watched, 'st_0123456789ab').items,
+                 'ticker': lambda: ir.ticker_view(self.watched, 'NVDA').items,
+                 'search': lambda: ir.search(self.watched, 'NVDA', now=self.now).items}
+        for name, read in reads.items():
+            with self.subTest(read=name):
+                self.listener.largest = 0
+                items = {i.item_id: i for i in read()}
+                video = items['yt:v0000']
+                self.assertEqual(video.text, self.BIG[:ir.limits.TEXT_PREVIEW_CHARS])
+                self.assertTrue(video.text_truncated)
+                self.assertLess(self.listener.largest, 100_000)
+                if 'x:short' in items:
+                    self.assertFalse(items['x:short'].text_truncated)
+                    self.assertEqual(len(items['x:short'].text), ir.limits.TEXT_PREVIEW_CHARS)

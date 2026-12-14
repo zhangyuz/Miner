@@ -27,6 +27,7 @@ concurrency 1) with assignment and discovery. Skipped while ``rebuild_vectors`` 
 from __future__ import annotations
 
 import logging
+import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -36,18 +37,21 @@ import numpy as np
 from pymongo.database import Database
 
 from intel.config.defaults import IntelSettings
-from intel.contracts import (BasketMember, Item, LineageEvent, RoundResult, Story, Theme, ThemeStatus,
-                             utcnow)
+from intel.contracts import (BasketMember, Item, LineageEvent, RoundResult, StageState, Story, Theme,
+                             ThemeStatus, utcnow)
 from intel.process.embed import rebuild_running
 from intel.scoring.price import basket_weights
-from intel.store import find, get, set_fields
+from intel.store import find, get, set_fields, upsert
 from intel.store.vectors import VectorStore
+from intel.themes._budget import Clock, RoundBudget
 from intel.themes.assign import LIVE, live_theme, refresh_theme, set_story_themes
 
 log = logging.getLogger(__name__)
 
 REBUILD_NOTE = 'maintain: vector rebuild in progress; maintenance skipped'
 DORMANCY_PAUSED_NOTE = 'maintain: no items fetched recently; dormancy paused'
+BUDGET_NOTE = 'maintain: round time budget used; the other themes are refreshed next round'
+REFRESH_CURSOR = 'maintain_refresh_cursor'
 
 
 @dataclass
@@ -123,9 +127,10 @@ def merge_themes(db: Database, settings: IntelSettings, vectors: VectorStore, lo
 class _Round:
 
     def __init__(self, db: Database, settings: IntelSettings, vectors: VectorStore,
-                 result: MaintainResult, now: datetime):
+                 result: MaintainResult, now: datetime, budget: RoundBudget):
         self.db, self.settings, self.vectors, self.result, self.now = db, settings, vectors, result, now
         self.cfg = settings.theme_assign
+        self.budget = budget
 
     def each(self, step: str, themes: list[Theme], fn: Callable[[Theme], bool]) -> None:
         """Run ``fn`` per theme; a failing theme is reported and the others still run."""
@@ -153,6 +158,23 @@ class _Round:
             _finish_merge(self.db, self.settings, self.vectors, theme, self.now)
             self.result.repaired.append(theme.theme_id)
         return unfinished
+
+    def refresh_in_turn(self) -> None:
+        """Refresh live themes, starting after the one the last round refreshed last, until the
+        budget is spent (at least one per round): a long theme list is covered over rounds."""
+        state = get(self.db, StageState, name=REFRESH_CURSOR)
+        after = state.data.get('after', '') if state else ''
+        live = self.live()
+        last = None
+        for n, theme in enumerate([t for t in live if t.theme_id > after] +
+                                  [t for t in live if t.theme_id <= after]):
+            if n and self.budget.spent():
+                self.result.skip(BUDGET_NOTE)
+                break
+            self.each('refresh', [theme], self.refresh)
+            last = theme.theme_id
+        if last is not None:
+            upsert(self.db, StageState(name=REFRESH_CURSOR, data={'after': last}))
 
     def refresh(self, theme: Theme) -> bool:
         if refresh_theme(self.db, self.settings, self.vectors, theme.theme_id, self.now):
@@ -248,10 +270,15 @@ class _Round:
 
 
 def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorStore, *,
-                       now: datetime | None = None) -> MaintainResult:
-    """One maintenance round over every theme (module doc). ``now`` replaces the clock (replays)."""
+                       now: datetime | None = None,
+                       clock: Clock = time.monotonic) -> MaintainResult:
+    """One maintenance round over every theme (module doc). ``now`` replaces the clock (replays).
+    The refresh step stops once ``theme_assign.maintain_budget_s`` of wall clock (``clock``) is
+    spent and the next round continues after the last theme refreshed; the other steps are cheap
+    and always run."""
     result = MaintainResult()
-    rnd = _Round(db, settings, vectors, result, now or utcnow())
+    budget = RoundBudget(settings.theme_assign.maintain_budget_s, clock)
+    rnd = _Round(db, settings, vectors, result, now or utcnow(), budget)
 
     def dormancy() -> None:
         if rnd.collecting():
@@ -263,7 +290,7 @@ def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorSto
 
     steps = [('repair merges', lambda: rnd.each('repair merge', find(
                  db, Theme, {'status': ThemeStatus.MERGED.value}), rnd.repair)),
-             ('refresh', lambda: rnd.each('refresh', rnd.live(), rnd.refresh)),
+             ('refresh', rnd.refresh_in_turn),
              ('dormancy', dormancy),
              ('merges', rnd.merges),
              ('baskets', lambda: rnd.each('basket', rnd.live(), rnd.basket)),

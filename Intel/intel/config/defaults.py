@@ -640,6 +640,8 @@ class ThemeAssignCfg(Section):
     # dormancy pauses while the newest item was fetched longer ago than this (a collection outage must not
     # make themes dormant and then look like comebacks)
     dormancy_fetch_hours: Count = 6
+    round_budget_s: Annotated[float, Field(gt=0)] = 120.0      # wall clock per assignment round
+    maintain_budget_s: Annotated[float, Field(gt=0)] = 120.0   # theme refreshes per maintenance round
 
     @model_validator(mode='after')
     def _ordered(self) -> ThemeAssignCfg:
@@ -680,6 +682,7 @@ class ThemeDiscoverCfg(Section):
     vector_batch: Count = 512                 # item vectors read from Qdrant per request
     story_items: Count = 50                   # newest items per story read (vector, keywords, prompt)
     extra_stopwords: list[str] = []
+    round_budget_s: Annotated[float, Field(gt=0)] = 120.0      # naming calls stop past this wall clock
 
     @model_validator(mode='after')
     def _names(self) -> ThemeDiscoverCfg:

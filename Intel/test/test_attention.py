@@ -84,6 +84,9 @@ class DiffusionTest(unittest.TestCase):
         got = counts([m('a'), m('b')])
         self.assertEqual((got.source_kinds, got.diffusion), (1, 0.0))
 
+    def test_a_single_light_mention_has_a_diffusion(self):
+        self.assertEqual(counts([m('big', tier=Tier.X_BIG, weight=0.5)]).diffusion, 1.0)
+
     def test_rss_items_count_distinct_items_not_authors(self):
         got = counts([m('rss:wire', 1, tier=Tier.NEWS, rss=True, item='rss:1'),
                       m('rss:wire', 2, tier=Tier.NEWS, rss=True, item='rss:2'),
@@ -129,6 +132,7 @@ class NewsShareTest(unittest.TestCase):
         self.assertEqual(news_share(2, 8), 0.25)
         self.assertEqual(news_share(0, 8), 0.0)
         self.assertIsNone(news_share(0, 0))
+        self.assertEqual(news_share(1, 1), 1.0)
 
     def test_share_capped_at_one(self):
         self.assertEqual(news_share(5, 3), 1.0)

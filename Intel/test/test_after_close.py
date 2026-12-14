@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Call, Period, Theme, ThemeMetric
 from intel.scoring.daily import (NO_BASKET_NOTE, NOT_TRADING_NOTE, TOO_EARLY_NOTE, close_as_of,
-                                 run_after_close_round, trade_date_of)
+                                 lagged_diffusion, recent_peak, run_after_close_round, trade_date_of)
 from intel.store import find, get, upsert
 
 from _intel_testdb import IntelDbTestCase
@@ -48,6 +48,26 @@ class ClockTest(unittest.TestCase):
         self.assertEqual(close_as_of('20260710', DEFAULTS), datetime(2026, 7, 10, 21))
 
 
+def daily(n: int, mentions_w=None, diffusion=None) -> ThemeMetric:
+    return ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9) - timedelta(days=n), stage='emerging',
+                       mentions_w=mentions_w, diffusion=diffusion)
+
+
+class HistoryTest(unittest.TestCase):
+    def test_peak_over_today_and_the_lookback_rows(self):
+        previous = [daily(0, 5.0), daily(1, None), daily(2, 30.0), daily(3, 90.0)]
+        self.assertEqual(recent_peak(10.0, previous, 4), 30.0)
+        self.assertEqual(recent_peak(10.0, previous, 5), 90.0)
+        self.assertEqual(recent_peak(None, previous[:2], 3), 5.0)
+        self.assertIsNone(recent_peak(None, [daily(0)], 3))
+
+    def test_diffusion_of_the_row_lag_dates_back(self):
+        previous = [daily(0, diffusion=0.1), daily(1, diffusion=0.2), daily(2, diffusion=0.3)]
+        self.assertEqual(lagged_diffusion(previous, 3), 0.3)
+        self.assertEqual(lagged_diffusion(previous, 1), 0.1)
+        self.assertIsNone(lagged_diffusion(previous[:2], 3))
+
+
 class AfterCloseTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
@@ -68,7 +88,7 @@ class AfterCloseTest(IntelDbTestCase):
         self.assertAlmostEqual(row.disagreement, 1.0)
         self.assertEqual(sum(v for k, v in row.contributions.items() if k.startswith('rise:')), row.rise_score)
         self.assertEqual(get(self.db, Theme, theme_id=T1).stage, 'emerging')
-        self.assertEqual(result.stages, {T1: 'emerging'})
+        self.assertEqual((result.stages, result.saved), ({T1: 'emerging'}, 1))
         hourly = find(self.db, ThemeMetric, {'theme_id': T1, 'period': 'hour'}, sort=[('ts', -1)], limit=1)
         self.assertEqual(hourly[0].ts, AS_OF - timedelta(hours=1))
 
@@ -111,6 +131,7 @@ class AfterCloseTest(IntelDbTestCase):
         result = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1))
         self.assertEqual(result.skipped, [TOO_EARLY_NOTE])
         self.assertEqual(day_rows(self.db), {})
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=AS_OF).saved, 1)
 
     def test_no_call_below_the_score_without_a_stage_change(self):
         upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='emerging',
@@ -146,7 +167,7 @@ class AfterCloseTest(IntelDbTestCase):
 
     def test_dormant_theme_gets_one_dormant_row(self):
         store(self.db, themes=[theme(2, datetime(2026, 11, 1), status='dormant', stage='mainstream')])
-        run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=NOW).saved, 2)
         row = day_rows(self.db, T2)[datetime(2026, 12, 10)]
         self.assertEqual((row.stage, row.mentions_w, row.rise_score), ('dormant', None, None))
         self.assertAlmostEqual(row.age_days, (AS_OF - datetime(2026, 11, 1)).total_seconds() / 86400)

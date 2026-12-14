@@ -10,6 +10,7 @@ nothing.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -19,8 +20,8 @@ from pymongo.database import Database
 from intel.config.defaults import IntelSettings
 from intel.contracts import (Period, RoundResult, Theme, ThemeMetric, ThemeStage, ThemeStatus, utcnow)
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import (HOUR, RoundContext, age_days, attention_fields, attention_trend,
-                                     floor_hour, is_reactivated, stored_hours, update_hourly)
+from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
+                                     is_reactivated, trend_rows, update_hourly)
 from intel.scoring.calls import decide_calls
 from intel.scoring.lifecycle import StageInputs, stage_for
 from intel.scoring.price import METRIC_FIELDS, load_bars, price_confirmation
@@ -64,6 +65,17 @@ def is_trading_day(db: Database, trade_date: str, settings: IntelSettings) -> bo
     return bool(bars) and bars[-1].date == trade_date
 
 
+def recent_peak(today: float | None, previous: Sequence[ThemeMetric], days: int) -> float | None:
+    """Highest ``mentions_w`` over today and the ``days - 1`` daily rows before it (newest first)."""
+    known = [v for v in (today, *(r.mentions_w for r in previous[:days - 1])) if v is not None]
+    return max(known) if known else None
+
+
+def lagged_diffusion(previous: Sequence[ThemeMetric], lag: int) -> float | None:
+    """``diffusion`` of the daily row ``lag`` trade dates back (previous rows newest first)."""
+    return previous[lag - 1].diffusion if len(previous) >= lag else None
+
+
 def day_ts(trade_date: str) -> datetime:
     return datetime.strptime(trade_date, '%Y%m%d')
 
@@ -87,9 +99,8 @@ class _Day:
         update_hourly(self.ctx, theme, self.as_of)
         start = self.as_of - DAY
         counts = self.ctx.data(theme, start, self.as_of).counts(start, self.as_of, cfg)
-        rows = stored_hours(self.db, theme.theme_id,
-                            self.as_of - timedelta(days=cfg.baseline_days + 1) - HOUR, self.as_of)
-        trend = attention_trend(rows, floor_hour(theme.first_seen), self.as_of, cfg)
+        trend = attention_trend(trend_rows(self.db, theme.theme_id, self.as_of, cfg),
+                                floor_hour(theme.first_seen), self.as_of, cfg)
         return attention_fields(theme, counts, trend, self.ctx.rss_total(start, self.as_of),
                                 gdelt_breadth.share_for(self.ctx.gdelt, theme.theme_id, self.as_of),
                                 self.as_of, cfg)
@@ -103,12 +114,8 @@ class _Day:
         fields = {**self.attention(theme), **self.price(theme)}
         previous = self.previous_rows(theme)
         previous_stage = previous[0].stage if previous else theme.stage
-        recent = [fields['mentions_w'],
-                  *(r.mentions_w for r in previous[:self.settings.lifecycle.peak_lookback_days - 1])]
-        known = [v for v in recent if v is not None]
-        peak = max(known) if known else None
-        lag = self.settings.scores.diffusion_lag_days
-        diffusion_before = previous[lag - 1].diffusion if len(previous) >= lag else None
+        peak = recent_peak(fields['mentions_w'], previous, self.settings.lifecycle.peak_lookback_days)
+        diffusion_before = lagged_diffusion(previous, self.settings.scores.diffusion_lag_days)
         stage = stage_for(StageInputs(
             status=theme.status, age_days=fields['age_days'], mentions_w=fields['mentions_w'],
             authors=fields['authors'], diffusion=fields['diffusion'],

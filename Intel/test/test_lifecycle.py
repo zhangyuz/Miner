@@ -115,6 +115,7 @@ class FallbackTest(unittest.TestCase):
 class PeakShareTest(unittest.TestCase):
     def test_share_and_none(self):
         self.assertEqual(peak_share(5.0, 20.0), 0.25)
+        self.assertEqual(peak_share(0.25, 0.5), 0.5)
         self.assertIsNone(peak_share(None, 20.0))
         self.assertIsNone(peak_share(5.0, None))
         self.assertIsNone(peak_share(5.0, 0.0))

@@ -7,8 +7,8 @@ from datetime import datetime
 from intel.config import DEFAULTS
 from intel.config.defaults import FADE_TERMS, RISE_TERMS, ScoreCfg
 from intel.contracts import ThemeMetric
-from intel.scoring.scores import (ScoreInputs, direction_contributions, metric_contributions, reasons,
-                                  score_both)
+from intel.scoring.scores import (ScoreInputs, direction_contributions, metric_contributions,
+                                  new_author_share, reasons, score_both)
 
 C = DEFAULTS.scores
 EMPTY = ScoreInputs(**{f.name: None for f in fields(ScoreInputs)})
@@ -106,6 +106,11 @@ class RiseTermTest(unittest.TestCase):
 
     def test_zero_authors_is_no_new_author_share(self):
         self.assertEqual(self.terms(replace(RISING, authors=0.0, new_authors=0.0))['new_authors'], 0.0)
+        self.assertEqual(new_author_share(1.0, 1.0), 1.0)
+
+    def test_diffusion_gain_is_the_rise_over_the_lag(self):
+        got = self.terms(replace(RISING, diffusion=0.3, diffusion_before=0.2))['diffusion_gain']
+        self.assertAlmostEqual(got, C.rise_weights['diffusion_gain'] * 0.1 / C.diffusion_gain_full)
 
 
 class FadeTermTest(unittest.TestCase):
@@ -127,6 +132,14 @@ class FadeTermTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.terms(replace(FADING, **{name: None}))[term], 0.0)
 
+    def test_deceleration_from_the_ratio(self):
+        x = replace(FADING, mentions_w=100.0, peak_mentions=100.0, attn_ratio=0.75)
+        self.assertAlmostEqual(self.terms(x)['decel_from_high'], C.fade_weights['decel_from_high'] * 0.5)
+
+    def test_deceleration_from_the_peak(self):
+        x = replace(FADING, mentions_w=65.0, peak_mentions=100.0, attn_ratio=None)
+        self.assertAlmostEqual(self.terms(x)['decel_from_high'], C.fade_weights['decel_from_high'] * 0.5)
+
     def test_crowding_starts_above_extreme_from(self):
         self.assertEqual(self.terms(replace(FADING, sentiment_extreme=C.extreme_from))['bullish_crowding'], 0.0)
 
@@ -147,6 +160,25 @@ class ReasonTest(unittest.TestCase):
         rise, fade = score_both(x, C)
         texts = [r.text for r in reasons(row(x, rise, fade), 'rise', ScoreCfg(max_reasons=7))]
         self.assertIn('相对 SPY 强弱改善（+3.0%）', texts)
+
+    def test_rs_turn_text_at_the_zero_crossing(self):
+        all_terms = ScoreCfg(max_reasons=7, min_reason_contribution=0.0)
+        for rs_20d, rs_change, text in ((0.03, 0.03, '相对 SPY 强弱刚转正'),
+                                        (0.0, 0.01, '相对 SPY 强弱改善（+1.0%）')):
+            with self.subTest(rs_20d=rs_20d):
+                x = replace(RISING, rs_spy_20d=rs_20d, rs_change=rs_change)
+                rise, fade = score_both(x, C)
+                texts = {r.term: r.text for r in reasons(row(x, rise, fade), 'rise', all_terms)}
+                self.assertEqual(texts['rs_turn'], text)
+
+    def test_ties_by_term_name_and_threshold_inclusive(self):
+        rise, fade = score_both(EMPTY, C)
+        tied = row(EMPTY, rise, fade).model_copy(update={'contributions': {
+            'rise:attn_ratio': 0.1, 'rise:attn_accel': 0.1, 'rise:novelty': 0.02, 'rise:disagreement': 0.0}})
+        got = reasons(tied, 'rise', ScoreCfg(max_reasons=7, min_reason_contribution=0.02))
+        self.assertEqual([r.term for r in got], ['attn_accel', 'attn_ratio', 'novelty'])
+        got = reasons(tied, 'rise', ScoreCfg(max_reasons=7, min_reason_contribution=0.0))
+        self.assertNotIn('disagreement', [r.term for r in got])
 
     def test_terms_with_missing_input_are_never_named(self):
         x = replace(RISING, attn_ratio=None, rs_change=None)

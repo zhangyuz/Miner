@@ -6,7 +6,8 @@ from datetime import datetime, timedelta
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Period, StageState, ThemeMetric
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import due_hours, run_theme_metrics_round, theme_families
+from intel.scoring.attention import (attention_trend, due_hours, hourly_series, run_theme_metrics_round,
+                                     theme_families, trend_start)
 from intel.store import find, upsert
 
 from _intel_testdb import IntelDbTestCase
@@ -34,6 +35,28 @@ class DueHoursTest(unittest.TestCase):
         self.assertEqual(got[0], END - timedelta(hours=3))
         got = due_hours([], END - timedelta(days=30), END, CFG)
         self.assertEqual((got[0], len(got)), (END - timedelta(hours=CFG.backfill_hours), CFG.backfill_hours))
+
+
+class TrendWindowTest(unittest.TestCase):
+    def test_the_series_covers_the_baseline_plus_one_day(self):
+        self.assertEqual(trend_start(END + timedelta(minutes=20), CFG), END - timedelta(days=CFG.baseline_days + 1))
+        series = hourly_series({}, END - timedelta(days=90), END, CFG)
+        self.assertEqual(len(series), (CFG.baseline_days + 1) * 24)
+
+
+class BackfillTrendTest(IntelDbTestCase):
+    def test_a_backfilled_hour_reads_its_whole_trend_window(self):
+        first = END - timedelta(days=40)
+        store(self.db, themes=[theme(1, first)])
+        gap = END - timedelta(hours=CFG.backfill_hours)
+        seeded = {first + timedelta(hours=h): 10.0 for h in range(int((gap - first).total_seconds() // 3600))}
+        for ts, value in seeded.items():
+            upsert(self.db, ThemeMetric(theme_id=T1, period='hour', ts=ts, mentions_w=value))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        expected = attention_trend(seeded, first, gap + timedelta(hours=1), CFG)
+        got = hourly(self.db)[gap]
+        self.assertEqual((got.attn_ratio, got.attn_accel, got.attn_z30),
+                         (expected.attn_ratio, expected.attn_accel, expected.attn_z30))
 
 
 class FamiliesTest(unittest.TestCase):

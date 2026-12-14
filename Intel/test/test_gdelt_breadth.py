@@ -40,6 +40,22 @@ class GatedShareTest(unittest.TestCase):
         self.assertIsNone(gated_share(history(days=days - 1), DAY, CFG))
         self.assertIsNotNone(gated_share(history(days=days), DAY, CFG))
 
+    def test_unit_norms_are_valid(self):
+        self.assertEqual(gated_share(history(norm=1, last_norm=1, last_value=1), DAY, CFG), 1.0)
+
+    def test_zero_norm_day_is_none_even_without_the_ratio_rule(self):
+        no_ratio = CFG.model_copy(update={'gdelt_min_norm_ratio': 0.0})
+        self.assertIsNone(gated_share(history(last_norm=0), DAY, no_ratio))
+
+    def test_zero_norm_days_do_not_count_as_baseline(self):
+        points = history(days=CFG.gdelt_min_baseline_days)
+        points[0] = VolumePoint(points[0].ts, 0, 0)
+        self.assertIsNone(gated_share(points, DAY, CFG))
+
+    def test_baseline_window_includes_its_first_day(self):
+        tight = CFG.model_copy(update={'gdelt_baseline_days': 30, 'gdelt_min_baseline_days': 30})
+        self.assertEqual(gated_share(history(days=30), DAY, tight), 0.01)
+
     def test_baseline_ignores_points_outside_its_window(self):
         points = [VolumePoint(DAY - timedelta(days=CFG.gdelt_baseline_days + 1), 1, 10 ** 9),
                   *history(days=CFG.gdelt_min_baseline_days)]
@@ -75,6 +91,7 @@ class GdeltRoundTest(IntelDbTestCase):
         client = FakeGdelt()
         result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
         self.assertTrue(result.ok)
+        self.assertEqual(result.saved, 1)
         self.assertEqual(stored(self.db), {'20261209': {hexid('th', 1): 0.01, hexid('th', 2): None}})
         (query, start, end, resolution), = client.queries
         self.assertEqual((start, end, resolution),

@@ -121,6 +121,10 @@ class HitRateTest(unittest.TestCase):
         self.assertIsNone(HitRate(calls=0, hits=0, mean_excess=None).rate)
         self.assertAlmostEqual(got[('rise', 'emerging')].rate, 0.5)
 
+    def test_flat_or_rising_fade_is_a_miss(self):
+        calls = [call('fade', stage='fading', excess_5d=0.0), call('fade', stage='fading', excess_5d=0.02, n=2)]
+        self.assertEqual(hit_rates(calls, 5)[('fade', 'all')].hits, 0)
+
     def test_twenty_day_horizon_and_unknown_horizon(self):
         self.assertEqual(hit_rates([call(excess_20d=0.1)], 20)[('rise', 'all')].hits, 1)
         with self.assertRaises(ValueError):

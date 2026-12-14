@@ -182,12 +182,17 @@ def _ratio(values: Sequence[float], cfg: AttentionCfg) -> float | None:
     return ewma(values, cfg.short_half_life_hours) / long
 
 
+def trend_start(as_of: datetime, cfg: AttentionCfg) -> datetime:
+    """The oldest hour a trend at ``as_of`` reads: ``baseline_days + 1`` days before ``as_of``'s hour."""
+    return floor_hour(as_of) - timedelta(days=cfg.baseline_days + 1)
+
+
 def hourly_series(rows: Mapping[datetime, float], first_hour: datetime, as_of: datetime,
                   cfg: AttentionCfg) -> list[float]:
     """``mentions_w`` per hour, oldest first, for the hours from the later of ``first_hour`` and
     ``baseline_days + 1`` days before ``as_of`` up to the hour before ``as_of``; no row reads as 0."""
     end = floor_hour(as_of)
-    hour = max(floor_hour(first_hour), end - timedelta(days=cfg.baseline_days + 1))
+    hour = max(floor_hour(first_hour), trend_start(as_of, cfg))
     values = []
     while hour < end:
         values.append(rows.get(hour) or 0.0)
@@ -360,9 +365,15 @@ def attention_fields(theme: Theme, counts: WindowCounts, trend: Trend, rss_total
 
 
 def stored_hours(db: Database, theme_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
+    """Stored hourly ``mentions_w`` of the theme by hour in ``[start, end)``."""
     rows = find(db, ThemeMetric, {'theme_id': theme_id, 'period': Period.HOUR.value,
                                   'ts': {'$gte': start, '$lt': end}})
     return {row.ts: row.mentions_w or 0.0 for row in rows}
+
+
+def trend_rows(db: Database, theme_id: str, as_of: datetime, cfg: AttentionCfg) -> dict[datetime, float]:
+    """The stored hours a trend at ``as_of`` reads."""
+    return stored_hours(db, theme_id, trend_start(as_of, cfg), as_of)
 
 
 def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime,
@@ -384,8 +395,7 @@ def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
     """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written."""
     cfg = ctx.settings.attention
     first_hour = floor_hour(theme.first_seen)
-    history_start = end - timedelta(days=cfg.baseline_days + 1) - HOUR
-    rows = stored_hours(ctx.db, theme.theme_id, history_start, end)
+    rows = stored_hours(ctx.db, theme.theme_id, trend_start(end, cfg) - cfg.backfill_hours * HOUR, end)
     due = due_hours(rows, first_hour, end, cfg)
     if not due:
         return 0

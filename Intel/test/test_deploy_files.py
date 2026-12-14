@@ -86,3 +86,16 @@ class FirstDeployChecklistTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+MEASURED_ANON_PEAK_MB = 2700
+REQUIRED_HEADROOM_MB = 800
+
+
+class IntelMemoryLimitTest(unittest.TestCase):
+
+    def test_limit_leaves_headroom_above_the_measured_full_round_peak(self):
+        intel = compose()['services']['intel']
+        limit_mb = int(intel['mem_limit'].removesuffix('m'))
+        self.assertGreaterEqual(limit_mb, MEASURED_ANON_PEAK_MB + REQUIRED_HEADROOM_MB)
+        self.assertEqual(intel['deploy']['resources']['limits']['memory'], f'{limit_mb}M')

@@ -2,7 +2,7 @@
 
 `miner-intel` runs two Celery workers and its own beat (`docker_entry.sh`). The `intel_process`
 worker child holds the embedding model: about 2 GB while it loads, about 1.6 GB after, inside the
-container's 3 GB limit. There is room for **one** model per container.
+container's 3.5 GB limit. There is room for **one** model per container.
 
 ## First deploy
 

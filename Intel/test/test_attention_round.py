@@ -60,6 +60,12 @@ def hourly_items(story_id, start, end, author='syn_steady'):
     return out
 
 
+class NothingDueTest(IntelDbTestCase):
+    def test_a_theme_born_this_hour_has_no_row_yet(self):
+        store(self.db, themes=[theme(1, END + timedelta(minutes=10))])
+        self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, 0)
+
+
 class ColdStartTest(IntelDbTestCase):
     def test_old_theme_right_after_collection_start_has_no_trend(self):
         collection = END - timedelta(days=3)

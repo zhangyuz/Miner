@@ -238,6 +238,29 @@ class TrendTest(unittest.TestCase):
         got = attention_trend(rows, born, AS_OF, CFG, covered_from=collection)
         self.assertGreater(got.attn_ratio, 3.0)
 
+    def test_a_theme_born_at_collection_start_is_not_seeded(self):
+        collection = AS_OF - timedelta(days=8)
+        got = attention_trend(series([10] * 24 * 8), collection, AS_OF, CFG, covered_from=collection)
+        self.assertGreater(got.attn_ratio, 1.1)
+
+    def test_acceleration_compares_with_the_ratio_a_lag_earlier(self):
+        values = [float(v) for v in range(1, 24 * 10 + 1)]
+        collection = AS_OF - timedelta(days=10)
+        got = attention_trend(series(values), AS_OF - timedelta(days=100), AS_OF, CFG, covered_from=collection)
+        seed = sum(values[:24]) / 24
+
+        def ratio(vals):
+            return ewma(vals, CFG.short_half_life_hours, seed) / ewma(vals, CFG.long_half_life_hours, seed)
+        self.assertAlmostEqual(got.attn_ratio, ratio(values))
+        self.assertAlmostEqual(got.attn_accel, ratio(values) - ratio(values[:-CFG.accel_lag_hours]))
+
+    def test_no_acceleration_without_a_full_lag_of_history(self):
+        cfg = CFG.model_copy(update={'min_history_days': 0})
+        got = attention_trend(series([5] * 24), AS_OF - timedelta(days=100), AS_OF, cfg,
+                              covered_from=AS_OF - timedelta(hours=CFG.accel_lag_hours))
+        self.assertAlmostEqual(got.attn_ratio, 1.0)
+        self.assertIsNone(got.attn_accel)
+
     def test_seeded_ewma(self):
         self.assertEqual(ewma([], 24, seed=5.0), 5.0)
         self.assertAlmostEqual(ewma([5.0, 5.0], 24, seed=5.0), 5.0)

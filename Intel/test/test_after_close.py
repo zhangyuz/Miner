@@ -139,7 +139,17 @@ class AfterCloseTest(IntelDbTestCase):
         result = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1))
         self.assertIn(TOO_EARLY_NOTE, result.skipped)
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=AS_OF).scored, [TRADE])
+        at_close = run_after_close_round(self.db, DEFAULTS, now=AS_OF)
+        self.assertEqual((at_close.scored, at_close.skipped), ([TRADE], []))
+
+    def test_forced_date_runs_from_its_as_of(self):
+        early = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1), trade_date=TRADE)
+        self.assertEqual((early.scored, early.skipped), ([], [TOO_EARLY_NOTE]))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=AS_OF, trade_date=TRADE).scored, [TRADE])
+
+    def test_forced_date_without_a_benchmark_bar_is_not_a_session(self):
+        result = run_after_close_round(self.db, DEFAULTS, now=et(11, 22, 15), trade_date='20261211')
+        self.assertEqual((result.scored, result.skipped), ([], [NOT_TRADING_NOTE]))
 
     def test_no_call_below_the_score_without_a_stage_change(self):
         upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='emerging',
@@ -242,6 +252,10 @@ class EveningTest(IntelDbTestCase):
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))
         self.assertEqual(result.scored, ['20261211'])
+
+    def test_today_without_a_benchmark_bar_at_the_final_time_is_a_holiday(self):
+        result = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
+        self.assertEqual((result.scored, result.skipped), ([], [NOT_TRADING_NOTE]))
 
     def test_two_partial_dates_after_the_final_time_score_with_one_note(self):
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 10), symbols=('SPY', 'AAA'))

@@ -96,6 +96,15 @@ class ScheduleTest(unittest.TestCase):
         for stage in ('after_close', 'grade_calls'):
             self.assertLessEqual(STAGE_TIME_LIMIT_MINUTES[stage], DEFAULTS.after_close.retry_minutes)
 
+    def test_evening_names_and_a_single_run_window(self):
+        names = [e.name for e in build_schedules(DEFAULTS) if e.name.startswith('intel-after-close')]
+        self.assertEqual(names, ['intel-after-close', *(f'intel-after-close-retry{n}' for n in range(1, 11))])
+        settings = DEFAULTS.model_copy(update={
+            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '17:15'})})
+        runs = [e for e in build_schedules(settings) if e.name.startswith('intel-after-close')]
+        self.assertEqual([(e.name, e.schedule.hour, e.schedule.minute) for e in runs],
+                         [('intel-after-close', {17}, {15})])
+
     def test_evening_window_must_not_end_before_it_starts(self):
         settings = DEFAULTS.model_copy(update={
             'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '17:00'})})

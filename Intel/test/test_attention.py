@@ -1,13 +1,14 @@
 """WP5.1 attention metrics: pure functions (explicit as_of, no Mongo)."""
 import math
 import unittest
+from statistics import fmean, pstdev
 from datetime import date, datetime, timedelta
 
 from intel.config import DEFAULTS
 from intel.config.defaults import AttentionCfg
 from intel.scoring.attention import (Mention, Tier, age_days, attention_trend, ewma, is_reactivated,
                                      latest_sightings, news_share, quiet_dates, quiet_hours,
-                                     sentiment_measures, window_counts)
+                                     sentiment_measures, series_trend, window_counts)
 
 CFG = DEFAULTS.attention
 CFG_TZ = DEFAULTS.lifecycle.market_tz
@@ -192,6 +193,33 @@ class SessionHoursTest(unittest.TestCase):
         self.assertEqual(min(hours), datetime(2026, 11, 28, 5))
         self.assertEqual(max(hours), datetime(2026, 11, 29, 4))
         self.assertEqual(len(hours), 24)
+
+
+class DailySeriesTrendTest(unittest.TestCase):
+    def test_a_daily_series_uses_the_half_lives_in_days(self):
+        values = [1.0] * 20 + [4.0] * 11
+        got = series_trend(values, seeded=True, cfg=CFG, steps_per_day=1)
+        short = ewma(values, CFG.short_half_life_hours / 24, seed=1.0)
+        long = ewma(values, CFG.long_half_life_hours / 24, seed=1.0)
+        self.assertAlmostEqual(got.attn_ratio, short / long)
+        earlier = ewma(values[:-1], CFG.short_half_life_hours / 24, 1.0) / ewma(values[:-1], 7.0, 1.0)
+        self.assertAlmostEqual(got.attn_accel, short / long - earlier)
+        self.assertAlmostEqual(got.attn_z30, (4.0 - fmean(values[:-1])) / max(CFG.z_std_floor, pstdev(values[:-1])))
+
+    def test_a_flat_daily_series_reads_flat(self):
+        got = series_trend([3.0] * 31, seeded=True, cfg=CFG, steps_per_day=1)
+        self.assertEqual((got.attn_ratio, got.attn_accel, got.attn_z30), (1.0, 0.0, 0.0))
+
+    def test_the_minimum_long_level_scales_to_a_day(self):
+        low = 0.04 * 24
+        self.assertIsNone(series_trend([low] * 31, seeded=True, cfg=CFG, steps_per_day=1).attn_ratio)
+        self.assertIsNotNone(series_trend([0.06 * 24] * 31, seeded=True, cfg=CFG, steps_per_day=1).attn_ratio)
+
+    def test_the_hourly_trend_is_the_series_trend_of_its_hours(self):
+        rows = series([1] * 24 * 30 + [10] * 24)
+        got = attention_trend(rows, first_hour=AS_OF - timedelta(days=60), as_of=AS_OF, cfg=CFG)
+        values = [rows.get(AS_OF - timedelta(hours=h), 0.0) for h in range(24 * 31, 0, -1)]
+        self.assertEqual(got, series_trend(values, seeded=True, cfg=CFG))
 
 
 class TrendTest(unittest.TestCase):

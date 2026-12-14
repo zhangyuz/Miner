@@ -181,11 +181,12 @@ def ewma(values: Sequence[float], half_life_hours: float, seed: float = 0.0) -> 
     return level
 
 
-def _ratio(values: Sequence[float], seed: float, cfg: AttentionCfg) -> float | None:
-    long = ewma(values, cfg.long_half_life_hours, seed)
-    if long < cfg.min_long_ewma:
+def _ratio(values: Sequence[float], seed: float, cfg: AttentionCfg, steps_per_day: int) -> float | None:
+    per_step = steps_per_day / DAY_HOURS
+    long = ewma(values, cfg.long_half_life_hours * per_step, seed)
+    if long < cfg.min_long_ewma / per_step:
         return None
-    return ewma(values, cfg.short_half_life_hours, seed) / long
+    return ewma(values, cfg.short_half_life_hours * per_step, seed) / long
 
 
 def trend_start(as_of: datetime, cfg: AttentionCfg) -> datetime:
@@ -244,14 +245,30 @@ def hourly_series(rows: Mapping[datetime, float], first_hour: datetime, as_of: d
     return values
 
 
-def _z_score(values: Sequence[float], cfg: AttentionCfg) -> float | None:
-    """Last 24 h against the preceding full 24 h blocks (``baseline_days`` at most)."""
-    blocks = [sum(values[end - DAY_HOURS:end])
-              for end in range(len(values) - DAY_HOURS, DAY_HOURS - 1, -DAY_HOURS)][:cfg.baseline_days]
+def _z_score(values: Sequence[float], cfg: AttentionCfg, steps_per_day: int) -> float | None:
+    """The last day against the preceding full day blocks (``baseline_days`` at most)."""
+    day = steps_per_day
+    blocks = [sum(values[end - day:end]) for end in range(len(values) - day, day - 1, -day)][:cfg.baseline_days]
     if len(blocks) < cfg.min_baseline_days:
         return None
     spread = max(pstdev(blocks), cfg.z_std_floor)
-    return (sum(values[-DAY_HOURS:]) - fmean(blocks)) / spread
+    return (sum(values[-day:]) - fmean(blocks)) / spread
+
+
+def series_trend(values: Sequence[float], seeded: bool, cfg: AttentionCfg,
+                 steps_per_day: int = DAY_HOURS) -> Trend:
+    """``attn_ratio``, ``attn_accel`` and ``attn_z30`` of a mentions series, oldest first, with
+    ``steps_per_day`` values a day (24: the hourly rows; 1: a daily series such as the replay's GDELT share).
+    Half-lives, the accel lag and ``min_long_ewma`` are configured in hours and scaled to the step; z compares
+    day sums. ``seeded``: both EWMAs start from the first day's mean (history before the series exists),
+    else from 0."""
+    seed = fmean(values[:steps_per_day]) if seeded and values else 0.0
+    ratio = _ratio(values, seed, cfg, steps_per_day)
+    lag = max(1, round(cfg.accel_lag_hours * steps_per_day / DAY_HOURS))
+    earlier = _ratio(values[:-lag], seed, cfg, steps_per_day) if len(values) > lag else None
+    accel = ratio - earlier if ratio is not None and earlier is not None else None
+    return Trend(attn_ratio=finite_or_none(ratio), attn_accel=finite_or_none(accel),
+                 attn_z30=finite_or_none(_z_score(values, cfg, steps_per_day)))
 
 
 def attention_trend(rows: Mapping[datetime, float], first_hour: datetime, as_of: datetime,
@@ -265,13 +282,7 @@ def attention_trend(rows: Mapping[datetime, float], first_hour: datetime, as_of:
     if floor_hour(as_of) - known < timedelta(days=cfg.min_history_days):
         return Trend(attn_ratio=None, attn_accel=None, attn_z30=None)
     values = hourly_series(rows, first_hour, as_of, cfg, covered_from, quiet)
-    seed = fmean(values[:DAY_HOURS]) if floor_hour(first_hour) < known and values else 0.0
-    ratio = _ratio(values, seed, cfg)
-    lag = cfg.accel_lag_hours
-    earlier = _ratio(values[:-lag], seed, cfg) if len(values) > lag else None
-    accel = ratio - earlier if ratio is not None and earlier is not None else None
-    return Trend(attn_ratio=finite_or_none(ratio), attn_accel=finite_or_none(accel),
-                 attn_z30=finite_or_none(_z_score(values, cfg)))
+    return series_trend(values, seeded=floor_hour(first_hour) < known, cfg=cfg)
 
 
 def age_days(first_seen: datetime, as_of: datetime) -> float:

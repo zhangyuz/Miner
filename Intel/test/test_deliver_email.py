@@ -338,6 +338,15 @@ class RenderTest(unittest.TestCase):
         self.assertNotRegex(out.subject, r'[\r\n]')
         self.assertLessEqual(len(out.subject), S.email.subject_chars)
 
+    def test_invisible_and_bidi_characters_stripped(self):
+        self.assertEqual(em.cut('AAPL\u202e跌停', 50), 'AAPL跌停')
+        hidden = ''.join(map(chr, [*range(0x202a, 0x202f), *range(0x2066, 0x206a),
+                                   *range(0x200b, 0x2010), 0xfeff, *range(0x80, 0xa0)]))
+        self.assertEqual(em.cut(f'a{hidden}b', 50), 'ab')
+        out = em.render_breaking(fed_cut_payload(title_zh='AAPL\u202e跌停\u200b'), S)
+        self.assertEqual(out.subject, '【突发】AAPL跌停')
+        self.assertNotIn('\u202e', out.html + out.text)
+
     def test_long_title_truncated(self):
         long = '超长标题' * 200
         out = em.render_breaking(fed_cut_payload(title_zh=long, reason_zh='理' * 1000), S)

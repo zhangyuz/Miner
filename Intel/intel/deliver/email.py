@@ -63,7 +63,9 @@ _MAX_URL = 2000
 _ITEM_KIND_SOURCE = {'tweet': 'x_account', 'news': 'rss', 'video': 'youtube'}
 _TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
 _UPDATE_TAGS = re.compile(r'^(?:\s*\[[^\]\n]{0,80}\])+\s*')   # WP3.2 '[authors>=N]', '[related st_..]'
-_CONTROL = re.compile(r'[\x00-\x1f\x7f  ]')
+_CONTROL = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')           # line breaks/controls -> space
+# Invisible text: C1 controls, zero-width and directional marks, bidi embeddings/isolates, BOM.
+_INVISIBLE = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
 _SPACE = re.compile(r'\s+')
 
 
@@ -244,8 +246,9 @@ BRIEF_SYSTEM = """\
 # ---------------------------------------------------------------- text helpers
 
 def cut(value: str, limit: int) -> str:
-    """Whitespace collapsed (no control characters), at most ``limit`` characters (… when cut)."""
-    text = _SPACE.sub(' ', _CONTROL.sub(' ', value or '')).strip()
+    """Whitespace collapsed, control/invisible/bidi characters removed, at most ``limit`` characters
+    (… when cut). Every rendered string and the subject pass through here."""
+    text = _SPACE.sub(' ', _CONTROL.sub(' ', _INVISIBLE.sub('', value or ''))).strip()
     return text if len(text) <= limit else text[:max(limit - 1, 0)].rstrip() + '…'
 
 
@@ -280,7 +283,7 @@ def _fmt(value: datetime | None, settings: IntelSettings) -> str:
 
 
 def _kinds(kinds: Sequence[str]) -> str:
-    return '、'.join(dict.fromkeys(_KIND_ZH.get(k, k) for k in kinds)) or '—'
+    return '、'.join(dict.fromkeys(_KIND_ZH.get(k, cut(k, 20)) for k in kinds)) or '—'
 
 
 def _tickers(tickers: Sequence[str], limit: int = 12) -> str:
@@ -358,7 +361,7 @@ def _story_text(s: StoryLine, settings: IntelSettings) -> list[str]:
 def _theme_meta(t: ThemeLine) -> str:
     parts = []
     if t.stage:
-        parts.append(f'阶段 {_STAGE_ZH.get(t.stage, t.stage)}')
+        parts.append(f'阶段 {_STAGE_ZH.get(t.stage, cut(t.stage, 20))}')
     if t.score is not None:
         parts.append(f'分数 {_num(t.score)}')
     if t.tickers:
@@ -391,7 +394,7 @@ def _theme_text(t: ThemeLine, settings: IntelSettings) -> list[str]:
 
 def _call_line(c: CallLine, settings: IntelSettings) -> str:
     return (f'{cut(c.name_zh, settings.email.title_chars) or c.theme_id} · '
-            f'{_DIRECTION_ZH.get(c.direction, c.direction)} · 分数 {_num(c.score)} · {c.trade_date} · '
+            f'{_DIRECTION_ZH.get(c.direction, cut(c.direction, 20))} · 分数 {_num(c.score)} · {cut(c.trade_date, 20)} · '
             f'5日超额 {_pct(c.excess_5d)} · 20日超额 {_pct(c.excess_20d)}')
 
 
@@ -401,7 +404,7 @@ def _video_line(v: VideoLine, settings: IntelSettings) -> str:
 
 
 def _footer(ref: str) -> str:
-    return f'Miner 情报 · {ref} · 只发给本人，请勿转发'
+    return f'Miner 情报 · {cut(ref, 80)} · 只发给本人，请勿转发'
 
 
 def render_breaking(payload: BreakingPayloadLike, settings: IntelSettings) -> Rendered:

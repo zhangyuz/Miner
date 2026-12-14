@@ -13,13 +13,15 @@ SMTP_TIMEOUT_S = 30
 def _send(subject: str, fill: Callable[[EmailMessage], None], receivers: list[str]) -> bool:
     """Build (``fill`` sets the body) and send one message through Gmail (credentials from env
     ``MAIL_SENDER``/``MAIL_SENDER_PWD``). Never raises: a message that cannot be built (e.g. a line
-    break in the subject) or sent returns False."""
+    break in the subject) or sent returns False. Once the server accepted the message it returns
+    True, even if closing the session fails afterwards (a False would make callers send it again)."""
     sender = os.environ.get('MAIL_SENDER', '')
     password = os.environ.get('MAIL_SENDER_PWD', '')
     receivers = [r.strip() for r in receivers if r.strip()]
     if not (sender and password and receivers):
         _logger.error('Email not sent: MAIL_SENDER, MAIL_SENDER_PWD or receivers missing')
         return False
+    accepted = False
     try:
         msg = EmailMessage()
         msg['Subject'] = subject
@@ -30,11 +32,15 @@ def _send(subject: str, fill: Callable[[EmailMessage], None], receivers: list[st
                               timeout=SMTP_TIMEOUT_S) as server:
             server.login(sender, password)
             server.sendmail(sender, receivers, msg.as_string())
-        _logger.info('Email sent to %d receiver(s): %s', len(receivers), subject)
-        return True
+            accepted = True
     except Exception as exc:  # pylint: disable=broad-exception-caught
-        _logger.error('Failed to send email %r: %s', subject, type(exc).__name__)
-        return False
+        if not accepted:
+            _logger.error('Failed to send email %r: %s', subject, type(exc).__name__)
+            return False
+        _logger.warning('Email %r accepted; closing the SMTP session failed: %s', subject,
+                        type(exc).__name__)
+    _logger.info('Email sent to %d receiver(s): %s', len(receivers), subject)
+    return True
 
 
 def send_plain_email(subject: str, body: str, receivers: list[str]) -> bool:

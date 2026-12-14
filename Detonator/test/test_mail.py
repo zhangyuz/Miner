@@ -51,6 +51,28 @@ class SendPlainEmailTest(TestCase):
         self.assertFalse(send_plain_email('s', 'b', ['a@example.com']))
 
 
+class AcceptedThenQuitFailsTest(TestCase):
+    """Gmail accepted the message; only closing the session failed. Reporting False would make the
+    caller send the same mail again (review_C M3)."""
+
+    @patch.dict(os.environ, CREDS, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_quit_failure_after_sendmail_still_counts_as_sent(self, ssl_cls):
+        for error in (smtplib.SMTPResponseException(421, b'closing'), TimeoutError('quit timed out'),
+                      smtplib.SMTPServerDisconnected('gone')):
+            with self.subTest(error=type(error).__name__):
+                ssl_cls.return_value.__exit__.side_effect = error
+                self.assertTrue(send_plain_email('s', 'b', ['a@example.com']))
+
+    @patch.dict(os.environ, CREDS, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_sendmail_failure_is_not_sent(self, ssl_cls):
+        server = ssl_cls.return_value.__enter__.return_value
+        server.sendmail.side_effect = smtplib.SMTPRecipientsRefused({'a@example.com': (550, b'no')})
+        ssl_cls.return_value.__exit__.side_effect = smtplib.SMTPServerDisconnected('gone')
+        self.assertFalse(send_plain_email('s', 'b', ['a@example.com']))
+
+
 class SendHtmlEmailTest(TestCase):
     @patch.dict(os.environ, CREDS, clear=True)
     @patch('detonator._mail.smtplib.SMTP_SSL')

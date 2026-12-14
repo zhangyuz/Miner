@@ -3,6 +3,8 @@
 Nothing here writes, creates indexes or reads the clock except ``search`` (when no ``now`` is given).
 Filters are validated (``InvalidQuery`` names the bad field) and every query is bounded by a limit
 and ``MAX_TIME_MS``. At most ``MAX_CONCURRENT_QUERIES`` queries run at once per process (``Busy``).
+``KINDS``, ``STAGES``, ``STATUSES``, ``DIRECTIONS`` and ``PERIODS`` are the value sets of the contract
+enums (checked against ``intel.contracts`` by the consistency test).
 """
 from __future__ import annotations
 
@@ -24,7 +26,6 @@ from ._models import (CallView, ItemCursor, ItemPage, ItemView, LineageEventView
 ITEMS, STORIES, THEMES, METRICS, CALLS = (
     'intel_item', 'intel_story', 'intel_theme', 'intel_theme_metric', 'intel_call')
 
-# Value sets of the contract enums (checked against intel.contracts by the consistency test).
 KINDS = frozenset({'tweet', 'video', 'news'})
 STAGES = frozenset({'nascent', 'emerging', 'mainstream', 'crowded', 'fading', 'dormant'})
 STATUSES = frozenset({'active', 'dormant', 'merged'})
@@ -80,8 +81,6 @@ def translate_db_errors(fn, *args, **kwargs):
         raise Unavailable('intel database unavailable') from error
 
 
-# ---------------------------------------------------------------- argument checks
-
 def normalize_symbol(text: str) -> str:
     """Same normalisation as ``intel.contracts.Symbol``: strip, drop ``$``, upper-case."""
     sym = str(text).strip().lstrip('$').upper()
@@ -123,8 +122,6 @@ def _match(pattern: re.Pattern, value: str | None, field: str) -> str | None:
     return value
 
 
-# ---------------------------------------------------------------- Mongo helpers
-
 def _find(db: Database, name: str, flt: dict, sort: list[tuple[str, int]], limit: int) -> list[dict]:
     return _gated(lambda: list(db[name].find(flt, {'_id': 0}).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
 
@@ -150,8 +147,6 @@ def _find_previews(db: Database, flt: dict, sort: list[tuple[str, int]], limit: 
         db[ITEMS].find(flt, _PREVIEW_PROJECTION).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
     return [ItemView.model_validate(d) for d in docs]
 
-
-# ---------------------------------------------------------------- items and stories
 
 def _item_filter(kind: str | None, ticker: str | None) -> dict[str, Any]:
     flt: dict[str, Any] = {}
@@ -244,8 +239,6 @@ def story_detail(db: Database, story_id: str, *, item_limit: int = L.DEFAULT_DET
     return StoryDetail(story=StoryView.model_validate(doc), items=items[:limit], items_truncated=len(items) > limit)
 
 
-# ---------------------------------------------------------------- themes and calls
-
 def list_themes(db: Database, *, status: str | None = 'active', stage: str | None = None,
                 limit: int = L.DEFAULT_THEMES) -> list[ThemeView]:
     """Most recently active themes first. ``status=None`` lists every status, merged ones included."""
@@ -293,8 +286,6 @@ def list_calls(db: Database, *, theme_id: str | None = None, direction: str | No
     docs = _find(db, CALLS, flt, [('trade_date', DESCENDING)], limit)
     return [CallView.model_validate(d) for d in docs]
 
-
-# ---------------------------------------------------------------- drill-down and search
 
 def ticker_view(db: Database, symbol: str, *, since: datetime | None = None,
                 limit: int = L.DEFAULT_LIMIT) -> TickerView:
@@ -355,7 +346,8 @@ def _term_clause(term: str, fields: tuple[str, ...], symbol_field: str | None) -
 def search(db: Database, q: str, *, days: int = L.SEARCH_DEFAULT_DAYS, limit: int = 20,
            now: datetime | None = None) -> SearchResult:
     """Keyword search (every term must match) over items and stories of the last ``days`` and over
-    themes (merged ones excluded). Not semantic: see the WP7.3 plan, decision 2."""
+    themes (merged ones excluded: their survivor carries the narrative, usually in the same words). Not
+    semantic: see the WP7.3 plan, decision 2."""
     terms = _terms(q)
     days = _limit(days, L.SEARCH_MAX_DAYS, 'days')
     limit = _limit(limit)
@@ -369,7 +361,6 @@ def search(db: Database, q: str, *, days: int = L.SEARCH_DEFAULT_DAYS, limit: in
                            [('published_at', DESCENDING)], limit)
     stories = _find(db, STORIES, flt(('title_zh',), 'tickers', {'last_seen': {'$gte': start}, 'merged_into': None}),
                     [('last_seen', DESCENDING)], limit)
-    # Merged themes are left out: their survivor carries the narrative (and usually the same words).
     themes = _find(db, THEMES, flt(('name_zh', 'name_en', 'description', 'keywords'), 'basket.symbol',
                                    {'status': {'$ne': 'merged'}}),
                    [('last_active', DESCENDING)], limit)

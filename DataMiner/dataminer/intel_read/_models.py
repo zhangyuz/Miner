@@ -28,8 +28,6 @@ class View(BaseModel):
     DERIVED: ClassVar[frozenset[str]] = frozenset()
 
 
-# ---------------------------------------------------------------- items
-
 class TickerMentionView(View):
     symbol: str
     source: str = Field(description='cashtag | symbol | name | llm')
@@ -85,8 +83,6 @@ class ItemPage(BaseModel):
         'polling: pass as fetched_since/fetched_since_id next time, null when nothing new (keep yours)'))
 
 
-# ---------------------------------------------------------------- stories
-
 class StoryView(View):
     OMITTED: ClassVar[frozenset[str]] = frozenset({    # pipeline bookkeeping
         'assigned_at', 'breaking_checked_at', 'breaking_checked_authors', 'breaking_check_requests',
@@ -111,8 +107,6 @@ class StoryDetail(BaseModel):
     items: list[ItemView] = Field(description='oldest first')
     items_truncated: bool = Field(default=False, description='the story has more items than returned')
 
-
-# ---------------------------------------------------------------- themes
 
 class BasketMemberView(View):
     symbol: str
@@ -197,8 +191,6 @@ class ThemeDetail(BaseModel):
     stories: list[StoryView] = Field(description='most recently active first')
     calls: list[CallView] = Field(description='newest trade date first')
 
-
-# ---------------------------------------------------------------- composite answers
 
 class TickerView(BaseModel):
     symbol: str

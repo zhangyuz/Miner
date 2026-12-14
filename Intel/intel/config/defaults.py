@@ -495,6 +495,41 @@ class StoryClusterCfg(Section):
     centroid_min: Annotated[float, Field(gt=0, le=1)] = 0.55
 
 
+Share = Annotated[float, Field(gt=0, le=1)]
+
+
+class ThemeDiscoverCfg(Section):
+    """Theme discovery and naming (WP4.2, plan docs/superpowers/plans/2026-12-13-intel-wp4.2.md).
+    The window and the gates (events, authors, source kinds) are ``ThemeCfg``; the basket cap is
+    ``theme.basket_max_weight`` and its member bounds ``price.basket_min_members/max_members``.
+    HDBSCAN and cohesion values were calibrated on the WP8.1 corpus with the production model."""
+    min_cluster_size: Count = 5               # HDBSCAN
+    min_samples: Count = 3                    # HDBSCAN core distance: k-th neighbour, the point included
+    min_cohesion: Share = 0.65                # mean cosine of member stories to the cluster centroid
+    max_pool: Count = 3000                    # most recent unassigned stories clustered (dense n x n)
+    max_named_per_round: Count = 5            # LLM theme_name calls per round, at most
+    reject_overlap: Share = 0.5               # share of earlier rejected stories that skips a cluster
+    nearest_themes: Count = 5                 # existing themes shown to the LLM for the duplicate check
+    keywords: Count = 10
+    keyword_min_stories: Count = 2            # a keyword is used by at least this many member stories
+    keyword_item_chars: Count = 2000          # item text read for keywords (transcripts are long)
+    representatives: Count = 5                # member stories shown with their best item in full
+    prompt_stories: Count = 20                # member stories shown in the prompt, one line each beyond those
+    item_chars: Count = 600
+    line_chars: Count = 160
+    basket_min_stories: Count = 1             # stories that must mention a symbol for the first basket
+    name_max_chars: dict[str, Count] = {'zh': 40, 'en': 80}
+    description_max_chars: Count = 500
+    vector_batch: Count = 512                 # item vectors read from Qdrant per request
+    extra_stopwords: list[str] = []
+
+    @model_validator(mode='after')
+    def _names(self) -> ThemeDiscoverCfg:
+        if set(self.name_max_chars) != {'zh', 'en'}:
+            raise ValueError(f'name_max_chars keys must be zh, en: {sorted(self.name_max_chars)}')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -513,6 +548,7 @@ class IntelSettings(Section):
     embed: EmbedCfg = EmbedCfg()
     annotate: AnnotateCfg = AnnotateCfg()
     stories: StoryClusterCfg = StoryClusterCfg()
+    discover: ThemeDiscoverCfg = ThemeDiscoverCfg()
 
 
 DEFAULTS = IntelSettings()

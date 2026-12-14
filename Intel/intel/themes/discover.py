@@ -362,11 +362,12 @@ class _Round:
     # ------------------------------------------------------------ writes
 
     def _claim(self, cand: Candidate, theme_id: str) -> None:
-        """Stories' primary theme, then their items' payload (primary + secondaries)."""
+        """Stories' primary theme (and ``assigned_at`` = now, so WP4.1 does not re-decide a story
+        clustered after its last assignment), then their items' payload (primary + secondaries)."""
         for story in cand.stories:
             secondary = [t for t in story.secondary_theme_ids if t != theme_id]
             set_fields(self.db, Story, {'story_id': story.story_id}, primary_theme_id=theme_id,
-                       secondary_theme_ids=secondary)
+                       secondary_theme_ids=secondary, assigned_at=self.now)
             self.vectors.set_item_payload([i.item_id for i in self.items[story.story_id]],
                                           theme_ids=[theme_id, *secondary])
 

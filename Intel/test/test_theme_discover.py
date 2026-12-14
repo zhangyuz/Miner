@@ -203,6 +203,8 @@ class DiscoverRoundTest(DiscoverDbTest):
         self.assertEqual({m.symbol: m.weight for m in theme.basket}, {'OKLO': 0.25, 'CEG': 0.25})
         self.assertIn('reactor', theme.keywords)
         self.assertEqual({self.primary(s) for s in a}, {theme.theme_id})
+        # assignment (WP4.1) re-decides a story whose assigned_at is older than its clustered_at
+        self.assertEqual({get(self.db, Story, story_id=s).assigned_at for s in a}, {NOW})
         payload = self.payload_themes()
         for s in a:
             for item in find(self.db, Item, {'story_id': s}):

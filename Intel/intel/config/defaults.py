@@ -529,6 +529,7 @@ class ThemeDiscoverCfg(Section):
     name_max_chars: dict[str, Count] = {'zh': 40, 'en': 80}
     description_max_chars: Count = 500
     vector_batch: Count = 512                 # item vectors read from Qdrant per request
+    story_items: Count = 50                   # newest items per story read (vector, keywords, prompt)
     extra_stopwords: list[str] = []
 
     @model_validator(mode='after')

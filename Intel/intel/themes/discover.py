@@ -5,8 +5,9 @@
 1. **repair** an unfinished creation of an earlier round (below);
 2. **pool**: live stories (``merged_into`` null) that assignment saw (``assigned_at`` set) and left without a
    primary theme, last seen within ``theme.discover_window_days``; at most ``discover.max_pool``, newest first;
-3. **story vectors**: normalised mean of the stored item vectors, retweets left out (a story of retweets only
-   uses them); stories without any vector are left out;
+3. **story vectors**: normalised mean of the stored item vectors (float32) of its newest
+   ``discover.story_items`` items, retweets left out (a story of retweets only uses them); stories without any
+   vector are left out;
 4. **clusters**: ``hdbscan_labels`` (numpy HDBSCAN, euclidean on unit vectors);
 5. **gates** per cluster: ≥ ``theme.min_events`` stories, ≥ ``theme.min_authors`` distinct independent authors
    (non-retweet items), ≥ ``theme.min_source_kinds`` source families (X lists/accounts = x, RSS/GDELT = news,
@@ -168,12 +169,21 @@ def load_pool(db: Database, settings: IntelSettings, now: datetime) -> tuple[lis
     return sorted(stories[:cap], key=lambda s: (s.first_seen, s.story_id)), capped
 
 
-def _story_items(db: Database, story_ids: Sequence[str]) -> dict[str, list[Item]]:
-    out: dict[str, list[Item]] = {sid: [] for sid in story_ids}
-    for item in find(db, Item, {'story_id': {'$in': list(story_ids)}},
-                     sort=[('published_at', 1), ('item_id', 1)]):
-        out[item.story_id].append(item)
-    return out
+def _story_items(db: Database, stories: Sequence[Story], cap: int) -> dict[str, list[Item]]:
+    """Each story's newest ``cap`` items, oldest first: stories within the cap in batched queries, each
+    bigger one in its own newest-first query (a folded story can hold thousands of items)."""
+    out: dict[str, list[Item]] = {s.story_id: [] for s in stories}
+    small = [s.story_id for s in stories if s.item_count <= cap]
+    for start in range(0, len(small), 500):
+        for item in find(db, Item, {'story_id': {'$in': small[start:start + 500]}},
+                         sort=[('published_at', 1), ('item_id', 1)]):
+            out[item.story_id].append(item)
+    for story in stories:
+        if story.item_count > cap:
+            newest = find(db, Item, {'story_id': story.story_id},
+                          sort=[('published_at', -1), ('item_id', -1)], limit=cap)
+            out[story.story_id] = newest[::-1]
+    return {sid: items[-cap:] for sid, items in out.items()}
 
 
 def _own_items(items: Sequence[Item]) -> list[Item]:
@@ -186,7 +196,7 @@ def _item_vectors(vectors: VectorStore, item_ids: Sequence[str], batch: int) -> 
     out: dict[str, np.ndarray] = {}
     for start in range(0, len(item_ids), batch):
         got = vectors.item_vectors(list(item_ids[start:start + batch]))
-        out.update({k: _unit(np.asarray(v, dtype=float)) for k, v in got.items()})
+        out.update({k: _unit(np.asarray(v, dtype=np.float32)) for k, v in got.items()})
     return out
 
 
@@ -267,7 +277,7 @@ class _Round:
     # ------------------------------------------------------------ clustering
 
     def story_vectors(self, pool: list[Story]) -> dict[str, np.ndarray]:
-        self.items = _story_items(self.db, [s.story_id for s in pool])
+        self.items = _story_items(self.db, pool, self.cfg.story_items)
         wanted = [i.item_id for s in pool for i in _own_items(self.items[s.story_id])]
         self.item_vecs = _item_vectors(self.vectors, wanted, self.cfg.vector_batch)
         out = {}
@@ -406,9 +416,10 @@ class _Round:
                    assigned_at=self.now)
 
     def _payload_write(self, story: Story, theme_id: str) -> None:
+        """Every item of the story (``self.items`` holds only the newest ``discover.story_items``)."""
         secondary = [t for t in story.secondary_theme_ids if t != theme_id]
-        self.vectors.set_item_payload([i.item_id for i in self.items[story.story_id]],
-                                      theme_ids=[theme_id, *secondary])
+        item_ids = [i.item_id for i in find(self.db, Item, {'story_id': story.story_id})]
+        self.vectors.set_item_payload(item_ids, theme_ids=[theme_id, *secondary])
 
     def _claim(self, cand: Candidate, theme_id: str) -> None:
         """New theme: the stories first (the claim ``repair`` undoes), then their items' payload."""

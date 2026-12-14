@@ -55,6 +55,7 @@ class DiscoverCfgTest(unittest.TestCase):
         self.assertEqual((cfg.reject_ttl_hours, cfg.fail_ttl_hours), (24, 6))
         self.assertEqual((cfg.nearest_themes, cfg.keywords, cfg.representatives), (5, 10, 5))
         self.assertEqual(cfg.name_max_chars, {'zh': 40, 'en': 80})
+        self.assertEqual(cfg.story_items, 50)
 
     def test_rejects_bad_values(self):
         for bad in ({'min_cohesion': 0}, {'reject_overlap': 1.5}, {'max_pool': 0}, {'min_cluster_size': 1},
@@ -277,6 +278,29 @@ class DiscoverRoundTest(DiscoverDbTest):
         self.run_round(self.llm(('reactor', A_NAME)))
         theme, = self.themes()
         self.assertEqual({self.primary(s) for s in a}, {theme.theme_id})
+
+    def test_story_items_capped_newest_first_float32(self):
+        # a story is read through its newest discover.story_items items; vectors are float32
+        far = [unit((14, 1.0))] * 3
+        sid = self.story([*far, unit((0, 1.0)), unit((0, 1.0), (3, 0.2))], authors=['o1', 'o2', 'o3', 'n1', 'n2'])
+        cfg = settings(story_items=2)
+        pool, _ = load_pool(self.db, cfg, NOW)
+        rnd = disc._Round(self.db, cfg, self.vectors, self.llm(), NOW, disc.DiscoverResult())
+        vec = rnd.story_vectors(pool)[sid]
+        self.assertEqual(len(rnd.items[sid]), 2)
+        self.assertEqual({v.dtype for v in rnd.item_vecs.values()}, {np.dtype(np.float32)})
+        expected = np.mean([unit((0, 1.0)), unit((0, 1.0), (3, 0.2))], axis=0)
+        np.testing.assert_allclose(vec, expected / np.linalg.norm(expected), atol=1e-6)
+
+    def test_claim_writes_payload_of_every_item(self):
+        # the cap limits what is read, never which items get the theme in their payload
+        a = self.pool()
+        self.run_round(self.llm(('reactor', A_NAME)), settings(story_items=1))
+        theme, = self.themes()
+        payload = self.payload_themes()
+        for sid in a:
+            for item in find(self.db, Item, {'story_id': sid}):
+                self.assertEqual(payload[item.item_id], [theme.theme_id])
 
     def test_gates(self):
         cases = {

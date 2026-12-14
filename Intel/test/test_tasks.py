@@ -13,6 +13,7 @@ from celery.schedules import crontab
 from minerworkers import app
 
 from intel.config import DEFAULTS
+from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES
 from intel.contracts import RoundResult, StageState
 from intel.store import get
 from intel.tasks import UtcCrontab, build_schedules, ingest, process, register_schedules
@@ -75,12 +76,31 @@ class ScheduleTest(unittest.TestCase):
 
     def test_time_of_day_rows_on_weekdays(self):
         by_name = {e.name: e for e in build_schedules(DEFAULTS)}
-        for name, (hour, minute) in {'intel-after-close': (17, 15), 'intel-grade-calls': (17, 15),
-                                     'intel-premarket-brief': (8, 30),
+        for name, (hour, minute) in {'intel-premarket-brief': (8, 30),
                                      'intel-close-report': (17, 30)}.items():
             s = by_name[name].schedule
             self.assertEqual((s.hour, s.minute, s.day_of_week), ({hour}, {minute}, {1, 2, 3, 4, 5}))
             self.assertEqual(by_name[name].expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
+
+    def test_after_close_and_grading_rerun_through_the_evening(self):
+        entries = build_schedules(DEFAULTS)
+        expected = [(17 + (15 + 30 * n) // 60, (15 + 30 * n) % 60) for n in range(11)]
+        for name, task in (('intel-after-close', process.after_close), ('intel-grade-calls', process.grade_calls)):
+            with self.subTest(name=name):
+                runs = [e for e in entries if e.name == name or e.name.startswith(f'{name}-retry')]
+                self.assertTrue(all(e.task is task for e in runs))
+                got = [(h, m) for e in runs for h in e.schedule.hour for m in e.schedule.minute]
+                self.assertEqual(got, expected)
+                self.assertTrue(all(e.schedule.day_of_week == {1, 2, 3, 4, 5} for e in runs))
+                self.assertTrue(all(e.expires_s == int(30 * 60 * DEFAULTS.runtime.expires_fraction) for e in runs))
+        for stage in ('after_close', 'grade_calls'):
+            self.assertLessEqual(STAGE_TIME_LIMIT_MINUTES[stage], DEFAULTS.after_close.retry_minutes)
+
+    def test_evening_window_must_not_end_before_it_starts(self):
+        settings = DEFAULTS.model_copy(update={
+            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '17:00'})})
+        with self.assertRaises(ValueError):
+            build_schedules(settings)
 
     def test_gdelt_daily_at_six_utc_every_day(self):
         gdelt = {e.name: e for e in build_schedules(DEFAULTS)}['intel-gdelt']

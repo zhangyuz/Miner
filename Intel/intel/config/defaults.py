@@ -1077,6 +1077,27 @@ class CallCfg(Section):
     max_grade_age_days: Count = 60
 
 
+class AfterCloseCfg(Section):
+    """When the after-close round (and call grading) run and when a trade date counts as ready. The day's
+    bars come from the MinerService US daily chain, which starts at 17:00 ET and writes the benchmark and
+    basket members over the evening (ended near 20:30 ET), so the round reruns until the date is scored.
+    Times are ET on weekdays; the values are hand-set.
+
+    ``retry_minutes``/``last_run_time``: runs every ``retry_minutes`` from ``cadence.after_close_time`` up to
+    ``last_run_time``; a run whose dates are all scored does nothing.
+    ``min_bar_coverage``: a trade date is ready when the benchmark has its bar and at least this share of
+    the live baskets' symbols have a bar dated that day.
+    ``final_time``: from this time on an un-ready date is scored with the bars that exist (with a note).
+    ``catch_up_sessions``: trading sessions looked back for dates after the newest scored one (a missed
+    evening is filled by the next run); with nothing scored yet only the newest session is scored.
+    """
+    retry_minutes: Minutes = 30
+    last_run_time: HHMM = '22:15'
+    min_bar_coverage: Unit = 0.95
+    final_time: HHMM = '21:45'
+    catch_up_sessions: Count = 5
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -1103,6 +1124,7 @@ class IntelSettings(Section):
     lifecycle: LifecycleCfg = LifecycleCfg()
     scores: ScoreCfg = ScoreCfg()
     calls: CallCfg = CallCfg()
+    after_close: AfterCloseCfg = AfterCloseCfg()
 
 
     @model_validator(mode='after')

@@ -57,7 +57,7 @@ class DiscoverCfgTest(unittest.TestCase):
         self.assertEqual(cfg.name_max_chars, {'zh': 40, 'en': 80})
 
     def test_rejects_bad_values(self):
-        for bad in ({'min_cohesion': 0}, {'reject_overlap': 1.5}, {'max_pool': 0},
+        for bad in ({'min_cohesion': 0}, {'reject_overlap': 1.5}, {'max_pool': 0}, {'min_cluster_size': 1},
                     {'name_max_chars': {'zh': 40}}):
             with self.assertRaises(ValueError, msg=bad):
                 ThemeDiscoverCfg(**bad)

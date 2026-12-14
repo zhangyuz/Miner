@@ -509,7 +509,7 @@ class ThemeDiscoverCfg(Section):
     The window and the gates (events, authors, source kinds) are ``ThemeCfg``; the basket cap is
     ``theme.basket_max_weight`` and its member bounds ``price.basket_min_members/max_members``.
     HDBSCAN and cohesion values were calibrated on the WP8.1 corpus with the production model."""
-    min_cluster_size: Count = 5               # HDBSCAN
+    min_cluster_size: Annotated[int, Field(ge=2)] = 5     # HDBSCAN
     min_samples: Count = 3                    # HDBSCAN core distance: k-th neighbour, the point included
     min_cohesion: Share = 0.65                # mean cosine of member stories to the cluster centroid
     max_pool: Count = 3000                    # most recent unassigned stories clustered (dense n x n)

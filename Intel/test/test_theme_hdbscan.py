@@ -30,6 +30,18 @@ class HdbscanTest(unittest.TestCase):
         labels = hdbscan_labels(blobs(), 5, 3)
         self.assertEqual([int(labels[0]), int(labels[20]), int(labels[40])], [0, 1, 2])
 
+    def test_non_finite_rows_are_noise(self):
+        x = blobs()
+        bad = x.copy()
+        bad[3, 1], bad[25, 0], bad[61] = np.nan, np.inf, -np.inf
+        with self.assertLogs('intel.themes.hdbscan', 'WARNING') as logs:
+            labels = hdbscan_labels(bad, 5, 3)
+        self.assertIn('3 non-finite', logs.output[0])
+        self.assertEqual(labels[[3, 25, 61]].tolist(), [-1, -1, -1])
+        keep = np.ones(len(x), dtype=bool)
+        keep[[3, 25, 61]] = False
+        self.assertEqual(labels[keep].tolist(), hdbscan_labels(x[keep], 5, 3).tolist())
+
     def test_too_few_points_all_noise(self):
         self.assertEqual(hdbscan_labels(blobs()[:4], 5, 3).tolist(), [-1] * 4)
         self.assertEqual(hdbscan_labels(np.zeros((0, 3)), 5, 3).tolist(), [])

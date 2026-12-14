@@ -21,9 +21,12 @@ Labels are renumbered 0..k-1 by each cluster's first point (deterministic for eq
 """
 from __future__ import annotations
 
+import logging
 from collections import deque
 
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 _LAMBDA_MAX = 1e12
 _ROW_BLOCK = 256           # rows partitioned at a time for core distances
@@ -70,10 +73,17 @@ def _mst(graph: np.ndarray) -> list[tuple[int, int, float]]:
 
 
 def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np.ndarray:
-    """Cluster labels of the rows of ``x`` (-1 = noise; clusters 0..k-1 by first row)."""
+    """Cluster labels of the rows of ``x`` (-1 = noise; clusters 0..k-1 by first row). Rows with a
+    non-finite value are noise (logged); the others are clustered without them."""
     x = np.asarray(x, dtype=float)
     n = len(x)
     labels = np.full(n, -1, dtype=int)
+    finite = np.isfinite(x).all(axis=1) if x.ndim == 2 else np.ones(n, dtype=bool)
+    if not finite.all():
+        log.warning('hdbscan: %d non-finite rows of %d left out as noise: %s', int((~finite).sum()), n,
+                    np.flatnonzero(~finite)[:20].tolist())
+        labels[finite] = hdbscan_labels(x[finite], min_cluster_size, min_samples)
+        return labels
     if n < max(min_cluster_size, 2):
         return labels
 

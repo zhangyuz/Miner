@@ -9,7 +9,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Period, StageState, ThemeMetric
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import (attention_trend, due_hours, hourly_series, run_theme_metrics_round,
+from intel.scoring.attention import (ThemeData, attention_trend, due_hours, hourly_series, run_theme_metrics_round,
                                      theme_families, trend_start)
 from intel.store import find, upsert
 
@@ -264,7 +264,7 @@ class DiffusionAndNewsTest(IntelDbTestCase):
         self.assertEqual(row.source_kinds, 3.0)
         self.assertAlmostEqual(row.diffusion, 2 / 3)
         self.assertEqual(row.news_share, 0.25)
-        self.assertEqual(row.authors, 3.0)
+        self.assertEqual(row.authors, 2.0)
 
     def test_big_account_threshold_is_inclusive_and_unknown_authors_are_niche(self):
         t0 = END - timedelta(hours=1)
@@ -293,6 +293,21 @@ class DiffusionAndNewsTest(IntelDbTestCase):
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         row = hourly(self.db)[t0]
         self.assertEqual((row.authors, row.new_authors), (3.0, 2.0))
+
+
+    def test_a_non_ascii_byline_seen_before_in_other_case_is_not_new(self):
+        t0 = END - timedelta(hours=1)
+        before = story(11, t0 - timedelta(days=5), primary=T1)
+        now_story = story(12, t0, primary=T1)
+        store(self.db, themes=[theme(1, t0 - timedelta(days=6))], stories=[before, now_story],
+              items=[item(before.story_id, t0 - timedelta(days=5), 'ÉLODIE DURAND', kind='news',
+                          source_key='rss:wire'),
+                     item(now_story.story_id, t0 + timedelta(minutes=1), 'Élodie Durand', kind='news',
+                          source_key='rss:wire')])
+        data = ThemeData(self.db, DEFAULTS, frozenset({T1}), t0, END, {})
+        self.assertEqual(len(data.prior), 1)
+        got = data.counts(t0, END, CFG)
+        self.assertEqual((got.authors, got.new_authors), (1, 0))
 
 
 class GdeltTest(IntelDbTestCase):

@@ -46,7 +46,9 @@ MAINSTREAM_TIERS = frozenset({Tier.X_BIG, Tier.NEWS, Tier.YOUTUBE})
 
 @dataclass(frozen=True)
 class Mention:
-    """``rss``: the item came from one of our RSS feeds (``news_share`` numerator)."""
+    """``rss``: the item came from one of our RSS feeds (``news_share`` numerator). ``person``: the author is a
+    person or channel (X handle, YouTube channel, news byline); False for a feed without a byline, which counts
+    as one weighted voice per hour but is not an author (plan calib ruling 7)."""
     item_id: str
     author: str
     tier: Tier
@@ -54,6 +56,7 @@ class Mention:
     published_at: datetime
     stance: str | None = None
     rss: bool = False
+    person: bool = True
 
 
 @dataclass(frozen=True)
@@ -150,7 +153,7 @@ def window_counts(mentions: Iterable[Mention], start: datetime, as_of: datetime,
     heaviest = [_heaviest(group) for group in groups.values()]
     mentions_w = sum(m.weight for m in heaviest)
     mainstream_w = sum(m.weight for m in heaviest if m.tier in MAINSTREAM_TIERS)
-    authors = {m.author for m in inside}
+    authors = {m.author for m in inside if m.person}
     sentiment, disagreement, extreme = sentiment_measures(*_stance_votes(groups.values()), cfg)
     return WindowCounts(
         mentions_w=mentions_w,
@@ -251,6 +254,10 @@ def author_identity(author: str, source_key: str) -> str:
     return author.strip().lower() or source_key
 
 
+def is_person(author: str) -> bool:
+    return bool(author.strip())
+
+
 def theme_families(themes: Iterable[Theme]) -> dict[str, frozenset[str]]:
     """Live theme id → itself and every theme merged into it (``merged_into`` followed transitively)."""
     by_id = {t.theme_id: t for t in themes}
@@ -321,18 +328,23 @@ class ThemeData:
             item_id=i.item_id, author=author_identity(i.author, i.source_key), tier=_tier(i, followers, cfg),
             weight=source_weights.get(i.source_key, DEFAULT_SOURCE_WEIGHT) * weight[i.story_id],
             published_at=i.published_at, stance=i.ann.stance if i.ann else None,
-            rss=i.source_key.startswith(RSS_PREFIX)) for i in items]
+            rss=i.source_key.startswith(RSS_PREFIX), person=is_person(i.author)) for i in items]
         self.prior = self._sightings(db, sorted(weight), lookback, start) if weight else {}
 
     @staticmethod
     def _sightings(db: Database, story_ids: list[str], lookback: datetime,
                    start: datetime) -> dict[str, datetime]:
-        trimmed = {'$trim': {'input': '$author'}}
-        identity = {'$cond': [{'$eq': [trimmed, '']}, '$source_key', {'$toLower': trimmed}]}
+        """Grouped by the raw (author, source key) in Mongo, merged by ``author_identity`` in Python, so the
+        identity rule is the same as the window's (Mongo's ``$toLower`` is defined for ASCII only)."""
         rows = _item_collection(db).aggregate([
             {'$match': {'story_id': {'$in': story_ids}, 'published_at': {'$gte': lookback, '$lt': start}}},
-            {'$group': {'_id': identity, 'last': {'$max': '$published_at'}}}])
-        return {row['_id']: row['last'] for row in rows}
+            {'$group': {'_id': {'author': '$author', 'source_key': '$source_key'},
+                        'last': {'$max': '$published_at'}}}])
+        out: dict[str, datetime] = {}
+        for row in rows:
+            identity = author_identity(row['_id']['author'], row['_id']['source_key'])
+            out[identity] = max(out.get(identity, row['last']), row['last'])
+        return out
 
     def counts(self, start: datetime, as_of: datetime, cfg: AttentionCfg) -> WindowCounts:
         return window_counts(self.mentions, start, as_of,

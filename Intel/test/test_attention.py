@@ -13,10 +13,11 @@ H0 = datetime(2026, 12, 10, 14)
 AS_OF = H0 + timedelta(hours=1)
 
 
-def m(author, minute=0, *, hour=H0, tier=Tier.X_NICHE, weight=1.0, stance=None, item=None, rss=False):
+def m(author, minute=0, *, hour=H0, tier=Tier.X_NICHE, weight=1.0, stance=None, item=None, rss=False,
+      person=True):
     at = hour + timedelta(minutes=minute)
     return Mention(item_id=item or f'x:{author}{hour:%d%H}{minute}', author=author, tier=tier, weight=weight,
-                   published_at=at, stance=stance, rss=rss)
+                   published_at=at, stance=stance, rss=rss, person=person)
 
 
 def counts(mentions, start=H0, as_of=AS_OF, seen=None, cfg=CFG):
@@ -49,6 +50,14 @@ class WeightedMentionsTest(unittest.TestCase):
         self.assertIsNone(got.sentiment)
         self.assertIsNone(got.disagreement)
         self.assertIsNone(got.sentiment_extreme)
+
+
+class FeedVoiceTest(unittest.TestCase):
+    def test_a_feed_without_byline_counts_weight_but_is_no_author(self):
+        got = counts([m('alice', 1), m('rss:wire', 2, tier=Tier.NEWS, person=False),
+                      m('rss:wire', 3, tier=Tier.NEWS, person=False)])
+        self.assertEqual((got.mentions_w, got.authors, got.new_authors), (2.0, 1, 1))
+        self.assertEqual(got.diffusion, 0.5)
 
 
 class NewAuthorsTest(unittest.TestCase):

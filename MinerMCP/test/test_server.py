@@ -113,7 +113,8 @@ class McpEndToEndTest(TestCase):
         cls._ctx.__exit__(None, None, None)
 
     def serve(self, **overrides):
-        return ServerThread(create_app(settings(**overrides), self.service, clock=lambda: NOW))
+        return ServerThread(create_app(settings(**overrides), self.service, clock=lambda: NOW,
+                                       intel_db=lambda: self.db))
 
     def args(self, **kw):
         return {'ticker': 'aapl', 'start': '2025-01-01', 'end': '2026-12-01', 'interval': '1d',
@@ -132,7 +133,8 @@ class McpEndToEndTest(TestCase):
     def test_tool_listing_is_read_only_and_closed(self):
         with self.serve() as base:
             tools = {t.name: t for t in call(base, '__list__', None).tools}
-        self.assertEqual(set(tools), {'get_index_constituents', 'get_market_data', 'get_capabilities'})
+        self.assertEqual(set(tools), {'get_index_constituents', 'get_market_data', 'get_capabilities',
+                                      'intel_search', 'intel_themes', 'intel_theme', 'intel_ticker', 'intel_calls'})
         for tool in tools.values():
             self.assertTrue(tool.annotations.read_only_hint)
             self.assertFalse(tool.input_schema.get('additionalProperties', True))

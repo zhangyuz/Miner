@@ -395,6 +395,10 @@ class CollectTest(IntelDbTestCase):
         self.assertIsNone(brief.fading)
         self.assertIsNone(brief.calls)
 
+    def test_video_list_capped(self):
+        settings = IntelSettings.model_validate({'email': {'max_videos': 1}})
+        self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], ['视频甲'])
+
     def test_window_excludes_other_times(self):
         brief = em.collect_premarket(self.db, S, PRE_NOW)                  # window ends 13:30 UTC
         self.assertEqual((brief.breaking, brief.top_stories, brief.videos), ((), (), ()))

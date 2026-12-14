@@ -611,21 +611,26 @@ def _breaking(db: Database, start: datetime, end: datetime) -> list[Story]:
 
 
 def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[VideoLine]:
+    """Newest videos in the window with a zh summary: the long ``intel_youtube`` summary first, else
+    the item annotation's. Two bounded reads (documents can hold multi-MB transcripts)."""
     cfg = settings.email
-    items = find(db, Item, {'kind': ItemKind.VIDEO.value, 'published_at': {'$gte': start, '$lt': end}},
-                 sort=[('published_at', -1)], limit=cfg.max_videos * 3)
-    out = []
-    for item in items:
-        video = get(db, YoutubeVideo, video_id=item.item_id.split(':', 1)[1])
-        summary = (video.summary_zh if video else '') or (item.ann.summary_zh if item.ann else '')
-        if not summary:
-            continue
-        out.append(VideoLine(title=cut(item.title, cfg.title_chars), channel=cut(item.author, 40),
-                             summary=cut(summary, cfg.text_chars), published_at=item.published_at,
-                             url=safe_url(item.url)))
-        if len(out) >= cfg.max_videos:
-            break
-    return out
+    window = {'$gte': start, '$lt': end}
+    newest = [('published_at', -1)]
+    out: dict[str, VideoLine] = {}
+    for video in find(db, YoutubeVideo, {'summary_zh': {'$ne': ''}, 'published_at': window},
+                      sort=newest, limit=cfg.max_videos):
+        item = get(db, Item, item_id=f'yt:{video.video_id}')
+        out[video.video_id] = VideoLine(title=cut(video.title, cfg.title_chars),
+                                        channel=cut(item.author, 40) if item else '',
+                                        summary=cut(video.summary_zh, cfg.text_chars),
+                                        published_at=video.published_at, url=safe_url(video.url))
+    for item in find(db, Item, {'kind': ItemKind.VIDEO.value, 'ann': {'$ne': None},
+                                'published_at': window}, sort=newest, limit=cfg.max_videos):
+        out.setdefault(item.item_id.split(':', 1)[1], VideoLine(
+            title=cut(item.title, cfg.title_chars), channel=cut(item.author, 40),
+            summary=cut(item.ann.summary_zh, cfg.text_chars), published_at=item.published_at,
+            url=safe_url(item.url)))
+    return sorted(out.values(), key=lambda v: v.published_at, reverse=True)[:cfg.max_videos]
 
 
 def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> BriefInput:

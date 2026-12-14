@@ -16,7 +16,9 @@
    ``last_active`` → stories repointed (payloads first) → loser point deleted → survivor refreshed. Ids are never
    deleted or reused. No LLM confirmation (the entry has no client): the threshold is set high instead.
 5. **Baskets**: tickers of the live primary stories in ``theme.basket_window_days`` before ``last_active``, one vote
-   per story, weighted by ``scoring.price.basket_weights``; an empty result keeps the current basket.
+   per story, symbols with at least ``theme_assign.basket_min_stories`` votes, weighted by
+   ``scoring.price.basket_weights``. An existing (e.g. seeded) basket stays until the window holds
+   ``basket_seed_min_stories`` stories; an empty result keeps the current basket.
 6. **Split flag**: ``split_candidate`` = cosine(centroid, seed) < ``theme_assign.split_drift`` (written on change).
 
 Every step recomputes from Mongo, so a rerun or a replay after a crash converges. Single writer (``intel_process``,
@@ -212,10 +214,14 @@ class _Round:
 
     def basket(self, theme: Theme) -> bool:
         since = theme.last_active - timedelta(days=self.settings.theme.basket_window_days)
+        stories = find(self.db, Story, {'primary_theme_id': theme.theme_id, 'merged_into': None,
+                                        'last_seen': {'$gte': since}})
+        if theme.basket and len(stories) < self.cfg.basket_seed_min_stories:
+            return False                  # a seeded / earlier basket stays until enough stories exist
         votes: Counter[str] = Counter()
-        for story in find(self.db, Story, {'primary_theme_id': theme.theme_id, 'merged_into': None,
-                                           'last_seen': {'$gte': since}}):
+        for story in stories:
             votes.update(set(story.tickers))
+        votes = Counter({sym: n for sym, n in votes.items() if n >= self.cfg.basket_min_stories})
         price = self.settings.price
         basket: list[BasketMember] = basket_weights(
             votes, max_weight=self.settings.theme.basket_max_weight,

@@ -135,11 +135,12 @@ class MaintainTest(ThemeDbTest):
         self.story(4, e(1), tickers=['XYZ'], primary_theme_id=tid(9), secondary_theme_ids=[th])
         res = self.run_round()
         self.assertEqual(res.baskets, [th])
-        want = basket_weights({'NVDA': 2, 'AMD': 1}, max_weight=self.settings.theme.basket_max_weight,
+        # AMD has one vote: below theme_assign.basket_min_stories (2)
+        want = basket_weights({'NVDA': 2}, max_weight=self.settings.theme.basket_max_weight,
                               min_members=self.settings.price.basket_min_members,
                               max_members=self.settings.price.basket_max_members)
         self.assertEqual(self.get_theme(1).basket, want)
-        self.assertEqual({m.symbol for m in want}, {'NVDA', 'AMD'})
+        self.assertEqual({m.symbol for m in want}, {'NVDA'})
         self.assertEqual(self.run_round().baskets, [])                         # unchanged: not rewritten
 
     def test_basket_weights_follow_mentions(self):
@@ -149,9 +150,18 @@ class MaintainTest(ThemeDbTest):
             self.story(n, e(0), tickers=[sym], primary_theme_id=th)
         self.run_round()
         weights = {m.symbol: m.weight for m in self.get_theme(1).basket}
-        self.assertAlmostEqual(weights['AAA'], 0.25)
-        self.assertGreater(weights['BBB'], weights['CCC'])
-        self.assertAlmostEqual(sum(weights.values()), 1.0)
+        self.assertEqual(weights, {'AAA': 0.25, 'BBB': 0.25})       # single mentions left out
+
+    def test_seeded_basket_kept_until_enough_stories(self):
+        th = self.theme(1, e(0), basket=[BasketMember(symbol='LLY', weight=0.2)])
+        for n in range(3):
+            self.story(n, e(0), tickers=['NVDA'], primary_theme_id=th)
+        self.assertEqual(self.run_round().baskets, [])
+        self.assertEqual([m.symbol for m in self.get_theme(1).basket], ['LLY'])
+        for n in range(3, 5):
+            self.story(n, e(0), tickers=['NVDA'], primary_theme_id=th)
+        self.assertEqual(self.run_round().baskets, [th])
+        self.assertEqual([m.symbol for m in self.get_theme(1).basket], ['NVDA'])
 
     def test_empty_basket_keeps_current(self):
         th = self.theme(1, e(0), basket=[BasketMember(symbol='LLY', weight=0.2)])

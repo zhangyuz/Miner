@@ -543,6 +543,8 @@ class ThemeAssignCfg(Section):
     merge_threshold: Cosine = 0.9             # two live themes' centroids at/above: merge (no LLM check)
     merge_search_limit: Count = 5
     split_drift: Cosine = 0.7                 # cosine(centroid, seed) below: split_candidate
+    basket_min_stories: Count = 2             # a symbol joins a basket with at least this many story votes
+    basket_seed_min_stories: Count = 5        # an existing basket stays until this many window stories exist
     # dormancy pauses while the newest item was fetched longer ago than this (a collection outage must not
     # make themes dormant and then look like comebacks)
     dormancy_fetch_hours: Count = 6

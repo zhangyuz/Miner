@@ -408,7 +408,7 @@ class ForwardExcess:
 MISSING_END = 'missing_end'
 
 
-def _load_span(db: Database, symbols: Iterable[str], first: str, last: str) -> dict[str, list[Bar]]:
+def load_span(db: Database, symbols: Iterable[str], first: str, last: str) -> dict[str, list[Bar]]:
     """Every valid bar dated ``first`` through ``last`` (inclusive), oldest first."""
     lower = f'{first[:4]},{first[4:6]},{first[6:]}'
     out = _load(db, symbols, {'$gte': lower, '$lte': _stored_key(last)}, False, 0)
@@ -426,21 +426,43 @@ def forward_excess(db: Database, basket: Sequence[BasketMember], trade_date: str
     return follows ``cfg.rs_basis``, normalized by the used members' weights. See
     ``ForwardExcess`` for when the value is None and how WP6.1 should treat partial coverage.
     """
-    if horizon_days < 1:
-        raise ValueError(f'horizon_days must be >= 1, got {horizon_days}')
+    _check_horizon(horizon_days)
     trade_date = _check_trade_date(trade_date)
     cfg = cfg or load_settings(db).price
-    weights = {m.symbol: m.weight for m in basket}
-    pending = ForwardExcess(value=None, members=len(weights))
-    if not weights:
-        return pending
     bench = cfg.benchmark
     after = load_bars_after(db, [bench], trade_date, horizon_days).get(bench, [])
-    start = load_bars(db, [bench], trade_date, 1).get(bench)
-    if len(after) < horizon_days or not start:
+    start = load_bars(db, [bench], trade_date, 1).get(bench, [])
+    bars: dict[str, list[Bar]] = {}
+    if len(after) >= horizon_days and start:
+        bars = load_span(db, [m.symbol for m in basket if m.symbol != bench], start[-1].date,
+                         after[horizon_days - 1].date)
+    bars[bench] = start + after
+    return forward_excess_from_bars(basket, bars, trade_date, horizon_days, cfg)
+
+
+def _check_horizon(horizon_days: int) -> None:
+    if horizon_days < 1:
+        raise ValueError(f'horizon_days must be >= 1, got {horizon_days}')
+
+
+def forward_excess_from_bars(basket: Sequence[BasketMember], bars: Mapping[str, Sequence[Bar]], trade_date: str,
+                             horizon_days: int, cfg: PriceCfg) -> ForwardExcess:
+    """``forward_excess`` from bars in memory (oldest first per symbol, benchmark included). Bars may cover a
+    longer history (replay): only the base session and the ``horizon_days`` benchmark sessions after
+    ``trade_date`` are read."""
+    _check_horizon(horizon_days)
+    trade_date = _check_trade_date(trade_date)
+    weights = {m.symbol: m.weight for m in basket}
+    pending = ForwardExcess(value=None, members=len(weights))
+    bench = cfg.benchmark
+    sessions = bars.get(bench, ())
+    start = [b for b in sessions if b.date <= trade_date][-1:]
+    after = [b for b in sessions if b.date > trade_date][:horizon_days]
+    if not weights or len(after) < horizon_days or not start:
         return pending
     base_date, end_date = start[-1].date, after[horizon_days - 1].date
-    span = _load_span(db, [sym for sym in weights if sym != bench], base_date, end_date)
+    span = {sym: [b for b in bars.get(sym, ()) if base_date <= b.date <= end_date]
+            for sym in weights if sym != bench}
     span[bench] = start + after
     rets: dict[str, float] = {}
     excluded: dict[str, str] = {}

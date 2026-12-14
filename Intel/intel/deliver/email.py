@@ -253,9 +253,10 @@ def cut(value: str, limit: int) -> str:
 
 
 def safe_url(url: str) -> str:
-    """``url`` if it is an absolute http(s) URL with a host and no whitespace/control chars, else ''."""
+    """``url`` if it is an absolute http(s) URL with a host and only printable, non-space characters
+    (no control, format/bidi or Unicode space characters), else ''."""
     url = (url or '').strip()
-    if not url or len(url) > _MAX_URL or _CONTROL.search(url) or ' ' in url:
+    if not url or len(url) > _MAX_URL or not url.isprintable() or any(c.isspace() for c in url):
         return ''
     try:
         parts = urlsplit(url)

@@ -382,7 +382,10 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(em.safe_url(' https://a.example.com/x '), 'https://a.example.com/x')
         self.assertEqual(em.safe_url('HTTP://a.example.com'), 'HTTP://a.example.com')
         for bad in ('javascript:alert(1)', 'JaVaScRiPt:x', 'data:text/html,x', 'ftp://a.example.com',
-                    '//a.example.com/x', 'https://', 'https://a.example.com/a b', 'https://a\n.com', ''):
+                    '//a.example.com/x', 'https://', 'https://a.example.com/a b', 'https://a\n.com', '',
+                    'https://a.example.com/\u3000x', 'https://a.example.com/\u00a0x',
+                    'https://a.example.com/\u202ex', 'https://a.example.com/\u200bx',
+                    'https://a.example.com/\x85x', 'https://a.example.com/\tx'):
             self.assertEqual(em.safe_url(bad), '', bad)
 
 

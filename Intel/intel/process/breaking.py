@@ -129,6 +129,15 @@ class RecentAlert:
     alerted_at: datetime
 
 
+def _esc(text: str) -> str:
+    """Untrusted text inside the pseudo-XML prompt: no tag can be opened or closed from it."""
+    return text.replace('<', '&lt;').replace('>', '&gt;')
+
+
+def _attr(text: str) -> str:
+    return _esc(text).replace('"', '&quot;')
+
+
 def burst_first(items: Sequence[Item], since: datetime) -> list[Item]:
     """Items published at/after ``since`` (the burst) first, then the older ones; each part oldest first."""
     return [i for i in items if i.published_at >= since] + [i for i in items if i.published_at < since]
@@ -146,15 +155,16 @@ def build_prompt(story: Story, items: Sequence[Item], peak: int, trigger: str,
             f'tickers="{", ".join(story.tickers) or "none"}">')
     lines = [head]
     for item in burst_first(items, since)[:cfg.prompt_max_items]:
-        lines.append(f'<item kind="{item.kind}" source="{item.source_key}" author="{item.author}" '
+        lines.append(f'<item kind="{item.kind}" source="{_attr(item.source_key)}" '
+                     f'author="{_attr(item.author)}" '
                      f'published_at="{item.published_at.isoformat()}Z" '
                      f'recent="{str(item.published_at >= since).lower()}">')
         if item.title:
-            lines.append('title: ' + _clip(item.title, cfg.prompt_item_chars))
+            lines.append('title: ' + _esc(_clip(item.title, cfg.prompt_item_chars)))
         if item.text and item.text.strip() != item.title.strip():
-            lines.append('text: ' + _clip(item.text, cfg.prompt_item_chars))
+            lines.append('text: ' + _esc(_clip(item.text, cfg.prompt_item_chars)))
         if item.ann is not None:
-            lines.append(f'annotation: {item.ann.summary_zh} (event_type={item.ann.event_type}, '
+            lines.append(f'annotation: {_esc(item.ann.summary_zh)} (event_type={item.ann.event_type}, '
                          f'market_relevant={str(item.ann.market_relevant).lower()})')
         lines.append('</item>')
     if len(items) > cfg.prompt_max_items:
@@ -162,7 +172,7 @@ def build_prompt(story: Story, items: Sequence[Item], peak: int, trigger: str,
     lines.append('</candidate>')
     lines.append('<recent_alerts>')
     if recent:
-        lines.extend(f'- story_id: {r.story_id}; alerted_at: {r.alerted_at.isoformat()}Z; title: {r.title}'
+        lines.extend(f'- story_id: {r.story_id}; alerted_at: {r.alerted_at.isoformat()}Z; title: {_esc(r.title)}'
                      for r in recent)
     else:
         lines.append('none')

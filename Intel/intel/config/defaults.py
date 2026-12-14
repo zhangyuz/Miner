@@ -495,6 +495,38 @@ class StoryClusterCfg(Section):
     centroid_min: Annotated[float, Field(gt=0, le=1)] = 0.55
 
 
+class BreakingCfg(Section):
+    """WP3.2 breaking detection (plan docs/superpowers/plans/2026-12-13-intel-wp3.2.md). Owns every breaking
+    threshold: ``window_minutes``/``min_authors`` supersede ``story.breaking_*`` (same defaults)."""
+    window_minutes: Count = 15                # rule: >= min_authors independent authors within this
+    min_authors: Count = 3
+    max_story_age_minutes: Count = 120        # newness: story first_seen at most this old
+    annotation_prefilter: bool = True         # all items annotated, none a breaking_candidate -> reject
+    max_confirms_per_round: Count = 5         # LLM calls per round; the rest wait a round
+    rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much
+    max_judgments_per_story: Count = 3        # LLM requests per story, at most
+    hold_minutes: Count = 6                   # transient LLM failure: retry this long, then fall back
+    unconfirmed_fallback: bool = True         # authors-rule hits alert unconfirmed when the LLM cannot judge
+    dedup_hours: Count = 24                   # alerted stories shown to the LLM for rehash detection
+    dedup_max_alerts: Count = 20
+    prompt_max_items: Count = 8
+    prompt_item_chars: Count = 400
+    title_max_chars: Count = 60
+    payload_max_items: Count = 5
+    update_author_milestones: tuple[Count, ...] = (6, 12, 24)
+    max_updates_per_alert: Count = 5
+    update_hours: Count = 24                  # follow an alerted story this long for updates
+    send_retry_minutes: Count = 30            # failed/pending alerts are retried this long after the claim
+    error_chars: Count = 300
+
+    @model_validator(mode='after')
+    def _milestones(self) -> BreakingCfg:
+        ms = self.update_author_milestones
+        if list(ms) != sorted(set(ms)):
+            raise ValueError('update_author_milestones must be strictly ascending')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -513,6 +545,7 @@ class IntelSettings(Section):
     embed: EmbedCfg = EmbedCfg()
     annotate: AnnotateCfg = AnnotateCfg()
     stories: StoryClusterCfg = StoryClusterCfg()
+    breaking: BreakingCfg = BreakingCfg()
 
 
 DEFAULTS = IntelSettings()

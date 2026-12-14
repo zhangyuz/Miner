@@ -504,6 +504,9 @@ class EmailCfg(Section):
     max_top_stories: Count = 10
     min_story_authors: Count = 2              # top stories need at least this many distinct authors
     max_videos: Count = 5
+    # A video's zh summary can arrive long after publication: a brief lists videos summarized in its
+    # window (annotation time) or, for intel_youtube summaries (no timestamp yet), published this far back.
+    video_lookback_hours: Count = 48
     max_themes: Count = 10                    # per theme list (themes, rising, fading)
     max_calls: Count = 10
     max_reasons: Count = 5                    # reason terms shown per theme

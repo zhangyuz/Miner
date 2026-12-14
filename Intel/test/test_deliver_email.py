@@ -479,6 +479,27 @@ class CollectTest(IntelDbTestCase):
         settings = IntelSettings.model_validate({'email': {'max_videos': 1}})
         self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], ['视频甲'])
 
+    def test_late_summarized_video_appears_in_next_brief(self):
+        published = _at('2026-12-09T21:00:00')                     # 16:00 ET, before the 17:30 cut
+        item = _item('yt:late1', published, None, '频道', kind='video', title='晚到的视频')
+        item = item.model_copy(update={'ann': _ann_of('晚到摘要').model_copy(
+            update={'annotated_at': _at('2026-12-10T00:00:00')})})  # summarized 19:00 ET
+        from intel.store import save_items
+        save_items(self.db, [item])
+        close = em.collect_close(self.db, S, CLOSE_NOW)              # Dec 9 report: not yet summarized
+        self.assertNotIn('晚到的视频', [v.title for v in close.videos])
+        brief = em.collect_premarket(self.db, S, _at('2026-12-10T13:30:00'))
+        self.assertIn(('晚到的视频', '晚到摘要'), [(v.title, v.summary) for v in brief.videos])
+
+    def test_youtube_summary_within_lookback(self):
+        old = _at('2026-12-09T15:00:00') - timedelta(hours=S.email.video_lookback_hours + 1)
+        insert_new(self.db, [YoutubeVideo(video_id='old1', channel_id='UCx', title='太旧',
+                                          url='https://www.youtube.com/watch?v=old1', published_at=old,
+                                          summary_zh='旧摘要')])
+        titles = [v.title for v in em.collect_premarket(self.db, S, _at('2026-12-10T13:30:00')).videos]
+        self.assertIn('视频甲', titles)                    # published Dec 9 15:00 UTC, in lookback
+        self.assertNotIn('太旧', titles)
+
     def test_window_excludes_other_times(self):
         brief = em.collect_premarket(self.db, S, PRE_NOW)                  # window ends 13:30 UTC
         self.assertEqual((brief.breaking, brief.top_stories, brief.videos), ((), (), ()))

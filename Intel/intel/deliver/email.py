@@ -622,26 +622,35 @@ def _breaking(db: Database, start: datetime, end: datetime) -> list[Story]:
 
 
 def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[VideoLine]:
-    """Newest videos in the window with a zh summary: the long ``intel_youtube`` summary first, else
-    the item annotation's. Two bounded reads (documents can hold multi-MB transcripts)."""
+    """Videos whose zh summary became available in the window, newest first (two bounded reads).
+
+    Annotated video items are selected by ``ann.annotated_at`` (a video published at 16:00 ET and
+    summarized at 19:00 ET belongs in the next pre-market brief). ``intel_youtube.summary_zh`` has no
+    timestamp yet (CONTRACT REQUEST ``YoutubeVideo.summarized_at``): those videos are taken when
+    published within ``email.video_lookback_hours`` before the window, so one can repeat in later
+    briefs inside that lookback. The long summary is preferred when both exist.
+    """
     cfg = settings.email
-    window = {'$gte': start, '$lt': end}
-    newest = [('published_at', -1)]
-    out: dict[str, VideoLine] = {}
-    for video in find(db, YoutubeVideo, {'summary_zh': {'$ne': ''}, 'published_at': window},
-                      sort=newest, limit=cfg.max_videos):
+    oldest = start - timedelta(hours=cfg.video_lookback_hours)
+    out: dict[str, tuple[datetime, VideoLine]] = {}
+    for video in find(db, YoutubeVideo, {'summary_zh': {'$ne': ''},
+                                         'published_at': {'$gte': oldest, '$lt': end}},
+                      sort=[('published_at', -1)], limit=cfg.max_videos):
         item = get(db, Item, item_id=f'yt:{video.video_id}')
-        out[video.video_id] = VideoLine(title=cut(video.title, cfg.title_chars),
-                                        channel=cut(item.author, 40) if item else '',
-                                        summary=cut(video.summary_zh, cfg.text_chars),
-                                        published_at=video.published_at, url=safe_url(video.url))
-    for item in find(db, Item, {'kind': ItemKind.VIDEO.value, 'ann': {'$ne': None},
-                                'published_at': window}, sort=newest, limit=cfg.max_videos):
-        out.setdefault(item.item_id.split(':', 1)[1], VideoLine(
+        out[video.video_id] = (video.published_at, VideoLine(
+            title=cut(video.title, cfg.title_chars), channel=cut(item.author, 40) if item else '',
+            summary=cut(video.summary_zh, cfg.text_chars), published_at=video.published_at,
+            url=safe_url(video.url)))
+    for item in find(db, Item, {'kind': ItemKind.VIDEO.value,
+                                'published_at': {'$gte': oldest, '$lt': end},
+                                'ann.annotated_at': {'$gte': start, '$lt': end}},
+                     sort=[('ann.annotated_at', -1)], limit=cfg.max_videos):
+        out.setdefault(item.item_id.split(':', 1)[1], (item.ann.annotated_at, VideoLine(
             title=cut(item.title, cfg.title_chars), channel=cut(item.author, 40),
             summary=cut(item.ann.summary_zh, cfg.text_chars), published_at=item.published_at,
-            url=safe_url(item.url)))
-    return sorted(out.values(), key=lambda v: v.published_at, reverse=True)[:cfg.max_videos]
+            url=safe_url(item.url))))
+    ranked = sorted(out.values(), key=lambda pair: pair[0], reverse=True)
+    return [line for _, line in ranked[:cfg.max_videos]]
 
 
 def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> BriefInput:

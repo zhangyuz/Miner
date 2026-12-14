@@ -433,6 +433,18 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(em.brief_window('premarket', S, summer_monday),
                          (date(2026, 7, 6), _at('2026-07-03T21:30:00'), summer_monday))
 
+    def test_dst_transition_mondays(self):
+        # spring forward Sun 2026-03-08: Fri close 17:30 EST = 22:30 UTC, Mon 08:30 EDT = 12:30 UTC
+        spring = _at('2026-03-09T12:30:00')
+        self.assertEqual(em.brief_window('premarket', S, spring),
+                         (date(2026, 3, 9), _at('2026-03-06T22:30:00'), spring))
+        self.assertEqual(em.brief_window('close', S, _at('2026-03-09T21:30:00'))[1], spring)
+        # fall back Sun 2026-11-01: Fri close 17:30 EDT = 21:30 UTC, Mon 08:30 EST = 13:30 UTC
+        fall = _at('2026-11-02T13:30:00')
+        self.assertEqual(em.brief_window('premarket', S, fall),
+                         (date(2026, 11, 2), _at('2026-10-30T21:30:00'), fall))
+        self.assertEqual(em.brief_window('close', S, _at('2026-11-02T22:30:00'))[1], fall)
+
     def test_close_starts_at_brief_time(self):
         self.assertEqual(em.brief_window('close', S, CLOSE_NOW),
                          (date(2026, 12, 9), _at('2026-12-09T13:30:00'), CLOSE_NOW))

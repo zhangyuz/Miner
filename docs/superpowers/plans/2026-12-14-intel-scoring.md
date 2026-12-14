@@ -112,6 +112,21 @@ datetimes naive UTC. No `#` comments.
     `final_time` (21:45 ET) an un-ready date waits, from then on it is scored with what exists (note).
     Briefs keep their times and label the theme lists and calls with the scored session
     (`（基于 M月D日收盘）`); calls shown = that session's calls plus calls graded in the window.
+18. **Evening waits do not alert (re-review R-I1).** Before the after-close time, no benchmark bar yet
+    before `final_time`, and basket bars below the ready share before `final_time` are the normal
+    evening: they are logged and returned in `AfterCloseResult.waiting`, never `result.skip` (skip notes
+    mail). A forced date before its `as_of` is a wait too. The holiday note (no benchmark bar at
+    `final_time`), the partial-bars note and the no-basket note stay skip notes.
+19. **Scored means finished (re-review m2).** After the theme loop, `_score_date` adds the date to the
+    `intel_state` row `after_close_scored` (`data.dates`, newest `catch_up_sessions * 4` kept, written by
+    `upsert`); due dates follow the newest date there. A run killed partway leaves the date due; the
+    rerun upserts the rows again and `insert_new` adds no call twice. A theme that raises inside the loop
+    is reported (`THEME_FAILED`) and does not hold the date back, so one bad theme cannot re-run the
+    whole date every 30 minutes. At deploy the row is missing, so the first run scores the newest
+    session again (an idempotent rewrite).
+20. **Coverage over trading symbols (re-review m3).** Ready share = basket symbols with a bar on the trade
+    date among those with a bar on the benchmark's previous session (1 when there are none). Symbols
+    that stopped trading do not hold a date back; a symbol halted on the trade date still counts against.
 
 ## Review focus
 

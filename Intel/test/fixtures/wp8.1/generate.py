@@ -1662,6 +1662,12 @@ def llm_slots(flash_routine: list[str], title_of: dict[str, str]) -> dict:
                 'name_zh': '杂项', 'name_en': 'Miscellaneous', 'description': '无明确主题。',
                 'market_relevant': False, 'duplicate_of': None}},
         ],
+        # WP4.1 ambiguous-band assignment (ThemeJudgeOut: verdicts [{story, theme_id|null, reason}]).
+        # Story ids are only known at replay time, so the corpus records the no-decision default;
+        # WP8.2 adds matched entries once it knows the ids.
+        'theme_assign': [
+            {'default': True, 'match': '', 'output': {'verdicts': []}},
+        ],
         'theme_judge': [
             {'theme': 'ai_nuclear', 'match': 'Oklo PPA', 'output': {
                 'stage': 'emerging', 'direction': 'rise',

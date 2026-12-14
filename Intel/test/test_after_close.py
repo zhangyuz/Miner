@@ -194,6 +194,14 @@ class AfterCloseTest(IntelDbTestCase):
         stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
         self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [f'{T1}:rise'])
 
+    def test_a_rerun_of_an_older_date_leaves_the_current_stage(self):
+        run_after_close_round(self.db, DEFAULTS, now=NOW)
+        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 11), stage='mainstream'))
+        upsert(self.db, theme(1, datetime(2026, 12, 7), basket=BASKET, stage='mainstream'))
+        run_after_close_round(self.db, DEFAULTS, now=et(14, 18, 0), trade_date=TRADE)
+        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
+        self.assertEqual(get(self.db, Theme, theme_id=T1).stage, 'mainstream')
+
     def test_theme_without_basket_gets_no_call_and_a_note(self):
         first = datetime(2026, 12, 7)
         st = story(2, first, AS_OF, primary=T2)

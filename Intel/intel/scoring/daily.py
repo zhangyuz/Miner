@@ -15,8 +15,8 @@ later session proves the holiday, then a holiday note.
 Per live theme, for one trade date: the hourly rows up to ``as_of`` are completed, then one daily
 ``ThemeMetric`` (attention over the 24 h before ``as_of``, trend from the hourly series, price confirmation
 of the basket up to the trade date, lifecycle stage, rise/fade scores with contributions) is upserted, the
-calls it warrants are inserted, and last the theme's ``stage`` is set. A forced rerun of a date rewrites
-the same rows and adds no call.
+calls it warrants are inserted, and last the theme's ``stage`` is set (unless a newer daily row exists). A
+forced rerun of a date rewrites the same rows and adds no call.
 """
 from __future__ import annotations
 
@@ -215,9 +215,14 @@ class DayScorer:
             elif insert_new(self.db, [decision.call]):
                 self.result.calls.append(f'{theme.theme_id}:{decision.direction}')
 
+    def newer_row_exists(self, theme: Theme) -> bool:
+        return bool(find(self.db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value,
+                                                'ts': {'$gt': self.ts}}, limit=1))
+
     def set_stage(self, theme: Theme, stage: str) -> None:
+        """The theme's stage follows its newest daily row: a rerun of an older date leaves it."""
         self.result.stages[theme.theme_id] = stage
-        if theme.stage != stage:
+        if theme.stage != stage and not self.newer_row_exists(theme):
             set_fields(self.db, Theme, {'theme_id': theme.theme_id}, stage=stage)
 
     def dormant(self, theme: Theme) -> None:

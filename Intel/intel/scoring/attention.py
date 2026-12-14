@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from statistics import fmean, pstdev
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
 from intel.config.defaults import AttentionCfg, IntelSettings
@@ -447,6 +448,8 @@ def run_theme_metrics_round(db: Database, settings: IntelSettings,
     for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('theme_id', 1)]):
         try:
             result.saved += update_hourly(ctx, theme, end)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception:  # pylint: disable=broad-exception-caught
             log.exception('theme metrics failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:

@@ -3,6 +3,8 @@ import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Call, Period, Theme, ThemeMetric
 from intel.scoring.daily import (NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
@@ -322,6 +324,12 @@ class CompletionTest(IntelDbTestCase):
             result = run_after_close_round(self.db, DEFAULTS, now=NOW)
         self.assertFalse(result.ok)
         self.assertEqual(scored_dates(self.db), [TRADE])
+
+    def test_a_soft_time_limit_stops_the_round_and_leaves_the_date_due(self):
+        with patch.object(DayScorer, 'score', side_effect=SoftTimeLimitExceeded()), \
+                self.assertRaises(SoftTimeLimitExceeded):
+            run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(scored_dates(self.db), [])
 
     def test_completion_memory_is_bounded(self):
         for n in range(1, 31):

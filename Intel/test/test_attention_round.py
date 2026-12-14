@@ -2,6 +2,9 @@
 import math
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
+
+from celery.exceptions import SoftTimeLimitExceeded
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Period, StageState, ThemeMetric
@@ -64,6 +67,15 @@ class NothingDueTest(IntelDbTestCase):
     def test_a_theme_born_this_hour_has_no_row_yet(self):
         store(self.db, themes=[theme(1, END + timedelta(minutes=10))])
         self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, 0)
+
+
+class TimeLimitTest(IntelDbTestCase):
+    def test_a_soft_time_limit_is_not_swallowed_as_a_theme_failure(self):
+        store(self.db, themes=[theme(1, END - timedelta(days=2)), theme(2, END - timedelta(days=2))])
+        with patch('intel.scoring.attention.update_hourly', side_effect=SoftTimeLimitExceeded()) as update, \
+                self.assertRaises(SoftTimeLimitExceeded):
+            run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(update.call_count, 1)
 
 
 class ColdStartTest(IntelDbTestCase):

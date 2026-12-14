@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
 from intel.config import DEFAULTS
@@ -233,6 +234,8 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
                 day.dormant(theme)
             else:
                 day.score(theme)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception:  # pylint: disable=broad-exception-caught
             log.exception('after-close scoring failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:

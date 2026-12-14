@@ -20,6 +20,8 @@ Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, aler
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 from collections.abc import Callable
@@ -30,7 +32,7 @@ from zoneinfo import ZoneInfo
 from detonator import get_logger, send_plain_email
 from pymongo.database import Database
 
-from intel.config import DEFAULTS, IntelSettings
+from intel.config import DEFAULTS, IntelSettings, InvalidOverrides, load_settings, stored_overrides
 from intel.contracts import Alert, AlertKind, AlertUpdate, StageState, alert_id, utcnow
 from intel.store import add_to_set, find, get, insert_new, set_fields
 
@@ -197,6 +199,34 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
         if alert is not None:
             out.append(alert)
     return out
+
+
+def _settings_message(error: str, now: datetime) -> tuple[str, str]:
+    subject = 'Intel: invalid intel settings override'
+    body = ('The stored intel settings override (intel_setting) no longer validates, so every '
+            'stage runs on the code defaults until it is fixed or removed.\n'
+            f'Checked: {_fmt(now)}\nError: {error}\nThis is mailed once per stored override.\n')
+    return subject, body
+
+
+def check_settings(db: Database, settings: IntelSettings, now: datetime,
+                   send: Send = send_plain_email,
+                   receivers: list[str] | None = None) -> list[Alert]:
+    """Mail once per stored override that no longer validates (keyed by its content).
+    Returns the alert sent or attempted by this call."""
+    try:
+        load_settings(db)
+        return []
+    except InvalidOverrides as exc:
+        error = str(exc)[:settings.runtime.error_chars]
+    receivers = mail_receivers() if receivers is None else receivers
+    runtime = settings.runtime
+    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
+    content = json.dumps(stored_overrides(db), sort_keys=True, default=str)
+    aid = alert_id(AlertKind.HEALTH, f'settings:invalid:{hashlib.sha1(content.encode()).hexdigest()}')
+    _, alert = _deliver(db, aid, 'settings:invalid', *_settings_message(error, now), now,
+                        receivers, send, stale_after)
+    return [alert] if alert is not None else []
 
 
 _ITEM_ID = re.compile(r'\b[\w.-]+:[\w.-]+')     # x:123, rss:9f3a.., xlist:42

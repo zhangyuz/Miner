@@ -308,6 +308,49 @@ class StageRunnerTest(IntelDbTestCase):
         self.assertTrue(get(self.db, StageState, name='news').alerted)
         self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
 
+    def store_bad_override(self, overrides=None):
+        self.db['intel_setting'].replace_one(
+            {'_id': 'global'},
+            {'_id': 'global', 'overrides': overrides or {'cadence': {'renamed_field': 1}}},
+            upsert=True)
+
+    def test_invalid_stored_override_runs_every_stage_on_defaults(self):
+        """A field a later release renamed must not stop every stage silently (probe_health)."""
+        self.store_bad_override()
+        seen = []
+        with self.assertLogs('Intel.tasks', level='ERROR'):
+            result = run_stage('news', lambda db, s: seen.append(s) or RoundResult(saved=1),
+                               db=self.db)
+        self.assertTrue(result.ok)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0].cadence, DEFAULTS.cadence)
+        self.assertIsNotNone(get(self.db, StageState, name='news').last_ok_at)
+
+    def test_health_mails_an_invalid_override_once_per_override(self):
+        from intel.contracts import Alert
+        from intel.store import find
+        self.store_bad_override()
+
+        def check():
+            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                    patch('intel.tasks.process.mail_receivers', return_value=[]), \
+                    self.assertLogs('Intel', level='WARNING') as logs:
+                self.assertTrue(process.check_health())
+            return '\n'.join(logs.output)
+
+        def announced():
+            return find(self.db, Alert, {'ref_id': 'settings:invalid'})
+
+        first = check()
+        self.assertIn('Intel: invalid intel settings override', first)
+        self.assertIn('renamed_field', first)
+        self.assertNotIn('Intel: invalid intel settings override', check())
+        self.assertEqual([a.status for a in announced()], ['sent'])
+        self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
+        self.store_bad_override({'news': {'no_such_field': 2}})
+        check()
+        self.assertEqual(len(announced()), 2)
+
     def test_ingest_saved_items_chain_enrich(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \
                 patch.object(ingest, 'run_news_round', return_value=RoundResult(saved=2)), \

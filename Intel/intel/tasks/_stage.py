@@ -6,7 +6,7 @@ from collections.abc import Callable
 from detonator import get_logger, make_db_connection
 from pymongo.database import Database
 
-from intel.config import DEFAULTS, IntelSettings, load_settings
+from intel.config import DEFAULTS, IntelSettings, InvalidOverrides, load_settings
 from intel.config.defaults import (DEFAULT_STAGE_TIME_LIMIT_MINUTES, SOFT_TIME_LIMIT_MARGIN_S,
                                    STAGE_TIME_LIMIT_MINUTES)
 from intel.contracts import RoundResult
@@ -51,6 +51,16 @@ def stage_db() -> Database:
     return db
 
 
+def settings_or_defaults(db: Database) -> IntelSettings:
+    """The stored settings, or ``DEFAULTS`` when the override no longer validates: a stale
+    override must not stop every stage (the health round mails it, ``check_settings``)."""
+    try:
+        return load_settings(db)
+    except InvalidOverrides:
+        _logger.exception('INVALID INTEL SETTINGS OVERRIDE; running on the defaults')
+        return DEFAULTS
+
+
 def _acquire(leases: Leases, name: str, ttl_s: int) -> tuple[bool, str | None]:
     """(run?, token). A lease store that is down does not stop collection: run unguarded."""
     try:
@@ -85,7 +95,7 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
     leases = default_leases() if leases is None else leases
     try:
         db = stage_db() if db is None else db
-        settings = with_env_paths(load_settings(db) if settings is None else settings)
+        settings = with_env_paths(settings_or_defaults(db) if settings is None else settings)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
     run, token = _acquire(leases, name, hard_time_limit_s(name))

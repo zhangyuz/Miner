@@ -33,13 +33,22 @@ T = TypeVar('T', bound=BaseModel)
 
 
 class Outcome(StrEnum):
+    """How an LLM call ended.
+
+    ``REFUSED``: stop_reason "refusal" (after any server-side fallback).
+    ``TRUNCATED``: stop_reason "max_tokens" / context window exceeded.
+    ``RATE_LIMITED``: 429/529 (or a transient 5xx batch item): retry later.
+    ``OVER_BUDGET``: purpose's daily USD cap reached; no request was sent.
+    ``FAILED``: other API error, invalid output, batch item errored/expired.
+    ``UNAVAILABLE``: no API key: skip LLM stages.
+    """
     OK = 'ok'
-    REFUSED = 'refused'              # stop_reason "refusal" (after any server-side fallback)
-    TRUNCATED = 'truncated'          # stop_reason "max_tokens" / context window exceeded
-    RATE_LIMITED = 'rate_limited'    # 429/529 (or a transient 5xx batch item): retry later
-    OVER_BUDGET = 'over_budget'      # purpose's daily USD cap reached; no request was sent
-    FAILED = 'failed'                # other API error, invalid output, batch item errored/expired
-    UNAVAILABLE = 'unavailable'      # no API key: skip LLM stages
+    REFUSED = 'refused'
+    TRUNCATED = 'truncated'
+    RATE_LIMITED = 'rate_limited'
+    OVER_BUDGET = 'over_budget'
+    FAILED = 'failed'
+    UNAVAILABLE = 'unavailable'
 
 
 @dataclass(frozen=True)
@@ -137,17 +146,17 @@ class LLMClient(Protocol):
         """Structured summary of a long text (video transcript, article)."""
 
 
-_CUSTOM_ID = re.compile(r'[a-zA-Z0-9_-]{1,64}')    # the API's custom_id pattern
+_API_CUSTOM_ID = re.compile(r'[a-zA-Z0-9_-]{1,64}')
 
 
 def encode_custom_id(item_id: str) -> str | None:
     """Unpadded base64url of ``item_id`` (exactly the API's alphabet), or None if it would exceed 64."""
     cid = base64.urlsafe_b64encode(item_id.encode()).rstrip(b'=').decode()
-    return cid if _CUSTOM_ID.fullmatch(cid) else None
+    return cid if _API_CUSTOM_ID.fullmatch(cid) else None
 
 
 def decode_custom_id(custom_id: str) -> str:
-    if not _CUSTOM_ID.fullmatch(custom_id):
+    if not _API_CUSTOM_ID.fullmatch(custom_id):
         raise ValueError(f'not an encoded item id: {custom_id!r}')
     try:
         raw = base64.urlsafe_b64decode(custom_id + '=' * (-len(custom_id) % 4))

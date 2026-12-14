@@ -10,6 +10,10 @@ Scripted failures: ``rate_limit_after`` (requests after the first N return RATE_
 None to lift), ``refuse`` / ``truncate`` (item ids or purposes), ``over_budget`` (purposes),
 ``available=False``, ``collect_delay`` (collect runs a batch stays open), ``synthesize_missing``
 (annotate items without a fixture from their own text instead of failing them).
+
+Recorded for assertions: ``calls`` counts requests that "reached the API"; ``requests`` lists
+(purpose, prompt or item id). An invalid annotation fixture fails its item (``ValueError`` also
+covers pydantic's ``ValidationError``).
 """
 from __future__ import annotations
 
@@ -45,8 +49,8 @@ class FakeLLM:
         self.over_budget = set(over_budget)
         self.collect_delay = collect_delay
         self.synthesize_missing = synthesize_missing
-        self.calls = 0                                  # requests that "reached the API"
-        self.requests: list[tuple[str, str]] = []      # (purpose, prompt or item id)
+        self.calls = 0
+        self.requests: list[tuple[str, str]] = []
         self._available = available
         self._batches: dict[str, dict] = {}
         self._seq = 0
@@ -162,5 +166,5 @@ class FakeLLM:
             out = AnnotationOut.model_validate(raw)
             return ItemAnnotation(item.item_id, Outcome.OK,
                                   annotation=to_annotation(out, model=self.model, now=utcnow()))
-        except ValueError as exc:            # ValidationError is a ValueError
+        except ValueError as exc:
             return ItemAnnotation(item.item_id, Outcome.FAILED, error=f'fake fixture invalid: {exc}')

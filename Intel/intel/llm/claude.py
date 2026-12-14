@@ -402,7 +402,8 @@ class ClaudeClient:
         """Map an ended batch's results and book its usage once; it stays open until acked.
 
         Item errors of a capacity or server type are reported RATE_LIMITED so callers do not count
-        them as a failed attempt. Usage is booked, then marked booked: a crash between the two re-books
+        them as a failed attempt; the other result types (expired, canceled) are FAILED with the type
+        as their error. Usage is booked, then marked booked: a crash between the two re-books
         on the next read (an over-count, the safe side for caps); the store has no conditional set to
         make the pair atomic."""
         results: list[ItemAnnotation] = []
@@ -421,7 +422,7 @@ class ClaudeClient:
                 kind = result.error.error.type
                 outcome = Outcome.RATE_LIMITED if kind in _CAPACITY_OR_SERVER_ERROR_TYPES else Outcome.FAILED
                 results.append(ItemAnnotation(item_id, outcome, error=f'errored: {kind}'))
-            else:                                   # expired, canceled
+            else:
                 results.append(ItemAnnotation(item_id, Outcome.FAILED, error=result.type))
         if rec.usage_booked_at is None:
             if billed:

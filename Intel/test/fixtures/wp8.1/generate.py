@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -192,6 +193,12 @@ story('rs6_ceg_deal', 'ai_nuclear', 'm_and_a', '星座能源与云厂商宣布�
       ['Constellation Energy', 'hyperscaler'], 'Constellation Energy announces nuclear deal for AI data centers')
 story('rs7_nuclear_upgrades', 'ai_nuclear', 'analyst', '多家券商上调核电股评级，称核电是AI交易的新方向。',
       ['Oklo', 'NuScale', 'Centrus Energy', 'Vistra'], 'Brokers upgrade nuclear names: "nuclear is the AI trade"')
+story('rs8_vistra_colocate', 'ai_nuclear', 'product', '一家数据中心开发商申请在Vistra的得州核电站旁建设园区。',
+      ['Vistra', 'Texas'], 'Data-center developer files to co-locate next to a Vistra nuclear plant')
+story('rs9_nuscale_framework', 'ai_nuclear', 'product', 'NuScale与中西部一家电力公司签署12模块电站框架协议。',
+      ['NuScale'], 'NuScale signs 12-module plant framework with a Midwest utility')
+story('rs10_crane_restart', 'ai_nuclear', 'product', '星座能源表示其退役反应堆重启进度提前。',
+      ['Constellation Energy'], 'Constellation says its reactor restart is ahead of schedule')
 story('fs1_lilly_oral', 'glp1', 'product', '礼来口服GLP-1三期数据超预期，减肥药板块继续走强。',
       ['Eli Lilly', 'orforglipron'], 'Lilly oral GLP-1 phase 3 data beats')
 story('fs2_viking_data', 'glp1', 'product', 'Viking Therapeutics公布减肥药中期数据，市场再传收购传闻。',
@@ -324,6 +331,33 @@ FLASH_ROUTINE = [
 # ================================================================= planted: rising theme
 
 # --- Day 1: niche accounts only (+ niche trade press)
+tw(at(DAY1, '07:40'), 'syn_gridnerd',
+   'Permit filing spotted: a data-center developer wants to build a campus right next to a Vistra '
+   'nuclear plant in Texas, behind the meter.', 'en', ['VST'], story_ref='rs8_vistra_colocate',
+   stance='bullish')
+tw(at(DAY1, '08:35'), 'syn_dc_power',
+   '得州有数据中心开发商申请在 Vistra 核电站旁边建园区，直接表后供电，绕开电网排队。', 'zh', ['VST'],
+   story_ref='rs8_vistra_colocate', stance='bullish')
+tw(at(DAY1, '08:10'), 'syn_smr_watch',
+   'NuScale signed a framework agreement with a Midwest utility for a 12-module plant. Framework, '
+   'not a firm order, but the first multi-module plan in the US.', 'en', ['SMR'],
+   story_ref='rs9_nuscale_framework', stance='mixed')
+tw(at(DAY1, '09:20'), 'syn_reactor_rx',
+   'A 12-module NuScale plant framework with a Midwest utility. If it firms up, that is the SMR '
+   'order book finally starting. $SMR', 'en', ['SMR'], story_ref='rs9_nuscale_framework',
+   stance='bullish')
+tw(at(DAY1, '09:05'), 'syn_uranium_ua',
+   'Constellation Energy says the restart of its retired reactor is running ahead of schedule; '
+   'fuel loading could come months early.', 'en', ['CEG'], story_ref='rs10_crane_restart',
+   stance='bullish')
+news('syn_power', at(DAY1, '10:40'), 'Reactor restart ahead of schedule, Constellation Energy says',
+     'Constellation Energy said work to restart a retired nuclear reactor is ahead of plan, with '
+     'fuel loading possible earlier than expected.', 'en', ['CEG'], story_ref='rs10_crane_restart',
+     stance='bullish')
+tw(at(DAY1, '10:25'), 'syn_gridnerd',
+   'Restarting a retired reactor ahead of schedule is the cheapest firm power on the grid. '
+   'Constellation Energy keeps executing.', 'en', ['CEG'], story_ref='rs10_crane_restart',
+   stance='bullish')
 r1 = tw(at(DAY1, '11:20'), 'syn_gridnerd',
         'A hyperscaler just signed a 20-year PPA with Oklo for its first powerhouses. Small '
         'reactors feeding data centers is no longer a slide deck. $OKLO', 'en', ['OKLO'],
@@ -438,6 +472,42 @@ tw(at(DAY2, '19:00'), 'syn_meigu_dd',
 rt(at(DAY2, '20:30'), 'syn_touzi_xz', u1)
 
 # Day 2 continuations of Day 1 stories by mainstream accounts
+tw(at(DAY2, '11:20'), 'syn_wallst_amy',
+   'Morning call: every utility analyst is rewriting load forecasts for data centers. Nuclear '
+   'names Constellation Energy and Vistra are the obvious winners.', 'en', ['CEG', 'VST'],
+   story_ref='rs4_dc_power_demand', stance='bullish')
+tw(at(DAY2, '12:35'), 'syn_kejigu',
+   '数据中心用电预测又被上调，Constellation Energy 和 Vistra 这样的核电运营商最受益。', 'zh',
+   ['CEG', 'VST'], story_ref='rs4_dc_power_demand', stance='bullish')
+tw(at(DAY2, '14:00'), 'syn_closebell',
+   'Midday: nuclear names leading the tape. $CEG $VST $OKLO all at highs while the index chops.',
+   'en', ['CEG', 'VST', 'OKLO'], story_ref='rs6_ceg_deal', stance='bullish')
+tw(at(DAY2, '15:05'), 'syn_quantcap',
+   'Factor note: a nuclear basket (Constellation Energy, Vistra, Oklo, NuScale, Centrus Energy) '
+   'just flipped to positive relative strength versus SPY for the first time in six months.',
+   'en', ['CEG', 'VST', 'OKLO', 'SMR', 'LEU'], story_ref='rs7_nuclear_upgrades', stance='bullish')
+tw(at(DAY2, '16:15'), 'syn_meigu_lao',
+   'Centrus Energy 的HALEU燃料合同昨天没人关注，今天核电板块大涨后才被翻出来。$LEU', 'zh', ['LEU'],
+   story_ref='rs3_centrus_haleu', stance='bullish')
+tw(at(DAY2, '17:00'), 'syn_globalmacro',
+   'HALEU is the choke point for advanced reactors; Centrus Energy is the only US enricher with a '
+   'license for it. $LEU', 'en', ['LEU'], story_ref='rs3_centrus_haleu', stance='bullish')
+tw(at(DAY2, '18:00'), 'syn_daytrader',
+   'Nuclear day: $SMR $OKLO ripping on volume. Chasing is dangerous, but the trend changed.', 'en',
+   ['SMR', 'OKLO'], story_ref='rs7_nuclear_upgrades', stance='bullish')
+tw(at(DAY2, '19:20'), 'syn_touzi_xz',
+   '核电股今天全线放量上涨，NuScale 的12模块框架协议也被市场重新定价。$SMR', 'zh', ['SMR'],
+   story_ref='rs9_nuscale_framework', stance='bullish')
+tw(at(DAY2, '20:50'), 'syn_techtrader',
+   'The Texas co-location filing next to a Vistra plant is the template: data centers behind the '
+   'meter at nuclear sites. $VST', 'en', ['VST'], story_ref='rs8_vistra_colocate', stance='bullish')
+tw(at(DAY2, '21:30'), 'syn_energydesk',
+   'Constellation Energy reactor restart ahead of schedule plus the new data-center deal: the '
+   'company is executing on every front. $CEG', 'en', ['CEG'], story_ref='rs10_crane_restart',
+   stance='bullish')
+tw(at(DAY2, '22:10'), 'syn_caijing_k',
+   '今天核电板块的成交量是过去三个月的两倍，资金开始从小圈子扩散到主流。$OKLO $CEG', 'zh',
+   ['OKLO', 'CEG'], story_ref='rs7_nuclear_upgrades', stance='bullish')
 tw(at(DAY2, '13:45'), 'syn_techtrader',
    'Catching up on the Oklo PPA from yesterday: 20-year contract with a hyperscaler. Small '
    'reactors are now an AI capex line item. $OKLO', 'en', ['OKLO'],
@@ -563,7 +633,7 @@ tw(at(DAY1, '21:00'), 'syn_wallst_amy',
    'Nobody I know is underweight GLP-1. When the survey says most crowded, listen. $LLY', 'en',
    ['LLY'], story_ref='fs5_crowded', stance='bullish', fact=False)
 VIDEOS.append(dict(
-    video_id='synVid0001a', channel=EN_CH, at=at(DAY1, '16:40'),
+    video_id='synVid0001a', channel=EN_CH, at=at(DAY1, '16:40'), transcript_from=at(DAY1, '20:30'),
     title='Why GLP-1 stocks only go up: Lilly, Viking, Hims & Hers',
     description='Obesity drugs are the trade of the decade. Here is why we stay long.',
     transcript_lang='en', generated=True, story='fs5_crowded',
@@ -611,118 +681,37 @@ news('syn_aggr', at(DAY2, '20:00'), 'Obesity drug stocks slip as price war fears
 
 # ================================================================= background noise
 
-# Family -> (event type, market relevant, lines). Each line: (lang, text template, tickers, llm
-# extra, stance, zh summary). ``{T}`` slots take (cashtag-or-name text, symbol) from a pool.
-CASH_POOL = ['NVDA', 'AAPL', 'MSFT', 'AMZN', 'TSLA', 'META', 'GOOGL', 'NFLX', 'AMD', 'AVGO', 'PLTR',
-             'UBER', 'COIN', 'HOOD', 'ORCL', 'MU', 'INTC', 'DIS', 'BA', 'WMT']
-NAME_POOL = [('Nvidia', 'NVDA'), ('Microsoft', 'MSFT'), ('Tesla', 'TSLA'), ('Netflix', 'NFLX'),
-             ('Palantir', 'PLTR'), ('Broadcom', 'AVGO'), ('Walmart', 'WMT'), ('Boeing', 'BA'),
-             ('Disney', 'DIS'), ('Uber', 'UBER'), ('Coinbase', 'COIN'), ('Oracle', 'ORCL')]
-ZH_POOL = [('英伟达', 'NVDA'), ('特斯拉', 'TSLA'), ('微软', 'MSFT'), ('亚马逊', 'AMZN'), ('博通', 'AVGO'),
-           ('甲骨文', 'ORCL'), ('奈飞', 'NFLX'), ('苹果公司', 'AAPL')]
+# Every noise post is a distinct hand-written line (noise_lines.txt), used once. Families only label
+# the topic: (event type, market relevant, zh label used in the recorded summary).
+FAMILIES = {
+    'session': ('flows', True, '盘面闲聊'), 'stock': ('other', True, '个股点评'),
+    'fed': ('central_bank', True, '美联储官员表态'), 'oil': ('macro_data', True, '能源市场'),
+    'crypto': ('other', False, '加密货币闲聊'), 'code': ('other', False, '程序员闲聊'),
+    'life': ('other', False, '生活闲聊'), 'sports': ('other', False, '体育娱乐闲聊'),
+    'options': ('flows', True, '期权异动'), 'macro': ('macro_data', True, '宏观数据'),
+    'earnings': ('earnings', True, '财报前瞻'), 'sector': ('flows', True, '板块轮动'),
+    'tech': ('product', False, '数码产品闲聊'),
+}
+DAY1_ONLY = {'fed'}                         # Fed talk stays away from the Day-2 emergency cut
+NEAR_BREAKING_FAMILIES = {'session', 'macro', 'fed'}
 
-NOISE: dict[str, dict] = {
-    'session_chatter': dict(event='flows', relevant=True, lines=[
-        ('en', 'Futures flat into the open, volume light. Waiting for the 10am data.', [], 'neutral',
-         '开盘前期货持平，成交清淡，等待10点数据。'),
-        ('en', 'Breadth is ugly under the surface even with the index green.', [], 'bearish',
-         '指数上涨但市场宽度很差。'),
-        ('en', 'Quiet tape. Nothing to do is also a position.', [], 'neutral', '市场清淡，观望也是一种仓位。'),
-        ('zh', '今天美股开盘平淡，成交量偏低，观望为主。', [], 'neutral', '美股开盘平淡、成交偏低。'),
-        ('zh', '收盘前尾盘拉升，空头回补比较明显。', [], 'bullish', '尾盘拉升，空头回补。'),
-        ('en', 'Closing auction imbalance to buy, biggest in a week.', [], 'bullish', '收盘集合竞价买盘失衡为一周最大。'),
-    ]),
-    'megacap_cashtag': dict(event='other', relevant=True, lines=[
-        ('en', '${T} holding the 50-day again. Bulls defending it every time.', ['{T}'], 'bullish',
-         '{T}再次守住50日均线。'),
-        ('en', 'Trimmed some ${T} into strength, still core long.', ['{T}'], 'neutral', '逢高减持部分{T}，仍为核心多头。'),
-        ('en', '${T} relative weakness today is notable. Not touching it.', ['{T}'], 'bearish', '{T}今日相对走弱。'),
-        ('en', 'Weekly chart on ${T} looks like a coil. Patience.', ['{T}'], 'neutral', '{T}周线收敛整理。'),
-    ]),
-    'megacap_name': dict(event='other', relevant=True, lines=[
-        ('en', '{N} keeps grinding higher with no news. Strong hands.', ['{T}'], 'bullish', '{N}无消息持续上涨。'),
-        ('en', 'Anyone else think {N} is getting expensive here?', ['{T}'], 'mixed', '质疑{N}估值偏高。'),
-        ('en', '{N} at the top of my watchlist for next week.', ['{T}'], 'neutral', '{N}列入下周观察名单。'),
-    ]),
-    'megacap_zh': dict(event='other', relevant=True, lines=[
-        ('zh', '{Z}今天走势很稳，回调就是加仓机会。', ['{T}'], 'bullish', '{Z}走势稳健。'),
-        ('zh', '{Z}估值有点高了，先减一点仓位。', ['{T}'], 'bearish', '认为{Z}估值偏高，减仓。'),
-        ('zh', '{Z}下周有活动，关注一下成交量变化。', ['{T}'], 'neutral', '关注{Z}下周活动及成交量。'),
-    ]),
-    'fed_talk': dict(event='central_bank', relevant=True, day1_only=True, lines=[
-        ('en', 'Fed speaker today: "no rush" on policy changes, data dependent as always.', [], 'neutral',
-         '美联储官员称政策调整不急，依赖数据。'),
-        ('en', 'Two Fed officials sounding patient this week. Market pricing barely moved.', [], 'neutral',
-         '本周两位美联储官员表态耐心，市场定价变化不大。'),
-        ('zh', '美联储官员今天讲话偏鸽，但强调不急于行动。', [], 'neutral', '美联储官员讲话偏鸽但不急于行动。'),
-    ]),
-    'oil_energy': dict(event='macro_data', relevant=True, lines=[
-        ('en', 'Crude bouncing off support again. OPEC headlines doing the work.', [], 'bullish', '原油在支撑位反弹。'),
-        ('en', 'Exxon and Chevron lagging the oil bounce. Odd divergence.', ['XOM', 'CVX'], 'bearish',
-         '埃克森美孚和雪佛龙落后于油价反弹。'),
-        ('zh', '油价今天反弹，埃克森美孚跟涨有限。', ['XOM'], 'neutral', '油价反弹，埃克森美孚涨幅有限。'),
-        ('en', 'Natural gas storage draw bigger than expected, front month up.', [], 'bullish', '天然气库存降幅超预期。'),
-    ]),
-    'crypto_collision': dict(event='other', relevant=False, lines=[
-        ('en', 'gm. $SOL to 300 is programmed, alts waking up.', [], 'bullish', '加密货币闲聊：看好SOL。'),
-        ('en', '$SUI and $SEI pumping, alt season feels close. Not selling a single token.', [], 'bullish',
-         '加密货币闲聊：SUI、SEI上涨。'),
-        ('en', '$LTC halving narrative again? This coin never dies.', [], 'neutral', '加密货币闲聊：莱特币。'),
-        ('zh', '$ETH 今晚又拉了一波，币圈情绪回暖。', [], 'bullish', '以太坊上涨，币圈情绪回暖。'),
-    ]),
-    'code_chatter': dict(event='other', relevant=False, lines=[
-        ('en', 'reminder: echo $PATH before blaming the build. it is always the path.', [], 'neutral',
-         '程序员闲聊：环境变量问题。'),
-        ('en', 'my script reads $HOME and $USER and still breaks on CI. send help', [], 'neutral',
-         '程序员闲聊：脚本在CI上出错。'),
-        ('en', 'Rewrote the board layout, swapped the SMR resistor pack, works now.', [], 'neutral',
-         '硬件爱好者：更换贴片电阻后电路正常。'),
-    ]),
-    'prices_life': dict(event='other', relevant=False, lines=[
-        ('en', 'Coffee is $5 now and rent went up $200. Inflation is personal.', [], 'neutral', '生活开销上涨的感慨。'),
-        ('en', 'Paid $40 for lunch downtown. Never again.', [], 'neutral', '午餐太贵的抱怨。'),
-        ('en', 'Target run done, gym next. Weekend mode.', [], 'neutral', '周末日常。'),
-    ]),
-    'life_zh': dict(event='other', relevant=False, lines=[
-        ('zh', '今天买了一袋苹果，特别甜，推荐。', [], 'neutral', '生活闲聊：苹果很甜。'),
-        ('zh', '下雪了，晨跑改成跑步机。', [], 'neutral', '生活闲聊：下雪改跑步机。'),
-        ('zh', '周末做了红烧肉，家里人都说好吃。', [], 'neutral', '生活闲聊：周末做菜。'),
-    ]),
-    'sports': dict(event='other', relevant=False, lines=[
-        ('en', 'That fourth quarter comeback was unreal. Best game of the season.', [], 'neutral', '体育闲聊：比赛逆转。'),
-        ('en', 'Trade deadline rumors already? It is December.', [], 'neutral', '体育闲聊：交易传闻。'),
-        ('en', 'New patch dropped, ranked is a mess again.', [], 'neutral', '游戏闲聊：版本更新。'),
-    ]),
-    'options_flow': dict(event='flows', relevant=True, lines=[
-        ('en', 'Unusual call volume in ${T} weeklies. Someone wants upside by Friday.', ['{T}'], 'bullish',
-         '{T}周期权看涨期权成交异常。'),
-        ('en', 'Put skew in ${T} jumped into the close. Hedging or knowing?', ['{T}'], 'bearish', '{T}看跌期权偏度上升。'),
-    ]),
-    'macro_data': dict(event='macro_data', relevant=True, lines=[
-        ('en', 'CPI next week: consensus 0.2% core. Whisper is lower.', [], 'neutral', '下周CPI核心预期0.2%。'),
-        ('en', 'Jobless claims trending up slowly. Labor market cooling, not cracking.', [], 'neutral',
-         '初请失业金人数缓慢上升，就业市场降温。'),
-        ('zh', '下周CPI数据很关键，市场预期核心通胀继续回落。', [], 'neutral', '下周CPI关键，预期通胀回落。'),
-    ]),
-    'china_adr': dict(event='other', relevant=True, lines=[
-        ('zh', '阿里巴巴和京东今天跟着港股走弱，中概股情绪一般。', [], 'bearish', '中概股走弱。'),
-        ('en', '$BABA and $JD lagging, China ADRs still range-bound.', [], 'neutral', '中概股区间震荡。'),
-        ('zh', '拼多多 财报前期权隐含波动率走高。', ['PDD'], 'neutral', '拼多多财报前隐含波动率上升。'),
-        ('zh', '台积电 月营收数据不错，但美股盘前反应平淡。', [], 'neutral', '台积电月营收不错但反应平淡。'),
-    ]),
-    'earnings_other': dict(event='earnings', relevant=True, lines=[
-        ('en', 'Costco comps strong again, membership renewals near record.', ['COST'], 'bullish', '好市多同店销售强劲。'),
-        ('en', '${T} earnings date next week. IV already elevated.', ['{T}'], 'neutral', '{T}下周发布财报，隐含波动率偏高。'),
-        ('en', 'Caterpillar dealer inventories look heavy into year end.', ['CAT'], 'bearish', '卡特彼勒经销商库存偏高。'),
-    ]),
-}
-# zh-name templates ({Z}) and English-name templates ({N}) pick from their pools
-NOISE_COUNTS = {   # how many posts each family gets (retweets / quotes / replies come on top)
-    'session_chatter': 40, 'megacap_cashtag': 60, 'megacap_name': 40, 'megacap_zh': 40,
-    'fed_talk': 12, 'oil_energy': 28, 'crypto_collision': 26, 'code_chatter': 15,
-    'prices_life': 18, 'life_zh': 20, 'sports': 18, 'options_flow': 32, 'macro_data': 20,
-    'china_adr': 24, 'earnings_other': 26,
-}
+
+def noise_lines() -> list[dict]:
+    rows = []
+    for line in (HERE / 'noise_lines.txt').read_text(encoding='utf-8').splitlines():
+        if not line.strip() or line.startswith('#'):
+            continue
+        family, lang, tickers, stance, text = (p.strip() for p in line.split('|', 4))
+        if family not in FAMILIES:
+            raise ValueError(f'unknown noise family {family!r}')
+        rows.append(dict(family=family, lang=lang, stance=stance, text=text,
+                         tickers=[t for t in tickers.split(',') if t]))
+    texts = [r['text'] for r in rows]
+    if len(texts) != len(set(texts)):
+        raise ValueError('noise_lines.txt repeats a line')
+    return rows
+
+
 NOISE_NEWS = [
     ('syn_markets', DAY1, '10:00', 'Retail sales preview: holiday spending seen steady',
      'Economists expect steady holiday spending in next week\'s retail sales report.', [], 'macro_data',
@@ -733,11 +722,11 @@ NOISE_NEWS = [
     ('syn_markets', DAY2, '21:30', 'Oil settles higher on supply worries',
      'Crude futures settled higher as traders weighed supply risks.', [], 'macro_data', 'bullish',
      '原油因供应担忧收高。'),
-    ('syn_cn', DAY1, '09:00', '美股盘前： 三大股指期货小幅波动', '美股三大股指期货盘前小幅波动，投资者关注本周数据。',
+    ('syn_cn', DAY1, '09:00', '美股盘前：三大股指期货小幅波动', '美股三大股指期货盘前小幅波动，投资者关注本周数据。',
      [], 'flows', 'neutral', '美股期货盘前小幅波动。'),
     ('syn_cn', DAY1, '22:00', '英伟达股价收涨 科技股整体平稳', '英伟达收涨，科技股整体走势平稳。', ['NVDA'], 'other',
      'bullish', '英伟达收涨，科技股平稳。'),
-    ('syn_cn', DAY2, '10:30', '国际油价 周三小幅上涨', '国际油价周三亚洲时段小幅上涨。', [], 'macro_data', 'neutral',
+    ('syn_cn', DAY2, '10:30', '国际油价周三小幅上涨', '国际油价周三亚洲时段小幅上涨。', [], 'macro_data', 'neutral',
      '国际油价小幅上涨。'),
     ('syn_cn', DAY2, '22:30', '美股收盘： 银行股领涨', '美股周三收盘，银行股领涨，摩根大通涨幅居前。', ['JPM'], 'flows',
      'bullish', '美股收盘银行股领涨。'),
@@ -761,7 +750,7 @@ NOISE_NEWS = [
      '降息后小盘股和银行股走强。'),
     ('syn_cn', DAY1, '16:40', '特斯拉股价震荡 市场关注交付数据', '特斯拉股价盘中震荡，投资者关注年末交付数据。', ['TSLA'],
      'other', 'neutral', '特斯拉股价震荡，关注交付数据。'),
-    ('syn_cn', DAY2, '18:30', '黄金价格 创阶段新高', '受降息预期推动，国际金价创阶段新高。', [], 'macro_data', 'bullish',
+    ('syn_cn', DAY2, '18:30', '黄金价格创阶段新高', '受降息预期推动，国际金价创阶段新高。', [], 'macro_data', 'bullish',
      '金价创阶段新高。'),
     ('syn_power', DAY2, '12:20', 'Gas turbine backlog stretches into 2030',
      'Utilities face multi-year waits for new gas turbines, a turbine maker said.', [], 'other', 'neutral',
@@ -791,9 +780,10 @@ EXCLUDED_NEWS = [
     ('syn_aggr', DAY1, '12:00', 'Oklo Inc. (OKLO) | Stock Price & Latest News'),
 ]
 VIDEOS.append(dict(
-    video_id='synVid0003c', channel=EN_CH, at=at(DAY2, '21:00'),
+    video_id='synVid0003c', channel=EN_CH, at=at(DAY1, '09:00'), no_transcript=True,
     title='Holiday retail check: Walmart and Costco into year end',
-    description='Retail into the holidays: traffic, margins and what we are watching.',
+    description='Retail into the holidays: Walmart traffic, Costco renewals, margins and what we '
+                'are watching next week.',
     transcript_lang='en', generated=False, story=None, family='retail_video',
     tickers=['WMT', 'COST'], llm=['WMT', 'COST'],
     ann=_ann('other', 'neutral', '视频点评假日零售季，关注沃尔玛和好市多的客流与利润率。',
@@ -811,7 +801,7 @@ VIDEOS.append(dict(
 # ---------------------------------------------------------------- noise scheduling
 
 def _active_minutes(rng: random.Random, day: datetime) -> datetime:
-    """A time weighted to the US session (11:00-23:00 UTC) with some overnight posts."""
+    """A time weighted to the US session (11:00-23:30 UTC) with some overnight posts."""
     if rng.random() < 0.85:
         minute = rng.randint(11 * 60, 23 * 60 + 30)
     else:
@@ -819,125 +809,172 @@ def _active_minutes(rng: random.Random, day: datetime) -> datetime:
     return day + timedelta(minutes=minute)
 
 
-def _fill(template: str, slot: tuple[str, str] | None) -> str:
-    if slot is None:
-        return template
-    shown, sym = slot
-    return (template.replace('${T}', f'${sym}').replace('{N}', shown).replace('{Z}', shown)
-            .replace('{T}', sym))
-
-
-def _window_ok(family_times: list[tuple[datetime, str]], when: datetime, handle: str) -> bool:
-    """At most 2 distinct authors of one family inside any 15-minute window (incl. this one)."""
-    near = {h for t, h in family_times if abs((t - when).total_seconds()) < BREAKING_WINDOW_MIN * 60}
-    near.add(handle)
-    return len(near) < BREAKING_MIN_AUTHORS
-
-
-def build_noise(rng: random.Random) -> None:
-    posters = [h for h in LISTED[MAIN] + LISTED[NICHE]]
-    zh_posters = [h for h in posters if any('一' <= c <= '鿿' for c in AUTHOR[h][1])]
-    en_posters = [h for h in posters if h not in zh_posters]
-    noise_posts: list[dict] = []
-    for family, spec in NOISE.items():
-        times: list[tuple[datetime, str]] = []
-        lines = spec['lines']
-        for k in range(NOISE_COUNTS[family]):
-            lang, template, tickers, stance, summary = lines[k % len(lines)]
-            slot = None
-            if '${T}' in template or '{T}' in template:
-                sym = CASH_POOL[(k * 7 + len(family)) % len(CASH_POOL)]
-                slot = (sym, sym)
-            if '{N}' in template:
-                slot = NAME_POOL[(k * 5 + len(family)) % len(NAME_POOL)]
-            if '{Z}' in template:
-                slot = ZH_POOL[(k * 3 + len(family)) % len(ZH_POOL)]
-            text = _fill(template, slot)
-            # make repeats of one line distinct posts, not copies
-            if k >= len(lines):
-                text = f'{text} {_SUFFIX[lang][k % len(_SUFFIX[lang])]}'
-            syms = [_fill(t, slot) for t in tickers]
-            pool = zh_posters if lang == 'zh' else en_posters
-            for _ in range(500):
-                handle = pool[rng.randrange(len(pool))]
-                day = DAY0 if k < 2 else (DAY1 if (k % 2 == 0 or spec.get('day1_only')) else DAY2)
-                when = (day + timedelta(hours=20, minutes=rng.randint(0, 239)) if day == DAY0
-                        else _active_minutes(rng, day))
-                if spec.get('day1_only') and day == DAY2:
-                    continue
-                if _window_ok(times, when, handle) and not _near_breaking(when, family):
-                    break
-            else:
-                raise RuntimeError(f'cannot place noise post in {family}')
-            times.append((when, handle))
-            p = tw(when, handle, text, lang, syms, family=family,
-                   ann=_ann(spec['event'], stance, _fill(summary, slot), [] if not syms else syms,
-                            relevant=spec['relevant'], fact=stance == 'neutral'))
-            noise_posts.append(p)
-    # retweets, quotes and replies of noise (and a few of outside accounts' posts)
-    def fits(family: str, when: datetime, handle: str) -> bool:
-        return when < DAY3 and not _near_breaking(when, family) and _window_ok(
-            [(p['at'], p['handle']) for p in POSTS if p['family'] == family], when, handle)
-
-    listed = LISTED[MAIN] + LISTED[NICHE]
-    for i in range(50):
-        orig = noise_posts[(i * 11) % len(noise_posts)]
-        handle = listed[(i * 13 + 5) % len(listed)]
-        when = orig['at'] + timedelta(minutes=40 + (i * 17) % 300)
-        if handle != orig['handle'] and fits(orig['family'], when, handle):
-            rt(when, handle, orig)
-    outside = [a[0] for a in AUTHORS if a[4] is None]
-    for i in range(18):
-        family = ['megacap_cashtag', 'crypto_collision', 'session_chatter', 'options_flow',
-                  'life_zh', 'sports'][i % 6]
-        spec = NOISE[family]
-        lang, template, tickers, stance, summary = spec['lines'][i % len(spec['lines'])]
-        sym = CASH_POOL[(i * 3) % len(CASH_POOL)]
-        slot = (sym, sym) if ('${T}' in template or '{T}' in template) else None
-        when = (DAY1 if i % 2 else DAY2) + timedelta(hours=12 + i % 9, minutes=(i * 7) % 60)
-        orig_at = when - timedelta(hours=6 + i % 20)
-        handle = listed[(i * 7 + 3) % len(listed)]
-        if not (fits(family, orig_at, outside[i % 6]) and fits(family, when, handle)):
+def _window_ok(times: list[tuple[datetime, str]], when: datetime, handle: str) -> bool:
+    """Fewer than ``BREAKING_MIN_AUTHORS`` distinct authors of one group inside any
+    ``BREAKING_WINDOW_MIN``-minute window that contains ``when``."""
+    window = timedelta(minutes=BREAKING_WINDOW_MIN)
+    rows = sorted([*times, (when, handle)])
+    for start, _ in rows:
+        if start > when or when - start >= window:
             continue
-        base = dict(kind='post', at=orig_at, handle=outside[i % 6],
-                    text=f'{_fill(template, slot)} {_SUFFIX[lang][(i + 3) % len(_SUFFIX[lang])]}',
-                    lang=lang, tickers=[_fill(t, slot) for t in tickers],
-                    llm=[_fill(t, slot) for t in tickers], story=None, family=family,
-                    ann=_ann(spec['event'], stance, _fill(summary, slot), [],
-                             relevant=spec['relevant'], fact=stance == 'neutral'),
-                    reply_to=None, ref=None)
-        POSTS.append(base)
-        if i % 3 == 0:
-            qt(when, handle, _QUOTE_LINES[i % len(_QUOTE_LINES)], 'en', base, family=family,
-               ann=_ann('other', 'neutral', '转发评论。', [], relevant=spec['relevant'], fact=False))
-        else:
-            rt(when, handle, base)
-    for i in range(40):
-        orig = noise_posts[(i * 19 + 3) % len(noise_posts)]
-        handle = listed[(i * 11 + 9) % len(listed)]
-        when = orig['at'] + timedelta(minutes=25 + (i * 23) % 200)
-        if handle == orig['handle'] or not fits('replies', when, handle):
-            continue
-        lang = orig['lang']
-        tw(when, handle, _REPLY_LINES[lang][i % len(_REPLY_LINES[lang])], lang, family='replies',
-           ann=_ann('other', 'neutral', '回复闲聊。', [], relevant=False, fact=False), reply_to=orig)
-
-
-_SUFFIX = {'en': ['(again)', 'Noted.', 'We will see.', 'Thoughts?', 'Watching.', 'Day trade only.',
-                  'Small size.', 'Long term view.', 'Just my notes.'],
-           'zh': ['（再记一笔）', '先记下。', '再看看。', '大家怎么看？', '持续观察。', '仅供参考。', '小仓位。',
-                  '长期视角。']}
-_QUOTE_LINES = ['This.', 'Hard disagree, but interesting.', 'Saving this one.', 'Same thing I noticed.']
-_REPLY_LINES = {'en': ['Agree.', 'Source?', 'Interesting, thanks.', 'Not so sure about that.',
-                       'What timeframe?'],
-                'zh': ['同意。', '有出处吗？', '学习了。', '不太认同。', '时间周期是多久？']}
+        if len({h for t, h in rows if start <= t < start + window}) >= BREAKING_MIN_AUTHORS:
+            return False
+    return True
 
 
 def _near_breaking(when: datetime, family: str) -> bool:
-    """Keep macro-ish noise away from the breaking burst so it cannot join its window."""
-    burst = at(DAY2, '13:31')
-    return family in ('session_chatter', 'macro_data', 'fed_talk') and \
-        abs((when - burst).total_seconds()) < 3600
+    """Keep macro-ish noise an hour away from the breaking burst."""
+    return family in NEAR_BREAKING_FAMILIES and abs(when - at(DAY2, '13:31')) < timedelta(hours=1)
+
+
+_ZH = re.compile(r'[一-鿿]')
+
+
+def _noise_ann(row: dict, summary: str | None = None) -> dict:
+    event, relevant, label = FAMILIES[row['family']]
+    if summary is None:
+        summary = (row['text'][:100] if row['lang'] == 'zh'
+                   else f'{label}：{"、".join(row["tickers"])}' if row['tickers'] else label)
+    return _ann(event, row['stance'], summary, list(row['tickers']), relevant=relevant,
+                fact=row['stance'] == 'neutral')
+
+
+# Distinct quote comments and replies (a reply names its parent's author first, as X shows it).
+QUOTE_LINES = [
+    ('en', 'Hard disagree, the setup looks the opposite to me.'),
+    ('en', 'Saving this for the year-end review.'),
+    ('en', 'Exactly what I flagged on Monday.'),
+    ('en', 'Good thread, but the timeline is too optimistic.'),
+    ('en', 'Would love to see the data behind this.'),
+    ('zh', '这个观点有意思，但我持保留意见。'),
+    ('en', 'Counterpoint: the same was said last December.'),
+    ('zh', '收藏了，年底复盘再看。'),
+    ('en', 'The comments under this are better than the post.'),
+    ('en', 'This aged well already.'),
+    ('zh', '说得对，我上周也提过类似的看法。'),
+    ('en', 'Pinning this, the most useful take today.'),
+    ('en', 'Not sure the market cares yet.'),
+    ('zh', '数据呢？想看看原始来源。'),
+    ('en', 'Bookmarking for the next time someone asks me about this.'),
+    ('en', 'Respectfully, the chart says otherwise.'),
+]
+REPLY_LINES = {
+    'en': ['what is your stop on this?', 'did you see the volume on that candle?', 'source for the numbers?',
+           'how big is the position?', 'which expiry are you looking at?', 'is that pre or post market?',
+           'agree on direction, not on timing', 'my broker shows a different print',
+           'any thoughts on the competitors?', 'that matches what I saw in the channel checks',
+           'how does this compare to last year?', 'what would change your mind?',
+           'great call last week btw', 'is this already in the guidance?', 'what is the catalyst calendar?',
+           'the weekly chart disagrees', 'are you hedged?', 'buyback math does not add up for me',
+           'curious how you size these', 'management said the opposite on the call',
+           'lol same', 'I bought too early, as usual', 'that is a lot of leverage',
+           'how are you thinking about rates here?', 'nice write-up, thanks',
+           'which data provider is that from?', 'this is why I stay diversified',
+           'patience pays on this one', 'had the same experience last year',
+           'can you share the screener settings?', 'how long is your holding period?',
+           'the street is underestimating this', 'I think the street already knows'],
+    'zh': ['止损设在哪里？', '成交量看了吗？', '数据出处是哪里？', '仓位多大？', '看哪个到期日的期权？',
+           '方向认同，时间点不认同', '同行业其他公司怎么看？', '跟去年比怎么样？', '什么情况会让你改变看法？',
+           '上周那次判断很准', '已经在指引里了吗？', '周线图不太支持', '有对冲吗？', '管理层电话会说法相反',
+           '我又买早了', '杠杆有点高', '利率怎么看？', '写得好，谢谢分享', '持有周期多长？', '耐心持有就好'],
+}
+
+
+def build_noise(rng: random.Random) -> None:
+    listed = LISTED[MAIN] + LISTED[NICHE]
+    zh_posters = [h for h in listed if _ZH.search(AUTHOR[h][1])]
+    en_posters = [h for h in listed if h not in zh_posters]
+    outside = [a[0] for a in AUTHORS if a[4] is None]
+    groups: dict[int, list[tuple[datetime, str]]] = {}
+    rows = noise_lines()
+    order = list(range(len(rows)))
+    rng.shuffle(order)
+    posts: list[dict] = []
+    for rank, n in enumerate(order):
+        row = rows[n]
+        pool = zh_posters if row['lang'] == 'zh' else en_posters
+        handle = pool[rng.randrange(len(pool))]
+        if rank < 16:                              # the evening before day 1: no list is ever empty
+            when = DAY0 + timedelta(hours=20, minutes=rng.randint(0, 239))
+        else:
+            for _ in range(100):
+                day = DAY1 if (row['family'] in DAY1_ONLY or rng.random() < 0.5) else DAY2
+                when = _active_minutes(rng, day)
+                if not _near_breaking(when, row['family']):
+                    break
+        group = f'noise:{n:03d}'
+        if rank % 17 == 5:                         # an outside account's post, seen via a retweet/quote
+            handle = outside[rank % len(outside)]
+        p = tw(when, handle, row['text'], row['lang'], row['tickers'], family=row['family'],
+               ann=_noise_ann(row))
+        p['group'] = group
+        groups[group] = [(when, handle)]
+        posts.append(p)
+
+    def fits(group: str, when: datetime, handle: str) -> bool:
+        return (DAY0 <= when < DAY3 and not _near_breaking(when, POSTS_BY_GROUP_FAMILY[group])
+                and _window_ok(groups[group], when, handle))
+
+    POSTS_BY_GROUP_FAMILY = {p['group']: p['family'] for p in posts}
+    # every outside post gets a retweet or a quote from a listed account (else nobody sees it)
+    q = 0
+    for p in posts:
+        if AUTHOR[p['handle']][4] is not None:
+            continue
+        for k in range(20):
+            handle = listed[rng.randrange(len(listed))]
+            when = p['at'] + timedelta(minutes=30 + 20 * k)
+            if fits(p['group'], when, handle):
+                break
+        if q % 3 == 0:
+            lang, text = QUOTE_LINES[q % len(QUOTE_LINES)]
+            c = qt(when, handle, text, lang, p, family=p['family'],
+                   ann=_ann('other', 'neutral', '转发评论：' + text[:40], [], relevant=False, fact=False))
+        else:
+            c = rt(when, handle, p)
+        q += 1
+        c['group'] = p['group']
+        groups[p['group']].append((when, handle))
+    # retweets of listed noise posts
+    listed_posts = [p for p in posts if AUTHOR[p['handle']][4] is not None]
+    for k in range(110):
+        p = listed_posts[(k * 37) % len(listed_posts)]
+        handle = listed[rng.randrange(len(listed))]
+        when = p['at'] + timedelta(minutes=rng.randint(20, 360))
+        if handle != p['handle'] and fits(p['group'], when, handle):
+            c = rt(when, handle, p)
+            c['group'] = p['group']
+            groups[p['group']].append((when, handle))
+    # quotes with a distinct comment
+    for k in range(len(QUOTE_LINES)):
+        p = listed_posts[(k * 53 + 11) % len(listed_posts)]
+        handle = listed[rng.randrange(len(listed))]
+        when = p['at'] + timedelta(minutes=rng.randint(30, 300))
+        if handle != p['handle'] and fits(p['group'], when, handle):
+            lang, text = QUOTE_LINES[k]
+            c = qt(when, handle, text, lang, p, family=p['family'],
+                   ann=_ann('other', 'mixed', '转发评论：' + text[:40], [], relevant=False, fact=False))
+            c['group'] = p['group']
+            groups[p['group']].append((when, handle))
+    # replies: '@parent ' + a distinct line in the parent's language
+    used = {'en': 0, 'zh': 0}
+    for k in range(80):
+        p = listed_posts[(k * 29 + 7) % len(listed_posts)]
+        lang = p['lang']
+        if used[lang] >= len(REPLY_LINES[lang]):
+            continue
+        pool = zh_posters if lang == 'zh' else en_posters
+        handle = pool[rng.randrange(len(pool))]
+        when = p['at'] + timedelta(minutes=rng.randint(10, 240))
+        if handle == p['handle'] or not fits(p['group'], when, handle):
+            continue
+        text = f'@{p["handle"]} {REPLY_LINES[lang][used[lang]]}'
+        used[lang] += 1
+        c = tw(when, handle, text, lang, family=p['family'], reply_to=p,
+               ann=_ann('other', 'neutral', '回复：' + text.split(' ', 1)[1][:40], [], relevant=False,
+                        fact=False))
+        c['group'] = p['group']
+        groups[p['group']].append((when, handle))
 
 
 # ---------------------------------------------------------------- ids
@@ -958,43 +995,67 @@ def _created(dt: datetime) -> str:
     return dt.strftime('%a %b %d %H:%M:%S +0000 %Y')
 
 
-def _user(handle: str) -> dict:
+def _user(handle: str, v2: bool = False) -> dict:
+    """A user result: classic ``legacy`` layout, or the 2026-05+ layout (``legacy`` null, fields
+    in core / avatar / relationship_counts / tweet_counts / profile_bio / verification)."""
     name, followers, verified = AUTHOR[handle][1], AUTHOR[handle][2], AUTHOR[handle][3]
     uid = USER_ID[handle]
+    created = 'Mon Jan 04 12:00:00 +0000 2021'
+    image = f'https://pbs.example.com/{handle}.jpg'
+    if v2:
+        return {'__typename': 'User', 'rest_id': uid, 'legacy': None, 'is_blue_verified': verified,
+                'core': {'screen_name': handle, 'name': name, 'created_at': created},
+                'avatar': {'image_url': image},
+                'relationship_counts': {'followers': followers, 'following': 300},
+                'tweet_counts': {'tweets': 5000, 'media_tweets': 0},
+                'profile_bio': {'description': 'synthetic account'},
+                'verification': {'verified': False}}
     return {'__typename': 'User', 'rest_id': uid, 'is_blue_verified': verified, 'legacy': {
         'id_str': uid, 'screen_name': handle, 'name': name, 'description': 'synthetic account',
-        'created_at': 'Mon Jan 04 12:00:00 +0000 2021', 'followers_count': followers,
+        'created_at': created, 'followers_count': followers,
         'friends_count': 300, 'statuses_count': 5000, 'favourites_count': 100, 'listed_count': 10,
-        'media_count': 0, 'location': '', 'verified': False,
-        'profile_image_url_https': f'https://pbs.example.com/{handle}.jpg'}}
+        'media_count': 0, 'location': '', 'verified': False, 'profile_image_url_https': image}}
 
 
-def _tweet(p: dict) -> dict:
-    legacy = {'id_str': p['id'], 'created_at': _created(p['at']), 'full_text': p['text'],
+_CASHTAG_TEXT = re.compile(r'(?<![A-Za-z0-9_$])\$([A-Za-z][A-Za-z0-9]{0,5})(?![A-Za-z0-9_])')
+
+
+def _symbols(text: str) -> list[dict]:
+    """``entities.symbols`` as X sends them: every ``$word`` in the text (crypto and code too)."""
+    return [{'text': m.group(1), 'indices': [m.start(), m.end()]} for m in _CASHTAG_TEXT.finditer(text)]
+
+
+def _tweet(p: dict, v2: bool = False) -> dict:
+    fields = {'id_str': p['id'], 'created_at': _created(p['at']), 'full_text': p['text'],
               'lang': p['lang'], 'reply_count': 0, 'retweet_count': 0, 'favorite_count': 0,
-              'quote_count': 0, 'conversation_id_str': p['reply_to']['id'] if p['reply_to'] else p['id'],
-              'user_id_str': USER_ID[p['handle']],
-              'entities': {'symbols': [{'text': s} for s in p['tickers']]}}
+              'quote_count': 0,
+              'conversation_id_str': p['reply_to']['id'] if p['reply_to'] else p['id'],
+              'user_id_str': USER_ID[p['handle']], 'entities': {'symbols': _symbols(p['text'])}}
     obj = {'__typename': 'Tweet', 'rest_id': p['id'],
-           'core': {'user_results': {'result': _user(p['handle'])}}, 'legacy': legacy}
+           'core': {'user_results': {'result': _user(p['handle'], v2)}}}
     if p['reply_to']:
-        legacy['in_reply_to_status_id_str'] = p['reply_to']['id']
-        legacy['in_reply_to_screen_name'] = p['reply_to']['handle']
+        fields['in_reply_to_status_id_str'] = p['reply_to']['id']
+        fields['in_reply_to_screen_name'] = p['reply_to']['handle']
     if p['kind'] == 'retweet':
-        legacy['retweeted_status_result'] = {'result': _tweet(p['ref'])}
+        fields['retweeted_status_result'] = {'result': _tweet(p['ref'], v2)}
     if p['kind'] == 'quote':
-        legacy['quoted_status_id_str'] = p['ref']['id']
-        legacy['is_quote_status'] = True
-        legacy['quoted_status_permalink'] = {
+        fields['quoted_status_id_str'] = p['ref']['id']
+        fields['is_quote_status'] = True
+        fields['quoted_status_permalink'] = {
             'expanded': f'https://x.com/{p["ref"]["handle"]}/status/{p["ref"]["id"]}'}
-        obj['quoted_status_result'] = {'result': _tweet(p['ref'])}
+        obj['quoted_status_result'] = {'result': _tweet(p['ref'], v2)}
+    if v2:
+        obj.update(fields)
+        obj['legacy'] = None
+    else:
+        obj['legacy'] = fields
     return obj
 
 
-def _page(posts: list[dict], bottom: str) -> dict:
+def _page(posts: list[dict], bottom: str, v2: bool = False) -> dict:
     entries = [{'entryId': f'tweet-{p["id"]}', 'sortIndex': p['id'],
                 'content': {'entryType': 'TimelineTimelineItem', 'itemContent': {
-                    'itemType': 'TimelineTweet', 'tweet_results': {'result': _tweet(p)}}}}
+                    'itemType': 'TimelineTweet', 'tweet_results': {'result': _tweet(p, v2)}}}}
                for p in posts]
     entries.append({'entryId': f'cursor-bottom-{bottom}',
                     'content': {'entryType': 'TimelineTimelineCursor', 'cursorType': 'Bottom',
@@ -1005,19 +1066,32 @@ def _page(posts: list[dict], bottom: str) -> dict:
 
 # ---------------------------------------------------------------- RSS / Atom rendering
 
-def _rfc822(dt: datetime) -> str:
-    return dt.strftime('%a, %d %b %Y %H:%M:%S +0000')
+# pubDate zone per feed (the instant is the same; feeds write local offsets or GMT)
+FEED_TZ = {'syn_flash': (0, '+0000'), 'syn_markets': (-5, '-0500'), 'syn_cn': (8, '+0800'),
+           'syn_power': (0, 'GMT'), 'syn_aggr': (0, 'GMT')}
+
+
+def _rfc822(dt: datetime, slug: str) -> str:
+    hours, zone = FEED_TZ[slug]
+    return (dt + timedelta(hours=hours)).strftime('%a, %d %b %Y %H:%M:%S ') + zone
+
+
+def news_guid(n: dict) -> str:
+    """Aggregator entries carry an opaque article token (Google News style); others their URL."""
+    if FEEDS[n['feed']][5]:
+        return 'CBMi' + hashlib.sha1(f'wp81-{n["slug"]}'.encode()).hexdigest()[:36]
+    return news_link(n)
 
 
 def news_link(n: dict) -> str:
     host = FEEDS[n['feed']][2]
     if FEEDS[n['feed']][5]:
-        return f'https://{host}/rss/articles/{n["slug"]}?oc=5'
+        return f'https://{host}/rss/articles/{news_guid(n)}?oc=5'
     return f'https://{host}/{n["at"]:%Y/%m/%d}/{n["slug"]}'
 
 
 def news_item_id(n: dict) -> str:
-    return 'rss:' + hashlib.sha1(news_link(n).encode()).hexdigest()
+    return 'rss:' + hashlib.sha1(news_guid(n).encode()).hexdigest()
 
 
 def render_feed(slug: str, entries: list[dict]) -> str:
@@ -1035,8 +1109,8 @@ def render_feed(slug: str, entries: list[dict]) -> str:
             pub, href = AGGR_PUBLISHER
             out.append(f'<title>{escape(title)} - {escape(pub)}</title>')
             out.append(f'<link>{escape(link)}</link>')
-            out.append(f'<guid isPermaLink="false">{escape(link)}</guid>')
-            out.append(f'<pubDate>{_rfc822(n["at"])}</pubDate>')
+            out.append(f'<guid isPermaLink="false">{news_guid(n)}</guid>')
+            out.append(f'<pubDate>{_rfc822(n["at"], slug)}</pubDate>')
             desc = (f'<a href="{link}" target="_blank">{escape(title)}</a>&nbsp;&nbsp;'
                     f'<font color="#6f6f6f">{escape(pub)}</font>')
             out.append(f'<description>{escape(desc)}</description>')
@@ -1045,7 +1119,7 @@ def render_feed(slug: str, entries: list[dict]) -> str:
             out.append(f'<title>{escape(title)}</title>')
             out.append(f'<link>{escape(link)}</link>')
             out.append(f'<guid isPermaLink="true">{escape(link)}</guid>')
-            out.append(f'<pubDate>{_rfc822(n["at"])}</pubDate>')
+            out.append(f'<pubDate>{_rfc822(n["at"], slug)}</pubDate>')
             out.append(f'<description>{escape("<p>" + n["summary"] + "</p>")}</description>')
         out.append('</item>')
     out += ['</channel>', '</rss>', '']
@@ -1087,7 +1161,8 @@ def render_channel(channel: str, videos: list[dict]) -> str:
 # ---------------------------------------------------------------- rounds
 
 def rounds() -> list[tuple[str, datetime]]:
-    times = [DAY1 + timedelta(hours=2 * k) for k in range(25)] + [at(DAY2, '13:45')]
+    times = [DAY1 + timedelta(hours=2 * k) for k in range(25)] + \
+        [at(DAY2, '13:35'), at(DAY2, '13:39'), at(DAY2, '13:45')]
     return [(f'r{i:02d}', t) for i, t in enumerate(sorted(times))]
 
 
@@ -1113,8 +1188,13 @@ BASE_VOLUME = {'SPY': 70e6, 'CEG': 3e6, 'VST': 6e6, 'OKLO': 12e6, 'SMR': 20e6, '
                'LLY': 3.5e6, 'VKTX': 5e6, 'HIMS': 15e6, 'AMGN': 2.5e6, 'MDGL': 0.5e6}
 
 
+CALL_DAY_SHOCK = 0.045        # look-ahead trap: the call date's own move (see price_expectations)
+
+
 def _excess_drift(basket: str, d: date) -> float:
     """Daily excess drift over SPY by date (the planted price story)."""
+    if d == DAY2.date():
+        return CALL_DAY_SHOCK if basket == 'ai_nuclear' else -CALL_DAY_SHOCK
     if basket == 'ai_nuclear':
         if d < date(2026, 11, 20):
             return -0.0015
@@ -1164,7 +1244,8 @@ def build_bars(rng: random.Random) -> list[dict]:
     return docs
 
 
-# ticker collection rows (shape of production ``ticker``; sector labels are generic)
+# ``ticker`` rows in the production field layout. Names as that collection stores them (cut at 31
+# characters, e.g. CEG); sector / industry labels written by hand, not copied from production.
 TICKER_ROWS = [
     ('CEG', 'Constellation Energy Corporatio', 'Utilities', 'Utilities - Renewable'),
     ('VST', 'Vistra Corp.', 'Utilities', 'Utilities - Independent Power Producers'),
@@ -1255,18 +1336,25 @@ def generate(out: Path) -> None:
     rss_files: dict[tuple[str, tuple], str] = {}
     yt_files: dict[tuple[str, tuple], str] = {}
     prev = None
-    for rid, rt_at in rounds():
+    for r, (rid, rt_at) in enumerate(rounds()):
         entry = {'id': rid, 'at': iso(rt_at), 'x': {}, 'rss': {}, 'youtube': {}}
         for lid, tl in timelines.items():
             visible = [p for p in tl if p['at'] <= rt_at]
             new = [p for p in visible if prev is None or p['at'] > prev]
             old = [p for p in visible if p not in new][:OVERLAP]
             pages = [new[i:i + PAGE_SIZE] for i in range(0, len(new), PAGE_SIZE)]
+            layout = {'v2': lid == MAIN and r % 3 == 1, 'overlap': 'none'}
             if old:
-                pages.append(old)
-            rendered = [_page(pg, f'{lid}-{rid}-{k}') for k, pg in enumerate(pages)]
+                if pages and r % 2 == 0 and len(pages[-1]) + len(old) <= PAGE_SIZE:
+                    pages[-1] = pages[-1] + old           # new and seen tweets on one page
+                    layout['overlap'] = 'mixed'
+                else:
+                    pages.append(old)
+                    layout['overlap'] = 'separate'
+            rendered = [_page(pg, f'{lid}-{rid}-{k}', layout['v2']) for k, pg in enumerate(pages)]
             path = f'x/{lid}/{rid}.json'
-            _dump(out / path, {'list_id': lid, 'round': rid, 'pages': rendered}, compact=True)
+            _dump(out / path, {'list_id': lid, 'round': rid, 'layout': layout, 'pages': rendered},
+                  compact=True)
             entry['x'][lid] = path
         for slug in FEEDS:
             items = [n for n in NEWS if n['feed'] == slug and n['at'] <= rt_at]
@@ -1286,17 +1374,36 @@ def generate(out: Path) -> None:
             entry['youtube'][channel] = yt_files[(channel, ident)]
         manifest_rounds.append(entry)
         prev = rt_at
-    transcripts = {v['video_id']: {'language_code': v['transcript_lang'], 'is_generated': v['generated'],
-                                   'snippets': [{'text': s, 'start': 6.0 * i, 'duration': 6.0}
-                                                for i, s in enumerate(v['snippets'])]}
-                   for v in VIDEOS}
+    transcripts = {}
+    for v in VIDEOS:
+        transcripts[v['video_id']] = {
+            'language_code': v['transcript_lang'], 'is_generated': v['generated'],
+            'available_from': iso(v['transcript_from']) if v.get('transcript_from') else None,
+            'snippets': None if v.get('no_transcript') else
+            [{'text': s, 'start': 6.0 * i, 'duration': 6.0} for i, s in enumerate(v['snippets'])]}
     _dump(out / 'youtube/transcripts.json', transcripts)
     _dump(out / 'manifest.json', {
         'about': 'Ingest replay plan: for each round, the raw body each fake transport returns. '
-                 'X: GraphQL ListLatestTweetsTimeline pages (list_timeline_raw yields them in order). '
+                 'X: GraphQL ListLatestTweetsTimeline pages (list_timeline_raw yields them in order; '
+                 'layout.v2 = tweets and users in the 2026-05+ legacy=null shape, layout.overlap = '
+                 'already-seen tweets on their own last page or mixed onto the last new page). '
                  'RSS: the feed body for the source url. YouTube: the channel feed body; transcripts '
-                 'for youtube-transcript-api in youtube/transcripts.json. Freeze the clock '
-                 '(intel.contracts.utcnow) at the round time.',
+                 'in youtube/transcripts.json. Freeze the clock (intel.contracts.utcnow and the '
+                 'youtube round now) at the round time.',
+        'notes': {
+            'x_stale': 'Rounds are up to 2 h apart, more than health.stale_minutes.x (30 min): '
+                       'replaying them as they are would mark X stale between rounds. Acceptance '
+                       'line 10 (X down 31 min -> one alert, back -> one recovery) needs finer '
+                       'simulated steps around a round, e.g. re-serve the previous round every few '
+                       'minutes.',
+            'youtube': 'transcripts.json: available_from = first time youtube-transcript-api returns '
+                       'the transcript (NoTranscriptFound before); snippets null = never (the API '
+                       'and the yt-dlp fallback both find nothing; the video becomes no_transcript '
+                       'after youtube.min_attempts attempts and youtube.give_up_hours). Expected '
+                       'states per round: key.json youtube.',
+            'breaking_rounds': 'r-rounds at Day 2 13:35 and 13:39 fall inside the breaking burst '
+                               '(13:31-13:40): the rule sees 2, then 4, then all 5 X authors.',
+        },
         'clock': {'first': manifest_rounds[0]['at'], 'last': manifest_rounds[-1]['at']},
         'rounds': manifest_rounds, 'transcripts': 'youtube/transcripts.json',
         'sources': 'sources.json', 'bars': 'market/ticker_daily_info.jsonl',
@@ -1307,7 +1414,6 @@ def generate(out: Path) -> None:
 
     # ---- market data
     _dump(out / 'market/ticker.json', ticker_rows())
-    (out / 'market').mkdir(parents=True, exist_ok=True)
     (out / 'market/ticker_daily_info.jsonl').write_text(
         ''.join(json.dumps(d, separators=(',', ':')) + '\n' for d in bars), encoding='utf-8')
 
@@ -1316,17 +1422,16 @@ def generate(out: Path) -> None:
     annotate: dict[str, dict] = {}
 
     def add(item_id, **fields):
-        if item_id in items:
-            return
-        items[item_id] = fields
+        if item_id not in items:
+            items[item_id] = fields
 
     for p in sorted(POSTS, key=lambda p: int(p['id'])):
         handle_list = AUTHOR[p['handle']][4]
-        role = p['kind'] if handle_list else 'original'
         add(f'x:{p["id"]}', kind='tweet', author=p['handle'], published_at=iso(p['at']),
-            lang=p['lang'], role=role, story=p['story'], theme=STORIES[p['story']]['theme'] if p['story'] else None,
-            family=p['family'], tickers=sorted(set(p['tickers'])), tickers_llm=sorted(set(p['llm'])),
-            source_kind='x', list=handle_list,
+            lang=p['lang'], role=p['kind'] if handle_list else 'original', story=p['story'],
+            theme=STORIES[p['story']]['theme'] if p['story'] else None, family=p['family'],
+            group=p['story'] or p.get('group'), tickers=sorted(set(p['tickers'])),
+            tickers_llm=sorted(set(p['llm'])), source_kind='x', list=handle_list,
             ref=f'x:{p["ref"]["id"]}' if p['ref'] else None,
             reply_to=f'x:{p["reply_to"]["id"]}' if p['reply_to'] else None)
         annotate[f'x:{p["id"]}'] = annotation(p['ann'], p['lang'], p['llm'])
@@ -1334,32 +1439,40 @@ def generate(out: Path) -> None:
         if n['excluded']:
             continue
         iid = news_item_id(n)
-        host = AGGR_PUBLISHER[1].removeprefix('https://www.') if FEEDS[n['feed']][5] else FEEDS[n['feed']][2]
+        host = (AGGR_PUBLISHER[1].removeprefix('https://www.') if FEEDS[n['feed']][5]
+                else FEEDS[n['feed']][2])
         add(iid, kind='news', author=host, published_at=iso(n['at']), lang=n['lang'], role='news',
             story=n['story'], theme=STORIES[n['story']]['theme'] if n['story'] else None,
-            family=n['family'], tickers=sorted(set(n['tickers'])), tickers_llm=sorted(set(n['llm'])),
+            family=n['family'], group=n['story'] or f'news:{n["slug"]}',
+            tickers=sorted(set(n['tickers'])), tickers_llm=sorted(set(n['llm'])),
             source_kind='rss', feed=f'rss:{n["feed"]}', flash=FEEDS[n['feed']][4], title=n['title'])
         annotate[iid] = annotation(n['ann'], n['lang'], n['llm'])
+    youtube_states = {}
+    round_list = rounds()
     for v in VIDEOS:
         iid = f'yt:{v["video_id"]}'
+        ann_lang = v['transcript_lang'].split('-')[0]
         add(iid, kind='video', author=CHANNELS[v['channel']][0], published_at=iso(v['at']),
-            lang=v['transcript_lang'].split('-')[0], role='video', story=v['story'],
-            theme=STORIES[v['story']]['theme'] if v['story'] else None, family=v.get('family'),
+            lang='' if v.get('no_transcript') else ann_lang, ann_lang=ann_lang, role='video',
+            story=v['story'], theme=STORIES[v['story']]['theme'] if v['story'] else None,
+            family=v.get('family'), group=v['story'] or f'video:{v["video_id"]}',
             tickers=sorted(set(v['tickers'])), tickers_llm=sorted(set(v['llm'])),
             source_kind='youtube', channel=f'yt:{v["channel"]}')
-        annotate[iid] = annotation(v['ann'], v['transcript_lang'].split('-')[0], v['llm'])
+        annotate[iid] = annotation(v['ann'], ann_lang, v['llm'])
+        youtube_states[v['video_id']] = _video_states(v, round_list)
 
     stories_out = {}
-    for ref, s in STORIES.items():
+    for ref, st in STORIES.items():
         members = [iid for iid, it in items.items() if it['story'] == ref]
-        stories_out[ref] = {'title': s['title'], 'theme': s['theme'], 'breaking': s['breaking'],
-                            'event_type': s['event_type'], 'items': members,
+        stories_out[ref] = {'title': st['title'], 'theme': st['theme'], 'breaking': st['breaking'],
+                            'event_type': st['event_type'], 'items': members,
                             'authors': sorted({items[i]['author'] for i in members}),
                             'first_seen': min(items[i]['published_at'] for i in members),
                             'source_kinds': sorted({items[i]['source_kind'] for i in members})}
     brk = [iid for iid in stories_out['brk_fed_cut']['items'] if items[iid]['role'] in ('post', 'news')]
     burst = sorted((items[i]['published_at'], items[i]['author'], i) for i in brk
-                   if at(DAY2, '13:30') <= datetime.fromisoformat(items[i]['published_at']) <= at(DAY2, '13:41'))
+                   if at(DAY2, '13:30') <= datetime.fromisoformat(items[i]['published_at'])
+                   <= at(DAY2, '13:41'))
     themes_out = {}
     for ref, th in THEMES.items():
         members = [iid for iid, it in items.items() if it['theme'] == ref]
@@ -1375,29 +1488,39 @@ def generate(out: Path) -> None:
     flash_routine = [news_item_id(n) for n in NEWS if FEEDS[n['feed']][4] and not n['excluded']
                      and n['story'] != 'brk_fed_cut']
     title_of = {news_item_id(n): n['title'] for n in NEWS}
-    excluded = [{'feed': f'rss:{f}', 'title': t, 'published_at': iso(at(d, h))}
+    excluded = [{'feed': f'rss:{f}', 'title': t, 'published_at': iso(at(d, h)),
+                 'why': 'one printable-ASCII token: NewsCfg.exclude_title_patterns'}
                 for f, d, h, t in EXCLUDED_NEWS]
-    prior = {}
+    prior = {'unit': 'distinct authors per day (all source kinds) mentioning the theme',
+             'about': 'Synthetic history for the 30 days before day1, for seeding a baseline '
+                      '(glp1: its seeded theme; ai_nuclear: background noise before discovery).'}
+    glp1_day1 = themes_out['glp1']['by_day']['day1']['authors']
     for ref in THEMES:
         series = []
         for k in range(30, 0, -1):
             d = DAY1 - timedelta(days=k)
             if ref == 'ai_nuclear':
-                count = 1 + (k % 3 == 0)
-            else:
-                count = 30 + (30 - k) + (k % 4) * 3
-            series.append({'date': f'{d:%Y-%m-%d}', 'mentions': count})
+                count = (0, 1, 1, 2, 1)[k % 5]                        # about one a day
+            else:                                                   # high plateau, <= day 1
+                count = round(glp1_day1 * (0.6 + 0.4 * (30 - k) / 29) - (k % 3))
+            series.append({'date': f'{d:%Y-%m-%d}', 'authors': count})
         prior[ref] = series
+    cursors = {lid: str(max(int(p['id']) for p in tl)) for lid, tl in timelines.items()}
     key = {
         'about': 'Answer key of the WP8.1 synthetic corpus. All handles, list ids, channel ids and '
                  'events are invented; only public US symbols and company names are real. tickers = '
                  'what intel.process.tickers must link (cashtag, bare symbol or company name) on the '
                  'WP2.2 universe snapshot + market/ticker.json; tickers_llm = the ticker hints of the '
                  'recorded annotation (may add symbols the linker cannot see, e.g. Chinese names, or '
-                 'symbols outside the universe such as NVO that validation must drop).',
+                 'symbols outside the universe such as NVO that validation must drop). group = the '
+                 'planted story, or the noise post a retweet / quote / reply belongs to.',
         'days': {'day1': f'{DAY1:%Y-%m-%d}', 'day2': f'{DAY2:%Y-%m-%d}'},
         'universe_extra': [r['ticker'] for r in ticker_rows()],
-        'not_in_universe': ['NVO', 'TSM', 'BABA', 'JD', 'SPY', 'TLT', 'SOL', 'ETH', 'SUI', 'SEI'],
+        'not_in_universe': ['NVO', 'TSM', 'BABA', 'JD', 'BIDU', 'NIO', 'XPEV', 'SPY', 'TLT', 'SOL',
+                            'ETH'],
+        'crypto_collisions_in_universe': ['SUI', 'SEI', 'LTC'],
+        'x_final_cursors': {f'xlist:{lid}': c for lid, c in cursors.items()},
+        'youtube': youtube_states,
         'breaking': {
             'story': 'brk_fed_cut',
             'rule': {'window_minutes': BREAKING_WINDOW_MIN, 'min_authors': BREAKING_MIN_AUTHORS},
@@ -1408,37 +1531,163 @@ def generate(out: Path) -> None:
         'flash_candidates_to_reject': flash_routine,
         'stories': stories_out,
         'themes': themes_out,
-        'price_expectations': {
-            'as_of': f'{DAY2:%Y%m%d}',
-            'ai_nuclear': {'rs_spy_5d': '>0', 'rs_change': '>0', 'forward_excess_5d': '>0',
-                           'forward_excess_20d': '>0'},
-            'glp1': {'rs_spy_5d': '<0', 'rs_change': '<0', 'forward_excess_5d': '<0',
-                     'forward_excess_20d': '<0'},
-        },
-        'prior_attention': {'about': 'Synthetic daily mention counts for the 30 days before day1, '
-                                     'per planted theme, for seeding a baseline after discovery '
-                                     '(optional).', **prior},
+        'seed_themes': seed_themes(),
+        'search': SEARCH_EXPECTATIONS,
+        'price_expectations': price_expectations(bars),
+        'prior_attention': prior,
         'excluded_news': excluded,
         'items': items,
     }
     _dump(out / 'key.json', key)
     _dump(out / 'llm.json', {'annotate': annotate, 'generate': {}})
-    _dump(out / 'llm_slots.json', {
-        'about': 'Responses for purposes whose output schemas arrive in Wave 3. Fill llm.json '
-                 '"generate" with entries {"match": <prompt substring>, "output": <schema fields>} '
-                 'once WP3.2 (breaking_confirm) and WP4.2 (theme_name) define their schemas.',
+    _dump(out / 'llm_slots.json', llm_slots(flash_routine, title_of))
+
+
+# ---------------------------------------------------------------- key helpers
+
+def _video_states(v: dict, round_list: list[tuple[str, datetime]]) -> dict:
+    """When the YouTube collector (defaults: min_attempts 3, give_up_hours 24) finalises ``v``."""
+    attempts = 0
+    for rid, when in round_list:
+        if when < v['at']:
+            continue
+        attempts += 1
+        if v.get('no_transcript'):
+            if attempts >= 3 and when - v['at'] >= timedelta(hours=24):
+                return {'status': 'no_transcript', 'first_round': rid, 'attempts': attempts}
+        elif when >= (v.get('transcript_from') or v['at']):
+            return {'status': 'transcribed', 'first_round': rid, 'attempts': attempts}
+    return {'status': 'pending', 'first_round': None, 'attempts': attempts}
+
+
+GLP1_THEME_ID = 'th_' + hashlib.sha1(b'wp81-seed-glp1').hexdigest()[:12]
+
+
+def seed_themes() -> dict:
+    """Themes that exist before day 1 (seed them, then run assignment): the fading theme must be
+    assigned to an old crowded theme, not discovered as a new nascent one."""
+    th = THEMES['glp1']
+    first_seen = DAY1 - timedelta(days=75)
+    return {'glp1': {
+        'theme': {'theme_id': GLP1_THEME_ID, 'name_zh': th['name_zh'], 'name_en': th['name_en'],
+                  'description': 'Obesity / GLP-1 drug makers and sellers; long-running, crowded.',
+                  'keywords': th['keywords'],
+                  'basket': [{'symbol': s, 'weight': 0.2} for s in th['basket']],
+                  'stage': 'crowded', 'status': 'active', 'first_seen': iso(first_seen),
+                  'last_active': iso(DAY1 - timedelta(hours=2)), 'merged_into': None,
+                  'reactivated_at': None, 'split_candidate': False, 'lineage': []},
+        'seed_texts': [
+            'Eli Lilly obesity drug sales keep beating; GLP-1 weight-loss demand is far above supply.',
+            'GLP-1 weight-loss drugs are the most crowded long among fund managers.',
+            'Viking Therapeutics obesity data fuels takeover speculation across GLP-1 names.',
+            'Hims & Hers Health adds GLP-1 weight-loss subscriptions as telehealth demand grows.',
+            'Amgen and Madrigal rally with the GLP-1 obesity drug trade.',
+            '礼来减肥药销售继续超预期，GLP-1赛道是最拥挤的交易之一。',
+            '减肥药概念股持续走强，Viking 和 Hims & Hers 跟涨。',
+        ],
+        'expected': 'day-1 and day-2 glp1 stories are assigned to this theme (no new GLP-1 theme is '
+                    'discovered); stage crowded -> fading; one fade call on day 2.',
+    }}
+
+
+SEARCH_EXPECTATIONS = [
+    {'q': 'orforglipron', 'story': 'fs1_lilly_oral', 'theme': 'glp1'},
+    {'q': 'Oklo PPA', 'story': 'rs1_oklo_ppa', 'theme': 'ai_nuclear'},
+    {'q': 'HALEU', 'story': 'rs3_centrus_haleu', 'theme': 'ai_nuclear'},
+    {'q': 'Wegovy price cut', 'story': 'fs6_novo_price_cut', 'theme': 'glp1'},
+    {'q': '紧急降息', 'story': 'brk_fed_cut', 'theme': None},
+    {'q': '核电 数据中心', 'story': None, 'theme': 'ai_nuclear'},
+    {'ticker': 'OKLO', 'theme': 'ai_nuclear'},
+    {'ticker': 'HIMS', 'theme': 'glp1'},
+]
+
+
+def _closes(bars: list[dict]) -> dict[str, dict[str, float]]:
+    out: dict[str, dict[str, float]] = {}
+    for d in bars:
+        out.setdefault(d['ticker'], {})[d['trade_date'][:10].replace(',', '')] = d['close']
+    return out
+
+
+def price_expectations(bars: list[dict]) -> dict:
+    """Signs at the call date (day 2) and exact forward excess returns (equal weights, as the
+    0.2-weight baskets give) from the call-date close; ``with_call_day`` is what a grader that
+    wrongly starts at the previous close (look-ahead into the call day) would get."""
+    closes = _closes(bars)
+    days = [f'{d:%Y%m%d}' for d in sessions()]
+    t0 = days.index(f'{DAY2:%Y%m%d}')
+
+    def excess(basket, start, end):
+        ret = sum(closes[s][days[end]] / closes[s][days[start]] - 1 for s in basket) / len(basket)
+        return round(ret - (closes['SPY'][days[end]] / closes['SPY'][days[start]] - 1), 6)
+
+    out = {'as_of': days[t0], 'call_day_trap': 'the call date itself has a +/-4.5% excess move '
+           '(rising up, fading down); grading must start at its close'}
+    for ref, th in THEMES.items():
+        sign = '>0' if th['direction'] == 'rise' else '<0'
+        out[ref] = {'rs_spy_5d': sign, 'rs_change': sign,
+                    **{f'forward_excess_{h}d': excess(th['basket'], t0, t0 + h) for h in (5, 20)},
+                    **{f'with_call_day_{h}d': excess(th['basket'], t0 - 1, t0 + h) for h in (5, 20)},
+                    'end_dates': {f'{h}d': days[t0 + h] for h in (5, 20)}}
+    return out
+
+
+def llm_slots(flash_routine: list[str], title_of: dict[str, str]) -> dict:
+    """Intended outputs for every LLM purpose besides annotation. Output field names follow the
+    obvious schema; adapt them once WP3.2 / WP4.2 / WP5 / WP7 define the real schemas, then move
+    the entries into llm.json "generate". Matches are distinctive substrings of item text."""
+    return {
+        'about': llm_slots.__doc__.replace('\n    ', ' '),
         'breaking_confirm': [
-            {'story': 'brk_fed_cut', 'match': 'emergency', 'verdict': {'new_event': True,
-                                                                       'market_relevant': True}},
+            {'story': 'brk_fed_cut', 'match': 'unscheduled',
+             'output': {'new_event': True, 'market_relevant': True,
+                        'reason': '非例行会议紧急降息50基点，首次报道，影响全市场。'}},
             *({'item': iid, 'match': title_of[iid][:30],
-               'verdict': {'new_event': False, 'market_relevant': False}} for iid in flash_routine),
-            {'default': True, 'match': '', 'verdict': {'new_event': False, 'market_relevant': False}},
+               'output': {'new_event': False, 'market_relevant': False,
+                          'reason': '例行数据或常规公告，不是突发事件。'}} for iid in flash_routine),
+            {'default': True, 'match': '', 'output': {'new_event': False, 'market_relevant': False,
+                                                      'reason': '默认：非突发。'}},
         ],
         'theme_name': [
-            {'theme': ref, 'match': th['keywords'][0], 'name_zh': th['name_zh'], 'name_en': th['name_en'],
-             'description': th['story'], 'market_relevant': True, 'duplicate_of': None}
-            for ref, th in THEMES.items()],
-    })
+            {'theme': 'ai_nuclear', 'match': 'HALEU', 'output': {
+                'name_zh': THEMES['ai_nuclear']['name_zh'], 'name_en': THEMES['ai_nuclear']['name_en'],
+                'description': 'AI 数据中心对稳定电力的需求推动核电、小型堆和浓缩铀公司重估。',
+                'market_relevant': True, 'duplicate_of': None}},
+            {'theme': 'glp1', 'case': 'duplicate check: a GLP-1 cluster must map to the seeded theme',
+             'match': 'orforglipron', 'output': {
+                 'name_zh': THEMES['glp1']['name_zh'], 'name_en': THEMES['glp1']['name_en'],
+                 'description': 'GLP-1 减肥药相关公司。', 'market_relevant': True,
+                 'duplicate_of': GLP1_THEME_ID}},
+            {'default': True, 'match': '', 'output': {
+                'name_zh': '杂项', 'name_en': 'Miscellaneous', 'description': '无明确主题。',
+                'market_relevant': False, 'duplicate_of': None}},
+        ],
+        'theme_judge': [
+            {'theme': 'ai_nuclear', 'match': 'Oklo PPA', 'output': {
+                'stage': 'emerging', 'direction': 'rise',
+                'reason': '从小众账户扩散到主流媒体和视频，篮子相对强弱刚转正。'}},
+            {'theme': 'glp1', 'match': 'Wegovy', 'output': {
+                'stage': 'fading', 'direction': 'fade',
+                'reason': '情绪一边倒后关注度回落，价格战出现，篮子相对强弱转弱。'}},
+            {'default': True, 'match': '', 'output': {'stage': None, 'direction': None,
+                                                      'reason': '证据不足。'}},
+        ],
+        'brief': [
+            {'kind': 'pre_market', 'match': '盘前', 'output': {
+                'summary_zh': '盘前要点：AI 数据中心核电主题升温；GLP-1 减肥药主题出现降温迹象。'}},
+            {'kind': 'close', 'match': '收盘', 'output': {
+                'summary_zh': '收盘要点：美联储紧急降息50基点；核电篮子相对强弱转正；GLP-1 篮子走弱。'}},
+            {'default': True, 'match': '', 'output': {'summary_zh': '今日无重要变化。'}},
+        ],
+        'video_summary': [
+            {'video_id': 'synVid0002b', 'match': '核电是不是新的AI交易', 'output': {
+                'summary_zh': '视频认为AI数据中心缺电推动核电股重估，点评Oklo购电协议、星座能源大单、'
+                              'NuScale审批加速和Centrus燃料合同，并提示估值与工期风险。'}},
+            {'video_id': 'synVid0001a', 'match': 'trade of the decade', 'output': {
+                'summary_zh': '视频极度看多GLP-1减肥药股，承认是最拥挤交易但主张继续加仓。'}},
+            {'default': True, 'match': '', 'output': {'summary_zh': '视频内容与市场关系不大。'}},
+        ],
+    }
 
 
 def main(argv: list[str]) -> None:

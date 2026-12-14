@@ -2,6 +2,7 @@
  "synVid0002b": {
   "language_code": "zh-Hans",
   "is_generated": false,
+  "available_from": null,
   "snippets": [
    {
     "text": "大家好，今天聊一个这两天特别热的话题：核电是不是新的AI交易。",
@@ -68,6 +69,7 @@
  "synVid0001a": {
   "language_code": "en",
   "is_generated": true,
+  "available_from": "2026-12-08T20:30:00",
   "snippets": [
    {
     "text": "welcome back, today we talk about the trade of the decade, GLP-1 obesity drugs",
@@ -119,37 +121,7 @@
  "synVid0003c": {
   "language_code": "en",
   "is_generated": false,
-  "snippets": [
-   {
-    "text": "hi everyone, quick holiday retail check today",
-    "start": 0.0,
-    "duration": 6.0
-   },
-   {
-    "text": "Walmart traffic data looks solid into the holidays",
-    "start": 6.0,
-    "duration": 6.0
-   },
-   {
-    "text": "Costco keeps posting strong comps and renewal rates",
-    "start": 12.0,
-    "duration": 6.0
-   },
-   {
-    "text": "margins are the question with promotions picking up",
-    "start": 18.0,
-    "duration": 6.0
-   },
-   {
-    "text": "we will look at the retail sales report next week",
-    "start": 24.0,
-    "duration": 6.0
-   },
-   {
-    "text": "thanks for watching",
-    "start": 30.0,
-    "duration": 6.0
-   }
-  ]
+  "available_from": null,
+  "snippets": null
  }
 }

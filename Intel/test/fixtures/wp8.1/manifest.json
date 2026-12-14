@@ -1,5 +1,10 @@
 {
- "about": "Ingest replay plan: for each round, the raw body each fake transport returns. X: GraphQL ListLatestTweetsTimeline pages (list_timeline_raw yields them in order). RSS: the feed body for the source url. YouTube: the channel feed body; transcripts for youtube-transcript-api in youtube/transcripts.json. Freeze the clock (intel.contracts.utcnow) at the round time.",
+ "about": "Ingest replay plan: for each round, the raw body each fake transport returns. X: GraphQL ListLatestTweetsTimeline pages (list_timeline_raw yields them in order; layout.v2 = tweets and users in the 2026-05+ legacy=null shape, layout.overlap = already-seen tweets on their own last page or mixed onto the last new page). RSS: the feed body for the source url. YouTube: the channel feed body; transcripts in youtube/transcripts.json. Freeze the clock (intel.contracts.utcnow and the youtube round now) at the round time.",
+ "notes": {
+  "x_stale": "Rounds are up to 2 h apart, more than health.stale_minutes.x (30 min): replaying them as they are would mark X stale between rounds. Acceptance line 10 (X down 31 min -> one alert, back -> one recovery) needs finer simulated steps around a round, e.g. re-serve the previous round every few minutes.",
+  "youtube": "transcripts.json: available_from = first time youtube-transcript-api returns the transcript (NoTranscriptFound before); snippets null = never (the API and the yt-dlp fallback both find nothing; the video becomes no_transcript after youtube.min_attempts attempts and youtube.give_up_hours). Expected states per round: key.json youtube.",
+  "breaking_rounds": "r-rounds at Day 2 13:35 and 13:39 fall inside the breaking burst (13:31-13:40): the rule sees 2, then 4, then all 5 X authors."
+ },
  "clock": {
   "first": "2026-12-08T00:00:00",
   "last": "2026-12-10T00:00:00"
@@ -116,7 +121,7 @@
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s00.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
    }
   },
   {
@@ -130,12 +135,12 @@
     "syn_flash": "rss/syn_flash/s00.xml",
     "syn_markets": "rss/syn_markets/s02.xml",
     "syn_cn": "rss/syn_cn/s01.xml",
-    "syn_power": "rss/syn_power/s00.xml",
+    "syn_power": "rss/syn_power/s01.xml",
     "syn_aggr": "rss/syn_aggr/s01.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s00.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
    }
   },
   {
@@ -149,12 +154,12 @@
     "syn_flash": "rss/syn_flash/s00.xml",
     "syn_markets": "rss/syn_markets/s03.xml",
     "syn_cn": "rss/syn_cn/s02.xml",
-    "syn_power": "rss/syn_power/s01.xml",
+    "syn_power": "rss/syn_power/s02.xml",
     "syn_aggr": "rss/syn_aggr/s01.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s00.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
    }
   },
   {
@@ -168,12 +173,12 @@
     "syn_flash": "rss/syn_flash/s01.xml",
     "syn_markets": "rss/syn_markets/s03.xml",
     "syn_cn": "rss/syn_cn/s02.xml",
-    "syn_power": "rss/syn_power/s02.xml",
+    "syn_power": "rss/syn_power/s03.xml",
     "syn_aggr": "rss/syn_aggr/s02.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s00.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
    }
   },
   {
@@ -187,12 +192,12 @@
     "syn_flash": "rss/syn_flash/s01.xml",
     "syn_markets": "rss/syn_markets/s04.xml",
     "syn_cn": "rss/syn_cn/s03.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s03.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -206,12 +211,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s05.xml",
     "syn_cn": "rss/syn_cn/s03.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s04.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -225,12 +230,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s06.xml",
     "syn_cn": "rss/syn_cn/s04.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s04.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -244,12 +249,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s06.xml",
     "syn_cn": "rss/syn_cn/s04.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s04.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -263,12 +268,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s06.xml",
     "syn_cn": "rss/syn_cn/s04.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s04.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -282,12 +287,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s06.xml",
     "syn_cn": "rss/syn_cn/s04.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s04.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -301,12 +306,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s06.xml",
     "syn_cn": "rss/syn_cn/s04.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s04.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -320,12 +325,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s06.xml",
     "syn_cn": "rss/syn_cn/s04.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s04.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -339,12 +344,12 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s06.xml",
     "syn_cn": "rss/syn_cn/s04.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s05.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
@@ -358,17 +363,17 @@
     "syn_flash": "rss/syn_flash/s02.xml",
     "syn_markets": "rss/syn_markets/s07.xml",
     "syn_cn": "rss/syn_cn/s05.xml",
-    "syn_power": "rss/syn_power/s03.xml",
+    "syn_power": "rss/syn_power/s04.xml",
     "syn_aggr": "rss/syn_aggr/s06.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
    "id": "r19",
-   "at": "2026-12-09T13:45:00",
+   "at": "2026-12-09T13:35:00",
    "x": {
     "7000000000000000001": "x/7000000000000000001/r19.json",
     "7000000000000000002": "x/7000000000000000002/r19.json"
@@ -377,17 +382,17 @@
     "syn_flash": "rss/syn_flash/s03.xml",
     "syn_markets": "rss/syn_markets/s08.xml",
     "syn_cn": "rss/syn_cn/s05.xml",
-    "syn_power": "rss/syn_power/s04.xml",
+    "syn_power": "rss/syn_power/s05.xml",
     "syn_aggr": "rss/syn_aggr/s06.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
    "id": "r20",
-   "at": "2026-12-09T14:00:00",
+   "at": "2026-12-09T13:39:00",
    "x": {
     "7000000000000000001": "x/7000000000000000001/r20.json",
     "7000000000000000002": "x/7000000000000000002/r20.json"
@@ -396,84 +401,84 @@
     "syn_flash": "rss/syn_flash/s03.xml",
     "syn_markets": "rss/syn_markets/s08.xml",
     "syn_cn": "rss/syn_cn/s05.xml",
-    "syn_power": "rss/syn_power/s04.xml",
+    "syn_power": "rss/syn_power/s05.xml",
     "syn_aggr": "rss/syn_aggr/s06.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
    "id": "r21",
-   "at": "2026-12-09T16:00:00",
+   "at": "2026-12-09T13:45:00",
    "x": {
     "7000000000000000001": "x/7000000000000000001/r21.json",
     "7000000000000000002": "x/7000000000000000002/r21.json"
    },
    "rss": {
     "syn_flash": "rss/syn_flash/s03.xml",
-    "syn_markets": "rss/syn_markets/s09.xml",
-    "syn_cn": "rss/syn_cn/s06.xml",
-    "syn_power": "rss/syn_power/s04.xml",
+    "syn_markets": "rss/syn_markets/s08.xml",
+    "syn_cn": "rss/syn_cn/s05.xml",
+    "syn_power": "rss/syn_power/s05.xml",
     "syn_aggr": "rss/syn_aggr/s06.xml"
    },
    "youtube": {
-    "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s01.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
    "id": "r22",
-   "at": "2026-12-09T18:00:00",
+   "at": "2026-12-09T14:00:00",
    "x": {
     "7000000000000000001": "x/7000000000000000001/r22.json",
     "7000000000000000002": "x/7000000000000000002/r22.json"
    },
    "rss": {
-    "syn_flash": "rss/syn_flash/s04.xml",
-    "syn_markets": "rss/syn_markets/s09.xml",
-    "syn_cn": "rss/syn_cn/s06.xml",
-    "syn_power": "rss/syn_power/s04.xml",
-    "syn_aggr": "rss/syn_aggr/s07.xml"
+    "syn_flash": "rss/syn_flash/s03.xml",
+    "syn_markets": "rss/syn_markets/s08.xml",
+    "syn_cn": "rss/syn_cn/s05.xml",
+    "syn_power": "rss/syn_power/s05.xml",
+    "syn_aggr": "rss/syn_aggr/s06.xml"
    },
    "youtube": {
-    "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s01.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s00.xml",
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
    "id": "r23",
-   "at": "2026-12-09T20:00:00",
+   "at": "2026-12-09T16:00:00",
    "x": {
     "7000000000000000001": "x/7000000000000000001/r23.json",
     "7000000000000000002": "x/7000000000000000002/r23.json"
    },
    "rss": {
-    "syn_flash": "rss/syn_flash/s04.xml",
-    "syn_markets": "rss/syn_markets/s10.xml",
-    "syn_cn": "rss/syn_cn/s07.xml",
+    "syn_flash": "rss/syn_flash/s03.xml",
+    "syn_markets": "rss/syn_markets/s09.xml",
+    "syn_cn": "rss/syn_cn/s06.xml",
     "syn_power": "rss/syn_power/s05.xml",
-    "syn_aggr": "rss/syn_aggr/s08.xml"
+    "syn_aggr": "rss/syn_aggr/s06.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s01.xml",
-    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s01.xml"
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
    }
   },
   {
    "id": "r24",
-   "at": "2026-12-09T22:00:00",
+   "at": "2026-12-09T18:00:00",
    "x": {
     "7000000000000000001": "x/7000000000000000001/r24.json",
     "7000000000000000002": "x/7000000000000000002/r24.json"
    },
    "rss": {
     "syn_flash": "rss/syn_flash/s04.xml",
-    "syn_markets": "rss/syn_markets/s11.xml",
-    "syn_cn": "rss/syn_cn/s07.xml",
+    "syn_markets": "rss/syn_markets/s09.xml",
+    "syn_cn": "rss/syn_cn/s06.xml",
     "syn_power": "rss/syn_power/s05.xml",
-    "syn_aggr": "rss/syn_aggr/s09.xml"
+    "syn_aggr": "rss/syn_aggr/s07.xml"
    },
    "youtube": {
     "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s01.xml",
@@ -482,16 +487,54 @@
   },
   {
    "id": "r25",
-   "at": "2026-12-10T00:00:00",
+   "at": "2026-12-09T20:00:00",
    "x": {
     "7000000000000000001": "x/7000000000000000001/r25.json",
     "7000000000000000002": "x/7000000000000000002/r25.json"
    },
    "rss": {
     "syn_flash": "rss/syn_flash/s04.xml",
+    "syn_markets": "rss/syn_markets/s10.xml",
+    "syn_cn": "rss/syn_cn/s07.xml",
+    "syn_power": "rss/syn_power/s06.xml",
+    "syn_aggr": "rss/syn_aggr/s08.xml"
+   },
+   "youtube": {
+    "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s01.xml",
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
+   }
+  },
+  {
+   "id": "r26",
+   "at": "2026-12-09T22:00:00",
+   "x": {
+    "7000000000000000001": "x/7000000000000000001/r26.json",
+    "7000000000000000002": "x/7000000000000000002/r26.json"
+   },
+   "rss": {
+    "syn_flash": "rss/syn_flash/s04.xml",
+    "syn_markets": "rss/syn_markets/s11.xml",
+    "syn_cn": "rss/syn_cn/s07.xml",
+    "syn_power": "rss/syn_power/s06.xml",
+    "syn_aggr": "rss/syn_aggr/s09.xml"
+   },
+   "youtube": {
+    "UCsynZhMarkets00000000a1": "youtube/UCsynZhMarkets00000000a1_s01.xml",
+    "UCsynEnMarkets00000000b2": "youtube/UCsynEnMarkets00000000b2_s02.xml"
+   }
+  },
+  {
+   "id": "r27",
+   "at": "2026-12-10T00:00:00",
+   "x": {
+    "7000000000000000001": "x/7000000000000000001/r27.json",
+    "7000000000000000002": "x/7000000000000000002/r27.json"
+   },
+   "rss": {
+    "syn_flash": "rss/syn_flash/s04.xml",
     "syn_markets": "rss/syn_markets/s11.xml",
     "syn_cn": "rss/syn_cn/s08.xml",
-    "syn_power": "rss/syn_power/s05.xml",
+    "syn_power": "rss/syn_power/s06.xml",
     "syn_aggr": "rss/syn_aggr/s09.xml"
    },
    "youtube": {

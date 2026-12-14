@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WP8.1 synthetic feed: fictional events. -->
+<rss version="2.0">
+<channel>
+<title>Synthetic Power Trade Press</title>
+<link>https://power.example.com/</link>
+<description>Synthetic Power Trade Press</description>
+<language>en-us</language>
+<item>
+<title>Load growth from data centers drives record nuclear contracting</title>
+<link>https://power.example.com/2026/12/09/n014</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/09/n014</guid>
+<pubDate>Wed, 09 Dec 2026 19:30:00 GMT</pubDate>
+<description>&lt;p&gt;Nuclear operators including Constellation Energy and Vistra report record interest from data-center developers.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Gas turbine backlog stretches into 2030</title>
+<link>https://power.example.com/2026/12/09/n039</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/09/n039</guid>
+<pubDate>Wed, 09 Dec 2026 12:20:00 GMT</pubDate>
+<description>&lt;p&gt;Utilities face multi-year waits for new gas turbines, a turbine maker said.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Utilities raise data-center load forecasts again</title>
+<link>https://power.example.com/2026/12/08/n009</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/08/n009</guid>
+<pubDate>Tue, 08 Dec 2026 18:00:00 GMT</pubDate>
+<description>&lt;p&gt;Grid operators and utilities lifted their data-center electricity demand forecasts, putting nuclear generators such as Constellation Energy and Vistra in focus.&lt;/p&gt;</description>
+</item>
+<item>
+<title>NRC dockets NuScale uprate application ahead of schedule</title>
+<link>https://power.example.com/2026/12/08/n008</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/08/n008</guid>
+<pubDate>Tue, 08 Dec 2026 15:10:00 GMT</pubDate>
+<description>&lt;p&gt;The Nuclear Regulatory Commission accepted NuScale Power's application for its uprated small modular reactor design for review earlier than planned.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Transmission permitting reform bill advances in committee</title>
+<link>https://power.example.com/2026/12/08/n030</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/08/n030</guid>
+<pubDate>Tue, 08 Dec 2026 13:30:00 GMT</pubDate>
+<description>&lt;p&gt;A bill to speed up permits for interstate transmission lines advanced in committee.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Reactor restart ahead of schedule, Constellation Energy says</title>
+<link>https://power.example.com/2026/12/08/n007</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/08/n007</guid>
+<pubDate>Tue, 08 Dec 2026 10:40:00 GMT</pubDate>
+<description>&lt;p&gt;Constellation Energy said work to restart a retired nuclear reactor is ahead of plan, with fuel loading possible earlier than expected.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Grid operator issues winter reliability outlook</title>
+<link>https://power.example.com/2026/12/07/n044</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/07/n044</guid>
+<pubDate>Mon, 07 Dec 2026 20:00:00 GMT</pubDate>
+<description>&lt;p&gt;A regional grid operator said winter reserves look adequate under normal weather.&lt;/p&gt;</description>
+</item>
+</channel>
+</rss>

@@ -1,73 +1,170 @@
 {
- "about": "Responses for purposes whose output schemas arrive in Wave 3. Fill llm.json \"generate\" with entries {\"match\": <prompt substring>, \"output\": <schema fields>} once WP3.2 (breaking_confirm) and WP4.2 (theme_name) define their schemas.",
+ "about": "Intended outputs for every LLM purpose besides annotation. Output field names follow the\nobvious schema; adapt them once WP3.2 / WP4.2 / WP5 / WP7 define the real schemas, then move\nthe entries into llm.json \"generate\". Matches are distinctive substrings of item text.",
  "breaking_confirm": [
   {
    "story": "brk_fed_cut",
-   "match": "emergency",
-   "verdict": {
+   "match": "unscheduled",
+   "output": {
     "new_event": true,
-    "market_relevant": true
+    "market_relevant": true,
+    "reason": "非例行会议紧急降息50基点，首次报道，影响全市场。"
    }
   },
   {
    "item": "rss:9573d2a256e98fa708060a1b33295c94fd7996fc",
    "match": "Treasury keeps 4-week bill auc",
-   "verdict": {
+   "output": {
     "new_event": false,
-    "market_relevant": false
+    "market_relevant": false,
+    "reason": "例行数据或常规公告，不是突发事件。"
    }
   },
   {
    "item": "rss:200963f5387fbb5673b9633913a31cc423e322d9",
    "match": "EIA: crude inventories fall 2.",
-   "verdict": {
+   "output": {
     "new_event": false,
-    "market_relevant": false
+    "market_relevant": false,
+    "reason": "例行数据或常规公告，不是突发事件。"
    }
   },
   {
    "item": "rss:9146b6a88e826cbee1268e931daa5cc4cc75e62c",
    "match": "Mortgage applications rise 3% ",
-   "verdict": {
+   "output": {
     "new_event": false,
-    "market_relevant": false
+    "market_relevant": false,
+    "reason": "例行数据或常规公告，不是突发事件。"
    }
   },
   {
-   "item": "rss:49d8f3e00781cad0bf050118be2e3f434092327e",
+   "item": "rss:508e07da596ff1585d14be2bba5d1aa6748640de",
    "match": "Asian markets open mixed",
-   "verdict": {
+   "output": {
     "new_event": false,
-    "market_relevant": false
+    "market_relevant": false,
+    "reason": "例行数据或常规公告，不是突发事件。"
    }
   },
   {
    "default": true,
    "match": "",
-   "verdict": {
+   "output": {
     "new_event": false,
-    "market_relevant": false
+    "market_relevant": false,
+    "reason": "默认：非突发。"
    }
   }
  ],
  "theme_name": [
   {
    "theme": "ai_nuclear",
-   "match": "nuclear",
-   "name_zh": "AI 数据中心核电",
-   "name_en": "Nuclear power for AI data centers",
-   "description": "Day 1: four niche X accounts and a niche trade-press feed; Day 2: mainstream X accounts (en and zh), two mainstream feeds, the aggregator and a zh video.",
-   "market_relevant": true,
-   "duplicate_of": null
+   "match": "HALEU",
+   "output": {
+    "name_zh": "AI 数据中心核电",
+    "name_en": "Nuclear power for AI data centers",
+    "description": "AI 数据中心对稳定电力的需求推动核电、小型堆和浓缩铀公司重估。",
+    "market_relevant": true,
+    "duplicate_of": null
+   }
   },
   {
    "theme": "glp1",
-   "match": "GLP-1",
-   "name_zh": "GLP-1 减肥药",
-   "name_en": "GLP-1 weight-loss drugs",
-   "description": "Day 1: heavy, one-sided bullish coverage on every source kind (incl. an en video and a \"most crowded trade\" survey); Day 2: sparse, doubtful, pricing pressure.",
-   "market_relevant": true,
-   "duplicate_of": null
+   "case": "duplicate check: a GLP-1 cluster must map to the seeded theme",
+   "match": "orforglipron",
+   "output": {
+    "name_zh": "GLP-1 减肥药",
+    "name_en": "GLP-1 weight-loss drugs",
+    "description": "GLP-1 减肥药相关公司。",
+    "market_relevant": true,
+    "duplicate_of": "th_b151cb1bfcb7"
+   }
+  },
+  {
+   "default": true,
+   "match": "",
+   "output": {
+    "name_zh": "杂项",
+    "name_en": "Miscellaneous",
+    "description": "无明确主题。",
+    "market_relevant": false,
+    "duplicate_of": null
+   }
+  }
+ ],
+ "theme_judge": [
+  {
+   "theme": "ai_nuclear",
+   "match": "Oklo PPA",
+   "output": {
+    "stage": "emerging",
+    "direction": "rise",
+    "reason": "从小众账户扩散到主流媒体和视频，篮子相对强弱刚转正。"
+   }
+  },
+  {
+   "theme": "glp1",
+   "match": "Wegovy",
+   "output": {
+    "stage": "fading",
+    "direction": "fade",
+    "reason": "情绪一边倒后关注度回落，价格战出现，篮子相对强弱转弱。"
+   }
+  },
+  {
+   "default": true,
+   "match": "",
+   "output": {
+    "stage": null,
+    "direction": null,
+    "reason": "证据不足。"
+   }
+  }
+ ],
+ "brief": [
+  {
+   "kind": "pre_market",
+   "match": "盘前",
+   "output": {
+    "summary_zh": "盘前要点：AI 数据中心核电主题升温；GLP-1 减肥药主题出现降温迹象。"
+   }
+  },
+  {
+   "kind": "close",
+   "match": "收盘",
+   "output": {
+    "summary_zh": "收盘要点：美联储紧急降息50基点；核电篮子相对强弱转正；GLP-1 篮子走弱。"
+   }
+  },
+  {
+   "default": true,
+   "match": "",
+   "output": {
+    "summary_zh": "今日无重要变化。"
+   }
+  }
+ ],
+ "video_summary": [
+  {
+   "video_id": "synVid0002b",
+   "match": "核电是不是新的AI交易",
+   "output": {
+    "summary_zh": "视频认为AI数据中心缺电推动核电股重估，点评Oklo购电协议、星座能源大单、NuScale审批加速和Centrus燃料合同，并提示估值与工期风险。"
+   }
+  },
+  {
+   "video_id": "synVid0001a",
+   "match": "trade of the decade",
+   "output": {
+    "summary_zh": "视频极度看多GLP-1减肥药股，承认是最拥挤交易但主张继续加仓。"
+   }
+  },
+  {
+   "default": true,
+   "match": "",
+   "output": {
+    "summary_zh": "视频内容与市场关系不大。"
+   }
   }
  ]
 }

@@ -514,6 +514,9 @@ class ThemeAssignCfg(Section):
     0.50 / 0.53). Placeholders: recalibrate in the first two weeks (spec §9.3)."""
     max_per_round: Count = 500                # stories handled per assignment round
     touched_scan_limit: Count = 5000          # newly clustered items read per round to find touched stories
+    # share of max_per_round kept for never-assigned stories (touched ones get the rest; unused slots of
+    # either side go to the other), so re-touched stories cannot starve new ones
+    pending_share: Annotated[float, Field(gt=0, le=1)] = 0.5
     search_limit: Count = 5                   # nearest themes read per story
     assign_threshold: Cosine = 0.58           # at/above: primary theme without the LLM
     secondary_threshold: Cosine = 0.58        # other themes at/above: secondary

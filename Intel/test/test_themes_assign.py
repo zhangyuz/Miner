@@ -387,6 +387,20 @@ class AssignRoundTest(RoundBase):
         self.assertGreater(self.cursor(), first)
         self.assertEqual(self.run_round(s=capped).assigned, [])
 
+    def test_touched_stories_do_not_starve_new_ones(self):
+        self.theme(1, e(0))
+        self.story(1, e(0))
+        self.story(2, e(0))
+        s = settings(max_per_round=2)
+        self.run_round(s=s)
+        for n in range(3):
+            self.item(sid(1), e(0), minutes=10 + n)           # both touched every round
+            self.item(sid(2), e(0), minutes=10 + n)
+            self.story(10 + n, e(0), minutes=n)                # and one new story
+            res = self.run_round(s=s)
+            self.assertIn(sid(10 + n), res.assigned)
+        self.assertTrue(self.run_round(s=settings(max_per_round=5)).assigned)   # the touched backlog
+
     def test_pending_backlog_does_not_hold_cursor(self):
         self.theme(1, e(0))
         for n in range(3):

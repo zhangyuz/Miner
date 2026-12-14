@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from collections import defaultdict
 from collections.abc import Sequence
@@ -519,8 +520,10 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
     try:
         watermark, stored = rnd.cursor()
         touched, boundary = rnd.touched(watermark, stored)
-        todo = touched[:cfg.max_per_round]
-        todo += rnd.pending(cfg.max_per_round - len(todo))
+        pending = rnd.pending(cfg.max_per_round)
+        reserved = math.ceil(cfg.pending_share * cfg.max_per_round)
+        n_pending = min(len(pending), max(reserved, cfg.max_per_round - len(touched)))
+        todo = touched[:cfg.max_per_round - n_pending] + pending[:n_pending]
         members = members_of(db, [s.story_id for s in todo])
         vecs = _vectors_from_members(vectors, members, cfg.story_max_items)
     except Exception as exc:  # pylint: disable=broad-exception-caught

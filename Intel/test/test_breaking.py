@@ -11,7 +11,7 @@ from intel.llm.base import LlmResult, Outcome
 from intel.llm.fake import FakeLLM
 from intel.process import breaking as brk
 from intel.process.breaking import (BREAKING_SYSTEM, NOTE_CAP, NOTE_OVER_BUDGET, NOTE_TRANSIENT,
-                                    NOTE_UNAVAILABLE, BreakingMemory, BreakingPayload, BreakingVerdict,
+                                    NOTE_UNAVAILABLE, NOTE_UNCONFIRMED_CAP, BreakingMemory, BreakingPayload, BreakingVerdict,
                                     RecentAlert, Sender, build_prompt, run_breaking_round)
 from intel.process.stories import ClusterResult, member, story_id_for, write_story
 from intel.store import find, get, insert_new, save_items, set_fields
@@ -312,7 +312,7 @@ class TestConfirm(_Base):
 
 class TestLlmDown(_Base):
     def test_unavailable_authors_alert_unconfirmed(self):
-        sid = self.burst(3)
+        sid = self.burst(5, step=1)
         res = self.go(fake(('', YES), available=False))
         self.assertEqual((res.unconfirmed, res.alerted), ([sid], []))
         self.assertIn(NOTE_UNAVAILABLE, res.skipped)
@@ -323,6 +323,32 @@ class TestLlmDown(_Base):
         [p] = self.sender.sent
         self.assertFalse(p.confirmed)
         self.assertEqual(len(self.alerts()), 1)
+
+    def test_unconfirmed_needs_a_stronger_burst(self):
+        cfg = DEFAULTS.breaking
+        weak = self.burst(cfg.min_authors, step=1)                        # 3 X authors: wait for the LLM
+        res = self.go(fake(('', YES), available=False))
+        self.assertEqual((res.held, res.unconfirmed), ([weak], []))
+        mixed = self.story([self.item('a1', 1, text='two families'), self.item('a2', 2, text='two families'),
+                            self.item('slow.example.com', 3, source='rss:slow', text='two families')])
+        res = self.go(fake(('', YES), available=False), minute=11)
+        self.assertEqual(res.unconfirmed, [mixed])                          # X + news families
+        strong = self.burst(cfg.unconfirmed_min_authors, step=1, text='five authors')
+        res = self.go(fake(('', YES), available=False), minute=12)
+        self.assertEqual(res.unconfirmed, [strong])
+        self.assertFalse(get(self.db, Story, story_id=weak).breaking)
+
+    def test_unconfirmed_alerts_capped_per_hour(self):
+        cap = DEFAULTS.breaking.unconfirmed_max_per_hour
+        sids = [self.burst(5, step=1, text=f'event {k}') for k in range(cap + 2)]
+        res = self.go(fake(('', YES), available=False))
+        self.assertEqual(len(res.unconfirmed), cap)
+        self.assertEqual(len(res.held), 2)
+        self.assertIn(NOTE_UNCONFIRMED_CAP, res.skipped)
+        self.assertEqual((len(self.alerts()), len(self.sender.sent)), (cap, cap))
+        res = self.go(fake(('', YES), available=False), minute=12)
+        self.assertEqual((res.unconfirmed, len(self.alerts())), ([], cap))
+        self.assertEqual(set(res.held) | {a.ref_id for a in self.alerts()}, set(sids))
 
     def test_over_budget_flash_only_waits_then_confirms(self):
         sid = self.story([self.item('flash.example.com', 0, source='rss:flash')])
@@ -339,7 +365,7 @@ class TestLlmDown(_Base):
         self.assertEqual((res.rejected, self.alerts()), ([sid], []))
 
     def test_rate_limited_holds_then_falls_back(self):
-        sid = self.burst(3)
+        sid = self.burst(5, step=1)
         client = fake(('', YES), rate_limit_after=0)
         res = self.go(client, minute=6)
         self.assertEqual((res.held, self.alerts()), ([sid], []))

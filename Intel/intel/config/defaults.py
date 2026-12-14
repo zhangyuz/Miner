@@ -515,6 +515,11 @@ class BreakingCfg(Section):
     max_judgments_per_story: Count = 3        # LLM requests per story, at most
     hold_minutes: Count = 6                   # transient LLM failure: retry this long, then fall back
     unconfirmed_fallback: bool = True         # authors-rule hits alert unconfirmed when the LLM cannot judge
+    # ... but only a stronger burst (this many independent authors, or this many source families: X, news,
+    # YouTube) and at most this many unconfirmed alerts an hour; the rest wait for the LLM.
+    unconfirmed_min_authors: Count = 5
+    unconfirmed_min_families: Count = 2
+    unconfirmed_max_per_hour: Count = 3
     dedup_hours: Count = 24                   # alerted stories shown to the LLM for rehash detection
     dedup_max_alerts: Count = 20
     prompt_max_items: Count = 8

@@ -42,7 +42,7 @@ from intel.config.defaults import BreakingCfg, IntelSettings
 from intel.contracts import (Alert, AlertKind, AlertUpdate, Item, RoundResult, Source, SourceKind, Story,
                              alert_id, utcnow)
 from intel.llm.base import LLMClient, LlmResult, Outcome
-from intel.process.stories import ClusterResult, Member, member, peak_authors
+from intel.process.stories import ClusterResult, Member, member, peak_authors, source_kind
 from intel.store import add_to_set, find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)
@@ -58,7 +58,11 @@ NOTE_OVER_BUDGET = ('breaking: LLM over its daily budget; multi-author bursts al
                     'flash-only candidates wait')
 NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
+NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
+                        'the LLM')
 
+_FAMILY = {SourceKind.X_LIST.value: 'x', SourceKind.X_ACCOUNT.value: 'x', SourceKind.RSS.value: 'news',
+           SourceKind.GDELT.value: 'news', SourceKind.YOUTUBE.value: 'youtube'}
 _MILESTONE = re.compile(r'^\[authors>=(\d+)\]')
 
 
@@ -658,10 +662,29 @@ class _Round:
         if anns and not any(a.market_relevant for a in anns):
             self._reject(cand)
             return
-        if cand.trigger == AUTHORS and self.cfg.unconfirmed_fallback:
-            self.alert(cand, None)
-            return
+        if cand.trigger == AUTHORS and self.cfg.unconfirmed_fallback and self._strong(cand):
+            if self._unconfirmed_last_hour() < self.cfg.unconfirmed_max_per_hour:
+                self.alert(cand, None)
+                return
+            log.warning('breaking candidate %s held: unconfirmed alert cap reached', cand.sid)
+            self.note(NOTE_UNCONFIRMED_CAP)
         self._hold(cand, held_since)
+
+    def _strong(self, cand: _Candidate) -> bool:
+        """Rule-only alerts need more: enough independent authors or several source families."""
+        burst = [i for i in _independent(cand.items) if cand.since <= i.published_at <= self.now]
+        families = {_FAMILY[source_kind(i).value] for i in burst}
+        return cand.peak >= self.cfg.unconfirmed_min_authors or \
+            len(families) >= self.cfg.unconfirmed_min_families
+
+    def _unconfirmed_last_hour(self) -> int:
+        since = self.now - timedelta(hours=1)
+        count = 0
+        for alert in self.alerted.values():
+            if alert.created_at >= since:
+                story = get(self.db, Story, story_id=alert.ref_id)
+                count += story is not None and story.breaking_confirmed_at is None
+        return count
 
     def related(self, story_id: str, cand: _Candidate) -> None:
         """A story the LLM matched to an alerted one: a bounded 'related coverage' update."""

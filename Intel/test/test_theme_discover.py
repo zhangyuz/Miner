@@ -53,6 +53,7 @@ class DiscoverCfgTest(unittest.TestCase):
         cfg = DEFAULTS.discover
         self.assertEqual((cfg.min_cluster_size, cfg.min_samples, cfg.min_cohesion), (5, 3, 0.65))
         self.assertEqual((cfg.max_pool, cfg.max_named_per_round, cfg.reject_overlap), (3000, 5, 0.5))
+        self.assertEqual(cfg.reject_ttl_hours, 24)
         self.assertEqual((cfg.nearest_themes, cfg.keywords, cfg.representatives), (5, 10, 5))
         self.assertEqual(cfg.name_max_chars, {'zh': 40, 'en': 80})
 
@@ -319,6 +320,18 @@ class DiscoverRoundTest(DiscoverDbTest):
         # the narrative grows past the rejected half: asked again
         self.theme_a(n=7, hours_ago=2)
         self.run_round(client)
+        self.assertEqual(client.calls, 2)
+
+    def test_rejection_expires_and_is_refreshed(self):
+        self.pool()
+        client = self.llm()
+        ttl = timedelta(hours=self.settings.discover.reject_ttl_hours)
+        self.run_round(client)
+        self.run_round(client, now=NOW + ttl - timedelta(minutes=1))
+        self.assertEqual(client.calls, 1)
+        self.run_round(client, now=NOW + ttl)                  # expired: asked again, rejected again
+        self.assertEqual(client.calls, 2)
+        self.run_round(client, now=NOW + ttl + timedelta(hours=2))     # refreshed: not asked
         self.assertEqual(client.calls, 2)
 
     def test_llm_unavailable(self):

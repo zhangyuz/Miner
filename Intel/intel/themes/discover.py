@@ -11,7 +11,8 @@
 5. **gates** per cluster: ≥ ``theme.min_events`` stories, ≥ ``theme.min_authors`` distinct independent authors
    (non-retweet items), ≥ ``theme.min_source_kinds`` source families (X lists/accounts = x, RSS/GDELT = news,
    YouTube), cohesion (mean cosine of member stories to the centroid) ≥ ``discover.min_cohesion``; a cluster
-   whose stories were mostly (``discover.reject_overlap``) judged not market relevant before is skipped;
+   whose stories were mostly (``discover.reject_overlap``) judged not market relevant within
+   ``discover.reject_ttl_hours`` is skipped;
 6. **naming**: c-TF-IDF keywords, representative items and the nearest existing themes go to the LLM
    (purpose ``theme_name``), biggest clusters first, at most ``discover.max_named_per_round`` calls; then
    - not market relevant → each story remembered in ``intel_state`` as ``theme_reject:<story_id>``;
@@ -297,8 +298,12 @@ class _Round:
         return sorted((c for _, c in out), key=Candidate.rank)
 
     def rejected_share(self, cand: Candidate) -> float:
+        """Share of the candidate's stories judged not market relevant within the last
+        ``discover.reject_ttl_hours`` (an early wrong verdict must not hide a rising theme for the
+        whole window)."""
         names = [REJECT_PREFIX + sid for sid in cand.story_ids]
-        marked = find(self.db, StageState, {'name': {'$in': names}})
+        since = self.now - timedelta(hours=self.cfg.reject_ttl_hours)
+        marked = find(self.db, StageState, {'name': {'$in': names}, 'watermark': {'$gt': since}})
         return len(marked) / len(names)
 
     # ------------------------------------------------------------ prompt
@@ -395,8 +400,11 @@ class _Round:
                  ', '.join(cand.story_ids), theme.theme_id)
 
     def reject(self, cand: Candidate) -> None:
-        insert_new(self.db, [StageState(name=REJECT_PREFIX + sid, since=self.now, watermark=self.now)
-                             for sid in cand.story_ids])
+        """Remember the verdict per story (``watermark`` = when; a repeated verdict renews it)."""
+        for sid in cand.story_ids:
+            name = REJECT_PREFIX + sid
+            if not insert_new(self.db, [StageState(name=name, since=self.now, watermark=self.now)]):
+                set_fields(self.db, StageState, {'name': name}, watermark=self.now)
         log.info('discover: cluster not market relevant, remembered: %s', ', '.join(cand.story_ids))
 
     def resolve(self, theme_id: str | None) -> Theme | None:

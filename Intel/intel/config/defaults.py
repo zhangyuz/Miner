@@ -582,6 +582,66 @@ class BreakingCfg(Section):
         return self
 
 
+Cosine = Annotated[float, Field(gt=0, le=1)]
+
+
+class ThemeAssignCfg(Section):
+    """Theme assignment (WP4.1) and maintenance (WP4.3); plan docs/superpowers/plans/2026-12-13-intel-wp4.1-4.3.md.
+    Reused from other sections: ``theme.dormant_after_hours``, ``theme.basket_window_days``,
+    ``theme.basket_max_weight``, ``price.basket_min_members``/``basket_max_members``, ``embed.centroid_days``.
+
+    Thresholds are story-vector-to-theme-centroid cosines, calibrated on the WP8.1 corpus with the real model
+    (GLP-1 stories 0.53-0.78 to the GLP-1 seed, 0.57-0.79 to the other GLP-1 stories' mean; noise stories at most
+    0.50 / 0.53). Placeholders: recalibrate in the first two weeks (spec §9.3)."""
+    max_per_round: Count = 500                # stories handled per assignment round
+    touched_scan_limit: Count = 5000          # newly clustered items read per round to find touched stories
+    # share of max_per_round kept for never-assigned stories (touched ones get the rest; unused slots of
+    # either side go to the other), so re-touched stories cannot starve new ones
+    pending_share: Annotated[float, Field(gt=0, le=1)] = 0.5
+    search_limit: Count = 5                   # nearest themes read per story
+    assign_threshold: Cosine = 0.58           # at/above: primary theme without the LLM
+    secondary_threshold: Cosine = 0.58        # other themes at/above: secondary
+    max_secondary: Annotated[int, Field(ge=0)] = 2
+    ambiguous_low: Cosine = 0.48              # [ambiguous_low, assign_threshold): ask the LLM judge
+    keep_margin: Annotated[float, Field(ge=0, lt=1)] = 0.02   # current primary kept within this of the best
+    # One theme_assign call (Opus): <= 6 stories x 2 items x 200 chars + <= 18 theme lines of 160 chars
+    # ~ 4-5k input tokens + ~1-1.5k output (verdicts + thinking) ~ $0.02-0.04; cap $0.7/day ~ 20+ calls.
+    judge_max_stories: Count = 6              # band stories per theme_assign call
+    judge_calls_per_round: Annotated[int, Field(ge=0)] = 1    # the rest of the band waits a round
+    judge_max_themes: Count = 3               # candidate themes shown per story
+    judge_items_per_story: Count = 2          # item texts shown per story
+    judge_item_chars: Count = 200             # each cut to this length
+    judge_theme_chars: Count = 160            # theme description cut to this length
+    judge_memory_size: Count = 2000           # last verdicts remembered (same candidates -> no new call)
+    # a band story waits for the judge budget at most this many rounds, then keeps its themes (or stays in
+    # the pool) as if the LLM were down; stories deferred in a round sit out the next round's window
+    judge_max_defers: Count = 3
+    story_max_items: Count = 200              # newest items averaged into a story vector
+    centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
+    # centroid = normalise(seed_weight x seed + sum of window story vectors): the seed counts as this many
+    # stories, so one borderline story moves the centroid a small step (spec §9.3); 0 = plain story mean
+    seed_weight: Annotated[float, Field(ge=0)] = 3.0
+    # two live themes' centroids at/above: merge. Effectively OFF until merges are LLM-confirmed: the WP4.1
+    # review measured real duplicates at 0.66-0.86 and distinct siblings at 0.58-0.73, so no safe
+    # vector-only threshold exists; 0.9 only catches near-identical themes.
+    merge_threshold: Cosine = 0.9
+    merge_search_limit: Count = 5
+    split_drift: Cosine = 0.7                 # cosine(centroid, seed) below: split_candidate
+    basket_min_stories: Count = 2             # a symbol joins a basket with at least this many story votes
+    basket_seed_min_stories: Count = 5        # an existing basket stays until this many window stories exist
+    # dormancy pauses while the newest item was fetched longer ago than this (a collection outage must not
+    # make themes dormant and then look like comebacks)
+    dormancy_fetch_hours: Count = 6
+
+    @model_validator(mode='after')
+    def _ordered(self) -> ThemeAssignCfg:
+        if self.ambiguous_low >= self.assign_threshold:
+            raise ValueError('ambiguous_low must be below assign_threshold')
+        if self.secondary_threshold < self.ambiguous_low:
+            raise ValueError('secondary_threshold must not be below ambiguous_low')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -602,6 +662,7 @@ class IntelSettings(Section):
     stories: StoryClusterCfg = StoryClusterCfg()
     email: EmailCfg = EmailCfg()
     breaking: BreakingCfg = BreakingCfg()
+    theme_assign: ThemeAssignCfg = ThemeAssignCfg()
 
 
 DEFAULTS = IntelSettings()

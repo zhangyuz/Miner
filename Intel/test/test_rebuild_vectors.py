@@ -152,13 +152,36 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         res = self.rebuild()
         self.assertTrue(res.ok, res.errors)
         story_mean = {sid: mean([self.embedder.vector(t) for t in ts]) for sid, ts in texts.items()}
-        self.assertClose(self.vectors.theme_vector(th),
-                         mean([story_mean[recent1.story_id], story_mean[recent2.story_id]]))
+        # centroid anchored to the seed: seed_weight stories' worth of seed + the recent story means
+        w = DEFAULTS.theme_assign.seed_weight
+        anchored = [w * a + b + c for a, b, c in zip(story_mean[early.story_id],
+                                                     story_mean[recent1.story_id],
+                                                     story_mean[recent2.story_id], strict=True)]
+        self.assertClose(self.vectors.theme_vector(th), mean([anchored]))
         self.assertClose(self.vectors.theme_vector(th, using='seed'), story_mean[early.story_id])
         self.assertIsNone(self.vectors.theme_vector(th_empty))
         self.assertIsNone(self.vectors.theme_vector(th_m))
         hit, = self.vectors.search_themes(self.vectors.theme_vector(th), limit=1)
         self.assertEqual((hit.key, hit.payload['last_active']), (th, T0))
+
+    def test_theme_vectors_anchor_to_seed(self):
+        t = theme(new_theme_id())
+        a = story(t.theme_id, first=T0 - timedelta(days=59), last=T0 - timedelta(days=58))
+        b = story(t.theme_id)
+        stories = {a.story_id: a, b.story_id: b}
+        means = {a.story_id: [1.0, 0.0], b.story_id: [0.0, 1.0]}
+        plain = rebuild_vectors.theme_vectors(t, stories, means, DAYS, seed_weight=0)
+        self.assertClose(plain[0], [0.0, 1.0])                     # only b is recent
+        self.assertClose(plain[1], [1.0, 0.0])                     # only a is early
+        anchored = rebuild_vectors.theme_vectors(t, stories, means, DAYS, seed_weight=3)
+        self.assertClose(anchored[0], mean([[3.0, 1.0]]))          # 3 x seed + b
+        given = rebuild_vectors.theme_vectors(t, stories, means, DAYS, seed_weight=1,
+                                              seed=[0.6, 0.8])
+        self.assertClose(given[0], mean([[0.6, 1.8]]))
+        self.assertClose(given[1], [0.6, 0.8])
+        alone = rebuild_vectors.theme_vectors(t, {}, {}, DAYS, seed_weight=3, seed=[0.6, 0.8])
+        self.assertClose(alone[0], [0.6, 0.8])                     # no story: the seed
+        self.assertIsNone(rebuild_vectors.theme_vectors(t, {}, {}, DAYS, seed_weight=3))
 
     def test_rebuild_twice_same_counts(self):
         save_items(self.db, [tweet(n, f'text {n}') for n in range(5)])

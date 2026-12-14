@@ -918,6 +918,8 @@ class AttentionCfg(Section):
     ``min_directional_weight``: sentiment needs this much bullish plus bearish vote weight.
     ``refresh_hours``: the newest hourly rows recomputed every round (late annotations, assignments).
     Every hour of the known trend window without a row is computed (new theme, outage, a round cut short).
+    ``hourly_keep_days``: hourly rows older than this are deleted by the hourly round; it must exceed two trend
+    windows (a rebuild of the window reads one more window behind its oldest hour).
     ``min_history_days``: trend fields are None until collection covers this many days of the trend
     window (cold start: earlier hours are unknown, not zero).
     ``reactivated_days``: a theme reactivated this recently counts as reactivated.
@@ -943,6 +945,7 @@ class AttentionCfg(Section):
     gdelt_min_norm_ratio: Positive = 0.5
     gdelt_min_baseline_days: Count = 30
     gdelt_keep_days: Count = 7
+    hourly_keep_days: Count = 63
 
     @model_validator(mode='after')
     def _half_lives_ordered(self) -> AttentionCfg:
@@ -950,6 +953,8 @@ class AttentionCfg(Section):
             raise ValueError('short_half_life_hours must be below long_half_life_hours')
         if self.min_history_days > self.baseline_days:
             raise ValueError('min_history_days must not exceed baseline_days')
+        if self.hourly_keep_days <= 2 * (self.baseline_days + 1):
+            raise ValueError('hourly_keep_days must exceed two trend windows (2 x (baseline_days + 1))')
         return self
 
 

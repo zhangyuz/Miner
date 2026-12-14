@@ -473,10 +473,18 @@ def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
 THEME_FAILED = 'theme_metrics: a theme failed; see the log'
 
 
+def prune_hourly(db: Database, before: datetime) -> int:
+    """Delete hourly rows older than ``before`` (daily rows stay). ``store`` has no delete, so this is the one
+    raw write of the module (plan calib ruling 12). Returns how many were deleted."""
+    return db[SPECS[ThemeMetric].name].delete_many(
+        {'period': Period.HOUR.value, 'ts': {'$lt': before}}).deleted_count
+
+
 def run_theme_metrics_round(db: Database, settings: IntelSettings,
                             now: datetime | None = None) -> RoundResult:
     """Hourly rows of every active theme up to the last completed hour (spec §3.3 主题指标). Dormant and
-    merged themes get none (ruling 2). ``saved`` = rows written."""
+    merged themes get none (ruling 2). Hourly rows older than ``attention.hourly_keep_days`` are deleted.
+    ``saved`` = rows written."""
     end = floor_hour(now or utcnow())
     ctx = RoundContext(db, settings)
     result = RoundResult()
@@ -489,4 +497,6 @@ def run_theme_metrics_round(db: Database, settings: IntelSettings,
             log.exception('theme metrics failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:
                 result.fail(THEME_FAILED)
+    pruned = prune_hourly(db, end - timedelta(days=settings.attention.hourly_keep_days))
+    log.info('theme metrics: %d rows written, %d old hourly rows deleted', result.saved, pruned)
     return result

@@ -142,6 +142,21 @@ class OldGapTest(IntelDbTestCase):
         self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, 1.0)
 
 
+class RetentionTest(IntelDbTestCase):
+    def test_hourly_rows_older_than_the_keep_days_are_deleted_and_daily_rows_stay(self):
+        keep = END - timedelta(days=CFG.hourly_keep_days)
+        for ts in (keep - timedelta(hours=1), keep):
+            upsert(self.db, ThemeMetric(theme_id=T1, period='hour', ts=ts, mentions_w=1.0))
+        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 1, 5), mentions_w=1.0))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(sorted(hourly(self.db)), [keep])
+        self.assertEqual(self.db['intel_theme_metric'].count_documents({'period': 'day'}), 1)
+
+    def test_the_keep_days_must_outlast_a_rebuild_read(self):
+        with self.assertRaises(ValueError):
+            IntelSettings.model_validate({'attention': {'hourly_keep_days': 2 * (CFG.baseline_days + 1)}})
+
+
 class FamiliesTest(unittest.TestCase):
     def test_merged_themes_follow_to_the_live_root(self):
         t0 = datetime(2026, 12, 1)

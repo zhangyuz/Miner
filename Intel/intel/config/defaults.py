@@ -487,6 +487,7 @@ class EmbedCfg(Section):
     max_per_round: Count = 300                # items per embed_pending call (and rebuild page)
     centroid_days: Count = 14                 # rebuild: story window for centroid and seed
     rebuild_lease_hours: Count = 12           # a rebuild lease not renewed for this long is stale
+    item_retention_days: Count = 60           # older item points leave Qdrant (Mongo keeps the items)
 
 
 class AnnotateCfg(Section):
@@ -710,6 +711,19 @@ class IntelSettings(Section):
     breaking: BreakingCfg = BreakingCfg()
     theme_assign: ThemeAssignCfg = ThemeAssignCfg()
     discover: ThemeDiscoverCfg = ThemeDiscoverCfg()
+
+
+    @model_validator(mode='after')
+    def _item_vectors_outlive_their_readers(self) -> IntelSettings:
+        keep_hours = self.embed.item_retention_days * 24
+        readers = {'story.window_hours': self.story.window_hours,
+                   'embed.centroid_days': self.embed.centroid_days * 24,
+                   'theme.discover_window_days': self.theme.discover_window_days * 24,
+                   'theme.basket_window_days': self.theme.basket_window_days * 24}
+        too_long = sorted(name for name, hours in readers.items() if hours >= keep_hours)
+        if too_long:
+            raise ValueError(f'embed.item_retention_days must exceed {too_long}')
+        return self
 
 
 DEFAULTS = IntelSettings()

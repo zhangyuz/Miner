@@ -7,7 +7,7 @@ from unittest import mock
 
 from qdrant_client.http import models as qm
 
-from intel.store.vectors import (ITEMS, THEMES, ItemPoint, VectorStore, item_point_id,
+from intel.store.vectors import (ITEMS, THEMES, ItemPoint, VectorStore, item_point_id, prune_items,
                                  theme_point_id)
 
 import _intel_testqdrant
@@ -89,6 +89,36 @@ class VectorStoreTest(IntelQdrantTestCase):
                 self.assertEqual((params.size, params.distance), (DIM, qm.Distance.COSINE))
             self.assertEqual(set(info.payload_schema), fields)
         self.store.ensure_collections()      # idempotent
+
+    def test_collections_keep_vectors_and_payload_on_disk(self):
+        for name in (self.store.items, self.store.themes):
+            params = self.qdrant.get_collection(name).config.params
+            vectors = params.vectors
+            for vec in vectors.values() if isinstance(vectors, dict) else [vectors]:
+                self.assertTrue(vec.on_disk, name)
+            self.assertTrue(params.on_disk_payload, name)
+
+    def test_ensure_moves_in_memory_vectors_to_disk(self):
+        old = VectorStore(self.qdrant, DIM, prefix=self.qprefix + 'old_')
+        self.qdrant.create_collection(old.items + '_v1', vectors_config=qm.VectorParams(
+            size=DIM, distance=qm.Distance.COSINE))
+        self.qdrant.update_collection_aliases(change_aliases_operations=[qm.CreateAliasOperation(
+            create_alias=qm.CreateAlias(collection_name=old.items + '_v1', alias_name=old.items))])
+        self.qdrant.create_collection(old.themes, vectors_config={
+            n: qm.VectorParams(size=DIM, distance=qm.Distance.COSINE) for n in ('centroid', 'seed')})
+        old.ensure_collections()
+        self.assertTrue(self.qdrant.get_collection(old.items).config.params.vectors.on_disk)
+        themes = self.qdrant.get_collection(old.themes).config.params.vectors
+        self.assertTrue(all(v.on_disk for v in themes.values()))
+
+    def test_prune_deletes_only_points_older_than_the_retention(self):
+        self.store.upsert_items([point('x:old', unit(1, 0, 0, 0), at=T0 - timedelta(days=61)),
+                                 point('x:kept', unit(0, 1, 0, 0), at=T0 - timedelta(days=59)),
+                                 point('x:new', unit(0, 0, 1, 0), at=T0)])
+        self.assertEqual(prune_items(self.store, retention_days=60, now=T0), 1)
+        self.assertEqual(set(self.store.item_vectors(['x:old', 'x:kept', 'x:new'])),
+                         {'x:kept', 'x:new'})
+        self.assertEqual(prune_items(self.store, retention_days=60, now=T0), 0)
 
     def test_ensure_rejects_dim_mismatch(self):
         other = VectorStore(self.qdrant, DIM + 1, prefix=self.qprefix)

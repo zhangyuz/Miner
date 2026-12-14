@@ -20,7 +20,7 @@ too long) a story keeps the themes it has; only a story that never had one stays
 unassigned pool (``assigned_at`` set, no theme), which discovery (WP4.2) clusters.
 
 **Writes.** First the round memory (``intel_state`` row ``assign_themes_memory``: themes still to refresh,
-remembered verdicts, deferrals; JSON in ``last_error`` until a contract field exists), with every theme the
+remembered verdicts, deferrals; in ``StageState.data``), with every theme the
 writes will change (old and new); then per story the Qdrant payload ``theme_ids`` of its items →
 ``primary_theme_id``/``secondary_theme_ids``/``assigned_at`` (one ``set_fields``, the commit point; a failed
 story is reported and the others go on); then each owed theme is refreshed from Mongo (``refresh_theme``:
@@ -30,7 +30,6 @@ converges. Single writer: assignment, discovery and maintenance run on ``intel_p
 """
 from __future__ import annotations
 
-import json
 import logging
 import math
 import re
@@ -56,7 +55,7 @@ log = logging.getLogger(__name__)
 
 PURPOSE = 'theme_assign'                # LLM purpose of the ambiguous-band judge (own daily cap)
 CURSOR = 'assign_themes_cursor'          # intel_state row; watermark = start of the last complete round
-# intel_state row whose ``last_error`` holds the round memory as JSON (themes still to refresh, ...).
+# intel_state row whose ``data`` holds the round memory (themes still to refresh, ...).
 # A workaround until a contract field exists (CONTRACT REQUEST in the WP4.1 report).
 MEMORY = 'assign_themes_memory'
 LIVE = (ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value)
@@ -296,13 +295,9 @@ class _Memory:
     @classmethod
     def load(cls, db: Database) -> _Memory:
         state = get(db, StageState, name=MEMORY)
-        if state is None or not state.last_error:
+        if state is None or not state.data:
             return cls()
-        try:
-            raw = json.loads(state.last_error)
-        except ValueError:
-            log.warning('unreadable %s row; starting with an empty memory', MEMORY)
-            return cls()
+        raw = state.data
         return cls(refresh=set(raw.get('refresh', [])), judged=dict(raw.get('judged', {})),
                    deferred=dict(raw.get('deferred', {})), last_deferred=list(raw.get('last_deferred', [])))
 
@@ -314,9 +309,9 @@ class _Memory:
     def save(self, db: Database, now: datetime, keep: int) -> None:
         judged = dict(list(self.judged.items())[-keep:])
         self.deferred = dict(list(self.deferred.items())[-keep:])
-        upsert(db, StageState(name=MEMORY, watermark=now, last_error=json.dumps(
-            {'refresh': sorted(self.refresh), 'judged': judged, 'deferred': self.deferred,
-             'last_deferred': self.last_deferred})))
+        upsert(db, StageState(name=MEMORY, watermark=now, data={
+            'refresh': sorted(self.refresh), 'judged': judged, 'deferred': self.deferred,
+            'last_deferred': self.last_deferred}))
         self.judged, self.dirty = judged, False
 
 

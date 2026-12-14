@@ -13,7 +13,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
@@ -438,6 +438,7 @@ class StageState(Contract):
     last_error_at: UtcDatetime | None = None
     alerted: bool = False
     watermark: UtcDatetime | None = None
+    data: dict[str, Any] = {}                 # a stage's own round memory (JSON-safe values)
 
 
 class LlmUsage(Contract):

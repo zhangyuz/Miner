@@ -410,6 +410,19 @@ class AssignRoundTest(RoundBase):
         self.assertIsNotNone(self.cursor())
 
 
+class RoundMemoryTest(ThemeDbTest):
+    def test_memory_lives_in_the_state_data_field(self):
+        memory = assign_mod._Memory()          # pylint: disable=protected-access
+        memory.refresh.add(tid(1))
+        memory.remember(sid(1), [tid(1), tid(2)], tid(1))
+        memory.save(self.db, NOW, keep=10)
+        row = get(self.db, StageState, name=assign_mod.MEMORY)
+        self.assertEqual(row.last_error, '')                   # not an error, never alerted on
+        self.assertEqual(row.data['refresh'], [tid(1)])
+        again = assign_mod._Memory.load(self.db)  # pylint: disable=protected-access
+        self.assertEqual((again.refresh, again.judged[sid(1)]['v']), ({tid(1)}, tid(1)))
+
+
 class JudgeTest(RoundBase):
 
     def setUp(self):

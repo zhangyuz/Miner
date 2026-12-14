@@ -168,6 +168,11 @@ class ContractsTest(unittest.TestCase):
         self.assertEqual((s.discover_rejected_at, s.discover_failed_at), (None, None))
         self.assertEqual(story(discover_rejected_at=T0, discover_failed_at=T0).discover_failed_at, T0)
 
+    def test_stage_state_has_a_data_field_for_round_memory(self):
+        from intel.contracts import StageState
+        self.assertEqual(StageState(name='x').data, {})
+        self.assertEqual(StageState(name='x', data={'refresh': ['th_1']}).data['refresh'], ['th_1'])
+
     def test_story_assigned_at_marks_the_unassigned_pool(self):
         self.assertIsNone(story().assigned_at)
         pooled = story(assigned_at=T0)          # assignment ran, no theme fitted

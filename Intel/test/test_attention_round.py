@@ -1,7 +1,7 @@
 """WP5.1 hourly theme metrics round against the test Mongo."""
 import math
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from celery.exceptions import SoftTimeLimitExceeded
@@ -9,17 +9,23 @@ from celery.exceptions import SoftTimeLimitExceeded
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Period, StageState, ThemeMetric
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import (ThemeData, attention_trend, due_hours, hourly_series, run_theme_metrics_round,
-                                     theme_families, trend_start)
+from intel.scoring.attention import (RoundContext, ThemeData, attention_trend, due_hours, hourly_series, quiet_dates,
+                                     quiet_hours, run_theme_metrics_round, theme_families, trend_start)
 from intel.store import find, upsert
 
 from _intel_testdb import IntelDbTestCase
-from _scoring_kit import hexid, item, source, store, story, theme, x_author
+from _scoring_kit import hexid, insert_bars, item, source, store, story, theme, weekdays, x_author
 
 CFG = DEFAULTS.attention
 NOW = datetime(2026, 12, 10, 15, 20)
 END = datetime(2026, 12, 10, 15)
 T1 = hexid('th', 1)
+
+
+def weekend_hours(start, end):
+    """The quiet hours of a test without benchmark bars: New York weekends."""
+    days = quiet_dates(start.date() - timedelta(days=1), end.date() + timedelta(days=1), ())
+    return quiet_hours(start, end, days, DEFAULTS.lifecycle.market_tz)
 
 
 def hourly(db, theme_id=T1):
@@ -106,7 +112,8 @@ class ColdStartTest(IntelDbTestCase):
         self.assertEqual(min(rows), born)
         self.assertEqual(len(rows), 10 * 24)
         steady = {ts: 1.0 for ts in rows}
-        expected = attention_trend(steady, born, END, CFG, covered_from=collection)
+        expected = attention_trend(steady, born, END, CFG, covered_from=collection,
+                                   quiet=weekend_hours(collection, END))
         last = rows[END - timedelta(hours=1)]
         self.assertAlmostEqual(last.attn_ratio, expected.attn_ratio)
         self.assertLess(last.attn_ratio, 2.0)
@@ -140,6 +147,17 @@ class OldGapTest(IntelDbTestCase):
         self.assertEqual(result.saved, len(hole) + CFG.refresh_hours)
         self.assertEqual([rows[h].mentions_w for h in hole], [1.0] * len(hole))
         self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, 1.0)
+
+
+class QuietHoursRoundTest(IntelDbTestCase):
+    def test_a_weekday_without_a_benchmark_bar_is_quiet_once_a_later_session_exists(self):
+        days = [d for d in weekdays(date(2026, 11, 2), 22) if d != date(2026, 11, 26)]
+        insert_bars(self.db, 'SPY', days, [100.0] * len(days))
+        quiet = RoundContext(self.db, DEFAULTS).quiet(datetime(2026, 11, 25), datetime(2026, 12, 1))
+        self.assertIn(datetime(2026, 11, 26, 5), quiet)
+        self.assertIn(datetime(2026, 11, 28, 12), quiet)
+        self.assertNotIn(datetime(2026, 11, 25, 15), quiet)
+        self.assertNotIn(datetime(2026, 11, 27, 15), quiet)
 
 
 class RetentionTest(IntelDbTestCase):
@@ -268,7 +286,8 @@ class MembershipTest(IntelDbTestCase):
         rows = hourly(self.db)
         self.assertEqual({rows[h].mentions_w for h in rows}, {2.0})
         self.assertEqual(merged.saved, 10 * 24)
-        steady = attention_trend({h: 2.0 for h in rows}, first, END, CFG, covered_from=first)
+        steady = attention_trend({h: 2.0 for h in rows}, first, END, CFG, covered_from=first,
+                                 quiet=weekend_hours(first, END))
         self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, steady.attn_ratio)
         self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, CFG.refresh_hours)
 

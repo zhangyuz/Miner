@@ -35,7 +35,7 @@ from intel.contracts import (Call, Period, RoundResult, StageState, Theme, Theme
                              utcnow)
 from intel.scoring import gdelt_breadth
 from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
-                                     is_reactivated, trend_rows, update_hourly)
+                                     is_reactivated, trend_rows, trend_start, update_hourly)
 from intel.scoring.calls import decide_calls, trade_date_of
 from intel.scoring.lifecycle import StageInputs, stage_for
 from intel.scoring.price import METRIC_FIELDS, load_bars, load_bars_after, price_confirmation
@@ -154,7 +154,8 @@ class DayScorer:
         start = self.as_of - DAY
         counts = self.ctx.data(theme, start, self.as_of).counts(start, self.as_of, cfg)
         trend = attention_trend(trend_rows(self.db, theme.theme_id, self.as_of, cfg),
-                                floor_hour(theme.first_seen), self.as_of, cfg, self.ctx.covered_from)
+                                floor_hour(theme.first_seen), self.as_of, cfg, self.ctx.covered_from,
+                                self.ctx.quiet(trend_start(self.as_of, cfg), self.as_of))
         return attention_fields(theme, counts, trend, self.ctx.rss_total(start, self.as_of),
                                 gdelt_breadth.share_for(self.ctx.gdelt, theme.theme_id, self.as_of),
                                 self.as_of, cfg)

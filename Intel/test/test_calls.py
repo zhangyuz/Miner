@@ -80,7 +80,8 @@ class LateCallTest(unittest.TestCase):
     def test_a_call_created_on_a_later_market_date_says_so_last(self):
         late = datetime(2026, 12, 12, 2, 30)
         got, = decide(row('emerging', rise=0.1, **{'rise:attn_ratio': 0.1}), 'nascent', now=late)
-        self.assertEqual(got.call.reasons, ['阶段变为升温', '关注度加速 2.0 倍', '补算：12月11日生成，自该日收盘起评'])
+        self.assertEqual(got.call.reasons,
+                         ['阶段变为升温', '关注度加速 2.0 倍', '补算：12月11日生成，自该日收盘起评'])
         self.assertEqual(got.call.created_at, late)
 
     def test_a_call_created_the_same_market_evening_is_on_time(self):

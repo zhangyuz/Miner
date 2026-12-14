@@ -41,7 +41,7 @@ def _grace_passed(db: Database, fx: ForwardExcess, settings: IntelSettings) -> b
 
 def grade_base_date(call: Call, settings: IntelSettings) -> str:
     """The date whose close a call is graded from: its trade date, or for a catch-up call the market date it
-    was created on (what the owner could act on; plan ruling 3)."""
+    was created on (what the owner could act on; calib plan ruling 3)."""
     return max(call.trade_date, trade_date_of(call.created_at, settings))
 
 

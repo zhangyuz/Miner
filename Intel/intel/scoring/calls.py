@@ -4,8 +4,9 @@ A theme gets a call per direction when that direction's score reaches ``calls.ri
 ``fade_min_score``, or when its stage changed that day into one of ``calls.rise_stages`` / ``fade_stages``
 (the stage change is then the first reason). A call needs at least one reason and a basket (it is graded on
 the basket). A stage change does not call a direction the theme was called in within
-``calls.stage_call_cooldown_sessions`` (plan ruling 5). The store's unique key (theme, trade date, direction) makes writing idempotent. A call made by
-a catch-up run (created on a later market date) ends with a reason saying so (plan ruling 3).
+``calls.stage_call_cooldown_sessions`` (calib plan ruling 5). The store's unique key (theme, trade date,
+direction) makes writing idempotent. A call made by a catch-up run (created on a later market date) ends with a
+reason saying so (calib plan ruling 3).
 """
 from __future__ import annotations
 

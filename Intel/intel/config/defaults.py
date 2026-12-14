@@ -537,6 +537,51 @@ class EmailCfg(Section):
         return self
 
 
+class BreakingCfg(Section):
+    """WP3.2 breaking detection (plan docs/superpowers/plans/2026-12-13-intel-wp3.2.md). Owns every breaking
+    threshold: ``window_minutes``/``min_authors`` supersede ``story.breaking_*`` (same defaults)."""
+    window_minutes: Count = 15                # rule: >= min_authors independent authors within this
+    min_authors: Count = 3
+    # Newness is a recent burst, not the story's age (FOMC/CPI: chatter founds the story hours before the
+    # news): independent authors published within the last window_minutes + burst_lag_minutes (fetch delay).
+    burst_lag_minutes: Annotated[int, Field(ge=0)] = 10
+    flash_max_age_minutes: Count = 60         # a flash item counts while at most this old (RSS lag)
+    rejudge_after_minutes: Count = 120        # a rejected story with a new burst this much later is asked again
+    annotation_prefilter: bool = True         # all items annotated, none a breaking_candidate -> reject
+    max_confirms_per_round: Count = 5         # LLM calls per round; the rest wait a round
+    # Wall-clock budget for judging in one round (the enrich chain is single-writer; an LLM call can take up
+    # to llm_runtime.request_timeout_s x (sdk_max_retries + 1)): past it, candidates wait a round.
+    round_budget_s: Annotated[float, Field(gt=0)] = 90.0
+    rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much
+    max_judgments_per_story: Count = 3        # LLM requests per story, at most
+    hold_minutes: Count = 6                   # transient LLM failure: retry this long, then fall back
+    unconfirmed_fallback: bool = True         # authors-rule hits alert unconfirmed when the LLM cannot judge
+    # ... but only a stronger burst (this many independent authors, or this many source families: X, news,
+    # YouTube) and at most this many unconfirmed alerts an hour; the rest wait for the LLM.
+    unconfirmed_min_authors: Count = 5
+    unconfirmed_min_families: Count = 2
+    unconfirmed_max_per_hour: Count = 3
+    dedup_hours: Count = 24                   # alerted stories shown to the LLM for rehash detection
+    dedup_max_alerts: Count = 20
+    prompt_max_items: Count = 8
+    prompt_item_chars: Count = 400
+    title_max_chars: Count = 60
+    reason_max_chars: Count = 200             # Story.breaking_reason / payload reason_zh
+    payload_max_items: Count = 5
+    update_author_milestones: tuple[Count, ...] = (6, 12, 24)
+    max_updates_per_alert: Count = 5
+    update_hours: Count = 24                  # follow an alerted story this long for updates
+    send_retry_minutes: Count = 30            # failed/pending alerts are retried this long after the claim
+    error_chars: Count = 300
+
+    @model_validator(mode='after')
+    def _milestones(self) -> BreakingCfg:
+        ms = self.update_author_milestones
+        if list(ms) != sorted(set(ms)):
+            raise ValueError('update_author_milestones must be strictly ascending')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -556,6 +601,7 @@ class IntelSettings(Section):
     annotate: AnnotateCfg = AnnotateCfg()
     stories: StoryClusterCfg = StoryClusterCfg()
     email: EmailCfg = EmailCfg()
+    breaking: BreakingCfg = BreakingCfg()
 
 
 DEFAULTS = IntelSettings()

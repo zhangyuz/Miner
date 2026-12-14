@@ -227,6 +227,27 @@ class TestConfirm(_Base):
         self.assertEqual(client.calls, 2)
         self.assertEqual(self.alerts(), [])
 
+    def test_rejection_survives_a_restart(self):
+        sid = self.burst(3)
+        client = fake(('', NO))
+        self.go(client)
+        story = get(self.db, Story, story_id=sid)
+        self.assertEqual((story.breaking_checked_at, story.breaking_checked_authors,
+                          story.breaking_check_requests), (T0 + timedelta(minutes=10), 3, 1))
+        self.memory = BreakingMemory()                                   # a new worker process
+        self.go(client, minute=11)
+        self.assertEqual(client.calls, 1)
+
+    def test_resent_alert_keeps_reason(self):
+        sid = self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        self.assertEqual(get(self.db, Story, story_id=sid).breaking_reason, YES['reason'])
+        self.sender.ok = True
+        self.go(fake(('', YES)), minute=11)
+        [p] = self.sender.sent
+        self.assertEqual(p.reason_zh, YES['reason'])
+
     def test_annotation_prefilter_skips_llm(self):
         sid = self.burst(3, annotation=ann(candidate=False))
         client = fake(('', YES))
@@ -312,7 +333,7 @@ class TestLlmDown(_Base):
             minute += DEFAULTS.breaking.hold_minutes
         self.assertEqual(client.calls, DEFAULTS.breaking.max_judgments_per_story)
         self.assertEqual(self.alerts(), [])
-        self.assertEqual(self.memory.get(self.db, sid).verdict, 'rejected')
+        self.assertIsNotNone(get(self.db, Story, story_id=sid).breaking_checked_at)
 
 
 class TestDelivery(_Base):
@@ -403,6 +424,7 @@ class TestFollow(_Base):
         flagged = find(self.db, Story, {'breaking': True})
         self.assertEqual([s.story_id for s in flagged], [old])
         self.assertEqual(flagged[0].title_zh, YES['title_zh'])
+        self.assertEqual(flagged[0].breaking_reason, YES['reason'])
         self.assertIsNotNone(flagged[0].breaking_confirmed_at)
 
     def test_family_alert_guards_even_if_follow_fails(self):

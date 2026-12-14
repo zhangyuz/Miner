@@ -19,8 +19,8 @@
 A story's *family* is itself plus the stories folded into it; a family holding an alert never claims another, so
 an event alerts once however clustering splits and merges it. When the LLM cannot judge (no key, over budget,
 or failing past ``hold_minutes``) a multi-author burst still alerts, marked unconfirmed; a flash-only candidate
-does not. Rejections are remembered in-process (``BreakingMemory``) so a rejected story is asked again only when
-it grows.
+does not. Judgements are kept on the story (``breaking_checked_at``/``_authors``/``_check_requests``,
+``breaking_reason``), so a rejected story is asked again only when it grows, also after a restart.
 
 Single writer: runs in the enrich chain on ``intel_process`` (concurrency 1); a ``pending`` alert seen at the
 start of a round is a crashed round's claim and is resent at once (at-least-once per channel).
@@ -198,37 +198,28 @@ class Sender(Protocol):
     def send(self, payload: BreakingPayload) -> bool: ...
 
 
-# ---------------------------------------------------------------- judgement memory
-
-@dataclass
-class Judgement:
-    verdict: Literal['rejected', 'held']
-    trigger: str
-    peak: int
-    first_seen: datetime                  # the story's, for pruning
-    requests: int = 0                     # LLM requests sent for this story
-    held_since: datetime | None = None    # first failed try (hold clock)
-
+# ---------------------------------------------------------------- hold clocks
 
 class BreakingMemory:
-    """Per-process record of judged stories (keyed by database and story id), so a rejected story is not
-    asked again every round. Lost on restart: at most one more request per recent candidate."""
+    """Per-process hold clocks: when the LLM first failed on a candidate (keyed by database and story).
+    Everything else a judgement leaves is on the story (``breaking_checked_*``); a restart only restarts
+    a hold, i.e. delays an unconfirmed fallback by at most ``hold_minutes``."""
 
     def __init__(self) -> None:
-        self._by: dict[tuple[str, str], Judgement] = {}
+        self._held: dict[tuple[str, str], datetime] = {}
 
-    def get(self, db: Database, story_id: str) -> Judgement | None:
-        return self._by.get((db.name, story_id))
+    def held_since(self, db: Database, story_id: str) -> datetime | None:
+        return self._held.get((db.name, story_id))
 
-    def put(self, db: Database, story_id: str, judgement: Judgement) -> None:
-        self._by[(db.name, story_id)] = judgement
+    def hold(self, db: Database, story_id: str, since: datetime) -> None:
+        self._held.setdefault((db.name, story_id), since)
 
-    def drop(self, db: Database, story_id: str) -> None:
-        self._by.pop((db.name, story_id), None)
+    def release(self, db: Database, story_id: str) -> None:
+        self._held.pop((db.name, story_id), None)
 
     def prune(self, db: Database, older_than: datetime) -> None:
-        for key in [k for k, j in self._by.items() if k[0] == db.name and j.first_seen < older_than]:
-            del self._by[key]
+        for key in [k for k, t in self._held.items() if k[0] == db.name and t < older_than]:
+            del self._held[key]
 
 
 _MEMORY = BreakingMemory()
@@ -335,7 +326,7 @@ class _Round:
         return story.story_id
 
     def payload(self, alert: Alert, story: Story, items: Sequence[Item], *, kind: str = 'alert',
-                reason: str = '', update_text: str = '', trigger: str | None = None) -> BreakingPayload:
+                update_text: str = '', trigger: str | None = None) -> BreakingPayload:
         cfg = self.cfg
         members = [member(i) for i in items]
         peak = peak_authors(members, cfg.window_minutes) if members else 0
@@ -346,7 +337,7 @@ class _Round:
         return BreakingPayload(
             alert_id=alert.alert_id, story_id=story.story_id, kind=kind,
             confirmed=story.breaking_confirmed_at is not None, trigger=trigger,
-            title_zh=story.title_zh or self.fallback_title(story, items), reason_zh=reason,
+            title_zh=story.title_zh or self.fallback_title(story, items), reason_zh=story.breaking_reason,
             first_seen=story.first_seen, detected_at=self.now, author_count=story.author_count,
             peak_authors=peak, source_kinds=tuple(story.source_kinds), tickers=tuple(story.tickers),
             items=tuple(PayloadItem(
@@ -441,7 +432,7 @@ class _Round:
                 items = self.items_of([story.story_id])[story.story_id]
                 if items:
                     log.warning('breaking story %s has no alert; claiming it now', story.story_id)
-                    self.claim(story, items, reason='')
+                    self.claim(story, items)
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'repair {story.story_id}: {type(exc).__name__}: {exc}')
 
@@ -481,7 +472,8 @@ class _Round:
         """The alerted story was folded into ``root``: one live story carries the flag."""
         loser = get(self.db, Story, story_id=alert.ref_id)
         if not root.breaking and loser is not None:
-            fields = {'breaking': True, 'breaking_confirmed_at': loser.breaking_confirmed_at}
+            fields = {'breaking': True, 'breaking_confirmed_at': loser.breaking_confirmed_at,
+                      'breaking_reason': loser.breaking_reason}
             if not root.title_zh and loser.title_zh:
                 fields['title_zh'] = loser.title_zh
             set_fields(self.db, Story, {'story_id': root.story_id}, **fields)
@@ -506,7 +498,7 @@ class _Round:
                     stories[sid] = story
         stories = {sid: s for sid, s in stories.items()
                    if sid not in self.alerted and s.first_seen <= self.now}
-        self.memory.prune(self.db, cutoff)
+        self.memory.prune(self.db, cutoff - timedelta(minutes=self.cfg.hold_minutes))
         flash_ids: set[str] = set()
         flt = self.flash_filter()
         if flt and stories:
@@ -547,89 +539,106 @@ class _Round:
     def _settled(self, story: Story) -> bool:
         """A rejected story that cannot have grown enough to be asked again (``peak <= author_count``),
         so its items (transcripts can be large) are not loaded every round."""
-        rec = self.memory.get(self.db, story.story_id)
-        if rec is None or rec.verdict != 'rejected':
+        cfg = self.cfg
+        if story.breaking_checked_at is None:
             return False
-        if rec.requests >= self.cfg.max_judgments_per_story:
+        if story.breaking_check_requests >= cfg.max_judgments_per_story:
             return True
-        upgrade = rec.trigger == FLASH and story.author_count >= self.cfg.min_authors
-        return not upgrade and story.author_count < rec.peak + self.cfg.rejudge_author_step
+        checked = story.breaking_checked_authors
+        upgrade = checked < cfg.min_authors <= story.author_count
+        return not upgrade and story.author_count < checked + cfg.rejudge_author_step
 
-    def _regrown(self, rec: Judgement, cand: _Candidate) -> bool:
-        return (rec.trigger == FLASH and cand.trigger == AUTHORS) or \
-            cand.peak >= rec.peak + self.cfg.rejudge_author_step
+    def _regrown(self, story: Story, peak: int) -> bool:
+        """A rejected story may be asked again: flash-only then, an author burst now; or a bigger burst."""
+        checked = story.breaking_checked_authors
+        return checked < self.cfg.min_authors <= peak or peak >= checked + self.cfg.rejudge_author_step
 
-    def _remember(self, cand: _Candidate, verdict: Literal['rejected', 'held'],
-                  rec: Judgement | None, *, requested: bool, held_since: datetime | None = None) -> None:
-        requests = (rec.requests if rec else 0) + int(requested)
-        self.memory.put(self.db, cand.sid, Judgement(verdict, cand.trigger, cand.peak, cand.story.first_seen,
-                                                     requests, held_since))
-        (self.result.rejected if verdict == 'rejected' else self.result.held).append(cand.sid)
+    def _count_request(self, cand: _Candidate) -> int:
+        n = cand.story.breaking_check_requests + 1
+        set_fields(self.db, Story, {'story_id': cand.sid}, breaking_check_requests=n)
+        cand.story = cand.story.model_copy(update={'breaking_check_requests': n})
+        return n
+
+    def _reject(self, cand: _Candidate) -> None:
+        """Persist the rejection: the story is asked again only when ``_regrown``."""
+        set_fields(self.db, Story, {'story_id': cand.sid}, breaking_checked_at=self.now,
+                   breaking_checked_authors=cand.peak)
+        self.memory.release(self.db, cand.sid)
+        self.result.rejected.append(cand.sid)
+
+    def _hold(self, cand: _Candidate, since: datetime) -> None:
+        self.memory.hold(self.db, cand.sid, since)
+        self.result.held.append(cand.sid)
 
     def judge(self, cand: _Candidate) -> None:
-        cfg = self.cfg
-        rec = self.memory.get(self.db, cand.sid)
-        if rec is not None and rec.verdict == 'rejected' and \
-                (not self._regrown(rec, cand) or rec.requests >= cfg.max_judgments_per_story):
+        cfg, story = self.cfg, cand.story
+        if story.breaking_checked_at is not None and \
+                (story.breaking_check_requests >= cfg.max_judgments_per_story or
+                 not self._regrown(story, cand.peak)):
             return
         anns = [i.ann for i in cand.items]
         if cfg.annotation_prefilter and all(a is not None for a in anns) and \
                 not any(a.breaking_candidate for a in anns):
             log.info('breaking candidate %s rejected by its annotations', cand.sid)
-            self._remember(cand, 'rejected', rec, requested=False)
+            self._reject(cand)
+            return
+        if story.breaking_check_requests >= cfg.max_judgments_per_story:
+            log.warning('breaking candidate %s dropped: %d LLM requests spent', cand.sid,
+                        story.breaking_check_requests)
+            self._reject(cand)
             return
         if self.calls >= cfg.max_confirms_per_round:
             self.note(NOTE_CAP)
             return
-        recent = self.recent()
         res: LlmResult[BreakingVerdict] = self.client.generate(
-            PURPOSE, BreakingVerdict, build_prompt(cand.story, cand.items, cand.peak, cand.trigger,
-                                                   recent, cfg), system=BREAKING_SYSTEM)
+            PURPOSE, BreakingVerdict, build_prompt(story, cand.items, cand.peak, cand.trigger,
+                                                   self.recent(), cfg), system=BREAKING_SYSTEM)
         sent = res.outcome not in (Outcome.UNAVAILABLE, Outcome.OVER_BUDGET)
-        self.calls += int(sent)
+        if sent:
+            self.calls += 1
+            self._count_request(cand)
         if res.ok:
             verdict = res.value
             if verdict.new_event and verdict.market_relevant:
                 self.alert(cand, verdict)
                 return
             log.info('breaking candidate %s rejected: %s', cand.sid, verdict.reason)
-            self._remember(cand, 'rejected', rec, requested=True)
+            self._reject(cand)
             if verdict.market_relevant and verdict.duplicate_of:
                 self.related(verdict.duplicate_of, cand)
             return
         log.warning('breaking confirm of %s: %s %s', cand.sid, res.outcome, res.error)
         if res.outcome == Outcome.UNAVAILABLE:
             self.note(NOTE_UNAVAILABLE)
-            self.fallback(cand, rec, requested=False)
+            self.fallback(cand, self.now)
             return
         if res.outcome == Outcome.OVER_BUDGET:
             self.note(NOTE_OVER_BUDGET)
-            self.fallback(cand, rec, requested=False)
+            self.fallback(cand, self.now)
             return
         self.note(NOTE_TRANSIENT)
-        held_since = rec.held_since if rec is not None and rec.held_since else self.now
-        requests = (rec.requests if rec else 0) + 1
+        held_since = self.memory.held_since(self.db, cand.sid) or self.now
         if self.now - held_since < timedelta(minutes=cfg.hold_minutes):
-            self._remember(cand, 'held', rec, requested=True, held_since=held_since)
+            self._hold(cand, held_since)
         elif cand.trigger == AUTHORS:
-            self.fallback(cand, rec, requested=True, held_since=held_since)
-        elif requests >= cfg.max_judgments_per_story:
-            log.warning('breaking candidate %s dropped: LLM failed %d times', cand.sid, requests)
-            self._remember(cand, 'rejected', rec, requested=True)
+            self.fallback(cand, held_since)
+        elif cand.story.breaking_check_requests >= cfg.max_judgments_per_story:
+            log.warning('breaking candidate %s dropped: LLM failed %d times', cand.sid,
+                        cand.story.breaking_check_requests)
+            self._reject(cand)
         else:
-            self._remember(cand, 'held', rec, requested=True, held_since=held_since)
+            self._hold(cand, held_since)
 
-    def fallback(self, cand: _Candidate, rec: Judgement | None, *, requested: bool,
-                 held_since: datetime | None = None) -> None:
+    def fallback(self, cand: _Candidate, held_since: datetime) -> None:
         """The LLM cannot judge: a multi-author burst alerts unconfirmed; a flash-only one waits."""
         anns = [i.ann for i in cand.items if i.ann is not None]
         if anns and not any(a.market_relevant for a in anns):
-            self._remember(cand, 'rejected', rec, requested=requested)
+            self._reject(cand)
             return
         if cand.trigger == AUTHORS and self.cfg.unconfirmed_fallback:
             self.alert(cand, None)
             return
-        self._remember(cand, 'held', rec, requested=requested, held_since=held_since)
+        self._hold(cand, held_since)
 
     def related(self, story_id: str, cand: _Candidate) -> None:
         """A story the LLM matched to an alerted one: a bounded 'related coverage' update."""
@@ -652,18 +661,18 @@ class _Round:
     def alert(self, cand: _Candidate, verdict: BreakingVerdict | None) -> None:
         """Flag the story (the verdict's commit point), then claim and deliver its one alert."""
         story = cand.story
-        fields: dict = {'breaking': True, 'breaking_confirmed_at': self.now if verdict else None}
+        fields: dict = {'breaking': True, 'breaking_confirmed_at': self.now if verdict else None,
+                        'breaking_reason': verdict.reason if verdict else ''}
         if not story.title_zh:
             title = verdict.title_zh.strip() if verdict else ''
             fields['title_zh'] = _clip(title, self.cfg.title_max_chars) if title else \
                 self.fallback_title(story, cand.items)
         set_fields(self.db, Story, {'story_id': story.story_id}, **fields)
         story = story.model_copy(update=fields)
-        self.memory.drop(self.db, story.story_id)
-        self.claim(story, cand.items, reason=verdict.reason if verdict else '', trigger=cand.trigger)
+        self.memory.release(self.db, story.story_id)
+        self.claim(story, cand.items, trigger=cand.trigger)
 
-    def claim(self, story: Story, items: Sequence[Item], *, reason: str,
-              trigger: str | None = None) -> None:
+    def claim(self, story: Story, items: Sequence[Item], *, trigger: str | None = None) -> None:
         aid = alert_id(_KIND, story.story_id)
         if not insert_new(self.db, [Alert(alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id,
                                           created_at=self.now)]):
@@ -678,7 +687,7 @@ class _Round:
                 at=self.now, text=f'[authors>={reached[-1]}] 提醒时已有 {story.author_count} 位作者')])
         alert = get(self.db, Alert, alert_id=aid)
         self.alerted[story.story_id] = alert
-        self.deliver(alert, self.payload(alert, story, items, reason=reason, trigger=trigger))
+        self.deliver(alert, self.payload(alert, story, items, trigger=trigger))
 
 
 def run_breaking_round(db: Database, settings: IntelSettings, client: LLMClient,

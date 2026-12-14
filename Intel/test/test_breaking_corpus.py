@@ -101,9 +101,9 @@ class TestBreakingCorpus(IntelDbTestCase):
                 asked += 1
         self.assertGreaterEqual(asked, 3)
 
-        # a full re-run (replayed from the first round, so process memory has been pruned: rejected
-        # routine posts are asked again, which costs calls but has no side effect) adds no alert, no update
-        # and sends nothing
+        # a full re-run (a new process: judgements are on the stories) adds no alert, no update, sends
+        # nothing and asks the LLM nothing
+        calls = self.client.calls
         sent = len(self.sender.sent)
         by_round = self.replay(BreakingMemory())
         self.assertEqual(len(find(self.db, Alert, {})), 1)

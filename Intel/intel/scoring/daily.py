@@ -9,7 +9,8 @@ killed partway leaves it due, and the rerun rewrites the rows and adds no call t
 when, of the live baskets' symbols that had a bar on the previous session, ``after_close.min_bar_coverage``
 have one for it; before ``after_close.final_time`` an un-ready date is left for the next run (a logged wait,
 not a skip note), from then on it is scored with the bars that exist (with a note). A date without a
-benchmark bar is not a session (bars not in yet, or a holiday).
+benchmark bar is not a session: a wait until the last evening run (``after_close.last_run_time``) or until a
+later session proves the holiday, then a holiday note.
 
 Per live theme, for one trade date: the hourly rows up to ``as_of`` are completed, then one daily
 ``ThemeMetric`` (attention over the 24 h before ``as_of``, trend from the hourly series, price confirmation
@@ -37,7 +38,7 @@ from intel.scoring.attention import (RoundContext, age_days, attention_fields, a
                                      is_reactivated, trend_rows, update_hourly)
 from intel.scoring.calls import decide_calls
 from intel.scoring.lifecycle import StageInputs, stage_for
-from intel.scoring.price import METRIC_FIELDS, load_bars, price_confirmation
+from intel.scoring.price import METRIC_FIELDS, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
 from intel.store import find, get, insert_new, set_fields, upsert
 
@@ -47,8 +48,9 @@ DAY = timedelta(hours=24)
 SCORED_STATE = 'after_close_scored'
 DATES_KEY = 'dates'
 TOO_EARLY_NOTE = "after_close: run before today's after-close time; today not scored yet"
-NOT_IN_YET_NOTE = "after_close: no benchmark bar for today yet; retried next run"
-NOT_TRADING_NOTE = 'after_close: no benchmark bar for the trade date by the final time (holiday); not scored'
+NOT_IN_YET_NOTE = 'after_close: no benchmark bar for the trade date yet; retried next run'
+NOT_TRADING_NOTE = ('after_close: no benchmark bar for the trade date by the last evening run '
+                    '(holiday, or bars very late: the next evening catches it up); not scored')
 NOT_READY_NOTE = 'after_close: basket bars below the ready coverage; retried next run'
 PARTIAL_BARS_NOTE = 'after_close: scored at the final time with basket bars below the ready coverage'
 NO_BASKET_NOTE = 'after_close: a theme qualified for a call but has no basket; no call'
@@ -249,22 +251,31 @@ def _wait(result: AfterCloseResult, note: str) -> None:
     result.waiting.append(note)
 
 
-def _note_today(today: str, session_dates: list[str], now: datetime, settings: IntelSettings,
+def _no_benchmark_bar(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
+                      result: AfterCloseResult) -> None:
+    """A date without a benchmark bar is a holiday once a later session proves it or the last evening run
+    has come (``after_close.last_run_time``); before that the bar may still land (a wait)."""
+    benchmark = settings.price.benchmark
+    proven = bool(load_bars_after(db, [benchmark], trade_date, 1).get(benchmark))
+    if proven or now >= market_time(trade_date, settings.after_close.last_run_time, settings):
+        result.skip(NOT_TRADING_NOTE)
+    else:
+        _wait(result, NOT_IN_YET_NOTE)
+
+
+def _note_today(db: Database, today: str, session_dates: list[str], now: datetime, settings: IntelSettings,
                 result: AfterCloseResult) -> None:
     if now < close_as_of(today, settings):
         _wait(result, TOO_EARLY_NOTE)
     elif today not in session_dates:
-        if now < market_time(today, settings.after_close.final_time, settings):
-            _wait(result, NOT_IN_YET_NOTE)
-        else:
-            result.skip(NOT_TRADING_NOTE)
+        _no_benchmark_bar(db, settings, today, now, result)
 
 
 def due_dates(db: Database, settings: IntelSettings, now: datetime, result: AfterCloseResult) -> list[str]:
     """Sessions to score, oldest first (module docstring); notes why today is not among them."""
     today = trade_date_of(now, settings)
     found = sessions(db, today, settings.after_close.catch_up_sessions, settings)
-    _note_today(today, found, now, settings, result)
+    _note_today(db, today, found, now, settings, result)
     passed = [d for d in found if close_as_of(d, settings) <= now]
     done = scored_dates(db)
     return [d for d in passed if d > done[-1]] if done else passed[-1:]
@@ -297,7 +308,7 @@ def run_after_close_round(db: Database, settings: IntelSettings, now: datetime |
         _wait(result, TOO_EARLY_NOTE)
         dates = []
     elif trade_date not in sessions(db, trade_date, 1, settings):
-        result.skip(NOT_TRADING_NOTE)
+        _no_benchmark_bar(db, settings, trade_date, now, result)
         dates = []
     else:
         dates = [trade_date]

@@ -265,9 +265,24 @@ class EveningTest(IntelDbTestCase):
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))
         self.assertEqual(result.scored, ['20261211'])
 
-    def test_today_without_a_benchmark_bar_at_the_final_time_is_a_holiday(self):
-        result = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
-        self.assertEqual((result.scored, result.skipped), ([], [NOT_TRADING_NOTE]))
+    def test_today_without_a_benchmark_bar_is_a_holiday_only_at_the_last_run(self):
+        final = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
+        self.assertEqual((final.scored, final.skipped, final.waiting), ([], [], [NOT_IN_YET_NOTE]))
+        last = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
+        self.assertEqual((last.scored, last.skipped, last.waiting), ([], [NOT_TRADING_NOTE], []))
+
+    def test_a_benchmark_bar_landing_after_the_final_time_is_scored_without_a_holiday_note(self):
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45)).skipped, [])
+        bars(self.db, first=date(2026, 12, 10))
+        late = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
+        self.assertEqual((late.scored, late.skipped), ([TRADE], []))
+
+    def test_a_forced_date_is_a_proven_holiday_once_a_later_session_exists(self):
+        waiting = run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0), trade_date=TRADE)
+        self.assertEqual((waiting.skipped, waiting.waiting), ([], [NOT_IN_YET_NOTE]))
+        bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
+        proven = run_after_close_round(self.db, DEFAULTS, now=et(11, 19, 0), trade_date=TRADE)
+        self.assertEqual((proven.scored, proven.skipped, proven.waiting), ([], [NOT_TRADING_NOTE], []))
 
     def test_two_partial_dates_after_the_final_time_score_with_one_note(self):
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 10), symbols=('SPY', 'AAA'))

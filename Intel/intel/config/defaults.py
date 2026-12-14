@@ -1084,7 +1084,8 @@ class AfterCloseCfg(Section):
     Times are ET on weekdays; the values are hand-set.
 
     ``retry_minutes``/``last_run_time``: runs every ``retry_minutes`` from ``cadence.after_close_time`` up to
-    ``last_run_time``; a run whose dates are all scored does nothing.
+    ``last_run_time``; a run whose dates are all scored does nothing. A trade date without a benchmark bar is
+    a holiday only from ``last_run_time`` on (or once a later session exists).
     ``min_bar_coverage``: a trade date is ready when the benchmark has its bar and at least this share of
     the live baskets' symbols have a bar dated that day.
     ``final_time``: from this time on an un-ready date is scored with the bars that exist (with a note).

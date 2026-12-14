@@ -4,6 +4,33 @@
 worker child holds the embedding model: about 2 GB while it loads, about 1.6 GB after, inside the
 container's 3 GB limit. There is room for **one** model per container.
 
+## First deploy
+
+1. **Environment** (`$MINER_ENV`, names in `Deploy/.env.example`): set `ANTHROPIC_API_KEY`,
+   `INTEL_MAIL_RECEIVERS` (comma separated; without it alerts, briefs and health notes only reach the
+   log) and, for X, `INTEL_X_ACCOUNTS` wrapped in single quotes (`deploy.sh` sources the file).
+2. **Spend limit**: give intel its own Anthropic API key in its own workspace and set a monthly
+   spend limit there in the Anthropic Console. The daily USD caps in `llm.daily_usd_caps` are booked
+   by the pipeline itself; the provider-side spend limit is the backstop if they are ever wrong.
+3. **Deploy** intel and Qdrant (see `deploy.sh`), then check both run: `docker ps --filter name=miner-`.
+4. **Seed sources**: with no sources every collector reports an ok round, so health stays green while
+   nothing is collected. `intel.sources` loads no model, so `docker exec` is fine:
+
+   ```bash
+   docker exec miner-intel python -m intel.sources seed                 # default RSS feeds
+   docker exec miner-intel python -m intel.sources add-xlist <list id> --name "<name>"
+   docker exec miner-intel python -m intel.sources add-youtube <UC... id or @handle> --name "<name>"
+   docker exec miner-intel python -m intel.sources list
+   ```
+
+5. **Prune the build cache**: the intel image (onnxruntime, yt-dlp) is large and the Docker VM disk
+   has filled up after deploys before (ENOSPC stopped RabbitMQ and Redis). After every deploy:
+
+   ```bash
+   docker builder prune -f
+   docker system df
+   ```
+
 ## Running intel CLIs
 
 Never `docker exec` a CLI that loads the embedding model (for example
@@ -33,3 +60,22 @@ Read-only CLIs that do not load the model (`python -m intel.sources ...`) may us
 | `/home/miner/intel/x_accounts.db` | intel-data | twscrape account pool (`INTEL_X_POOL_DB`) |
 | `/home/miner/intel/gdelt` | intel-data | GDELT response cache (`INTEL_GDELT_CACHE_DIR`) |
 | `/home/miner/models/fastembed` | intel-models | embedding model files (`INTEL_EMBED_CACHE_DIR`) |
+
+## Reaching Qdrant
+
+Qdrant has no API key, so it is not published on the host (any local process or a DNS-rebinding web
+page could otherwise delete collections). It answers only on the compose network as
+`http://miner-qdrant:6333`. To look at it:
+
+```bash
+# from the intel container (has qdrant-client; does not load the model)
+docker exec miner-intel python -c \
+    "from qdrant_client import QdrantClient; c = QdrantClient(url='http://miner-qdrant:6333'); print(c.get_collections()); print(c.get_aliases())"
+
+# or a temporary loopback port-forward for the web UI / REST (stop it when done)
+docker run --rm -p 127.0.0.1:6333:6333 --network miner_default alpine/socat \
+    TCP-LISTEN:6333,fork,reuseaddr TCP:miner-qdrant:6333
+```
+
+The network is `<project>_default` (`miner_default` for `--project-name miner`); check with
+`docker network ls`.

@@ -359,7 +359,10 @@ MaxTokens = Annotated[int, Field(ge=1, le=21_000)]
 
 
 class LlmRuntime(Section):
-    """How the LLM layer (WP0.2) calls models. Dict keys are exactly the purposes."""
+    """How the LLM layer (WP0.2) calls models. Dict keys are exactly the purposes.
+
+    ``timeout_s``: read timeout of one synchronous request per purpose (long outputs need minutes).
+    Requests that cost money are never resent, so a timed-out one is booked as an estimate."""
     effort: dict[str, Effort] = {
         'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
         'theme_assign': 'medium', 'theme_judge': 'high', 'brief': 'medium', 'video_summary': 'medium',
@@ -373,8 +376,8 @@ class LlmRuntime(Section):
     batch_results_give_up_hours: Count = 72  # after ended_at, unreadable results; API keeps 29 days
     max_ann_attempts: Count = 3              # WP2.3: stop retrying an item after this many failures
     rate_limit_backoff_s: Annotated[float, Field(gt=0)] = 60.0
-    # SDK client: synchronous judgments run on the single-writer enrich path, so a hung API call must
-    # not stall it for the SDK default (600 s x 3 attempts).
+    # SDK client default (batch calls); its retries apply to reads only. Synchronous judgments run on the
+    # single-writer enrich path, so a hung API call must not stall it for the SDK default (600 s).
     request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
     sdk_max_retries: Annotated[int, Field(ge=0, le=3)] = 1
     # Cache pricing as multiples of the model's input price (5-minute TTL writes; reads per model).
@@ -383,10 +386,14 @@ class LlmRuntime(Section):
         'claude-haiku-5-5': 0.1, 'claude-sonnet-5-5': 0.05, 'claude-opus-5-5': 0.05,
     }
     ledger_tz: str = 'America/New_York'      # day boundary of intel_llm_usage.date
+    timeout_s: dict[str, Annotated[float, Field(gt=0, le=600)]] = {
+        'annotate': 60.0, 'breaking_confirm': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
+        'theme_judge': 180.0, 'brief': 420.0, 'video_summary': 420.0,
+    }
 
     @model_validator(mode='after')
     def _complete(self) -> LlmRuntime:
-        for name in ('effort', 'max_tokens'):
+        for name in ('effort', 'max_tokens', 'timeout_s'):
             keys = set(getattr(self, name))
             if keys != set(PURPOSES):
                 raise ValueError(f'llm_runtime.{name} keys {sorted(keys)} != purposes {sorted(PURPOSES)}')
@@ -481,6 +488,7 @@ class EmbedCfg(Section):
     max_per_round: Count = 300                # items per embed_pending call (and rebuild page)
     centroid_days: Count = 14                 # rebuild: story window for centroid and seed
     rebuild_lease_hours: Count = 12           # a rebuild lease not renewed for this long is stale
+    item_retention_days: Count = 60           # older item points leave Qdrant (Mongo keeps the items)
 
 
 class AnnotateCfg(Section):
@@ -561,7 +569,7 @@ class BreakingCfg(Section):
     annotation_prefilter: bool = True         # all items annotated, none a breaking_candidate -> reject
     max_confirms_per_round: Count = 5         # LLM calls per round; the rest wait a round
     # Wall-clock budget for judging in one round (the enrich chain is single-writer; an LLM call can take up
-    # to llm_runtime.request_timeout_s x (sdk_max_retries + 1)): past it, candidates wait a round.
+    # to llm_runtime.timeout_s['breaking_confirm']): past it, candidates wait a round.
     round_budget_s: Annotated[float, Field(gt=0)] = 90.0
     rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much
     max_judgments_per_story: Count = 3        # LLM requests per judging episode of a story, at most
@@ -714,6 +722,19 @@ class IntelSettings(Section):
     breaking: BreakingCfg = BreakingCfg()
     theme_assign: ThemeAssignCfg = ThemeAssignCfg()
     discover: ThemeDiscoverCfg = ThemeDiscoverCfg()
+
+
+    @model_validator(mode='after')
+    def _item_vectors_outlive_their_readers(self) -> IntelSettings:
+        keep_hours = self.embed.item_retention_days * 24
+        readers = {'story.window_hours': self.story.window_hours,
+                   'embed.centroid_days': self.embed.centroid_days * 24,
+                   'theme.discover_window_days': self.theme.discover_window_days * 24,
+                   'theme.basket_window_days': self.theme.basket_window_days * 24}
+        too_long = sorted(name for name, hours in readers.items() if hours >= keep_hours)
+        if too_long:
+            raise ValueError(f'embed.item_retention_days must exceed {too_long}')
+        return self
 
 
 DEFAULTS = IntelSettings()

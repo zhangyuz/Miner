@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import inspect
+import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
+from pymongo import MongoClient, monitoring
 from pymongo.errors import ExecutionTimeout, NetworkTimeout, ServerSelectionTimeoutError
 
 from intel.contracts import Item
 from intel.store import save_items
 
-from _intel_testdb import IntelDbTestCase
+from _intel_testdb import IntelDbTestCase, test_mongo_uri
 from _wp73 import import_safely, load_seed, seed_through_store
 
 ir = import_safely('dataminer.intel_read')
@@ -260,3 +263,121 @@ class IntelReadTest(IntelDbTestCase):
         self.db.intel_item.drop()
         self.assertEqual(ir.latest_items(self.db).items, [])
         self.assertIsInstance(ir.search(self.db, 'x', now=datetime(2026, 1, 1)).items, list)
+
+
+class _ReplySizes(monitoring.CommandListener):
+    def __init__(self):
+        self.largest = 0
+
+    def started(self, event):
+        pass
+
+    def succeeded(self, event):
+        if event.command_name in ('find', 'aggregate', 'getMore'):
+            self.largest = max(self.largest, len(str(event.reply)))
+
+    def failed(self, event):
+        pass
+
+
+class LargeTextTest(IntelDbTestCase):
+    """Item lists cut text in MongoDB: a transcript never travels to the reader whole."""
+
+    BIG = '英伟达' * 200_000
+
+    def setUp(self):
+        super().setUp()
+        base = datetime(2026, 12, 13, 12)
+        save_items(self.db, [Item(item_id=f'yt:v{i:04d}', kind='video', source_key='youtube:UCx',
+                                  author='ch', published_at=base - timedelta(minutes=i),
+                                  fetched_at=base - timedelta(minutes=i), text=self.BIG,
+                                  tickers=['NVDA'], story_id='st_0123456789ab')
+                             for i in range(5)] + [
+            Item(item_id='x:short', kind='tweet', source_key='x:a', author='a',
+                 published_at=base - timedelta(hours=1), fetched_at=base - timedelta(hours=1),
+                 text='x' * ir.limits.TEXT_PREVIEW_CHARS, tickers=['NVDA'], story_id='st_0123456789ab')])
+        self.db.intel_story.insert_one({'story_id': 'st_0123456789ab', 'first_seen': base, 'last_seen': base,
+                                        'item_count': 6, 'author_count': 2, 'source_kinds': ['video']})
+        self.listener = _ReplySizes()
+        client = MongoClient(test_mongo_uri(), event_listeners=[self.listener])
+        self.addCleanup(client.close)
+        self.watched = client[self.db.name]
+        self.now = base + timedelta(minutes=5)
+
+    def test_lists_receive_only_the_preview(self):
+        reads = {'latest': lambda: ir.latest_items(self.watched, kind='video').items,
+                 'polling': lambda: ir.items_fetched_since(self.watched, fetched_since=datetime(2026, 1, 1),
+                                                           now=self.now).items,
+                 'story': lambda: ir.story_detail(self.watched, 'st_0123456789ab').items,
+                 'ticker': lambda: ir.ticker_view(self.watched, 'NVDA').items,
+                 'search': lambda: ir.search(self.watched, 'NVDA', now=self.now).items}
+        for name, read in reads.items():
+            with self.subTest(read=name):
+                self.listener.largest = 0
+                items = {i.item_id: i for i in read()}
+                video = items['yt:v0000']
+                self.assertEqual(video.text, self.BIG[:ir.limits.TEXT_PREVIEW_CHARS])
+                self.assertTrue(video.text_truncated)
+                self.assertLess(self.listener.largest, 100_000)
+                if 'x:short' in items:
+                    self.assertFalse(items['x:short'].text_truncated)
+                    self.assertEqual(len(items['x:short'].text), ir.limits.TEXT_PREVIEW_CHARS)
+
+
+class _SlowCursor:
+    """Stands in for a pymongo cursor whose documents take a while to arrive."""
+
+    def __init__(self, gauge):
+        self.gauge = gauge
+
+    def sort(self, *_):
+        return self
+
+    def limit(self, *_):
+        return self
+
+    def max_time_ms(self, *_):
+        return self
+
+    def __iter__(self):
+        with self.gauge['lock']:
+            self.gauge['now'] += 1
+            self.gauge['peak'] = max(self.gauge['peak'], self.gauge['now'])
+        time.sleep(0.05)
+        with self.gauge['lock']:
+            self.gauge['now'] -= 1
+        return iter([])
+
+
+class ConcurrencyGateTest(IntelDbTestCase):
+    """Intel reads share the production MongoDB with the daily chain: at most two queries at once."""
+
+    def test_at_most_two_queries_run_at_once(self):
+        gauge = {'lock': threading.Lock(), 'now': 0, 'peak': 0}
+        db = mock.MagicMock()
+        db.__getitem__.return_value.find.side_effect = lambda *a, **kw: _SlowCursor(gauge)
+        errors = []
+
+        def read():
+            try:
+                ir.search(db, 'nvda', now=S.NOW)
+                ir.latest_items(db)
+            except Exception as error:  # pylint: disable=broad-exception-caught
+                errors.append(error)
+
+        threads = [threading.Thread(target=read) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(gauge['peak'], ir.limits.MAX_CONCURRENT_QUERIES)
+        self.assertEqual(ir.limits.MAX_CONCURRENT_QUERIES, 2)
+
+    def test_a_read_that_cannot_get_a_slot_is_busy_and_retryable(self):
+        slots = ir._queries.QUERY_SLOTS    # pylint: disable=protected-access
+        held = [slots.acquire(timeout=1) for _ in range(ir.limits.MAX_CONCURRENT_QUERIES)]
+        self.addCleanup(lambda: [slots.release() for got in held if got])
+        with mock.patch.object(ir.limits, 'QUERY_SLOT_WAIT_S', 0.05), self.assertRaises(ir.Busy) as ctx:
+            ir.latest_items(self.db)
+        self.assertIsInstance(ctx.exception, ir.Unavailable)

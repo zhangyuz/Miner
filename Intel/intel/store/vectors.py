@@ -8,6 +8,9 @@ is an idempotent upsert; the natural key is also in the payload and comes back i
 stays the source of truth: ``python -m intel.store.rebuild_vectors`` rebuilds both from it.
 
 Datetimes in and out are naive UTC (the contracts' convention); payloads store RFC 3339 ``...Z``.
+
+Vectors and payloads live on disk (page cache, not the container's RAM limit), and item points older
+than ``embed.item_retention_days`` are pruned (``prune_items``), so the index stays bounded.
 """
 from __future__ import annotations
 
@@ -15,7 +18,7 @@ import os
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from qdrant_client import QdrantClient
@@ -134,8 +137,17 @@ class VectorStore:
     # ------------------------------------------------------------ collections
 
     def _vectors_config(self, named: bool) -> qm.VectorParams | dict[str, qm.VectorParams]:
-        params = qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE)
+        params = qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE, on_disk=True)
         return {n: params for n in THEME_VECTORS} if named else params
+
+    def _move_to_disk(self, name: str, stored: Any, named: bool) -> None:
+        """Switch a collection created with in-memory vectors to on-disk storage, in place."""
+        vectors = stored if named else {'': stored}
+        in_memory = {n: qm.VectorParamsDiff(on_disk=True) for n, v in vectors.items() if not v.on_disk}
+        if in_memory:
+            self.client.update_collection(
+                name, vectors_config=in_memory,
+                collection_params=qm.CollectionParamsDiff(on_disk_payload=True))
 
     def _check_schema(self, name: str, stored: Any, named: bool) -> None:
         """Refuse a stored layout that differs from the configured one (model or schema change)."""
@@ -158,12 +170,14 @@ class VectorStore:
             if self.client.collection_exists(name):
                 info = self.client.get_collection(name)
                 self._check_schema(name, info.config.params.vectors, named)
+                self._move_to_disk(name, info.config.params.vectors, named)
                 have = set(info.payload_schema or {})
             else:
                 # the live store serves a versioned collection through an alias, so a rebuild can
                 # fill a new version and switch the alias atomically (swap_in)
                 target = name if self.version else f'{name}_{_new_version()}'
-                self.client.create_collection(target, vectors_config=self._vectors_config(named))
+                self.client.create_collection(target, vectors_config=self._vectors_config(named),
+                                              on_disk_payload=True)
                 if not self.version:
                     self.client.update_collection_aliases(change_aliases_operations=[
                         qm.CreateAliasOperation(create_alias=qm.CreateAlias(
@@ -256,6 +270,14 @@ class VectorStore:
         if item_ids:
             self.client.delete(self.items, points_selector=qm.PointIdsList(
                 points=[item_point_id(i) for i in item_ids]))
+
+    def delete_items_published_before(self, cutoff: datetime) -> int:
+        """Delete every item point published before ``cutoff`` (naive UTC). Returns how many."""
+        flt = self._item_filter(until=cutoff)
+        doomed = self.client.count(self.items, count_filter=flt, exact=True).count
+        if doomed:
+            self.client.delete(self.items, points_selector=qm.FilterSelector(filter=flt))
+        return doomed
 
     def count_items(self) -> int:
         return self.client.count(self.items, exact=True).count
@@ -368,3 +390,8 @@ class VectorStore:
         if theme_ids:
             self.client.delete(self.themes, points_selector=qm.PointIdsList(
                 points=[theme_point_id(t) for t in theme_ids]))
+
+
+def prune_items(store: VectorStore, *, retention_days: int, now: datetime) -> int:
+    """Retention: delete item points published more than ``retention_days`` before ``now``."""
+    return store.delete_items_published_before(now - timedelta(days=retention_days))

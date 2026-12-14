@@ -150,11 +150,21 @@ def maintain_stage(db: Database, settings: IntelSettings) -> RoundResult:
     return maintain.run_maintain_round(db, settings, _resources.vector_store(settings.embed))
 
 
+def vector_retention_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """Item points older than ``embed.item_retention_days`` leave Qdrant (nothing is saved)."""
+    from intel.store import vectors  # pylint: disable=import-outside-toplevel
+    deleted = vectors.prune_items(_resources.vector_store(settings.embed),
+                                  retention_days=settings.embed.item_retention_days, now=utcnow())
+    _logger.info('vector retention: %d item points deleted', deleted)
+    return RoundResult()
+
+
 # Discovery slot (cadence.discover): assignment runs on its own cadence before it on the same
 # single-writer queue; stories that discovery attaches are refreshed by assignment's next repair.
 THEME_STAGES: list[tuple[str, Stage]] = [
     ('discover', discover_stage),
     ('maintain', maintain_stage),
+    ('vector_retention', vector_retention_stage),
 ]
 
 

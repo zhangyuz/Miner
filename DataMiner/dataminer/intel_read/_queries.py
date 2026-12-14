@@ -2,11 +2,12 @@
 
 Nothing here writes, creates indexes or reads the clock except ``search`` (when no ``now`` is given).
 Filters are validated (``InvalidQuery`` names the bad field) and every query is bounded by a limit
-and ``MAX_TIME_MS``.
+and ``MAX_TIME_MS``. At most ``MAX_CONCURRENT_QUERIES`` queries run at once per process (``Busy``).
 """
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -47,6 +48,23 @@ class DeadlineExceeded(Exception):
 
 class Unavailable(Exception):
     """MongoDB could not be reached or failed (retryable)."""
+
+
+class Busy(Unavailable):
+    """Every intel query slot stayed taken for ``QUERY_SLOT_WAIT_S`` (retryable)."""
+
+
+QUERY_SLOTS = threading.BoundedSemaphore(L.MAX_CONCURRENT_QUERIES)
+
+
+def _gated(fn):
+    """Run one Mongo query in a query slot, with the read layer's error mapping."""
+    if not QUERY_SLOTS.acquire(timeout=L.QUERY_SLOT_WAIT_S):
+        raise Busy('intel reads are busy, retry shortly')
+    try:
+        return translate_db_errors(fn)
+    finally:
+        QUERY_SLOTS.release()
 
 
 def translate_db_errors(fn, *args, **kwargs):
@@ -108,21 +126,29 @@ def _match(pattern: re.Pattern, value: str | None, field: str) -> str | None:
 # ---------------------------------------------------------------- Mongo helpers
 
 def _find(db: Database, name: str, flt: dict, sort: list[tuple[str, int]], limit: int) -> list[dict]:
-    return translate_db_errors(
-        lambda: list(db[name].find(flt, {'_id': 0}).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
+    return _gated(lambda: list(db[name].find(flt, {'_id': 0}).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
 
 
 def _find_one(db: Database, name: str, flt: dict) -> dict | None:
-    docs = translate_db_errors(lambda: list(db[name].find(flt, {'_id': 0}).limit(1).max_time_ms(L.MAX_TIME_MS)))
+    docs = _gated(lambda: list(db[name].find(flt, {'_id': 0}).limit(1).max_time_ms(L.MAX_TIME_MS)))
     return docs[0] if docs else None
 
 
-def _item_view(doc: dict, *, preview: bool) -> ItemView:
-    text = doc.get('text') or ''
-    cut = preview and len(text) > L.TEXT_PREVIEW_CHARS
-    if cut:
-        doc = {**doc, 'text': text[:L.TEXT_PREVIEW_CHARS], 'text_truncated': True}
-    return ItemView.model_validate(doc)
+_TEXT = {'$ifNull': ['$text', '']}
+_PREVIEW_PROJECTION = {
+    '_id': 0,
+    **{name: 1 for name in ItemView.model_fields if name not in ('text', 'text_truncated')},
+    'text': {'$substrCP': [_TEXT, 0, L.TEXT_PREVIEW_CHARS]},
+    'text_truncated': {'$gt': [{'$strLenCP': _TEXT}, L.TEXT_PREVIEW_CHARS]},
+}
+
+
+def _find_previews(db: Database, flt: dict, sort: list[tuple[str, int]], limit: int) -> list[ItemView]:
+    """Items as list rows: MongoDB cuts ``text`` to ``TEXT_PREVIEW_CHARS`` code points, so a long
+    transcript never reaches this process whole."""
+    docs = _gated(lambda: list(
+        db[ITEMS].find(flt, _PREVIEW_PROJECTION).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
+    return [ItemView.model_validate(d) for d in docs]
 
 
 # ---------------------------------------------------------------- items and stories
@@ -164,8 +190,7 @@ def latest_items(db: Database, *, kind: str | None = None, ticker: str | None = 
         clauses.append({'published_at': {'$gt': to_naive_utc(since, 'since')}})
     if before is not None:
         clauses.append(_after('published_at', to_naive_utc(before, 'before'), before_id, '$lt'))
-    docs = _find(db, ITEMS, {'$and': clauses}, [('published_at', DESCENDING), ('item_id', DESCENDING)], limit)
-    items = [_item_view(d, preview=True) for d in docs]
+    items = _find_previews(db, {'$and': clauses}, [('published_at', DESCENDING), ('item_id', DESCENDING)], limit)
     last = items[-1] if len(items) == limit else None
     return ItemPage(order='published_desc', items=items,
                     next_cursor=ItemCursor(at=last.published_at, item_id=last.item_id) if last else None)
@@ -183,8 +208,7 @@ def items_fetched_since(db: Database, *, fetched_since: datetime, fetched_since_
     clauses = [_item_filter(kind, ticker),
                _after('fetched_at', to_naive_utc(fetched_since, 'fetched_since'), fetched_since_id, '$gt'),
                {'fetched_at': {'$lte': now - timedelta(seconds=L.POLL_SETTLE_S)}}]
-    docs = _find(db, ITEMS, {'$and': clauses}, [('fetched_at', ASCENDING), ('item_id', ASCENDING)], limit)
-    items = [_item_view(d, preview=True) for d in docs]
+    items = _find_previews(db, {'$and': clauses}, [('fetched_at', ASCENDING), ('item_id', ASCENDING)], limit)
     last = items[-1] if items else None
     return ItemPage(order='fetched_asc', items=items,
                     next_cursor=ItemCursor(at=last.fetched_at, item_id=last.item_id) if last else None)
@@ -215,10 +239,9 @@ def story_detail(db: Database, story_id: str, *, item_limit: int = L.DEFAULT_DET
     doc = _find_one(db, STORIES, {'story_id': story_id})
     if doc is None:
         return None
-    items = _find(db, ITEMS, {'story_id': story_id}, [('published_at', ASCENDING), ('item_id', ASCENDING)],
-                  limit + 1)
-    return StoryDetail(story=StoryView.model_validate(doc), items=[_item_view(d, preview=True) for d in items[:limit]],
-                       items_truncated=len(items) > limit)
+    items = _find_previews(db, {'story_id': story_id}, [('published_at', ASCENDING), ('item_id', ASCENDING)],
+                           limit + 1)
+    return StoryDetail(story=StoryView.model_validate(doc), items=items[:limit], items_truncated=len(items) > limit)
 
 
 # ---------------------------------------------------------------- themes and calls
@@ -342,8 +365,8 @@ def search(db: Database, q: str, *, days: int = L.SEARCH_DEFAULT_DAYS, limit: in
     def flt(fields: tuple[str, ...], symbol_field: str | None, window: dict) -> dict:
         return {'$and': [*([window] if window else []), *(_term_clause(t, fields, symbol_field) for t in terms)]}
 
-    items = _find(db, ITEMS, flt(('title', 'text', 'ann.summary_zh'), 'tickers', {'published_at': {'$gte': start}}),
-                  [('published_at', DESCENDING)], limit)
+    items = _find_previews(db, flt(('title', 'text', 'ann.summary_zh'), 'tickers', {'published_at': {'$gte': start}}),
+                           [('published_at', DESCENDING)], limit)
     stories = _find(db, STORIES, flt(('title_zh',), 'tickers', {'last_seen': {'$gte': start}, 'merged_into': None}),
                     [('last_seen', DESCENDING)], limit)
     # Merged themes are left out: their survivor carries the narrative (and usually the same words).
@@ -351,6 +374,6 @@ def search(db: Database, q: str, *, days: int = L.SEARCH_DEFAULT_DAYS, limit: in
                                    {'status': {'$ne': 'merged'}}),
                    [('last_active', DESCENDING)], limit)
     return SearchResult(query=' '.join(terms), days=days,
-                        items=[_item_view(d, preview=True) for d in items],
+                        items=items,
                         stories=[StoryView.model_validate(d) for d in stories],
                         themes=[ThemeView.model_validate(d) for d in themes])

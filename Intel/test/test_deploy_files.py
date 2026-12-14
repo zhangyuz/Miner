@@ -1,0 +1,88 @@
+"""Deploy files that intel depends on: compose services, the env template, the operator README."""
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+DEPLOY = Path(__file__).resolve().parents[2] / 'Deploy'
+
+
+def compose() -> dict:
+    return yaml.safe_load((DEPLOY / 'compose.yaml').read_text(encoding='utf-8'))
+
+
+class QdrantExposureTest(unittest.TestCase):
+
+    def test_qdrant_is_not_published_on_the_host(self):
+        self.assertNotIn('ports', compose()['services']['qdrant'])
+
+    def test_intel_reaches_qdrant_on_the_compose_network(self):
+        env = compose()['services']['intel']['environment']
+        self.assertIn('INTEL_QDRANT_URL=http://miner-qdrant:6333', env)
+
+    def test_readme_explains_how_to_reach_qdrant(self):
+        readme = (DEPLOY / 'intel' / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('docker exec', readme)
+        self.assertIn('miner-qdrant', readme)
+
+
+ENV_EXAMPLE = DEPLOY / '.env.example'
+INTEL_ENV = ('ANTHROPIC_API_KEY', 'INTEL_X_ACCOUNTS', 'INTEL_MAIL_RECEIVERS', 'INTEL_ALLOWED_HOSTS')
+SHELL_BUILTINS = {'PWD'}
+
+
+def env_names() -> dict[str, str]:
+    lines = ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
+    return dict(line.split('=', 1) for line in lines if line and not line.startswith('#'))
+
+
+def sourced(line: str) -> str:
+    """INTEL_X_ACCOUNTS as deploy.sh sees it after ``set -o allexport; source "$MINER_ENV"``."""
+    with tempfile.NamedTemporaryFile('w', suffix='.env', delete=False) as env_file:
+        env_file.write(line + '\n')
+    try:
+        return subprocess.run(['bash', '-c', 'set -o allexport; source "$1"; printf %s "$INTEL_X_ACCOUNTS"',
+                               '-', env_file.name], capture_output=True, text=True, check=True).stdout
+    finally:
+        Path(env_file.name).unlink()
+
+
+class EnvTemplateTest(unittest.TestCase):
+
+    def test_every_compose_variable_is_in_the_template(self):
+        used = set(re.findall(r'\$\{([A-Z_][A-Z0-9_]*)', (DEPLOY / 'compose.yaml').read_text(encoding='utf-8')))
+        self.assertEqual(sorted(used - SHELL_BUILTINS - set(env_names())), [])
+
+    def test_intel_variables_are_names_only(self):
+        names = env_names()
+        for name in INTEL_ENV:
+            with self.subTest(name=name):
+                self.assertEqual(names.get(name), '')
+
+    def test_documented_x_accounts_example_survives_source(self):
+        example = next(line[2:] for line in ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
+                       if line.startswith("# INTEL_X_ACCOUNTS='"))
+        accounts = json.loads(sourced(example))
+        self.assertIn(';', accounts[0]['cookies'])
+        unquoted = example.replace("INTEL_X_ACCOUNTS='", 'INTEL_X_ACCOUNTS=').rstrip("'")
+        with self.assertRaises(ValueError):
+            json.loads(sourced(unquoted))
+
+
+class FirstDeployChecklistTest(unittest.TestCase):
+
+    def test_readme_has_the_first_deploy_steps(self):
+        readme = (DEPLOY / 'intel' / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('## First deploy', readme)
+        for step in ('python -m intel.sources seed', 'add-xlist', 'add-youtube', 'INTEL_MAIL_RECEIVERS',
+                     'spend limit', 'docker builder prune'):
+            with self.subTest(step=step):
+                self.assertIn(step, readme)
+
+
+if __name__ == '__main__':
+    unittest.main()

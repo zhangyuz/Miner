@@ -4,12 +4,15 @@ Reads the intel collections through ``dataminer.intel_read`` (never the ``intel`
 pull the embedding and LLM libraries into this image). Search is keyword search, not semantic: the
 embedding model may only run in miner-intel (WP7.3 plan, decision 2).
 
-Intel data is private. The service is reachable on loopback only. ``exposure_tripwire`` is NOT access
+Intel data is private. The service is reachable on loopback only, its answers carry no CORS header (so a
+page on another origin cannot read them) and ``trusted_host`` refuses a Host outside ``INTEL_ALLOWED_HOSTS``
+(DNS rebinding: a page whose own name resolves to 127.0.0.1). ``exposure_tripwire`` is NOT access
 control: it only catches the accidental case of the API being published through a Cloudflare Tunnel
 before Cloudflare Access is in front of it (WP7.3 plan, decision 8). A client that adds the Access header
 itself passes; real protection is Access plus JWT validation (docs/TODO.md, cloudflare-tunnel).
 """
 
+import os
 from datetime import date, datetime
 from typing import Optional
 
@@ -27,6 +30,31 @@ def exposure_tripwire(request: Request) -> None:
         raise HTTPException(status_code=403, detail='intel is private: use Cloudflare Access')
 
 
+MOUNT_PATH = '/api/v1/intel'
+ALLOWED_HOSTS_ENV = 'INTEL_ALLOWED_HOSTS'
+DEFAULT_ALLOWED_HOSTS = frozenset({'localhost', '127.0.0.1', '::1', 'miner', 'minerservice', 'miner-service'})
+
+
+def allowed_hosts() -> frozenset[str]:
+    """Host names from ``INTEL_ALLOWED_HOSTS`` (comma separated), else the loopback and compose names."""
+    configured = {h.strip().lower() for h in os.environ.get(ALLOWED_HOSTS_ENV, '').split(',') if h.strip()}
+    return frozenset(configured) or DEFAULT_ALLOWED_HOSTS
+
+
+def host_name(host_header: str) -> str:
+    """The name part of a Host header: ``[::1]:3080`` -> ``::1``, ``localhost:80`` -> ``localhost``."""
+    host = host_header.strip().lower()
+    if host.startswith('['):
+        return host[1:host.index(']')] if ']' in host else host
+    return host.rsplit(':', 1)[0] if host.count(':') == 1 else host
+
+
+def trusted_host(request: Request) -> None:
+    """400 when the Host header names a host outside ``allowed_hosts()``."""
+    if host_name(request.headers.get('host', '')) not in allowed_hosts():
+        raise HTTPException(status_code=400, detail='Invalid host header')
+
+
 def intel_db() -> Database:
     """The default Miner database (the intel collections live there). Tests override this dependency."""
     try:
@@ -36,7 +64,8 @@ def intel_db() -> Database:
         raise HTTPException(status_code=503, detail='intel database unavailable') from error
 
 
-router = APIRouter(prefix='/intel', tags=['intel'], dependencies=[Depends(exposure_tripwire)])
+router = APIRouter(prefix='/intel', tags=['intel'],
+                   dependencies=[Depends(exposure_tripwire), Depends(trusted_host)])
 
 Limit = Query(ir.limits.DEFAULT_LIMIT, ge=1, le=ir.limits.MAX_LIMIT)
 ThemeIdPath = Path(pattern=f'^{ir.THEME_ID.pattern}$')

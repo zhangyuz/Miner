@@ -14,7 +14,7 @@ from intel.llm import base, prompts, schemas
 
 NOW = datetime(2026, 12, 13, 15, 0)
 # Changing ANNOTATE_SYSTEM invalidates every cached prefix; update this pin deliberately.
-ANNOTATE_SYSTEM_SHA256 = '357d76f175e17d8e1b7877bde46ca1c78b3d15a92da13c9238f4a3337a010295'
+ANNOTATE_SYSTEM_SHA256 = '4109f54e30db2f570892a85d012de84adcff7b249757f36e765e494825548ceb'
 
 
 def _item(**kw):

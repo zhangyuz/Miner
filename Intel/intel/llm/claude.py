@@ -11,15 +11,21 @@
 - Thinking: never sent (adaptive by default on Haiku/Opus 5.5; ``budget_tokens`` and ``disabled`` are
   400s there); depth comes from ``output_config.effort`` per purpose.
 - The stable system prompt carries the cache breakpoint; the volatile item/prompt is the user turn.
-- 429/529 surface as ``rate_limited`` after the SDK's own retries (max 2); then this client backs off
-  that model for the rest of its life instead of retrying.
+- Requests that cost money (messages, batch create) are sent once: the API takes no idempotency key,
+  so an SDK resend after a timeout could be billed twice. Reads (retrieve, results, list) keep the SDK
+  retries. 429/529 surface as ``rate_limited``; this client then backs off that model for its life.
+- A lost reply (timeout, dropped connection) may still be billed: a conservative estimate is booked so
+  the daily caps keep binding. After a lost batch create, the batch the server may have made is looked
+  up once among the recent batches (by creation time and request count) and adopted; otherwise the
+  items go back to the queue.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import anthropic
@@ -45,6 +51,9 @@ _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 # Batch item error types worth retrying later (capacity or server side): reported RATE_LIMITED so
 # callers do not count them as a failed attempt.
 _TRANSIENT_TYPES = ('rate_limit_error', 'overloaded_error', 'api_error', 'timeout_error')
+REQUEST_OVERHEAD_TOKENS = 64
+RECENT_BATCHES = 20
+BATCH_CLOCK_SKEW = timedelta(minutes=2)
 
 
 def _system(text: str) -> list[dict]:
@@ -98,6 +107,23 @@ def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str, st
         return Outcome.FAILED, None, f'invalid output (stop_reason {stop}): {exc.error_count()} errors', None
 
 
+def _upper_bound_usage(params: dict) -> TokenUsage:
+    """Conservative token estimate of one request: a token covers at least one byte of the request
+    body, and output (thinking included) stops at ``max_tokens``."""
+    body = json.dumps(params, ensure_ascii=False, default=str).encode()
+    return TokenUsage(input_tokens=len(body) + REQUEST_OVERHEAD_TOKENS,
+                      output_tokens=params['max_tokens'])
+
+
+def _request_count(batch: Any) -> int:
+    counts = batch.request_counts
+    return counts.processing + counts.succeeded + counts.errored + counts.canceled + counts.expired
+
+
+def _naive_utc(value: datetime) -> datetime:
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
 def _retry_after(exc: anthropic.APIStatusError) -> float | None:
     try:
         return float(exc.response.headers.get('retry-after', ''))
@@ -126,6 +152,7 @@ class ClaudeClient:
         self._db = db
         self._settings = settings
         self._sdk = sdk
+        self._posting = sdk.with_options(max_retries=0) if sdk is not None else None
         self._backoff = quota.Backoff(settings)
 
     @property
@@ -161,12 +188,18 @@ class ClaudeClient:
             return LlmResult(blocked[0], error=blocked[1])
         rt = self._settings.llm_runtime
         model = self._settings.llm.model_for(purpose)
+        params = {'model': model, 'max_tokens': rt.max_tokens[purpose], 'system': _system(system),
+                  'messages': [{'role': 'user', 'content': prompt}],
+                  'output_config': {'effort': rt.effort[purpose], 'format': _format(schema)}}
         try:
-            message = self._sdk.beta.messages.create(
-                model=model, max_tokens=rt.max_tokens[purpose], system=_system(system),
-                messages=[{'role': 'user', 'content': prompt}],
-                output_config={'effort': rt.effort[purpose], 'format': _format(schema)},
-                betas=[FALLBACK_BETA], fallbacks='default')
+            message = self._posting.beta.messages.create(
+                **params, betas=[FALLBACK_BETA], fallbacks='default', timeout=rt.timeout_s[purpose])
+        except anthropic.APIConnectionError as exc:
+            usd = quota.record_estimate(self._db, self._settings, purpose, model,
+                                        _upper_bound_usage(params), calls=1, batch=False, now=now)
+            _, error = _api_failure(exc)
+            log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd)
+            return LlmResult(Outcome.FAILED, model=model, error=error, usd=usd)
         except anthropic.AnthropicError as exc:
             self._rate_limited(model, exc, now)
             outcome, error = _api_failure(exc)
@@ -227,7 +260,9 @@ class ClaudeClient:
             return BatchSubmit(blocked[0], in_flight=tuple(skipped), failed=tuple(failed),
                                error=blocked[1])
         try:
-            batch = self._sdk.messages.batches.create(requests=requests)
+            batch = self._posting.messages.batches.create(requests=requests)
+        except anthropic.APIConnectionError as exc:
+            return self._lost_submit(requests, item_ids, skipped, failed, exc, now)
         except anthropic.AnthropicError as exc:
             self._rate_limited(model, exc, now)
             outcome, error = _api_failure(exc)
@@ -240,6 +275,45 @@ class ClaudeClient:
                                        submitted_at=now)])
         return BatchSubmit(Outcome.OK, batch_id=batch.id, item_ids=tuple(item_ids),
                            in_flight=tuple(skipped), failed=tuple(failed))
+
+    def _lost_submit(self, requests: list[dict], item_ids: list[str], skipped: list[str],
+                     failed: list[ItemAnnotation], exc: anthropic.APIConnectionError,
+                     sent_at: datetime) -> BatchSubmit:
+        """A batch create whose reply was lost: book its estimate, then adopt the batch if the
+        server made it, so its items are not sent (and billed) twice."""
+        model = self._settings.llm.model_for(ANNOTATE)
+        estimate = sum((_upper_bound_usage(r['params']) for r in requests), TokenUsage())
+        quota.record_estimate(self._db, self._settings, ANNOTATE, model, estimate,
+                              calls=len(requests), batch=True, now=sent_at)
+        _, error = _api_failure(exc)
+        batch_id = self._created_batch(len(requests), sent_at)
+        if batch_id is None:
+            log.warning('llm batch submit on %s: %s; no batch found, items requeued', model, error)
+            return BatchSubmit(Outcome.FAILED, in_flight=tuple(skipped), failed=tuple(failed),
+                               error=error)
+        log.info('llm batch %s adopted after %s: %d items on %s', batch_id, error, len(requests),
+                 model)
+        insert_new(self._db, [LlmBatch(batch_id=batch_id, purpose=ANNOTATE, model=model,
+                                       custom_ids=[r['custom_id'] for r in requests],
+                                       submitted_at=sent_at, usage_booked_at=sent_at)])
+        return BatchSubmit(Outcome.OK, batch_id=batch_id, item_ids=tuple(item_ids),
+                           in_flight=tuple(skipped), failed=tuple(failed))
+
+    def _created_batch(self, size: int, sent_at: datetime) -> str | None:
+        """The one unknown recent batch of ``size`` requests created since ``sent_at``, or None."""
+        try:
+            recent = self._sdk.messages.batches.list(limit=RECENT_BATCHES).data
+        except anthropic.AnthropicError as exc:
+            log.warning('llm batch list failed: %s', _api_failure(exc)[1])
+            return None
+        known = {rec.batch_id for rec in find(self._db, LlmBatch,
+                                              {'batch_id': {'$in': [b.id for b in recent]}})}
+        candidates = [b.id for b in recent
+                      if b.id not in known and _request_count(b) == size
+                      and _naive_utc(b.created_at) >= sent_at - BATCH_CLOCK_SKEW]
+        if len(candidates) > 1:
+            log.warning('llm batch lookup ambiguous: %s', candidates)
+        return candidates[0] if len(candidates) == 1 else None
 
     def collect_annotations(self) -> list[BatchCollect]:
         """Deliver every ended, un-acked batch (at least once) and poll running ones.

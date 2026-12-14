@@ -461,3 +461,170 @@ class NarrativeTest(unittest.TestCase):
         text = em.fallback_narrative(close_report_input())
         self.assertIn('即将上涨主题 1 个', text)
         self.assertIn('AI 数据中心核电', text)
+
+
+# ---------------------------------------------------------------- sending (test Mongo, fake sender)
+
+class SendBriefTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        t = _at('2026-12-09T15:00:00')
+        insert_new(self.db, [_story('st_00000000000a', t, t, 3, title_zh='核电<b>升温</b>')])
+
+    def _alert(self, kind='close', day='2026-12-09') -> Alert | None:
+        return get(self.db, Alert, alert_id=f'brief:{kind}:{day}')
+
+    def test_close_report_sent_once_to_receivers_only(self):
+        sender, llm = Recorder(), brief_llm()
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'me@example.com, second@example.com',
+                                     'MAIL_SENDER': 'bot@example.com'}):
+            result = em.run_close_report(self.db, S, llm, sender, now=CLOSE_NOW)
+        self.assertTrue(result.ok)
+        self.assertEqual((result.saved, result.skipped), (1, []))
+        (subject, text, html, receivers), = sender.calls
+        self.assertEqual(receivers, ['me@example.com', 'second@example.com'])
+        self.assertEqual(subject, '收盘日报 2026-12-09')
+        self.assertIn('收盘要点：', text)
+        self.assertIn('核电&lt;b&gt;升温&lt;/b&gt;', html)
+        alert = self._alert()
+        self.assertEqual((alert.status, alert.sent_at, alert.channels, alert.ref_id),
+                         ('sent', CLOSE_NOW, ['email'], 'close_report:2026-12-09'))
+        self.assertEqual(alert.alert_id, 'brief:close:2026-12-09')
+
+        again = em.run_close_report(self.db, S, llm, sender, now=CLOSE_NOW + timedelta(minutes=5),
+                                    receivers=RECEIVERS)
+        self.assertEqual((again.ok, again.saved), (True, 0))
+        self.assertEqual(len(sender.calls), 1)
+        self.assertEqual(len(llm.requests), 1)                   # no LLM call once sent
+
+    def test_premarket_and_close_are_independent(self):
+        sender = Recorder()
+        em.run_premarket_brief(self.db, S, brief_llm(), sender, now=PRE_NOW, receivers=RECEIVERS)
+        em.run_close_report(self.db, S, brief_llm(), sender, now=CLOSE_NOW, receivers=RECEIVERS)
+        em.run_premarket_brief(self.db, S, brief_llm(), sender, now=_at('2026-12-10T13:30:00'),
+                               receivers=RECEIVERS)
+        self.assertEqual([c[0] for c in sender.calls],
+                         ['盘前简报 2026-12-09', '收盘日报 2026-12-09', '盘前简报 2026-12-10'])
+        self.assertEqual(len(find(self.db, Alert, {'alert_id': {'$regex': '^brief:'}})), 3)
+
+    def test_failed_send_is_retried_by_next_run(self):
+        for failing in (Recorder(ok=False), Recorder(raises=True)):
+            with self.subTest(raises=failing.raises):
+                self.db.intel_alert.delete_many({})
+                result = em.run_close_report(self.db, S, brief_llm(), failing, now=CLOSE_NOW,
+                                             receivers=RECEIVERS)
+                self.assertFalse(result.ok)
+                self.assertEqual(result.errors, [em.SEND_FAILED])
+                self.assertEqual(self._alert().status, 'failed')
+                ok = Recorder()
+                retry = em.run_close_report(self.db, S, brief_llm(), ok,
+                                            now=CLOSE_NOW + timedelta(minutes=1), receivers=RECEIVERS)
+                self.assertEqual((retry.ok, retry.saved, len(ok.calls)), (True, 1, 1))
+                alert = self._alert()
+                self.assertEqual(alert.status, 'sent')
+                self.assertEqual(len(alert.updates), 2)
+
+    def test_crash_between_claim_and_send(self):
+        claimed = CLOSE_NOW - timedelta(minutes=5)
+        insert_new(self.db, [Alert(alert_id='brief:close:2026-12-09', kind=em.BRIEF_ALERT_KIND,
+                                   ref_id='close_report:2026-12-09', created_at=claimed,
+                                   updates=[AlertUpdate(at=claimed, text='attempt via email')])])
+        sender = Recorder()
+        fresh = em.run_close_report(self.db, S, brief_llm(), sender, now=CLOSE_NOW, receivers=RECEIVERS)
+        self.assertEqual((fresh.ok, fresh.saved, sender.calls), (True, 0, []))   # maybe still sending
+
+        later = claimed + timedelta(minutes=S.email.pending_resend_minutes + 1)
+        stale = em.run_close_report(self.db, S, brief_llm(), sender, now=later, receivers=RECEIVERS)
+        self.assertEqual((stale.ok, stale.saved, len(sender.calls)), (True, 1, 1))
+        self.assertEqual(self._alert().status, 'sent')
+
+    def test_no_receivers_logs_only(self):
+        sender = Recorder()
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ' , '}):
+            result = em.run_premarket_brief(self.db, S, brief_llm(), sender, now=PRE_NOW)
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, [em.NO_RECEIVERS_NOTE]))
+        self.assertEqual(sender.calls, [])
+        alert = self._alert('premarket')
+        self.assertEqual((alert.status, alert.channels), ('sent', ['log']))
+
+    def test_llm_down_still_sends_fallback(self):
+        sender = Recorder()
+        result = em.run_close_report(self.db, S, brief_llm(rate_limit_after=0), sender, now=CLOSE_NOW,
+                                     receivers=RECEIVERS)
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, [em.NARRATIVE_NOTE]))
+        self.assertIn('收盘日报：突发 0 条，热门事件 1 个。', sender.calls[0][1])
+
+    def test_without_client_uses_fallback_without_note(self):
+        sender = Recorder()
+        result = em.run_close_report(self.db, S, None, sender, now=CLOSE_NOW, receivers=RECEIVERS)
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, []))
+        self.assertIn('收盘日报：', sender.calls[0][1])
+
+
+class SendBreakingTest(IntelDbTestCase):
+    def test_sends_to_receivers(self):
+        sender = Recorder()
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'me@example.com'}):
+            got = em.send_breaking(self.db, S, fed_cut_payload(), sender)
+        self.assertEqual((got.ok, got.sent), (True, True))
+        (subject, text, html, receivers), = sender.calls
+        self.assertEqual(receivers, ['me@example.com'])
+        self.assertEqual(subject, got.subject)
+        self.assertTrue(subject.startswith('【突发】'))
+        self.assertEqual(find(self.db, Alert, {}), [])          # the breaking emitter owns the claim
+
+    def test_failure_is_reported(self):
+        for sender in (Recorder(ok=False), Recorder(raises=True)):
+            got = em.send_breaking(self.db, S, fed_cut_payload(), sender, receivers=RECEIVERS)
+            self.assertEqual((got.ok, got.sent, got.note), (False, False, 'send failed'))
+
+    def test_no_receivers(self):
+        sender = Recorder()
+        got = em.send_breaking(self.db, S, fed_cut_payload(), sender, receivers=[])
+        self.assertEqual((got.ok, got.sent, got.note, sender.calls), (True, False, 'no receivers', []))
+
+    def test_new_alert_already_emailed_is_not_resent(self):
+        payload = fed_cut_payload()
+        t = _at('2026-12-09T13:36:00')
+        insert_new(self.db, [Alert(alert_id=alert_id(AlertKind.BREAKING, payload.story_id),
+                                   kind=AlertKind.BREAKING, ref_id=payload.story_id, created_at=t,
+                                   status='sent', sent_at=t, channels=['email', 'discord'])])
+        sender = Recorder()
+        got = em.send_breaking(self.db, S, payload, sender, receivers=RECEIVERS)
+        self.assertEqual((got.ok, got.sent, got.note, sender.calls), (True, False, 'already sent', []))
+        update = em.send_breaking(self.db, S, fed_cut_payload(update_kind='update', update_text='进展'),
+                                  sender, receivers=RECEIVERS)
+        self.assertTrue(update.sent)                             # updates: the caller deduplicates
+        self.assertTrue(sender.calls[0][0].startswith('【突发·更新】'))
+
+    def test_accepts_any_payload_of_the_agreed_shape(self):
+        from types import SimpleNamespace
+        base = fed_cut_payload()
+        other = SimpleNamespace(**{f: getattr(base, f) for f in base.__dataclass_fields__})
+        other.items = [SimpleNamespace(**{f: getattr(i, f) for f in i.__dataclass_fields__})
+                       for i in base.items]
+        sender = Recorder()
+        em.send_breaking(self.db, S, other, sender, receivers=RECEIVERS)
+        self.assertEqual(sender.calls[0][2], em.render_breaking(base, S).html)
+
+
+class MimeTest(unittest.TestCase):
+    """The real Detonator sender builds a valid multipart message from a rendered brief (SMTP mocked)."""
+
+    @patch.dict(os.environ, {'MAIL_SENDER': 'bot@example.com', 'MAIL_SENDER_PWD': 'x'}, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_rendered_brief_through_send_html_email(self, ssl_cls):
+        from detonator import send_html_email
+        out = em.render_brief(close_report_input(), S)
+        self.assertTrue(send_html_email(out.subject, out.text, out.html, RECEIVERS))
+        _, receivers, raw = ssl_cls.return_value.__enter__.return_value.sendmail.call_args.args
+        self.assertEqual(receivers, RECEIVERS)
+        msg = email.message_from_string(raw, policy=email.policy.default)
+        self.assertEqual(msg['Subject'], '收盘日报 2026-12-09')
+        parts = {p.get_content_type(): p.get_content() for p in msg.iter_parts()}
+        self.assertEqual(parts['text/html'], out.html)
+        self.assertEqual(parts['text/plain'], out.text)
+
+
+if __name__ == '__main__':
+    unittest.main()

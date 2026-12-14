@@ -7,6 +7,7 @@ after ``as_of``. A ``Mention`` is one item counted for a theme: its author ident
 """
 from __future__ import annotations
 
+import logging
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -15,11 +16,20 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from statistics import fmean, pstdev
 
-from intel.config.defaults import AttentionCfg
-from intel.contracts import Stance
+from pymongo.database import Database
+
+from intel.config.defaults import AttentionCfg, IntelSettings
+from intel.contracts import (Item, ItemKind, Period, RoundResult, Source, StageState, Stance, Story, Theme,
+                             ThemeMetric, ThemeStatus, XAuthor, utcnow)
+from intel.scoring import gdelt_breadth
+from intel.store import SPECS, find, get, upsert
+
+log = logging.getLogger(__name__)
 
 HOUR = timedelta(hours=1)
 DAY_HOURS = 24
+RSS_PREFIX = 'rss:'
+DEFAULT_SOURCE_WEIGHT = 1.0
 
 
 class Tier(StrEnum):
@@ -215,3 +225,197 @@ def age_days(first_seen: datetime, as_of: datetime) -> float:
 def is_reactivated(reactivated_at: datetime | None, as_of: datetime, cfg: AttentionCfg) -> bool:
     return reactivated_at is not None and \
         timedelta(0) <= as_of - reactivated_at <= timedelta(days=cfg.reactivated_days)
+
+
+def author_identity(author: str, source_key: str) -> str:
+    """Lower-cased author, or the source key when the item has no author (feeds without bylines)."""
+    return author.strip().lower() or source_key
+
+
+def theme_families(themes: Iterable[Theme]) -> dict[str, frozenset[str]]:
+    """Live theme id → itself and every theme merged into it (``merged_into`` followed transitively)."""
+    by_id = {t.theme_id: t for t in themes}
+
+    def root(theme_id: str) -> str | None:
+        seen: set[str] = set()
+        while theme_id in by_id and theme_id not in seen:
+            seen.add(theme_id)
+            nxt = by_id[theme_id].merged_into
+            if nxt is None:
+                return theme_id
+            theme_id = nxt
+        return None
+
+    families: dict[str, set[str]] = defaultdict(set)
+    for theme_id in by_id:
+        live = root(theme_id)
+        if live is not None:
+            families[live].add(theme_id)
+    return {live: frozenset(ids) for live, ids in families.items()}
+
+
+def _tier(item: Item, followers: Mapping[str, int], cfg: AttentionCfg) -> Tier:
+    if item.kind == ItemKind.VIDEO.value:
+        return Tier.YOUTUBE
+    if item.kind == ItemKind.NEWS.value:
+        return Tier.NEWS
+    big = followers.get(item.author.strip().lower(), 0) >= cfg.big_account_followers
+    return Tier.X_BIG if big else Tier.X_NICHE
+
+
+def _story_weight(story: Story, family: frozenset[str], cfg: AttentionCfg) -> float:
+    return 1.0 if story.primary_theme_id in family else cfg.secondary_weight
+
+
+def _item_collection(db: Database):
+    return db[SPECS[Item].name]
+
+
+def count_rss_items(db: Database, start: datetime, end: datetime) -> int:
+    """All RSS items published in ``[start, end)`` (read-only count; ``news_share`` denominator)."""
+    return _item_collection(db).count_documents(
+        {'source_key': {'$regex': f'^{RSS_PREFIX}'}, 'published_at': {'$gte': start, '$lt': end}})
+
+
+class ThemeData:
+    """Everything one theme's metrics read from Mongo for one span ``[start, end)``: the stories counted for
+    it, their mentions in the span, and each author's latest sighting before ``start`` within
+    ``new_author_days`` (one read-only ``$group`` aggregate: ``store.find`` would load 30 days of whole
+    items per theme)."""
+
+    def __init__(self, db: Database, settings: IntelSettings, family: frozenset[str], start: datetime,
+                 end: datetime, source_weights: Mapping[str, float]):
+        cfg = settings.attention
+        lookback = start - timedelta(days=cfg.new_author_days)
+        in_family = {'$in': sorted(family)}
+        stories = find(db, Story, {'merged_into': None, 'last_seen': {'$gte': lookback},
+                                   'first_seen': {'$lt': end},
+                                   '$or': [{'primary_theme_id': in_family},
+                                           {'secondary_theme_ids': in_family}]})
+        weight = {s.story_id: _story_weight(s, family, cfg) for s in stories}
+        items = find(db, Item, {'story_id': {'$in': sorted(weight)},
+                                'published_at': {'$gte': start, '$lt': end}}) if weight else []
+        handles = sorted({i.author.strip().lower() for i in items if i.kind == ItemKind.TWEET.value})
+        followers = {a.username: a.followers or 0
+                     for a in find(db, XAuthor, {'username': {'$in': handles}})} if handles else {}
+        self.mentions = [Mention(
+            item_id=i.item_id, author=author_identity(i.author, i.source_key), tier=_tier(i, followers, cfg),
+            weight=source_weights.get(i.source_key, DEFAULT_SOURCE_WEIGHT) * weight[i.story_id],
+            published_at=i.published_at, stance=i.ann.stance if i.ann else None,
+            rss=i.source_key.startswith(RSS_PREFIX)) for i in items]
+        self.prior = self._sightings(db, sorted(weight), lookback, start) if weight else {}
+
+    @staticmethod
+    def _sightings(db: Database, story_ids: list[str], lookback: datetime,
+                   start: datetime) -> dict[str, datetime]:
+        trimmed = {'$trim': {'input': '$author'}}
+        identity = {'$cond': [{'$eq': [trimmed, '']}, '$source_key', {'$toLower': trimmed}]}
+        rows = _item_collection(db).aggregate([
+            {'$match': {'story_id': {'$in': story_ids}, 'published_at': {'$gte': lookback, '$lt': start}}},
+            {'$group': {'_id': identity, 'last': {'$max': '$published_at'}}}])
+        return {row['_id']: row['last'] for row in rows}
+
+    def counts(self, start: datetime, as_of: datetime, cfg: AttentionCfg) -> WindowCounts:
+        return window_counts(self.mentions, start, as_of,
+                             latest_sightings(self.prior, self.mentions, start), cfg)
+
+
+class RoundContext:
+    """Per-round reads shared by every theme: source weights, theme families, GDELT state, RSS counts."""
+
+    def __init__(self, db: Database, settings: IntelSettings):
+        self.db, self.settings = db, settings
+        self.source_weights = {s.key: s.weight for s in find(db, Source, {})}
+        self.families = theme_families(find(db, Theme, {}))
+        self.gdelt = get(db, StageState, name=gdelt_breadth.STATE_NAME)
+        self._rss: dict[tuple[datetime, datetime], int] = {}
+
+    def family(self, theme_id: str) -> frozenset[str]:
+        return self.families.get(theme_id, frozenset({theme_id}))
+
+    def rss_total(self, start: datetime, end: datetime) -> int:
+        if (start, end) not in self._rss:
+            self._rss[(start, end)] = count_rss_items(self.db, start, end)
+        return self._rss[(start, end)]
+
+    def data(self, theme: Theme, start: datetime, end: datetime) -> ThemeData:
+        return ThemeData(self.db, self.settings, self.family(theme.theme_id), start, end,
+                         self.source_weights)
+
+
+def attention_fields(theme: Theme, counts: WindowCounts, trend: Trend, rss_total: int,
+                     gdelt_volume: float | None, as_of: datetime, cfg: AttentionCfg) -> dict:
+    """The ``ThemeMetric`` attention fields of one window (non-finite values become None)."""
+    fields = {
+        'mentions_w': counts.mentions_w, 'authors': float(counts.authors),
+        'new_authors': float(counts.new_authors), 'source_kinds': float(counts.source_kinds),
+        'diffusion': counts.diffusion, 'sentiment': counts.sentiment,
+        'disagreement': counts.disagreement, 'sentiment_extreme': counts.sentiment_extreme,
+        'news_share': news_share(counts.rss_items, rss_total), 'gdelt_volume': gdelt_volume,
+        'age_days': age_days(theme.first_seen, as_of), 'attn_ratio': trend.attn_ratio,
+        'attn_accel': trend.attn_accel, 'attn_z30': trend.attn_z30}
+    out = {name: finite_or_none(value) for name, value in fields.items()}
+    out['reactivated'] = is_reactivated(theme.reactivated_at, as_of, cfg)
+    return out
+
+
+def _stored_hours(db: Database, theme_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
+    rows = find(db, ThemeMetric, {'theme_id': theme_id, 'period': Period.HOUR.value,
+                                  'ts': {'$gte': start, '$lt': end}})
+    return {row.ts: row.mentions_w or 0.0 for row in rows}
+
+
+def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime,
+              cfg: AttentionCfg) -> list[datetime]:
+    """Hours to (re)compute before ``end``: the newest ``refresh_hours`` and every hour without a row
+    within ``backfill_hours``, never before the theme's first hour; oldest first."""
+    have = set(stored)
+    hour = max(floor_hour(first_hour), end - cfg.backfill_hours * HOUR)
+    refresh_from = end - cfg.refresh_hours * HOUR
+    due = []
+    while hour < end:
+        if hour >= refresh_from or hour not in have:
+            due.append(hour)
+        hour += HOUR
+    return due
+
+
+def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
+    """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written."""
+    cfg = ctx.settings.attention
+    first_hour = floor_hour(theme.first_seen)
+    history_start = end - timedelta(days=cfg.baseline_days + 1) - HOUR
+    rows = _stored_hours(ctx.db, theme.theme_id, history_start, end)
+    due = due_hours(rows, first_hour, end, cfg)
+    if not due:
+        return 0
+    data = ctx.data(theme, due[0], end)
+    for hour in due:
+        as_of = hour + HOUR
+        counts = data.counts(hour, as_of, cfg)
+        rows[hour] = counts.mentions_w
+        fields = attention_fields(theme, counts, attention_trend(rows, first_hour, as_of, cfg),
+                                  ctx.rss_total(hour, as_of),
+                                  gdelt_breadth.share_for(ctx.gdelt, theme.theme_id, as_of), as_of, cfg)
+        upsert(ctx.db, ThemeMetric(theme_id=theme.theme_id, period=Period.HOUR, ts=hour, **fields))
+    return len(due)
+
+
+THEME_FAILED = 'theme_metrics: a theme failed; see the log'
+
+
+def run_theme_metrics_round(db: Database, settings: IntelSettings,
+                            now: datetime | None = None) -> RoundResult:
+    """Hourly rows of every active theme up to the last completed hour (spec §3.3 主题指标). Dormant and
+    merged themes get none (ruling 2). ``saved`` = rows written."""
+    end = floor_hour(now or utcnow())
+    ctx = RoundContext(db, settings)
+    result = RoundResult()
+    for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('theme_id', 1)]):
+        try:
+            result.saved += update_hourly(ctx, theme, end)
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception('theme metrics failed for %s', theme.theme_id)
+            if THEME_FAILED not in result.errors:
+                result.fail(THEME_FAILED)
+    return result

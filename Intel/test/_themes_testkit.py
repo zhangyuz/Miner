@@ -40,6 +40,16 @@ def cos(a, b):
     return sum(x * y for x, y in zip(a, b)) / math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
 
 
+def anchored(seed, *story_vecs, w=None):
+    """The centroid a theme with ``seed`` and these window story vectors gets (seed-anchored mean)."""
+    w = DEFAULTS.theme_assign.seed_weight if w is None else w
+    total = [w * x for x in seed]
+    for vec in story_vecs:
+        total = [a + b for a, b in zip(total, vec, strict=True)]
+    n = math.sqrt(sum(x * x for x in total))
+    return [x / n for x in total]
+
+
 def at_cos(i, j, c):
     """Unit vector with cosine ``c`` to e(i), the rest on e(j)."""
     return unit((i, c), (j, math.sqrt(1 - c * c)))

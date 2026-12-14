@@ -178,9 +178,11 @@ def live_theme(db: Database, theme_id: str | None) -> Theme | None:
 
 def theme_centroid(db: Database, settings: IntelSettings, vectors: VectorStore,
                    theme: Theme) -> list[float] | None:
-    """The theme's centroid from its live primary stories, as ``rebuild_vectors.theme_vectors`` computes it
-    (equal weight per story, ``last_seen`` within ``embed.centroid_days`` before ``last_active``, else all of
-    them), over at most ``centroid_max_stories`` most recent stories. None when it has no story vector."""
+    """The theme's centroid by ``rebuild_vectors.theme_vectors`` (the rule the rebuild applies too):
+    normalise(``seed_weight`` x stored seed + sum of the story vectors of its live primary stories with
+    ``last_seen`` within ``embed.centroid_days`` before ``last_active``, else of all of them), over at most
+    ``centroid_max_stories`` most recent stories. Anchored to the seed (spec §9.3: small steps); without
+    stories it is the seed. None when it has neither a seed point nor a story vector."""
     cfg = settings.theme_assign
     base = {'primary_theme_id': theme.theme_id, 'merged_into': None}
     order = [('last_seen', -1), ('story_id', 1)]
@@ -188,11 +190,10 @@ def theme_centroid(db: Database, settings: IntelSettings, vectors: VectorStore,
     stories = find(db, Story, {**base, 'last_seen': {'$gte': since}}, sort=order,
                    limit=cfg.centroid_max_stories) or \
         find(db, Story, base, sort=order, limit=cfg.centroid_max_stories)
-    if not stories:
-        return None
     by_id = {s.story_id: s for s in stories}
-    means = story_vectors(db, vectors, list(by_id), cfg.story_max_items)
-    got = theme_vectors(theme, by_id, means, settings.embed.centroid_days)
+    means = story_vectors(db, vectors, list(by_id), cfg.story_max_items) if by_id else {}
+    got = theme_vectors(theme, by_id, means, settings.embed.centroid_days,
+                        seed_weight=cfg.seed_weight, seed=vectors.theme_vector(theme.theme_id, 'seed'))
     return None if got is None else got[0]
 
 

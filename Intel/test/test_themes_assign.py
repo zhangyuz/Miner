@@ -16,7 +16,8 @@ from intel.themes.assign import (CURSOR, JUDGE_DOWN_NOTE, NO_VECTOR_NOTE, REBUIL
                                  ThemeJudgeOut, mean_vector, refresh_theme, run_assign_round,
                                  set_story_themes, story_vectors, theme_centroid)
 
-from _themes_testkit import (NOW, T0, ThemeDbTest, at_cos, cos, e, settings, sid, tid, unit)
+from _themes_testkit import (NOW, T0, ThemeDbTest, anchored, at_cos, cos, e, settings, sid, tid,
+                             unit)
 
 
 class ThemeAssignCfgTest(unittest.TestCase):
@@ -84,13 +85,15 @@ class HelpersTest(ThemeDbTest):
         mine = theme_centroid(self.db, self.settings, self.vectors, theme)
         stories = {s.story_id: s for s in find(self.db, Story, {'primary_theme_id': th})}
         means = rebuild_vectors._story_means(self.vectors, th, stories)  # pylint: disable=protected-access
-        theirs = rebuild_vectors.theme_vectors(theme, stories, means, DEFAULTS.embed.centroid_days)[0]
+        theirs = rebuild_vectors.theme_vectors(
+            theme, stories, means, DEFAULTS.embed.centroid_days,
+            seed_weight=DEFAULTS.theme_assign.seed_weight, seed=self.vectors.theme_vector(th, 'seed'))[0]
         self.assertVec(mine, theirs)
         self.assertLess(cos(mine, e(3)), 0.01)
 
     def test_seeded_theme_keeps_centroid_without_stories(self):
         self.theme(1, e(0), seed=e(0))
-        self.assertIsNone(theme_centroid(self.db, self.settings, self.vectors, self.get_theme(1)))
+        self.assertVec(theme_centroid(self.db, self.settings, self.vectors, self.get_theme(1)), e(0))
         refresh_theme(self.db, self.settings, self.vectors, tid(1), utcnow())
         self.assertVec(self.vectors.theme_vector(tid(1)), e(0))
 
@@ -106,7 +109,7 @@ class HelpersTest(ThemeDbTest):
         self.assertEqual(got.last_active, self.get_story(1).last_seen)
         self.assertEqual([ev.op for ev in got.lineage], ['reactivate'])
         self.assertEqual(self.theme_payload(1)['status'], 'active')
-        self.assertVec(self.vectors.theme_vector(th), e(1))              # centroid = its story
+        self.assertVec(self.vectors.theme_vector(th), anchored(e(0), e(1)))   # one step to its story
         self.assertVec(self.vectors.theme_vector(th, 'seed'), e(0))      # seed never moves
         self.assertFalse(refresh_theme(self.db, self.settings, self.vectors, th, utcnow()))
         self.assertEqual(len(self.get_theme(1).lineage), 1)
@@ -165,7 +168,7 @@ class AssignRoundTest(RoundBase):
         self.assertEqual(self.get_theme(1).last_active, got.last_seen)
         self.assertEqual(self.theme_payload(1)['last_active'],
                          got.last_seen.isoformat(timespec='microseconds') + 'Z')
-        self.assertVec(self.vectors.theme_vector(a), vec)                 # centroid = story mean
+        self.assertVec(self.vectors.theme_vector(a), anchored(e(0), vec))  # seed-anchored step
         self.assertEqual(res.themes, [a])
         self.assertIsNotNone(self.cursor())
 
@@ -206,6 +209,17 @@ class AssignRoundTest(RoundBase):
         res = run_assign_round(self.db, self.settings, self.vectors, None, now=then)
         self.assertEqual((res.assigned, res.reactivated), ([sid(1)], [th]))
         self.assertEqual((self.get_story(1).assigned_at, self.get_theme(1).reactivated_at), (then, then))
+
+    def test_borderline_story_does_not_drag_the_centroid(self):
+        # spec §9.3 "small step": the centroid stays anchored to the seed, so one borderline story
+        # (0.6 to the seed) does not pull in a story at 0.36 to the seed (0.96 to that story)
+        th = self.theme(1, e(0))
+        self.story(1, at_cos(0, 1, 0.6))
+        self.assertEqual(self.run_round().assigned, [sid(1)])
+        self.story(2, unit((0, 0.36), (1, 0.93)))
+        res = self.run_round()
+        self.assertEqual(res.pooled, [sid(2)])
+        self.assertGreater(cos(self.vectors.theme_vector(th), e(0)), 0.95)
 
     def test_merged_story_ignored(self):
         self.theme(1, e(0))
@@ -306,7 +320,7 @@ class AssignRoundTest(RoundBase):
         res = self.run_round()
         self.assertTrue(res.ok, res.errors)
         self.assertEqual((res.assigned, res.themes), ([], [tid(1)]))
-        self.assertVec(self.vectors.theme_vector(tid(1)), vec)
+        self.assertVec(self.vectors.theme_vector(tid(1)), anchored(e(0), vec))
         self.assertEqual(self.get_theme(1).last_active, self.get_story(1).last_seen)
 
     def test_cap_keeps_cursor(self):

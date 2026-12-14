@@ -21,12 +21,13 @@ How it stays safe:
   failure). ``embed_pending`` skips its rounds while the lease is held. Story and theme stages
   that write payloads (``set_item_payload``/``update_theme``) should be stopped too: changes they
   make to the old index during the rebuild are not copied.
-- **Theme vectors are recomputed (spec §9.2, §5.2).** Each non-merged theme gets a ``centroid``:
-  the normalised mean of its stories' mean vectors (equal weight per story, primary theme only),
-  over stories with ``last_seen`` in the ``centroid_days`` before the theme's ``last_active``. Its
-  ``seed`` is the same over stories with ``first_seen`` in the ``centroid_days`` after the
-  theme's ``first_seen``. Either falls back to all of the theme's stories when its window is
-  empty. A theme without embedded items gets no point.
+- **Theme vectors are recomputed (spec §9.2, §5.2).** Each non-merged theme gets a ``seed``: the
+  normalised mean of its stories' mean vectors (equal weight per story, primary theme only) over
+  stories with ``first_seen`` in the ``centroid_days`` after the theme's ``first_seen``; and a
+  ``centroid``: normalise(``theme_assign.seed_weight`` x seed + the sum of the story means with
+  ``last_seen`` in the ``centroid_days`` before its ``last_active``), the same rule theme assignment
+  applies (``theme_vectors``). Either window falls back to all of the theme's stories when empty.
+  A theme without embedded items gets no point.
 
 The CLI prints the Mongo database and Qdrant URL it will use, with counts, before doing anything.
 Outside ``RUNTIME_ENV=PROD`` it refuses Mongo port 27017 (the production server on the host)
@@ -98,17 +99,31 @@ def _story_means(store: VectorStore, theme_id: str, stories: dict[str, Story]
 
 
 def theme_vectors(theme: Theme, stories: dict[str, Story], means: dict[str, list[float]],
-                  days: int) -> tuple[list[float], list[float]] | None:
-    """(centroid, seed) of one theme from its stories' mean vectors; None without any."""
+                  days: int, *, seed_weight: float = 0.0, seed: Sequence[float] | None = None
+                  ) -> tuple[list[float] | None, list[float] | None] | None:
+    """(centroid, seed) of one theme from its stories' mean vectors; None without stories or seed.
+
+    ``seed``: the given one (theme assignment passes the stored seed), else the normalised mean of the
+    early stories. ``centroid`` = normalise(``seed_weight`` x seed + the sum of the recent story means):
+    anchored to the seed so it moves in small steps (spec §9.3); ``seed_weight`` 0 = their plain mean.
+    Shared by the rebuild and ``intel.themes.assign`` so both compute the same centroid."""
+    if seed is not None:
+        seed = _mean([list(seed)])
     if not means:
-        return None
+        return None if seed is None else (seed, seed)
     window = timedelta(days=days)
     recent = [m for sid, m in means.items()
               if stories[sid].last_seen >= theme.last_active - window]
     early = [m for sid, m in means.items()
              if stories[sid].first_seen <= theme.first_seen + window]
     every = list(means.values())
-    return _mean(recent or every), _mean(early or every)
+    if seed is None:
+        seed = _mean(early or every)
+    recent = recent or every
+    if seed is None or seed_weight <= 0:
+        return _mean(recent), seed
+    total = [seed_weight * s + sum(col) for s, col in zip(seed, zip(*recent), strict=True)]
+    return _mean([total]), seed
 
 
 def rebuild_themes(db: Database, settings: IntelSettings, store: VectorStore) -> int:
@@ -117,7 +132,8 @@ def rebuild_themes(db: Database, settings: IntelSettings, store: VectorStore) ->
     for theme in find(db, Theme, {'status': {'$ne': ThemeStatus.MERGED.value}}):
         stories = {s.story_id: s for s in find(db, Story, {'primary_theme_id': theme.theme_id})}
         vectors = theme_vectors(theme, stories, _story_means(store, theme.theme_id, stories),
-                                settings.embed.centroid_days)
+                                settings.embed.centroid_days,
+                                seed_weight=settings.theme_assign.seed_weight)
         if vectors is None or None in vectors:
             log.warning('theme %s has no embedded items; no theme vectors written', theme.theme_id)
             continue

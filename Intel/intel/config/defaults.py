@@ -529,6 +529,9 @@ class ThemeAssignCfg(Section):
     judge_theme_chars: Count = 160            # theme description cut to this length
     story_max_items: Count = 200              # newest items averaged into a story vector
     centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
+    # centroid = normalise(seed_weight x seed + sum of window story vectors): the seed counts as this many
+    # stories, so one borderline story moves the centroid a small step (spec §9.3); 0 = plain story mean
+    seed_weight: Annotated[float, Field(ge=0)] = 3.0
     merge_threshold: Cosine = 0.9             # two live themes' centroids at/above: merge (no LLM check)
     merge_search_limit: Count = 5
     split_drift: Cosine = 0.7                 # cosine(centroid, seed) below: split_candidate

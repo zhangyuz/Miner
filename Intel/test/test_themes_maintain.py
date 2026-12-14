@@ -150,12 +150,18 @@ class MaintainTest(ThemeDbTest):
     def test_split_candidate_flag(self):
         drifted = self.theme(1, e(0), seed=e(0))
         steady = self.theme(2, e(2), seed=e(2), split_candidate=True)
-        self.story(1, e(1), primary_theme_id=drifted)       # centroid moves to e(1): far from the seed
+        for n in range(8):                                   # many stories at e(1): far from the seed
+            self.story(10 + n, e(1), primary_theme_id=drifted)
         self.story(2, at_cos(2, 6, 0.9), primary_theme_id=steady)
         res = self.run_round()
         self.assertEqual(res.split_flagged, [drifted])
         self.assertTrue(self.get_theme(1).split_candidate)
         self.assertFalse(self.get_theme(2).split_candidate)                     # cleared
+        self.assertEqual(self.run_round().split_flagged, [])
+
+    def test_one_story_does_not_flag_a_split(self):
+        th = self.theme(1, e(0), seed=e(0))
+        self.story(1, at_cos(0, 1, 0.3), primary_theme_id=th)   # a far story alone
         self.assertEqual(self.run_round().split_flagged, [])
 
     # ------------------------------------------------------------ guards

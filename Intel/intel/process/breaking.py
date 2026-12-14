@@ -513,7 +513,7 @@ class _Round:
             flash_ids = {i.story_id for i in find(self.db, Item,
                                                   {'story_id': {'$in': list(stories)}, **flt})}
         maybe = [sid for sid, s in stories.items()
-                 if s.author_count >= cfg.min_authors or sid in flash_ids]
+                 if (s.author_count >= cfg.min_authors or sid in flash_ids) and not self._settled(s)]
         out = []
         for sid, items in self.items_of(maybe).items():
             if not items:
@@ -543,6 +543,17 @@ class _Round:
                 self.judge(cand)
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'judge {cand.sid}: {type(exc).__name__}: {exc}')
+
+    def _settled(self, story: Story) -> bool:
+        """A rejected story that cannot have grown enough to be asked again (``peak <= author_count``),
+        so its items (transcripts can be large) are not loaded every round."""
+        rec = self.memory.get(self.db, story.story_id)
+        if rec is None or rec.verdict != 'rejected':
+            return False
+        if rec.requests >= self.cfg.max_judgments_per_story:
+            return True
+        upgrade = rec.trigger == FLASH and story.author_count >= self.cfg.min_authors
+        return not upgrade and story.author_count < rec.peak + self.cfg.rejudge_author_step
 
     def _regrown(self, rec: Judgement, cand: _Candidate) -> bool:
         return (rec.trigger == FLASH and cand.trigger == AUTHORS) or \

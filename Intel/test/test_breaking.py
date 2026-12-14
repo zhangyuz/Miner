@@ -217,8 +217,11 @@ class TestConfirm(_Base):
         client = fake(('', NO))
         res = self.go(client)
         self.assertEqual((res.rejected, client.calls), ([sid], 1))
-        self.go(client, minute=11)
+        with mock.patch.object(brk._Round, 'items_of', autospec=True,
+                               side_effect=brk._Round.items_of) as loaded:
+            self.go(client, minute=11)
         self.assertEqual(client.calls, 1)
+        self.assertFalse(any(sid in call.args[1] for call in loaded.call_args_list))   # not even loaded
         self.story([self.item(f'more{k}', 8 + k) for k in range(3)], sid=sid)    # peak 3 -> 6
         self.go(client, minute=12)
         self.assertEqual(client.calls, 2)

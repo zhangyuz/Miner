@@ -16,3 +16,5 @@ SEARCH_DEFAULT_DAYS = 30
 SEARCH_MAX_DAYS = 365
 SEARCH_MAX_TERMS = 5
 SEARCH_MAX_TERM_CHARS = 64
+MAX_CONCURRENT_QUERIES = 2      # per process: intel reads share the production MongoDB with the daily chain
+QUERY_SLOT_WAIT_S = 5.0         # a read waits this long for a slot, then fails as Busy (retryable)

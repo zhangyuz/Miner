@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import inspect
+import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
@@ -320,3 +322,62 @@ class LargeTextTest(IntelDbTestCase):
                 if 'x:short' in items:
                     self.assertFalse(items['x:short'].text_truncated)
                     self.assertEqual(len(items['x:short'].text), ir.limits.TEXT_PREVIEW_CHARS)
+
+
+class _SlowCursor:
+    """Stands in for a pymongo cursor whose documents take a while to arrive."""
+
+    def __init__(self, gauge):
+        self.gauge = gauge
+
+    def sort(self, *_):
+        return self
+
+    def limit(self, *_):
+        return self
+
+    def max_time_ms(self, *_):
+        return self
+
+    def __iter__(self):
+        with self.gauge['lock']:
+            self.gauge['now'] += 1
+            self.gauge['peak'] = max(self.gauge['peak'], self.gauge['now'])
+        time.sleep(0.05)
+        with self.gauge['lock']:
+            self.gauge['now'] -= 1
+        return iter([])
+
+
+class ConcurrencyGateTest(IntelDbTestCase):
+    """Intel reads share the production MongoDB with the daily chain: at most two queries at once."""
+
+    def test_at_most_two_queries_run_at_once(self):
+        gauge = {'lock': threading.Lock(), 'now': 0, 'peak': 0}
+        db = mock.MagicMock()
+        db.__getitem__.return_value.find.side_effect = lambda *a, **kw: _SlowCursor(gauge)
+        errors = []
+
+        def read():
+            try:
+                ir.search(db, 'nvda', now=S.NOW)
+                ir.latest_items(db)
+            except Exception as error:  # pylint: disable=broad-exception-caught
+                errors.append(error)
+
+        threads = [threading.Thread(target=read) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(gauge['peak'], ir.limits.MAX_CONCURRENT_QUERIES)
+        self.assertEqual(ir.limits.MAX_CONCURRENT_QUERIES, 2)
+
+    def test_a_read_that_cannot_get_a_slot_is_busy_and_retryable(self):
+        slots = ir._queries.QUERY_SLOTS    # pylint: disable=protected-access
+        held = [slots.acquire(timeout=1) for _ in range(ir.limits.MAX_CONCURRENT_QUERIES)]
+        self.addCleanup(lambda: [slots.release() for got in held if got])
+        with mock.patch.object(ir.limits, 'QUERY_SLOT_WAIT_S', 0.05), self.assertRaises(ir.Busy) as ctx:
+            ir.latest_items(self.db)
+        self.assertIsInstance(ctx.exception, ir.Unavailable)

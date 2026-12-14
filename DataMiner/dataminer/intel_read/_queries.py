@@ -2,11 +2,12 @@
 
 Nothing here writes, creates indexes or reads the clock except ``search`` (when no ``now`` is given).
 Filters are validated (``InvalidQuery`` names the bad field) and every query is bounded by a limit
-and ``MAX_TIME_MS``.
+and ``MAX_TIME_MS``. At most ``MAX_CONCURRENT_QUERIES`` queries run at once per process (``Busy``).
 """
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -47,6 +48,23 @@ class DeadlineExceeded(Exception):
 
 class Unavailable(Exception):
     """MongoDB could not be reached or failed (retryable)."""
+
+
+class Busy(Unavailable):
+    """Every intel query slot stayed taken for ``QUERY_SLOT_WAIT_S`` (retryable)."""
+
+
+QUERY_SLOTS = threading.BoundedSemaphore(L.MAX_CONCURRENT_QUERIES)
+
+
+def _gated(fn):
+    """Run one Mongo query in a query slot, with the read layer's error mapping."""
+    if not QUERY_SLOTS.acquire(timeout=L.QUERY_SLOT_WAIT_S):
+        raise Busy('intel reads are busy, retry shortly')
+    try:
+        return translate_db_errors(fn)
+    finally:
+        QUERY_SLOTS.release()
 
 
 def translate_db_errors(fn, *args, **kwargs):
@@ -108,12 +126,11 @@ def _match(pattern: re.Pattern, value: str | None, field: str) -> str | None:
 # ---------------------------------------------------------------- Mongo helpers
 
 def _find(db: Database, name: str, flt: dict, sort: list[tuple[str, int]], limit: int) -> list[dict]:
-    return translate_db_errors(
-        lambda: list(db[name].find(flt, {'_id': 0}).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
+    return _gated(lambda: list(db[name].find(flt, {'_id': 0}).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
 
 
 def _find_one(db: Database, name: str, flt: dict) -> dict | None:
-    docs = translate_db_errors(lambda: list(db[name].find(flt, {'_id': 0}).limit(1).max_time_ms(L.MAX_TIME_MS)))
+    docs = _gated(lambda: list(db[name].find(flt, {'_id': 0}).limit(1).max_time_ms(L.MAX_TIME_MS)))
     return docs[0] if docs else None
 
 
@@ -129,7 +146,7 @@ _PREVIEW_PROJECTION = {
 def _find_previews(db: Database, flt: dict, sort: list[tuple[str, int]], limit: int) -> list[ItemView]:
     """Items as list rows: MongoDB cuts ``text`` to ``TEXT_PREVIEW_CHARS`` code points, so a long
     transcript never reaches this process whole."""
-    docs = translate_db_errors(lambda: list(
+    docs = _gated(lambda: list(
         db[ITEMS].find(flt, _PREVIEW_PROJECTION).sort(sort).limit(limit).max_time_ms(L.MAX_TIME_MS)))
     return [ItemView.model_validate(d) for d in docs]
 

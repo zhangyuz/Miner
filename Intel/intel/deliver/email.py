@@ -611,18 +611,30 @@ def _live(db: Database, story_id: str) -> Story | None:
     return None if story is None or story.merged_into else story
 
 
-def _breaking(db: Database, start: datetime, end: datetime) -> list[Story]:
+def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Story]:
+    """Breaking stories of the window: confirmed in it, or alerted in it (unconfirmed alerts too),
+    merged ones followed to the survivor; the newest ``email.max_breaking``, in time order.
+
+    Both reads are bounded and use an index: stories by ``last_seen`` (a story is confirmed within
+    ``story.window_hours`` of its first item, so its last_seen is at least start minus that), alerts by
+    the ``breaking:`` prefix of the unique ``alert_id``.
+    """
+    limit = settings.email.max_breaking
     window = {'$gte': start, '$lt': end}
-    flagged = find(db, Story, {'breaking': True, 'breaking_confirmed_at': window},
-                   sort=[('breaking_confirmed_at', 1)])
-    alerts = find(db, Alert, {'kind': AlertKind.BREAKING.value, 'created_at': window},
-                  sort=[('created_at', 1)])
-    out: dict[str, Story] = {}
-    for story in [*flagged, *(s for a in alerts if (s := get(db, Story, story_id=a.ref_id)))]:
+    flagged = find(db, Story, {'last_seen': {'$gte': start - timedelta(hours=settings.story.window_hours)},
+                               'breaking': True, 'breaking_confirmed_at': window},
+                   sort=[('breaking_confirmed_at', -1)], limit=limit)
+    alerts = find(db, Alert, {'alert_id': {'$regex': f'^{AlertKind.BREAKING.value}:'}, 'created_at': window},
+                  sort=[('created_at', -1)], limit=limit)
+    found = [(s.breaking_confirmed_at, s) for s in flagged]
+    found += [(a.created_at, s) for a in alerts if (s := get(db, Story, story_id=a.ref_id))]
+    out: dict[str, tuple[datetime, Story]] = {}
+    for at, story in found:
         live = _live(db, story.story_id)
-        if live is not None:
-            out.setdefault(live.story_id, live)
-    return list(out.values())
+        if live is not None and (live.story_id not in out or at < out[live.story_id][0]):
+            out[live.story_id] = (at, live)
+    newest = sorted(out.values(), key=lambda pair: pair[0], reverse=True)[:limit]
+    return [story for _, story in sorted(newest, key=lambda pair: pair[0])]
 
 
 def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[VideoLine]:
@@ -660,7 +672,7 @@ def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetim
 def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
     cfg = settings.email
     day, start, end = brief_window(kind, settings, now)
-    breaking = _breaking(db, start, end)[:cfg.max_breaking]
+    breaking = _breaking(db, settings, start, end)
     skip = {s.story_id for s in breaking}
     top = [s for s in find(db, Story, {'merged_into': None, 'last_seen': {'$gte': start, '$lt': end},
                                        'author_count': {'$gte': cfg.min_story_authors}},

@@ -512,6 +512,34 @@ class CollectTest(IntelDbTestCase):
         self.assertIn('视频甲', titles)                    # published Dec 9 15:00 UTC, in lookback
         self.assertNotIn('太旧', titles)
 
+    def test_breaking_keeps_newest_and_reads_are_bounded(self):
+        stories = []
+        for n, hour in enumerate((16, 17, 18)):
+            t = _at(f'2026-12-09T{hour}:00:00')
+            stories.append(_story(f'st_0000000001{n}0', t - timedelta(minutes=5), t - timedelta(minutes=5),
+                                  3, breaking=True, breaking_confirmed_at=t, title_zh=f'突发{hour}'))
+        insert_new(self.db, stories)
+        settings = IntelSettings.model_validate({'email': {'max_breaking': 2}})
+        calls = []
+        real_find = em.find
+
+        def spy(db, model, filter, sort=None, limit=0):
+            calls.append((model.__name__, filter, limit))
+            return real_find(db, model, filter, sort=sort, limit=limit)
+
+        with patch.object(em, 'find', spy):
+            brief = em.collect_close(self.db, settings, CLOSE_NOW)
+        self.assertEqual([s.title for s in brief.breaking], ['突发17', '突发18'])   # newest, in time order
+        reads = [(m, f, lim) for m, f, lim in calls if m in ('Story', 'Alert') and
+                 ('breaking' in f or 'alert_id' in f)]
+        self.assertEqual(len(reads), 2)
+        for model, filter_, limit in reads:
+            self.assertGreater(limit, 0, model)
+        story_filter = next(f for m, f, _ in reads if m == 'Story')
+        self.assertIn('last_seen', story_filter)                    # indexed bound
+        alert_filter = next(f for m, f, _ in reads if m == 'Alert')
+        self.assertEqual(alert_filter['alert_id'], {'$regex': '^breaking:'})   # unique-index prefix
+
     def test_window_excludes_other_times(self):
         brief = em.collect_premarket(self.db, S, PRE_NOW)                  # window ends 13:30 UTC
         self.assertEqual((brief.breaking, brief.top_stories, brief.videos), ((), (), ()))

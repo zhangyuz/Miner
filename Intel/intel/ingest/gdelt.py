@@ -30,13 +30,14 @@ from intel.contracts import utcnow
 log = logging.getLogger(__name__)
 
 ENGLISH = 'sourcelang:english'
-_NOT_ALLOWED = re.compile(r"[^A-Za-z0-9 .&'\-]")   # quotes, parens, colons and other syntax go
+_QUERY_SYNTAX_OR_OTHER = re.compile(r"[^A-Za-z0-9 .&'\-]")
 _SPACES = re.compile(r'\s+')
-_BOOLEAN = frozenset({'AND', 'OR', 'NOT'})          # bare, they would be read as operators
+_BARE_WORDS_READ_AS_OPERATORS = frozenset({'AND', 'OR', 'NOT'})
 
 
 def _clean(keyword: str) -> str:
-    words = _SPACES.sub(' ', _NOT_ALLOWED.sub(' ', keyword)).split(' ')
+    """``keyword`` without quotes, parentheses, colons or other query syntax."""
+    words = _SPACES.sub(' ', _QUERY_SYNTAX_OR_OTHER.sub(' ', keyword)).split(' ')
     return ' '.join(w.strip(".-'") for w in words if w.strip(".-'"))
 
 
@@ -58,7 +59,9 @@ def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool =
         cleaned = _clean(raw)
         if not cleaned or cleaned.lower() in seen:
             continue
-        if ' ' not in cleaned and (len(cleaned) < cfg.min_keyword_chars or cleaned.upper() in _BOOLEAN):
+        single_word = ' ' not in cleaned
+        if single_word and (len(cleaned) < cfg.min_keyword_chars
+                            or cleaned.upper() in _BARE_WORDS_READ_AS_OPERATORS):
             continue
         term = cleaned if cleaned.isalnum() else f'"{cleaned}"'
         candidate = terms + [term]
@@ -108,7 +111,7 @@ class RateLimiter:
             self._next = target if self._next is None else max(self._next, target)
 
 
-LIMITER = RateLimiter()   # one per process: every GdeltClient shares it by default
+LIMITER = RateLimiter()
 
 
 class DiskCache:
@@ -180,8 +183,9 @@ _EMAIL = re.compile(r'\S+@\S+')
 @dataclass(frozen=True)
 class VolumePoint:
     """One bucket: ``value`` matching articles, ``norm`` all articles GDELT monitored then (as GDELT
-    reports it). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026."""
-    ts: datetime        # bucket start, naive UTC
+    reports it). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026.
+    ``ts`` is the bucket start, naive UTC."""
+    ts: datetime
     value: int
     norm: int
 
@@ -237,7 +241,7 @@ class GdeltClient:
     chunks go to the disk cache; chunks fetched before they settled are kept for ``recent_ttl_s`` in
     memory only, so the disk does not grow with every hourly run. ``CACHE_SCHEMA`` is part of every
     cache key: bump it when the meaning of a cached body changes (mode, parsing assumptions), so old
-    entries miss.
+    entries miss. A fetched body is parsed (validated) before it is cached.
     """
 
     MODE = 'TimelineVolRaw'
@@ -300,9 +304,10 @@ class GdeltClient:
 
     def _chunk(self, query: str, lo: datetime, hi: datetime, resolution: Resolution,
                deadline: datetime | None) -> list[tuple[datetime, int, int]]:
+        gdelt_inclusive_end = hi - timedelta(seconds=1)
         params = {'query': query, 'mode': self.MODE, 'format': 'json',
                   'startdatetime': lo.strftime(_GDELT_TIME),
-                  'enddatetime': (hi - timedelta(seconds=1)).strftime(_GDELT_TIME)}  # GDELT's end is inclusive
+                  'enddatetime': gdelt_inclusive_end.strftime(_GDELT_TIME)}
         final_after = hi + timedelta(hours=self._cfg.settle_hours)
         key = {'schema': CACHE_SCHEMA, 'base_url': self._cfg.base_url, **params}
         body = self._cache.get(key, self._cfg.recent_ttl_s, final_after=final_after)
@@ -310,7 +315,7 @@ class GdeltClient:
             body = self._recent_get(key)
         if body is None:
             body = self._fetch(params, deadline)
-            rows = _parse(body, resolution)        # validate before caching
+            rows = _parse(body, resolution)
             if self._now() >= final_after:
                 self._cache.put(key, body)
             else:
@@ -356,6 +361,7 @@ class GdeltClient:
         raise error(f'GDELT failed after {cfg.max_attempts} attempts: {last}')
 
     def _request(self, params: dict) -> dict:
+        """One GET. A rate-limit error carries no body text: GDELT's body has a contact address."""
         try:
             resp = self._session.get(self._cfg.base_url, params=params, timeout=self._cfg.timeout_s,
                                      headers={'User-Agent': self._cfg.user_agent})
@@ -363,7 +369,7 @@ class GdeltClient:
             raise _Transient(f'{type(exc).__name__}') from exc
         status, text = resp.status_code, (resp.text or '').strip()
         if status == 429 or (not text.startswith('{') and 'limit requests' in text.lower()):
-            raise _Transient(f'HTTP {status} rate limited', rate_limited=True)   # body has a contact address
+            raise _Transient(f'HTTP {status} rate limited', rate_limited=True)
         if status >= 500:
             raise _Transient(f'HTTP {status}')
         if status != 200:

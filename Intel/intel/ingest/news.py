@@ -75,6 +75,7 @@ class _TextOnly(HTMLParser):
 
 
 def _plain(html: str) -> str:
+    """Text of ``html``: entities decoded, tags dropped."""
     parser = _TextOnly()
     parser.feed(html)
     parser.close()
@@ -82,7 +83,8 @@ def _plain(html: str) -> str:
 
 
 def _entry_time(entry) -> datetime | None:
-    parsed = entry.get('published_parsed') or entry.get('updated_parsed')   # already UTC
+    """The entry's date as naive UTC (feedparser's parsed times are already UTC)."""
+    parsed = entry.get('published_parsed') or entry.get('updated_parsed')
     return datetime(*parsed[:6]) if parsed else None
 
 
@@ -92,15 +94,19 @@ def _host(url: str) -> str:
 
 
 def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -> Item | None:
+    """The item of one feed entry, or None without an id or anything to read. A link that is not
+    http(s) (e.g. a non-URL guid feedparser promoted to the link) is dropped. An aggregator entry
+    (Google News) wraps the link, so its author is the publisher's host."""
     ident = entry.get('id') or entry.get('link')
     if not ident:
         return None
     link = entry.get('link', '')
     if not link.startswith(('http://', 'https://')):
-        link = ''                         # e.g. a non-URL guid feedparser promoted to the link
-    title = _plain(entry.get('title', ''))            # entities decoded, tags dropped
+        link = ''
+    title = _plain(entry.get('title', ''))
     publisher = entry.get('source') or {}
-    if publisher.get('title'):            # aggregator entry (Google News): link is wrapped
+    aggregator_entry = bool(publisher.get('title'))
+    if aggregator_entry:
         title = title.removesuffix(f' - {publisher["title"]}').strip()[:cfg.max_title_chars]
         text = title
         author = _host(publisher.get('href', ''))
@@ -108,7 +114,7 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
         title = title[:cfg.max_title_chars]
         text = _plain(entry.get('summary', '')) or title
         author = _host(link)
-    if not text:                          # no title and no summary: nothing to read
+    if not text:
         return None
     stated = _entry_time(entry)
     clock_skew = timedelta(minutes=cfg.future_tolerance_minutes)
@@ -145,7 +151,8 @@ def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> lis
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
     """Fetch every enabled RSS source once; ``saved`` counts items new to ``intel_item``.
-    Failed feeds are ``FEED_FAILED_NOTE`` while any feed works; all failing fails the round."""
+    Failed feeds are ``FEED_FAILED_NOTE`` while any feed works; all failing fails the round. The
+    Celery task's soft time limit ends the whole round."""
     cfg = settings.news
     if fetch is None:
         def fetch(url: str) -> bytes:
@@ -157,7 +164,7 @@ def run_news_round(db: Database, settings: IntelSettings,
             parsed = parse_feed(fetch(source.url), source.url)
             result.saved += save_items(db, entries_to_items(parsed, source, cfg, utcnow()))
         except SoftTimeLimitExceeded:
-            raise                         # the Celery task's time limit ends the whole round
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one feed never stops the round
             tally.failure(f'{source.key}: {exc!r}')
         else:

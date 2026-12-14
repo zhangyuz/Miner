@@ -1,8 +1,9 @@
 """X list collector on twscrape 0.21.1: burner cookie accounts, one int cursor per list.
 
-Burner cookies come only from env ``INTEL_X_ACCOUNTS`` and go only into twscrape's SQLite
-account pool; they are never logged, stored in Mongo or put into error texts. Without a burner account
-the round only notes ``DISABLED`` as skipped and stays ok (the master plan's "X collector disabled, others
+Burner cookies come only from env ``INTEL_X_ACCOUNTS`` (a JSON list of {"username": ...,
+"cookies": ...}) and go only into twscrape's SQLite account pool (env ``INTEL_X_POOL_DB`` overrides
+``settings.x.pool_db``); they are never logged, stored in Mongo or put into error texts. Without a
+burner account the round only notes ``DISABLED`` as skipped and stays ok (the master plan's "X collector disabled, others
 run"), so health does not alert on a deliberate setup.
 """
 from __future__ import annotations
@@ -34,8 +35,8 @@ log = logging.getLogger(__name__)
 
 _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 
-ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'      # JSON list of {"username": ..., "cookies": ...}
-POOL_DB_ENV = 'INTEL_X_POOL_DB'        # overrides settings.x.pool_db
+ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'
+POOL_DB_ENV = 'INTEL_X_POOL_DB'
 
 DISABLED = f'x: disabled (no burner accounts in {ACCOUNTS_ENV})'
 
@@ -44,7 +45,7 @@ TWEET_SKIPPED_NOTE = 'x: tweets that could not be mapped were skipped; see the l
 ACCOUNT_ENTRY_NOTE = f'x: an {ACCOUNTS_ENV} entry is invalid (the valid ones run); see the log'
 
 _LIST_ID = re.compile(r'[0-9]+')
-_ENTRY_TWEET = re.compile(r'(?:^|-)tweet-(\d+)(?:-|$)')    # entry ids name their tweet
+_TWEET_ID_IN_ENTRY_ID = re.compile(r'(?:^|-)tweet-(\d+)(?:-|$)')
 
 
 def _x_id(id_str: str | None) -> str | None:
@@ -120,17 +121,20 @@ def _bottom_entry_id(page) -> int | None:
             continue
         items = (entry.get('content') or {}).get('items') or []
         names = [entry_id, *(str(i.get('entryId', '')) for i in items if isinstance(i, dict))]
-        ids = [int(m.group(1)) for n in names if (m := _ENTRY_TWEET.search(n))]
+        ids = [int(m.group(1)) for n in names if (m := _TWEET_ID_IN_ENTRY_ID.search(n))]
         if ids:
             return max(ids)
     return None
 
 
 class Collected(NamedTuple):
-    new: list[Tweet]          # tweets newer than the cursor, newest first
-    seen: int                 # distinct tweets parsed, including old ones
-    newest: str | None        # newest id seen as a string, or the old cursor
-    overflow: bool            # page_limit reached before the cursor: older new tweets skipped
+    """One list read: ``new`` tweets (newer than the cursor, newest first); ``seen`` distinct tweets
+    parsed, old ones included; ``newest`` id seen as a string, or the old cursor; ``overflow`` when
+    page_limit was reached before the cursor (older new tweets skipped)."""
+    new: list[Tweet]
+    seen: int
+    newest: str | None
+    overflow: bool
 
 
 async def collect_list(api, list_id: str, cursor: str | None, page_limit: int) -> Collected:
@@ -351,15 +355,15 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
     for n, source in enumerate(sources):
         await sleep(rng.uniform(*(cfg.start_jitter_s if n == 0 else cfg.list_jitter_s)))
         try:
-            saved, skipped, note = await _collect_and_save(db, settings, api, source)
+            saved, skipped, skip_note = await _collect_and_save(db, settings, api, source)
             result.saved += saved
             tally.success()
             if skipped:
                 log.warning('x round: %s: %s', source.key, '; '.join(skipped))
                 if TWEET_SKIPPED_NOTE not in result.skipped:
                     result.skip(TWEET_SKIPPED_NOTE)
-            if note:        # not a failure: a skipped note, like DISABLED
-                msg = f'{source.key}: {note}'[:cfg.max_error_chars]
+            if skip_note:
+                msg = f'{source.key}: {skip_note}'[:cfg.max_error_chars]
                 log.warning('x round: %s', msg)
                 result.skip(msg)
         except NoAccountError:

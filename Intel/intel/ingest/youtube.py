@@ -51,7 +51,8 @@ class Transcript:
 
 
 def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list[YoutubeVideo]:
-    """Videos of one channel's Atom feed. ``ValueError`` if the feed is unreadable."""
+    """Videos of one channel's Atom feed, linked to their source by ``channel_id``. ``ValueError`` if
+    the feed is unreadable. feedparser keeps media:description in ``summary``."""
     feed = feedparser.parse(xml)
     if feed.bozo and not feed.entries:
         raise ValueError(f'unreadable channel feed: {feed.get("bozo_exception")!r}')
@@ -63,9 +64,9 @@ def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list
         parsed = entry.get('published_parsed') or entry.get('updated_parsed')
         videos.append(YoutubeVideo(
             video_id=video_id,
-            channel_id=channel_id,                          # the source's id: links video to source
+            channel_id=channel_id,
             title=entry.get('title', ''),
-            description=entry.get('summary', ''),          # feedparser's home for media:description
+            description=entry.get('summary', ''),
             url=entry.get('link', ''),
             published_at=datetime(*parsed[:6]) if parsed else now,
         ))

@@ -90,7 +90,7 @@ datetimes naive UTC. No `#` comments.
     changed into one of `rise_stages` (emerging) / `fade_stages` (crowded, fading); the stage change is the
     first reason then. Needs a basket (else a fixed skip note) and at least one reason. `insert_new` on the
     unique key: a re-run adds none. Basket snapshot = theme basket; `as_of` = daily `as_of`.
-14. **Grading**: `forward_excess` per horizon (`horizons` 5, 20) for calls younger than `max_grade_age_days`
+14. **Grading**: `forward_excess` per horizon (5 and 20 sessions, the `Call` grade fields) for calls younger than `max_grade_age_days`
     without that grade. Stored when complete; when the benchmark already has `grade_grace_sessions` more
     sessions and the value exists with partial coverage, stored with a fixed skip note (never silently);
     otherwise left for the next run. Hit rates by direction/stage/horizon are a pure aggregate.

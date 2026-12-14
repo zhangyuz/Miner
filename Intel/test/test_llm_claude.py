@@ -94,11 +94,18 @@ class StubSdk:
         self.batch_replies = []      # messages.batches.create
         self.retrieve_replies = []
         self.results_replies = []
+        self.list_replies = []       # messages.batches.list (one page each)
+        self.options = []            # with_options kwargs
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._call('create', self.replies)))
         self.messages = SimpleNamespace(batches=SimpleNamespace(
             create=self._call('batch_create', self.batch_replies),
             retrieve=self._call('retrieve', self.retrieve_replies),
-            results=self._call('results', self.results_replies)))
+            results=self._call('results', self.results_replies),
+            list=self._call('list', self.list_replies)))
+
+    def with_options(self, **kwargs):
+        self.options.append(kwargs)
+        return self
 
     def _call(self, name, queue):
         def call(*args, **kwargs):
@@ -303,6 +310,127 @@ class GenerateTest(ClaudeTestCase):
         res = self.client.generate('brief', Verdict, 'p', system='s')
         self.assertEqual(res.outcome, Outcome.FAILED)          # no back-off after a 400
         self.assertIn('connection', res.error)
+
+
+def _timeout():
+    return anthropic.APITimeoutError(request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
+
+
+def _listed(batch_id, *, created_at, processing):
+    return MessageBatch.model_validate({
+        'id': batch_id, 'type': 'message_batch', 'processing_status': 'in_progress',
+        'created_at': created_at.isoformat() + 'Z', 'expires_at': '2099-01-01T00:00:00Z',
+        'request_counts': {'canceled': 0, 'errored': 0, 'expired': 0, 'processing': processing,
+                           'succeeded': 0}})
+
+
+class CostSafetyTest(ClaudeTestCase):
+    """Requests that cost money are sent once (no SDK resend), and a lost reply is booked."""
+
+    def _built_client(self):
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
+                mock.patch.object(claude.anthropic, 'Anthropic') as built:
+            client = claude.ClaudeClient(self.db, DEFAULTS)
+        return client, built.return_value
+
+    def test_generate_is_sent_without_sdk_retries(self):
+        client, sdk = self._built_client()
+        sdk.with_options.assert_called_once_with(max_retries=0)
+        posting = sdk.with_options.return_value
+        posting.beta.messages.create.return_value = _beta_msg('{"new_event": true, "reason": "r"}')
+        self.assertTrue(client.generate('brief', Verdict, 'p', system='s').ok)
+        posting.beta.messages.create.assert_called_once()
+        sdk.beta.messages.create.assert_not_called()
+
+    def test_batch_create_is_sent_without_sdk_retries(self):
+        client, sdk = self._built_client()
+        posting = sdk.with_options.return_value
+        posting.messages.batches.create.return_value = SimpleNamespace(id='msgbatch_1')
+        self.assertEqual(client.submit_annotations([_item('x:1')]).batch_id, 'msgbatch_1')
+        posting.messages.batches.create.assert_called_once()
+        sdk.messages.batches.create.assert_not_called()
+
+    def test_long_purposes_get_a_longer_timeout(self):
+        timeouts = DEFAULTS.llm_runtime.timeout_s
+        for purpose in ('brief', 'theme_name', 'video_summary'):
+            self.assertGreater(timeouts[purpose], timeouts['breaking_confirm'])
+        self.sdk.replies.append(_beta_msg('{"new_event": true, "reason": "r"}'))
+        self.client.generate('brief', Verdict, 'p', system='s')
+        (_, _, kw), = self.sdk.named('create')
+        self.assertEqual(kw['timeout'], timeouts['brief'])
+
+    def test_timeout_books_a_conservative_estimate(self):
+        prompt = '英伟达' * 500
+        self.sdk.replies.append(_timeout())
+        res = self.client.generate('brief', Verdict, prompt, system='SYS')
+        self.assertEqual(res.outcome, Outcome.FAILED)
+        self.assertIn('APITimeoutError', res.error)
+        row, = self.usage_rows()
+        self.assertEqual((row.purpose, row.model, row.calls, row.estimated_calls),
+                         ('brief', OPUS, 0, 1))
+        floor = (len(prompt.encode()) * 4 + DEFAULTS.llm_runtime.max_tokens['brief'] * 20) / 1e6
+        self.assertGreaterEqual(row.usd, floor)
+        self.assertAlmostEqual(res.usd, row.usd)
+
+    def test_connection_error_books_an_estimate(self):
+        self.sdk.replies.append(anthropic.APIConnectionError(
+            request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x')))
+        self.client.generate('breaking_confirm', Verdict, 'p', system='s')
+        row, = self.usage_rows()
+        self.assertEqual(row.estimated_calls, 1)
+        self.assertGreater(row.usd, 0)
+
+    def test_estimates_keep_the_cap_binding(self):
+        settings = save_overrides(self.db, {'llm': {'daily_usd_caps': {'brief': 0.5}}})
+        client = claude.ClaudeClient(self.db, settings, sdk=self.sdk)
+        self.sdk.replies.extend([_timeout(), _timeout()])
+        client.generate('brief', Verdict, 'p', system='s')
+        client.generate('brief', Verdict, 'p', system='s')
+        self.assertEqual(client.generate('brief', Verdict, 'p', system='s').outcome,
+                         Outcome.OVER_BUDGET)
+        self.assertEqual(len(self.sdk.named('create')), 2)
+
+    def test_status_errors_book_nothing(self):
+        self.sdk.replies.append(_http_error(anthropic.BadRequestError, 400, 'invalid_request_error'))
+        self.client.generate('brief', Verdict, 'p', system='s')
+        self.assertEqual(self.usage_rows(), [])
+
+    def test_batch_create_timeout_adopts_the_batch_the_server_made(self):
+        now = utcnow()
+        insert_new(self.db, [LlmBatch(batch_id='known', purpose='annotate', model=HAIKU,
+                                      custom_ids=[encode_custom_id('x:0')], submitted_at=now)])
+        self.sdk.batch_replies.append(_timeout())
+        self.sdk.list_replies.append(SimpleNamespace(data=[
+            _listed('known', created_at=now, processing=2),
+            _listed('other_size', created_at=now, processing=5),
+            _listed('too_old', created_at=now - timedelta(hours=2), processing=2),
+            _listed('msgbatch_9', created_at=now, processing=2)]))
+        sub = self.client.submit_annotations([_item('x:1'), _item('x:2')])
+        self.assertEqual((sub.outcome, sub.batch_id, sub.item_ids), (Outcome.OK, 'msgbatch_9',
+                                                                     ('x:1', 'x:2')))
+        rec = get(self.db, LlmBatch, batch_id='msgbatch_9')
+        self.assertEqual([decode_custom_id(c) for c in rec.custom_ids], ['x:1', 'x:2'])
+        self.assertIsNotNone(rec.usage_booked_at)
+        row, = self.usage_rows()
+        self.assertEqual((row.purpose, row.estimated_calls), ('annotate', 2))
+        self.assertEqual(self.client.in_flight(), {'x:0', 'x:1', 'x:2'})
+
+    def test_batch_create_timeout_without_a_batch_releases_the_items(self):
+        self.sdk.batch_replies.append(_timeout())
+        self.sdk.list_replies.append(SimpleNamespace(data=[]))
+        sub = self.client.submit_annotations([_item('x:1')])
+        self.assertEqual(sub.outcome, Outcome.FAILED)
+        self.assertIsNone(sub.batch_id)
+        self.assertEqual(find(self.db, LlmBatch, {}), [])
+        self.assertEqual(self.usage_rows()[0].estimated_calls, 1)
+        self.assertEqual(self.client.in_flight(), set())
+
+    def test_batch_create_timeout_with_an_unreadable_list_still_books(self):
+        self.sdk.batch_replies.append(_timeout())
+        self.sdk.list_replies.append(_timeout())
+        sub = self.client.submit_annotations([_item('x:1')])
+        self.assertEqual(sub.outcome, Outcome.FAILED)
+        self.assertEqual(self.usage_rows()[0].estimated_calls, 1)
 
 
 class SubmitTest(ClaudeTestCase):

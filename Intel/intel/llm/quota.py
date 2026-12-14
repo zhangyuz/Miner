@@ -59,6 +59,17 @@ def record(db: Database, settings: IntelSettings, purpose: str, model: str, usag
     return usd
 
 
+def record_estimate(db: Database, settings: IntelSettings, purpose: str, model: str,
+                    usage: TokenUsage, *, calls: int, batch: bool, now: datetime) -> float:
+    """Book the upper-bound cost of ``calls`` requests whose reply was lost (a timeout may still be
+    billed). Only ``usd`` and ``estimated_calls`` move: token counters stay measured values."""
+    usd = cost_usd(settings, model, usage, batch=batch)
+    increment(db, LlmUsage,
+              {'date': ledger_date(now, settings), 'model': model, 'purpose': purpose},
+              estimated_calls=calls, usd=usd)
+    return usd
+
+
 def spent_today(db: Database, settings: IntelSettings, purpose: str, now: datetime) -> float:
     rows = find(db, LlmUsage, {'date': ledger_date(now, settings), 'purpose': purpose})
     return sum(row.usd for row in rows)

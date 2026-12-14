@@ -13,6 +13,7 @@ class LlmRuntimeDefaultsTest(unittest.TestCase):
         self.assertEqual(rt.max_tokens['annotate'], 2048)
         self.assertEqual(set(rt.effort), set(PURPOSES))
         self.assertEqual(set(rt.max_tokens), set(PURPOSES))
+        self.assertEqual(set(rt.timeout_s), set(PURPOSES))
         self.assertEqual(rt.ledger_tz, 'America/New_York')
         self.assertEqual(rt.batch_results_give_up_hours, 72)
         self.assertEqual(rt.cache_read_multiplier['claude-opus-5-5'], 0.05)
@@ -44,6 +45,8 @@ class LlmRuntimeOverrideTest(IntelDbTestCase):
             save_overrides(self.db, {'llm_runtime': {'effort': {'nope': 'low'}}})
         with self.assertRaises(ValueError):
             save_overrides(self.db, {'llm_runtime': {'max_tokens': {'nope': 100}}})
+        with self.assertRaises(ValueError):
+            save_overrides(self.db, {'llm_runtime': {'timeout_s': {'nope': 100}}})
 
     def test_bad_effort_rejected(self):
         with self.assertRaises(ValueError):

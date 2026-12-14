@@ -451,6 +451,7 @@ class LlmUsage(Contract):
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     usd: float = 0.0
+    estimated_calls: int = 0     # requests whose reply was lost: usd holds an upper-bound estimate
 
 
 class LlmBatch(Contract):

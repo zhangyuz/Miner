@@ -101,7 +101,8 @@ class HelpersTest(ThemeDbTest):
         now = utcnow()
         self.assertTrue(refresh_theme(self.db, self.settings, self.vectors, th, now))
         got = self.get_theme(1)
-        self.assertEqual((got.status, got.stage, got.reactivated_at), ('active', 'nascent', now))
+        # stage belongs to WP5.3: reactivation leaves it alone
+        self.assertEqual((got.status, got.stage, got.reactivated_at), ('active', 'dormant', now))
         self.assertEqual(got.last_active, self.get_story(1).last_seen)
         self.assertEqual([ev.op for ev in got.lineage], ['reactivate'])
         self.assertEqual(self.theme_payload(1)['status'], 'active')

@@ -6,8 +6,8 @@
    the survivor gets its ``merge_in`` lineage event, the loser's Qdrant point is deleted.
 2. **Refresh** every live (active/dormant) theme from its stories (``assign.refresh_theme``): ``last_active``,
    reactivation of a dormant theme with a recent story, centroid over the sliding window.
-3. **Dormancy**: an active theme without a new story for ``theme.dormant_after_hours`` → status and stage dormant,
-   lineage ``dormant``, Qdrant payload. It stays searchable, so a new story reactivates it.
+3. **Dormancy**: an active theme without a new story for ``theme.dormant_after_hours`` → status dormant (``stage``
+   is WP5.3's and never written here), lineage ``dormant``, Qdrant payload. It stays searchable, so a new story reactivates it.
 4. **Merges**: live themes whose centroids have cosine ≥ ``theme_assign.merge_threshold``, best pair first, each
    theme at most once per round. The smaller (fewer live primary stories, then younger, then larger id) is merged
    into the other: loser ``status``/``merged_into``/lineage (the commit point) → survivor lineage, ``first_seen``,
@@ -32,8 +32,7 @@ import numpy as np
 from pymongo.database import Database
 
 from intel.config.defaults import IntelSettings
-from intel.contracts import (BasketMember, LineageEvent, RoundResult, Story, Theme, ThemeStage,
-                             ThemeStatus, utcnow)
+from intel.contracts import BasketMember, LineageEvent, RoundResult, Story, Theme, ThemeStatus, utcnow
 from intel.process.embed import rebuild_running
 from intel.scoring.price import basket_weights
 from intel.store import find, get, set_fields
@@ -160,7 +159,6 @@ class _Round:
                 self.now - theme.last_active <= timedelta(hours=self.settings.theme.dormant_after_hours):
             return False
         set_fields(self.db, Theme, {'theme_id': theme.theme_id}, status=ThemeStatus.DORMANT.value,
-                   stage=ThemeStage.DORMANT.value,
                    lineage=[*theme.lineage, LineageEvent(at=self.now, op='dormant')])
         self.vectors.update_theme(theme.theme_id, status=ThemeStatus.DORMANT.value)
         self.result.dormant.append(theme.theme_id)

@@ -34,8 +34,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.database import Database
 
 from intel.config.defaults import IntelSettings
-from intel.contracts import (Item, LineageEvent, RoundResult, StageState, Story, Theme, ThemeStage,
-                             ThemeStatus, utcnow)
+from intel.contracts import (Item, LineageEvent, RoundResult, StageState, Story, Theme, ThemeStatus,
+                             utcnow)
 from intel.llm.base import LLMClient
 from intel.process.embed import rebuild_running
 from intel.store import find, get, set_fields, upsert
@@ -218,9 +218,9 @@ def refresh_theme(db: Database, settings: IntelSettings, vectors: VectorStore, t
 
     ``last_active`` = max(current, latest ``last_seen`` of its live primary/secondary stories). A dormant
     theme whose ``last_active`` is within ``theme.dormant_after_hours`` of ``now`` is reactivated (status,
-    ``reactivated_at``, stage dormant → nascent, lineage) in one write. Then the Qdrant point: centroid
-    recomputed (kept when it has no story vector), status and ``last_active``; a missing point is written
-    with seed = centroid. Merged or missing themes are left alone."""
+    ``reactivated_at``, lineage) in one write; ``stage`` belongs to WP5.3 and is never written here.
+    Then the Qdrant point: centroid recomputed (kept when it has no story vector), status and
+    ``last_active``; a missing point is written with seed = centroid. Merged or missing themes are left alone."""
     theme = get(db, Theme, theme_id=theme_id)
     if theme is None or theme.status == ThemeStatus.MERGED:
         return False
@@ -236,8 +236,6 @@ def refresh_theme(db: Database, settings: IntelSettings, vectors: VectorStore, t
     if reactivated:
         updates.update(status=ThemeStatus.ACTIVE.value, reactivated_at=now,
                        lineage=[*theme.lineage, LineageEvent(at=now, op='reactivate')])
-        if theme.stage == ThemeStage.DORMANT:
-            updates['stage'] = ThemeStage.NASCENT.value
     if updates:
         set_fields(db, Theme, {'theme_id': theme_id}, **updates)
         theme = get(db, Theme, theme_id=theme_id)

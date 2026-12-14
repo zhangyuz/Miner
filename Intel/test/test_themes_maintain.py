@@ -30,7 +30,7 @@ class MaintainTest(ThemeDbTest):
         res = self.run_round()
         self.assertEqual(res.dormant, [old])
         got = self.get_theme(1)
-        self.assertEqual((got.status, got.stage), ('dormant', 'dormant'))
+        self.assertEqual((got.status, got.stage), ('dormant', 'mainstream'))   # stage: WP5.3's
         self.assertEqual([ev.op for ev in got.lineage], ['dormant'])
         self.assertEqual(self.theme_payload(1)['status'], 'dormant')
         self.assertEqual(self.get_theme(fresh).status, 'active')
@@ -45,7 +45,7 @@ class MaintainTest(ThemeDbTest):
         res = self.run_round()
         self.assertEqual(res.reactivated, [th])
         got = self.get_theme(1)
-        self.assertEqual((got.status, got.stage), ('active', 'nascent'))
+        self.assertEqual((got.status, got.stage), ('active', 'dormant'))
         self.assertIsNotNone(got.reactivated_at)
 
     # ------------------------------------------------------------ merges

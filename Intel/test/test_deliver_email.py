@@ -494,6 +494,8 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual((alert.status, alert.sent_at, alert.channels, alert.ref_id),
                          ('sent', CLOSE_NOW, ['email'], 'close_report:2026-12-09'))
         self.assertEqual(alert.alert_id, 'brief:close:2026-12-09')
+        self.assertEqual(alert.kind, AlertKind.BRIEF.value)
+        self.assertEqual(alert.alert_id, alert_id(AlertKind.BRIEF, 'close:2026-12-09'))
 
         again = em.run_close_report(self.db, S, llm, sender, now=CLOSE_NOW + timedelta(minutes=5),
                                     receivers=RECEIVERS)

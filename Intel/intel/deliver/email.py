@@ -46,9 +46,7 @@ log = logging.getLogger(__name__)
 HtmlSend = Callable[[str, str, str, list[str]], bool]   # (subject, text, html, receivers) -> accepted
 BriefKind = Literal['premarket', 'close']
 
-# No AlertKind fits a brief yet (CONTRACT REQUEST: AlertKind.BRIEF = 'brief'). Alert ids already start
-# with 'brief:', so they equal alert_id(AlertKind.BRIEF, ...) once the kind exists.
-BRIEF_ALERT_KIND = AlertKind.HEALTH
+BRIEF_ALERT_KIND = AlertKind.BRIEF        # claim ids are alert_id(AlertKind.BRIEF, '<kind>:<ET date>')
 _REF = {'premarket': 'premarket_brief', 'close': 'close_report'}
 
 # Skip notes are fixed text (health mails each distinct note once).
@@ -780,7 +778,8 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
     receivers = mail_receivers() if receivers is None else receivers
     result = RoundResult()
     day, _, _ = brief_window(kind, settings, now)
-    aid, ref_id = f'brief:{kind}:{day.isoformat()}', f'{_REF[kind]}:{day.isoformat()}'
+    aid = alert_id(BRIEF_ALERT_KIND, f'{kind}:{day.isoformat()}')
+    ref_id = f'{_REF[kind]}:{day.isoformat()}'
     existing = get(db, Alert, alert_id=aid)
     if existing is not None and not _due(existing, now, settings):
         log.info('%s is %s; nothing to send', aid, existing.status)

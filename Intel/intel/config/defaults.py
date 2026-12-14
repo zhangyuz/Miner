@@ -511,6 +511,9 @@ class BreakingCfg(Section):
     rejudge_after_minutes: Count = 120        # a rejected story with a new burst this much later is asked again
     annotation_prefilter: bool = True         # all items annotated, none a breaking_candidate -> reject
     max_confirms_per_round: Count = 5         # LLM calls per round; the rest wait a round
+    # Wall-clock budget for judging in one round (the enrich chain is single-writer; an LLM call can take up
+    # to llm_runtime.request_timeout_s x (sdk_max_retries + 1)): past it, candidates wait a round.
+    round_budget_s: Annotated[float, Field(gt=0)] = 90.0
     rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much
     max_judgments_per_story: Count = 3        # LLM requests per story, at most
     hold_minutes: Count = 6                   # transient LLM failure: retry this long, then fall back

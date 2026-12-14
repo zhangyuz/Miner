@@ -11,7 +11,7 @@ from intel.llm.base import LlmResult, Outcome
 from intel.llm.fake import FakeLLM
 from intel.process import breaking as brk
 from intel.process.breaking import (BREAKING_SYSTEM, NOTE_CAP, NOTE_OVER_BUDGET, NOTE_TRANSIENT,
-                                    NOTE_UNAVAILABLE, NOTE_UNCONFIRMED_CAP, BreakingMemory, BreakingPayload, BreakingVerdict,
+                                    NOTE_UNAVAILABLE, NOTE_UNCONFIRMED_CAP, NOTE_BUDGET, BreakingMemory, BreakingPayload, BreakingVerdict,
                                     RecentAlert, Sender, build_prompt, run_breaking_round)
 from intel.process.stories import ClusterResult, member, story_id_for, write_story
 from intel.store import find, get, insert_new, save_items, set_fields
@@ -297,6 +297,25 @@ class TestConfirm(_Base):
         self.assertEqual([p.kind for p in self.sender.sent], ['alert', 'update'])
         self.go(client, minute=13)
         self.assertEqual(len(get(self.db, Alert, alert_id=alert.alert_id).updates), 1)
+
+    def test_round_time_budget(self):
+        for k in range(3):
+            self.burst(3, start=k * 3, text=f'event {k}')
+        clock = [1000.0]
+        inner = fake(('', YES))
+
+        class Slow:                               # every request takes 50 s of wall clock
+            available = True
+
+            def generate(self, purpose, schema, prompt, *, system):
+                clock[0] += 50
+                return inner.generate(purpose, schema, prompt, system=system)
+
+        with mock.patch.object(brk, '_monotonic', lambda: clock[0]):
+            res = self.go(Slow(), minute=12)
+            self.assertEqual((inner.calls, res.saved), (2, 2))          # 100 s >= 90 s budget
+            self.assertIn(NOTE_BUDGET, res.skipped)
+            self.assertEqual(self.go(Slow(), minute=13).saved, 1)
 
     def test_new_event_naming_an_alerted_story_is_related_coverage(self):
         first = self.burst(3)

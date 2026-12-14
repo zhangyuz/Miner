@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -58,8 +59,11 @@ NOTE_OVER_BUDGET = ('breaking: LLM over its daily budget; multi-author bursts al
                     'flash-only candidates wait')
 NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
+NOTE_BUDGET = 'breaking: round time budget spent; remaining candidates wait a round'
 NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
                         'the LLM')
+
+_monotonic = time.monotonic       # elapsed-time source of the round budget (tests replace it)
 
 _FAMILY = {SourceKind.X_LIST.value: 'x', SourceKind.X_ACCOUNT.value: 'x', SourceKind.RSS.value: 'news',
            SourceKind.GDELT.value: 'news', SourceKind.YOUTUBE.value: 'youtube'}
@@ -278,6 +282,7 @@ class _Round:
         self.cfg = settings.breaking
         self.memory, self.result = memory, result
         self.calls = 0
+        self.started = _monotonic()
         self.burst_since = now - timedelta(minutes=self.cfg.window_minutes + self.cfg.burst_lag_minutes)
         self.flash_since = now - timedelta(minutes=self.cfg.flash_max_age_minutes)
         # a story can be a candidate only if it has an item this recent
@@ -615,6 +620,9 @@ class _Round:
             return
         if self.calls >= cfg.max_confirms_per_round:
             self.note(NOTE_CAP)
+            return
+        if _monotonic() - self.started >= cfg.round_budget_s:
+            self.note(NOTE_BUDGET)
             return
         res: LlmResult[BreakingVerdict] = self.client.generate(
             PURPOSE, BreakingVerdict, build_prompt(story, cand.items, cand.peak, cand.trigger,

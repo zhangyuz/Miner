@@ -122,7 +122,7 @@ def theme_vectors(theme: Theme, stories: dict[str, Story], means: dict[str, list
     recent = recent or every
     if seed is None or seed_weight <= 0:
         return _mean(recent), seed
-    total = [seed_weight * s + sum(col) for s, col in zip(seed, zip(*recent), strict=True)]
+    total = [seed_weight * s + sum(col) for s, col in zip(seed, zip(*recent, strict=True), strict=True)]
     return _mean([total]), seed
 
 

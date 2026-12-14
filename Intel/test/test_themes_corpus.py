@@ -49,7 +49,7 @@ class CorpusAssignTest(IntelDbTestCase, IntelQdrantTestCase):
         embedder = FastEmbedder(DEFAULTS.embed)
         texts = {i.item_id: item_text(i, DEFAULTS.embed) for g in cls.groups.values() for i in g}
         ids = [i for i, t in texts.items() if t]
-        cls.vecs = dict(zip(ids, embedder.embed([texts[i] for i in ids])))
+        cls.vecs = dict(zip(ids, embedder.embed([texts[i] for i in ids]), strict=True))
         cls.seed = mean_vector(embedder.embed(k['seed_themes']['glp1']['seed_texts']))
         cls.day2 = k['days']['day2']
 

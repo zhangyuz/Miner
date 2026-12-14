@@ -5,6 +5,8 @@ All ids, handles and cookies below are synthetic.
 import asyncio
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -128,6 +130,18 @@ class FakeApi:
 def load_fixture(name: str) -> list[dict]:
     with open(os.path.join(FIXTURES, name), encoding='utf-8') as fh:
         return json.load(fh)['pages']
+
+
+class TelemetryTest(unittest.TestCase):
+    def test_importing_the_collector_turns_twscrape_telemetry_off(self):
+        """twscrape posts usage events to PostHog unless TWS_TELEMETRY=0; the compose env sets
+        it, but a dev or spike run outside the container must not report either."""
+        env = {k: v for k, v in os.environ.items() if k not in ('TWS_TELEMETRY', 'DO_NOT_TRACK')}
+        code = ('import os, intel.ingest.x; from twscrape import telemetry; '
+                'print(os.environ.get("TWS_TELEMETRY"), telemetry._is_disabled())')
+        out = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True,
+                             text=True, check=True)
+        self.assertEqual(out.stdout.split(), ['0', 'True'])
 
 
 class XCfgTest(unittest.TestCase):

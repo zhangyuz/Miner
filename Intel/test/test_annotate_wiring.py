@@ -34,7 +34,7 @@ class AnnotateHooksTest(unittest.TestCase):
         ran.assert_called_once_with(DB, DEFAULTS, client, linker)
 
     def test_stories_cluster_after_linking_and_embedding(self):
-        self.assertEqual([name for name, _ in process.ENRICH_STAGES], ['tickers', 'embed', 'stories'])
+        self.assertEqual([name for name, _ in process.ENRICH_STAGES], ['tickers', 'embed', 'stories', 'breaking'])
 
     def test_stories_stage_uses_the_shared_vector_store(self):
         store, result = object(), object()

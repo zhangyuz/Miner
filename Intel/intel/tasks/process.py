@@ -51,13 +51,24 @@ def stories_stage(db: Database, settings: IntelSettings) -> RoundResult:
     return cluster_pending(db, settings, _resources.vector_store(settings.embed))
 
 
+def breaking_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP3.2: breaking rule + LLM confirm over recently active stories; alerts by email (WP7.1).
+    The sender is built per round so ``INTEL_MAIL_RECEIVERS`` is read then (none: log channel)."""
+    # pylint: disable=import-outside-toplevel
+    from intel.deliver.email import EmailSender
+    from intel.llm import make_client
+    from intel.process import breaking
+    return breaking.run_breaking_round(db, settings, make_client(db, settings),
+                                       senders=[EmailSender(db, settings)])
+
+
 # Enrichment stages in order, each over its own backlog marker. Tickers come first so a point's
 # Qdrant payload carries them; stories need the vectors. Integration hook points:
 ENRICH_STAGES: list[tuple[str, Stage]] = [
     ('tickers', link_tickers_stage),
     ('embed', embed_stage),
     ('stories', stories_stage),
-    # WP3.2 hook: breaking rule/confirm after stories.
+    ('breaking', breaking_stage),
 ]
 
 

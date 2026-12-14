@@ -94,6 +94,9 @@ class StoreTest(IntelDbTestCase):
         self.assertIn((('tickers', 1),), keys('intel_story'))
         self.assertIn((('fetched_at', 1), ('item_id', 1)), keys('intel_item'))
         self.assertIn((('published_at', -1), ('item_id', -1)), keys('intel_item'))
+        # WP3.2: pending breaking alerts and recent alerts
+        self.assertIn((('kind', 1), ('status', 1), ('created_at', 1)), keys('intel_alert'))
+        self.assertIn((('kind', 1), ('created_at', 1)), keys('intel_alert'))
 
     def test_insert_new_never_overwrites(self):
         first = SAMPLES[Theme].model_copy(update={'name_en': 'A'})

@@ -40,7 +40,7 @@ def result(saved=0, error='', skipped=''):
 
 class StageListTest(unittest.TestCase):
     def test_default_order_links_before_embedding(self):
-        self.assertEqual([name for name, _ in process.ENRICH_STAGES], ['tickers', 'embed', 'stories'])
+        self.assertEqual([name for name, _ in process.ENRICH_STAGES], ['tickers', 'embed', 'stories', 'breaking'])
 
     def run_with(self, stages):
         with patch.object(process, 'ENRICH_STAGES', stages):

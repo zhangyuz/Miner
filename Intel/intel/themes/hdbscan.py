@@ -2,7 +2,8 @@
 
 The same definitions as scikit-learn 1.10 ``sklearn.cluster.HDBSCAN`` with its defaults (euclidean,
 ``cluster_selection_method='eom'``, ``allow_single_cluster=False``, no epsilon), on a dense distance
-matrix, so it suits the few thousand points of one discovery round (n x n float64 matrices):
+matrix, so it suits the few thousand points of one discovery round (one n x n float64 matrix,
+72 MB at 3000 points):
 
 1. core distance of a point = distance to its ``min_samples``-th nearest neighbour, the point itself
    counted first; mutual reachability = max(core(a), core(b), d(a, b));
@@ -25,15 +26,27 @@ from collections import deque
 import numpy as np
 
 _LAMBDA_MAX = 1e12
+_ROW_BLOCK = 256           # rows partitioned at a time for core distances
 
 
 def _mutual_reachability(x: np.ndarray, min_samples: int) -> np.ndarray:
+    """One n x n matrix, built in place (memory: 8 n^2 bytes, plus one row block)."""
     sq = np.einsum('ij,ij->i', x, x)
-    dist = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2.0 * (x @ x.T), 0.0))
-    np.fill_diagonal(dist, 0.0)
+    graph = x @ x.T
+    graph *= -2.0
+    graph += sq[:, None]
+    graph += sq[None, :]
+    np.maximum(graph, 0.0, out=graph)
+    np.sqrt(graph, out=graph)
+    np.fill_diagonal(graph, 0.0)
     k = min(min_samples, len(x)) - 1
-    core = np.partition(dist, k, axis=1)[:, k]
-    return np.maximum(dist, np.maximum(core[:, None], core[None, :]))
+    core = np.empty(len(x))
+    for start in range(0, len(x), _ROW_BLOCK):
+        block = graph[start:start + _ROW_BLOCK]
+        core[start:start + len(block)] = np.partition(block, k, axis=1)[:, k]
+    np.maximum(graph, core[:, None], out=graph)
+    np.maximum(graph, core[None, :], out=graph)
+    return graph
 
 
 def _mst(graph: np.ndarray) -> list[tuple[int, int, float]]:

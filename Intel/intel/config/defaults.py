@@ -532,6 +532,9 @@ class ThemeAssignCfg(Section):
     judge_item_chars: Count = 200             # each cut to this length
     judge_theme_chars: Count = 160            # theme description cut to this length
     judge_memory_size: Count = 2000           # last verdicts remembered (same candidates -> no new call)
+    # a band story waits for the judge budget at most this many rounds, then keeps its themes (or stays in
+    # the pool) as if the LLM were down; stories deferred in a round sit out the next round's window
+    judge_max_defers: Count = 3
     story_max_items: Count = 200              # newest items averaged into a story vector
     centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
     # centroid = normalise(seed_weight x seed + sum of window story vectors): the seed counts as this many

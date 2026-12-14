@@ -478,8 +478,8 @@ class JudgeTest(RoundBase):
         res = self.run_round(llm, s)
         self.assertEqual((res.assigned, res.deferred), ([sid(1)], [sid(2)]))
         self.assertIsNone(self.get_story(2).assigned_at)
-        res = self.run_round(llm, s)
-        self.assertEqual(res.assigned, [sid(2)])
+        self.assertEqual(self.run_round(llm, s).assigned, [])      # sits out one window
+        self.assertEqual(self.run_round(llm, s).assigned, [sid(2)])
 
     def test_band_keeps_current_primary_without_a_call(self):
         self.story(1, e(0))
@@ -524,6 +524,34 @@ class JudgeTest(RoundBase):
         self.item(sid(1), self.band, minutes=20)
         self.run_round(llm)
         self.assertEqual(llm.calls, 2)
+
+    def test_band_backlog_does_not_block_a_clear_story(self):
+        # a band backlog (6) larger than the window (3) and a judge draining 1 a round: stories deferred
+        # last round leave the window, so a newer clear story gets in by the second round
+        s = settings(max_per_round=3, judge_max_stories=1, judge_calls_per_round=1)
+        llm = judge_llm()
+        for n in range(6):
+            self.story(100 + n, self.band, minutes=n)
+        self.run_round(llm, s)
+        self.story(1, e(0), minutes=50)                         # clear for theme 1, newest
+        rounds = 0
+        while sid(1) not in self.run_round(llm, s).assigned and rounds < 5:
+            rounds += 1
+        self.assertLessEqual(rounds, 1)
+        self.assertEqual(self.get_story(1).primary_theme_id, self.a)
+
+    def test_deferral_is_bounded(self):
+        for n in (1, 2, 3):
+            self.story(n, self.band, minutes=n)
+        s = settings(judge_max_stories=1, judge_calls_per_round=1, judge_max_defers=1)
+        llm = judge_llm()
+        res = self.run_round(llm, s)
+        self.assertEqual((res.pooled, res.deferred), ([sid(1)], [sid(2), sid(3)]))
+        res = self.run_round(llm, s)                         # deferred last round: out of the window
+        self.assertEqual((res.pooled, res.deferred), ([], []))
+        res = self.run_round(llm, s)
+        self.assertEqual((sorted(res.pooled), res.deferred), ([sid(2), sid(3)], []))
+        self.assertEqual(llm.calls, 2)                       # story 3 pooled without a call
 
     def test_judge_off_pools_the_band(self):
         self.story(1, self.band)

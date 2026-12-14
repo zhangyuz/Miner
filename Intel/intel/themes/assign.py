@@ -281,6 +281,8 @@ class _Memory:
     # story -> {'c': sorted candidate ids the judge saw, 'v': its verdict or None}: a story whose band
     # candidates are unchanged gets the same verdict without a new call
     judged: dict[str, dict] = field(default_factory=dict)
+    deferred: dict[str, int] = field(default_factory=dict)     # story -> rounds it waited for the judge
+    last_deferred: list[str] = field(default_factory=list)     # deferred last round: out of this window
     dirty: bool = False
 
     @classmethod
@@ -293,7 +295,8 @@ class _Memory:
         except ValueError:
             log.warning('unreadable %s row; starting with an empty memory', MEMORY)
             return cls()
-        return cls(refresh=set(raw.get('refresh', [])), judged=dict(raw.get('judged', {})))
+        return cls(refresh=set(raw.get('refresh', [])), judged=dict(raw.get('judged', {})),
+                   deferred=dict(raw.get('deferred', {})), last_deferred=list(raw.get('last_deferred', [])))
 
     def remember(self, story_id: str, candidates: Sequence[str], verdict: str | None) -> None:
         self.judged.pop(story_id, None)                # re-insert: newest last
@@ -302,8 +305,10 @@ class _Memory:
 
     def save(self, db: Database, now: datetime, keep: int) -> None:
         judged = dict(list(self.judged.items())[-keep:])
+        self.deferred = dict(list(self.deferred.items())[-keep:])
         upsert(db, StageState(name=MEMORY, watermark=now, last_error=json.dumps(
-            {'refresh': sorted(self.refresh), 'judged': judged})))
+            {'refresh': sorted(self.refresh), 'judged': judged, 'deferred': self.deferred,
+             'last_deferred': self.last_deferred})))
         self.judged, self.dirty = judged, False
 
 
@@ -386,8 +391,13 @@ class _Round:
         return sorted(out.values(), key=lambda s: (s.first_seen, s.story_id)), boundary
 
     def pending(self, limit: int) -> list[Story]:
-        return find(self.db, Story, {'merged_into': None, 'assigned_at': None},
-                    sort=[('first_seen', 1), ('story_id', 1)], limit=limit) if limit > 0 else []
+        """Never-assigned live stories, oldest first; those deferred last round sit this one out, so a
+        band backlog larger than the window cannot hold newer stories back."""
+        flt: dict = {'merged_into': None, 'assigned_at': None}
+        if self.memory.last_deferred:
+            flt['story_id'] = {'$nin': self.memory.last_deferred}
+        return find(self.db, Story, flt, sort=[('first_seen', 1), ('story_id', 1)],
+                    limit=limit) if limit > 0 else []
 
     # ------------------------------------------------------------ decisions
 
@@ -460,7 +470,15 @@ class _Round:
             if down:
                 decided.extend(self.keep_existing(d) for d in group)
             elif n >= cfg.judge_calls_per_round:
-                self.result.deferred.extend(d.story.story_id for d in group)
+                for d in group:
+                    waited = self.memory.deferred.get(d.story.story_id, 0)
+                    if waited >= cfg.judge_max_defers:
+                        log.info('story %s waited %d rounds for the judge: kept as it is',
+                                 d.story.story_id, waited)
+                        decided.append(self.keep_existing(d))
+                    else:
+                        self.memory.deferred[d.story.story_id] = waited + 1
+                        self.result.deferred.append(d.story.story_id)
             else:
                 down = not self._ask(group, members)
                 decided.extend(self.keep_existing(d) if down else d for d in group)
@@ -503,7 +521,14 @@ class _Round:
         return out
 
     def owe_refresh(self, decisions: list[_Decision]) -> None:
-        """Record (before any story write) every theme the writes will change."""
+        """Record (before any story write) every theme the writes will change, and this round's deferrals
+        (stories decided now no longer wait)."""
+        for d in decisions:
+            if self.memory.deferred.pop(d.story.story_id, None) is not None:
+                self.memory.dirty = True
+        if self.memory.last_deferred != self.result.deferred:
+            self.memory.last_deferred = list(self.result.deferred)
+            self.memory.dirty = True
         owed = set().union(*(self.themes_of(d) for d in decisions)) if decisions else set()
         if not owed <= self.memory.refresh:
             self.memory.refresh |= owed

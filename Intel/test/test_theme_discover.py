@@ -316,6 +316,55 @@ class DiscoverRoundTest(DiscoverDbTest):
         # the prompt offered the existing theme by id
         self.assertIn(survivor, client.requests[0][1])
 
+    def test_attach_crash_never_leaves_stale_payload(self):
+        """Attach writes item payloads first, then the story (the commit point, as WP4.1's
+        set_story_themes): a crash at either write never leaves a committed story with stale payloads,
+        and the next round finishes the attachment."""
+        real_payload, real_fields = disc.VectorStore.set_item_payload, disc.set_fields
+
+        def payload_boom(vectors, ids, **kw):
+            raise RuntimeError('qdrant went away')
+
+        def story_boom(db, cls, query, **fields):
+            if cls is Story and 'primary_theme_id' in fields:
+                raise RuntimeError('mongo went away')
+            return real_fields(db, cls, query, **fields)
+
+        crashes = {'payload': mock.patch.object(disc.VectorStore, 'set_item_payload', payload_boom),
+                   'story': mock.patch.object(disc, 'set_fields', story_boom)}
+        for name, patch in crashes.items():
+            with self.subTest(name):
+                for coll in ('intel_story', 'intel_item', 'intel_theme'):
+                    self.db[coll].delete_many({})
+                survivor = new_theme_id()
+                old = datetime(2026, 11, 1)
+                insert_new(self.db, [Theme(theme_id=survivor, name_zh='核电', name_en='Nuclear',
+                                           first_seen=old, last_active=old)])
+                self.vectors.upsert_theme(survivor, centroid=unit((0, 1)), seed=unit((0, 1)),
+                                          status='active', last_active=old)
+                a = self.theme_a()
+                self.group_b()
+                self.noise()
+                client = self.llm(('reactor', {**A_NAME, 'duplicate_of': survivor}))
+                with patch:
+                    res = self.run_round(client)
+                self.assertFalse(res.ok)
+                self.assertIs(disc.VectorStore.set_item_payload, real_payload)
+                payload = self.payload_themes()
+                for sid in a:                          # committed => its payloads say so
+                    story = get(self.db, Story, story_id=sid)
+                    if story.primary_theme_id is not None:
+                        for item in find(self.db, Item, {'story_id': sid}):
+                            self.assertEqual(payload[item.item_id],
+                                             [story.primary_theme_id, *story.secondary_theme_ids])
+                res = self.run_round(client, now=NOW + timedelta(hours=2))
+                self.assertTrue(res.ok, res.errors)
+                self.assertEqual({self.primary(s) for s in a}, {survivor})
+                payload = self.payload_themes()
+                for sid in a:
+                    for item in find(self.db, Item, {'story_id': sid}):
+                        self.assertEqual(payload[item.item_id], [survivor])
+
     def test_unknown_duplicate_creates(self):
         self.pool()
         res = self.run_round(self.llm(('reactor', {**A_NAME, 'duplicate_of': 'th_000000000000'})))

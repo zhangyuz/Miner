@@ -27,7 +27,8 @@ Creating a theme writes, in this order: member stories' ``primary_theme_id`` (th
 Qdrant payload ``theme_ids`` → the Qdrant theme point (centroid = seed) → the Mongo theme (the commit point).
 ``repair`` finds stories whose primary theme is not in Mongo (themes are never deleted, so only an unfinished
 creation leaves them), puts them back in the pool and deletes the Qdrant point: a crash therefore never leaves
-a second theme, the cluster is simply proposed again. Single writer: the round runs on ``intel_process``
+a second theme, the cluster is simply proposed again. Attaching to an existing theme writes per story its items'
+payload first, then the story (the commit point; WP4.1 ``set_story_themes``' order). Single writer: the round runs on ``intel_process``
 (concurrency 1), never beside story clustering or theme assignment.
 """
 from __future__ import annotations
@@ -370,15 +371,23 @@ class _Round:
 
     # ------------------------------------------------------------ writes
 
+    def _story_write(self, story: Story, theme_id: str) -> None:
+        """Primary theme, secondaries without it and ``assigned_at`` = now (WP4.1 then does not re-decide
+        a story clustered after its last assignment)."""
+        set_fields(self.db, Story, {'story_id': story.story_id}, primary_theme_id=theme_id,
+                   secondary_theme_ids=[t for t in story.secondary_theme_ids if t != theme_id],
+                   assigned_at=self.now)
+
+    def _payload_write(self, story: Story, theme_id: str) -> None:
+        secondary = [t for t in story.secondary_theme_ids if t != theme_id]
+        self.vectors.set_item_payload([i.item_id for i in self.items[story.story_id]],
+                                      theme_ids=[theme_id, *secondary])
+
     def _claim(self, cand: Candidate, theme_id: str) -> None:
-        """Stories' primary theme (and ``assigned_at`` = now, so WP4.1 does not re-decide a story
-        clustered after its last assignment), then their items' payload (primary + secondaries)."""
+        """New theme: the stories first (the claim ``repair`` undoes), then their items' payload."""
         for story in cand.stories:
-            secondary = [t for t in story.secondary_theme_ids if t != theme_id]
-            set_fields(self.db, Story, {'story_id': story.story_id}, primary_theme_id=theme_id,
-                       secondary_theme_ids=secondary, assigned_at=self.now)
-            self.vectors.set_item_payload([i.item_id for i in self.items[story.story_id]],
-                                          theme_ids=[theme_id, *secondary])
+            self._story_write(story, theme_id)
+            self._payload_write(story, theme_id)
 
     def create(self, cand: Candidate, out: ThemeNameOut, names: tuple[str, str]) -> str:
         cfg, theme_cfg = self.cfg, self.settings.theme
@@ -402,7 +411,12 @@ class _Round:
         return theme.theme_id
 
     def attach(self, cand: Candidate, theme: Theme) -> None:
-        self._claim(cand, theme.theme_id)
+        """Existing theme: per story its items' payload first, then the story (the commit point), as
+        WP4.1's ``set_story_themes``: a crash leaves the story in the pool, never a committed story with
+        stale payloads."""
+        for story in cand.stories:
+            self._payload_write(story, theme.theme_id)
+            self._story_write(story, theme.theme_id)
         if cand.last_seen > theme.last_active:
             set_fields(self.db, Theme, {'theme_id': theme.theme_id}, last_active=cand.last_seen)
             self.vectors.update_theme(theme.theme_id, last_active=cand.last_seen)

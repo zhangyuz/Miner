@@ -100,7 +100,7 @@ class _Day:
         start = self.as_of - DAY
         counts = self.ctx.data(theme, start, self.as_of).counts(start, self.as_of, cfg)
         trend = attention_trend(trend_rows(self.db, theme.theme_id, self.as_of, cfg),
-                                floor_hour(theme.first_seen), self.as_of, cfg)
+                                floor_hour(theme.first_seen), self.as_of, cfg, self.ctx.covered_from)
         return attention_fields(theme, counts, trend, self.ctx.rss_total(start, self.as_of),
                                 gdelt_breadth.share_for(self.ctx.gdelt, theme.theme_id, self.as_of),
                                 self.as_of, cfg)

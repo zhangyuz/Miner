@@ -33,8 +33,16 @@ class DueHoursTest(unittest.TestCase):
     def test_never_before_the_first_hour_nor_the_backfill_limit(self):
         got = due_hours([], END - timedelta(hours=2, minutes=30), END, CFG)
         self.assertEqual(got[0], END - timedelta(hours=3))
-        got = due_hours([], END - timedelta(days=30), END, CFG)
+        got = due_hours([END - timedelta(days=20)], END - timedelta(days=30), END, CFG)
         self.assertEqual((got[0], len(got)), (END - timedelta(hours=CFG.backfill_hours), CFG.backfill_hours))
+
+    def test_a_theme_without_rows_is_filled_over_its_known_window(self):
+        old_theme = END - timedelta(days=300)
+        got = due_hours([], old_theme, END, CFG)
+        self.assertEqual((got[0], len(got)), (END - timedelta(days=CFG.baseline_days + 1),
+                                              (CFG.baseline_days + 1) * 24))
+        got = due_hours([], old_theme, END, CFG, covered_from=END - timedelta(days=5, minutes=30))
+        self.assertEqual(got[0], END - timedelta(days=5, hours=1))
 
 
 class TrendWindowTest(unittest.TestCase):
@@ -42,6 +50,43 @@ class TrendWindowTest(unittest.TestCase):
         self.assertEqual(trend_start(END + timedelta(minutes=20), CFG), END - timedelta(days=CFG.baseline_days + 1))
         series = hourly_series({}, END - timedelta(days=90), END, CFG)
         self.assertEqual(len(series), (CFG.baseline_days + 1) * 24)
+
+
+def hourly_items(story_id, start, end, author='syn_steady'):
+    out, at = [], start
+    while at < end:
+        out.append(item(story_id, at + timedelta(minutes=5), author))
+        at += timedelta(hours=1)
+    return out
+
+
+class ColdStartTest(IntelDbTestCase):
+    def test_old_theme_right_after_collection_start_has_no_trend(self):
+        collection = END - timedelta(days=3)
+        st = story(1, collection, END, primary=T1)
+        store(self.db, themes=[theme(1, END - timedelta(days=200))], stories=[st],
+              items=hourly_items(st.story_id, collection, END))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        last = hourly(self.db)[END - timedelta(hours=1)]
+        self.assertEqual(last.mentions_w, 1.0)
+        self.assertEqual((last.attn_ratio, last.attn_accel, last.attn_z30), (None, None, None))
+
+    def test_new_theme_with_ten_day_old_stories_is_backfilled_whole_after_warm_up(self):
+        collection = END - timedelta(days=20)
+        born = END - timedelta(days=10)
+        other = story(9, collection, collection)
+        st = story(1, born, END, primary=T1)
+        store(self.db, themes=[theme(1, born)], stories=[other, st],
+              items=[item(other.story_id, collection, 'syn_first'), *hourly_items(st.story_id, born, END)])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        rows = hourly(self.db)
+        self.assertEqual(min(rows), born)
+        self.assertEqual(len(rows), 10 * 24)
+        steady = {ts: 1.0 for ts in rows}
+        expected = attention_trend(steady, born, END, CFG, covered_from=collection)
+        last = rows[END - timedelta(hours=1)]
+        self.assertAlmostEqual(last.attn_ratio, expected.attn_ratio)
+        self.assertLess(last.attn_ratio, 2.0)
 
 
 class BackfillTrendTest(IntelDbTestCase):
@@ -53,7 +98,7 @@ class BackfillTrendTest(IntelDbTestCase):
         for ts, value in seeded.items():
             upsert(self.db, ThemeMetric(theme_id=T1, period='hour', ts=ts, mentions_w=value))
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
-        expected = attention_trend(seeded, first, gap + timedelta(hours=1), CFG)
+        expected = attention_trend(seeded, first, gap + timedelta(hours=1), CFG, covered_from=None)
         got = hourly(self.db)[gap]
         self.assertEqual((got.attn_ratio, got.attn_accel, got.attn_z30),
                          (expected.attn_ratio, expected.attn_accel, expected.attn_z30))
@@ -137,7 +182,7 @@ class HourlyRoundTest(IntelDbTestCase):
     def test_trend_fields_follow_the_series(self):
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         self.assertIsNone(hourly(self.db)[END - timedelta(hours=1)].attn_ratio)
-        settings = IntelSettings.model_validate({'attention': {'min_long_ewma': 0.001}})
+        settings = IntelSettings.model_validate({'attention': {'min_long_ewma': 0.001, 'min_history_days': 0}})
         run_theme_metrics_round(self.db, settings, now=NOW)
         last = hourly(self.db)[END - timedelta(hours=1)]
         self.assertGreater(last.attn_ratio, 1.0)

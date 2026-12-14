@@ -213,6 +213,35 @@ class TrendTest(unittest.TestCase):
         got = attention_trend(series(values), first_hour=AS_OF - timedelta(hours=48), as_of=AS_OF, cfg=cfg)
         self.assertIsNotNone(got.attn_ratio)
 
+    def test_steady_attention_after_collection_start_warms_up_then_reads_flat(self):
+        collection = AS_OF - timedelta(days=12)
+        rows = series([10] * 24 * 12)
+        theme_born = AS_OF - timedelta(days=200)
+        for days in (1, 3, CFG.min_history_days - 1):
+            with self.subTest(days=days):
+                early = attention_trend(rows, theme_born, collection + timedelta(days=days), CFG,
+                                        covered_from=collection)
+                self.assertEqual((early.attn_ratio, early.attn_accel, early.attn_z30), (None, None, None))
+        for days in (CFG.min_history_days, 12):
+            with self.subTest(days=days):
+                got = attention_trend(rows, theme_born, collection + timedelta(days=days), CFG,
+                                      covered_from=collection)
+                self.assertAlmostEqual(got.attn_ratio, 1.0, places=6)
+                self.assertAlmostEqual(got.attn_accel, 0.0, places=6)
+        got = attention_trend(rows, theme_born, AS_OF, CFG, covered_from=collection)
+        self.assertAlmostEqual(got.attn_z30, 0.0)
+
+    def test_a_theme_born_after_collection_start_starts_from_zero(self):
+        collection = AS_OF - timedelta(days=20)
+        born = AS_OF - timedelta(days=2)
+        rows = series([10] * 48)
+        got = attention_trend(rows, born, AS_OF, CFG, covered_from=collection)
+        self.assertGreater(got.attn_ratio, 3.0)
+
+    def test_seeded_ewma(self):
+        self.assertEqual(ewma([], 24, seed=5.0), 5.0)
+        self.assertAlmostEqual(ewma([5.0, 5.0], 24, seed=5.0), 5.0)
+
     def test_no_nan_anywhere(self):
         got = attention_trend(series([0] * 24 * 31), first_hour=AS_OF - timedelta(days=60), as_of=AS_OF,
                               cfg=CFG)

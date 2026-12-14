@@ -41,6 +41,11 @@ class ScoringConfigTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             ScoreCfg(fade_weights=weights)
 
+    def test_warm_up_fits_in_the_baseline(self):
+        with self.assertRaises(ValidationError):
+            AttentionCfg(min_history_days=31, baseline_days=30)
+        self.assertEqual(AttentionCfg(min_history_days=30, baseline_days=30).min_history_days, 30)
+
     def test_short_half_life_must_be_below_long(self):
         with self.assertRaises(ValidationError):
             AttentionCfg(short_half_life_hours=200, long_half_life_hours=168)

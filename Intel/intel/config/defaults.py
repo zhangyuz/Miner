@@ -917,7 +917,10 @@ class AttentionCfg(Section):
     ``new_author_days``: an author is new when the theme saw nothing from them this many days before.
     ``min_directional_weight``: sentiment needs this much bullish plus bearish vote weight.
     ``refresh_hours``: the newest hourly rows recomputed every round (late annotations, assignments).
-    ``backfill_hours``: missing hourly rows are filled this far back (outage, newly discovered theme).
+    ``backfill_hours``: missing hourly rows are filled this far back (outage); a theme without any hourly
+    row is filled over its whole known trend window once.
+    ``min_history_days``: trend fields are None until collection covers this many days of the trend
+    window (cold start: earlier hours are unknown, not zero).
     ``reactivated_days``: a theme reactivated this recently counts as reactivated.
     ``gdelt_*``: a GDELT day is valid when its monitored-article ``norm`` is at least
     ``gdelt_min_norm_ratio`` times the median norm of the ``gdelt_baseline_days`` before it (with at least
@@ -936,6 +939,7 @@ class AttentionCfg(Section):
     min_directional_weight: Positive = 1.0
     refresh_hours: Hours = 3
     backfill_hours: Hours = 72
+    min_history_days: Annotated[int, Field(ge=0)] = 7
     reactivated_days: Count = 7
     gdelt_baseline_days: Count = 90
     gdelt_min_norm_ratio: Positive = 0.5
@@ -946,6 +950,8 @@ class AttentionCfg(Section):
     def _half_lives_ordered(self) -> AttentionCfg:
         if self.short_half_life_hours >= self.long_half_life_hours:
             raise ValueError('short_half_life_hours must be below long_half_life_hours')
+        if self.min_history_days > self.baseline_days:
+            raise ValueError('min_history_days must not exceed baseline_days')
         return self
 
 

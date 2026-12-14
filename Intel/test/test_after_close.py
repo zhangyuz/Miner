@@ -74,7 +74,8 @@ class AfterCloseTest(IntelDbTestCase):
         bars(self.db)
         first = datetime(2026, 12, 7)
         st = story(1, first, AS_OF, primary=T1)
-        store(self.db, themes=[theme(1, first, basket=BASKET)], stories=[st], items=buzz(st.story_id),
+        store(self.db, themes=[theme(1, first, basket=BASKET)], stories=[st],
+              items=[item(None, datetime(2026, 11, 1), 'syn_collector'), *buzz(st.story_id)],
               authors=[x_author(f'syn_big{a}', 500_000) for a in range(20)])
 
     def test_daily_row_stage_and_theme_stage(self):

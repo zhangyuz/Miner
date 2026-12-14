@@ -166,20 +166,20 @@ def news_share(theme_rss_items: int, all_rss_items: int) -> float | None:
     return min(1.0, theme_rss_items / all_rss_items) if all_rss_items > 0 else None
 
 
-def ewma(values: Sequence[float], half_life_hours: float) -> float:
-    """Exponentially weighted mean of an hourly series, oldest first, starting from 0."""
+def ewma(values: Sequence[float], half_life_hours: float, seed: float = 0.0) -> float:
+    """Exponentially weighted mean of an hourly series, oldest first, starting from ``seed``."""
     alpha = 1 - 0.5 ** (1 / half_life_hours)
-    level = 0.0
+    level = seed
     for value in values:
         level = alpha * value + (1 - alpha) * level
     return level
 
 
-def _ratio(values: Sequence[float], cfg: AttentionCfg) -> float | None:
-    long = ewma(values, cfg.long_half_life_hours)
+def _ratio(values: Sequence[float], seed: float, cfg: AttentionCfg) -> float | None:
+    long = ewma(values, cfg.long_half_life_hours, seed)
     if long < cfg.min_long_ewma:
         return None
-    return ewma(values, cfg.short_half_life_hours) / long
+    return ewma(values, cfg.short_half_life_hours, seed) / long
 
 
 def trend_start(as_of: datetime, cfg: AttentionCfg) -> datetime:
@@ -187,12 +187,19 @@ def trend_start(as_of: datetime, cfg: AttentionCfg) -> datetime:
     return floor_hour(as_of) - timedelta(days=cfg.baseline_days + 1)
 
 
+def known_since(as_of: datetime, covered_from: datetime | None, cfg: AttentionCfg) -> datetime:
+    """The oldest hour of the trend window with collected data: the window start, or the hour collection
+    started when that is later (earlier hours are unknown, not zero). ``covered_from`` None: whole window."""
+    start = trend_start(as_of, cfg)
+    return start if covered_from is None else max(start, floor_hour(covered_from))
+
+
 def hourly_series(rows: Mapping[datetime, float], first_hour: datetime, as_of: datetime,
-                  cfg: AttentionCfg) -> list[float]:
+                  cfg: AttentionCfg, covered_from: datetime | None = None) -> list[float]:
     """``mentions_w`` per hour, oldest first, for the hours from the later of ``first_hour`` and
-    ``baseline_days + 1`` days before ``as_of`` up to the hour before ``as_of``; no row reads as 0."""
+    ``known_since`` up to the hour before ``as_of``; no row reads as 0."""
     end = floor_hour(as_of)
-    hour = max(floor_hour(first_hour), trend_start(as_of, cfg))
+    hour = max(floor_hour(first_hour), known_since(as_of, covered_from, cfg))
     values = []
     while hour < end:
         values.append(rows.get(hour) or 0.0)
@@ -211,13 +218,19 @@ def _z_score(values: Sequence[float], cfg: AttentionCfg) -> float | None:
 
 
 def attention_trend(rows: Mapping[datetime, float], first_hour: datetime, as_of: datetime,
-                    cfg: AttentionCfg) -> Trend:
+                    cfg: AttentionCfg, covered_from: datetime | None = None) -> Trend:
     """``attn_ratio`` (short/long EWMA), ``attn_accel`` (ratio change over ``accel_lag_hours``) and
-    ``attn_z30`` from the hourly ``mentions_w`` rows before ``as_of`` (ruling 6)."""
-    values = hourly_series(rows, first_hour, as_of, cfg)
-    ratio = _ratio(values, cfg)
+    ``attn_z30`` from the hourly ``mentions_w`` rows before ``as_of`` (ruling 6). All None while fewer than
+    ``min_history_days`` of the window are covered by collection (warm-up). A theme older than its known
+    hours seeds both EWMAs with the mean of its first known day; a theme born inside them starts at 0."""
+    known = known_since(as_of, covered_from, cfg)
+    if floor_hour(as_of) - known < timedelta(days=cfg.min_history_days):
+        return Trend(attn_ratio=None, attn_accel=None, attn_z30=None)
+    values = hourly_series(rows, first_hour, as_of, cfg, covered_from)
+    seed = fmean(values[:DAY_HOURS]) if floor_hour(first_hour) < known and values else 0.0
+    ratio = _ratio(values, seed, cfg)
     lag = cfg.accel_lag_hours
-    earlier = _ratio(values[:-lag], cfg) if len(values) > lag else None
+    earlier = _ratio(values[:-lag], seed, cfg) if len(values) > lag else None
     accel = ratio - earlier if ratio is not None and earlier is not None else None
     return Trend(attn_ratio=finite_or_none(ratio), attn_accel=finite_or_none(accel),
                  attn_z30=finite_or_none(_z_score(values, cfg)))
@@ -326,10 +339,12 @@ class ThemeData:
 
 
 class RoundContext:
-    """Per-round reads shared by every theme: source weights, theme families, GDELT state, RSS counts."""
+    """Per-round reads shared by every theme: source weights, theme families, GDELT state, RSS counts and
+    when collection started (``covered_from``)."""
 
     def __init__(self, db: Database, settings: IntelSettings):
         self.db, self.settings = db, settings
+        self.covered_from = collection_start(db)
         self.source_weights = {s.key: s.weight for s in find(db, Source, {})}
         self.families = theme_families(find(db, Theme, {}))
         self.gdelt = get(db, StageState, name=gdelt_breadth.STATE_NAME)
@@ -371,17 +386,25 @@ def stored_hours(db: Database, theme_id: str, start: datetime, end: datetime) ->
     return {row.ts: row.mentions_w or 0.0 for row in rows}
 
 
+def collection_start(db: Database) -> datetime | None:
+    """When collection started: the earliest ``fetched_at`` of any item (indexed; None before any item)."""
+    first = _item_collection(db).find_one({}, {'fetched_at': 1, '_id': 0}, sort=[('fetched_at', 1)])
+    return first['fetched_at'] if first else None
+
+
 def trend_rows(db: Database, theme_id: str, as_of: datetime, cfg: AttentionCfg) -> dict[datetime, float]:
     """The stored hours a trend at ``as_of`` reads."""
     return stored_hours(db, theme_id, trend_start(as_of, cfg), as_of)
 
 
-def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime,
-              cfg: AttentionCfg) -> list[datetime]:
+def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime, cfg: AttentionCfg,
+              covered_from: datetime | None = None) -> list[datetime]:
     """Hours to (re)compute before ``end``: the newest ``refresh_hours`` and every hour without a row
-    within ``backfill_hours``, never before the theme's first hour; oldest first."""
+    within ``backfill_hours``, never before the theme's first hour; oldest first. A theme without any
+    stored row is backfilled over its whole known trend window once."""
     have = set(stored)
-    hour = max(floor_hour(first_hour), end - cfg.backfill_hours * HOUR)
+    oldest = end - cfg.backfill_hours * HOUR if have else known_since(end, covered_from, cfg)
+    hour = max(floor_hour(first_hour), oldest)
     refresh_from = end - cfg.refresh_hours * HOUR
     due = []
     while hour < end:
@@ -396,7 +419,7 @@ def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
     cfg = ctx.settings.attention
     first_hour = floor_hour(theme.first_seen)
     rows = stored_hours(ctx.db, theme.theme_id, trend_start(end, cfg) - cfg.backfill_hours * HOUR, end)
-    due = due_hours(rows, first_hour, end, cfg)
+    due = due_hours(rows, first_hour, end, cfg, ctx.covered_from)
     if not due:
         return 0
     data = ctx.data(theme, due[0], end)
@@ -404,7 +427,7 @@ def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
         as_of = hour + HOUR
         counts = data.counts(hour, as_of, cfg)
         rows[hour] = counts.mentions_w
-        fields = attention_fields(theme, counts, attention_trend(rows, first_hour, as_of, cfg),
+        fields = attention_fields(theme, counts, attention_trend(rows, first_hour, as_of, cfg, ctx.covered_from),
                                   ctx.rss_total(hour, as_of),
                                   gdelt_breadth.share_for(ctx.gdelt, theme.theme_id, as_of), as_of, cfg)
         upsert(ctx.db, ThemeMetric(theme_id=theme.theme_id, period=Period.HOUR, ts=hour, **fields))

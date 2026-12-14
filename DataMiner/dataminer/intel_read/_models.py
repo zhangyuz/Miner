@@ -83,10 +83,13 @@ class ItemPage(BaseModel):
         'polling: pass as fetched_since/fetched_since_id next time, null when nothing new (keep yours)'))
 
 
+_STORY_PIPELINE_BOOKKEEPING = frozenset({
+    'assigned_at', 'breaking_checked_at', 'breaking_checked_authors', 'breaking_check_requests',
+    'breaking_reason', 'discover_rejected_at', 'discover_failed_at'})
+
+
 class StoryView(View):
-    OMITTED: ClassVar[frozenset[str]] = frozenset({    # pipeline bookkeeping
-        'assigned_at', 'breaking_checked_at', 'breaking_checked_authors', 'breaking_check_requests',
-        'breaking_reason', 'discover_rejected_at', 'discover_failed_at'})
+    OMITTED: ClassVar[frozenset[str]] = _STORY_PIPELINE_BOOKKEEPING
     story_id: str
     first_seen: UtcTime
     last_seen: UtcTime
@@ -119,8 +122,11 @@ class LineageEventView(View):
     other_id: str | None = None
 
 
+_SERVED_BY_THEME_DETAIL = frozenset({'lineage'})
+
+
 class ThemeView(View):
-    OMITTED: ClassVar[frozenset[str]] = frozenset({'lineage'})    # in ThemeDetail
+    OMITTED: ClassVar[frozenset[str]] = _SERVED_BY_THEME_DETAIL
     theme_id: str
     name_zh: str
     name_en: str

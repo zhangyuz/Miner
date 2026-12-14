@@ -2,7 +2,8 @@
 
 Every field is required (nullable where optional) so the structured-output schema is strict. Limits
 the API's schema dialect cannot enforce (string length, symbol shape) are enforced here, after the
-response: an over-long summary is cut, an invalid ticker hint is dropped.
+response: an over-long summary is cut to ``SUMMARY_MAX`` (``contracts.Annotation.summary_zh``'s
+max_length), an invalid ticker hint is dropped (the linker would reject it anyway).
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from intel.contracts import Annotation, EventType, MentionSource, Stance, TickerMention
 
-SUMMARY_MAX = 280           # contracts.Annotation.summary_zh max_length
+SUMMARY_MAX = 280
 
 
 class _Out(BaseModel):
@@ -55,7 +56,7 @@ def to_annotation(out: AnnotationOut, *, model: str, now: datetime) -> Annotatio
         try:
             mention = TickerMention(symbol=hint.symbol, source=MentionSource.LLM, stance=hint.stance)
         except ValidationError:
-            continue                        # not a symbol; the linker would reject it anyway
+            continue
         tickers.setdefault(mention.symbol, mention)
     return Annotation(lang=out.lang.strip().lower(), market_relevant=out.market_relevant,
                       event_type=out.event_type, stance=out.stance, is_fact=out.is_fact,

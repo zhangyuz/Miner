@@ -89,10 +89,10 @@ class TestBreakingCorpus(IntelDbTestCase):
         self.assertLessEqual(len(alert.updates), DEFAULTS.breaking.max_updates_per_alert)
         self.assertTrue(any(u.text.startswith('[authors>=6]') for u in alert.updates))  # it grew to 11
 
-        # every routine flash post young enough to be new reached the LLM and was rejected
+        # every routine flash post still fresh when fetched reached the LLM and was rejected
         slots = {s['item']: s['match'] for s in _json('llm_slots.json')['breaking_confirm'] if 'item' in s}
         prompts = [p for purpose, p in self.client.requests if purpose == 'breaking_confirm']
-        age = timedelta(minutes=DEFAULTS.breaking.max_story_age_minutes)
+        age = timedelta(minutes=DEFAULTS.breaking.flash_max_age_minutes)
         asked = 0
         for item_id in key()['flash_candidates_to_reject']:
             it = self.items[item_id]

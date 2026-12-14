@@ -504,7 +504,11 @@ class BreakingCfg(Section):
     threshold: ``window_minutes``/``min_authors`` supersede ``story.breaking_*`` (same defaults)."""
     window_minutes: Count = 15                # rule: >= min_authors independent authors within this
     min_authors: Count = 3
-    max_story_age_minutes: Count = 120        # newness: story first_seen at most this old
+    # Newness is a recent burst, not the story's age (FOMC/CPI: chatter founds the story hours before the
+    # news): independent authors published within the last window_minutes + burst_lag_minutes (fetch delay).
+    burst_lag_minutes: Annotated[int, Field(ge=0)] = 10
+    flash_max_age_minutes: Count = 60         # a flash item counts while at most this old (RSS lag)
+    rejudge_after_minutes: Count = 120        # a rejected story with a new burst this much later is asked again
     annotation_prefilter: bool = True         # all items annotated, none a breaking_candidate -> reject
     max_confirms_per_round: Count = 5         # LLM calls per round; the rest wait a round
     rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much

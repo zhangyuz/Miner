@@ -156,11 +156,34 @@ class TestRule(_Base):
         res = self.go(fake(('', YES)))
         self.assertEqual(sorted(res.alerted), sorted([a, b]))
 
-    def test_old_story_not_new(self):
+    def test_stale_burst_not_a_candidate(self):
+        cfg = DEFAULTS.breaking
         self.burst(3, start=-200)
+        self.story([self.item('flash.example.com', -cfg.flash_max_age_minutes - 5, source='rss:flash',
+                              text='old wire post')])
         client = fake(('', YES))
-        res = self.go(client, minute=-190 + DEFAULTS.breaking.max_story_age_minutes + 5)
+        res = self.go(client, minute=-196 + cfg.window_minutes + cfg.burst_lag_minutes + 1)
+        res = self.go(client, minute=0)
         self.assertEqual((res.alerted, client.calls), ([], 0))
+
+    def test_burst_inside_an_older_story_alerts(self):
+        """FOMC/CPI/earnings: chatter founds the story hours before the real burst joins it."""
+        chatter = self.item('preview', -180, text='FOMC preview: no change expected')
+        sid = self.story([chatter] + [self.item(f'live{k}', k) for k in range(4)])
+        client = fake(('', YES))
+        res = self.go(client, minute=6)
+        self.assertEqual(res.alerted, [sid])
+        prompt = client.requests[0][1]
+        self.assertLess(prompt.index('live0'), prompt.index('preview'))      # the burst first
+
+    def test_rejected_story_asked_again_on_a_later_burst(self):
+        sid = self.burst(3)
+        client = fake(('', NO))
+        self.go(client)
+        later = DEFAULTS.breaking.rejudge_after_minutes + 10
+        self.story([self.item(f'again{k}', later + k) for k in range(3)], sid=sid)
+        self.go(client, minute=later + 4)
+        self.assertEqual(client.calls, 2)
 
     def test_merged_story_ignored(self):
         sid = self.burst(3)
@@ -276,14 +299,14 @@ class TestConfirm(_Base):
 
     def test_confirm_cap_per_round(self):
         for k in range(3):
-            self.burst(3, start=k * 20, text=f'event {k}')
+            self.burst(3, start=k * 3, text=f'event {k}')
         settings = DEFAULTS.model_copy(update={'breaking': DEFAULTS.breaking.model_copy(
             update={'max_confirms_per_round': 2})})
         client = fake(('', YES))
-        res = self.go(client, minute=50, settings=settings)
+        res = self.go(client, minute=12, settings=settings)
         self.assertEqual((client.calls, res.saved), (2, 2))
         self.assertIn(NOTE_CAP, res.skipped)
-        self.assertEqual(self.go(client, minute=51, settings=settings).saved, 1)
+        self.assertEqual(self.go(client, minute=13, settings=settings).saved, 1)
 
 
 class TestLlmDown(_Base):

@@ -19,8 +19,10 @@
 
 A story's *family* is itself plus the stories folded into it; a family holding an alert never claims another, so
 an event alerts once however clustering splits and merges it. When the LLM cannot judge (no key, over budget,
-or failing past ``hold_minutes``) a multi-author burst still alerts, marked unconfirmed; a flash-only candidate
-does not. Judgements are kept on the story (``breaking_checked_at``/``_authors``/``_check_requests``,
+or failing past ``hold_minutes``) a strong burst (``unconfirmed_min_authors`` authors or
+``unconfirmed_min_families`` source families) still alerts, marked unconfirmed, at most
+``unconfirmed_max_per_hour``; a flash-only candidate does not. LLM judging stops for the round after
+``max_confirms_per_round`` requests or ``round_budget_s`` seconds. Judgements are kept on the story (``breaking_checked_at``/``_authors``/``_check_requests``,
 ``breaking_reason``), so a rejected story is asked again only when it grows, also after a restart.
 
 Single writer: runs in the enrich chain on ``intel_process`` (concurrency 1); a ``pending`` alert seen at the
@@ -43,7 +45,7 @@ from intel.config.defaults import BreakingCfg, IntelSettings
 from intel.contracts import (Alert, AlertKind, AlertUpdate, Item, RoundResult, Source, SourceKind, Story,
                              UtcDatetime, alert_id, utcnow)
 from intel.llm.base import LLMClient, LlmResult, Outcome
-from intel.process.stories import ClusterResult, Member, member, peak_authors, source_kind
+from intel.process.stories import ClusterResult, member, peak_authors, source_kind
 from intel.store import add_to_set, find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)

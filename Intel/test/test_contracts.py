@@ -152,6 +152,12 @@ class ContractsTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             Alert(alert_id='x', kind='breaking', ref_id='st_1', created_at=T0, status='sent')
 
+    def test_story_assigned_at_marks_the_unassigned_pool(self):
+        self.assertIsNone(story().assigned_at)
+        pooled = story(assigned_at=T0)          # assignment ran, no theme fitted
+        self.assertIsNone(pooled.primary_theme_id)
+        self.assertEqual(pooled.assigned_at, T0)
+
     def test_story_merged_into(self):
         live = story()
         self.assertIsNone(live.merged_into)

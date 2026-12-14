@@ -269,6 +269,7 @@ class Story(Contract):
     primary_theme_id: ThemeId | None = None
     secondary_theme_ids: list[ThemeId] = []
     merged_into: StoryId | None = None        # set when clustering folded this story into another
+    assigned_at: UtcDatetime | None = None    # theme assignment ran (null theme = unassigned pool)
 
     @model_validator(mode='after')
     def _consistent(self) -> Story:

@@ -4,6 +4,33 @@
 worker child holds the embedding model: about 2 GB while it loads, about 1.6 GB after, inside the
 container's 3 GB limit. There is room for **one** model per container.
 
+## First deploy
+
+1. **Environment** (`$MINER_ENV`, names in `Deploy/.env.example`): set `ANTHROPIC_API_KEY`,
+   `INTEL_MAIL_RECEIVERS` (comma separated; without it alerts, briefs and health notes only reach the
+   log) and, for X, `INTEL_X_ACCOUNTS` wrapped in single quotes (`deploy.sh` sources the file).
+2. **Spend limit**: give intel its own Anthropic API key in its own workspace and set a monthly
+   spend limit there in the Anthropic Console. The daily USD caps in `llm.daily_usd_caps` are booked
+   by the pipeline itself; the provider-side spend limit is the backstop if they are ever wrong.
+3. **Deploy** intel and Qdrant (see `deploy.sh`), then check both run: `docker ps --filter name=miner-`.
+4. **Seed sources**: with no sources every collector reports an ok round, so health stays green while
+   nothing is collected. `intel.sources` loads no model, so `docker exec` is fine:
+
+   ```bash
+   docker exec miner-intel python -m intel.sources seed                 # default RSS feeds
+   docker exec miner-intel python -m intel.sources add-xlist <list id> --name "<name>"
+   docker exec miner-intel python -m intel.sources add-youtube <UC... id or @handle> --name "<name>"
+   docker exec miner-intel python -m intel.sources list
+   ```
+
+5. **Prune the build cache**: the intel image (onnxruntime, yt-dlp) is large and the Docker VM disk
+   has filled up after deploys before (ENOSPC stopped RabbitMQ and Redis). After every deploy:
+
+   ```bash
+   docker builder prune -f
+   docker system df
+   ```
+
 ## Running intel CLIs
 
 Never `docker exec` a CLI that loads the embedding model (for example

@@ -16,7 +16,7 @@ from ._gemini_cli import (GeminiCLIConfig, GeminiResult, check_gemini_cli_ready,
                            run_gemini_on_file, run_gemini_prompt)
 from ._hash import md5_iterable, md5_str
 from ._log import get_logger
-from ._mail import send_plain_email
+from ._mail import send_html_email, send_plain_email
 from ._redis import get_redis_client
 from ._run_utils import IntradayTaskScheduler, run_parallel, sleep
 from ._singleton_meta import SingletonMeta, SingletonParent
@@ -38,7 +38,7 @@ __all__ = [
     'run_gemini_prompt', 'run_gemini_on_file', 'check_gemini_cli_ready',
     'md5_str', 'md5_iterable',
     'get_logger',
-    'send_plain_email',
+    'send_plain_email', 'send_html_email',
     'get_redis_client',
     'sleep', 'run_parallel', 'IntradayTaskScheduler',
     'SingletonParent', 'SingletonMeta',

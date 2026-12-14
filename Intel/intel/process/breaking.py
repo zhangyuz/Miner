@@ -65,6 +65,7 @@ NOTE_OVER_BUDGET = ('breaking: LLM over its daily budget; multi-author bursts al
 NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
 ABANDONED = 'breaking: an alert was abandoned after the retry window'   # RoundResult error (fixed)
+NOTE_ABANDONED = 'breaking: an alert could not be sent within its retry window and was abandoned'
 _GAVE_UP = 'retry window passed'
 NOTE_BUDGET = 'breaking: round time budget spent; remaining candidates wait a round'
 NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
@@ -454,7 +455,8 @@ class _Round:
 
     def deliver_pending(self) -> None:
         """Retry unsent alerts claimed within ``send_retry_minutes``; one just past it is abandoned (marked
-        failed, the round fails once with ``ABANDONED``). Older ones are outside the scan."""
+        failed, the round fails once with ``ABANDONED``) and reported as ``NOTE_ABANDONED`` while it is in
+        the scan, so health mails it (and retries a failed mail). Older ones are outside the scan."""
         window = timedelta(minutes=self.cfg.send_retry_minutes)
         for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']},
                                            'created_at': {'$gte': self.now - 2 * window}},
@@ -466,6 +468,7 @@ class _Round:
                     log.error('breaking alert %s not sent within the retry window; abandoned',
                               alert.alert_id)
                     self.result.fail(ABANDONED)
+                self.note(NOTE_ABANDONED)
                 continue
             try:
                 story = get(self.db, Story, story_id=self.root(alert.ref_id))

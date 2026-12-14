@@ -586,6 +586,36 @@ class TestDelivery(_Base):
         res = self.go(fake(('', YES)), minute=12 + window)
         self.assertTrue(res.ok, res.errors)
 
+    def abandon_one(self) -> int:
+        window = DEFAULTS.breaking.send_retry_minutes
+        self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        return window
+
+    def test_abandoned_alert_is_a_skip_note_while_in_the_scan(self):
+        """Review B I4: the one-round failure never makes enrich stale, so health must hear of it."""
+        window = self.abandon_one()
+        noted = [brk.NOTE_ABANDONED in self.go(fake(('', YES)), minute=m).skipped
+                 for m in (11 + window, 12 + window, 11 + 2 * window)]
+        self.assertEqual(noted, [True, True, False])
+
+    def test_abandoned_alert_is_mailed_by_health(self):
+        from intel.tasks._stage import run_stage
+        from intel.tasks.process import _run_stages
+        window = self.abandon_one()
+        mails = []
+
+        def breaking_stage(db, settings):
+            return self.go(fake(('', YES)), minute=11 + window)
+
+        with mock.patch('intel.health.send_plain_email', lambda *a: mails.append(a) or True), \
+                mock.patch('intel.health.mail_receivers', return_value=['me@example.com']):
+            run_stage('enrich', lambda db, s: _run_stages(db, s, 'enrich', [('breaking', breaking_stage)]),
+                      db=self.db, settings=DEFAULTS)
+        self.assertEqual([subject for subject, _, _ in mails], ['Intel: enrich skipped'])
+        self.assertIn(brk.NOTE_ABANDONED, mails[0][1])
+
     def test_pending_scan_is_bounded(self):
         window = DEFAULTS.breaking.send_retry_minutes
         insert_new(self.db, [Alert(alert_id='breaking:st_aaaaaaaaaaaa', kind='breaking',

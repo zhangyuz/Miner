@@ -6,12 +6,17 @@ Collect: every ``BatchCollect`` the client delivers is written item by item thro
 ``Annotation`` with its LLM tickers validated against the universe (``Linker``) and merged into
 ``Item.tickers``, or the failure on ``ann_attempts``/``ann_error`` — and only then acked. Delivery is
 at least once, so every write is a replay-safe overwrite or union, and a counted attempt carries the
-batch id (``ann_error`` starts with ``[batch_id]``) so a replayed batch does not count it again.
+batch id (``ann_error`` starts with ``[batch_id]``) so a replayed batch does not count it again. A
+batch whose save fails is not acked: it is delivered again next round and its writes are replayed. A
+failed batch (expired, lost), transient item errors and requests the batch expired (24 h) or canceled
+are not the item's fault: they requeue it without an attempt (``ClaudeClient`` reports the latter as
+FAILED with exactly the errors ``expired`` and ``canceled``).
 
 Submit: the newest eligible items (un-annotated, non-blank, published within ``max_age_days``, fewer
 than ``max_ann_attempts`` failures, not in flight), text cut to ``max_text_chars``. Quota, budget and
 missing-key outcomes end the round quietly; the queue is simply the item collection, so it survives
-and resumes next round. Decisions: ``docs/superpowers/plans/2026-12-13-intel-wp2.3.md``.
+and resumes next round. Skip notes are stable texts (health mails each distinct note once); the
+details go to the log. Decisions: ``docs/superpowers/plans/2026-12-13-intel-wp2.3.md``.
 """
 from __future__ import annotations
 
@@ -32,11 +37,8 @@ from intel.store import SPECS, add_to_set, find, set_fields
 
 log = logging.getLogger(__name__)
 
-# Submit outcomes that mean "not now": stop quietly, the backlog waits for the next round.
-_NOT_NOW = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
-# Item results inside an ended batch that are not the item's fault (the batch hit its 24 h expiry
-# or was canceled): ``ClaudeClient`` reports them as FAILED with exactly these errors.
-_NOT_THE_ITEMS_FAULT = ('expired', 'canceled')
+_OUTCOMES_THAT_WAIT_FOR_NEXT_ROUND = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
+_BATCH_EXPIRED_OR_CANCELED_ERRORS = ('expired', 'canceled')
 
 
 @dataclass
@@ -47,8 +49,6 @@ class AnnotateResult(RoundResult):
     failed_items: int = 0                                # results that cost an attempt
     gave_up: int = 0                                     # items that reached max_ann_attempts
 
-
-# ---------------------------------------------------------------- helpers
 
 def annotation_input(item: Item, cfg: AnnotateCfg) -> Item:
     """The copy of ``item`` that is submitted: text cut to ``max_text_chars`` with a marker saying so.
@@ -100,17 +100,15 @@ def _eligible(settings: IntelSettings, now: datetime) -> dict:
 
 def annotation_backlog(db: Database, settings: IntelSettings, client: LLMClient | None = None) -> int:
     """Items waiting for annotation. Without ``client``: all of them, in flight included (health).
-    With ``client``: only those not in one of its open batches (the enrich chain's trigger)."""
+    With ``client``: only those not in one of its open batches (the enrich chain's trigger). A raw count:
+    the store has no count helper, and ``find()`` would load every transcript."""
     query = _eligible(settings, utcnow())
     if client is not None:
         flying = client.in_flight()
         if flying:
             query['item_id'] = {'$nin': sorted(flying)}
-    # A raw read: the store has no count helper, and find() would load every transcript.
     return db[SPECS[Item].name].count_documents(query)
 
-
-# ---------------------------------------------------------------- collect
 
 def _record_failure(db: Database, settings: IntelSettings, item: Item, error: str, *,
                     counts: bool, marker: str, result: AnnotateResult) -> None:
@@ -161,10 +159,8 @@ def _save_batch(db: Database, settings: IntelSettings, linker: Linker, batch: Ba
             if item.ann is None:
                 result.saved += 1           # a replayed batch rewrites, it does not save anew
             continue
-        # A failed batch (expired, lost), transient item errors and expired/canceled requests are
-        # not the item's fault: they requeue it without an attempt.
         counts = (batch.status == 'ended' and res.outcome != Outcome.RATE_LIMITED
-                  and not (res.outcome == Outcome.FAILED and res.error in _NOT_THE_ITEMS_FAULT))
+                  and not (res.outcome == Outcome.FAILED and res.error in _BATCH_EXPIRED_OR_CANCELED_ERRORS))
         _record_failure(db, settings, item, _describe(res), counts=counts, marker=marker,
                         result=result)
 
@@ -180,7 +176,6 @@ def _collect(db: Database, settings: IntelSettings, client: LLMClient, linker: L
         try:
             _save_batch(db, settings, linker, batch, result)
         except Exception as exc:  # pylint: disable=broad-exception-caught
-            # Not acked: the batch is delivered again next round and the writes are replayed.
             log.exception('annotate: saving batch %s failed', batch.batch_id)
             result.fail(f'batch {batch.batch_id}: save: {type(exc).__name__}: {exc}'[:chars])
             continue
@@ -196,8 +191,6 @@ def _collect(db: Database, settings: IntelSettings, client: LLMClient, linker: L
             result.fail(f'batch {batch.batch_id}: ack: {type(exc).__name__}: {exc}'[:chars])
 
 
-# ---------------------------------------------------------------- submit
-
 def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: AnnotateResult,
             now: datetime) -> None:
     cfg = settings.annotate
@@ -205,7 +198,6 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
     for _ in range(cfg.batches_per_round):
         flying = client.in_flight()
         if len(flying) >= cfg.max_in_flight_items:
-            # Stable note text: health mails each distinct skip note once.
             log.info('annotate submit: %d items in flight (max_in_flight_items %d); waiting',
                      len(flying), cfg.max_in_flight_items)
             result.skip('annotate submit: max_in_flight_items in flight; waiting for collection')
@@ -222,8 +214,7 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
             if failed.item_id in by_id:
                 _record_failure(db, settings, by_id[failed.item_id], f'submit: {_describe(failed)}',
                                 counts=True, marker='', result=result)
-        if sub.outcome in _NOT_NOW:
-            # Stable note (health mails each distinct one once); the details go to the log.
+        if sub.outcome in _OUTCOMES_THAT_WAIT_FOR_NEXT_ROUND:
             log.warning('annotate submit: %s (%s); backlog kept', sub.outcome, sub.error)
             result.skip(f'annotate submit: {sub.outcome}; backlog kept')
             return
@@ -236,19 +227,17 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
             log.info('annotate: batch %s submitted with %d items', sub.batch_id, len(sub.item_ids))
 
 
-# ---------------------------------------------------------------- the stage
-
 def run_annotate_round(db: Database, settings: IntelSettings, client: LLMClient,
                        linker: Linker) -> AnnotateResult:
-    """Collect finished batches (save, then ack), then submit the next batch(es) of the queue."""
+    """Collect finished batches (save, then ack), then submit the next batch(es) of the queue. Below
+    ``tickers.min_universe`` symbols nothing runs: collecting would ack batches whose tickers all fail
+    validation."""
     result = AnnotateResult()
     if len(linker.symbols) < settings.tickers.min_universe:
-        # Collecting now would ack batches whose tickers all fail validation.
         result.fail(f'ticker universe has {len(linker.symbols)} symbols '
                     f'(< {settings.tickers.min_universe}); nothing collected or submitted')
         return result
     if not client.available:
-        # A skip (health mails each distinct note once); the log says it every round.
         note = 'annotate: LLM unavailable (no credentials); backlog kept'
         log.warning(note)
         result.skip(note)

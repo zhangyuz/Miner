@@ -72,6 +72,14 @@ def _at(hhmm: str) -> crontab:
     return crontab(hour=int(hour), minute=int(minute), day_of_week=WEEKDAYS)
 
 
+def _plus(hhmm: str, minutes: int) -> str:
+    hour, minute = map(int, hhmm.split(':'))
+    total = hour * 60 + minute + minutes
+    if total >= 24 * 60:
+        raise ValueError(f'{hhmm} + {minutes} min crosses midnight')
+    return f'{total // 60:02d}:{total % 60:02d}'
+
+
 def _daily_utc(hhmm: str) -> UtcCrontab:
     hour, minute = hhmm.split(':')
     return UtcCrontab(hour=int(hour), minute=int(minute))
@@ -128,6 +136,10 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         at('intel-grade-calls', process.grade_calls, c.after_close_time),
         at('intel-premarket-brief', process.premarket_brief, c.brief_time),
         at('intel-close-report', process.close_report, c.close_report_time),
+        *(at(f'{name}-retry{n}', task, _plus(hhmm, minutes))
+          for name, task, hhmm in (('intel-premarket-brief', process.premarket_brief, c.brief_time),
+                                   ('intel-close-report', process.close_report, c.close_report_time))
+          for n, minutes in enumerate(r.brief_retry_minutes, 1)),
     ]
 
 

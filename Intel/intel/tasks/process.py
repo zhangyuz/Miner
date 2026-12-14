@@ -135,12 +135,18 @@ def run_grade_calls_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 def run_premarket_brief(db: Database, settings: IntelSettings) -> RoundResult:
     """WP7.1 ``intel.deliver.email``: pre-market brief."""
-    raise NotWired('WP7.1 pre-market brief')
+    from detonator import send_html_email  # pylint: disable=import-outside-toplevel
+    from intel.deliver import email  # pylint: disable=import-outside-toplevel
+    from intel.llm import make_client  # pylint: disable=import-outside-toplevel
+    return email.run_premarket_brief(db, settings, make_client(db, settings), send_html_email)
 
 
 def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
     """WP7.1 ``intel.deliver.email``: close report."""
-    raise NotWired('WP7.1 close report')
+    from detonator import send_html_email  # pylint: disable=import-outside-toplevel
+    from intel.deliver import email  # pylint: disable=import-outside-toplevel
+    from intel.llm import make_client  # pylint: disable=import-outside-toplevel
+    return email.run_close_report(db, settings, make_client(db, settings), send_html_email)
 
 
 def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:

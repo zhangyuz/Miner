@@ -408,6 +408,8 @@ class Runtime(Section):
     # A scheduled run left in the queue expires after this share of its interval (P1: 150 s / 3 min).
     expires_fraction: Annotated[float, Field(gt=0, le=1)] = 0.8
     daily_expires_minutes: Minutes = 60          # time-of-day runs (after close, briefs)
+    # Re-runs of each brief/report: a sent one is a no-op, a failed or lost send is retried.
+    brief_retry_minutes: tuple[Minutes, ...] = (30, 60)
     chain_expires_minutes: Minutes = 10          # enrich/annotate enqueued after a round
     error_chars: Count = 500                     # stored error text per stage
     # A health alert claimed but unconfirmed for this many check intervals is resent (crash mid-send).

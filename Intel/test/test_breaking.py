@@ -10,7 +10,7 @@ from intel.contracts import (Alert, Annotation, Item, Source, Story, alert_id)
 from intel.llm.base import LlmResult, Outcome
 from intel.llm.fake import FakeLLM
 from intel.process import breaking as brk
-from intel.process.breaking import (BREAKING_SYSTEM, NOTE_CAP, NOTE_OVER_BUDGET, NOTE_TRANSIENT,
+from intel.process.breaking import (ABANDONED, BREAKING_SYSTEM, NOTE_CAP, NOTE_OVER_BUDGET, NOTE_TRANSIENT,
                                     NOTE_UNAVAILABLE, NOTE_UNCONFIRMED_CAP, NOTE_BUDGET, BreakingMemory, BreakingPayload, BreakingVerdict,
                                     RecentAlert, Sender, build_prompt, run_breaking_round)
 from intel.process.stories import ClusterResult, member, story_id_for, write_story
@@ -483,6 +483,25 @@ class TestDelivery(_Base):
         self.sender.ok = True
         self.go(fake(('', YES)), minute=11 + DEFAULTS.breaking.send_retry_minutes)
         self.assertEqual((self.alerts()[0].status, self.sender.sent), ('failed', []))
+
+    def test_abandoned_alert_is_reported_once(self):
+        window = DEFAULTS.breaking.send_retry_minutes
+        self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        res = self.go(fake(('', YES)), minute=11 + window)
+        self.assertIn(ABANDONED, res.errors)
+        self.assertEqual(self.alerts()[0].last_error, 'retry window passed')
+        res = self.go(fake(('', YES)), minute=12 + window)
+        self.assertTrue(res.ok, res.errors)
+
+    def test_pending_scan_is_bounded(self):
+        window = DEFAULTS.breaking.send_retry_minutes
+        insert_new(self.db, [Alert(alert_id='breaking:st_aaaaaaaaaaaa', kind='breaking',
+                                   ref_id='st_aaaaaaaaaaaa', created_at=T0 - timedelta(minutes=3 * window))])
+        res = self.go(fake(('', YES)), minute=0)
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(self.alerts()[0].status, 'pending')          # outside the scan: untouched
 
     def test_no_senders_logged(self):
         self.burst(3)

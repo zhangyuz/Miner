@@ -59,6 +59,8 @@ NOTE_OVER_BUDGET = ('breaking: LLM over its daily budget; multi-author bursts al
                     'flash-only candidates wait')
 NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
+ABANDONED = 'breaking: an alert was abandoned after the retry window'   # RoundResult error (fixed)
+_GAVE_UP = 'retry window passed'
 NOTE_BUDGET = 'breaking: round time budget spent; remaining candidates wait a round'
 NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
                         'the LLM')
@@ -433,14 +435,19 @@ class _Round:
             self.alerted.setdefault(self.root(alert.ref_id), alert)
 
     def deliver_pending(self) -> None:
+        """Retry unsent alerts claimed within ``send_retry_minutes``; one just past it is abandoned (marked
+        failed, the round fails once with ``ABANDONED``). Older ones are outside the scan."""
         window = timedelta(minutes=self.cfg.send_retry_minutes)
-        for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']}},
+        for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']},
+                                           'created_at': {'$gte': self.now - 2 * window}},
                           sort=[('created_at', 1)]):
             if self.now - alert.created_at > window:
-                if alert.status == 'pending':
+                if alert.last_error != _GAVE_UP:
                     set_fields(self.db, Alert, {'alert_id': alert.alert_id}, status='failed',
-                               last_error='retry window passed')
-                    log.error('breaking alert %s never confirmed sent; giving up', alert.alert_id)
+                               last_error=_GAVE_UP)
+                    log.error('breaking alert %s not sent within the retry window; abandoned',
+                              alert.alert_id)
+                    self.result.fail(ABANDONED)
                 continue
             try:
                 story = get(self.db, Story, story_id=self.root(alert.ref_id))

@@ -473,11 +473,14 @@ class DiscoverRoundTest(DiscoverDbTest):
             with self.subTest(note):
                 self.db.intel_story.delete_many({})
                 self.theme_a()
-                self.theme_a(hours_ago=40)                  # a second cluster, never asked
+                self.cluster(4, 6, 'g', 'reactor second wave')     # a second cluster, never asked
                 self.group_b()
                 self.noise()
                 client = self.llm(('reactor', A_NAME), **kw)
-                res = self.run_round(client)
+                with mock.patch.object(client, 'generate', wraps=client.generate) as generate:
+                    res = self.run_round(client)
+                self.assertEqual(res.candidates, 2)
+                self.assertEqual(generate.call_count, 1)          # the loop stopped after the first
                 self.assertEqual((res.ok, res.saved, res.skipped, self.themes()),
                                  (True, 0, [note], []))
                 self.assertEqual(client.requests, [])

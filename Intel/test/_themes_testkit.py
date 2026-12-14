@@ -126,5 +126,5 @@ class ThemeDbTest(IntelDbTestCase, IntelQdrantTestCase):
 
     def assertVec(self, got, want, places=5):
         self.assertIsNotNone(got)
-        for a, b in zip(got, want):
+        for a, b in zip(got, want, strict=True):
             self.assertAlmostEqual(a, b, places=places)

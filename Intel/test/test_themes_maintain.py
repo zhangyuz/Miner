@@ -2,15 +2,14 @@
 import unittest
 from datetime import timedelta
 
-from intel.contracts import BasketMember, utcnow
+from intel.contracts import BasketMember, Theme
 from intel.process.embed import claim_rebuild_lease
 from intel.scoring.price import basket_weights
 from intel.store import set_fields
-from intel.contracts import Theme
 from intel.themes.assign import set_story_themes
 from intel.themes.maintain import REBUILD_NOTE, run_maintain_round
 
-from _themes_testkit import NOW, T0, ThemeDbTest, at_cos, e, settings, sid, tid
+from _themes_testkit import NOW, ThemeDbTest, at_cos, e, sid, tid
 
 
 class MaintainTest(ThemeDbTest):

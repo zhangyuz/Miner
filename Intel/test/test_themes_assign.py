@@ -1,23 +1,22 @@
 """Theme assignment (WP4.1): config, story vectors, centroids, run_assign_round on test Mongo + test Qdrant.
 
 Vectors are crafted unit vectors written straight into the test Qdrant, so every cosine is exact."""
-import math
 import unittest
 from datetime import timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import StageState, Story, Theme, utcnow
+from intel.contracts import StageState, Story, utcnow
 from intel.llm.fake import FakeLLM
 from intel.process.embed import claim_rebuild_lease
-from intel.store import find, get, set_fields
+from intel.store import find, get
 from intel.store import rebuild_vectors
 from intel.themes import assign as assign_mod
 from intel.themes.assign import (CURSOR, JUDGE_DOWN_NOTE, NO_VECTOR_NOTE, REBUILD_NOTE,
                                  ThemeJudgeOut, mean_vector, refresh_theme, run_assign_round,
                                  set_story_themes, story_vectors, theme_centroid)
 
-from _themes_testkit import (DIM, NOW, T0, ThemeDbTest, at_cos, cos, e, settings, sid, tid, unit)
+from _themes_testkit import (NOW, T0, ThemeDbTest, at_cos, cos, e, settings, sid, tid, unit)
 
 
 class ThemeAssignCfgTest(unittest.TestCase):
@@ -184,6 +183,13 @@ class AssignRoundTest(RoundBase):
         self.assertEqual((got.primary_theme_id, got.secondary_theme_ids), (None, []))
         self.assertIsNotNone(got.assigned_at)
         self.assertEqual((res.pooled, res.judged, llm.calls), ([sid(1)], 0, 0))
+
+    def test_new_story_reactivates_dormant_theme(self):
+        th = self.theme(1, e(0), status='dormant', stage='dormant', last_active=NOW - timedelta(days=5))
+        self.story(1, at_cos(0, 5, 0.9))
+        res = self.run_round()
+        self.assertEqual((res.assigned, res.reactivated), ([sid(1)], [th]))
+        self.assertEqual((self.get_theme(1).status, self.theme_payload(1)['status']), ('active', 'active'))
 
     def test_merged_story_ignored(self):
         self.theme(1, e(0))

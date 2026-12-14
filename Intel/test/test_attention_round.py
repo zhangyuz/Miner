@@ -203,6 +203,19 @@ class DiffusionAndNewsTest(IntelDbTestCase):
         self.assertEqual(row.news_share, 0.25)
         self.assertEqual(row.authors, 3.0)
 
+    def test_big_account_threshold_is_inclusive_and_unknown_authors_are_niche(self):
+        t0 = END - timedelta(hours=1)
+        st = story(6, t0, primary=T1)
+        store(self.db, themes=[theme(1, t0)], stories=[st],
+              authors=[x_author('syn_edge', CFG.big_account_followers)],
+              items=[item(st.story_id, t0 + timedelta(minutes=1), 'syn_edge'),
+                     item(st.story_id, t0 + timedelta(minutes=2), 'syn_unknown')])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(hourly(self.db)[t0].diffusion, 0.5)
+        low_bar = IntelSettings.model_validate({'attention': {'big_account_followers': 1}})
+        run_theme_metrics_round(self.db, low_bar, now=NOW)
+        self.assertEqual(hourly(self.db)[t0].diffusion, 0.5)
+
     def test_new_authors_use_the_thirty_day_lookback(self):
         t0 = END - timedelta(hours=1)
         old = story(8, t0 - timedelta(days=40), primary=T1)

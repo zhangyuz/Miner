@@ -86,8 +86,8 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timel
                                      Resolution.DAY.value)
         except ValueError:
             shares[theme.theme_id] = None
-        except (GdeltRateLimited, GdeltDeadlineExceeded):
-            log.warning('gdelt breadth stopped at %s', theme.theme_id, exc_info=True)
+        except (GdeltRateLimited, GdeltDeadlineExceeded) as exc:
+            log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
             break
         except GdeltError:

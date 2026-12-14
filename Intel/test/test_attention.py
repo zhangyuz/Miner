@@ -201,11 +201,17 @@ class TrendTest(unittest.TestCase):
     def test_z_uses_the_std_when_above_the_floor(self):
         values = []
         for day in range(30):
-            values += [0] * 23 + [4 if day % 2 else 2]
-        values += [0] * 23 + [9]
+            values += [0] * 23 + [6 if day % 2 else 2]
+        values += [0] * 23 + [10]
         got = attention_trend(series(values), first_hour=AS_OF - timedelta(days=60), as_of=AS_OF,
                               cfg=AttentionCfg(z_std_floor=0.1))
-        self.assertAlmostEqual(got.attn_z30, (9 - 3) / 1.0)
+        self.assertAlmostEqual(got.attn_z30, (10 - 4) / 2.0)
+
+    def test_long_ewma_exactly_at_the_minimum_has_a_ratio(self):
+        values = [0.0] * 40 + [3.0] * 8
+        cfg = CFG.model_copy(update={'min_long_ewma': ewma(values, CFG.long_half_life_hours)})
+        got = attention_trend(series(values), first_hour=AS_OF - timedelta(hours=48), as_of=AS_OF, cfg=cfg)
+        self.assertIsNotNone(got.attn_ratio)
 
     def test_no_nan_anywhere(self):
         got = attention_trend(series([0] * 24 * 31), first_hour=AS_OF - timedelta(days=60), as_of=AS_OF,
@@ -223,6 +229,8 @@ class NoveltyTest(unittest.TestCase):
         days = CFG.reactivated_days
         self.assertFalse(is_reactivated(None, AS_OF, CFG))
         self.assertTrue(is_reactivated(AS_OF - timedelta(days=days), AS_OF, CFG))
+        self.assertTrue(is_reactivated(AS_OF, AS_OF, CFG))
+        self.assertTrue(is_reactivated(AS_OF - timedelta(hours=1), AS_OF, CFG))
         self.assertFalse(is_reactivated(AS_OF - timedelta(days=days, seconds=1), AS_OF, CFG))
         self.assertFalse(is_reactivated(AS_OF + timedelta(seconds=1), AS_OF, CFG))
 

@@ -111,3 +111,37 @@ class BriefListsTest(IntelDbTestCase):
         insert_new(self.db, [a_call(4, 'rise', datetime(2026, 12, 10, 22, 0))])
         brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
         self.assertEqual([c.name_zh for c in brief.calls], ['核电'])
+
+
+class BriefOrderTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        first = datetime(2026, 10, 1)
+        store(self.db, themes=[theme(n, first, name_zh=f'主题{n}') for n in (1, 2, 3)])
+
+    def plain_row(self, n, rise=0.0, mentions_w=None):
+        upsert(self.db, ThemeMetric(theme_id=hexid('th', n), period='day', ts=DAY, stage='emerging',
+                                    mentions_w=mentions_w, rise_score=rise, fade_score=0.0,
+                                    contributions={'rise:attn_ratio': rise}))
+
+    def test_rise_list_best_first_from_the_minimum_score(self):
+        floor = DEFAULTS.scores.list_min_score
+        self.plain_row(1, rise=floor)
+        self.plain_row(2, rise=0.9)
+        self.plain_row(3, rise=floor - 0.01)
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
+        self.assertEqual([t.name_zh for t in brief.rising], ['主题2', '主题1'])
+
+    def test_active_list_by_attention_with_unknown_attention_last(self):
+        self.plain_row(1, mentions_w=None)
+        self.plain_row(2, mentions_w=0.5)
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
+        self.assertEqual([t.name_zh for t in brief.themes], ['主题2', '主题1'])
+
+    def test_call_of_a_merge_cycle_has_no_name(self):
+        self.plain_row(1)
+        upsert(self.db, theme(4, datetime(2026, 10, 1), status='merged', merged_into=hexid('th', 5)))
+        upsert(self.db, theme(5, datetime(2026, 10, 1), status='merged', merged_into=hexid('th', 4)))
+        insert_new(self.db, [a_call(4, 'rise', datetime(2026, 12, 10, 22, 0))])
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
+        self.assertEqual([c.name_zh for c in brief.calls], [''])

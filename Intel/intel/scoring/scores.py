@@ -83,14 +83,22 @@ def _rise_terms(x: ScoreInputs, c: ScoreCfg) -> dict[str, float]:
         terms['new_authors'] = ramp(new_share, 0.0, c.new_author_share_full)
     if _known(x.disagreement):
         terms['disagreement'] = clip01(x.disagreement)
-    if _known(x.rs_change, x.rs_spy_5d, x.rs_spy_20d) and x.rs_spy_5d > 0:
-        terms['rs_turn'] = ramp(x.rs_change, 0.0, c.rs_change_full) * \
-            (1 - ramp(x.rs_spy_20d, c.rs_overextended_from, c.rs_overextended_full))
-    if x.reactivated:
-        terms['novelty'] = 1.0
-    elif _known(x.age_days):
-        terms['novelty'] = 1 - ramp(x.age_days, 0.0, c.novelty_days)
+    terms['rs_turn'] = _rs_turn(x, c)
+    terms['novelty'] = _novelty(x, c)
     return terms
+
+
+def _rs_turn(x: ScoreInputs, c: ScoreCfg) -> float:
+    if not _known(x.rs_change, x.rs_spy_5d, x.rs_spy_20d) or x.rs_spy_5d <= 0:
+        return 0.0
+    return ramp(x.rs_change, 0.0, c.rs_change_full) * \
+        (1 - ramp(x.rs_spy_20d, c.rs_overextended_from, c.rs_overextended_full))
+
+
+def _novelty(x: ScoreInputs, c: ScoreCfg) -> float:
+    if x.reactivated:
+        return 1.0
+    return 0.0 if x.age_days is None else 1 - ramp(x.age_days, 0.0, c.novelty_days)
 
 
 def _deceleration(x: ScoreInputs, c: ScoreCfg) -> float | None:

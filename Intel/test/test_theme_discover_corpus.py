@@ -36,6 +36,9 @@ START = datetime(2026, 12, 8, 0, 0)
 ASSIGN_MIN = 0.6           # assignment stand-in only (WP4.1 owns the real threshold)
 
 
+GENERIC = {'behind', 'first', 'firm', 'plan', 'signed', 'said', 'says', 'report', 'year'}
+
+
 class _CachedEmbedder:
     """The real model's vectors, computed once per class for every corpus text."""
 
@@ -142,7 +145,10 @@ class CorpusDiscoveryTest(IntelDbTestCase, IntelQdrantTestCase):
         on_key = sum(m.weight for m in theme.basket
                      if m.symbol in corpus.key()['themes']['ai_nuclear']['basket'])
         self.assertGreater(on_key, 0.5 * sum(m.weight for m in theme.basket), theme.basket)
-        self.assertTrue(theme.keywords)
+        # keywords name the narrative, not newswire filler
+        self.assertTrue({'nuclear', 'OKLO', 'SMR', 'reactor', 'reactors'} & set(theme.keywords[:5]),
+                        theme.keywords)
+        self.assertEqual(GENERIC & {k.lower() for k in theme.keywords}, set(), theme.keywords)
         return theme
 
     def check_no_new_glp1_theme(self, res) -> None:

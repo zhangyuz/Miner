@@ -273,7 +273,7 @@ class _Round:
         terms: set[str] = set()
         for item in _own_items(self.items[story.story_id]):
             text = f'{item.title}\n{item.text}'[:self.cfg.keyword_item_chars]
-            terms |= tokens(text, self.cfg.extra_stopwords)
+            terms |= tokens(text, self.cfg.extra_stopwords, tickers=item.tickers)
         return terms
 
     def _gated(self, stories: list[Story], vecs: np.ndarray) -> Candidate | None:

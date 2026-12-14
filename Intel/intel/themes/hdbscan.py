@@ -18,6 +18,9 @@ matrix, so it suits the few thousand points of one discovery round (one n x n fl
 
 Deviation: a zero distance gives lambda ``_LAMBDA_MAX`` instead of infinity, so stabilities stay finite.
 Labels are renumbered 0..k-1 by each cluster's first point (deterministic for equal input).
+
+Node numbering: in the single-linkage tree the leaves are 0..n-1 and merge i makes node n + i; a
+condensed tree row is (parent cluster, child cluster or point, lambda, size), with cluster labels >= n.
 """
 from __future__ import annotations
 
@@ -87,7 +90,6 @@ def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np
     if n < max(min_cluster_size, 2):
         return labels
 
-    # single-linkage tree: leaves 0..n-1, merge i makes node n + i
     parent = list(range(2 * n - 1))
 
     def find(a: int) -> int:
@@ -115,8 +117,7 @@ def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np
                 stack.extend(children[cur])
         return out
 
-    # condensed tree rows: (parent cluster, child cluster or point, lambda, size); clusters are >= n
-    rows: list[tuple[int, int, float, int]] = []
+    condensed_rows: list[tuple[int, int, float, int]] = []
     cluster_of = {root: n}
     next_label = n + 1
     queue = deque([root])
@@ -129,24 +130,24 @@ def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np
         for side, is_big in zip(sides, big):
             if is_big and all(big):                       # a true split: a new child cluster
                 cluster_of[side] = next_label
-                rows.append((label, next_label, lam, size[side]))
+                condensed_rows.append((label, next_label, lam, size[side]))
                 next_label += 1
             elif is_big:                                  # the cluster carries on as this side
                 cluster_of[side] = label
             else:                                         # points fall out of the cluster
-                rows.extend((label, p, lam, 1) for p in points(side))
+                condensed_rows.extend((label, p, lam, 1) for p in points(side))
                 continue
             if side >= n:
                 queue.append(side)
 
     birth = {n: 0.0}
     sub_clusters: dict[int, list[int]] = {}
-    for par, child, lam, _ in rows:
+    for par, child, lam, _ in condensed_rows:
         if child >= n:
             birth[child] = lam
             sub_clusters.setdefault(par, []).append(child)
     stability = dict.fromkeys(birth, 0.0)
-    for par, _, lam, count in rows:
+    for par, _, lam, count in condensed_rows:
         stability[par] += (lam - birth[par]) * count
 
     selected: dict[int, bool] = {}
@@ -165,7 +166,7 @@ def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np
                 selected[cur] = False
                 stack.extend(sub_clusters.get(cur, []))
 
-    up = {child: par for par, child, _, _ in rows}
+    up = {child: par for par, child, _, _ in condensed_rows}
     kept = {c for c, keep in selected.items() if keep}
     raw = np.full(n, -1, dtype=int)
     for p in range(n):

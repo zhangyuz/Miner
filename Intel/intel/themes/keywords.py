@@ -29,7 +29,6 @@ _LATIN = re.compile(r"\$?[A-Za-z][A-Za-z0-9]*(?:[-'][A-Za-z0-9]+)*")
 _CJK_RUN = re.compile(r'[㐀-䶿一-鿿]{2,}')
 _ACRONYM = re.compile(r'[A-Z][A-Z0-9]{1,5}')
 
-# Common English function words and social-media filler (lower case).
 EN_STOPWORDS = frozenset('''
 a about above after again against all also am an and any are as at be because been before being below
 between both but by can could did do does doing down during each few for from further had has have
@@ -49,7 +48,6 @@ well year years yesterday yet
 '''.split())
 KEEP_ACRONYMS = frozenset({'US'})       # upper-case forms kept although their lower case is a stopword
 
-# Chinese bigrams made of function words / filler that carry no topic.
 ZH_STOP_BIGRAMS = frozenset('''
 我们 你们 他们 今天 明天 昨天 现在 这个 那个 一个 没有 什么 因为 所以 但是 如果 已经 可以 还是 就是 不是
 自己 这些 那些 时候 大家 觉得 认为 表示 这样 那样 非常 真的 一下 一些 目前 其中 以及 进行

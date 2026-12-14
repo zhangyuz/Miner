@@ -144,8 +144,6 @@ class _Round:
     def live(self) -> list[Theme]:
         return find(self.db, Theme, {'status': {'$in': list(LIVE)}}, sort=[('theme_id', 1)])
 
-    # ------------------------------------------------------------ steps
-
     def repair(self, theme: Theme) -> bool:
         target = get(self.db, Theme, theme_id=theme.merged_into)
         unfinished = bool(_pointing_at(self.db, theme.theme_id)) or \

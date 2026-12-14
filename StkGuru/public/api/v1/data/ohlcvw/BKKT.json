@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,15,00,00,00,000000",
-    "ticker": "BKKT",
-    "open": 44.5,
-    "high": 47.25,
-    "low": 43.125,
-    "close": 47.25,
-    "volume": 171592.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,18,00,00,00,000000",
     "ticker": "BKKT",
     "open": 44.0,

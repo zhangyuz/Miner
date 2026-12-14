@@ -100,6 +100,17 @@ nothing to any Mongo.
     theme basket on the same date and horizon, signed by direction (fade hits when excess < 0); lift =
     call − baseline. Confidence intervals: cluster bootstrap by ISO week (overlapping windows), seeded.
     Polarity is reported as a split, not used to flip calls.
+21. **Replay details settled while building it.** (a) The replay trend is always seeded: replay themes existed
+    before their data starts, so the first fetched days are not a surge (an unseeded start put every theme in
+    emerging during the warm-up, where the sticky stage then hid the real surges). (b) Days whose gated share is
+    None are left out of the series, like quiet hours. (c) The live rules call every day a score stays at its
+    minimum; the replay grades streak starts (no call of the same theme and direction in the
+    `replay.streak_gap_sessions` = 5 sessions before) and reports the raw count beside them. (d) The fit window
+    splits at `check_start` (2025-05-01): the sweep selects on the first half by the lower interval bound of
+    lift at `replay.suggest_horizon` (20) with at least `replay.min_suggest_calls` (30) calls, and the second
+    half checks the pick. (e) The GDELT-adapted stage takes emerging only when the fading rule itself does not
+    match (a stage kept from the day before does not block it). (f) Price confirmation in the replay uses the
+    live loader logic through `price.confirm_with` with in-memory bars.
 
 ## Review focus
 

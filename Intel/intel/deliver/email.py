@@ -18,9 +18,11 @@ so that two runs of one brief never overlap. The key is the ET date of the run. 
 send window (``in_send_window``: weekdays, send time to last retry plus a margin) sends and claims nothing,
 so neither a slot beat replays after a restart nor a manual run can block that day's real brief.
 
-Their content is a ``BriefInput``: sections that exist today (breaking, top stories, videos) come from
-Mongo (``collect_premarket`` / ``collect_close``); theme sections are ``None`` (not available) until
-Wave 5 fills them. Videos are listed when their zh summary became available (annotation time), not when
+Their content is a ``BriefInput`` read from Mongo (``collect_premarket`` / ``collect_close``): breaking, top
+stories and videos; the rise / fade / active-theme lists from the newest after-close daily rows
+(``intel_theme_metric``, at or before the window end; reasons rebuilt from each row by
+``intel.scoring.scores.reasons``) and the calls created or graded in the window (``intel_call``). Until the
+after-close round has written a daily row the theme sections are ``None`` (not available). Videos are listed when their zh summary became available (annotation time), not when
 published. A short zh narrative comes from the ``brief`` LLM purpose, with a deterministic fallback
 whenever the LLM does not answer (any non-OK outcome or an exception).
 
@@ -46,11 +48,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.database import Database
 
 from intel.config import IntelSettings
-from intel.contracts import (Alert, AlertKind, AlertUpdate, Item, ItemKind, RoundResult, Story,
-                             YoutubeVideo, alert_id, utcnow)
+from intel.contracts import (Alert, AlertKind, AlertUpdate, Call, Direction, Item, ItemKind, Period,
+                             RoundResult, Story, Theme, ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo,
+                             alert_id, utcnow)
 from intel.deliver import templates as tpl
 from intel.health import mail_receivers
 from intel.llm.base import LLMClient, Outcome
+from intel.scoring.scores import reasons as score_reasons
 from intel.store import add_to_set, find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)
@@ -691,6 +695,89 @@ def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetim
     return [line for _, line in ranked[:cfg.max_videos]]
 
 
+class _Themes:
+    """Live themes by id (merged ids followed to the survivor), read once per brief."""
+
+    def __init__(self, db: Database):
+        self._db = db
+        self._cache: dict[str, Theme | None] = {}
+
+    def live(self, theme_id: str) -> Theme | None:
+        if theme_id not in self._cache:
+            seen: set[str] = set()
+            theme = get(self._db, Theme, theme_id=theme_id)
+            while theme is not None and theme.merged_into and theme.theme_id not in seen:
+                seen.add(theme.theme_id)
+                theme = get(self._db, Theme, theme_id=theme.merged_into)
+            self._cache[theme_id] = None if theme is None or theme.merged_into else theme
+        return self._cache[theme_id]
+
+
+def _latest_day_rows(db: Database, end: datetime) -> list[tuple[Theme, ThemeMetric]]:
+    """The live themes' daily rows of the newest trade date at or before ``end`` (one indexed read per
+    live theme: the metric collection is keyed by theme, period, ts)."""
+    live = find(db, Theme, {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]}},
+                sort=[('theme_id', 1)])
+    latest = []
+    for theme in live:
+        rows = find(db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value,
+                                      'ts': {'$lte': end}}, sort=[('ts', -1)], limit=1)
+        latest += [(theme, row) for row in rows]
+    newest = max((row.ts for _, row in latest), default=None)
+    return [(theme, row) for theme, row in latest if row.ts == newest]
+
+
+def _theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, direction: str | None) -> ThemeLine:
+    score = None if direction is None else (row.rise_score if direction == Direction.RISE.value else row.fade_score)
+    terms = () if direction is None else tuple(
+        ReasonTerm(term=r.term, text=r.text, contribution=r.contribution)
+        for r in score_reasons(row, direction, settings.scores))
+    return ThemeLine(theme_id=theme.theme_id, name_zh=theme.name_zh, name_en=theme.name_en, stage=row.stage,
+                     score=score, reasons=terms, tickers=tuple(m.symbol for m in theme.basket))
+
+
+def _score_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings,
+                direction: str) -> tuple[ThemeLine, ...]:
+    field = 'rise_score' if direction == Direction.RISE.value else 'fade_score'
+    scored = [(getattr(row, field), theme, row) for theme, row in rows
+              if (getattr(row, field) or 0.0) >= settings.scores.list_min_score]
+    scored.sort(key=lambda t: (-t[0], t[1].theme_id))
+    return tuple(_theme_line(theme, row, settings, direction) for _, theme, row in scored)
+
+
+def _active_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings) -> tuple[ThemeLine, ...]:
+    active = [(theme, row) for theme, row in rows if row.stage != ThemeStage.DORMANT.value]
+    active.sort(key=lambda pair: (-(pair[1].mentions_w or 0.0), pair[0].theme_id))
+    return tuple(_theme_line(theme, row, settings, None) for theme, row in active)
+
+
+def _calls(db: Database, settings: IntelSettings, start: datetime, end: datetime,
+           themes: _Themes) -> tuple[CallLine, ...]:
+    """Calls created or graded in the window, newest call first (bounded by the grading age)."""
+    window = {'$gte': start, '$lt': end}
+    oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
+    calls = find(db, Call, {'trade_date': {'$gte': oldest},
+                            '$or': [{'created_at': window}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
+                 sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
+    out = []
+    for call in calls:
+        theme = themes.live(call.theme_id)
+        out.append(CallLine(theme_id=call.theme_id, name_zh=theme.name_zh if theme else '', direction=call.direction,
+                            score=call.score, trade_date=call.trade_date, excess_5d=call.excess_5d,
+                            excess_20d=call.excess_20d))
+    return tuple(out)
+
+
+def _theme_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> dict:
+    """``themes``/``rising``/``fading``/``calls`` of a brief; all None before any daily row exists."""
+    rows = _latest_day_rows(db, end)
+    if not rows:
+        return dict.fromkeys(('themes', 'rising', 'fading', 'calls'))
+    return {'themes': _active_list(rows, settings), 'rising': _score_list(rows, settings, Direction.RISE.value),
+            'fading': _score_list(rows, settings, Direction.FADE.value),
+            'calls': _calls(db, settings, start, end, _Themes(db))}
+
+
 def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
     cfg = settings.email
     day, start, end = brief_window(kind, settings, now)
@@ -704,16 +791,17 @@ def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: dateti
     return BriefInput(kind=kind, day=day, start=start, end=end,
                       breaking=tuple(_story_line(db, settings, s) for s in breaking),
                       top_stories=tuple(_story_line(db, settings, s) for s in top),
-                      videos=tuple(_videos(db, settings, start, end)))
+                      videos=tuple(_videos(db, settings, start, end)),
+                      **_theme_sections(db, settings, start, end))
 
 
 def collect_premarket(db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
-    """Pre-market brief input from Mongo; theme sections None until Wave 5."""
+    """Pre-market brief input from Mongo (theme lists from the previous after-close rows)."""
     return _collect('premarket', db, settings, now)
 
 
 def collect_close(db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
-    """Close report input from Mongo; rise/fade/themes/calls None until Wave 5."""
+    """Close report input from Mongo (theme lists from today's after-close rows)."""
     return _collect('close', db, settings, now)
 
 

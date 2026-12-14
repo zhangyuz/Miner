@@ -1,0 +1,70 @@
+收盘日报 2026-12-09
+覆盖 12-09 08:30 ET – 12-09 17:30 ET
+
+要点：
+收盘要点：美联储紧急降息50基点；核电篮子相对强弱转正；GLP-1 篮子走弱。
+
+突发：
+- 美联储在非例行会议上紧急降息50个基点，市场剧烈波动。
+  首次 12-09 08:31 ET · 11 位作者 · 11 条 · 来源 新闻、X · $BAC $JPM
+    - syn_fedwatcher · X · 12-09 08:31 ET: 美联储在非例行会议上紧急降息50个基点，市场剧烈波动。 https://x.com/syn_fedwatcher/status/2130656458306486686
+    - Synthetic Flash Wire · 新闻 · 12-09 08:33 ET: Fed emergency 50 bp cut in an unscheduled meeting https://flash.example.com/news/454d9f45
+    - syn_macrodesk · X · 12-09 08:34 ET: 美联储在非例行会议上紧急降息50个基点，市场剧烈波动。 https://x.com/syn_macrodesk/status/2130657213281206687
+
+热门事件（按作者数）：
+- 一家超大规模云厂商与Oklo签署20年购电协议，为数据中心供电。
+  首次 12-08 06:20 ET · 6 位作者 · 6 条 · 来源 X · $OKLO
+    - syn_gridnerd · X · 12-08 06:20 ET: 一家超大规模云厂商与Oklo签署20年购电协议，为数据中心供电。 https://x.com/syn_gridnerd/status/2130261103211446342
+    - syn_smr_watch · X · 12-08 07:05 ET: 一家超大规模云厂商与Oklo签署20年购电协议，为数据中心供电。 https://x.com/syn_smr_watch/status/2130272427832246353
+    - syn_dc_power · X · 12-08 08:10 ET: 一家超大规模云厂商与Oklo签署20年购电协议，为数据中心供电。 https://x.com/syn_dc_power/status/2130288785617846375
+- 机构上调数据中心用电需求预测，核电与独立电力商受益。
+  首次 12-08 12:20 ET · 5 位作者 · 6 条 · 来源 新闻、X · $CEG $VST
+    - syn_dc_power · X · 12-08 12:20 ET: 机构上调数据中心用电需求预测，核电与独立电力商受益。 https://x.com/syn_dc_power/status/2130351700177846461
+    - syn_gridnerd · X · 12-08 14:10 ET: 机构上调数据中心用电需求预测，核电与独立电力商受益。 https://x.com/syn_gridnerd/status/2130379382584246490
+    - syn_wallst_amy · X · 12-09 06:20 ET: 机构上调数据中心用电需求预测，核电与独立电力商受益。 https://x.com/syn_wallst_amy/status/2130623491077046657
+- 核管会提前受理NuScale提升功率的小型堆设计申请。
+  首次 12-08 08:00 ET · 4 位作者 · 4 条 · 来源 新闻、X · $SMR
+    - syn_smr_watch · X · 12-08 08:00 ET: 核管会提前受理NuScale提升功率的小型堆设计申请。 https://x.com/syn_smr_watch/status/2130286269035446371
+    - syn_uranium_ua · X · 12-08 09:15 ET: 核管会提前受理NuScale提升功率的小型堆设计申请。 https://x.com/syn_uranium_ua/status/2130305143403446397
+    - syn_globalmacro · X · 12-09 13:45 ET: 核管会提前受理NuScale提升功率的小型堆设计申请。 https://x.com/syn_globalmacro/status/2130735478993846789
+- Centrus扩大HALEU浓缩铀合同，供应先进反应堆。
+  首次 12-08 10:30 ET · 4 位作者 · 4 条 · 来源 X · $LEU $OKLO
+    - syn_uranium_ua · X · 12-08 10:30 ET: Centrus扩大HALEU浓缩铀合同，供应先进反应堆。 https://x.com/syn_uranium_ua/status/2130324017771446422
+    - syn_reactor_rx · X · 12-08 12:05 ET: Centrus扩大HALEU浓缩铀合同，供应先进反应堆。 https://x.com/syn_reactor_rx/status/2130347925304246457
+    - syn_meigu_lao · X · 12-09 11:15 ET: Centrus扩大HALEU浓缩铀合同，供应先进反应堆。 https://x.com/syn_meigu_lao/status/2130697730257846744
+
+即将上涨：
+- AI 数据中心核电（Nuclear power for AI data centers）
+  阶段 升温 · 分数 0.78 · 篮子 $CEG $VST $OKLO $SMR $LEU
+    · attn_accel（+0.31）：关注度加速：近 24 小时提及是 7 日均值的 2.6 倍
+    · diffusion（+0.22）：从小众账户扩散到主流媒体和中文视频
+    · rs_change（+0.18）：从小众账户扩散到主流媒体和视频，篮子相对强弱刚转正。
+
+即将向下：
+- GLP-1 减肥药（GLP-1 weight-loss drugs）
+  阶段 降温 · 分数 0.71 · 篮子 $LLY $VKTX $HIMS $AMGN $MDGL
+    · sentiment_extreme（+0.29）：情绪一边倒（看多占 92%）
+    · attn_accel（+0.24）：关注度见顶回落
+    · rs_change（+0.18）：情绪一边倒后关注度回落，价格战出现，篮子相对强弱转弱。
+
+活跃主题：
+- AI 数据中心核电（Nuclear power for AI data centers）
+  阶段 升温 · 分数 0.78 · 篮子 $CEG $VST $OKLO $SMR $LEU
+    · attn_accel（+0.31）：关注度加速：近 24 小时提及是 7 日均值的 2.6 倍
+    · diffusion（+0.22）：从小众账户扩散到主流媒体和中文视频
+    · rs_change（+0.18）：从小众账户扩散到主流媒体和视频，篮子相对强弱刚转正。
+- GLP-1 减肥药（GLP-1 weight-loss drugs）
+  阶段 降温 · 分数 0.71 · 篮子 $LLY $VKTX $HIMS $AMGN $MDGL
+    · sentiment_extreme（+0.29）：情绪一边倒（看多占 92%）
+    · attn_accel（+0.24）：关注度见顶回落
+    · rs_change（+0.18）：情绪一边倒后关注度回落，价格战出现，篮子相对强弱转弱。
+
+视频摘要：
+- 合成美股频道《核电是新的AI交易吗？Oklo、星座能源、NuScale 全解析》（12-09 10:00 ET）：视频认为AI数据中心缺电推动核电股重估，点评Oklo购电协议、星座能源大单、NuScale审批加速和Centrus燃料合同，并提示估值与工期风险。 https://www.youtube.com/watch?v=synVid0002b
+- Synthetic Markets TV《Why GLP-1 stocks only go up: Lilly, Viking, Hims & Hers》（12-08 17:00 ET）：视频极度看多GLP-1减肥药股，承认是最拥挤交易但主张继续加仓。 https://www.youtube.com/watch?v=synVid0001a
+
+判断记录：
+- AI 数据中心核电 · 即将上涨 · 分数 0.78 · 20261209 · 5日超额 — · 20日超额 —
+- GLP-1 减肥药 · 即将向下 · 分数 0.71 · 20261202 · 5日超额 -3.4% · 20日超额 —
+
+Miner 情报 · brief:close:2026-12-09 · 只发给本人，请勿转发

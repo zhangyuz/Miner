@@ -1,5 +1,6 @@
 """send_plain_email: SMTP is always mocked; nothing is ever sent."""
 import email
+import email.policy
 import os
 import smtplib
 from unittest import TestCase
@@ -48,3 +49,61 @@ class SendPlainEmailTest(TestCase):
         ssl_cls.return_value.__enter__.return_value.login.side_effect = \
             smtplib.SMTPAuthenticationError(535, b'bad credentials')
         self.assertFalse(send_plain_email('s', 'b', ['a@example.com']))
+
+
+class SendHtmlEmailTest(TestCase):
+    @patch.dict(os.environ, CREDS, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_sends_multipart_alternative(self, ssl_cls):
+        from detonator import send_html_email
+        server = ssl_cls.return_value.__enter__.return_value
+
+        ok = send_html_email('【突发】美联储降息', '纯文本 正文', '<p>网页 正文</p>',
+                             ['a@example.com', ' ', 'b@example.com'])
+
+        self.assertTrue(ok)
+        self.assertEqual(ssl_cls.call_args.kwargs['timeout'], 30)
+        sender, receivers, raw = server.sendmail.call_args.args
+        self.assertEqual(sender, 'sender@example.com')
+        self.assertEqual(receivers, ['a@example.com', 'b@example.com'])
+        msg = email.message_from_string(raw, policy=email.policy.default)
+        self.assertEqual(msg['Subject'], '【突发】美联储降息')
+        self.assertEqual(msg.get_content_type(), 'multipart/alternative')
+        parts = {p.get_content_type(): p.get_content() for p in msg.iter_parts()}
+        self.assertEqual(set(parts), {'text/plain', 'text/html'})
+        self.assertIn('纯文本 正文', parts['text/plain'])
+        self.assertIn('<p>网页 正文</p>', parts['text/html'])
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_missing_credentials_returns_false_without_connecting(self, ssl_cls):
+        from detonator import send_html_email
+        self.assertFalse(send_html_email('s', 't', '<p>h</p>', ['a@example.com']))
+        ssl_cls.assert_not_called()
+
+    @patch.dict(os.environ, CREDS, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_smtp_error_returns_false(self, ssl_cls):
+        from detonator import send_html_email
+        ssl_cls.return_value.__enter__.return_value.sendmail.side_effect = smtplib.SMTPException('x')
+        self.assertFalse(send_html_email('s', 't', '<p>h</p>', ['a@example.com']))
+
+
+class BadHeaderTest(TestCase):
+    """A subject that cannot be a header never raises: the old contract is 'returns False'."""
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_bad_subject_without_credentials_returns_false(self, ssl_cls):
+        from detonator import send_html_email
+        self.assertFalse(send_plain_email('a\nBcc: x@example.com', 'b', ['a@example.com']))
+        self.assertFalse(send_html_email('a\r\nb', 't', '<p>h</p>', ['a@example.com']))
+        ssl_cls.assert_not_called()
+
+    @patch.dict(os.environ, CREDS, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_bad_subject_with_credentials_returns_false(self, ssl_cls):
+        from detonator import send_html_email
+        self.assertFalse(send_plain_email('a\nBcc: x@example.com', 'b', ['a@example.com']))
+        self.assertFalse(send_html_email('a\r\nb', 't', '<p>h</p>', ['a@example.com']))
+        ssl_cls.assert_not_called()

@@ -501,6 +501,40 @@ class StoryClusterCfg(Section):
     centroid_min: Annotated[float, Field(gt=0, le=1)] = 0.55
 
 
+class EmailCfg(Section):
+    """Email delivery: breaking alerts, pre-market brief, close report (WP7.1, plan
+    docs/superpowers/plans/2026-12-13-intel-wp7.1.md). Send times are ``cadence.brief_time`` and
+    ``cadence.close_report_time``; they also bound the brief windows."""
+    tz: str = 'America/New_York'              # brief windows and the once-per-day key (ET date)
+    max_breaking: Count = 10                  # breaking stories listed in a brief
+    max_top_stories: Count = 10
+    min_story_authors: Count = 2              # top stories need at least this many distinct authors
+    max_videos: Count = 5
+    # A video's zh summary can arrive long after publication: a brief lists videos summarized in its
+    # window (annotation time) or, for intel_youtube summaries (no timestamp yet), published this far back.
+    video_lookback_hours: Count = 48
+    max_themes: Count = 10                    # per theme list (themes, rising, fading)
+    max_calls: Count = 10
+    max_reasons: Count = 5                    # reason terms shown per theme
+    items_per_story: Count = 3                # top items (with links) under a story
+    items_scan: Count = 50                    # earliest members read per story to pick them from
+    title_chars: Count = 120
+    text_chars: Count = 280                   # item text / video summary / reason text
+    narrative_chars: Count = 600              # LLM narrative, cut after the response
+    subject_chars: Count = 120
+    prompt_chars: Count = 8000                # brief facts sent to the LLM
+    max_html_bytes: Annotated[int, Field(ge=10_000, le=102_000)] = 95_000   # Gmail clips > ~102 KB
+    pending_resend_minutes: Minutes = 20      # a claim pending this long was lost in a crash: resend
+
+    @model_validator(mode='after')
+    def _known_tz(self) -> EmailCfg:
+        try:
+            ZoneInfo(self.tz)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f'unknown email.tz {self.tz!r}') from exc
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -519,6 +553,7 @@ class IntelSettings(Section):
     embed: EmbedCfg = EmbedCfg()
     annotate: AnnotateCfg = AnnotateCfg()
     stories: StoryClusterCfg = StoryClusterCfg()
+    email: EmailCfg = EmailCfg()
 
 
 DEFAULTS = IntelSettings()

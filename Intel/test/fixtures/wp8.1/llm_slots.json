@@ -92,6 +92,15 @@
    }
   }
  ],
+ "theme_assign": [
+  {
+   "default": true,
+   "match": "",
+   "output": {
+    "verdicts": []
+   }
+  }
+ ],
  "theme_judge": [
   {
    "theme": "ai_nuclear",

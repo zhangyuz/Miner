@@ -71,6 +71,7 @@ class LlmModels(Section):
     annotate: str = 'claude-haiku-5-5'
     breaking_confirm: str = _JUDGE
     theme_name: str = _JUDGE
+    theme_assign: str = _JUDGE      # WP4.1 ambiguous-band assignment
     theme_judge: str = _JUDGE
     brief: str = _JUDGE
     video_summary: str = _JUDGE
@@ -84,7 +85,8 @@ class LlmCaps(Section):
     annotate: UsdCap = 1.0
     breaking_confirm: UsdCap = 2.0
     theme_name: UsdCap = 1.0
-    theme_judge: UsdCap = 1.0
+    theme_assign: UsdCap = 0.7      # split from theme_judge's 1.0: total unchanged
+    theme_judge: UsdCap = 0.3
     brief: UsdCap = 1.5
     video_summary: UsdCap = 2.0
 
@@ -358,11 +360,11 @@ class LlmRuntime(Section):
     """How the LLM layer (WP0.2) calls models. Dict keys are exactly the purposes."""
     effort: dict[str, Effort] = {
         'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
-        'theme_judge': 'high', 'brief': 'medium', 'video_summary': 'medium',
+        'theme_assign': 'medium', 'theme_judge': 'high', 'brief': 'medium', 'video_summary': 'medium',
     }
     max_tokens: dict[str, MaxTokens] = {
         'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
-        'theme_judge': 8192, 'brief': 16000, 'video_summary': 16000,
+        'theme_assign': 8192, 'theme_judge': 8192, 'brief': 16000, 'video_summary': 16000,
     }
     batch_poll_minutes: Minutes = 5          # leave a batch alone this long after submit
     batch_give_up_hours: Count = 30          # API expires batches at 24 h; past this mark failed

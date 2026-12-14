@@ -23,7 +23,7 @@ from intel.config import PURPOSES
 from intel.contracts import Annotation, Item
 
 # The purposes are the field names of config ``LlmModels`` (model, cap, effort and max_tokens each).
-Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_judge', 'brief',
+Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_assign', 'theme_judge', 'brief',
                   'video_summary']
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
 

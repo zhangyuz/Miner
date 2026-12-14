@@ -30,13 +30,14 @@ from intel.contracts import utcnow
 log = logging.getLogger(__name__)
 
 ENGLISH = 'sourcelang:english'
-_NOT_ALLOWED = re.compile(r"[^A-Za-z0-9 .&'\-]")   # quotes, parens, colons and other syntax go
+_QUERY_SYNTAX_OR_OTHER = re.compile(r"[^A-Za-z0-9 .&'\-]")
 _SPACES = re.compile(r'\s+')
-_BOOLEAN = frozenset({'AND', 'OR', 'NOT'})          # bare, they would be read as operators
+_BARE_WORDS_READ_AS_OPERATORS = frozenset({'AND', 'OR', 'NOT'})
 
 
 def _clean(keyword: str) -> str:
-    words = _SPACES.sub(' ', _NOT_ALLOWED.sub(' ', keyword)).split(' ')
+    """``keyword`` without quotes, parentheses, colons or other query syntax."""
+    words = _SPACES.sub(' ', _QUERY_SYNTAX_OR_OTHER.sub(' ', keyword)).split(' ')
     return ' '.join(w.strip(".-'") for w in words if w.strip(".-'"))
 
 
@@ -45,7 +46,7 @@ def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool =
 
     Non-ASCII keywords are dropped (they cannot match English sources), single words shorter than
     ``min_keyword_chars`` (GDELT rejects them) and bare AND/OR/NOT are dropped, phrases and words with
-    punctuation are quoted, duplicates are removed
+    punctuation (GLP-1, AT&T) are quoted so GDELT reads them as one term, duplicates are removed
     case-insensitively, and terms stop at ``max_terms`` or before the query passes ``max_query_chars``.
     GDELT allows one flat OR group in parentheses and no parentheses around a single term.
     """
@@ -58,9 +59,10 @@ def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool =
         cleaned = _clean(raw)
         if not cleaned or cleaned.lower() in seen:
             continue
-        if ' ' not in cleaned and (len(cleaned) < cfg.min_keyword_chars or cleaned.upper() in _BOOLEAN):
+        single_word = ' ' not in cleaned
+        if single_word and (len(cleaned) < cfg.min_keyword_chars
+                            or cleaned.upper() in _BARE_WORDS_READ_AS_OPERATORS):
             continue
-        # Phrases and words with punctuation (GLP-1, AT&T) are quoted so GDELT reads them as one term.
         term = cleaned if cleaned.isalnum() else f'"{cleaned}"'
         candidate = terms + [term]
         if len(candidate) > cfg.max_terms or len(_join(candidate) + suffix) > cfg.max_query_chars:
@@ -109,7 +111,7 @@ class RateLimiter:
             self._next = target if self._next is None else max(self._next, target)
 
 
-LIMITER = RateLimiter()   # one per process: every GdeltClient shares it by default
+LIMITER = RateLimiter()
 
 
 class DiskCache:
@@ -171,9 +173,7 @@ class Resolution(StrEnum):
 
 _STEP = {Resolution.DAY: timedelta(days=1), Resolution.HOUR: timedelta(hours=1),
          Resolution.MIN15: timedelta(minutes=15)}
-# ``query_details.date_resolution`` labels seen live 2026-12-13; others are inferred from timestamps.
 _GDELT_LABELS = {'day': Resolution.DAY, 'hour': Resolution.HOUR, '15m': Resolution.MIN15}
-# Bump when the meaning of a cached body changes (mode, parsing assumptions): old entries then miss.
 CACHE_SCHEMA = 1
 _GDELT_TIME = '%Y%m%d%H%M%S'
 _GDELT_ROW_TIME = '%Y%m%dT%H%M%SZ'
@@ -183,8 +183,9 @@ _EMAIL = re.compile(r'\S+@\S+')
 @dataclass(frozen=True)
 class VolumePoint:
     """One bucket: ``value`` matching articles, ``norm`` all articles GDELT monitored then (as GDELT
-    reports it). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026."""
-    ts: datetime        # bucket start, naive UTC
+    reports it). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026.
+    ``ts`` is the bucket start, naive UTC."""
+    ts: datetime
     value: int
     norm: int
 
@@ -233,7 +234,15 @@ def _ceil(value: datetime, step: timedelta) -> datetime:
 
 
 class GdeltClient:
-    """DOC 2.0 ``TimelineVolRaw`` client. Shares ``LIMITER`` with every client in the process."""
+    """DOC 2.0 ``TimelineVolRaw`` client. Shares ``LIMITER`` with every client in the process.
+
+    A chunk is final once GDELT had ``settle_hours`` to fill it, judged by the fetch time of the cache
+    entry itself, so a chunk fetched while still filling is never promoted by today's clock. Final
+    chunks go to the disk cache; chunks fetched before they settled are kept for ``recent_ttl_s`` in
+    memory only, so the disk does not grow with every hourly run. ``CACHE_SCHEMA`` is part of every
+    cache key: bump it when the meaning of a cached body changes (mode, parsing assumptions), so old
+    entries miss. A fetched body is parsed (validated) before it is cached.
+    """
 
     MODE = 'TimelineVolRaw'
 
@@ -246,12 +255,8 @@ class GdeltClient:
         self._limiter = limiter
         self._cache = cache or DiskCache(self._cfg.cache_dir, now=now)
         self._now = now
-        # Chunks fetched before they settled: kept for recent_ttl_s in memory only, so the disk holds
-        # just final chunks and does not grow with every hourly run.
         self._recent: dict[str, tuple[datetime, dict]] = {}
         self._recent_lock = threading.Lock()
-
-    # ------------------------------------------------------------------ public
 
     def timeline(self, query: str, start: datetime, end: datetime,
                  resolution: Resolution | str = Resolution.DAY, *,
@@ -261,7 +266,11 @@ class GdeltClient:
         contains "now" is partial.
 
         ``deadline`` (naive UTC) bounds the run: a request or wait that would start or end after it
-        raises ``GdeltDeadlineExceeded`` instead; cached chunks are still served."""
+        raises ``GdeltDeadlineExceeded`` instead; cached chunks are still served.
+
+        Hour/15-min chunks sit on a fixed grid so a sliding window (the hourly theme run) asks the same
+        settled chunks again and finds them cached. Daily chunks start at the window instead: extending
+        back to a grid point could cross GDELT's one-year horizon."""
         resolution = Resolution(resolution)
         step = _STEP[resolution]
         start, end = _naive_utc(start), _naive_utc(end)
@@ -271,9 +280,6 @@ class GdeltClient:
             raise ValueError(f'GDELT window longer than {self._rate.max_timespan_days} days: {start} .. {end}')
         start, end = _floor(start, step), _ceil(end, step)
         chunk = timedelta(hours=self._cfg.chunk_hours[resolution.value])
-        # Hour/15-min chunks sit on a fixed grid so a sliding window (the hourly theme run) asks the same
-        # settled chunks again and finds them cached. Daily chunks start at the window instead: extending
-        # back to a grid point could cross GDELT's one-year horizon.
         lo = start if resolution is Resolution.DAY else _floor(start, chunk)
         buckets: dict[datetime, list[int]] = {}
         while lo < end:
@@ -296,15 +302,12 @@ class GdeltClient:
             return [(p.ts, p.share) for p in points if p.share is not None]
         return [(p.ts, p.value) for p in points]
 
-    # ------------------------------------------------------------------ internals
-
     def _chunk(self, query: str, lo: datetime, hi: datetime, resolution: Resolution,
                deadline: datetime | None) -> list[tuple[datetime, int, int]]:
+        gdelt_inclusive_end = hi - timedelta(seconds=1)
         params = {'query': query, 'mode': self.MODE, 'format': 'json',
                   'startdatetime': lo.strftime(_GDELT_TIME),
-                  'enddatetime': (hi - timedelta(seconds=1)).strftime(_GDELT_TIME)}  # GDELT's end is inclusive
-        # Final = fetched once GDELT had ``settle_hours`` to fill the chunk; judged by the entry's own
-        # fetch time, so a chunk fetched while still filling is never promoted by today's clock.
+                  'enddatetime': gdelt_inclusive_end.strftime(_GDELT_TIME)}
         final_after = hi + timedelta(hours=self._cfg.settle_hours)
         key = {'schema': CACHE_SCHEMA, 'base_url': self._cfg.base_url, **params}
         body = self._cache.get(key, self._cfg.recent_ttl_s, final_after=final_after)
@@ -312,7 +315,7 @@ class GdeltClient:
             body = self._recent_get(key)
         if body is None:
             body = self._fetch(params, deadline)
-            rows = _parse(body, resolution)        # validate before caching
+            rows = _parse(body, resolution)
             if self._now() >= final_after:
                 self._cache.put(key, body)
             else:
@@ -358,6 +361,7 @@ class GdeltClient:
         raise error(f'GDELT failed after {cfg.max_attempts} attempts: {last}')
 
     def _request(self, params: dict) -> dict:
+        """One GET. A rate-limit error carries no body text: GDELT's body has a contact address."""
         try:
             resp = self._session.get(self._cfg.base_url, params=params, timeout=self._cfg.timeout_s,
                                      headers={'User-Agent': self._cfg.user_agent})
@@ -365,7 +369,7 @@ class GdeltClient:
             raise _Transient(f'{type(exc).__name__}') from exc
         status, text = resp.status_code, (resp.text or '').strip()
         if status == 429 or (not text.startswith('{') and 'limit requests' in text.lower()):
-            raise _Transient(f'HTTP {status} rate limited', rate_limited=True)   # body has a contact address
+            raise _Transient(f'HTTP {status} rate limited', rate_limited=True)
         if status >= 500:
             raise _Transient(f'HTTP {status}')
         if status != 200:
@@ -387,7 +391,9 @@ class GdeltClient:
 
 def _parse(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
     """Rows of a ``TimelineVolRaw`` JSON body; ``GdeltError`` on any unexpected shape or a resolution
-    coarser than ``wanted`` (finer rows are summed up by the caller)."""
+    coarser than ``wanted`` (finer rows are summed up by the caller). ``_GDELT_LABELS`` holds the
+    ``query_details.date_resolution`` labels seen live 2026-12-13; other resolutions are inferred from
+    the timestamps."""
     try:
         series = body.get('timeline') or []
         data = series[0]['data'] if series else []

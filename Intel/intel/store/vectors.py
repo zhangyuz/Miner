@@ -11,6 +11,8 @@ Datetimes in and out are naive UTC (the contracts' convention); payloads store R
 
 Vectors and payloads live on disk (page cache, not the container's RAM limit), and item points older
 than ``embed.item_retention_days`` are pruned (``prune_items``), so the index stays bounded.
+
+``QDRANT_URL_ENV`` is set by compose and wins over the configured URL.
 """
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ from intel.contracts import utcnow
 
 ITEMS = 'intel_items'
 THEMES = 'intel_themes'
-THEME_VECTORS = ('centroid', 'seed')     # named vectors of intel_themes (spec §9.2)
+THEME_VECTORS = ('centroid', 'seed')
 
 _ITEM_INDEXES = {
     'item_id': qm.PayloadSchemaType.KEYWORD,
@@ -49,7 +51,7 @@ _MUTABLE_ITEM_FIELDS = frozenset({'story_id', 'theme_ids'})
 _SCROLL_PAGE = 256
 
 
-QDRANT_URL_ENV = 'INTEL_QDRANT_URL'      # set by compose; wins over the configured URL
+QDRANT_URL_ENV = 'INTEL_QDRANT_URL'
 
 
 def qdrant_url(configured: str, environ: Mapping[str, str] | None = None) -> str:
@@ -113,19 +115,21 @@ class ItemPoint:
 
 @dataclass(frozen=True)
 class Hit:
-    key: str                      # item_id or theme_id
-    score: float                  # cosine similarity
+    """A search hit: ``key`` is the item_id or theme_id, ``score`` the cosine similarity."""
+    key: str
+    score: float
     payload: dict[str, Any] = field(default_factory=dict)
 
 
 class VectorStore:
-    """Both intel collections on one Qdrant. ``prefix`` exists for tests only."""
+    """Both intel collections on one Qdrant. ``prefix`` exists for tests only. ``version`` '' is the
+    live store, read and written through aliases."""
 
     def __init__(self, client: QdrantClient, dim: int, prefix: str = '', *, version: str = ''):
         self.client = client
         self.dim = dim
         self.prefix = prefix
-        self.version = version            # '' = the live store, read and written through aliases
+        self.version = version
         suffix = f'_{version}' if version else ''
         self.items = prefix + ITEMS + suffix
         self.themes = prefix + THEMES + suffix
@@ -133,8 +137,6 @@ class VectorStore:
     @classmethod
     def connect(cls, url: str, dim: int, timeout: int = 30) -> VectorStore:
         return cls(QdrantClient(url=url, timeout=timeout), dim)
-
-    # ------------------------------------------------------------ collections
 
     def _vectors_config(self, named: bool) -> qm.VectorParams | dict[str, qm.VectorParams]:
         params = qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE, on_disk=True)
@@ -164,7 +166,9 @@ class VectorStore:
 
     def ensure_collections(self) -> None:
         """Create missing collections and payload indexes; refuse a stored vector layout (size,
-        distance, named vectors) that differs from the configured one."""
+        distance, named vectors) that differs from the configured one. The live store serves a
+        versioned collection through an alias, so a rebuild can fill a new version and switch the alias
+        atomically (``swap_in``)."""
         for name, indexes, named in ((self.items, _ITEM_INDEXES, False),
                                      (self.themes, _THEME_INDEXES, True)):
             if self.client.collection_exists(name):
@@ -173,8 +177,6 @@ class VectorStore:
                 self._move_to_disk(name, info.config.params.vectors, named)
                 have = set(info.payload_schema or {})
             else:
-                # the live store serves a versioned collection through an alias, so a rebuild can
-                # fill a new version and switch the alias atomically (swap_in)
                 target = name if self.version else f'{name}_{_new_version()}'
                 self.client.create_collection(target, vectors_config=self._vectors_config(named),
                                               on_disk_payload=True)
@@ -210,7 +212,7 @@ class VectorStore:
             if alias in old:
                 ops.append(qm.DeleteAliasOperation(delete_alias=qm.DeleteAlias(alias_name=alias)))
             elif self.client.collection_exists(alias):
-                self.client.delete_collection(alias)          # legacy plain collection
+                self.client.delete_collection(alias)
             ops.append(qm.CreateAliasOperation(create_alias=qm.CreateAlias(
                 collection_name=target, alias_name=alias)))
         self.client.update_collection_aliases(change_aliases_operations=ops)
@@ -231,8 +233,6 @@ class VectorStore:
         if len(vec) != self.dim:
             raise ValueError(f'vector has {len(vec)} dimensions, store expects {self.dim}')
         return vec
-
-    # ------------------------------------------------------------ items
 
     def upsert_items(self, points: Sequence[ItemPoint]) -> int:
         if not points:
@@ -335,8 +335,6 @@ class VectorStore:
                 yield r.payload['item_id'], _out(r.payload), list(r.vector) if with_vectors else None
             if offset is None:
                 return
-
-    # ------------------------------------------------------------ themes
 
     @staticmethod
     def _using(using: str) -> str:

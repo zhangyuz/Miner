@@ -138,8 +138,6 @@ def resolve_youtube_channel(handle: str, cfg: NewsCfg, get: Callable = requests.
     return channel_id
 
 
-# ---------------------------------------------------------------- CLI
-
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog='python -m intel.sources', description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -195,9 +193,10 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
         case 'add-youtube':
             ident, name = args.ident, args.name
             if ident.startswith('@'):
-                ident = resolve_youtube_channel(ident, settings.news)
+                handle = ident
+                ident = resolve_youtube_channel(handle, settings.news)
                 if not name and get(db, Source, key=source_key(SourceKind.YOUTUBE, ident)) is None:
-                    name = args.ident            # a new channel is named by its handle
+                    name = handle
             langs = [x.strip() for x in args.lang.split(',') if x.strip()]
             added = add_source(db, SourceKind.YOUTUBE, ident, name=name, languages=langs)
         case 'enable' | 'disable' | 'flash' | 'unflash' | 'weight':
@@ -217,8 +216,9 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
 
 def _connect(write: bool) -> tuple[Database, IntelSettings]:
     """Connect where the environment says, after naming the target and refusing a DEV/TEST run
-    that would land on port 27017 by default. Indexes are created only for writing commands."""
-    import detonator   # heavy; only the CLI needs it
+    that would land on port 27017 by default. Indexes are created only for writing commands.
+    ``detonator`` is imported here: it is heavy and only the CLI needs it."""
+    import detonator
     name, host, port = detonator.resolve_mongo_connection()
     print(f'intel sources: database {name}@{host}:{port}', file=sys.stderr)
     explicit = 'MONGO_HOST' in os.environ or 'MONGO_PORT' in os.environ

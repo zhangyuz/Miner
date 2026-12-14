@@ -1,6 +1,8 @@
 """Per-stage leases: a task never overlaps itself (``intel_ingest`` runs two at once, and a slow
 round can outlive its schedule interval). Production uses Redis (the Celery result backend's
-server); elsewhere a process-local lease, so tests and dev never reach a shared Redis.
+server); elsewhere a process-local lease, so tests and dev never reach a shared Redis. A release
+deletes the key only while the token still owns it: an expired holder must not free its successor's
+lease.
 """
 from __future__ import annotations
 
@@ -13,8 +15,7 @@ from typing import Protocol
 from detonator import is_prod
 
 KEY_PREFIX = 'intel:lease:'
-# Delete only if we still own it: an expired holder must not free its successor's lease.
-_RELEASE = ("if redis.call('get', KEYS[1]) == ARGV[1] then "
+_DELETE_IF_STILL_OWNED = ("if redis.call('get', KEYS[1]) == ARGV[1] then "
             "return redis.call('del', KEYS[1]) else return 0 end")
 
 
@@ -41,7 +42,7 @@ class RedisLeases:
         return token if self._redis().set(KEY_PREFIX + name, token, nx=True, ex=ttl_s) else None
 
     def release(self, name: str, token: str) -> None:
-        self._redis().eval(_RELEASE, 1, KEY_PREFIX + name, token)
+        self._redis().eval(_DELETE_IF_STILL_OWNED, 1, KEY_PREFIX + name, token)
 
 
 class LocalLeases:

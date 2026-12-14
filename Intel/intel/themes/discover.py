@@ -32,6 +32,8 @@ point without a Mongo theme: a crash therefore never leaves a second theme, the 
 Attaching to an existing theme writes per story its items' payload first, then the story (the commit point; WP4.1
 ``set_story_themes``' order). Single writer: the round runs on ``intel_process`` (concurrency 1), never beside
 story clustering, theme assignment or any other theme creator.
+
+Skip notes (``*_NOTE``) are fixed strings: health mails each distinct note once; ids and counts go to the log.
 """
 from __future__ import annotations
 
@@ -63,7 +65,6 @@ log = logging.getLogger(__name__)
 
 PURPOSE = 'theme_name'
 
-# Skip notes are fixed strings: health mails each distinct note once; ids and counts go to the log.
 REBUILD_NOTE = 'discover: vector rebuild in progress; discovery skipped'
 NO_LLM_NOTE = 'discover: LLM unavailable; theme naming skipped'
 OVER_BUDGET_NOTE = 'discover: LLM over budget; theme naming skipped'
@@ -79,8 +80,6 @@ _FAMILY = {SourceKind.X_LIST: 'x', SourceKind.X_ACCOUNT: 'x', SourceKind.RSS: 'n
            SourceKind.GDELT: 'news', SourceKind.YOUTUBE: 'youtube'}
 _OPEN = [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]
 
-
-# ---------------------------------------------------------------- LLM contract
 
 class ThemeNameOut(BaseModel):
     """What the model returns for one candidate cluster (every field required; limits enforced after)."""
@@ -130,8 +129,6 @@ is described.
 Output only the JSON object."""
 
 
-# ---------------------------------------------------------------- result
-
 @dataclass
 class DiscoverResult(RoundResult):
     """``saved`` = clusters turned into a new theme or attached to an existing one. ``created``: new theme
@@ -144,8 +141,6 @@ class DiscoverResult(RoundResult):
     repaired: list[str] = field(default_factory=list)
     candidates: int = 0
 
-
-# ---------------------------------------------------------------- pool and vectors
 
 _QUOTE = str.maketrans({'<': '‹', '>': '›'})
 
@@ -203,13 +198,13 @@ def _item_vectors(vectors: VectorStore, item_ids: Sequence[str], batch: int) -> 
     return out
 
 
-# ---------------------------------------------------------------- candidates
-
 @dataclass
 class Candidate:
+    """A cluster proposed as a theme: ``vecs`` are its unit story vectors (rows in ``stories``
+    order), ``centroid`` their normalised mean."""
     stories: list[Story]
-    vecs: np.ndarray                     # unit story vectors, rows in ``stories`` order
-    centroid: np.ndarray                 # normalised mean of ``vecs``
+    vecs: np.ndarray
+    centroid: np.ndarray
     cohesion: float
     authors: int
     families: list[str]
@@ -240,8 +235,6 @@ class _Round:
         self.now, self.result = now, result
         self.items: dict[str, list[Item]] = {}
         self.item_vecs: dict[str, np.ndarray] = {}
-
-    # ------------------------------------------------------------ repair
 
     def _theme_point_ids(self) -> set[str]:
         """Theme ids of every Qdrant theme point (the theme collection is small: one point per theme)."""
@@ -276,8 +269,6 @@ class _Round:
         self.vectors.delete_themes(dangling)
         log.warning('discover: unfinished theme creations %s undone; stories back in the pool: %s',
                     ', '.join(dangling), ', '.join(self.result.repaired) or '(none)')
-
-    # ------------------------------------------------------------ clustering
 
     def story_vectors(self, pool: list[Story]) -> dict[str, np.ndarray]:
         self.items = _story_items(self.db, pool, self.cfg.story_items)
@@ -351,8 +342,6 @@ class _Round:
             return 'failed'
         return None
 
-    # ------------------------------------------------------------ prompt
-
     def _best_item(self, story: Story, centroid: np.ndarray) -> Item:
         own = _own_items(self.items[story.story_id])
         scored = [(float(self.item_vecs[i.item_id] @ centroid), i) for i in own
@@ -409,8 +398,6 @@ class _Round:
         lines.append('</existing_themes>')
         return '\n'.join(lines)
 
-    # ------------------------------------------------------------ writes
-
     def _story_write(self, story: Story, theme_id: str) -> None:
         """Primary theme, secondaries without it and ``assigned_at`` = now (WP4.1 then does not re-decide
         a story clustered after its last assignment)."""
@@ -446,7 +433,7 @@ class _Round:
         centroid = cand.centroid.tolist()
         self.vectors.upsert_theme(theme.theme_id, centroid=centroid, seed=centroid,
                                   status=theme.status, last_active=theme.last_active)
-        insert_new(self.db, [theme])                          # the commit point
+        insert_new(self.db, [theme])
         log.info('discover: new theme %s %r / %r from stories %s', theme.theme_id, theme.name_zh,
                  theme.name_en, ', '.join(cand.story_ids))
         return theme.theme_id
@@ -486,8 +473,6 @@ class _Round:
                 return theme
             current = theme.merged_into
         return None
-
-    # ------------------------------------------------------------ naming
 
     def name(self, cand: Candidate) -> bool:
         """Ask the LLM about one candidate and act on it. False: stop naming this round."""

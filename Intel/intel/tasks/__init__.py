@@ -42,10 +42,11 @@ Schedule = crontab | timedelta
 
 @dataclass(frozen=True)
 class Entry:
+    """One beat entry; a run still queued ``expires_s`` after its slot is dropped (the next one is due)."""
     name: str
     task: Task
     schedule: Schedule
-    expires_s: int          # a run still queued after this long is dropped (the next one is due)
+    expires_s: int
 
 
 def _minute_field(minutes: int) -> str:

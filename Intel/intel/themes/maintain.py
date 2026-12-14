@@ -112,14 +112,15 @@ def _finish_merge(db: Database, settings: IntelSettings, vectors: VectorStore, l
 
 def merge_themes(db: Database, settings: IntelSettings, vectors: VectorStore, loser_id: str,
                  survivor_id: str, now: datetime) -> None:
-    """Merge ``loser_id`` into ``survivor_id`` (both live). The loser's id stays, pointing at the survivor."""
+    """Merge ``loser_id`` into ``survivor_id`` (both live). The loser's id stays, pointing at the survivor;
+    the write of its ``merged_into`` is the commit point."""
     loser = get(db, Theme, theme_id=loser_id)
     if loser is None or loser_id == survivor_id:
         raise ValueError(f'cannot merge {loser_id} into {survivor_id}')
     if loser.status != ThemeStatus.MERGED:
         lineage = [*loser.lineage, LineageEvent(at=now, op='merged_into', other_id=survivor_id)]
         set_fields(db, Theme, {'theme_id': loser_id}, status=ThemeStatus.MERGED.value,
-                   merged_into=survivor_id, lineage=lineage)          # the commit point
+                   merged_into=survivor_id, lineage=lineage)
         loser = get(db, Theme, theme_id=loser_id)
     _finish_merge(db, settings, vectors, loser, now)
 
@@ -138,13 +139,11 @@ class _Round:
             try:
                 if fn(theme):
                     self.result.saved += 1
-            except Exception as exc:  # pylint: disable=broad-exception-caught  # one theme, not all
+            except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'{step} {theme.theme_id}: {type(exc).__name__}: {exc}')
 
     def live(self) -> list[Theme]:
         return find(self.db, Theme, {'status': {'$in': list(LIVE)}}, sort=[('theme_id', 1)])
-
-    # ------------------------------------------------------------ steps
 
     def repair(self, theme: Theme) -> bool:
         target = get(self.db, Theme, theme_id=theme.merged_into)
@@ -200,8 +199,9 @@ class _Round:
             self.now - newest[0].fetched_at <= timedelta(hours=self.cfg.dormancy_fetch_hours)
 
     def _size(self, theme: Theme) -> tuple:
+        """Merge order: the smallest tuple (most stories, then oldest, then id) survives."""
         stories = len(find(self.db, Story, {'primary_theme_id': theme.theme_id, 'merged_into': None}))
-        return (-stories, theme.first_seen, theme.theme_id)      # smallest tuple survives
+        return (-stories, theme.first_seen, theme.theme_id)
 
     def merges(self) -> None:
         live = {t.theme_id: t for t in self.live()}
@@ -238,8 +238,9 @@ class _Round:
         since = theme.last_active - timedelta(days=self.settings.theme.basket_window_days)
         stories = find(self.db, Story, {'primary_theme_id': theme.theme_id, 'merged_into': None,
                                         'last_seen': {'$gte': since}})
-        if theme.basket and len(stories) < self.cfg.basket_seed_min_stories:
-            return False                  # a seeded / earlier basket stays until enough stories exist
+        seeded_or_earlier_basket_stays = theme.basket and len(stories) < self.cfg.basket_seed_min_stories
+        if seeded_or_earlier_basket_stays:
+            return False
         votes: Counter[str] = Counter()
         for story in stories:
             votes.update(set(story.tickers))
@@ -275,7 +276,7 @@ def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorSto
     """One maintenance round over every theme (module doc). ``now`` replaces the clock (replays).
     The refresh step stops once ``theme_assign.maintain_budget_s`` of wall clock (``clock``) is
     spent and the next round continues after the last theme refreshed; the other steps are cheap
-    and always run."""
+    and always run. A vector rebuild that starts mid-round stops the remaining steps."""
     result = MaintainResult()
     budget = RoundBudget(settings.theme_assign.maintain_budget_s, clock)
     rnd = _Round(db, settings, vectors, result, now or utcnow(), budget)
@@ -296,12 +297,12 @@ def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorSto
              ('baskets', lambda: rnd.each('basket', rnd.live(), rnd.basket)),
              ('split flags', lambda: rnd.each('split flag', rnd.live(), rnd.split_flag))]
     for name, step in steps:
-        if rebuild_running(db, settings):       # a rebuild that starts mid-round stops the rest
+        if rebuild_running(db, settings):
             result.skip(REBUILD_NOTE)
             break
         try:
             step()
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one step, not the others
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             result.fail(f'{name}: {type(exc).__name__}: {exc}')
     log.info('maintain: %d dormant, %d reactivated, %d merged, %d repaired, %d baskets, %d split flags',
              len(result.dormant), len(result.reactivated), len(result.merged), len(result.repaired),

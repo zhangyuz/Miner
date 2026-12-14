@@ -56,8 +56,7 @@ def _keep(name: str, key: Any, obj: Any, now: datetime | None = None) -> Any:
     return obj
 
 
-# EmbedCfg fields that change the loaded model; others (thresholds, batch size) never reload it.
-_MODEL_FIELDS = ('model', 'cache_dir', 'threads', 'max_tokens', 'dim')
+_EMBED_FIELDS_THAT_RELOAD_THE_MODEL = ('model', 'cache_dir', 'threads', 'max_tokens', 'dim')
 
 
 def _fast_embedder(cfg: EmbedCfg, mem_arena: bool = False):
@@ -70,12 +69,12 @@ def _fast_embedder(cfg: EmbedCfg, mem_arena: bool = False):
 def embedder(cfg: EmbedCfg, mem_arena: bool = False,
              factory: Callable[[EmbedCfg], Any] | None = None):
     """This process's embedder for ``cfg``; ``mem_arena`` = onnxruntime's CPU memory arena
-    (``runtime.embed_mem_arena``)."""
-    key = (tuple(getattr(cfg, f) for f in _MODEL_FIELDS), mem_arena)
+    (``runtime.embed_mem_arena``). Per-call values (batch_size) follow the config without a reload."""
+    key = (tuple(getattr(cfg, f) for f in _EMBED_FIELDS_THAT_RELOAD_THE_MODEL), mem_arena)
     held = _current('embedder', key)
     if held:
         if hasattr(held.obj, 'cfg'):
-            held.obj.cfg = cfg          # per-call values (batch_size) follow the config; no reload
+            held.obj.cfg = cfg
         return held.obj
     return _keep('embedder', key, factory(cfg) if factory else _fast_embedder(cfg, mem_arena))
 
@@ -123,7 +122,9 @@ def _build_dictionary(db: Database, cfg):
 
 def linker(db: Database, settings: IntelSettings, now: datetime | None = None,
            build: Callable[[Database, Any], Any] | None = None):
-    """This process's ticker linker, rebuilt from ``db`` when older than the configured age."""
+    """This process's ticker linker, rebuilt from ``db`` when older than the configured age. A rebuild
+    from an empty or partial ticker collection (being refilled) is not kept: linking goes on with the
+    previous dictionary, or ``link_items`` fails without one; either way the next round rebuilds."""
     now = now or utcnow()
     cfg = settings.tickers
     held = _current('linker', cfg)
@@ -132,7 +133,5 @@ def linker(db: Database, settings: IntelSettings, now: datetime | None = None,
         return held.obj
     built = (build or _build_dictionary)(db, cfg)
     if len(built.symbols) < cfg.min_universe:
-        # empty or partial ticker collection (being refilled): keep linking with the previous
-        # dictionary, or let link_items fail without one; either way rebuild next round
         return held.obj if held else built
     return _keep('linker', cfg, built, now)

@@ -10,6 +10,10 @@ Scripted failures: ``rate_limit_after`` (requests after the first N return RATE_
 None to lift), ``refuse`` / ``truncate`` (item ids or purposes), ``over_budget`` (purposes),
 ``available=False``, ``collect_delay`` (collect runs a batch stays open), ``synthesize_missing``
 (annotate items without a fixture from their own text instead of failing them).
+
+Recorded for assertions: ``calls`` counts requests that "reached the API"; ``requests`` lists
+(purpose, prompt or item id). An invalid annotation fixture fails its item (``ValueError`` also
+covers pydantic's ``ValidationError``).
 """
 from __future__ import annotations
 
@@ -45,8 +49,8 @@ class FakeLLM:
         self.over_budget = set(over_budget)
         self.collect_delay = collect_delay
         self.synthesize_missing = synthesize_missing
-        self.calls = 0                                  # requests that "reached the API"
-        self.requests: list[tuple[str, str]] = []      # (purpose, prompt or item id)
+        self.calls = 0
+        self.requests: list[tuple[str, str]] = []
         self._available = available
         self._batches: dict[str, dict] = {}
         self._seq = 0
@@ -70,8 +74,6 @@ class FakeLLM:
             return Outcome.RATE_LIMITED
         self.calls += 1
         return None
-
-    # ------------------------------------------------------------ synchronous
 
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
                  system: str) -> LlmResult[T]:
@@ -97,12 +99,11 @@ class FakeLLM:
                   system: str = prompts.SUMMARY_SYSTEM) -> LlmResult[T]:
         return self.generate(purpose, schema, prompts.summarize_user(text), system=system)
 
-    # ------------------------------------------------------------ batch annotation
-
     def in_flight(self) -> set[str]:
         return {item.item_id for batch in self._batches.values() for item in batch['items']}
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
+        """Nothing to send is not a request: it does not count toward ``rate_limit_after``."""
         flying = self.in_flight()
         todo, skipped, failed = [], [], []
         for item in items:
@@ -114,7 +115,6 @@ class FakeLLM:
             elif item.item_id not in {i.item_id for i in todo}:
                 todo.append(item)
         if not todo:
-            # Nothing to send is not a request (does not count toward rate_limit_after).
             return BatchSubmit(Outcome.OK, in_flight=tuple(skipped), failed=tuple(failed))
         blocked = self._gate(ANNOTATE)
         if blocked:
@@ -166,5 +166,5 @@ class FakeLLM:
             out = AnnotationOut.model_validate(raw)
             return ItemAnnotation(item.item_id, Outcome.OK,
                                   annotation=to_annotation(out, model=self.model, now=utcnow()))
-        except ValueError as exc:            # ValidationError is a ValueError
+        except ValueError as exc:
             return ItemAnnotation(item.item_id, Outcome.FAILED, error=f'fake fixture invalid: {exc}')

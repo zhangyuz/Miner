@@ -4,6 +4,9 @@
 ``EmbedCfg.max_per_round``), embeds them in batches, upserts the vectors, and only then sets
 ``embedded_at``. A crash in between re-embeds the same items next round; deterministic point ids
 make that an overwrite, not a duplicate.
+
+``REBUILD_LEASE`` names the intel_state row of the vector rebuild lease; its watermark is the lease
+start or last renewal.
 """
 from __future__ import annotations
 
@@ -44,10 +47,12 @@ class FastEmbedder:
         self._model = None
 
     def _load(self):
+        """The model, loaded on first use; fastembed is imported only here, in the worker, because the
+        import is heavy."""
         if self._model is None:
             factory = self._factory
             if factory is None:
-                from fastembed import TextEmbedding   # heavy import, only in the worker
+                from fastembed import TextEmbedding
                 factory = TextEmbedding
             model = factory(self.cfg.model, cache_dir=os.path.expanduser(self.cfg.cache_dir),
                             threads=self.cfg.threads or None)
@@ -151,9 +156,7 @@ def embed_items(db: Database, settings: IntelSettings, embedder: Embedder, vecto
     return result
 
 
-# ---------------------------------------------------------------- rebuild lease
-
-REBUILD_LEASE = 'vectors_rebuild'     # intel_state name; watermark = lease start / last renewal
+REBUILD_LEASE = 'vectors_rebuild'
 
 
 def rebuild_running(db: Database, settings: IntelSettings, now: datetime | None = None) -> bool:

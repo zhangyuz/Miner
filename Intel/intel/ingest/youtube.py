@@ -50,10 +50,9 @@ class Transcript:
     generated: bool
 
 
-# ---------------------------------------------------------------- pure helpers
-
 def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list[YoutubeVideo]:
-    """Videos of one channel's Atom feed. ``ValueError`` if the feed is unreadable."""
+    """Videos of one channel's Atom feed, linked to their source by ``channel_id``. ``ValueError`` if
+    the feed is unreadable. feedparser keeps media:description in ``summary``."""
     feed = feedparser.parse(xml)
     if feed.bozo and not feed.entries:
         raise ValueError(f'unreadable channel feed: {feed.get("bozo_exception")!r}')
@@ -65,9 +64,9 @@ def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list
         parsed = entry.get('published_parsed') or entry.get('updated_parsed')
         videos.append(YoutubeVideo(
             video_id=video_id,
-            channel_id=channel_id,                          # the source's id: links video to source
+            channel_id=channel_id,
             title=entry.get('title', ''),
-            description=entry.get('summary', ''),          # feedparser's home for media:description
+            description=entry.get('summary', ''),
             url=entry.get('link', ''),
             published_at=datetime(*parsed[:6]) if parsed else now,
         ))
@@ -124,8 +123,6 @@ def short_error(exc: BaseException, limit: int) -> str:
     return f'{type(exc).__name__}: {first}'[:limit]
 
 
-# ---------------------------------------------------------------- feed polling
-
 FeedFetch = Callable[[str], bytes]
 _KEY_PREFIX = 'yt:'
 
@@ -158,8 +155,6 @@ def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fet
     return result
 
 
-# ---------------------------------------------------------------- transcripts
-
 class SubtitlesNotFound(Exception):
     """yt-dlp found no usable subtitles (counts as a failed attempt)."""
 
@@ -183,11 +178,9 @@ class _BothMissing(SubtitlesNotFound):
 
 YtdlpFetch = Callable[[str, list[str]], Transcript]
 
-# Round-level back-off: the IP is blocked or the network is down, not this video's fault.
-_BLOCKED = (RequestBlocked, SubtitlesBlocked, YoutubeUnavailable,
+_IP_BLOCKED_OR_NETWORK_DOWN = (RequestBlocked, SubtitlesBlocked, YoutubeUnavailable,
             requests.exceptions.ConnectionError, requests.exceptions.Timeout)
-# What the yt-dlp fallback can fix; other causes (unplayable, unavailable, age gate) it cannot.
-_FALLBACK = (NoTranscriptFound, TranscriptsDisabled, TranscriptEmpty)
+_YTDLP_CAN_FIX = (NoTranscriptFound, TranscriptsDisabled, TranscriptEmpty)
 _MISSING = (CouldNotRetrieveTranscript, SubtitlesNotFound)
 
 
@@ -238,8 +231,9 @@ def _ytdlp_transient(exc: BaseException) -> bool:
 
 
 def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Transcript:
-    """Subtitles through yt-dlp (info extraction + one subtitle request; never media)."""
-    import yt_dlp  # pylint: disable=import-outside-toplevel  # heavy; only on fallback
+    """Subtitles through yt-dlp (info extraction + one subtitle request; never media). yt_dlp is
+    imported here: it is heavy and only this fallback needs it."""
+    import yt_dlp  # pylint: disable=import-outside-toplevel
 
     opts = {'skip_download': True, 'quiet': True, 'no_warnings': True, 'noprogress': True,
             'noplaylist': True, 'cachedir': False, 'socket_timeout': cfg.http_timeout_s,
@@ -273,7 +267,7 @@ def _transcript(api: Any, ytdlp: YtdlpFetch, cfg: YoutubeCfg, video_id: str,
                 languages: list[str]) -> Transcript:
     try:
         return fetch_transcript(api, video_id, languages)
-    except _FALLBACK as exc:
+    except _YTDLP_CAN_FIX as exc:
         if not cfg.ytdlp_fallback:
             raise
         try:
@@ -325,8 +319,11 @@ def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Sour
 def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], transcript_api: Any,
                        ytdlp: YtdlpFetch, now: datetime) -> RoundResult:
     """Try a few pending videos of enabled channels: never-tried first (newest first), then
-    least recently tried. A block stops the step without counting an attempt. Never fails the
-    round (the channel feeds decide that): blocks and per-video failures are fixed notes."""
+    least recently tried. A block (the IP is blocked or the network is down: not the video's fault)
+    stops the step without counting an attempt. A write that fails counts an attempt, so one that
+    always fails (e.g. DocumentTooLarge) cannot wedge every round: the video drops in priority and can
+    still be given up. Never fails the round (the channel feeds decide that): blocks and per-video
+    failures are fixed notes."""
     result = RoundResult()
     by_channel = {channel_id_of(s): s for s in sources}
     pending = find(db, YoutubeVideo,
@@ -339,7 +336,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
         try:
             got = _transcript(transcript_api, ytdlp, cfg, video.video_id,
                               resolve_languages(source.languages, cfg))
-        except _BLOCKED as exc:
+        except _IP_BLOCKED_OR_NETWORK_DOWN as exc:
             log.warning('youtube transcripts back off at %s: %r', video.video_id, exc)
             result.skip(TRANSCRIPTS_BLOCKED_NOTE)
             break
@@ -367,8 +364,6 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
-            # A write that always fails (e.g. DocumentTooLarge) must not wedge every round:
-            # count an attempt so the video drops in priority and can still be given up.
             log.exception('youtube store %s failed', video.video_id)
             error = short_error(exc, cfg.error_max_chars)
             _note_once(result, TRANSCRIPT_FAILED_NOTE)
@@ -376,8 +371,6 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
                        last_error=error)
     return result
 
-
-# ---------------------------------------------------------------- round
 
 class _TimeoutSession(requests.Session):
     """youtube-transcript-api calls get/post without a timeout; a half-open connection would

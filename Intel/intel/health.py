@@ -75,7 +75,8 @@ def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: 
     """Claim and send one alert. Returns (settled, alert sent or attempted in this call).
 
     Every attempt is appended to ``updates`` first; a claim still pending ``stale_after`` past its
-    last attempt was lost in a crash and is sent again (at least once; SMTP has a timeout).
+    last attempt was lost in a crash and is sent again (at least once; SMTP has a timeout). A failed
+    or lost claim is re-claimed as pending before the resend.
     """
     key = {'alert_id': aid}
     claimed = insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id,
@@ -90,7 +91,7 @@ def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: 
                 _logger.info('%s is being sent (claimed %s); not resending yet', aid, attempted)
                 return False, None
             _logger.warning('%s claimed at %s was never confirmed; resending', aid, attempted)
-        set_fields(db, Alert, key, status='pending')   # re-claim the failed or lost one
+        set_fields(db, Alert, key, status='pending')
     channels = ['email'] if receivers else ['log']
     add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=f'attempt via {channels[0]}')])
     _logger.warning('%s\n%s', subject, body)
@@ -234,15 +235,15 @@ def check_settings(db: Database, settings: IntelSettings, now: datetime,
     return [alert] if alert is not None else []
 
 
-_ITEM_ID = re.compile(r'\b[\w.-]+:[\w.-]+')     # x:123, rss:9f3a.., xlist:42
+_PREFIXED_ID = re.compile(r'\b[\w.-]+:[\w.-]+')
 _DIGITS = re.compile(r'\d+')
 _KEY_CHARS = 200
 
 
 def skip_note_key(note: str) -> str:
-    """The alert key of a skipped note: ids and numbers removed, so per-item or per-count
-    variants of one note are one announcement."""
-    return _DIGITS.sub('#', _ITEM_ID.sub('<id>', note))[:_KEY_CHARS]
+    """The alert key of a skipped note: ids (x:123, rss:9f3a.., xlist:42) and numbers removed, so
+    per-item or per-count variants of one note are one announcement."""
+    return _DIGITS.sub('#', _PREFIXED_ID.sub('<id>', note))[:_KEY_CHARS]
 
 
 def _skip_alert_id(name: str, note: str, now: datetime) -> str:
@@ -310,9 +311,10 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
             continue
         if existing is not None and existing.status == 'sent':
             continue
-        if existing is not None and existing.status == 'failed' and \
-                now - _last_attempt(existing) <= stale_after:
-            continue                       # back off a failing mail server, retry later
+        backing_off_a_failing_mail_server = (existing is not None and existing.status == 'failed'
+                                             and now - _last_attempt(existing) <= stale_after)
+        if backing_off_a_failing_mail_server:
+            continue
         announced += existing is None
         _, alert = _deliver(db, aid, ref_id, *_skip_message(name, note, now), now, receivers,
                             send, stale_after)

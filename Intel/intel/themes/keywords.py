@@ -29,7 +29,6 @@ _LATIN = re.compile(r"\$?[A-Za-z][A-Za-z0-9]*(?:[-'][A-Za-z0-9]+)*")
 _CJK_RUN = re.compile(r'[㐀-䶿一-鿿]{2,}')
 _ACRONYM = re.compile(r'[A-Z][A-Z0-9]{1,5}')
 
-# Common English function words and social-media filler (lower case).
 EN_STOPWORDS = frozenset('''
 a about above after again against all also am an and any are as at be because been before being below
 between both but by can could did do does doing down during each few for from further had has have
@@ -47,9 +46,8 @@ plans plc put read really report reported reporting reports saying see set sign 
 still take talk talks think three time today told tomorrow top update updates want watch way week weeks
 well year years yesterday yet
 '''.split())
-KEEP_ACRONYMS = frozenset({'US'})       # upper-case forms kept although their lower case is a stopword
+ACRONYMS_KEPT_THOUGH_A_STOPWORD_IN_LOWER_CASE = frozenset({'US'})
 
-# Chinese bigrams made of function words / filler that carry no topic.
 ZH_STOP_BIGRAMS = frozenset('''
 我们 你们 他们 今天 明天 昨天 现在 这个 那个 一个 没有 什么 因为 所以 但是 如果 已经 可以 还是 就是 不是
 自己 这些 那些 时候 大家 觉得 认为 表示 这样 那样 非常 真的 一下 一些 目前 其中 以及 进行
@@ -60,7 +58,7 @@ def _latin_term(word: str, symbols: frozenset[str], drop: frozenset[str]) -> str
     if word.startswith('$'):
         return word[1:].upper() if len(word) > 1 else None
     low = word.lower()
-    if _ACRONYM.fullmatch(word) and word in KEEP_ACRONYMS:
+    if _ACRONYM.fullmatch(word) and word in ACRONYMS_KEPT_THOUGH_A_STOPWORD_IN_LOWER_CASE:
         return word
     if low in EN_STOPWORDS or low in drop or len(low) < 2:
         return None
@@ -95,25 +93,27 @@ def _is_zh_bigram(term: str) -> bool:
 
 
 def _merge_zh(ranked: list[str], docs: Sequence[set[str]]) -> list[str]:
-    """``ranked`` with chains of Chinese bigrams that share their documents merged into phrases."""
+    """``ranked`` with chains of Chinese bigrams that share their documents merged into phrases. A
+    bigram inside a simple chain is reached from the chain's start."""
     zh = [t for t in ranked if _is_zh_bigram(t)]
     where = {t: frozenset(i for i, d in enumerate(docs) if t in d) for t in zh}
     nxt = {a: [b for b in zh if b != a and b[0] == a[1] and where[b] == where[a]] for a in zh}
     prv = {b: [a for a in zh if b in nxt[a]] for b in zh}
-    phrase: dict[str, str] = {}                 # part -> the phrase it belongs to
+    phrase_of_part: dict[str, str] = {}
     for start in zh:
-        if start in phrase or (len(prv[start]) == 1 and len(nxt[prv[start][0]]) == 1):
-            continue                             # inside a simple chain: reached from its start
+        inside_simple_chain = len(prv[start]) == 1 and len(nxt[prv[start][0]]) == 1
+        if start in phrase_of_part or inside_simple_chain:
+            continue
         chain, cur = [start], start
         while len(nxt[cur]) == 1 and len(prv[nxt[cur][0]]) == 1 and nxt[cur][0] not in chain:
             cur = nxt[cur][0]
             chain.append(cur)
         if len(chain) > 1:
             text = chain[0] + ''.join(t[1] for t in chain[1:])
-            phrase.update({t: text for t in chain})
+            phrase_of_part.update({t: text for t in chain})
     out: list[str] = []
     for term in ranked:
-        term = phrase.get(term, term)
+        term = phrase_of_part.get(term, term)
         if term not in out:
             out.append(term)
     return out
@@ -132,6 +132,7 @@ def ctfidf(class_docs: Sequence[Sequence[set[str]]], top: int, min_docs: int) ->
     for docs, c, total in zip(class_docs, counts, totals):
         scored = [(-(n / total) * math.log(1.0 + mean_total / term_total[t]), t)
                   for t, n in c.items() if n >= min_docs]
-        ranked = [t for _, t in sorted(scored)[:3 * top]]       # merging only shortens the head
+        head_with_room_for_merges = sorted(scored)[:3 * top]
+        ranked = [t for _, t in head_with_room_for_merges]
         out.append(_merge_zh(ranked, docs)[:top])
     return out

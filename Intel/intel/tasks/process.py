@@ -6,6 +6,11 @@ The embedding model, Qdrant store and ticker dictionary are per-process objects
 
 The ``run_*`` placeholders are where the integrator connects the lane functions; each takes
 ``(db, settings)`` and returns a ``RoundResult``.
+
+``ENRICH_STAGES`` run in order, each over its own backlog marker: tickers come first so a point's Qdrant
+payload carries them; stories need the vectors. ``THEME_STAGES`` fill the discovery slot
+(``cadence.discover``): assignment runs on its own cadence before it on the same single-writer queue,
+and stories that discovery attaches are refreshed by assignment's next repair.
 """
 from __future__ import annotations
 
@@ -34,7 +39,8 @@ def link_tickers_stage(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.1: items with ``embedded_at`` null into Qdrant, with this process's model and store."""
+    """WP2.1: items with ``embedded_at`` null into Qdrant, with this process's model and store. A
+    failed round drops the store, so the next round reconnects and re-ensures the collections."""
     from intel.process.embed import embed_pending  # pylint: disable=import-outside-toplevel
     embedder = _resources.embedder(settings.embed, settings.runtime.embed_mem_arena)
     try:
@@ -43,7 +49,7 @@ def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
         _resources.drop_vector_store()
         raise
     if not result.ok:
-        _resources.drop_vector_store()      # reconnect and re-ensure next round
+        _resources.drop_vector_store()
     return result
 
 
@@ -64,8 +70,6 @@ def breaking_stage(db: Database, settings: IntelSettings) -> RoundResult:
                                        senders=[EmailSender(db, settings)])
 
 
-# Enrichment stages in order, each over its own backlog marker. Tickers come first so a point's
-# Qdrant payload carries them; stories need the vectors. Integration hook points:
 ENRICH_STAGES: list[tuple[str, Stage]] = [
     ('tickers', link_tickers_stage),
     ('embed', embed_stage),
@@ -89,7 +93,7 @@ def _run_stages(db: Database, settings: IntelSettings, chain: str,
             continue
         except SoftTimeLimitExceeded:
             raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one stage, not all
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             _logger.exception('%s stage %s failed', chain, name)
             out.fail(f'{name}: {type(exc).__name__}: {exc}')
             continue
@@ -164,8 +168,6 @@ def vector_retention_stage(db: Database, settings: IntelSettings) -> RoundResult
     return RoundResult()
 
 
-# Discovery slot (cadence.discover): assignment runs on its own cadence before it on the same
-# single-writer queue; stories that discovery attaches are refreshed by assignment's next repair.
 THEME_STAGES: list[tuple[str, Stage]] = [
     ('discover', discover_stage),
     ('maintain', maintain_stage),

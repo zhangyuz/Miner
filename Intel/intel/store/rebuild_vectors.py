@@ -145,7 +145,8 @@ def rebuild_themes(db: Database, settings: IntelSettings, store: VectorStore) ->
 
 def rebuild(db: Database, settings: IntelSettings, embedder: Embedder,
             vectors: VectorStore) -> RoundResult:
-    """Build a complete new index from Mongo and switch the live aliases to it (module doc)."""
+    """Build a complete new index from Mongo and switch the live aliases to it (module doc). A second
+    pass embeds the items an embed round already in flight marked after the first pass saw their page."""
     result = RoundResult()
     if embedder.dim != vectors.dim:
         result.fail(f'embedder gives {embedder.dim}-d vectors, vector store expects {vectors.dim}')
@@ -158,9 +159,8 @@ def rebuild(db: Database, settings: IntelSettings, embedder: Embedder,
     try:
         staging.ensure_collections()
         result.saved = _embed_all(db, settings, embedder, staging)
-        # items an embed round already in flight marked after the pass above saw their page
-        result.saved += _embed_all(db, settings, embedder, staging,
-                                   {'embedded_at': {'$gte': started}})
+        embedded_since_start = {'embedded_at': {'$gte': started}}
+        result.saved += _embed_all(db, settings, embedder, staging, embedded_since_start)
         themes = rebuild_themes(db, settings, staging)
         vectors.swap_in(staging)
         log.info('rebuild: swapped in %s / %s (%d item points, %d themes)', staging.items,
@@ -178,8 +178,9 @@ def rebuild(db: Database, settings: IntelSettings, embedder: Embedder,
 
 
 def _mongo_target() -> tuple[str, str, int]:
-    """Where the environment points, refusing a DEV/TEST run that lands on 27017 by default."""
-    import detonator   # heavy; only the CLI needs it
+    """Where the environment points, refusing a DEV/TEST run that lands on 27017 by default.
+    ``detonator`` is imported here: it is heavy and only the CLI needs it."""
+    import detonator
     name, host, port = detonator.resolve_mongo_connection()
     explicit = 'MONGO_HOST' in os.environ or 'MONGO_PORT' in os.environ
     if os.environ.get('RUNTIME_ENV', 'DEV') != 'PROD' and port == 27017 and not explicit:

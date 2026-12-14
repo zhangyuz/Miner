@@ -56,11 +56,12 @@ def trusted_host(request: Request) -> None:
 
 
 def intel_db() -> Database:
-    """The default Miner database (the intel collections live there). Tests override this dependency."""
+    """The default Miner database (the intel collections live there). Tests override this dependency.
+    Any failure to connect (pymongo or mongoengine, as in market_data) is a 503."""
     try:
         make_db_connection()
         return get_db()
-    except Exception as error:  # pymongo or mongoengine connection failures (precedent: market_data)
+    except Exception as error:
         raise HTTPException(status_code=503, detail='intel database unavailable') from error
 
 

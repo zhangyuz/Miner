@@ -48,9 +48,7 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 ANNOTATE: Purpose = 'annotate'
 _OPEN = ('in_progress', 'ended')
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
-# Batch item error types worth retrying later (capacity or server side): reported RATE_LIMITED so
-# callers do not count them as a failed attempt.
-_TRANSIENT_TYPES = ('rate_limit_error', 'overloaded_error', 'api_error', 'timeout_error')
+_CAPACITY_OR_SERVER_ERROR_TYPES = ('rate_limit_error', 'overloaded_error', 'api_error', 'timeout_error')
 REQUEST_OVERHEAD_TOKENS = 64
 RECENT_BATCHES = 20
 BATCH_CLOCK_SKEW = timedelta(minutes=2)
@@ -159,8 +157,6 @@ class ClaudeClient:
     def available(self) -> bool:
         return self._sdk is not None
 
-    # ------------------------------------------------------------ shared gate
-
     def _gate(self, purpose: str, now: datetime) -> tuple[Outcome, str] | None:
         """Why no request may be sent now, or None. Purpose errors are programming errors."""
         if purpose not in PURPOSES:
@@ -177,8 +173,6 @@ class ClaudeClient:
     def _rate_limited(self, model: str, exc: anthropic.AnthropicError, now: datetime) -> None:
         if isinstance(exc, (anthropic.RateLimitError, anthropic.OverloadedError)):
             self._backoff.hit(model, now, _retry_after(exc))
-
-    # ------------------------------------------------------------ synchronous
 
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
                  system: str) -> LlmResult[T]:
@@ -218,8 +212,6 @@ class ClaudeClient:
                   system: str = prompts.SUMMARY_SYSTEM) -> LlmResult[T]:
         return self.generate(purpose, schema, prompts.summarize_user(text), system=system)
 
-    # ------------------------------------------------------------ batch annotation
-
     def _annotate_params(self, item: Item, model: str) -> dict:
         rt = self._settings.llm_runtime
         return {'model': model, 'max_tokens': rt.max_tokens[ANNOTATE],
@@ -235,7 +227,9 @@ class ClaudeClient:
         return {decode_custom_id(cid) for batch in self._open_batches() for cid in batch.custom_ids}
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
-        # Filter first, then gate: nothing to send is OK whatever the budget (same as FakeLLM).
+        """Filter first, then gate: nothing to send is OK whatever the budget (same as FakeLLM). A new
+        batch is logged before its record is inserted, so a batch orphaned by a failed insert can still
+        be traced."""
         now = utcnow()
         model = self._settings.llm.model_for(ANNOTATE)
         flying = self.in_flight()
@@ -268,7 +262,6 @@ class ClaudeClient:
             outcome, error = _api_failure(exc)
             log.warning('llm batch submit on %s: %s', model, error)
             return BatchSubmit(outcome, in_flight=tuple(skipped), failed=tuple(failed), error=error)
-        # Logged before the record so a batch orphaned by a failed insert can still be traced.
         log.info('llm batch %s submitted: %d items on %s', batch.id, len(requests), model)
         insert_new(self._db, [LlmBatch(batch_id=batch.id, purpose=ANNOTATE, model=model,
                                        custom_ids=[r['custom_id'] for r in requests],
@@ -319,7 +312,8 @@ class ClaudeClient:
         """Deliver every ended, un-acked batch (at least once) and poll running ones.
 
         Each batch is handled on its own: an unexpected error (Mongo, an unpriced model) is logged
-        on that batch and the run moves on; only a 429/529 ends the run early.
+        on that batch, which stays open and is retried next run, and the run moves on; only a 429/529
+        ends the run early.
         """
         if not self.available:
             return []
@@ -329,7 +323,6 @@ class ClaudeClient:
             try:
                 collected, stop = self._collect_one(rec, now)
             except Exception as exc:  # pylint: disable=broad-exception-caught
-                # Isolation: this batch stays open and is retried next run; others go on.
                 log.exception('llm batch %s collect failed', rec.batch_id)
                 self._note_error(rec, f'collect error: {type(exc).__name__}: {exc}')
                 continue
@@ -406,7 +399,13 @@ class ClaudeClient:
                 for entry in self._sdk.messages.batches.results(rec.batch_id)}
 
     def _collect_ended(self, rec: LlmBatch, by_id: dict[str, Any], now: datetime) -> BatchCollect:
-        """Map an ended batch's results and book its usage once; it stays open until acked."""
+        """Map an ended batch's results and book its usage once; it stays open until acked.
+
+        Item errors of a capacity or server type are reported RATE_LIMITED so callers do not count
+        them as a failed attempt; the other result types (expired, canceled) are FAILED with the type
+        as their error. Usage is booked, then marked booked: a crash between the two re-books
+        on the next read (an over-count, the safe side for caps); the store has no conditional set to
+        make the pair atomic."""
         results: list[ItemAnnotation] = []
         usage = TokenUsage()
         billed = 0
@@ -421,13 +420,11 @@ class ClaudeClient:
                 results.append(self._annotation(item_id, result.message, now))
             elif result.type == 'errored':
                 kind = result.error.error.type
-                outcome = Outcome.RATE_LIMITED if kind in _TRANSIENT_TYPES else Outcome.FAILED
+                outcome = Outcome.RATE_LIMITED if kind in _CAPACITY_OR_SERVER_ERROR_TYPES else Outcome.FAILED
                 results.append(ItemAnnotation(item_id, outcome, error=f'errored: {kind}'))
-            else:                                   # expired, canceled
+            else:
                 results.append(ItemAnnotation(item_id, Outcome.FAILED, error=result.type))
         if rec.usage_booked_at is None:
-            # Book, then mark. A crash between the two re-books on the next read (over-count, the
-            # safe side for caps); the store has no conditional set to make the pair atomic.
             if billed:
                 quota.record(self._db, self._settings, ANNOTATE, rec.model, usage, calls=billed,
                              batch=True, now=now)

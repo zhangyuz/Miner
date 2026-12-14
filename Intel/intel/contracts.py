@@ -18,8 +18,6 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 
-# ---------------------------------------------------------------- enums
-
 class SourceKind(StrEnum):
     X_LIST = 'x_list'
     X_ACCOUNT = 'x_account'
@@ -58,12 +56,21 @@ class Stance(StrEnum):
 
 
 class ThemeStage(StrEnum):
-    NASCENT = 'nascent'          # 萌芽
-    EMERGING = 'emerging'        # 升温
-    MAINSTREAM = 'mainstream'    # 主流
-    CROWDED = 'crowded'          # 拥挤见顶
-    FADING = 'fading'            # 降温
-    DORMANT = 'dormant'          # 沉寂
+    """Life-cycle stage of a theme; the notes give the Chinese labels.
+
+    ``NASCENT``: 萌芽.
+    ``EMERGING``: 升温.
+    ``MAINSTREAM``: 主流.
+    ``CROWDED``: 拥挤见顶.
+    ``FADING``: 降温.
+    ``DORMANT``: 沉寂.
+    """
+    NASCENT = 'nascent'
+    EMERGING = 'emerging'
+    MAINSTREAM = 'mainstream'
+    CROWDED = 'crowded'
+    FADING = 'fading'
+    DORMANT = 'dormant'
 
 
 class ThemeStatus(StrEnum):
@@ -83,12 +90,16 @@ class Period(StrEnum):
 
 
 class AlertKind(StrEnum):
+    """What an ``Alert`` announces.
+
+    ``BRIEF``: daily pre-market brief / close report (one claim per ET day).
+    """
     BREAKING = 'breaking'
     STAGE_CHANGE = 'stage_change'
     RISE = 'rise'
     FADE = 'fade'
     HEALTH = 'health'
-    BRIEF = 'brief'           # daily pre-market brief / close report (one claim per ET day)
+    BRIEF = 'brief'
 
 
 class YoutubeStatus(StrEnum):
@@ -98,13 +109,15 @@ class YoutubeStatus(StrEnum):
 
 
 class MentionSource(StrEnum):
+    """How a ticker mention was found.
+
+    ``SYMBOL``: upper-case symbol without $ (WP2.2).
+    """
     CASHTAG = 'cashtag'
-    SYMBOL = 'symbol'                      # upper-case symbol without $ (WP2.2)
+    SYMBOL = 'symbol'
     NAME = 'name'
     LLM = 'llm'
 
-
-# ---------------------------------------------------------------- value types
 
 def _naive_utc(value: datetime) -> datetime:
     """Aware -> UTC; drop tzinfo; truncate to milliseconds (what BSON stores)."""
@@ -153,15 +166,17 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid', use_enum_values=True, validate_default=True)
 
 
-# ---------------------------------------------------------------- sources and items
-
 class Source(Contract):
+    """A collected feed, list or channel.
+
+    ``flash``: 快讯源: one post is enough for a breaking candidate.
+    """
     key: Annotated[str, Field(pattern=r'^(xlist|x|yt|rss|gdelt):.+')]
     kind: SourceKind
     name: str
     url: str = ''
     enabled: bool = True
-    flash: bool = False                       # 快讯源: one post is enough for a breaking candidate
+    flash: bool = False
     languages: list[str] = []
     cursor: str | None = None
     weight: Annotated[float, Field(ge=0, le=5)] = 1.0
@@ -194,6 +209,14 @@ _KIND_BY_PREFIX = {'x': ItemKind.TWEET, 'yt': ItemKind.VIDEO, 'rss': ItemKind.NE
 
 
 class Item(Contract):
+    """One collected post, article or video, with its enrichment state.
+
+    ``ann_attempts``: failed/refused annotation tries; capped by config.
+    ``embedded_at``: vector written to Qdrant (backlog marker).
+    ``linked_at``: ticker linker ran (backlog marker).
+    ``clustered_at``: story clustering ran (backlog marker; blank items too).
+    ``date_estimated``: published_at is fetch time (feed gave no usable date).
+    """
     item_id: Annotated[str, Field(pattern=r'^(x|yt|rss|gdelt):.+')]
     kind: ItemKind
     source_key: str
@@ -213,12 +236,12 @@ class Item(Contract):
     tickers: list[Symbol] = []
     story_id: StoryId | None = None
     ann: Annotation | None = None
-    ann_attempts: int = 0                     # failed/refused annotation tries; capped by config
+    ann_attempts: int = 0
     ann_error: str = ''
-    embedded_at: UtcDatetime | None = None    # vector written to Qdrant (backlog marker)
-    linked_at: UtcDatetime | None = None      # ticker linker ran (backlog marker)
-    clustered_at: UtcDatetime | None = None   # story clustering ran (backlog marker; blank items too)
-    date_estimated: bool = False              # published_at is fetch time (feed gave no usable date)
+    embedded_at: UtcDatetime | None = None
+    linked_at: UtcDatetime | None = None
+    clustered_at: UtcDatetime | None = None
+    date_estimated: bool = False
 
     @model_validator(mode='after')
     def _kind_matches_prefix(self) -> Item:
@@ -229,8 +252,11 @@ class Item(Contract):
 
 
 class XAuthor(Contract):
-    """An X account seen in collected posts; reach feeds the diffusion indicator."""
-    username: Annotated[str, Field(pattern=r'^[a-z0-9_]{1,15}$')]   # lower-cased handle
+    """An X account seen in collected posts; reach feeds the diffusion indicator.
+
+    ``username``: lower-cased handle.
+    """
+    username: Annotated[str, Field(pattern=r'^[a-z0-9_]{1,15}$')]
     display_name: str = ''
     followers: int | None = None
     verified: bool = False
@@ -254,13 +280,23 @@ class YoutubeVideo(Contract):
     last_error: str = ''
 
 
-# ---------------------------------------------------------------- stories and themes
-
 class Story(Contract):
+    """A cluster of items about one event.
+
+    ``breaking_checked_at``/``_authors``/``_check_requests`` and ``breaking_reason`` are WP3.2's
+    breaking judgment memory (it survives restarts): the last LLM check, the author count it saw, how
+    many requests were actually sent, and the confirmed reason (kept for resent alerts).
+    ``discover_rejected_at``/``discover_failed_at`` are WP4.2's discovery memory: judged not market
+    relevant / naming failed; both expire by config TTL.
+
+    ``item_count``: 0 only once merged into another story.
+    ``merged_into``: set when clustering folded this story into another.
+    ``assigned_at``: theme assignment ran (null theme = unassigned pool).
+    """
     story_id: StoryId
     first_seen: UtcDatetime
     last_seen: UtcDatetime
-    item_count: Annotated[int, Field(ge=0)]   # 0 only once merged into another story
+    item_count: Annotated[int, Field(ge=0)]
     author_count: Annotated[int, Field(ge=0)]
     source_kinds: list[SourceKind]
     breaking: bool = False
@@ -269,15 +305,12 @@ class Story(Contract):
     tickers: list[Symbol] = []
     primary_theme_id: ThemeId | None = None
     secondary_theme_ids: list[ThemeId] = []
-    merged_into: StoryId | None = None        # set when clustering folded this story into another
-    assigned_at: UtcDatetime | None = None    # theme assignment ran (null theme = unassigned pool)
-    # WP3.2 breaking judgment memory (survives restarts): last LLM check, the author count it saw,
-    # how many requests were actually sent, and the confirmed reason (kept for resent alerts).
+    merged_into: StoryId | None = None
+    assigned_at: UtcDatetime | None = None
     breaking_checked_at: UtcDatetime | None = None
     breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
     breaking_check_requests: Annotated[int, Field(ge=0)] = 0
     breaking_reason: str = ''
-    # WP4.2 discovery memory: judged not market relevant / naming failed (both expire by config TTL).
     discover_rejected_at: UtcDatetime | None = None
     discover_failed_at: UtcDatetime | None = None
 
@@ -315,6 +348,11 @@ def _check_basket(basket: list[BasketMember]) -> None:
 
 
 class Theme(Contract):
+    """A market narrative that groups stories.
+
+    ``reactivated_at``: last return from dormancy (novelty signal).
+    ``split_candidate``: centroid drifted far from the seed (§9.3).
+    """
     theme_id: ThemeId
     name_zh: str
     name_en: str
@@ -326,8 +364,8 @@ class Theme(Contract):
     first_seen: UtcDatetime
     last_active: UtcDatetime
     merged_into: ThemeId | None = None
-    reactivated_at: UtcDatetime | None = None      # last return from dormancy (novelty signal)
-    split_candidate: bool = False                  # centroid drifted far from the seed (§9.3)
+    reactivated_at: UtcDatetime | None = None
+    split_candidate: bool = False
     lineage: list[LineageEvent] = []
 
     @model_validator(mode='after')
@@ -383,9 +421,13 @@ class ThemeMetric(Contract):
 
 
 class Call(Contract):
+    """A rise/fade call on a theme for one trading day.
+
+    ``as_of``: newest data the call used (look-ahead audit).
+    """
     theme_id: ThemeId
     trade_date: TradeDate
-    as_of: UtcDatetime                 # newest data the call used (look-ahead audit)
+    as_of: UtcDatetime
     created_at: UtcDatetime
     direction: Direction
     score: float
@@ -403,8 +445,6 @@ class Call(Contract):
         _check_basket(self.basket)
         return self
 
-
-# ---------------------------------------------------------------- operations
 
 class AlertUpdate(Contract):
     at: UtcDatetime
@@ -431,14 +471,19 @@ class Alert(Contract):
 
 
 class StageState(Contract):
+    """Health and bookkeeping of one stage (``intel_state`` row).
+
+    ``since``: first recorded round (staleness of never-ok stages).
+    ``data``: a stage's own round memory (JSON-safe values).
+    """
     name: str
-    since: UtcDatetime | None = None          # first recorded round (staleness of never-ok stages)
+    since: UtcDatetime | None = None
     last_ok_at: UtcDatetime | None = None
     last_error: str = ''
     last_error_at: UtcDatetime | None = None
     alerted: bool = False
     watermark: UtcDatetime | None = None
-    data: dict[str, Any] = {}                 # a stage's own round memory (JSON-safe values)
+    data: dict[str, Any] = {}
 
 
 class LlmUsage(Contract):
@@ -476,11 +521,14 @@ class LlmBatch(Contract):
 
 @dataclass
 class RoundResult:
-    """Outcome of one collector or stage round."""
+    """Outcome of one collector or stage round.
+
+    ``skipped``: deliberate non-runs (disabled, overflow notes); ok unchanged.
+    """
     ok: bool = True
     saved: int = 0
     errors: list[str] = field(default_factory=list)
-    skipped: list[str] = field(default_factory=list)   # deliberate non-runs (disabled, overflow notes); ok unchanged
+    skipped: list[str] = field(default_factory=list)
 
     def fail(self, msg: str) -> None:
         self.ok = False

@@ -81,6 +81,16 @@ def _plus(hhmm: str, minutes: int) -> str:
     return f'{total // 60:02d}:{total % 60:02d}'
 
 
+def _evening(first: str, last: str, minutes: int) -> list[str]:
+    """``first``, then every ``minutes`` up to ``last`` (HH:MM, same day)."""
+    hour, minute = map(int, first.split(':'))
+    last_hour, last_minute = map(int, last.split(':'))
+    start, end = hour * 60 + minute, last_hour * 60 + last_minute
+    if end < start:
+        raise ValueError(f'evening runs end at {last}, before they start at {first}')
+    return [f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end + 1, minutes)]
+
+
 def _daily_utc(hhmm: str) -> UtcCrontab:
     hour, minute = hhmm.split(':')
     return UtcCrontab(hour=int(hour), minute=int(minute))
@@ -121,6 +131,12 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
     def at(name: str, task: Task, hhmm: str) -> Entry:
         return Entry(name, task, _at(hhmm), r.daily_expires_minutes * 60)
 
+    def evening(name: str, task: Task) -> list[Entry]:
+        a = settings.after_close
+        times = _evening(c.after_close_time, a.last_run_time, a.retry_minutes)
+        return [Entry(name if n == 0 else f'{name}-retry{n}', task, _at(hhmm), expires(a.retry_minutes))
+                for n, hhmm in enumerate(times)]
+
     return [
         *_x_entries(settings, expires),
         every('intel-news', ingest.collect_news, c.news_minutes),
@@ -133,8 +149,8 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         every('intel-discover-themes', process.discover_themes, c.discover_minutes),
         every('intel-theme-metrics', process.theme_metrics, r.theme_metrics_minutes),
         every('intel-health', process.check_health, r.health_check_minutes),
-        at('intel-after-close', process.after_close, c.after_close_time),
-        at('intel-grade-calls', process.grade_calls, c.after_close_time),
+        *evening('intel-after-close', process.after_close),
+        *evening('intel-grade-calls', process.grade_calls),
         at('intel-premarket-brief', process.premarket_brief, c.brief_time),
         at('intel-close-report', process.close_report, c.close_report_time),
         *(at(f'{name}-retry{n}', task, _plus(hhmm, minutes))

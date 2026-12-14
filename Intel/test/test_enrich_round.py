@@ -172,9 +172,12 @@ class IngestWiringTest(unittest.TestCase):
                 self.assertEqual(hook('db', DEFAULTS).saved, 7)
                 lane.assert_called_once_with('db', DEFAULTS)
 
-    def test_gdelt_round_waits_for_themes(self):
-        with self.assertRaises(NotWired):
-            ingest.run_gdelt_round('db', DEFAULTS)
+    def test_gdelt_round_runs_the_breadth_round_with_a_settings_client(self):
+        with patch('intel.ingest.gdelt.GdeltClient', return_value='client') as client, \
+                patch('intel.scoring.gdelt_breadth.run_gdelt_breadth_round', return_value=result(3)) as lane:
+            self.assertEqual(ingest.run_gdelt_round('db', DEFAULTS).saved, 3)
+        client.assert_called_once_with(DEFAULTS)
+        lane.assert_called_once_with('db', DEFAULTS, 'client')
 
 
 if __name__ == '__main__':

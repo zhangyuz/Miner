@@ -1,0 +1,65 @@
+"""Rise/fade calls after the close (WP5.4; plan ruling 13).
+
+A theme gets a call per direction when that direction's score reaches ``calls.rise_min_score`` /
+``fade_min_score``, or when its stage changed that day into one of ``calls.rise_stages`` / ``fade_stages``
+(the stage change is then the first reason). A call needs at least one reason and a basket (it is graded on
+the basket). The store's unique key (theme, trade date, direction) makes writing idempotent.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from intel.config.defaults import IntelSettings
+from intel.contracts import Call, Direction, Theme, ThemeMetric
+from intel.scoring.scores import direction_contributions, reasons
+
+STAGE_ZH = {'nascent': '萌芽', 'emerging': '升温', 'mainstream': '主流', 'crowded': '拥挤见顶',
+            'fading': '降温', 'dormant': '沉寂'}
+
+
+@dataclass(frozen=True)
+class CallDecision:
+    """``call`` is None when the theme qualified but cannot be called (``missing_basket``)."""
+    direction: str
+    call: Call | None
+    missing_basket: bool = False
+
+
+def _alerting_stages(direction: str, settings: IntelSettings) -> tuple[str, ...]:
+    calls = settings.calls
+    return calls.rise_stages if direction == Direction.RISE.value else calls.fade_stages
+
+
+def _min_score(direction: str, settings: IntelSettings) -> float:
+    calls = settings.calls
+    return calls.rise_min_score if direction == Direction.RISE.value else calls.fade_min_score
+
+
+def _score(row: ThemeMetric, direction: str) -> float:
+    value = row.rise_score if direction == Direction.RISE.value else row.fade_score
+    return value or 0.0
+
+
+def decide_calls(theme: Theme, row: ThemeMetric, previous_stage: str | None, trade_date: str,
+                 as_of: datetime, now: datetime, settings: IntelSettings) -> list[CallDecision]:
+    """The calls ``row`` (the theme's daily row for ``trade_date``) warrants, rise first."""
+    out = []
+    for direction in (Direction.RISE.value, Direction.FADE.value):
+        score = _score(row, direction)
+        changed_into = row.stage != previous_stage and row.stage in _alerting_stages(direction, settings)
+        if score < _min_score(direction, settings) and not changed_into:
+            continue
+        texts = [r.text for r in reasons(row, direction, settings.scores)]
+        if changed_into:
+            texts.insert(0, f'阶段变为{STAGE_ZH.get(row.stage, row.stage)}')
+        if not texts:
+            continue
+        if not theme.basket:
+            out.append(CallDecision(direction, None, missing_basket=True))
+            continue
+        out.append(CallDecision(direction, Call(
+            theme_id=theme.theme_id, trade_date=trade_date, as_of=as_of, created_at=now, direction=direction,
+            score=score, stage=row.stage, reasons=texts,
+            contributions=direction_contributions(row.contributions, direction), basket=theme.basket)))
+    return out

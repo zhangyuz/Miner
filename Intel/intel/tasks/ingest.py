@@ -12,7 +12,7 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import RoundResult
 from intel.tasks import process
-from intel.tasks._stage import NotWired, Round, outcome, run_stage, time_limits
+from intel.tasks._stage import Round, outcome, run_stage, time_limits
 
 
 def run_x_round(db: Database, settings: IntelSettings) -> RoundResult:
@@ -35,10 +35,12 @@ def run_youtube_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_gdelt_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP5.1 hook: daily D-1 GDELT breadth per active theme (``intel.ingest.gdelt.GdeltClient``,
-    single process; ``GdeltRateLimited``/``GdeltDeadlineExceeded`` stop the run). Themes arrive in
-    Wave 3/4."""
-    raise NotWired('WP5.1 GDELT daily breadth')
+    """WP5.1: daily D-1 GDELT breadth per active theme (``intel.scoring.gdelt_breadth``) through one
+    ``intel.ingest.gdelt.GdeltClient`` built from the settings; ``GdeltRateLimited``/``GdeltDeadlineExceeded``
+    stop the run and a rerun continues with the themes not yet done."""
+    from intel.ingest.gdelt import GdeltClient
+    from intel.scoring.gdelt_breadth import run_gdelt_breadth_round
+    return run_gdelt_breadth_round(db, settings, GdeltClient(settings))
 
 
 def _chain_enrich(db: Database, settings: IntelSettings, result: RoundResult) -> None:

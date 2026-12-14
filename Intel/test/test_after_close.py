@@ -137,14 +137,14 @@ class AfterCloseTest(IntelDbTestCase):
 
     def test_run_before_the_after_close_time_scores_nothing_today(self):
         result = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1))
-        self.assertIn(TOO_EARLY_NOTE, result.skipped)
+        self.assertEqual((result.skipped, result.waiting), ([], [TOO_EARLY_NOTE]))
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
         at_close = run_after_close_round(self.db, DEFAULTS, now=AS_OF)
-        self.assertEqual((at_close.scored, at_close.skipped), ([TRADE], []))
+        self.assertEqual((at_close.scored, at_close.skipped, at_close.waiting), ([TRADE], [], []))
 
     def test_forced_date_runs_from_its_as_of(self):
         early = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1), trade_date=TRADE)
-        self.assertEqual((early.scored, early.skipped), ([], [TOO_EARLY_NOTE]))
+        self.assertEqual((early.scored, early.skipped, early.waiting), ([], [], [TOO_EARLY_NOTE]))
         self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=AS_OF, trade_date=TRADE).scored, [TRADE])
 
     def test_forced_date_without_a_benchmark_bar_is_not_a_session(self):
@@ -218,7 +218,7 @@ class EveningTest(IntelDbTestCase):
 
     def test_first_run_before_the_bars_skips_and_a_later_run_scores(self):
         early = run_after_close_round(self.db, DEFAULTS, now=et(10, 17, 15))
-        self.assertEqual((early.scored, early.skipped, early.ok), ([], [NOT_IN_YET_NOTE], True))
+        self.assertEqual((early.scored, early.skipped, early.waiting, early.ok), ([], [], [NOT_IN_YET_NOTE], True))
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
         bars(self.db, first=date(2026, 12, 10))
         later = run_after_close_round(self.db, DEFAULTS, now=et(10, 18, 45))
@@ -231,11 +231,12 @@ class EveningTest(IntelDbTestCase):
     def test_partial_basket_bars_wait_for_the_cutoff_then_score_with_a_note(self):
         bars(self.db, first=date(2026, 12, 10), symbols=('SPY', 'AAA'))
         waiting = run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0))
-        self.assertEqual((waiting.scored, waiting.skipped), ([], [NOT_READY_NOTE]))
+        self.assertEqual((waiting.scored, waiting.skipped, waiting.waiting), ([], [], [NOT_READY_NOTE]))
         self.assertEqual(waiting.coverage, {TRADE: 0.5})
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
         final = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
         self.assertEqual((final.scored, final.skipped, final.coverage), ([TRADE], [PARTIAL_BARS_NOTE], {TRADE: 0.5}))
+        self.assertEqual(final.waiting, [])
         self.assertIn(datetime(2026, 12, 10), day_rows(self.db))
 
     def test_ready_coverage_is_inclusive(self):
@@ -247,7 +248,7 @@ class EveningTest(IntelDbTestCase):
     def test_a_missed_evening_is_caught_up_the_next_run_oldest_first(self):
         bars(self.db, last=date(2026, 12, 10), first=date(2026, 12, 10))
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 17, 15))
-        self.assertEqual((result.scored, result.skipped), ([TRADE], [NOT_IN_YET_NOTE]))
+        self.assertEqual((result.scored, result.skipped, result.waiting), ([TRADE], [], [NOT_IN_YET_NOTE]))
         self.assertIn(datetime(2026, 12, 10), day_rows(self.db))
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))

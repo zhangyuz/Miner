@@ -50,10 +50,12 @@ THEME_FAILED = 'after_close: a theme failed; see the log'
 
 @dataclass
 class AfterCloseResult(RoundResult):
-    """``saved`` = daily rows written. ``scored``: trade dates scored, oldest first; ``coverage``: trade
-    date → share of the live baskets' symbols with a bar that day; ``calls``: ``<theme_id>:<direction>``
-    inserted by this run; ``stages``: theme id → last stage written."""
+    """``saved`` = daily rows written. ``scored``: trade dates scored, oldest first; ``waiting``: the
+    expected evening waits of this run (logged, not skip notes: they are the normal case and must not
+    alert); ``coverage``: trade date → share of the live baskets' symbols with a bar that day; ``calls``:
+    ``<theme_id>:<direction>`` inserted by this run; ``stages``: theme id → last stage written."""
     scored: list[str] = field(default_factory=list)
+    waiting: list[str] = field(default_factory=list)
     coverage: dict[str, float] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
     stages: dict[str, str] = field(default_factory=dict)
@@ -217,22 +219,27 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
     result.scored.append(trade_date)
 
 
-def _today_note(today: str, session_dates: list[str], now: datetime, settings: IntelSettings) -> str | None:
+def _wait(result: AfterCloseResult, note: str) -> None:
+    log.info(note)
+    result.waiting.append(note)
+
+
+def _note_today(today: str, session_dates: list[str], now: datetime, settings: IntelSettings,
+                result: AfterCloseResult) -> None:
     if now < close_as_of(today, settings):
-        return TOO_EARLY_NOTE
-    if today in session_dates:
-        return None
-    return NOT_IN_YET_NOTE if now < market_time(today, settings.after_close.final_time, settings) \
-        else NOT_TRADING_NOTE
+        _wait(result, TOO_EARLY_NOTE)
+    elif today not in session_dates:
+        if now < market_time(today, settings.after_close.final_time, settings):
+            _wait(result, NOT_IN_YET_NOTE)
+        else:
+            result.skip(NOT_TRADING_NOTE)
 
 
 def due_dates(db: Database, settings: IntelSettings, now: datetime, result: AfterCloseResult) -> list[str]:
     """Sessions to score, oldest first (module docstring); notes why today is not among them."""
     today = trade_date_of(now, settings)
     found = sessions(db, today, settings.after_close.catch_up_sessions, settings)
-    note = _today_note(today, found, now, settings)
-    if note:
-        result.skip(note)
+    _note_today(today, found, now, settings, result)
     passed = [d for d in found if close_as_of(d, settings) <= now]
     newest = newest_scored(db)
     return [d for d in passed if day_ts(d) > newest] if newest else passed[-1:]
@@ -245,7 +252,7 @@ def _ready(db: Database, settings: IntelSettings, trade_date: str, now: datetime
     if coverage >= settings.after_close.min_bar_coverage:
         return True
     if now < market_time(trade_date, settings.after_close.final_time, settings):
-        result.skip(NOT_READY_NOTE)
+        _wait(result, NOT_READY_NOTE)
         return False
     log.warning('after-close %s scored with %.0f%% of basket bars', trade_date, coverage * 100)
     if PARTIAL_BARS_NOTE not in result.skipped:
@@ -262,7 +269,7 @@ def run_after_close_round(db: Database, settings: IntelSettings, now: datetime |
     if trade_date is None:
         dates = due_dates(db, settings, now, result)
     elif now < close_as_of(trade_date, settings):
-        result.skip(TOO_EARLY_NOTE)
+        _wait(result, TOO_EARLY_NOTE)
         dates = []
     elif trade_date not in sessions(db, trade_date, 1, settings):
         result.skip(NOT_TRADING_NOTE)

@@ -159,6 +159,7 @@ class Health(Section):
     notify_skipped: bool = True
     # New notes announced per stage round, at most; the rest get one summary per stage per UTC day.
     max_skip_notes_per_round: Count = 3
+    daily_stale_minutes: Minutes = 150    # brief/report slot + last retry 60 + expiry 60 + limit 15
 
 
 _RSS_SLUG = re.compile(r'[a-z0-9_-]+')

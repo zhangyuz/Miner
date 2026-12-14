@@ -1,6 +1,7 @@
 """Stage health: one alert per outage, one recovery, never two emails for one event."""
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from intel.config import DEFAULTS
@@ -214,3 +215,58 @@ class HealthTest(IntelDbTestCase):
             self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(mail_receivers(), [])
+
+
+def et(day, hhmm):
+    """Naive UTC of ``hhmm`` New York time on 2026-12-``day`` (Fri 11, Sat 12, Mon 14)."""
+    hour, minute = map(int, hhmm.split(':'))
+    local = datetime(2026, 12, day, hour, minute, tzinfo=ZoneInfo('America/New_York'))
+    return local.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+class DailyStageHealthTest(IntelDbTestCase):
+    """Brief and close report run once a weekday: down when the last weekday slot passed its
+    grace (last retry + expiry + time limit) without a successful round; weekends never alarm."""
+
+    def setUp(self):
+        super().setUp()
+        self.send = FakeSend()
+
+    def check(self, now):
+        return check_stale(self.db, DEFAULTS, now, send=self.send, receivers=RECEIVERS)
+
+    def subjects(self):
+        return [c[0] for c in self.send.calls]
+
+    def test_friday_brief_does_not_alarm_over_the_weekend(self):
+        record_ok(self.db, 'premarket_brief', now=et(11, '08:30'))
+        for day, hhmm in ((12, '12:00'), (13, '23:00'), (14, '10:55')):
+            self.check(et(day, hhmm))
+        self.assertEqual(self.send.calls, [])
+
+    def test_failed_brief_alerts_once_its_slot_grace_is_over(self):
+        record_ok(self.db, 'premarket_brief', now=et(11, '08:30'))
+        record_error(self.db, 'premarket_brief', 'send failed', now=et(14, '09:30'))
+        self.assertEqual(self.check(et(14, '10:59')), [])
+        alerts = self.check(et(14, '11:01'))
+        self.assertEqual([a.alert_id for a in alerts],
+                         [f'health:premarket_brief:{et(11, "08:30").isoformat()}'])
+        self.assertEqual(self.subjects(), ['Intel: premarket_brief down'])
+        self.assertIn('08:30', self.send.calls[0][1])
+        self.assertIn('send failed', self.send.calls[0][1])
+        self.check(et(14, '16:00'))
+        self.assertEqual(len(self.send.calls), 1)
+
+    def test_close_report_recovery_the_next_day(self):
+        record_ok(self.db, 'close_report', now=et(11, '17:30'))
+        self.check(et(14, '20:01'))
+        self.assertEqual(self.subjects(), ['Intel: close_report down'])
+        record_ok(self.db, 'close_report', now=et(15, '17:30'))
+        self.check(et(15, '17:40'))
+        self.assertEqual(self.subjects(), ['Intel: close_report down',
+                                           'Intel: close_report recovered'])
+
+    def test_brief_that_never_ran_is_not_alerted(self):
+        self.check(et(15, '23:00'))
+        self.assertEqual(self.send.calls, [])
+

@@ -3,7 +3,8 @@
 A stage listed in ``settings.health.stale_minutes`` is *down* when it has run at least once
 (a ``StageState`` exists) and has had no successful round for longer than its threshold: errors,
 a stopped worker and a stopped beat all look the same. A stage that has never succeeded is measured from
-its first recorded round (``since``).
+its first recorded round (``since``). The once-a-weekday premarket_brief and close_report are down
+when their last weekday slot is ``health.daily_stale_minutes`` past without a successful round.
 
 Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, status pending) and
 marked sent/failed afterwards, so a crash or a second check never sends one event twice:
@@ -22,7 +23,9 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import datetime, time as dtime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from detonator import get_logger, send_plain_email
 from pymongo.database import Database
@@ -98,9 +101,9 @@ def _fmt(value: datetime | None) -> str:
     return f'{value:%Y-%m-%d %H:%M} UTC' if value else 'never'
 
 
-def _down_message(state: StageState, minutes: int, now: datetime) -> tuple[str, str]:
+def _down_message(state: StageState, threshold: str, now: datetime) -> tuple[str, str]:
     subject = f'Intel: {state.name} down'
-    body = (f'Stage {state.name} has had no successful round for more than {minutes} minutes.\n'
+    body = (f'Stage {state.name} has had no successful round {threshold}.\n'
             f'Checked: {_fmt(now)}\nLast success: {_fmt(state.last_ok_at)}\n'
             f'Last error: {_fmt(state.last_error_at)} {state.last_error}\n')
     return subject, body
@@ -113,26 +116,70 @@ def _up_message(state: StageState, now: datetime) -> tuple[str, str]:
     return subject, body
 
 
+def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta) -> datetime:
+    """The latest weekday ``hhmm`` (in ``tz``) whose grace has passed by ``now``; naive UTC."""
+    hour, minute = map(int, hhmm.split(':'))
+    today = now.replace(tzinfo=timezone.utc).astimezone(tz).date()
+    for back in range(8):
+        day = today - timedelta(days=back)
+        if day.weekday() >= 5:
+            continue
+        slot = datetime.combine(day, dtime(hour, minute), tzinfo=tz).astimezone(timezone.utc)
+        slot = slot.replace(tzinfo=None)
+        if slot + grace <= now:
+            return slot
+    raise AssertionError('a weekday slot exists within any eight days')
+
+
+def daily_slots(settings: IntelSettings) -> dict[str, str]:
+    """The once-a-weekday stages and their scheduled time (``email.tz``)."""
+    return {'premarket_brief': settings.cadence.brief_time,
+            'close_report': settings.cadence.close_report_time}
+
+
+@dataclass(frozen=True)
+class _Threshold:
+    """When a stage counts as down: no successful round after ``deadline``."""
+    deadline: datetime
+    text: str
+
+
+def _thresholds(settings: IntelSettings, now: datetime) -> dict[str, _Threshold]:
+    out = {name: _Threshold(now - timedelta(minutes=minutes),
+                            f'for more than {minutes} minutes')
+           for name, minutes in settings.health.stale_minutes.model_dump().items()}
+    tz = ZoneInfo(settings.email.tz)
+    grace = timedelta(minutes=settings.health.daily_stale_minutes)
+    for name, hhmm in daily_slots(settings).items():
+        slot = _last_weekday_slot(now, hhmm, tz, grace)
+        out[name] = _Threshold(slot, f'since its {hhmm} {settings.email.tz} slot ({_fmt(slot)})')
+    return out
+
+
 def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                 receivers: list[str] | None = None) -> list[Alert]:
     """Alert stages down past their threshold (once per outage) and recovered ones (once).
 
+    Interval stages (``health.stale_minutes``) are down after that many minutes without a
+    successful round; the daily weekday stages (``daily_slots``) when their last weekday slot
+    is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
     runtime = settings.runtime
     stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
     out: list[Alert] = []
-    for name, minutes in settings.health.stale_minutes.model_dump().items():
+    for name, threshold in _thresholds(settings, now).items():
         state = get(db, StageState, name=name)
         if state is None:
             continue
         reference = state.last_ok_at or state.since
-        down = reference is None or now - reference > timedelta(minutes=minutes)
+        down = reference is None or reference < threshold.deadline
         if down and not state.alerted:
             since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
             aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')
-            settled, alert = _deliver(db, aid, f'{name}:down', *_down_message(state, minutes, now),
+            settled, alert = _deliver(db, aid, f'{name}:down',
+                                      *_down_message(state, threshold.text, now),
                                       now, receivers, send, stale_after)
             if settled:
                 set_fields(db, StageState, _key(name), alerted=True)

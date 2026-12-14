@@ -12,6 +12,7 @@ import os
 import re
 import unittest
 from datetime import date, datetime, timedelta
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from unittest.mock import patch
@@ -20,7 +21,7 @@ from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Item, Story, YoutubeVideo,
                              alert_id)
 from intel.deliver import email as em
-from intel.deliver.email import (BreakingItem, BreakingPayload, BriefInput, CallLine, ItemLine,
+from intel.deliver.email import (BriefInput, CallLine, ItemLine,
                                  ReasonTerm, StoryLine, ThemeLine, VideoLine)
 from intel.llm.base import Outcome
 from intel.llm.fake import FakeLLM
@@ -64,19 +65,63 @@ def _kind(item_id: str) -> str:
     return 'rss' if item_id.startswith('rss:') else 'x_account'
 
 
+@dataclass(frozen=True)
+class PayloadItem:
+    """Exactly WP3.2's ``intel.process.breaking.PayloadItem`` fields (not imported: parallel lane)."""
+    item_id: str
+    kind: str
+    source_key: str
+    source_name: str
+    author: str
+    published_at: datetime
+    title: str
+    text: str
+    url: str
+
+
+@dataclass(frozen=True)
+class BreakingPayload:
+    """Exactly WP3.2's ``intel.process.breaking.BreakingPayload`` fields."""
+    alert_id: str
+    story_id: str
+    kind: str
+    confirmed: bool
+    trigger: str
+    title_zh: str
+    reason_zh: str
+    first_seen: datetime
+    detected_at: datetime
+    author_count: int
+    peak_authors: int
+    source_kinds: tuple[str, ...]
+    tickers: tuple[str, ...]
+    items: tuple[PayloadItem, ...]
+    update_text: str = ''
+
+
+def _payload_item(item_id: str, author: str, at: str, text: str, title: str = '') -> PayloadItem:
+    news = item_id.startswith('rss:')
+    return PayloadItem(item_id=item_id, kind='news' if news else 'tweet',
+                       source_key='rss:syn_flash' if news else 'xlist:7000000000000000001',
+                       source_name='Synthetic Flash Wire' if news else 'Synthetic Macro List',
+                       author='' if news else author, published_at=_at(at), title=title, text=text,
+                       url=_url(item_id, author))
+
+
 def fed_cut_payload(**overrides) -> BreakingPayload:
-    """The WP8.1 planted breaking event (Fed emergency cut) as a breaking payload."""
+    """The WP8.1 planted breaking event (Fed emergency cut) as WP3.2 would send it."""
     key, ann = _key(), _ann()
     story, burst = key['stories']['brk_fed_cut'], key['breaking']['burst']
-    items = tuple(BreakingItem(item_id=b['item_id'], author=b['author'], source_kind=_kind(b['item_id']),
-                               published_at=_at(b['published_at']), url=_url(b['item_id'], b['author']),
-                               text=ann[b['item_id']]['summary_zh']) for b in burst[:4])
+    items = tuple(_payload_item(b['item_id'], b['author'], b['published_at'], ann[b['item_id']]['summary_zh'],
+                                story['title'] if b['item_id'].startswith('rss:') else '')
+                  for b in burst[:4])
     tickers = sorted({t for i in story['items'] for t in key['items'][i]['tickers']})
-    fields = dict(story_id='st_0123456789ab', title_zh=ann[burst[0]['item_id']]['summary_zh'],
-                  first_seen=_at(story['first_seen']), author_count=len(story['authors']),
-                  source_kinds=tuple(story['source_kinds']), items=items, tickers=tuple(tickers),
-                  reason=_slots()['breaking_confirm'][0]['output']['reason'],
-                  at=_at(burst[3]['published_at']))
+    fields = dict(alert_id='breaking:st_0123456789ab', story_id='st_0123456789ab', kind='alert',
+                  confirmed=True, trigger='authors', title_zh=ann[burst[0]['item_id']]['summary_zh'],
+                  reason_zh=_slots()['breaking_confirm'][0]['output']['reason'],
+                  first_seen=_at(story['first_seen']), detected_at=_at(burst[3]['published_at']),
+                  author_count=len(story['authors']), peak_authors=5,
+                  source_kinds=tuple(story['source_kinds']), tickers=tuple(tickers), items=items)
     fields.update(overrides)
     return BreakingPayload(**fields)
 
@@ -113,7 +158,9 @@ def close_report_input() -> BriefInput:
     fed_line = StoryLine(story_id=fed.story_id, title=fed.title_zh, first_seen=fed.first_seen,
                          last_seen=fed.first_seen + timedelta(hours=2), author_count=fed.author_count,
                          item_count=11, source_kinds=fed.source_kinds, tickers=fed.tickers,
-                         items=tuple(ItemLine(i.author, i.source_kind, i.published_at, i.text, i.url)
+                         items=tuple(ItemLine(i.author or i.source_name,
+                                              'rss' if i.kind == 'news' else 'x_account',
+                                              i.published_at, i.title or i.text, i.url)
                                      for i in fed.items[:3]))
     rising = _theme('ai_nuclear', 'emerging', 0.78,
                     [('attn_accel', 0.31, '关注度加速：近 24 小时提及是 7 日均值的 2.6 倍'),
@@ -202,12 +249,44 @@ class RenderTest(unittest.TestCase):
         _snapshot(self, 'breaking.txt', out.text)
 
     def test_breaking_update(self):
-        out = em.render_breaking(fed_cut_payload(update_kind='update', update_text='美债收益率大跌，银行股走弱。',
-                                                 at=_at('2026-12-09T14:10:00')), S)
+        out = em.render_breaking(fed_cut_payload(kind='update', update_text='美债收益率大跌，银行股走弱。',
+                                                 detected_at=_at('2026-12-09T14:10:00')), S)
         self.assertTrue(out.subject.startswith('【突发·更新】'))
         self.assertIn('进展', out.html)
         self.assertIn('美债收益率大跌，银行股走弱。', out.text)
         self.assertIn('更新 12-09 09:10 ET', out.text)
+
+    def test_unconfirmed(self):
+        out = em.render_breaking(fed_cut_payload(confirmed=False, reason_zh=''), S)
+        self.assertTrue(out.subject.startswith('【突发·未确认】'))
+        self.assertIn('【突发·未确认】', _visible(out.html))
+        self.assertIn('检测 12-09 08:36 ET', out.text)
+        self.assertNotIn('确认 12-09', out.text)
+        confirmed = em.render_breaking(fed_cut_payload(), S)
+        self.assertIn('确认 12-09 08:36 ET', confirmed.text)
+        self.assertNotIn('检测', confirmed.text)
+
+    def test_update_tags_stripped(self):
+        out = em.render_breaking(fed_cut_payload(
+            kind='update', update_text='[authors>=8] 已有 8 位作者、11 条报道（rss, x）'), S)
+        self.assertIn('进展：已有 8 位作者、11 条报道（rss, x）', out.text)
+        self.assertNotIn('[authors', out.text + out.html)
+        related = em.render_breaking(fed_cut_payload(
+            kind='update', update_text='[related st_00000000abcd] 相关报道：银行股盘前大跌'), S)
+        self.assertIn('进展：相关报道：银行股盘前大跌', related.text)
+        self.assertNotIn('[related', related.text + related.html)
+        self.assertNotIn('st_00000000abcd', related.text + related.html)
+
+    def test_item_lines(self):
+        text = em.render_breaking(fed_cut_payload(), S).text
+        # news: feed name and its title; tweet: list name, author and the (summary) text
+        self.assertIn('Synthetic Flash Wire · 新闻 · 12-09 08:33 ET: Fed emergency 50 bp cut', text)
+        self.assertIn('Synthetic Macro List · syn_fedwatcher · X · 12-09 08:31 ET: 美联储', text)
+        video = _payload_item('yt:vid1', 'chan', '2026-12-09T14:00:00', 'x' * 2000, '')
+        video = PayloadItem(**{**video.__dict__, 'kind': 'video', 'source_name': '合成频道'})
+        out = em.render_breaking(fed_cut_payload(items=(video,)), S).text
+        self.assertIn('合成频道 · chan · YouTube', out)
+        self.assertNotIn('x' * (S.email.text_chars + 1), out)
 
     def test_close_report_snapshot(self):
         out = em.render_brief(close_report_input(), S)
@@ -221,13 +300,14 @@ class RenderTest(unittest.TestCase):
         _snapshot(self, 'close.txt', out.text)
 
     def test_injection_escaped(self):
-        item = BreakingItem('x:1', EVIL, 'x_account', _at('2026-12-09T13:31:00'),
-                            url='javascript:alert(3)', text=EVIL)
-        data = BreakingItem('x:2', 'a', 'x_account', _at('2026-12-09T13:32:00'),
-                            url='data:text/html,<script>alert(4)</script>', text='ok')
-        quoted = BreakingItem('x:3', 'b', 'rss', _at('2026-12-09T13:33:00'),
-                              url='https://ok.example.com/a?b="><script>', text='ok')
-        out = em.render_breaking(fed_cut_payload(title_zh=EVIL, reason=EVIL, tickers=(EVIL,),
+        item = PayloadItem('x:1', EVIL, EVIL, EVIL, EVIL, _at('2026-12-09T13:31:00'), EVIL, EVIL,
+                           'javascript:alert(3)')
+        data = PayloadItem('x:2', 'tweet', 'xlist:1', 'l', 'a', _at('2026-12-09T13:32:00'), '', 'ok',
+                           'data:text/html,<script>alert(4)</script>')
+        quoted = PayloadItem('x:3', 'news', 'rss:1', 'f', 'b', _at('2026-12-09T13:33:00'), 'ok', 'ok',
+                             'https://ok.example.com/a?b="><script>')
+        out = em.render_breaking(fed_cut_payload(title_zh=EVIL, reason_zh=EVIL, tickers=(EVIL,),
+                                                 kind='update', update_text=EVIL,
                                                  items=(item, data, quoted)), S)
         for page in (out.html,):
             self.assertNotIn('<script', page)
@@ -260,7 +340,7 @@ class RenderTest(unittest.TestCase):
 
     def test_long_title_truncated(self):
         long = '超长标题' * 200
-        out = em.render_breaking(fed_cut_payload(title_zh=long, reason='理' * 1000), S)
+        out = em.render_breaking(fed_cut_payload(title_zh=long, reason_zh='理' * 1000), S)
         self.assertLessEqual(len(out.subject), S.email.subject_chars)
         self.assertNotIn('超长标题' * 40, out.html)
         self.assertIn('…', out.text)
@@ -590,15 +670,16 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertEqual((got.ok, got.sent, got.note, sender.calls), (True, False, 'no receivers', []))
 
     def test_new_alert_already_emailed_is_not_resent(self):
-        payload = fed_cut_payload()
+        # keyed on payload.alert_id: after a merge the payload's story_id is the survivor's
+        payload = fed_cut_payload(alert_id='breaking:st_00000000cafe', story_id='st_0123456789ab')
         t = _at('2026-12-09T13:36:00')
-        insert_new(self.db, [Alert(alert_id=alert_id(AlertKind.BREAKING, payload.story_id),
-                                   kind=AlertKind.BREAKING, ref_id=payload.story_id, created_at=t,
-                                   status='sent', sent_at=t, channels=['email', 'discord'])])
+        insert_new(self.db, [Alert(alert_id=payload.alert_id, kind=AlertKind.BREAKING,
+                                   ref_id='st_00000000cafe', created_at=t, status='failed',
+                                   channels=['email'], last_error='discord: down')])
         sender = Recorder()
         got = em.send_breaking(self.db, S, payload, sender, receivers=RECEIVERS)
         self.assertEqual((got.ok, got.sent, got.note, sender.calls), (True, False, 'already sent', []))
-        update = em.send_breaking(self.db, S, fed_cut_payload(update_kind='update', update_text='进展'),
+        update = em.send_breaking(self.db, S, fed_cut_payload(kind='update', update_text='进展'),
                                   sender, receivers=RECEIVERS)
         self.assertTrue(update.sent)                             # updates: the caller deduplicates
         self.assertTrue(sender.calls[0][0].startswith('【突发·更新】'))
@@ -634,3 +715,31 @@ class MimeTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EmailSenderTest(IntelDbTestCase):
+    """The WP3.2 ``Sender`` adapter (``channel`` + ``send(payload) -> bool``)."""
+
+    def test_sends_with_receivers(self):
+        sender = Recorder()
+        channel = em.EmailSender(self.db, S, sender, receivers=RECEIVERS)
+        self.assertEqual(channel.channel, 'email')
+        self.assertTrue(channel.send(fed_cut_payload()))
+        self.assertEqual(sender.calls[0][3], RECEIVERS)
+        self.assertFalse(em.EmailSender(self.db, S, Recorder(ok=False), receivers=RECEIVERS)
+                         .send(fed_cut_payload()))
+
+    def test_receivers_from_env(self):
+        sender = Recorder()
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'me@example.com'}):
+            channel = em.EmailSender(self.db, S, sender)
+        self.assertTrue(channel.send(fed_cut_payload()))
+        self.assertEqual(sender.calls[0][3], ['me@example.com'])
+
+    def test_no_receivers_is_the_log_channel(self):
+        sender = Recorder()
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ''}):
+            channel = em.EmailSender(self.db, S, sender)
+        self.assertEqual(channel.channel, 'log')          # never recorded as an email delivery
+        self.assertTrue(channel.send(fed_cut_payload()))  # settled: no 30-minute retry loop
+        self.assertEqual(sender.calls, [])

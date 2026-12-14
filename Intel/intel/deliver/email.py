@@ -3,7 +3,7 @@ close report (17:30 ET), as Chinese HTML with a plain-text alternative, sent onl
 ``INTEL_MAIL_RECEIVERS`` (plan docs/superpowers/plans/2026-12-13-intel-wp7.1.md).
 
 Breaking: the breaking emitter (WP3.2) owns the once-per-story claim (``alert_id('breaking', story_id)``)
-and calls ``send_breaking`` with any payload shaped like ``BreakingPayloadLike``; this module renders and
+and calls ``send_breaking`` (or ``EmailSender.send``) with its payload (``BreakingPayloadLike``); this module renders and
 sends and writes no alert of its own.
 
 Briefs: ``run_premarket_brief`` / ``run_close_report`` claim ``brief:<kind>:<ET date>`` in ``intel_alert``
@@ -60,76 +60,70 @@ _STAGE_ZH = {'nascent': '萌芽', 'emerging': '升温', 'mainstream': '主流', 
              'fading': '降温', 'dormant': '沉寂'}
 _DIRECTION_ZH = {'rise': '即将上涨', 'fade': '即将向下'}
 _MAX_URL = 2000
+_ITEM_KIND_SOURCE = {'tweet': 'x_account', 'news': 'rss', 'video': 'youtube'}
+_TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
+_UPDATE_TAGS = re.compile(r'^(?:\s*\[[^\]\n]{0,80}\])+\s*')   # WP3.2 '[authors>=N]', '[related st_..]'
 _CONTROL = re.compile(r'[\x00-\x1f\x7f  ]')
 _SPACE = re.compile(r'\s+')
 
 
 # ---------------------------------------------------------------- breaking payload (by interface)
+# Field names follow WP3.2's producer (``intel.process.breaking.BreakingPayload`` / ``PayloadItem``);
+# this module reads them structurally and never imports that module.
 
-class BreakingItemLike(Protocol):
+class PayloadItemLike(Protocol):
     @property
     def item_id(self) -> str: ...
     @property
-    def author(self) -> str: ...
+    def kind(self) -> str: ...                       # 'tweet' | 'news' | 'video'
     @property
-    def source_kind(self) -> str: ...
+    def source_key(self) -> str: ...
+    @property
+    def source_name(self) -> str: ...
+    @property
+    def author(self) -> str: ...
     @property
     def published_at(self) -> datetime: ...          # naive UTC
     @property
-    def url(self) -> str: ...
+    def title(self) -> str: ...
     @property
-    def text(self) -> str: ...                       # zh summary if annotated, else original text
+    def text(self) -> str: ...
+    @property
+    def url(self) -> str: ...
 
 
 class BreakingPayloadLike(Protocol):
-    """What ``send_breaking`` reads; WP3.2's payload dataclass fits if it has these attributes."""
+    """What ``send_breaking`` reads: WP3.2's ``BreakingPayload``. Datetimes are naive UTC."""
+    @property
+    def alert_id(self) -> str: ...
     @property
     def story_id(self) -> str: ...
     @property
+    def kind(self) -> str: ...                       # 'alert' | 'update'
+    @property
+    def confirmed(self) -> bool: ...                 # False: rule fired, LLM could not judge (未确认)
+    @property
+    def trigger(self) -> str: ...                    # 'authors' | 'flash'
+    @property
     def title_zh(self) -> str: ...
     @property
-    def first_seen(self) -> datetime: ...            # naive UTC
+    def reason_zh(self) -> str: ...
+    @property
+    def first_seen(self) -> datetime: ...
+    @property
+    def detected_at(self) -> datetime: ...
     @property
     def author_count(self) -> int: ...
     @property
-    def source_kinds(self) -> Sequence[str]: ...
+    def peak_authors(self) -> int: ...
     @property
-    def items(self) -> Sequence[BreakingItemLike]: ...   # top items, best first
+    def source_kinds(self) -> Sequence[str]: ...
     @property
     def tickers(self) -> Sequence[str]: ...
     @property
-    def reason(self) -> str: ...                     # LLM confirm reason (zh)
+    def items(self) -> Sequence[PayloadItemLike]: ...
     @property
-    def update_kind(self) -> str: ...                # 'new' | 'update'
-    @property
-    def update_text(self) -> str: ...                # the update (zh); '' for new
-    @property
-    def at(self) -> datetime | None: ...             # confirmed (new) or update time, naive UTC
-
-
-@dataclass(frozen=True)
-class BreakingItem:
-    item_id: str
-    author: str
-    source_kind: str
-    published_at: datetime
-    url: str = ''
-    text: str = ''
-
-
-@dataclass(frozen=True)
-class BreakingPayload:
-    story_id: str
-    title_zh: str
-    first_seen: datetime
-    author_count: int
-    source_kinds: tuple[str, ...] = ()
-    items: tuple[BreakingItem, ...] = ()
-    tickers: tuple[str, ...] = ()
-    reason: str = ''
-    update_kind: str = 'new'
-    update_text: str = ''
-    at: datetime | None = None
+    def update_text(self) -> str: ...                # 'update' only; may start with WP3.2 tags
 
 
 # ---------------------------------------------------------------- brief input model
@@ -141,6 +135,7 @@ class ItemLine:
     published_at: datetime
     text: str
     url: str = ''
+    source_name: str = ''             # feed / list / channel name, shown before the author
 
 
 @dataclass(frozen=True)
@@ -307,25 +302,40 @@ def _link(url: str) -> str:
     return tpl.LINK.substitute(href=_esc(href), label='原文') if href else ''
 
 
-def _items_html(items: Sequence[ItemLine | BreakingItemLike], settings: IntelSettings) -> str:
+def _who(i: ItemLine, settings: IntelSettings) -> str:
+    names = list(dict.fromkeys(n for n in (cut(i.source_name, 40), cut(i.author, 40)) if n))
+    return ' · '.join([*(names or ['—']), _kinds([i.source_kind]), _fmt(i.published_at, settings)])
+
+
+def _items_html(items: Sequence[ItemLine], settings: IntelSettings) -> str:
     cfg = settings.email
-    rows = ''.join(tpl.ITEM.substitute(
-        who=_esc(f'{cut(i.author, 40) or "—"} · {_kinds([i.source_kind])} · '
-                 f'{_fmt(i.published_at, settings)}'),
-        text=_esc(cut(i.text, cfg.text_chars)), link=_link(i.url))
-        for i in list(items)[:cfg.items_per_story])
+    rows = ''.join(tpl.ITEM.substitute(who=_esc(_who(i, settings)),
+                                       text=_esc(cut(i.text, cfg.text_chars)), link=_link(i.url))
+                   for i in list(items)[:cfg.items_per_story])
     return tpl.LIST.substitute(rows=rows) if rows else ''
 
 
-def _items_text(items: Sequence[ItemLine | BreakingItemLike], settings: IntelSettings) -> list[str]:
+def _items_text(items: Sequence[ItemLine], settings: IntelSettings) -> list[str]:
     cfg = settings.email
     out = []
     for i in list(items)[:cfg.items_per_story]:
         url = safe_url(i.url)
-        out.append(f'    - {cut(i.author, 40) or "—"} · {_kinds([i.source_kind])} · '
-                   f'{_fmt(i.published_at, settings)}: {cut(i.text, cfg.text_chars)}'
-                   + (f' {url}' if url else ''))
+        out.append(f'    - {_who(i, settings)}: {cut(i.text, cfg.text_chars)}' + (f' {url}' if url else ''))
     return out
+
+
+def _payload_line(i: PayloadItemLike, settings: IntelSettings) -> ItemLine:
+    """A WP3.2 item as a line: news shows its headline, others their (cut) text."""
+    return ItemLine(author=i.author, source_kind=_ITEM_KIND_SOURCE.get(i.kind, i.kind),
+                    published_at=i.published_at,
+                    text=cut(i.title if i.kind == 'news' and i.title.strip() else i.text or i.title,
+                             settings.email.text_chars),
+                    url=i.url, source_name=i.source_name)
+
+
+def update_text(raw: str) -> str:
+    """WP3.2's update text without its internal tags ('[authors>=8] 已有…' → '已有…')."""
+    return _UPDATE_TAGS.sub('', raw or '')
 
 
 def _story_meta(s: StoryLine, settings: IntelSettings) -> str:
@@ -395,23 +405,26 @@ def _footer(ref: str) -> str:
 
 
 def render_breaking(payload: BreakingPayloadLike, settings: IntelSettings) -> Rendered:
-    """The email of a breaking alert (``update_kind`` 'new') or of one of its updates."""
+    """The email of a breaking alert (``kind`` 'alert') or of one of its updates. An unconfirmed
+    alert (the LLM could not judge) is labelled 未确认 and its time is the detection time."""
     cfg = settings.email
-    update = payload.update_kind == 'update'
-    label = '【突发·更新】' if update else '【突发】'
+    update = payload.kind == 'update'
+    label = '【突发' + ('' if payload.confirmed else '·未确认') + ('·更新' if update else '') + '】'
     title = cut(payload.title_zh, cfg.title_chars) or '（无标题）'
+    stamp = '更新' if update else ('确认' if payload.confirmed else '检测')
     meta = (f'首次 {_fmt(payload.first_seen, settings)} · {payload.author_count} 位作者 · '
-            f'来源 {_kinds(payload.source_kinds)}')
-    if payload.at:
-        meta += f' · {"更新" if update else "确认"} {_fmt(payload.at, settings)}'
+            f'来源 {_kinds(payload.source_kinds)} · '
+            f'触发 {_TRIGGER_ZH.get(payload.trigger, cut(payload.trigger, 20))} · '
+            f'{stamp} {_fmt(payload.detected_at, settings)}')
     tickers = _tickers(payload.tickers)
-    update_text = cut(payload.update_text, cfg.text_chars) if update else ''
-    reason = cut(payload.reason, cfg.text_chars)
+    update_body = cut(update_text(payload.update_text), cfg.text_chars) if update else ''
+    reason = cut(payload.reason_zh, cfg.text_chars)
+    items = [_payload_line(i, settings) for i in list(payload.items)[:cfg.items_per_story]]
 
     body = ''
-    if update_text:
+    if update_body:
         body += tpl.SECTION.substitute(heading='进展', content=tpl.PARAGRAPH.substitute(
-            text=_esc(update_text)))
+            text=_esc(update_body)))
     if tickers:
         body += tpl.SECTION.substitute(heading='相关股票', content=tpl.PARAGRAPH.substitute(
             text=tpl.TICKERS.substitute(text=_esc(tickers))))
@@ -419,18 +432,18 @@ def render_breaking(payload: BreakingPayloadLike, settings: IntelSettings) -> Re
         body += tpl.SECTION.substitute(heading='确认理由', content=tpl.PARAGRAPH.substitute(
             text=_esc(reason)))
     body += tpl.SECTION.substitute(heading='来源条目',
-                                   content=_items_html(payload.items, settings) or tpl.EMPTY)
+                                   content=_items_html(items, settings) or tpl.EMPTY)
     page = tpl.PAGE.substitute(title=_esc(f'{label}{title}'), heading=_esc(f'{label}{title}'),
                                subheading=_esc(meta), body=body,
                                footer=_esc(_footer(payload.story_id)))
     lines = [f'{label}{title}', meta, '']
-    if update_text:
-        lines += ['进展：' + update_text, '']
+    if update_body:
+        lines += ['进展：' + update_body, '']
     if tickers:
         lines += ['相关股票：' + tickers, '']
     if reason:
         lines += ['确认理由：' + reason, '']
-    lines += ['来源条目：', *(_items_text(payload.items, settings) or ['  无']), '',
+    lines += ['来源条目：', *(_items_text(items, settings) or ['  无']), '',
               _footer(payload.story_id)]
     return Rendered(subject=cut(f'{label}{title}', cfg.subject_chars), text='\n'.join(lines) + '\n',
                     html=page)
@@ -734,21 +747,44 @@ def send_breaking(db: Database, settings: IntelSettings, payload: BreakingPayloa
                   sender: HtmlSend = send_html_email, receivers: list[str] | None = None) -> Delivery:
     """Render and send one breaking alert or update to ``INTEL_MAIL_RECEIVERS``.
 
-    The caller owns the once-per-story/update claim. Guard: a 'new' payload whose breaking alert is
-    already sent by email returns ok without sending (a caller retrying every channel).
+    The caller (WP3.2) owns the once-per-event claim and retries. Guard: an 'alert' payload whose
+    ``payload.alert_id`` already lists ``email`` in its channels is not sent again (WP3.2 retries the
+    channels that failed; after a merge the alert id stays the founder's while story_id moves).
     """
     receivers = mail_receivers() if receivers is None else receivers
     rendered = render_breaking(payload, settings)
-    if payload.update_kind != 'update':
-        alert = get(db, Alert, alert_id=alert_id(AlertKind.BREAKING, payload.story_id))
-        if alert is not None and alert.status == 'sent' and 'email' in alert.channels:
-            log.info('breaking %s already sent by email; not resending', payload.story_id)
+    if payload.kind != 'update':
+        alert = get(db, Alert, alert_id=payload.alert_id)
+        if alert is not None and EMAIL_CHANNEL in alert.channels:
+            log.info('breaking %s already sent by email; not resending', payload.alert_id)
             return Delivery(True, rendered.subject, note='already sent')
     if not receivers:
-        log.warning('no %s; breaking alert logged only:\n%s', 'INTEL_MAIL_RECEIVERS', rendered.text)
+        log.warning('no INTEL_MAIL_RECEIVERS; breaking alert logged only:\n%s', rendered.text)
         return Delivery(True, rendered.subject, note='no receivers')
     ok = _send(sender, rendered, receivers)
     return Delivery(ok, rendered.subject, sent=ok, note='' if ok else 'send failed')
+
+
+EMAIL_CHANNEL = 'email'
+LOG_CHANNEL = 'log'
+
+
+class EmailSender:
+    """WP3.2 ``Sender`` for email: ``channel`` + ``send(payload) -> bool``.
+
+    Receivers are read once, at construction (env ``INTEL_MAIL_RECEIVERS`` unless given). Without any,
+    ``channel`` is ``'log'``: ``send`` logs the message and returns True, so the breaking alert is
+    settled (no retry loop) and its ``Alert.channels`` honestly say ``log``, never ``email``.
+    """
+
+    def __init__(self, db: Database, settings: IntelSettings, sender: HtmlSend = send_html_email,
+                 receivers: list[str] | None = None):
+        self._db, self._settings, self._sender = db, settings, sender
+        self.receivers = mail_receivers() if receivers is None else list(receivers)
+        self.channel = EMAIL_CHANNEL if self.receivers else LOG_CHANNEL
+
+    def send(self, payload: BreakingPayloadLike) -> bool:
+        return send_breaking(self._db, self._settings, payload, self._sender, self.receivers).ok
 
 
 def _due(alert: Alert, now: datetime, settings: IntelSettings) -> bool:

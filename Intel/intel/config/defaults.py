@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from intel.contracts import Symbol
+from intel.contracts import Symbol, ThemeStage
 
 Minutes = Annotated[int, Field(gt=0)]
 Count = Annotated[int, Field(ge=1)]
@@ -896,6 +896,188 @@ class ThemeDiscoverCfg(Section):
         return self
 
 
+NonNegative = Annotated[float, Field(ge=0)]
+Positive = Annotated[float, Field(gt=0)]
+Unit = Annotated[float, Field(ge=0, le=1)]
+Hours = Annotated[int, Field(ge=1)]
+
+
+class AttentionCfg(Section):
+    """WP5.1 theme attention metrics (spec §2.3 关注趋势/扩散度/情绪与分歧). Every value is hand-set and
+    uncalibrated: the WP6.2 replay and 8-12 weeks of graded calls recalibrate them (spec §6).
+
+    ``secondary_weight``: an item of a story whose secondary theme this is counts this much (primary 1).
+    ``big_account_followers``: X authors with at least this many followers are mainstream voices.
+    ``short_half_life_hours``/``long_half_life_hours``: EWMA half-lives of hourly weighted mentions.
+    ``min_long_ewma``: below this long EWMA there is no base and ``attn_ratio`` is None.
+    ``accel_lag_hours``: ``attn_accel`` = ratio now minus ratio this many hours earlier.
+    ``baseline_days``: ``attn_z30`` compares the last 24 h with this many preceding 24 h sums.
+    ``min_baseline_days``: fewer baseline days with the theme alive gives ``attn_z30`` None.
+    ``z_std_floor``: a baseline spread below this is raised to it (a silent baseline still gives a z).
+    ``new_author_days``: an author is new when the theme saw nothing from them this many days before.
+    ``min_directional_weight``: sentiment needs this much bullish plus bearish vote weight.
+    ``refresh_hours``: the newest hourly rows recomputed every round (late annotations, assignments).
+    ``backfill_hours``: missing hourly rows are filled this far back (outage, newly discovered theme).
+    ``reactivated_days``: a theme reactivated this recently counts as reactivated.
+    ``gdelt_*``: a GDELT day is valid when its monitored-article ``norm`` is at least
+    ``gdelt_min_norm_ratio`` times the median norm of the ``gdelt_baseline_days`` before it (with at least
+    ``gdelt_min_baseline_days`` of them); the ``intel_state`` row keeps ``gdelt_keep_days`` days.
+    """
+    secondary_weight: Unit = 0.5
+    big_account_followers: Annotated[int, Field(ge=0)] = 100_000
+    short_half_life_hours: Positive = 24.0
+    long_half_life_hours: Positive = 168.0
+    min_long_ewma: Positive = 0.05
+    accel_lag_hours: Hours = 24
+    baseline_days: Count = 30
+    min_baseline_days: Count = 7
+    z_std_floor: Positive = 1.0
+    new_author_days: Count = 30
+    min_directional_weight: Positive = 1.0
+    refresh_hours: Hours = 3
+    backfill_hours: Hours = 72
+    reactivated_days: Count = 7
+    gdelt_baseline_days: Count = 90
+    gdelt_min_norm_ratio: Positive = 0.5
+    gdelt_min_baseline_days: Count = 30
+    gdelt_keep_days: Count = 7
+
+    @model_validator(mode='after')
+    def _half_lives_ordered(self) -> AttentionCfg:
+        if self.short_half_life_hours >= self.long_half_life_hours:
+            raise ValueError('short_half_life_hours must be below long_half_life_hours')
+        return self
+
+
+class LifecycleCfg(Section):
+    """WP5.3 stage rules, evaluated after the close in this order (first match wins; a missing input never
+    matches): dormant (theme status) → fading → crowded → emerging → mainstream → the previous stage
+    (nascent when none or dormant). Hand-set and uncalibrated (spec §6).
+
+    ``fading_min_peak_mentions``: the highest daily ``mentions_w`` of the last ``peak_lookback_days`` daily
+    rows must reach this (a high level was reached) before a fall counts as fading.
+    ``fading_max_ratio`` / ``fading_max_peak_share``: fading when ``attn_ratio`` is at most the first, or
+    today's ``mentions_w`` is at most this share of the recent peak.
+    ``crowded_min_age_days``: a younger theme is never crowded.
+    ``crowded_min_extreme``: one-sided bullishness (``sentiment_extreme``) that makes a mainstream theme crowded.
+    ``market_tz``: the exchange's zone; the trade date and the after-close time are read in it.
+    """
+    fading_min_peak_mentions: Positive = 20.0
+    fading_max_ratio: Positive = 0.8
+    fading_max_peak_share: Unit = 0.5
+    peak_lookback_days: Count = 14
+    crowded_min_age_days: Count = 14
+    crowded_min_extreme: Unit = 0.5
+    emerging_min_ratio: Positive = 1.5
+    emerging_min_authors: Count = 6
+    emerging_min_diffusion: Unit = 0.3
+    mainstream_min_diffusion: Unit = 0.5
+    mainstream_min_authors: Count = 10
+    market_tz: str = 'America/New_York'
+
+    @model_validator(mode='after')
+    def _known_zone(self) -> LifecycleCfg:
+        try:
+            ZoneInfo(self.market_tz)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f'unknown market_tz {self.market_tz!r}') from exc
+        return self
+
+
+RISE_TERMS = ('attn_ratio', 'attn_accel', 'diffusion_gain', 'new_authors', 'disagreement', 'rs_turn',
+              'novelty')
+FADE_TERMS = ('decel_from_high', 'saturation', 'bullish_crowding', 'rs_weakening', 'old_high')
+
+
+def _weights_over(terms: tuple[str, ...]):
+    def check(weights: dict[str, float]) -> dict[str, float]:
+        if set(weights) != set(terms):
+            raise ValueError(f'weights must name exactly {sorted(terms)}, got {sorted(weights)}')
+        if any(w < 0 for w in weights.values()):
+            raise ValueError('weights must not be negative')
+        if abs(sum(weights.values()) - 1.0) > 1e-9:
+            raise ValueError(f'weights must sum to 1, got {sum(weights.values())}')
+        return weights
+    return AfterValidator(check)
+
+
+class ScoreCfg(Section):
+    """WP5.3 rise and fade scores: weighted sums of terms clipped to [0, 1] (spec §2.3), so each score
+    is in [0, 1]. Weights and normalization points are hand-set and uncalibrated (spec §6).
+
+    ``ratio_full``: ``attn_ratio`` at which acceleration is full (1 = none).
+    ``accel_full``: ``attn_accel`` at which the acceleration-trend term is full.
+    ``high_level_mentions``: daily ``mentions_w`` counted as a high level (low base = far below it).
+    ``diffusion_lag_days``: diffusion gain is measured against the daily row this many rows earlier.
+    ``diffusion_gain_full`` / ``new_author_share_full`` / ``rs_change_full``: full-term points.
+    ``rs_overextended_from`` / ``rs_overextended_full``: 20-day RS where the RS-turn term starts to shrink
+    and where it is gone (overextended).
+    ``novelty_days``: themes older than this are no longer new.
+    ``extreme_from``: ``sentiment_extreme`` below this is not crowding.
+    ``decel_full_ratio`` / ``decel_full_peak_share``: deceleration is full at this ``attn_ratio`` or at this
+    share of the recent peak.
+    ``old_days``: age at which a theme is fully old.
+    ``list_min_score``: the brief's rise/fade lists show themes scoring at least this.
+    """
+    rise_weights: Annotated[dict[str, float], _weights_over(RISE_TERMS)] = {
+        'attn_ratio': 0.25, 'attn_accel': 0.1, 'diffusion_gain': 0.15, 'new_authors': 0.1,
+        'disagreement': 0.1, 'rs_turn': 0.2, 'novelty': 0.1}
+    fade_weights: Annotated[dict[str, float], _weights_over(FADE_TERMS)] = {
+        'decel_from_high': 0.3, 'saturation': 0.2, 'bullish_crowding': 0.2, 'rs_weakening': 0.2,
+        'old_high': 0.1}
+    ratio_full: Annotated[float, Field(gt=1)] = 3.0
+    accel_full: Positive = 1.0
+    high_level_mentions: Positive = 100.0
+    diffusion_lag_days: Count = 3
+    diffusion_gain_full: Positive = 0.3
+    new_author_share_full: Positive = 0.5
+    rs_change_full: Positive = 0.05
+    rs_overextended_from: NonNegative = 0.1
+    rs_overextended_full: Positive = 0.25
+    novelty_days: Count = 30
+    extreme_from: Annotated[float, Field(ge=0, lt=1)] = 0.3
+    decel_full_ratio: Annotated[float, Field(ge=0, lt=1)] = 0.5
+    decel_full_peak_share: Annotated[float, Field(ge=0, lt=1)] = 0.3
+    old_days: Count = 60
+    max_reasons: Count = 3
+    min_reason_contribution: NonNegative = 0.02
+    list_min_score: Unit = 0.3
+
+    @model_validator(mode='after')
+    def _overextension_ordered(self) -> ScoreCfg:
+        if self.rs_overextended_from >= self.rs_overextended_full:
+            raise ValueError('rs_overextended_from must be below rs_overextended_full')
+        return self
+
+
+StageName = Literal['nascent', 'emerging', 'mainstream', 'crowded', 'fading', 'dormant']
+
+
+class CallCfg(Section):
+    """WP5.4 calls and WP6.1 grading. Thresholds are hand-set and uncalibrated (spec §6: refit after
+    8-12 weeks of graded calls).
+
+    A call is written when the direction's score reaches ``rise_min_score``/``fade_min_score``, or when the
+    stage changed into one of ``rise_stages``/``fade_stages`` that day.
+    ``horizons``: trading sessions after the call date at which it is graded.
+    ``grade_grace_sessions``: sessions after a horizon's end before a partially covered grade is stored.
+    ``max_grade_age_days``: calls older than this (calendar days) are no longer graded.
+    """
+    rise_min_score: Unit = 0.5
+    fade_min_score: Unit = 0.5
+    rise_stages: tuple[StageName, ...] = (ThemeStage.EMERGING.value,)
+    fade_stages: tuple[StageName, ...] = (ThemeStage.CROWDED.value, ThemeStage.FADING.value)
+    horizons: tuple[Count, ...] = (5, 20)
+    grade_grace_sessions: Annotated[int, Field(ge=0)] = 2
+    max_grade_age_days: Count = 60
+
+    @model_validator(mode='after')
+    def _distinct_horizons(self) -> CallCfg:
+        if len(set(self.horizons)) != len(self.horizons):
+            raise ValueError('horizons must be distinct')
+        return self
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -918,6 +1100,10 @@ class IntelSettings(Section):
     breaking: BreakingCfg = BreakingCfg()
     theme_assign: ThemeAssignCfg = ThemeAssignCfg()
     discover: ThemeDiscoverCfg = ThemeDiscoverCfg()
+    attention: AttentionCfg = AttentionCfg()
+    lifecycle: LifecycleCfg = LifecycleCfg()
+    scores: ScoreCfg = ScoreCfg()
+    calls: CallCfg = CallCfg()
 
 
     @model_validator(mode='after')

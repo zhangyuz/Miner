@@ -231,13 +231,14 @@ class _Round:
         return True
 
 
-def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorStore) -> MaintainResult:
-    """One maintenance round over every theme (module doc)."""
+def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorStore, *,
+                       now: datetime | None = None) -> MaintainResult:
+    """One maintenance round over every theme (module doc). ``now`` replaces the clock (replays)."""
     result = MaintainResult()
     if rebuild_running(db, settings):
         result.skip(REBUILD_NOTE)
         return result
-    rnd = _Round(db, settings, vectors, result, utcnow())
+    rnd = _Round(db, settings, vectors, result, now or utcnow())
     try:
         rnd.each('repair merge', find(db, Theme, {'status': ThemeStatus.MERGED.value}), rnd.repair)
         rnd.each('refresh', rnd.live(), rnd.refresh)

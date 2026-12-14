@@ -198,6 +198,15 @@ class AssignRoundTest(RoundBase):
         self.assertEqual((res.assigned, res.reactivated), ([sid(1)], [th]))
         self.assertEqual((self.get_theme(1).status, self.theme_payload(1)['status']), ('active', 'active'))
 
+    def test_replay_clock(self):
+        # a replay of old days passes its own clock: the old story is recent at that time
+        th = self.theme(1, e(0), status='dormant', last_active=NOW - timedelta(days=12))
+        self.story(1, e(0), minutes=-60 * 24 * 10)
+        then = self.get_story(1).last_seen + timedelta(hours=1)
+        res = run_assign_round(self.db, self.settings, self.vectors, None, now=then)
+        self.assertEqual((res.assigned, res.reactivated), ([sid(1)], [th]))
+        self.assertEqual((self.get_story(1).assigned_at, self.get_theme(1).reactivated_at), (then, then))
+
     def test_merged_story_ignored(self):
         self.theme(1, e(0))
         self.story(1, e(0))

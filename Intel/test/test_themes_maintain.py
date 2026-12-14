@@ -38,6 +38,15 @@ class MaintainTest(ThemeDbTest):
         self.assertEqual((again.dormant, again.reactivated), ([], []))
         self.assertEqual(len(self.get_theme(1).lineage), 1)
 
+    def test_replay_clock(self):
+        old = NOW - timedelta(days=10)
+        self.theme(1, e(0), last_active=old)
+        res = run_maintain_round(self.db, self.settings, self.vectors, now=old + timedelta(hours=10))
+        self.assertEqual(res.dormant, [])
+        res = run_maintain_round(self.db, self.settings, self.vectors, now=old + timedelta(hours=73))
+        self.assertEqual(res.dormant, [tid(1)])
+        self.assertEqual(self.get_theme(1).lineage[0].at, old + timedelta(hours=73))
+
     def test_reactivates_recent(self):
         th = self.theme(1, e(0), status='dormant', stage='dormant',
                         last_active=NOW - timedelta(days=6))

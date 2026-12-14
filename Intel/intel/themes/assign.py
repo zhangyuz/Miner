@@ -446,13 +446,14 @@ class _Round:
 
 
 def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore,
-                     client: LLMClient | None) -> AssignResult:
-    """One assignment round (module doc). ``client`` may be None (no LLM: the ambiguous band is pooled)."""
+                     client: LLMClient | None, *, now: datetime | None = None) -> AssignResult:
+    """One assignment round (module doc). ``client`` may be None (no LLM: the ambiguous band is pooled).
+    ``now`` replaces the clock (replays); default ``utcnow()``."""
     result = AssignResult()
     if rebuild_running(db, settings):
         result.skip(REBUILD_NOTE)
         return result
-    now = utcnow()
+    now = now or utcnow()
     rnd = _Round(db, settings, vectors, client, result, now)
     cfg = settings.theme_assign
     try:

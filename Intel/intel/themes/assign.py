@@ -59,11 +59,11 @@ from intel.themes._budget import Clock, RoundBudget
 
 log = logging.getLogger(__name__)
 
-PURPOSE = 'theme_assign'                # LLM purpose of the ambiguous-band judge (own daily cap)
-CURSOR = 'assign_themes_cursor'          # intel_state row; watermark = start of the last complete round
+PURPOSE = 'theme_assign'
+CURSOR = 'assign_themes_cursor'
 MEMORY = 'assign_themes_memory'
 LIVE = (ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value)
-_VECTOR_PAGE = 1000                      # item vectors read per Qdrant request
+_ITEM_VECTORS_PER_QDRANT_REQUEST = 1000
 _WS = re.compile(r'\s+')
 
 REBUILD_NOTE = 'assign: vector rebuild in progress; assignment skipped'
@@ -152,14 +152,14 @@ def members_of(db: Database, story_ids: Sequence[str]) -> dict[str, list[Item]]:
 
 def _vectors_from_members(vectors: VectorStore, members: dict[str, list[Item]],
                           max_items: int) -> dict[str, list[float]]:
-    chosen = {sid: [i.item_id for i in distinct_members(items)][-max_items:]   # the newest
-              for sid, items in members.items()}
-    ids = [i for group in chosen.values() for i in group]
+    newest_member_ids = {sid: [i.item_id for i in distinct_members(items)][-max_items:]
+                         for sid, items in members.items()}
+    ids = [i for group in newest_member_ids.values() for i in group]
     vecs: dict[str, list[float]] = {}
-    for start in range(0, len(ids), _VECTOR_PAGE):
-        vecs.update(vectors.item_vectors(ids[start:start + _VECTOR_PAGE]))
+    for start in range(0, len(ids), _ITEM_VECTORS_PER_QDRANT_REQUEST):
+        vecs.update(vectors.item_vectors(ids[start:start + _ITEM_VECTORS_PER_QDRANT_REQUEST]))
     out = {}
-    for sid, group in chosen.items():
+    for sid, group in newest_member_ids.items():
         mean = mean_vector([vecs[i] for i in group if i in vecs])
         if mean is not None:
             out[sid] = mean
@@ -291,12 +291,15 @@ class _Memory:
     'v': its verdict or None}; a story whose band candidates are unchanged gets the same verdict without a
     new call.
 
+    ``deferred``: story -> rounds it waited for the judge; ``last_deferred``: stories deferred last
+    round, out of this round's window.
+
     Kept in the ``data`` of the intel_state row ``MEMORY``: a workaround until a contract field exists
     (CONTRACT REQUEST in the WP4.1 report)."""
     refresh: set[str] = field(default_factory=set)
     judged: dict[str, dict] = field(default_factory=dict)
-    deferred: dict[str, int] = field(default_factory=dict)     # story -> rounds it waited for the judge
-    last_deferred: list[str] = field(default_factory=list)     # deferred last round: out of this window
+    deferred: dict[str, int] = field(default_factory=dict)
+    last_deferred: list[str] = field(default_factory=list)
     dirty: bool = False
 
     @classmethod
@@ -309,7 +312,8 @@ class _Memory:
                    deferred=dict(raw.get('deferred', {})), last_deferred=list(raw.get('last_deferred', [])))
 
     def remember(self, story_id: str, candidates: Sequence[str], verdict: str | None) -> None:
-        self.judged.pop(story_id, None)                # re-insert: newest last
+        """Record a verdict (None = no theme fits) last, so ``save`` keeps the newest."""
+        self.judged.pop(story_id, None)
         self.judged[story_id] = {'c': sorted(candidates), 'v': verdict}
         self.dirty = True
 
@@ -324,10 +328,11 @@ class _Memory:
 
 @dataclass
 class _Decision:
+    """A story's themes, or ``candidates`` (the ambiguous band, best first) for the judge."""
     story: Story
     primary: str | None = None
     secondary: list[str] = field(default_factory=list)
-    candidates: list[Theme] = field(default_factory=list)    # ambiguous band, best first
+    candidates: list[Theme] = field(default_factory=list)
 
 
 class _Round:
@@ -427,8 +432,9 @@ class _Round:
         primary = top_id
         if current is not None and current.theme_id in best:
             score = best[current.theme_id]
-            if score >= cfg.assign_threshold and score >= top - cfg.keep_margin:
-                primary = current.theme_id                  # sticky: no flip between close themes
+            current_still_close_to_best = score >= cfg.assign_threshold and score >= top - cfg.keep_margin
+            if current_still_close_to_best:
+                primary = current.theme_id
         secondary = [t for t, s in ranked if t != primary and s >= cfg.secondary_threshold]
         return _Decision(story, primary, secondary[:cfg.max_secondary])
 
@@ -507,7 +513,7 @@ class _Round:
             elif choice:
                 log.warning('theme judge chose %s for %s, not a candidate: unassigned', choice,
                             d.story.story_id)
-            self.memory.remember(d.story.story_id, ids, d.primary)   # a missing verdict = none
+            self.memory.remember(d.story.story_id, ids, d.primary)
         return True
 
     def themes_of(self, d: _Decision) -> set[str]:
@@ -584,7 +590,8 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
     """One assignment round (module doc). ``client`` may be None (no LLM: the ambiguous band is pooled).
     ``now`` replaces the clock (replays); default ``utcnow()``. Story writes and theme refreshes stop
     once ``theme_assign.round_budget_s`` of wall clock (``clock``) is spent: unwritten stories keep
-    the cursor and owed themes stay in the memory, so the next round continues."""
+    the cursor and owed themes stay in the memory, so the next round continues. A vector rebuild that
+    starts mid-round stops the story writes."""
     result = AssignResult()
     if rebuild_running(db, settings):
         result.skip(REBUILD_NOTE)
@@ -606,7 +613,7 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
         result.fail(f'select stories: {type(exc).__name__}: {exc}')
         return result
     touched_ids = {s.story_id for s in touched}
-    failed = False                                 # selection or a story write failed: keep the cursor
+    story_write_failed = False
     decisions: list[_Decision] = []
     band: list[_Decision] = []
     no_vector: list[str] = []
@@ -636,14 +643,14 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
         if written and budget.spent():
             result.skip(BUDGET_NOTE)
             break
-        if rebuild_running(db, settings):          # a rebuild that starts mid-round stops it
+        if rebuild_running(db, settings):
             result.skip(REBUILD_NOTE)
             break
         try:
             rnd.write(d, members)
             written.add(d.story.story_id)
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one story, not all
-            failed = True
+            story_write_failed = True
             result.fail(f'assign {d.story.story_id}: {type(exc).__name__}: {exc}')
     try:
         rnd.repair_themes(watermark, stored)
@@ -653,6 +660,6 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
     log.info('assign: %d assigned, %d pooled, %d deferred, %d judged, %d themes refreshed',
              len(result.assigned), len(result.pooled), len(result.deferred), result.judged,
              len(result.themes))
-    if not failed and touched_ids <= written:
+    if not story_write_failed and touched_ids <= written:
         upsert(db, StageState(name=CURSOR, watermark=boundary or now))
     return result

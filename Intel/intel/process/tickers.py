@@ -72,11 +72,11 @@ def name_forms(raw: str | None, cfg: TickerCfg) -> tuple[tuple[str, ...], tuple[
     return tuple(f for f in keep if f in base), tuple(f for f in keep if f not in base)
 
 
-_SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')            # the contract's Symbol pattern
+_CONTRACT_SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')
 _CASHTAG = re.compile(r'(?<![A-Za-z0-9_$])\$([A-Za-z][A-Za-z0-9]{0,5}(?:[.\-][A-Za-z]{1,2})?)'
                       r'(?![A-Za-z0-9_])')
 _ASCII_TOKEN = re.compile(r'[A-Za-z0-9_]+')
-_WORD = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]{2,}(?![A-Za-z0-9])')   # MI300X, H200: not words
+_LETTERS_ONLY_WORD = re.compile(r'(?<![A-Za-z0-9])[A-Za-z]{2,}(?![A-Za-z0-9])')
 _LETTERS = re.compile(r'[^\W\d_]+')
 _CRYPTO = re.compile(
     r'(?<![A-Za-z0-9])\$(?:' + '|'.join(sorted(ticker_data.CRYPTO_TAGS)) + r')(?![A-Za-z0-9])'
@@ -129,14 +129,16 @@ def _is_acronym(form: str, acronym_max_len: int) -> bool:
 
 
 def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
-    """A name match must look like a name: each word capitalised where the alias word is."""
+    """A name match must look like a name: each word capitalised where the alias word is. A short
+    acronym matches only in its exact spelling."""
     if span == form:
         return True
     if _is_acronym(form, acronym_max_len):
-        return False                                  # short acronym: exact spelling only
+        return False
     for m in _LETTERS.finditer(form):
         word, seen = m.group(), span[m.start():m.end()]
-        if word.lower() in _CONNECTORS or word[0].lower() == word[0].upper():   # caseless (CJK)
+        caseless_script = word[0].lower() == word[0].upper()
+        if word.lower() in _CONNECTORS or caseless_script:
             continue
         if not seen[0].isupper() and not (word[0].islower() and seen == word):
             return False
@@ -144,16 +146,24 @@ def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
 
 
 def _is_nasdaq_warrant_right_or_unit(symbol: str) -> bool:
-    """Nasdaq's fifth letter W/R/U marks warrants, rights and units; they carry the company's name."""
+    """Nasdaq's fifth letter W/R/U marks warrants, rights and units: they carry the company's name
+    but are not a share class."""
     return len(symbol) == 5 and symbol[-1] in 'WRU'
+
+
+def _one_company(symbols: Iterable[str]) -> bool:
+    """Symbols that share their root before ``.``/``-`` (GEF and GEF.B) are one company."""
+    return len({re.split(r'[.\-]', s)[0] for s in symbols}) == 1
 
 
 @dataclass(frozen=True)
 class Match:
-    symbol: str | None                                # None only for internal block hits
-    kind: Literal['cashtag', 'symbol', 'name', 'block', 'weak']   # block, weak: internal only
+    """A hit in normalised text, ``end`` exclusive. Kinds ``block`` and ``weak`` are internal only;
+    ``symbol`` is None only for block hits."""
+    symbol: str | None
+    kind: Literal['cashtag', 'symbol', 'name', 'block', 'weak']
     start: int
-    end: int                                          # exclusive
+    end: int
 
 
 _CLASS_LETTERS = 'ABCKL'
@@ -181,7 +191,7 @@ def _rows(source: Database | Collection | Iterable[Mapping], cfg: TickerCfg) -> 
     rows = set()
     for row in source:
         symbol = str(row.get('ticker') or '').strip().upper()
-        if _SYMBOL.fullmatch(symbol):
+        if _CONTRACT_SYMBOL.fullmatch(symbol):
             rows.add((symbol, str(row.get('name') or '').strip()))
     return sorted(rows)
 
@@ -235,9 +245,9 @@ class Linker:
             if '-' in symbol and symbol.replace('-', '.') in listed:
                 union(symbol, symbol.replace('-', '.'))
             if (not name or name.upper() == 'N/A') and symbol in bare:
-                union(symbol, bare[symbol])          # BRKB is BRK.B without the dot
-            if len(symbol) == 5 and symbol[-1] in 'WRU':
-                continue                             # warrants, rights, units: not a share class
+                union(symbol, bare[symbol])
+            if _is_nasdaq_warrant_right_or_unit(symbol):
+                continue
             forms = name_forms(name, self.cfg)[0]
             if forms:
                 by_company.setdefault(_alias_key(forms[-1]), []).append(symbol)
@@ -262,7 +272,7 @@ class Linker:
 
     def _build_aliases(self, rows: list[tuple[str, str]]) -> dict[str, tuple[str, str]]:
         """Alias key -> (form, symbol). A derived alias two companies share is ambiguous and
-        dropped; curated aliases override derived ones."""
+        dropped; curated aliases override derived ones and are never stoplisted."""
         companies: dict[str, set[str]] = {}
         for symbol, name in rows:
             if name and not _is_nasdaq_warrant_right_or_unit(symbol):
@@ -275,30 +285,31 @@ class Linker:
                     variant = _normalize(variant)[0]
                     form_by_symbol_by_folded_alias.setdefault(_fold(variant), {}).setdefault(primary, variant)
         aliases = {}
-        self._stopped: dict[str, tuple[str, str]] = {}   # stoplisted but unambiguous (lookups)
+        self._stoplisted_unambiguous: dict[str, tuple[str, str]] = {}
         for key, by_symbol in form_by_symbol_by_folded_alias.items():
             if key in ticker_data.NAME_STOPLIST:
-                if len({re.split(r'[.\-]', s)[0] for s in by_symbol}) == 1:
+                if _one_company(by_symbol):
                     symbol = self._primary(set(by_symbol))
-                    self._stopped[key] = (by_symbol[symbol], symbol)
+                    self._stoplisted_unambiguous[key] = (by_symbol[symbol], symbol)
                 continue
             some_form = next(iter(by_symbol.values()))
-            if (_is_acronym(some_form, self.cfg.acronym_max_len)
-                    and some_form.upper() in ticker_data.SYMBOL_STOPLIST):
-                continue                              # TTM, SBA, RPM: acronyms, not companies
-            if len({re.split(r'[.\-]', s)[0] for s in by_symbol}) == 1:   # GEF and GEF.B: one company
+            stoplisted_acronym = (_is_acronym(some_form, self.cfg.acronym_max_len)
+                                  and some_form.upper() in ticker_data.SYMBOL_STOPLIST)
+            if stoplisted_acronym:
+                continue
+            if _one_company(by_symbol):
                 symbol = self._primary(set(by_symbol))
                 aliases[key] = (by_symbol[symbol], symbol)
         self._curated = set()
-        self._curated_missing: list[tuple[str, str]] = []   # symbol not in this universe
-        for table in (ticker_data.ALIASES, ticker_data.ZH_NAMES):    # curated: override, unstopped
+        self._curated_not_in_universe: list[tuple[str, str]] = []
+        for table in (ticker_data.ALIASES, ticker_data.ZH_NAMES):
             for form, symbol in table.items():
                 canonical = self.canonical(symbol)
                 if canonical:
                     aliases[_alias_key(form)] = (_normalize(form)[0], canonical)
                     self._curated.add(_alias_key(form))
                 else:
-                    self._curated_missing.append((form, symbol))
+                    self._curated_not_in_universe.append((form, symbol))
         return aliases
 
     def canonical(self, symbol: str) -> str | None:
@@ -318,7 +329,8 @@ class Linker:
         base, short = name_forms(name, self.cfg)
         for candidate in (name, *base, *short):
             key = _alias_key(candidate)
-            hit = self._aliases.get(key) or (self._stopped.get(key) if ignore_stoplist else None)
+            hit = self._aliases.get(key) or (
+                self._stoplisted_unambiguous.get(key) if ignore_stoplist else None)
             if hit:
                 return hit[1]
         return None
@@ -330,7 +342,8 @@ class Linker:
         shouting = self._shouting(norm)
         candidates = (self._cashtags(norm) + self._bare_symbols(norm, shouting)
                       + self._names(norm, shouting))
-        if _CRYPTO.search(norm):              # $SUI, $STX, ... are tokens here, not the stocks
+        crypto_text = _CRYPTO.search(norm)
+        if crypto_text:
             candidates = [m for m in candidates if m.kind not in ('cashtag', 'symbol')
                           or m.symbol not in ticker_data.CRYPTO_COLLISIONS]
         candidates.sort(key=lambda m: (m.start, m.start - m.end, _KIND_RANK[m.kind]))
@@ -347,25 +360,28 @@ class Linker:
     def link(self, text: str) -> list[TickerMention]:
         """One mention per symbol, in order of first appearance; the strongest source wins
         (cashtag, then bare symbol, then name)."""
-        best: dict[str, str] = {}                     # symbol -> kind; insertion = first seen
+        strongest_kind_by_symbol: dict[str, str] = {}
         for m in self.find(text):
-            if _KIND_RANK[m.kind] < _KIND_RANK[best.get(m.symbol, 'name')] or m.symbol not in best:
-                best[m.symbol] = m.kind
-        return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in best.items()]
+            current = strongest_kind_by_symbol.get(m.symbol, 'name')
+            if _KIND_RANK[m.kind] < _KIND_RANK[current] or m.symbol not in strongest_kind_by_symbol:
+                strongest_kind_by_symbol[m.symbol] = m.kind
+        return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in strongest_kind_by_symbol.items()]
 
     def _cashtags(self, text: str) -> list[Match]:
         out = []
         for m in _CASHTAG.finditer(text):
             token = m.group(1)
-            if len(token) <= 2 and not token.isupper():
-                continue                              # $u, $f: variables, not tickers
+            looks_like_a_variable = len(token) <= 2 and not token.isupper()
+            if looks_like_a_variable:
+                continue
             line_start = text.rfind('\n', 0, m.start()) + 1
             line_end = text.find('\n', m.end())
             line = text[line_start:line_end if line_end >= 0 else len(text)]
             before = text[m.start() - 1] if m.start() else ''
             after = text[m.end()] if m.end() < len(text) else ''
-            if _CODE.search(line) or before == '=' or after in ('/', '=', '(', '{', '['):
-                continue                              # shell/code: $PATH/bin, X=$HOME, echo $PATH
+            in_shell_or_code = _CODE.search(line) or before == '=' or after in ('/', '=', '(', '{', '[')
+            if in_shell_or_code:
+                continue
             symbol = self.canonical(token)
             if symbol is None and re.search(r'[.\-]', token):
                 token = re.split(r'[.\-]', token)[0]
@@ -381,7 +397,7 @@ class Linker:
                 and token not in ticker_data.SYMBOL_STOPLIST)
 
     def _shouting(self, text: str) -> bool:
-        words = _WORD.findall(text)
+        words = _LETTERS_ONLY_WORD.findall(text)
         if len(words) < self.cfg.shout_min_words:
             return False
         caps = sum(1 for w in words if w.isupper() and not self._bare_ok(w))
@@ -467,7 +483,7 @@ def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> 
             and all(w in words or w in _CONNECTORS for w in re.findall(r"[a-z][a-z']*", key))),
         'bare_symbols': sorted(s for s in linker._canon if linker._bare_ok(s)
                                and (s.lower() in words or s in acronyms)),
-        'curated_missing': sorted(linker._curated_missing),
+        'curated_missing': sorted(linker._curated_not_in_universe),
     }
 
 

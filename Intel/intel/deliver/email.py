@@ -26,7 +26,8 @@ whenever the LLM does not answer (any non-OK outcome or an exception).
 
 Every user or LLM string is HTML-escaped and stripped of control/invisible/bidi characters; links are
 rendered only for printable http(s) URLs; fields, lists and the whole HTML are size-capped. Runs on
-``intel_process``. Skip notes (``*_NOTE``) are fixed text: health mails each distinct note once.
+``intel_process``. Skip notes (``*_NOTE``) are fixed text: health mails each distinct note once. An
+``HtmlSend`` sender takes (subject, text, html, receivers) and returns whether the mail was accepted.
 """
 from __future__ import annotations
 
@@ -54,10 +55,10 @@ from intel.store import add_to_set, find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)
 
-HtmlSend = Callable[[str, str, str, list[str]], bool]   # (subject, text, html, receivers) -> accepted
+HtmlSend = Callable[[str, str, str, list[str]], bool]
 BriefKind = Literal['premarket', 'close']
 
-BRIEF_ALERT_KIND = AlertKind.BRIEF        # claim ids are alert_id(AlertKind.BRIEF, '<kind>:<ET date>')
+BRIEF_ALERT_KIND = AlertKind.BRIEF
 _REF = {'premarket': 'premarket_brief', 'close': 'close_report'}
 
 NARRATIVE_NOTE = 'email: LLM narrative unavailable; fallback used'
@@ -73,17 +74,19 @@ _DIRECTION_ZH = {'rise': '即将上涨', 'fade': '即将向下'}
 _MAX_URL = 2000
 _ITEM_KIND_SOURCE = {'tweet': 'x_account', 'news': 'rss', 'video': 'youtube'}
 _TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
-_UPDATE_TAGS = re.compile(r'^(?:\s*\[[^\]\n]{0,80}\])+\s*')   # WP3.2 '[authors>=N]', '[related st_..]'
-_CONTROL = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')           # line breaks/controls -> space
+_LEADING_UPDATE_TAGS = re.compile(r'^(?:\s*\[[^\]\n]{0,80}\])+\s*')
+_CONTROL_OR_LINE_BREAK = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')
 _C1_ZERO_WIDTH_BIDI_AND_BOM = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
 _SPACE = re.compile(r'\s+')
 
 
 class PayloadItemLike(Protocol):
+    """One item of a breaking payload: ``kind`` is 'tweet', 'news' or 'video'; ``published_at`` is
+    naive UTC."""
     @property
     def item_id(self) -> str: ...
     @property
-    def kind(self) -> str: ...                       # 'tweet' | 'news' | 'video'
+    def kind(self) -> str: ...
     @property
     def source_key(self) -> str: ...
     @property
@@ -91,7 +94,7 @@ class PayloadItemLike(Protocol):
     @property
     def author(self) -> str: ...
     @property
-    def published_at(self) -> datetime: ...          # naive UTC
+    def published_at(self) -> datetime: ...
     @property
     def title(self) -> str: ...
     @property
@@ -101,17 +104,21 @@ class PayloadItemLike(Protocol):
 
 
 class BreakingPayloadLike(Protocol):
-    """What ``send_breaking`` reads: WP3.2's ``BreakingPayload``. Datetimes are naive UTC."""
+    """What ``send_breaking`` reads: WP3.2's ``BreakingPayload``. Datetimes are naive UTC.
+
+    ``kind`` is 'alert' or 'update'; ``confirmed`` False means the rule fired but the LLM could not
+    judge (未确认); ``trigger`` is 'authors' or 'flash'; ``update_text`` is set for updates only and may
+    start with WP3.2 tags ('[authors>=N]', '[related st_..]')."""
     @property
     def alert_id(self) -> str: ...
     @property
     def story_id(self) -> str: ...
     @property
-    def kind(self) -> str: ...                       # 'alert' | 'update'
+    def kind(self) -> str: ...
     @property
-    def confirmed(self) -> bool: ...                 # False: rule fired, LLM could not judge (未确认)
+    def confirmed(self) -> bool: ...
     @property
-    def trigger(self) -> str: ...                    # 'authors' | 'flash'
+    def trigger(self) -> str: ...
     @property
     def title_zh(self) -> str: ...
     @property
@@ -131,17 +138,18 @@ class BreakingPayloadLike(Protocol):
     @property
     def items(self) -> Sequence[PayloadItemLike]: ...
     @property
-    def update_text(self) -> str: ...                # 'update' only; may start with WP3.2 tags
+    def update_text(self) -> str: ...
 
 
 @dataclass(frozen=True)
 class ItemLine:
+    """One item under a story; ``source_name`` (feed, list or channel) is shown before the author."""
     author: str
     source_kind: str
     published_at: datetime
     text: str
     url: str = ''
-    source_name: str = ''             # feed / list / channel name, shown before the author
+    source_name: str = ''
 
 
 @dataclass(frozen=True)
@@ -200,10 +208,10 @@ class CallLine:
 class BriefInput:
     """Everything a brief shows. A ``None`` section is not available (not rendered); an empty tuple
     is available and empty (rendered as 无). Wave 5 fills ``themes`` / ``rising`` / ``fading`` /
-    ``calls``."""
+    ``calls``. ``day`` is the ET date (the once-per-day key); the window ``start``..``end`` is naive UTC."""
     kind: BriefKind
-    day: date                       # ET date: the once-per-day key
-    start: datetime                 # window, naive UTC
+    day: date
+    start: datetime
     end: datetime
     breaking: tuple[StoryLine, ...] = ()
     top_stories: tuple[StoryLine, ...] = ()
@@ -250,7 +258,8 @@ BRIEF_SYSTEM = """\
 def cut(value: str, limit: int) -> str:
     """Whitespace collapsed, control/invisible/bidi characters removed, at most ``limit`` characters
     (… when cut). Every rendered string and the subject pass through here."""
-    text = _SPACE.sub(' ', _CONTROL.sub(' ', _C1_ZERO_WIDTH_BIDI_AND_BOM.sub('', value or ''))).strip()
+    visible = _C1_ZERO_WIDTH_BIDI_AND_BOM.sub('', value or '')
+    text = _SPACE.sub(' ', _CONTROL_OR_LINE_BREAK.sub(' ', visible)).strip()
     return text if len(text) <= limit else text[:max(limit - 1, 0)].rstrip() + '…'
 
 
@@ -339,7 +348,7 @@ def _payload_line(i: PayloadItemLike, settings: IntelSettings) -> ItemLine:
 
 def update_text(raw: str) -> str:
     """WP3.2's update text without its internal tags ('[authors>=8] 已有…' → '已有…')."""
-    return _UPDATE_TAGS.sub('', raw or '')
+    return _LEADING_UPDATE_TAGS.sub('', raw or '')
 
 
 def _story_meta(s: StoryLine, settings: IntelSettings) -> str:
@@ -591,8 +600,9 @@ def _story_line(db: Database, settings: IntelSettings, story: Story) -> StoryLin
     authors: set[str] = set()
     for item in members:
         who = item.author.strip().lower() or item.source_key
-        if item.retweeted_id or who in authors:
-            continue                                  # independent reports, one per author
+        not_an_independent_report = item.retweeted_id or who in authors
+        if not_an_independent_report:
+            continue
         authors.add(who)
         picked.append(ItemLine(author=item.author or item.source_key.split(':', 1)[-1],
                                source_kind=_item_kind(item), published_at=item.published_at,

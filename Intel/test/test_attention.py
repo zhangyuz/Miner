@@ -194,6 +194,18 @@ class SessionHoursTest(unittest.TestCase):
         self.assertEqual(max(hours), datetime(2026, 11, 29, 4))
         self.assertEqual(len(hours), 24)
 
+    def test_quiet_bounds_are_inclusive_dates_and_a_half_open_hour_window(self):
+        self.assertEqual(quiet_dates(date(2026, 11, 28), date(2026, 11, 28), set()), {date(2026, 11, 28)})
+        start, end = datetime(2026, 11, 28, 5), datetime(2026, 11, 28, 9)
+        hours = quiet_hours(start, end, {date(2026, 11, 28)}, CFG_TZ)
+        self.assertEqual(sorted(hours), [start + timedelta(hours=h) for h in range(4)])
+
+    def test_a_daily_accel_lag_shorter_than_a_day_is_one_day(self):
+        cfg = CFG.model_copy(update={'accel_lag_hours': 6})
+        values = [1.0] * 20 + [4.0] * 11
+        self.assertEqual(series_trend(values, seeded=True, cfg=cfg, steps_per_day=1).attn_accel,
+                         series_trend(values, seeded=True, cfg=CFG, steps_per_day=1).attn_accel)
+
 
 class DailySeriesTrendTest(unittest.TestCase):
     def test_a_daily_series_uses_the_half_lives_in_days(self):

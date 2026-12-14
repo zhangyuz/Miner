@@ -46,6 +46,23 @@ class ScoringConfigTest(unittest.TestCase):
             AttentionCfg(min_history_days=31, baseline_days=30)
         self.assertEqual(AttentionCfg(min_history_days=30, baseline_days=30).min_history_days, 30)
 
+    def test_gdelt_catch_up_stays_within_the_kept_days(self):
+        with self.assertRaises(ValidationError):
+            AttentionCfg(gdelt_catch_up_days=8, gdelt_keep_days=7)
+        self.assertEqual(AttentionCfg(gdelt_catch_up_days=7, gdelt_keep_days=7).gdelt_catch_up_days, 7)
+
+    def test_hourly_rows_outlive_two_trend_windows(self):
+        with self.assertRaises(ValidationError):
+            AttentionCfg(baseline_days=30, hourly_keep_days=62)
+        self.assertEqual(AttentionCfg(baseline_days=30, hourly_keep_days=63).hourly_keep_days, 63)
+        self.assertEqual(AttentionCfg(baseline_days=10, min_history_days=5, hourly_keep_days=23).hourly_keep_days, 23)
+        with self.assertRaises(ValidationError):
+            AttentionCfg(baseline_days=10, min_history_days=5, hourly_keep_days=22)
+
+    def test_replay_suggests_from_a_graded_horizon(self):
+        with self.assertRaises(ValidationError):
+            IntelSettings.model_validate({'replay': {'horizons': [5, 20], 'suggest_horizon': 10}})
+
     def test_short_half_life_must_be_below_long(self):
         with self.assertRaises(ValidationError):
             AttentionCfg(short_half_life_hours=200, long_half_life_hours=168)

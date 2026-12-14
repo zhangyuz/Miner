@@ -68,6 +68,10 @@ class PlanFileTest(unittest.TestCase):
             plan_with([a_theme(basket=('AAA', 'AAA', 'BBB', 'CCC', 'DDD'))])
         with self.assertRaises(ValueError):
             plan_with([a_theme()], break_start='2023-12-01')
+        for same in ({'fit_start': '2023-10-01'}, {'check_start': '2024-01-01'}, {'break_start': '2024-02-01'},
+                     {'end': '2024-03-01'}):
+            with self.subTest(same=same), self.assertRaises(ValueError):
+                plan_with([a_theme()], **same)
 
     def test_keywords_without_a_usable_gdelt_term_are_refused(self):
         with self.assertRaises(ValueError):
@@ -139,6 +143,20 @@ class FetchCliTest(unittest.TestCase):
             self.assertEqual(client.call_args.args[0].gdelt.min_interval_s, 90.0)
             with self.assertRaises(SystemExit):
                 replay.main(['fetch', '--themes', str(themes), '--cache', tmp, '--min-interval', '10'])
+
+    def test_the_default_spacing_is_accepted_and_every_required_argument_is_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            themes = Path(tmp) / 'themes.json'
+            themes.write_text(plan_with([a_theme()]).model_dump_json())
+            with patch.object(replay, 'GdeltClient', return_value=FakeTimeline()) as client:
+                replay.main(['fetch', '--themes', str(themes), '--cache', tmp,
+                             '--min-interval', str(DEFAULTS.gdelt.min_interval_s)])
+            self.assertEqual(client.call_args.args[0].gdelt.min_interval_s, DEFAULTS.gdelt.min_interval_s)
+        run = ['run', '--points', 'p.json', '--bars-uri', 'mongodb://h:1', '--bars-db', 'db', '--out', 'o']
+        for argv in ([], ['fetch'], *([*run[:i], *run[i + 2:]] for i in range(1, len(run), 2))):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit):
+                replay.main(argv)
+        self.assertEqual(replay._parser().description, replay.__doc__.split('\n')[0])
 
     def test_fetch_of_every_theme_exits_zero(self):
         with tempfile.TemporaryDirectory() as tmp:

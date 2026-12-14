@@ -424,8 +424,7 @@ class RoundContext:
         first, last = self.market_date(start), self.market_date(end)
         if self._sessions is None:
             benchmark = self.settings.price.benchmark
-            bars = load_bars(self.db, [benchmark], last.strftime('%Y%m%d'),
-                             self.settings.attention.hourly_keep_days + 7)
+            bars = load_bars(self.db, [benchmark], last.strftime('%Y%m%d'), self.settings.attention.hourly_keep_days)
             self._sessions = {b.date for b in bars.get(benchmark, [])}
         return quiet_hours(start, end, quiet_dates(first, last, self._sessions),
                            self.settings.lifecycle.market_tz)

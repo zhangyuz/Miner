@@ -11,13 +11,14 @@ from unittest.mock import patch
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
 from intel.contracts import BasketMember, Period, ThemeMetric
-from intel.evaluate import replay
+from intel.evaluate import replay, replay_report
 from intel.evaluate.replay_data import ReplayTheme, read_points, theme_id
 from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoint, monthly_norm, period_of,
-                                          run_replay, suggest, weekday_profile, with_thresholds)
+                                          run_replay, suggest, weekday_profile, with_thresholds, write_outputs)
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
                                        forward_on, prepare_days, replay_calls, rescaled, stage_of, streak_starts)
-from intel.evaluate.replay_stats import Graded, Interval, Summary, cluster_interval, grade, iso_week, summarise
+from intel.evaluate.replay_stats import (Graded, Interval, Summary, _quantile, cluster_interval, grade, grouped,
+                                         iso_week, summarise)
 from intel.ingest.gdelt import VolumePoint
 from intel.scoring.daily import close_as_of
 from intel.scoring.lifecycle import StageInputs
@@ -207,6 +208,26 @@ class ReplayCallsTest(unittest.TestCase):
         fades = [c.trade_date for c in calls if c.direction == 'fade']
         self.assertEqual(fades, [days[4].trade_date, days[11].trade_date])
 
+    def test_the_cooldown_covers_exactly_the_configured_sessions(self):
+        window = DEFAULTS.calls.stage_call_cooldown_sessions
+        for gap, called in ((window, False), (window + 1, True)):
+            ratios = [1.0, 2.0] + [1.0] * (gap - 2) + [0.5, 2.0]
+            days = [a_day(i, ratio=r, peak=200.0 if r == 0.5 else 50.0) for i, r in enumerate(ratios)]
+            rises = [c.trade_date for c in self.calls(days)[0] if c.direction == 'rise']
+            with self.subTest(gap=gap):
+                self.assertEqual(days[-1].trade_date in rises, called)
+                self.assertEqual(rises[0], days[1].trade_date)
+
+    def test_the_trigger_compares_each_direction_with_its_own_minimum(self):
+        raw = DEFAULTS.model_dump()
+        raw['calls'].update(rise_min_score=0.5, fade_min_score=0.9)
+        settings = IntelSettings.model_validate(raw)
+        days = [a_day(0, ratio=1.0), a_day(1, ratio=0.5, peak=200.0, fade=0.6)]
+        fade, = self.calls(days, rules=PRODUCTION, settings=settings)[0]
+        self.assertEqual((fade.direction, fade.trigger), ('fade', 'stage'))
+        level, = self.calls([a_day(0, rise=0.5)], rules=PRODUCTION)[0]
+        self.assertEqual((level.direction, level.score, level.trigger), ('rise', 0.5, 'score'))
+
     def test_production_rules_never_reach_emerging_from_news_alone(self):
         calls, stages = self.calls([a_day(i, ratio=2.5) for i in range(5)], rules=PRODUCTION)
         self.assertEqual((calls, set(stages)), ([], {'nascent'}))
@@ -282,6 +303,29 @@ class IntervalTest(unittest.TestCase):
         cfg = DEFAULTS.replay.model_copy(update={'bootstrap_seed': 7})
         self.assertNotEqual(first, cluster_interval(values, weeks, cfg))
 
+    def test_zero_excess_is_not_a_hit_for_the_call_or_its_peers(self):
+        table = {('alpha', '20240405', 5): 0.0, ('beta', '20240405', 5): 0.0}
+        got, = grade([a_call('20240405')], table, ['alpha', 'beta'], 5)
+        self.assertEqual((got.hit, got.base_hit), (False, 0.0))
+
+    def test_quantiles_and_wider_intervals_at_higher_confidence(self):
+        self.assertEqual([_quantile([0, 1, 2, 3, 4], q) for q in (0.0, 0.3, 0.5, 1.0)], [0, 1, 2, 4])
+        values = [0.01 * (i % 7) - 0.02 for i in range(60)]
+        weeks = [f'w{i // 3}' for i in range(60)]
+        wide = cluster_interval(values, weeks, DEFAULTS.replay)
+        narrow = cluster_interval(values, weeks, DEFAULTS.replay.model_copy(update={'confidence': 0.5}))
+        self.assertLess(wide.low, narrow.low)
+        self.assertLess(narrow.low, narrow.high)
+        self.assertLess(narrow.high, wide.high)
+        with self.assertRaises(ValueError):
+            cluster_interval([0.1, 0.2], ['w'], DEFAULTS.replay)
+
+    def test_groups_come_in_label_order(self):
+        rows = [graded('20240401', 0.01, key='beta'), graded('20240402', 0.02), graded('20240403', 0.03, key='beta')]
+        got = grouped(rows, lambda g: g.call.key, DEFAULTS.replay)
+        self.assertEqual(list(got), ['alpha', 'beta'])
+        self.assertEqual(got['beta'].n, 2)
+
     def test_summary(self):
         rows = [graded('20240401', 0.03, 0.01), graded('20240402', -0.01, 0.01, key='beta'),
                 graded('20240410', 0.05, 0.0, base_hit=0.25)]
@@ -326,6 +370,16 @@ class ReportPartsTest(unittest.TestCase):
         got = suggest(points, DEFAULTS)
         self.assertEqual((got['rise'].ratio, got['fade'].ratio), (2.5, 0.8))
         self.assertEqual(suggest(points[1:2], DEFAULTS), {'rise': None, 'fade': None})
+        tie = [point('rise', 1.5, enough, 0.02), point('rise', 2.0, enough, 0.02)]
+        self.assertEqual(suggest(tie, DEFAULTS)['rise'].ratio, 1.5)
+
+    def test_windows_split_by_horizon(self):
+        plan = plan_with([a_theme()])
+        rows = [graded('20240105', 0.01), graded('20240105', 0.03, horizon=20), graded('20240210', 0.05),
+                graded('20231229', 0.07)]
+        got = replay_report.by_window(rows, plan, DEFAULTS, {'all': (SELECT, CHECK)})
+        self.assertEqual((got['all'][5].n, got['all'][20].n), (2, 1))
+        self.assertAlmostEqual(got['all'][5].mean_excess, 0.03)
 
     def test_weekday_profile_and_monthly_norm(self):
         plan = plan_with([a_theme()])
@@ -382,6 +436,48 @@ class RunReplayTest(unittest.TestCase):
         self.assertEqual(set(got.norm_by_month), {f'2023-{m:02d}' for m in range(9, 13)} |
                          {f'2024-{m:02d}' for m in range(1, 10)})
 
+    def test_counts_and_windows_split_by_direction_and_period(self):
+        plan = scenario_plan()
+        bars = BarIndex(bars_for(('SPY', *BASKET5, 'FFF', 'GGG', 'HHH', 'III', 'JJJ'), weekdays(date(2023, 9, 1), 250),
+                                 step=lambda s, i: 1.004 if s in BASKET5 else 1.0))
+        points = {'alpha': points_from(lambda d: 0.004 if d.day in (3, 4, 5) else 0.001),
+                  'beta': points_from(lambda d: 0.001)}
+        settings = small()
+        got = run_replay(plan, points, bars, settings)
+        calls = replay_report.all_calls(plan, replay_report.prepare(
+            plan, points, bars, replay_report.replay_dates(bars, plan, settings), settings), settings, GDELT)
+        fit = [c for c in calls if period_of(c.trade_date, plan) in (SELECT, CHECK)]
+        self.assertEqual(got.raw_calls[GDELT], {d: sum(1 for c in fit if c.direction == d) for d in ('rise', 'fade')})
+        starts = got.calls[GDELT]
+        late = [c for c in starts if period_of(c.trade_date, plan) == BREAK and c.direction == 'rise']
+        self.assertGreater(len(late), 0)
+        self.assertEqual(got.rules[GDELT]['break'][('rise', 5)].n, len(late))
+        default_rise = next(p for p in got.sweep if p.direction == 'rise' and p.ratio == 1.5)
+        fit_rises = [c for c in starts if c.direction == 'rise' and period_of(c.trade_date, plan) in (SELECT, CHECK)]
+        self.assertEqual(default_rise.windows['fit'][5].n, len(fit_rises))
+        self.assertEqual(default_rise.windows['select'][20].n + default_rise.windows['check'][20].n,
+                         default_rise.windows['fit'][20].n)
+
+    def test_replay_dates_and_graded_dates_follow_the_plan_bounds(self):
+        plan = scenario_plan()
+        bars = BarIndex(bars_for(('SPY', *BASKET5), weekdays(date(2023, 9, 1), 250)))
+        dates = replay_report.replay_dates(bars, plan, DEFAULTS)
+        self.assertEqual((dates[0], dates[-1]), ('20240101', '20240531'))
+        table = replay_report.excess_table(plan, ['alpha'], bars, dates, DEFAULTS)
+        self.assertIn(('alpha', '20240301', 5), table)
+        self.assertNotIn(('alpha', '20240229', 5), table)
+        self.assertNotIn(('beta', '20240301', 5), table)
+
+    def test_outputs_go_to_a_new_nested_directory_and_can_be_rewritten(self):
+        plan = scenario_plan()
+        bars = BarIndex(bars_for(('SPY', *BASKET5), weekdays(date(2023, 9, 1), 250)))
+        got = run_replay(plan, {'alpha': points_from(scenario_share)}, bars, small())
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'a' / 'b'
+            write_outputs(out, got)
+            write_outputs(out, got)
+            self.assertEqual(json.loads((out / 'summary.json').read_text())['missing'], ['beta'])
+
     def test_a_theme_without_points_is_reported_missing(self):
         plan = scenario_plan()
         bars = BarIndex(bars_for(('SPY', *BASKET5), weekdays(date(2023, 9, 1), 250)))
@@ -413,6 +509,14 @@ class ReplayCliTest(IntelDbTestCase):
         self.assertIn({'rules': GDELT, 'key': 'alpha', 'trade_date': '20240311', 'direction': 'rise',
                        'stage': 'emerging', 'trigger': 'stage'},
                       [{k: v for k, v in r.items() if k != 'score'} for r in rows])
+
+    def test_bars_span_the_price_history_before_and_the_horizons_after_the_plan(self):
+        plan = scenario_plan()
+        days = weekdays(date(2023, 8, 1), 300)
+        insert_bars(self.db, 'SPY', days, [100.0] * 300)
+        got = replay.replay_bars(self.db, plan, DEFAULTS).dates('SPY')
+        self.assertEqual((got[0], got[-1]), (ymd(min(d for d in days if d >= date(2023, 9, 3))),
+                                             ymd(max(d for d in days if d <= date(2024, 7, 31)))))
 
     def test_run_writes_nothing_to_the_bars_database(self):
         plan = scenario_plan()

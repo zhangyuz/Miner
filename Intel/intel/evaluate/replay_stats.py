@@ -64,7 +64,7 @@ def iso_week(trade_date: str) -> str:
 
 
 def _quantile(ordered: Sequence[float], q: float) -> float:
-    return ordered[min(len(ordered) - 1, max(0, round(q * (len(ordered) - 1))))]
+    return ordered[round(q * (len(ordered) - 1))]
 
 
 def cluster_interval(values: Sequence[float], clusters: Sequence[Hashable], cfg: ReplayCfg) -> Interval:

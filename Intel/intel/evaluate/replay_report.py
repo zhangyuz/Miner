@@ -7,7 +7,7 @@ import json
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from statistics import fmean, median
 
@@ -47,7 +47,7 @@ def replay_dates(bars: BarIndex, plan: ReplayPlan, settings: IntelSettings) -> l
 
 def prepare(plan: ReplayPlan, points: Mapping[str, Sequence[VolumePoint]], bars: BarIndex,
             trade_dates: Sequence[str], settings: IntelSettings) -> dict[str, list[Day]]:
-    first, last = _midnight(plan.fetch_start), _midnight(plan.end) - timedelta(days=1)
+    first, last = _midnight(plan.fetch_start), _midnight(plan.end)
     return {theme.key: prepare_days(theme, daily_shares(points[theme.key], first, last, settings.attention),
                                     bars, trade_dates, settings)
             for theme in plan.themes if theme.key in points}
@@ -243,7 +243,7 @@ def write_outputs(out_dir: Path | str, result: ReplayResult) -> None:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     summary = {k: v for k, v in asdict(result).items() if k != 'calls'}
-    (out / 'summary.json').write_text(json.dumps(_jsonable(summary), ensure_ascii=False, indent=1))
+    (out / 'summary.json').write_text(json.dumps(_jsonable(summary)))
     with (out / 'calls.csv').open('w', newline='') as fh:
         writer = csv.writer(fh)
         writer.writerow(['rules', 'key', 'trade_date', 'direction', 'stage', 'score', 'trigger'])

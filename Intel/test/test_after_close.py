@@ -241,6 +241,13 @@ class EveningTest(IntelDbTestCase):
         self.assertEqual(final.waiting, [])
         self.assertIn(datetime(2026, 12, 10), day_rows(self.db))
 
+    def test_a_delisted_member_without_recent_bars_does_not_block_readiness(self):
+        insert_bars(self.db, 'ZZZ', weekdays(date(2026, 10, 1), 20), [10.0] * 20)
+        upsert(self.db, theme(1, datetime(2026, 12, 7), basket=(*BASKET, ('ZZZ', 0.25))))
+        bars(self.db, first=date(2026, 12, 10))
+        result = run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0))
+        self.assertEqual((result.scored, result.coverage, result.waiting), ([TRADE], {TRADE: 1.0}, []))
+
     def test_ready_coverage_is_inclusive(self):
         bars(self.db, first=date(2026, 12, 10), symbols=('SPY', 'AAA'))
         half = IntelSettings.model_validate({'after_close': {'min_bar_coverage': 0.5}})

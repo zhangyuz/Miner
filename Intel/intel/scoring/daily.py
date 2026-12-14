@@ -5,11 +5,11 @@ The day's bars land over the evening (MinerService chain from 17:00 ET), so the 
 the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed and that come
 after the newest scored date (with nothing scored yet: the newest session only), oldest first. A date is
 scored once its round went through every live theme (``intel_state`` row ``after_close_scored``): a run
-killed partway leaves it due, and the rerun rewrites the rows and adds no call twice. A date is
-ready when the live baskets' symbols with a bar for it reach ``after_close.min_bar_coverage``; before
-``after_close.final_time`` an un-ready date is left for the next run, from then on it is scored with the
-bars that exist (with a note). A date without a benchmark bar is not a session (bars not in yet, or a
-holiday).
+killed partway leaves it due, and the rerun rewrites the rows and adds no call twice. A date is ready
+when, of the live baskets' symbols that had a bar on the previous session, ``after_close.min_bar_coverage``
+have one for it; before ``after_close.final_time`` an un-ready date is left for the next run (a logged wait,
+not a skip note), from then on it is scored with the bars that exist (with a note). A date without a
+benchmark bar is not a session (bars not in yet, or a holiday).
 
 Per live theme, for one trade date: the hourly rows up to ``as_of`` are completed, then one daily
 ``ThemeMetric`` (attention over the 24 h before ``as_of``, trend from the hourly series, price confirmation
@@ -104,14 +104,19 @@ def mark_scored(db: Database, trade_date: str, settings: IntelSettings = DEFAULT
     upsert(db, StageState(name=SCORED_STATE, data={DATES_KEY: dates}))
 
 
-def bar_coverage(db: Database, trade_date: str, as_of: datetime) -> float:
-    """Share of the live active themes' basket symbols with a bar dated ``trade_date`` (1 without any)."""
-    themes = find(db, Theme, {'status': ThemeStatus.ACTIVE.value, 'first_seen': {'$lt': as_of}})
-    symbols = sorted({m.symbol for t in themes for m in t.basket})
-    if not symbols:
+def bar_coverage(db: Database, trade_date: str, as_of: datetime, settings: IntelSettings) -> float:
+    """Share of the live active themes' basket symbols with a bar dated ``trade_date``, among those that had
+    a bar on the benchmark's previous session (symbols no longer trading do not count; 1 when none)."""
+    previous = [d for d in sessions(db, trade_date, 2, settings) if d < trade_date]
+    if not previous:
         return 1.0
-    bars = load_bars(db, symbols, trade_date, 1)
-    return sum(1 for sym in symbols if bars.get(sym) and bars[sym][-1].date == trade_date) / len(symbols)
+    themes = find(db, Theme, {'status': ThemeStatus.ACTIVE.value, 'first_seen': {'$lt': as_of}})
+    bars = load_bars(db, {m.symbol for t in themes for m in t.basket}, trade_date, 2)
+    dates_by_symbol = {sym: {b.date for b in got} for sym, got in bars.items()}
+    trading = [dates for dates in dates_by_symbol.values() if previous[-1] in dates]
+    if not trading:
+        return 1.0
+    return sum(1 for dates in trading if trade_date in dates) / len(trading)
 
 
 def recent_peak(today: float | None, previous: Sequence[ThemeMetric], days: int) -> float | None:
@@ -264,7 +269,7 @@ def due_dates(db: Database, settings: IntelSettings, now: datetime, result: Afte
 
 def _ready(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
            result: AfterCloseResult) -> bool:
-    coverage = bar_coverage(db, trade_date, close_as_of(trade_date, settings))
+    coverage = bar_coverage(db, trade_date, close_as_of(trade_date, settings), settings)
     result.coverage[trade_date] = coverage
     if coverage >= settings.after_close.min_bar_coverage:
         return True

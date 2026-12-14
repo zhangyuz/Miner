@@ -45,8 +45,8 @@ done
 celery --app=intel worker -Q intel_ingest --concurrency=2 --hostname=intel-ingest@miner-intel \
     --loglevel INFO &
 PIDS+=($!)
-celery --app=intel worker -Q intel_process --concurrency=1 --hostname=intel-process@miner-intel \
-    --loglevel INFO &
+celery --app=intel worker -Q intel_process --concurrency=1 --prefetch-multiplier=1 \
+    --hostname=intel-process@miner-intel --loglevel INFO &
 PIDS+=($!)
 celery --app=intel beat --loglevel INFO --schedule "$DATA_DIR/celerybeat-schedule" &
 PIDS+=($!)

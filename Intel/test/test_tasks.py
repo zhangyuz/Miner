@@ -196,6 +196,13 @@ class RoutingTest(unittest.TestCase):
         """A wedged or backlogged intel_process worker must not hold up the check that reports it."""
         self.assertEqual(queue_of(process.check_health.name), 'intel_ingest')
 
+    def test_process_worker_reserves_one_task_at_a_time(self):
+        """Prefetch 1: no run is reserved by the worker behind a long round; each is taken
+        from the queue when the single slot frees (and dropped there if it has expired)."""
+        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
+        worker = re.search(r'celery --app=intel worker -Q intel_process[^&]*', entry).group(0)
+        self.assertIn('--prefetch-multiplier=1', worker)
+
     def test_ingest_worker_consumes_the_health_queue(self):
         entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
         self.assertRegex(entry, r'worker -Q intel_ingest\b')

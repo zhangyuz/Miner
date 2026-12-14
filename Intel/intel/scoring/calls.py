@@ -60,6 +60,19 @@ def _score(row: ThemeMetric, direction: str) -> float:
     return value or 0.0
 
 
+def _texts(row: ThemeMetric, direction: str, changed_into: bool, trade_date: str, now: datetime,
+           settings: IntelSettings) -> list[str]:
+    """The call's reasons: the stage change first, the scored terms, a late-call note last; empty when
+    neither a stage change nor a term explains it."""
+    texts = [r.text for r in reasons(row, direction, settings.scores)]
+    if changed_into:
+        texts.insert(0, f'阶段变为{STAGE_ZH.get(row.stage, row.stage)}')
+    late = late_reason(trade_date, now, settings)
+    if texts and late:
+        texts.append(late)
+    return texts
+
+
 def decide_calls(theme: Theme, row: ThemeMetric, previous_stage: str | None, trade_date: str,
                  as_of: datetime, now: datetime, settings: IntelSettings,
                  cooled: frozenset[str] = frozenset()) -> list[CallDecision]:
@@ -73,14 +86,9 @@ def decide_calls(theme: Theme, row: ThemeMetric, previous_stage: str | None, tra
         scored = score >= _min_score(direction, settings)
         if not scored and (not changed_into or direction in cooled):
             continue
-        texts = [r.text for r in reasons(row, direction, settings.scores)]
-        if changed_into:
-            texts.insert(0, f'阶段变为{STAGE_ZH.get(row.stage, row.stage)}')
+        texts = _texts(row, direction, changed_into, trade_date, now, settings)
         if not texts:
             continue
-        late = late_reason(trade_date, now, settings)
-        if late:
-            texts.append(late)
         if not theme.basket:
             out.append(CallDecision(direction, None, missing_basket=True))
             continue

@@ -454,6 +454,26 @@ def _check_horizon(horizon_days: int) -> None:
         raise ValueError(f'horizon_days must be >= 1, got {horizon_days}')
 
 
+def _span_returns(span: Mapping[str, Sequence[Bar]], symbols: Iterable[str], base_date: str, end_date: str,
+                  cfg: PriceCfg) -> tuple[dict[str, float], dict[str, str]]:
+    """Each symbol's return from ``base_date`` to ``end_date``, or why it is excluded."""
+    rets: dict[str, float] = {}
+    excluded: dict[str, str] = {}
+    for sym in symbols:
+        closes = {b.date: b.close for b in span.get(sym, ())}
+        if not closes:
+            excluded[sym] = NO_BARS
+        elif suspect_split(span[sym], cfg):
+            excluded[sym] = SUSPECT_SPLIT
+        elif base_date not in closes:
+            excluded[sym] = STALE
+        elif end_date not in closes:
+            excluded[sym] = MISSING_END
+        else:
+            rets[sym] = closes[end_date] / closes[base_date] - 1
+    return rets, excluded
+
+
 def forward_excess_from_bars(basket: Sequence[BasketMember], bars: Mapping[str, Sequence[Bar]], trade_date: str,
                              horizon_days: int, cfg: PriceCfg) -> ForwardExcess:
     """``forward_excess`` from bars in memory (oldest first per symbol, benchmark included). Bars may cover a
@@ -473,20 +493,7 @@ def forward_excess_from_bars(basket: Sequence[BasketMember], bars: Mapping[str, 
     span = {sym: [b for b in bars.get(sym, ()) if base_date <= b.date <= end_date]
             for sym in weights if sym != bench}
     span[bench] = start + after
-    rets: dict[str, float] = {}
-    excluded: dict[str, str] = {}
-    for sym in sorted(weights):
-        closes = {b.date: b.close for b in span.get(sym, ())}
-        if not closes:
-            excluded[sym] = NO_BARS
-        elif suspect_split(span[sym], cfg):
-            excluded[sym] = SUSPECT_SPLIT
-        elif base_date not in closes:
-            excluded[sym] = STALE
-        elif end_date not in closes:
-            excluded[sym] = MISSING_END
-        else:
-            rets[sym] = closes[end_date] / closes[base_date] - 1
+    rets, excluded = _span_returns(span, sorted(weights), base_date, end_date, cfg)
     value = None
     if _covered(len(rets), len(weights), cfg):
         bench_ret = after[horizon_days - 1].close / start[-1].close - 1

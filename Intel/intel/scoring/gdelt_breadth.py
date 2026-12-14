@@ -84,6 +84,36 @@ def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[dat
     return [day for day in wanted if theme_id not in days.get(day_key(day), {})]
 
 
+def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
+                  result: RoundResult) -> list[VolumePoint] | None:
+    """The theme's daily points, or None without a usable keyword or after a query error (skip note). A rate
+    limit or deadline propagates."""
+    try:
+        query = build_query(theme.keywords, settings.gdelt_client)
+    except ValueError:
+        return None
+    try:
+        points = client.timeline(query, start, end, Resolution.DAY.value)
+    except (GdeltRateLimited, GdeltDeadlineExceeded):
+        raise
+    except GdeltError:
+        log.exception('gdelt breadth query failed for %s', theme.theme_id)
+        if QUERY_FAILED_NOTE not in result.skipped:
+            result.skip(QUERY_FAILED_NOTE)
+        return None
+    result.saved += 1
+    return points
+
+
+def _store_days(db: Database, days: dict, theme_id: str, missing: Sequence[datetime],
+                points: Sequence[VolumePoint] | None, cfg: AttentionCfg) -> None:
+    for day in missing:
+        share = gated_share(points, day, cfg) if points is not None else None
+        days.setdefault(day_key(day), {})[theme_id] = share
+        if share is not None:
+            fill_rows(db, theme_id, day, share)
+
+
 def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timeline,
                             now: datetime | None = None) -> RoundResult:
     """Each active theme's share of the last ``attention.gdelt_catch_up_days`` UTC days that it misses (spec
@@ -102,26 +132,12 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timel
         if not missing:
             continue
         try:
-            query = build_query(theme.keywords, settings.gdelt_client)
-            points = client.timeline(query, missing[0] - timedelta(days=cfg.gdelt_baseline_days), today,
-                                     Resolution.DAY.value)
-        except ValueError:
-            points = None
+            points = _theme_points(client, theme, missing[0] - timedelta(days=cfg.gdelt_baseline_days), today,
+                                   settings, result)
         except (GdeltRateLimited, GdeltDeadlineExceeded) as exc:
             log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
             break
-        except GdeltError:
-            log.exception('gdelt breadth query failed for %s', theme.theme_id)
-            points = None
-            if QUERY_FAILED_NOTE not in result.skipped:
-                result.skip(QUERY_FAILED_NOTE)
-        else:
-            result.saved += 1
-        for day in missing:
-            share = gated_share(points, day, cfg) if points is not None else None
-            days.setdefault(day_key(day), {})[theme.theme_id] = share
-            if share is not None:
-                fill_rows(db, theme.theme_id, day, share)
+        _store_days(db, days, theme.theme_id, missing, points, cfg)
         _save(db, days, cfg.gdelt_keep_days)
     return result

@@ -26,7 +26,8 @@ Never an unnamed theme: without a usable LLM (no key, over budget, rate limited)
 Creating a theme writes, in this order: member stories' ``primary_theme_id`` (the claim) → their items'
 Qdrant payload ``theme_ids`` → the Qdrant theme point (centroid = seed) → the Mongo theme (the commit point).
 ``repair`` finds stories whose primary theme is not in Mongo (themes are never deleted, so only an unfinished
-creation leaves them), puts them back in the pool and deletes the Qdrant point: a crash therefore never leaves
+creation leaves them), puts them back in the pool and deletes the Qdrant point, and deletes any other Qdrant theme
+point without a Mongo theme: a crash therefore never leaves
 a second theme, the cluster is simply proposed again. Attaching to an existing theme writes per story its items'
 payload first, then the story (the commit point; WP4.1 ``set_story_themes``' order). Single writer: the round runs on ``intel_process``
 (concurrency 1), never beside story clustering or theme assignment.
@@ -220,12 +221,24 @@ class _Round:
 
     # ------------------------------------------------------------ repair
 
+    def _theme_point_ids(self) -> set[str]:
+        """Theme ids of every Qdrant theme point (the theme collection is small: one point per theme)."""
+        out: set[str] = set()
+        offset = None
+        while True:
+            recs, offset = self.vectors.client.scroll(self.vectors.themes, limit=1000, offset=offset,
+                                                      with_payload=['theme_id'], with_vectors=False)
+            out.update(r.payload['theme_id'] for r in recs)
+            if offset is None:
+                return out
+
     def repair(self) -> None:
-        """Put stories claimed by a theme that never reached Mongo back in the pool (module doc)."""
+        """Put stories claimed by a theme that never reached Mongo back in the pool and delete Qdrant
+        theme points without a Mongo theme (module doc)."""
         since = self.now - timedelta(days=2 * self.settings.theme.discover_window_days)
         claimed = find(self.db, Story, {'merged_into': None, 'primary_theme_id': {'$ne': None},
                                         'last_seen': {'$gte': since}})
-        ids = sorted({s.primary_theme_id for s in claimed})
+        ids = sorted({s.primary_theme_id for s in claimed} | self._theme_point_ids())
         if not ids:
             return
         known = {t.theme_id for t in find(self.db, Theme, {'theme_id': {'$in': ids}})}
@@ -240,7 +253,7 @@ class _Round:
                 self.result.repaired.append(story.story_id)
         self.vectors.delete_themes(dangling)
         log.warning('discover: unfinished theme creations %s undone; stories back in the pool: %s',
-                    ', '.join(dangling), ', '.join(self.result.repaired))
+                    ', '.join(dangling), ', '.join(self.result.repaired) or '(none)')
 
     # ------------------------------------------------------------ clustering
 

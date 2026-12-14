@@ -501,6 +501,21 @@ class DiscoverRoundTest(DiscoverDbTest):
         self.assertEqual({tuple(v) for v in self.payload_themes().values()} - {()},
                          {(theme.theme_id,)})
 
+    def test_repair_deletes_orphan_theme_points(self):
+        # a Qdrant theme point without a Mongo theme (creation crashed before its stories were found,
+        # or their claim was undone) is deleted; points of Mongo themes stay
+        kept, orphan = new_theme_id(), new_theme_id()
+        old = datetime(2026, 11, 1)
+        insert_new(self.db, [Theme(theme_id=kept, name_zh='核电', name_en='Nuclear', first_seen=old,
+                                   last_active=old)])
+        for tid in (kept, orphan):
+            self.vectors.upsert_theme(tid, centroid=unit((3, 1)), seed=unit((3, 1)), status='active',
+                                      last_active=old)
+        res = self.run_round(self.llm())
+        self.assertTrue(res.ok, res.errors)
+        self.assertIsNone(self.vectors.theme_vector(orphan))
+        self.assertIsNotNone(self.vectors.theme_vector(kept))
+
     def test_rebuild_lease_skips(self):
         self.pool()
         claim_rebuild_lease(self.db, self.settings)

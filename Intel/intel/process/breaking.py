@@ -398,7 +398,8 @@ class _Round:
             update_text=update_text)
 
     def deliver(self, alert: Alert, payload: BreakingPayload) -> bool:
-        """Send to every channel not yet delivered; mark the alert sent or failed."""
+        """Send to every channel not yet delivered; mark the alert sent or failed. A raising channel
+        counts as a failed send and the other channels are still tried."""
         key = {'alert_id': alert.alert_id}
         if not self.senders:
             log.warning('breaking alert %s (no senders): %s', alert.alert_id, payload.title_zh)
@@ -413,7 +414,7 @@ class _Round:
                 continue
             try:
                 ok, err = bool(sender.send(payload)), 'send returned False'
-            except Exception as exc:  # pylint: disable=broad-exception-caught  # one channel, not all
+            except Exception as exc:  # pylint: disable=broad-exception-caught
                 ok, err = False, f'{type(exc).__name__}: {exc}'
             if ok:
                 add_to_set(self.db, Alert, key, channels=[sender.channel])

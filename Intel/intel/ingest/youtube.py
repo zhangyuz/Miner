@@ -231,8 +231,9 @@ def _ytdlp_transient(exc: BaseException) -> bool:
 
 
 def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Transcript:
-    """Subtitles through yt-dlp (info extraction + one subtitle request; never media)."""
-    import yt_dlp  # pylint: disable=import-outside-toplevel  # heavy; only on fallback
+    """Subtitles through yt-dlp (info extraction + one subtitle request; never media). yt_dlp is
+    imported here: it is heavy and only this fallback needs it."""
+    import yt_dlp  # pylint: disable=import-outside-toplevel
 
     opts = {'skip_download': True, 'quiet': True, 'no_warnings': True, 'noprogress': True,
             'noplaylist': True, 'cachedir': False, 'socket_timeout': cfg.http_timeout_s,

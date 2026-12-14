@@ -125,6 +125,8 @@ def _failed(name: str, exc: Exception, db: Database | None, limit: int) -> Round
 
 def _run_round(name: str, fn: Round, then: After | None, db: Database,
                settings: IntelSettings) -> RoundResult | None:
+    """Run one round and record its health. A failure to announce skipped notes is logged and never
+    fails the stage."""
     limit = settings.runtime.error_chars
     try:
         result = fn(db, settings)
@@ -142,7 +144,7 @@ def _run_round(name: str, fn: Round, then: After | None, db: Database,
         _logger.info('stage %s skipped: %s', name, result.skipped)
         try:
             note_skipped(db, settings, name, result.skipped)
-        except Exception:  # pylint: disable=broad-exception-caught  # a note never fails a stage
+        except Exception:  # pylint: disable=broad-exception-caught
             _logger.exception('could not announce the skipped notes of stage %s', name)
     if then is not None:
         try:

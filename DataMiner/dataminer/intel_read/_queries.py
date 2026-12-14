@@ -34,7 +34,7 @@ PERIODS = frozenset({'hour', 'day'})
 
 THEME_ID = re.compile(r'th_[0-9a-f]{12}')
 STORY_ID = re.compile(r'st_[0-9a-f]{12}')
-_SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')          # intel.contracts._SYMBOL
+_CONTRACT_SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')
 
 
 class InvalidQuery(ValueError):
@@ -70,12 +70,13 @@ def _gated(fn):
 
 def translate_db_errors(fn, *args, **kwargs):
     """Run ``fn`` and map pymongo/bson failures onto the read layer's errors (callers map those to
-    504/503 or deadline_exceeded/dependency_unavailable). Also used around the services' DB providers."""
+    504/503 or deadline_exceeded/dependency_unavailable). Also used around the services' DB providers.
+    Inputs are validated first, so a BSON error is a filter MongoDB cannot encode."""
     try:
         return fn(*args, **kwargs)
     except ExecutionTimeout as error:
         raise DeadlineExceeded('intel query exceeded its time limit') from error
-    except BSONError as error:     # inputs are validated first; this is a filter MongoDB cannot encode
+    except BSONError as error:
         raise InvalidQuery('query', 'cannot be encoded for MongoDB') from error
     except PyMongoError as error:
         raise Unavailable('intel database unavailable') from error
@@ -84,7 +85,7 @@ def translate_db_errors(fn, *args, **kwargs):
 def normalize_symbol(text: str) -> str:
     """Same normalisation as ``intel.contracts.Symbol``: strip, drop ``$``, upper-case."""
     sym = str(text).strip().lstrip('$').upper()
-    if not _SYMBOL.fullmatch(sym):
+    if not _CONTRACT_SYMBOL.fullmatch(sym):
         raise InvalidQuery('symbol', f'not a ticker symbol: {text!r}')
     return sym
 
@@ -338,7 +339,7 @@ def _term_clause(term: str, fields: tuple[str, ...], symbol_field: str | None) -
     rx = re.compile(re.escape(term), re.IGNORECASE)
     alts: list[dict] = [{f: rx} for f in fields]
     bare = term.lstrip('$')
-    if symbol_field and (term.startswith('$') or bare.isupper()) and _SYMBOL.fullmatch(bare.upper()):
+    if symbol_field and (term.startswith('$') or bare.isupper()) and _CONTRACT_SYMBOL.fullmatch(bare.upper()):
         alts.append({symbol_field: {'$in': _symbol_variants(bare.upper())}})
     return {'$or': alts}
 

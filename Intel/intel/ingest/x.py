@@ -174,7 +174,8 @@ async def collect_list(api, list_id: str, cursor: str | None, page_limit: int) -
 
 
 def _entry_cookies(entry: object) -> tuple[str, dict[str, str]]:
-    """(username, cookies) of one env entry; ValueError texts never contain the values."""
+    """(username, cookies) of one env entry; ValueError texts never contain the values (a cookie
+    parser's own message may echo them, so it is dropped)."""
     if not isinstance(entry, dict):
         raise ValueError('not an object with username and cookies')
     username = entry.get('username')
@@ -187,7 +188,7 @@ def _entry_cookies(entry: object) -> tuple[str, dict[str, str]]:
         raise ValueError('missing cookies')
     try:
         cookies = parse_cookies(raw)
-    except Exception:  # pylint: disable=broad-exception-caught  # its message may echo the value
+    except Exception:  # pylint: disable=broad-exception-caught
         raise ValueError('cookies are not parseable') from None
     if not has_required_cookies(cookies):
         raise ValueError('cookies need both auth_token and ct0')
@@ -280,7 +281,7 @@ async def _collect_and_save(db: Database, settings: IntelSettings, api,
             tweet_xauthors = tweet_authors(tweet, now)
         except SoftTimeLimitExceeded:
             raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one tweet, not all
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             first_line = str(exc).splitlines()[0] if str(exc) else ''
             skipped.append(f'tweet {tweet.id} skipped: {type(exc).__name__}: {first_line}')
             continue
@@ -373,7 +374,7 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
             tally.failure(f'{source.key}: {exc}'[:cfg.max_error_chars])
         except SoftTimeLimitExceeded:
             raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one list, not all
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             tally.failure(f'{source.key}: {type(exc).__name__}: {exc}'[:cfg.max_error_chars])
     tally.settle(result)
     return result

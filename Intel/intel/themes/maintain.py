@@ -139,7 +139,7 @@ class _Round:
             try:
                 if fn(theme):
                     self.result.saved += 1
-            except Exception as exc:  # pylint: disable=broad-exception-caught  # one theme, not all
+            except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'{step} {theme.theme_id}: {type(exc).__name__}: {exc}')
 
     def live(self) -> list[Theme]:
@@ -302,7 +302,7 @@ def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorSto
             break
         try:
             step()
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one step, not the others
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             result.fail(f'{name}: {type(exc).__name__}: {exc}')
     log.info('maintain: %d dormant, %d reactivated, %d merged, %d repaired, %d baskets, %d split flags',
              len(result.dormant), len(result.reactivated), len(result.merged), len(result.repaired),

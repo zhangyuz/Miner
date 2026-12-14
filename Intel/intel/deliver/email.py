@@ -772,7 +772,7 @@ def narrative(brief: BriefInput, settings: IntelSettings,
         return fallback_narrative(brief), None
     try:
         result = client.generate('brief', BriefOut, _facts(brief, settings), system=BRIEF_SYSTEM)
-    except Exception:  # pylint: disable=broad-exception-caught  # the brief must still go out
+    except Exception:  # pylint: disable=broad-exception-caught
         log.exception('brief narrative: LLM client raised; fallback used')
         return fallback_narrative(brief), Outcome.FAILED
     text = cut(result.value.summary_zh, settings.email.narrative_chars) if result.ok else ''
@@ -785,7 +785,7 @@ def narrative(brief: BriefInput, settings: IntelSettings,
 def _send(sender: HtmlSend, rendered: Rendered, receivers: list[str]) -> bool:
     try:
         return bool(sender(rendered.subject, rendered.text, rendered.html, receivers))
-    except Exception:  # pylint: disable=broad-exception-caught  # a broken sender is a failed send
+    except Exception:  # pylint: disable=broad-exception-caught
         log.exception('email sender raised for %r', rendered.subject)
         return False
 

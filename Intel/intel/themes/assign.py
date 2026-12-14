@@ -578,7 +578,7 @@ class _Round:
                     self.result.reactivated.append(theme_id)
                 self.result.themes.append(theme_id)
                 self.memory.refresh.discard(theme_id)
-            except Exception as exc:  # pylint: disable=broad-exception-caught  # one theme, not all
+            except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'refresh theme {theme_id}: {type(exc).__name__}: {exc}')
         if self.memory.refresh != owed:
             self.memory.save(self.db, self.now, self.cfg.judge_memory_size)
@@ -649,7 +649,7 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
         try:
             rnd.write(d, members)
             written.add(d.story.story_id)
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one story, not all
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             story_write_failed = True
             result.fail(f'assign {d.story.story_id}: {type(exc).__name__}: {exc}')
     try:

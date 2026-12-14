@@ -17,8 +17,8 @@ from intel.tasks._stage import NotWired, Round, outcome, run_stage, time_limits
 
 def run_x_round(db: Database, settings: IntelSettings) -> RoundResult:
     """WP1.1: one pass over enabled X lists (burner accounts from env ``INTEL_X_ACCOUNTS``;
-    none -> ok with a skipped note)."""
-    from intel.ingest import x  # pylint: disable=import-outside-toplevel  # twscrape: ingest only
+    none -> ok with a skipped note). twscrape is imported only here, in the ingest worker."""
+    from intel.ingest import x  # pylint: disable=import-outside-toplevel
     return x.run_x_round(db, settings)
 
 

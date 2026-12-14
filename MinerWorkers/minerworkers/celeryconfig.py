@@ -1,3 +1,5 @@
+"""Celery settings of every Miner worker. ``task_routes`` patterns match in order, so the catch-all
+``intel.*`` comes after the specific intel routes."""
 from detonator import is_in_docker
 from kombu import Queue
 
@@ -35,5 +37,5 @@ task_routes = {
     'intel.tasks.process.check_health': {'queue': 'intel_ingest'},
     'intel.tasks.ingest.*': {'queue': 'intel_ingest'},
     'intel.tasks.process.*': {'queue': 'intel_process'},
-    'intel.*': {'queue': 'intel_process'},   # after the specific routes: patterns match in order
+    'intel.*': {'queue': 'intel_process'},
 }

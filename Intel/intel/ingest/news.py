@@ -165,7 +165,7 @@ def run_news_round(db: Database, settings: IntelSettings,
             result.saved += save_items(db, entries_to_items(parsed, source, cfg, utcnow()))
         except SoftTimeLimitExceeded:
             raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one feed never stops the round
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             tally.failure(f'{source.key}: {exc!r}')
         else:
             tally.success()

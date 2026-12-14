@@ -1,4 +1,8 @@
-"""MinerMCP: read-only market-data MCP server over Streamable HTTP."""
+"""MinerMCP: read-only market-data MCP server over Streamable HTTP.
+
+``intel_tools`` is imported inside ``build_server`` and ``capabilities``: it imports ``ToolFailure``
+from this module.
+"""
 
 from __future__ import annotations
 
@@ -95,7 +99,7 @@ def default_intel_db():
 def build_server(settings: Settings, service: md.MarketDataService,
                  clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
                  intel_db: Callable[[], Any] = default_intel_db) -> MCPServer:
-    from .intel_tools import register_intel_tools   # imports ToolFailure from this module
+    from .intel_tools import register_intel_tools
 
     mcp = MCPServer(
         name=SERVICE_NAME, version=version,
@@ -231,7 +235,7 @@ def build_server(settings: Settings, service: md.MarketDataService,
 
 
 def capabilities(settings: Settings, service: md.MarketDataService) -> Capabilities:
-    from .intel_tools import intel_capabilities   # imports ToolFailure from this module
+    from .intel_tools import intel_capabilities
     coverage = [{"index": c.index.value, "earliest_resolvable_boundary": c.earliest_resolvable_boundary.isoformat(),
                  "latest_resolvable_boundary": c.latest_resolvable_boundary.isoformat(), "boundaries": c.boundaries}
                 for c in service.index_coverage()]

@@ -16,7 +16,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 from pymongo.database import Database
 
-from .server import ToolFailure   # server imports this module lazily, inside build_server
+from .server import ToolFailure
 from .settings import INTEL_TOOLS
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -31,13 +31,14 @@ DateStr = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY
 
 def register_intel_tools(mcp: MCPServer, run: Callable[[str, dict[str, Any], Callable[[], Any]], Awaitable[Any]],
                          intel_db: Callable[[], Database], clock: Callable[[], datetime]) -> None:
-    """Add the five intel tools; ``run`` is the server's rate-limit/error wrapper."""
+    """Add the five intel tools; ``run`` is the server's rate-limit/error wrapper. Any failure to
+    connect (pymongo or mongoengine, as in market_data) is ``dependency_unavailable``."""
 
     def reading(fn: Callable[[Database], Any]) -> Callable[[], Any]:
         def call():
             try:
                 db = intel_db()
-            except Exception as error:  # pymongo or mongoengine connection failures (precedent: market_data)
+            except Exception as error:
                 raise ToolFailure("dependency_unavailable", "intel database unavailable", retryable=True) from error
             try:
                 result = fn(db)

@@ -93,7 +93,7 @@ def _run_stages(db: Database, settings: IntelSettings, chain: str,
             continue
         except SoftTimeLimitExceeded:
             raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught  # one stage, not all
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             _logger.exception('%s stage %s failed', chain, name)
             out.fail(f'{name}: {type(exc).__name__}: {exc}')
             continue

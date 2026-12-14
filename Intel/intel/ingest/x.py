@@ -16,6 +16,7 @@ from contextlib import aclosing
 from datetime import datetime
 from typing import NamedTuple
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 from twscrape import API, AccountsPool, NoAccountError, Tweet
 from twscrape.account import has_required_cookies
@@ -272,6 +273,8 @@ async def _collect_and_save(db: Database, settings: IntelSettings, api,
         try:
             tweet_items = tweet_to_items(tweet, list_id, source.key, now)
             tweet_xauthors = tweet_authors(tweet, now)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one tweet, not all
             first_line = str(exc).splitlines()[0] if str(exc) else ''
             skipped.append(f'tweet {tweet.id} skipped: {type(exc).__name__}: {first_line}')
@@ -356,6 +359,8 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
             break
         except _ListError as exc:
             fail(f'{source.key}: {exc}')
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one list, not all
             fail(f'{source.key}: {type(exc).__name__}: {exc}')
     return result

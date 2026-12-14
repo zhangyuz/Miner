@@ -571,6 +571,15 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
             f'{LIST_KEY}: page limit 2 reached before the cursor; older new tweets skipped'])
         self.assertEqual((result.saved, self.cursor(LIST_KEY)), (2, '1010'))
 
+    def test_soft_time_limit_ends_the_round(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: SoftTimeLimitExceeded(), LIST2_ID: [40]})
+        with self.assertRaises(SoftTimeLimitExceeded):
+            self.run_round(api)
+        self.assertEqual(api.calls, [int(LIST_ID)])
+
     def test_long_error_truncated(self):
         self.add_list(LIST_KEY)
         api = self.fake_api({LIST_ID: RuntimeError('y' * 5000)})

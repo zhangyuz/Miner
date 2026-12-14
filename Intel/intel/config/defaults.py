@@ -429,6 +429,16 @@ class Runtime(Section):
     embed_mem_arena: bool = False
 
 
+
+STAGE_TIME_LIMIT_MINUTES: dict[str, int] = {
+    'x': 10, 'news': 15, 'youtube': 20, 'gdelt': 90,
+    'enrich': 20, 'annotate': 30, 'assign_themes': 20, 'discover_themes': 30,
+    'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30,
+    'premarket_brief': 15, 'close_report': 15, 'health': 3,
+}
+DEFAULT_STAGE_TIME_LIMIT_MINUTES = 15
+SOFT_TIME_LIMIT_MARGIN_S = 60
+
 class TickerCfg(Section):
     """WP2.2 ticker linker: dictionary building and matching rules (decisions in the WP2.2 plan)."""
     universe_collection: str = 'ticker'

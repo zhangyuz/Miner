@@ -486,6 +486,18 @@ class RunRoundTest(IntelDbTestCase):
         self.assertEqual(sorted(i.item_id for i in find(self.db, Item, {})),
                          ['yt:vidAAAA0001', 'yt:vidAAAA0002'])
 
+    def test_soft_time_limit_ends_the_round(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+        make_source(self.db)
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
+        for name, feed, api in (
+                ('feed', raise_(SoftTimeLimitExceeded()), FakeApi()),
+                ('transcript', lambda _url: fixture('channel_feed.xml'),
+                 FakeApi(raise_(SoftTimeLimitExceeded())))):
+            with self.subTest(name), self.assertRaises(SoftTimeLimitExceeded):
+                run_youtube_round(self.db, DEFAULTS, feed_fetch=feed, transcript_api=api,
+                                  ytdlp=FakeYtdlp(), now=NOW)
+
     def test_feed_failure_still_transcribes_and_fails_round(self):
         make_source(self.db)
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))

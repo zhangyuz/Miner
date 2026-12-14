@@ -201,6 +201,51 @@ class RoutingTest(unittest.TestCase):
         self.assertRegex(entry, r'worker -Q intel_ingest\b')
 
 
+class TimeLimitTest(unittest.TestCase):
+    """Every intel task has a soft and a hard Celery time limit: nothing may hang forever."""
+
+    def intel_tasks(self):
+        names = [n for n in app.tasks if n.startswith('intel.')]
+        self.assertGreaterEqual(len(names), 14)
+        return [app.tasks[n] for n in names]
+
+    def test_every_intel_task_has_soft_below_hard_limit(self):
+        for task in self.intel_tasks():
+            self.assertIsNotNone(task.time_limit, task.name)
+            self.assertIsNotNone(task.soft_time_limit, task.name)
+            self.assertLess(task.soft_time_limit, task.time_limit, task.name)
+
+    def test_health_is_short_annotate_and_discovery_generous(self):
+        self.assertLessEqual(process.check_health.time_limit, 5 * 60)
+        for task in (process.annotate, process.discover_themes):
+            self.assertGreaterEqual(task.soft_time_limit, 20 * 60, task.name)
+
+
+class SoftTimeLimitTest(IntelDbTestCase):
+    """A soft time limit ends the whole round: recorded as a failure, lease released."""
+
+    def test_soft_limit_in_a_chain_stage_stops_the_chain_and_is_recorded(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+        from intel.tasks._lease import LocalLeases
+        ran = []
+
+        def slow(db, s):
+            raise SoftTimeLimitExceeded()
+
+        def later(db, s):
+            ran.append('later')
+            return RoundResult()
+
+        leases = LocalLeases()
+        with patch.object(process, 'ENRICH_STAGES', [('slow', slow), ('later', later)]):
+            result = run_stage('enrich', process.run_enrich_round, db=self.db, settings=DEFAULTS,
+                               leases=leases)
+        self.assertFalse(result.ok)
+        self.assertEqual(ran, [])
+        self.assertIn('SoftTimeLimitExceeded', get(self.db, StageState, name='enrich').last_error)
+        self.assertIsNotNone(leases.acquire('enrich', 60))
+
+
 class StageRunnerTest(IntelDbTestCase):
     def run_stage(self, name, fn):
         return run_stage(name, fn, db=self.db, settings=DEFAULTS)

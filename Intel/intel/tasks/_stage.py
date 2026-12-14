@@ -7,6 +7,8 @@ from detonator import get_logger, make_db_connection
 from pymongo.database import Database
 
 from intel.config import DEFAULTS, IntelSettings, load_settings
+from intel.config.defaults import (DEFAULT_STAGE_TIME_LIMIT_MINUTES, SOFT_TIME_LIMIT_MARGIN_S,
+                                   STAGE_TIME_LIMIT_MINUTES)
 from intel.contracts import RoundResult
 from intel.health import note_skipped, record_error, record_ok
 from intel.store import ensure_indexes, intel_db
@@ -22,6 +24,20 @@ _indexed = False
 
 class NotWired(NotImplementedError):
     """A placeholder whose lane function the integrator has not connected yet."""
+
+
+def hard_time_limit_s(stage: str) -> int:
+    return 60 * STAGE_TIME_LIMIT_MINUTES.get(stage, DEFAULT_STAGE_TIME_LIMIT_MINUTES)
+
+
+def time_limits(stage: str) -> dict[str, int]:
+    """Celery task options: the stage's hard limit and a soft limit ``SOFT_TIME_LIMIT_MARGIN_S``
+    earlier, so ``run_stage`` records the failure and releases the lease before the kill.
+
+    Module constants, not ``IntelSettings``: Celery reads a task's limits once, when the worker
+    starts, so a stored override could never apply to them."""
+    hard = hard_time_limit_s(stage)
+    return {'time_limit': hard, 'soft_time_limit': hard - SOFT_TIME_LIMIT_MARGIN_S}
 
 
 def stage_db() -> Database:

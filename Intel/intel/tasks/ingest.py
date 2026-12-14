@@ -12,7 +12,7 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import RoundResult
 from intel.tasks import process
-from intel.tasks._stage import NotWired, Round, outcome, run_stage
+from intel.tasks._stage import NotWired, Round, outcome, run_stage, time_limits
 
 
 def run_x_round(db: Database, settings: IntelSettings) -> RoundResult:
@@ -51,21 +51,21 @@ def _collect(name: str, fn: Round) -> bool | None:
     return outcome(run_stage(name, fn, then=_chain_enrich))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('x'))
 def collect_x() -> bool | None:
     return _collect('x', run_x_round)
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('news'))
 def collect_news() -> bool | None:
     return _collect('news', run_news_round)
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('youtube'))
 def collect_youtube() -> bool | None:
     return _collect('youtube', run_youtube_round)
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('gdelt'))
 def collect_gdelt() -> bool | None:
     return outcome(run_stage('gdelt', run_gdelt_round))

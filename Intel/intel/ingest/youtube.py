@@ -19,6 +19,7 @@ from typing import Any
 
 import feedparser
 import requests
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 from youtube_transcript_api import (CouldNotRetrieveTranscript, NoTranscriptFound, RequestBlocked,
                                     TranscriptsDisabled, VideoUnplayable, YouTubeRequestFailed,
@@ -133,6 +134,8 @@ def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fet
             videos = parse_channel_feed(feed_fetch(cfg.feed_url.format(channel_id=channel_id)),
                                         channel_id, now)
             added = insert_new(db, videos)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log.warning('youtube feed %s failed: %r', source.key, exc)
             result.fail(f'{source.key}: {short_error(exc, cfg.error_max_chars)}')
@@ -239,6 +242,8 @@ def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Tra
             text = parse_json3(ydl.urlopen(url).read())
     except SubtitlesNotFound:
         raise
+    except SoftTimeLimitExceeded:
+        raise
     except Exception as exc:  # pylint: disable=broad-exception-caught
         msg = short_error(exc, cfg.error_max_chars)
         if any(marker in str(exc) for marker in cfg.ytdlp_block_markers):
@@ -330,6 +335,8 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
             error = (str(exc)[:cfg.error_max_chars] if isinstance(exc, _BothMissing)
                      else short_error(exc, cfg.error_max_chars))
             write = partial(_missed, db, cfg, video, source, now, error)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log.exception('youtube transcript %s failed', video.video_id)
             error = short_error(exc, cfg.error_max_chars)
@@ -342,6 +349,8 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
                             attempts=video.attempts + 1, last_attempt_at=now, last_error='')
         try:
             result.saved += write()
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             # A write that always fails (e.g. DocumentTooLarge) must not wedge every round:
             # count an attempt so the video drops in priority and can still be given up.

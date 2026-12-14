@@ -698,8 +698,9 @@ def fallback_narrative(brief: BriefInput) -> str:
         parts.append(f'视频摘要 {len(brief.videos)} 个')
     titles = [cut(s.title, 40) for s in (*brief.breaking, *brief.top_stories)][:3]
     titles += [cut(t.name_zh, 40) for t in (*(brief.rising or ()), *(brief.fading or ()))][:2]
+    titles = [t.rstrip('。.；;，,！!') for t in titles if t.rstrip('。.；;，,！!')]
     text = f'{label}：' + '，'.join(parts) + '。'
-    return text + ('重点：' + '；'.join(t for t in titles if t) + '。' if any(titles) else '')
+    return text + ('重点：' + '；'.join(titles) + '。' if titles else '')
 
 
 def narrative(brief: BriefInput, settings: IntelSettings,

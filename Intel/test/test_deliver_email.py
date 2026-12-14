@@ -305,3 +305,159 @@ def replace_brief(**fields) -> BriefInput:
 def replace(obj, **fields):
     from dataclasses import replace as _replace
     return _replace(obj, **fields)
+
+
+# ---------------------------------------------------------------- collect (test Mongo)
+
+CLOSE_NOW = _at('2026-12-09T22:30:00')        # Wed 17:30 ET
+PRE_NOW = _at('2026-12-09T13:30:00')          # Wed 08:30 ET
+
+
+def _ann_of(summary: str) -> Annotation:
+    return Annotation(lang='en', market_relevant=True, event_type='other', stance='neutral', is_fact=True,
+                      breaking_candidate=False, summary_zh=summary, model='fake', annotated_at=PRE_NOW)
+
+
+def _item(item_id: str, at: datetime, story_id: str | None, author: str = 'a', *, summary: str = '',
+          url: str = '', retweet: str | None = None, kind: str = 'tweet', title: str = '',
+          text: str = 'text') -> Item:
+    return Item(item_id=item_id, kind=kind, source_key='xlist:1' if kind == 'tweet' else 'rss:feed',
+                author=author, published_at=at, fetched_at=at, title=title, text=text, url=url,
+                story_id=story_id, retweeted_id=retweet, ann=_ann_of(summary) if summary else None)
+
+
+def _story(story_id: str, first: datetime, last: datetime, authors: int, items: int = 0, **fields) -> Story:
+    return Story(story_id=story_id, first_seen=first, last_seen=last, item_count=items or authors,
+                 author_count=authors, source_kinds=['x_account'], **fields)
+
+
+class WindowTest(unittest.TestCase):
+    def test_premarket_starts_at_previous_weekday_close(self):
+        self.assertEqual(em.brief_window('premarket', S, PRE_NOW),
+                         (date(2026, 12, 9), _at('2026-12-08T22:30:00'), PRE_NOW))
+        monday = _at('2026-12-14T13:30:00')
+        self.assertEqual(em.brief_window('premarket', S, monday)[1], _at('2026-12-11T22:30:00'))
+        summer_monday = _at('2026-07-06T12:30:00')                   # 08:30 EDT
+        self.assertEqual(em.brief_window('premarket', S, summer_monday),
+                         (date(2026, 7, 6), _at('2026-07-03T21:30:00'), summer_monday))
+
+    def test_close_starts_at_brief_time(self):
+        self.assertEqual(em.brief_window('close', S, CLOSE_NOW),
+                         (date(2026, 12, 9), _at('2026-12-09T13:30:00'), CLOSE_NOW))
+        early = _at('2026-12-09T12:00:00')                          # before 08:30 ET: empty window
+        self.assertEqual(em.brief_window('close', S, early)[1:], (early, early))
+
+
+class CollectTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        t = _at('2026-12-09T15:00:00')
+        insert_new(self.db, [
+            _story('st_00000000000a', t, t + timedelta(hours=1), 5, title_zh='标题甲'),
+            _story('st_00000000000b', t, t + timedelta(hours=1), 3),               # untitled
+            _story('st_00000000000c', t, t, 1),                                    # one author
+            _story('st_00000000000d', t - timedelta(days=2), t - timedelta(days=2), 9),   # old
+            _story('st_00000000000e', t, t, 0, 0, merged_into='st_00000000000a'),  # merged
+            _story('st_00000000000f', t, t, 4, breaking=True, breaking_confirmed_at=t, title_zh='突发甲'),
+            _story('st_000000000010', t, t, 2, title_zh='突发乙'),                  # breaking by alert
+        ])
+        insert_new(self.db, [Alert(alert_id=alert_id(AlertKind.BREAKING, 'st_000000000010'),
+                                   kind=AlertKind.BREAKING, ref_id='st_000000000010', created_at=t,
+                                   status='sent', sent_at=t)])
+        from intel.store import save_items
+        save_items(self.db, [
+            _item('x:1', t, 'st_00000000000a', 'alice', summary='甲摘要', url='https://x.com/alice/status/1'),
+            _item('x:2', t + timedelta(minutes=1), 'st_00000000000a', 'alice', summary='同作者'),
+            _item('x:3', t + timedelta(minutes=2), 'st_00000000000a', 'bob', retweet='x:1'),
+            _item('x:4', t + timedelta(minutes=3), 'st_00000000000a', 'carol', url='javascript:alert(1)',
+                  text='carol text'),
+            _item('x:5', t, 'st_00000000000b', 'dan', summary='乙的摘要'),
+            _item('yt:vid1', t, None, '频道', kind='video', title='视频甲', url='https://www.youtube.com/watch?v=vid1'),
+            _item('yt:vid2', t, None, '频道', kind='video', title='视频乙', summary='注释摘要'),
+            _item('yt:vid3', t, None, '频道', kind='video', title='无摘要'),
+        ])
+        insert_new(self.db, [YoutubeVideo(video_id='vid1', channel_id='UCx', title='视频甲',
+                                          url='https://www.youtube.com/watch?v=vid1', published_at=t,
+                                          summary_zh='长摘要')])
+
+    def test_close_sections(self):
+        brief = em.collect_close(self.db, S, CLOSE_NOW)
+        self.assertEqual((brief.kind, brief.day), ('close', date(2026, 12, 9)))
+        self.assertEqual([s.title for s in brief.breaking], ['突发甲', '突发乙'])
+        self.assertEqual([s.story_id for s in brief.top_stories], ['st_00000000000a', 'st_00000000000b'])
+        top = brief.top_stories[0]
+        self.assertEqual([(i.author, i.text, i.url) for i in top.items],
+                         [('alice', '甲摘要', 'https://x.com/alice/status/1'), ('carol', 'carol text', '')])
+        self.assertEqual(brief.top_stories[1].title, '乙的摘要')            # untitled: member summary
+        self.assertEqual([(v.title, v.summary) for v in brief.videos], [('视频甲', '长摘要'), ('视频乙', '注释摘要')])
+        self.assertIsNone(brief.themes)
+        self.assertIsNone(brief.rising)
+        self.assertIsNone(brief.fading)
+        self.assertIsNone(brief.calls)
+
+    def test_window_excludes_other_times(self):
+        brief = em.collect_premarket(self.db, S, PRE_NOW)                  # window ends 13:30 UTC
+        self.assertEqual((brief.breaking, brief.top_stories, brief.videos), ((), (), ()))
+
+    def test_breaking_alert_of_merged_story_follows_survivor(self):
+        t = _at('2026-12-09T16:00:00')
+        insert_new(self.db, [Alert(alert_id=alert_id(AlertKind.BREAKING, 'st_00000000000e'),
+                                   kind=AlertKind.BREAKING, ref_id='st_00000000000e', created_at=t)])
+        brief = em.collect_close(self.db, S, CLOSE_NOW)
+        self.assertIn('st_00000000000a', [s.story_id for s in brief.breaking])
+        self.assertNotIn('st_00000000000a', [s.story_id for s in brief.top_stories])
+
+
+# ---------------------------------------------------------------- narrative
+
+def _brief(kind: str = 'close', **fields) -> BriefInput:
+    return BriefInput(kind=kind, day=date(2026, 12, 9), start=_at('2026-12-09T13:30:00'),
+                      end=CLOSE_NOW, **fields)
+
+
+class NarrativeTest(unittest.TestCase):
+    def test_llm_texts_from_corpus_slots(self):
+        story = (_story_line('rs1_oklo_ppa'),)
+        self.assertEqual(em.narrative(_brief('close', top_stories=story), S, brief_llm()),
+                         ('收盘要点：美联储紧急降息50基点；核电篮子相对强弱转正；GLP-1 篮子走弱。', Outcome.OK))
+        self.assertEqual(em.narrative(_brief('premarket', top_stories=story), S, brief_llm())[0],
+                         '盘前要点：AI 数据中心核电主题升温；GLP-1 减肥药主题出现降温迹象。')
+
+    def test_prompt_carries_the_facts(self):
+        llm = brief_llm()
+        em.narrative(close_report_input(), S, llm)
+        (purpose, prompt), = llm.requests
+        self.assertEqual(purpose, 'brief')
+        self.assertIn('收盘日报', prompt)
+        self.assertNotIn('盘前', prompt)
+        self.assertIn('一家超大规模云厂商与Oklo签署20年购电协议', prompt)
+        self.assertIn('AI 数据中心核电', prompt)
+        self.assertLessEqual(len(prompt), S.email.prompt_chars)
+
+    def test_llm_down_gives_fallback(self):
+        brief = _brief(top_stories=(_story_line('rs1_oklo_ppa'),))
+        for llm, outcome in ((brief_llm(available=False), Outcome.UNAVAILABLE),
+                             (brief_llm(over_budget=['brief']), Outcome.OVER_BUDGET),
+                             (brief_llm(rate_limit_after=0), Outcome.RATE_LIMITED),
+                             (brief_llm(refuse=['brief']), Outcome.REFUSED),
+                             (FakeLLM(), Outcome.FAILED),
+                             (FakeLLM({'generate': {'brief': [{'match': '', 'output': {'summary_zh': ' '}}]}}),
+                              Outcome.FAILED)):
+            text, got = em.narrative(brief, S, llm)
+            self.assertEqual(got, outcome)
+            self.assertEqual(text, '收盘日报：突发 0 条，热门事件 1 个。重点：一家超大规模云厂商与Oklo签署20年购电协议，为数据中心供电。')
+
+    def test_long_answer_cut(self):
+        llm = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'summary_zh': '长' * 5000}}]}})
+        text, _ = em.narrative(_brief(top_stories=(_story_line('rs1_oklo_ppa'),)), S, llm)
+        self.assertEqual(len(text), S.email.narrative_chars)
+
+    def test_empty_brief_makes_no_call(self):
+        llm = brief_llm()
+        self.assertEqual(em.narrative(_brief('premarket'), S, llm), ('盘前简报：窗口内没有重要事件。', None))
+        self.assertEqual(llm.requests, [])
+
+    def test_fallback_mentions_theme_lists_when_available(self):
+        text = em.fallback_narrative(close_report_input())
+        self.assertIn('即将上涨主题 1 个', text)
+        self.assertIn('AI 数据中心核电', text)

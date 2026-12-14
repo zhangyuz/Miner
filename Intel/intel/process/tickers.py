@@ -72,8 +72,6 @@ def name_forms(raw: str | None, cfg: TickerCfg) -> tuple[tuple[str, ...], tuple[
     return tuple(f for f in keep if f in base), tuple(f for f in keep if f not in base)
 
 
-# ---------------------------------------------------------------- text helpers
-
 _SYMBOL = re.compile(r'[A-Z][A-Z0-9.\-]{0,6}')            # the contract's Symbol pattern
 _CASHTAG = re.compile(r'(?<![A-Za-z0-9_$])\$([A-Za-z][A-Za-z0-9]{0,5}(?:[.\-][A-Za-z]{1,2})?)'
                       r'(?![A-Za-z0-9_])')
@@ -145,7 +143,10 @@ def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
     return True
 
 
-# ---------------------------------------------------------------- the dictionary
+def _is_nasdaq_warrant_right_or_unit(symbol: str) -> bool:
+    """Nasdaq's fifth letter W/R/U marks warrants, rights and units; they carry the company's name."""
+    return len(symbol) == 5 and symbol[-1] in 'WRU'
+
 
 @dataclass(frozen=True)
 class Match:
@@ -213,8 +214,6 @@ class Linker:
         if entries:
             self._automaton.make_automaton()
 
-    # -- building
-
     def _share_classes(self, rows: list[tuple[str, str]]) -> dict[str, str]:
         """Every listed symbol -> the symbol reported for its company. One listing written two ways
         (BRK-B, BRK.B, name-less BRKB) and share classes of one company (GOOG/GOOGL, FOX/FOXA,
@@ -262,22 +261,22 @@ class Linker:
         return min(preferred or symbols, key=lambda s: (len(s), s))
 
     def _build_aliases(self, rows: list[tuple[str, str]]) -> dict[str, tuple[str, str]]:
+        """Alias key -> (form, symbol). A derived alias two companies share is ambiguous and
+        dropped; curated aliases override derived ones."""
         companies: dict[str, set[str]] = {}
         for symbol, name in rows:
-            # Nasdaq 5th letter W/R/U = warrants, rights, units: they carry the company's name
-            if name and not (len(symbol) == 5 and symbol[-1] in 'WRU'):
+            if name and not _is_nasdaq_warrant_right_or_unit(symbol):
                 companies.setdefault(name, set()).add(self._canon[symbol])
-        # folded alias -> {symbol: form}; an alias two companies share is ambiguous and dropped
-        found: dict[str, dict[str, str]] = {}
+        form_by_symbol_by_folded_alias: dict[str, dict[str, str]] = {}
         for name, symbols in companies.items():
             primary = self._primary(symbols)
             for form in (f for forms in name_forms(name, self.cfg) for f in forms):
                 for variant in (form, form.replace("'", '')):
                     variant = _normalize(variant)[0]
-                    found.setdefault(_fold(variant), {}).setdefault(primary, variant)
+                    form_by_symbol_by_folded_alias.setdefault(_fold(variant), {}).setdefault(primary, variant)
         aliases = {}
         self._stopped: dict[str, tuple[str, str]] = {}   # stoplisted but unambiguous (lookups)
-        for key, by_symbol in found.items():
+        for key, by_symbol in form_by_symbol_by_folded_alias.items():
             if key in ticker_data.NAME_STOPLIST:
                 if len({re.split(r'[.\-]', s)[0] for s in by_symbol}) == 1:
                     symbol = self._primary(set(by_symbol))
@@ -302,8 +301,6 @@ class Linker:
                     self._curated_missing.append((form, symbol))
         return aliases
 
-    # -- lookups
-
     def canonical(self, symbol: str) -> str | None:
         """The listed form of ``symbol`` (``$brk-b`` -> ``BRK.B``), or None if not listed."""
         sym = symbol.strip().lstrip('$').upper()
@@ -326,10 +323,9 @@ class Linker:
                 return hit[1]
         return None
 
-    # -- matching
-
     def find(self, text: str) -> list[Match]:
-        """Every non-overlapping mention in ``text``, in order of position."""
+        """Every non-overlapping mention in ``text``, in order of position. A guarded Chinese name
+        without a stock cue (a ``weak`` hit) counts only beside another company mention."""
         norm, pos = _normalize(text[:self.cfg.max_text_chars])
         shouting = self._shouting(norm)
         candidates = (self._cashtags(norm) + self._bare_symbols(norm, shouting)
@@ -344,10 +340,9 @@ class Linker:
                 if m.kind != 'block':
                     out.append(Match(m.symbol, m.kind, pos[m.start], pos[m.end]))
                 end = m.end
-        # a guarded Chinese name without a stock cue counts only beside another company mention
-        strong = any(m.kind != 'weak' for m in out)
+        another_company_mentioned = any(m.kind != 'weak' for m in out)
         return [Match(m.symbol, 'name', m.start, m.end) if m.kind == 'weak' else m
-                for m in out if strong or m.kind != 'weak']
+                for m in out if another_company_mentioned or m.kind != 'weak']
 
     def link(self, text: str) -> list[TickerMention]:
         """One mention per symbol, in order of first appearance; the strongest source wins
@@ -476,8 +471,6 @@ def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> 
     }
 
 
-# ---------------------------------------------------------------- the stage
-
 @dataclass
 class LinkResult(RoundResult):
     """A linking round; ``mentions`` maps each linked item to its mentions (cashtag or name)."""
@@ -487,7 +480,11 @@ class LinkResult(RoundResult):
 def link_items(db: Database, settings: IntelSettings | None = None,
                linker: Linker | None = None) -> LinkResult:
     """Link items whose ``linked_at`` is null: add found symbols to ``Item.tickers`` (existing ones
-    kept) and stamp ``linked_at``. The universe is read from ``db`` unless ``linker`` is given."""
+    kept) and stamp ``linked_at``. The universe is read from ``db`` unless ``linker`` is given.
+
+    Linking is deterministic: a text that fails fails every round, so its item is stamped anyway and
+    one poison item cannot fail every run (the error is in this round's result). A write failure is
+    transient: ``linked_at`` stays null so the next run retries."""
     cfg = (settings or load_settings(db)).tickers
     result = LinkResult()
     linker = linker or build_dictionary(db, cfg)
@@ -506,8 +503,6 @@ def link_items(db: Database, settings: IntelSettings | None = None,
             try:
                 mentions = linker.link(f'{it.title}\n{it.text}' if it.title else it.text)
             except Exception as exc:  # pylint: disable=broad-exception-caught
-                # Linking is deterministic: the same text fails every round. Stamp it so one
-                # poison item cannot fail every run; the error is in this round's result.
                 failed.append(it.item_id)
                 result.fail(f'{it.item_id}: link: {type(exc).__name__}: {exc}; stamped unlinked')
                 try:
@@ -520,7 +515,6 @@ def link_items(db: Database, settings: IntelSettings | None = None,
                     add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
                 set_fields(db, Item, key, linked_at=utcnow())
             except Exception as exc:  # pylint: disable=broad-exception-caught
-                # A write failure is transient: leave linked_at null so the next run retries.
                 failed.append(it.item_id)
                 result.fail(f'{it.item_id}: write: {type(exc).__name__}: {exc}')
                 continue

@@ -5,6 +5,33 @@ so entries for symbols that are not listed are ignored.
 Curation (2026-12-13) started from the production ``ticker`` universe (3,497 rows): aliases that are
 English dictionary words (``/usr/share/dict/words``) or common names (``propernames``) were reviewed by
 hand. See ``python -m intel.process.tickers audit`` for re-checking after the universe changes.
+
+Lists (aliases and phrases are case-insensitive):
+
+- ``NAME_STOPLIST``: aliases that match only as cashtags / bare symbols, never as a name: in market
+  text they mostly mean something else. Generic headline phrases were added by the 2026-12-13 review;
+  their longer legal names still match.
+- ``BLOCK_PHRASES``: phrases that contain an alias or symbol but are not the company. A phrase hit
+  that starts earlier, or starts at the same place and is longer, suppresses the alias hit. Kept for
+  names whose company sense dominates otherwise (Meta, Oracle, Amazon, Zoom, Arm, Lucid, Ford). The
+  Chinese ones are common words straddling a name (提高通胀, 中美光伏, 欧美银行, 美国银行业, 西部数据中心,
+  反思科技, 带着礼来).
+- ``ZH_GUARDED``: Chinese names that are also everyday words (苹果 = apple, 应用材料 = applied
+  materials): they count only with one of ``ZH_STOCK_CUES`` within ``TickerCfg.zh_cue_window``
+  characters, or the symbol in the text.
+- ``SYMBOL_STOPLIST``: upper-case symbols that are ordinary words or acronyms when written without
+  ``$`` (bare match skipped; cashtags still count): dictionary words among listed symbols, minus those
+  whose ticker sense dominates in market text (META, COIN, HOOD, SNOW, PATH, DELL, PLUG, SHOP, ...),
+  plus acronyms.
+- ``CRYPTO_COLLISIONS``: listed symbols that are also crypto tokens: their cashtags / bare symbols are
+  dropped in crypto text (a ``CRYPTO_TAGS`` cashtag, or a ``CRYPTO_WORDS`` word).
+- ``ALIASES``: ``alias = SYMBOL`` common names the ticker collection does not carry; they override
+  derived aliases.
+- ``PREFERRED``: for several symbols of one company (share classes; names also renamed tickers), the
+  one to report. Only entries known to be right; other groups take the shortest symbol, then
+  alphabetical.
+- ``ZH_NAMES``: ``Chinese name = SYMBOL`` for the most-discussed US stocks in Chinese market media
+  (2026-12).
 """
 from __future__ import annotations
 
@@ -27,10 +54,7 @@ def _pairs(block: str) -> dict[str, str]:
     return out
 
 
-# Aliases that match only as cashtags / bare symbols, never as a name: in market text they mostly mean
-# something else (case-insensitive). Reasons by group.
-NAME_STOPLIST = frozenset(a.lower() for a in _lines('''
-# common English words that open sentences or appear in Title-Case headlines
+_HEADLINE_WORDS = '''
 Target | Visa | Block | Gap | Match | Bullish | Progressive | Southern | Mosaic | Strategy
 Advantage | Affirm | Align | Applied | Array | Ascent | Assembly | Atlantic | Aura | Ball | Banner
 Beam | Berry | Beta | Beyond | Blend | Booking | Box | Cadre | Carrier | Castle | Catalyst | Century
@@ -55,57 +79,61 @@ Griffon | Gyre | Harrow | Heron | Hyperfine | Ichor | Immersion | Ironwood | Kes
 Penguin | Hippo | Protagonist | Radian | Regulus | Scholastic | Seaboard | Tarsus | Versant
 Viridian | Whitestone | Zeta | Zebra | Xenon | Werewolf | Cantaloupe | Caribou | indie | frontdoor
 Sable | Jade | Jazz | Pennant | Scholar Rock | Turning Point | Public Policy | Space Exploration
-# first names, surnames and places (Fed officials and market people included)
+'''
+_PEOPLE_AND_PLACES_INCLUDING_FED_OFFICIALS = '''
 Trump | Williams | Powell | Cooper | Lincoln | Hudson | Edison | Rogers | Kirby | Hawkins | Myers
 Friedman | Crawford | Matthews | Marcus | Graham | Patrick | Miller | Lee | Dave | Dana | Eve
 Jasper | Vera | Tyler | Werner | Woodward | Lindsay | Cabot | Huntsman | Hillman | Hilltop
 Southland | Seaport | Dover | Lakeland | Alamo | Hayward | Brunswick | Calumet | Harvard | Miami
 Oxford | Albany | Janus | Kodiak | Jacobs | Parsons | Penske | Mueller | Bentley | Carpenter
 Ennis | Shattuck | Sinclair | Westwood | Silvia | Trevi | Kemper | Ferguson | Bandwidth
-# indexes, exchanges, data providers and market terms
+'''
+_INDEXES_EXCHANGES_DATA_PROVIDERS_MARKET_TERMS = '''
 Dow | Nasdaq | S&P | CME | MSCI | SPX | Cboe | CRISPR | 3D | PDF | NOV | RTX | TKO | IBEX | BILL
 BARK | CARGO | ANI | APA | NI | ON | On | PAR | PROG | REV | SAB | TAT | Tron | Constellation
-# generic Title-Case phrases in headlines (2026-12-13 review); the longer legal names still match
+'''
+_GENERIC_HEADLINE_PHRASES = '''
 Financial Institutions | Critical Metals | Public Service | Oil States | Community Health
 Power Solutions | Information Services | Diversified Energy | Citizens | Travelers | Diodes
 Global Payments | Green Dot | Group 1 | Service Corporation | People Incorporated
-# media brands and tech terms that are mostly not the listed company
+'''
+_MEDIA_BRANDS_AND_TECH_TERMS_MOSTLY_NOT_THE_COMPANY = '''
 Fox | Fox News | APi | GRAIL | New York Times
-# words that also name a better-known company (the derived alias would pick the wrong one)
+'''
+_WORDS_NAMING_A_BETTER_KNOWN_COMPANY = '''
 Pacific | Quantum | Paramount | Superior | Noble | Via | Vertex | Geo | Buckle
-# generic phrases made of common words
+'''
+_COMMON_WORD_PHRASES = '''
 First Bank | First Capital | First Community | First Financial | First National | National Bank
 National Research | Independent Bank | Metropolitan Bank | Preferred Bank | Regional Management
 Value Line | Ready Capital | Wave Life | Achieve Life | Life Time | One Stop | Shoe Station
 Strategic Education | Global Industrial | Global Medical | Industrial Logistics | Commercial Vehicle
 Real Brokerage | Bank First | Mind Medicine | Matrix Service | Energy Recovery | Black Diamond
 City Office | International Business | Grid Dynamics | Mobile Infrastructure | Advanced Energy
-'''))
+'''
+NAME_STOPLIST = frozenset(a.lower() for a in _lines(
+    _HEADLINE_WORDS + _PEOPLE_AND_PLACES_INCLUDING_FED_OFFICIALS
+    + _INDEXES_EXCHANGES_DATA_PROVIDERS_MARKET_TERMS + _GENERIC_HEADLINE_PHRASES
+    + _MEDIA_BRANDS_AND_TECH_TERMS_MOSTLY_NOT_THE_COMPANY + _WORDS_NAMING_A_BETTER_KNOWN_COMPANY
+    + _COMMON_WORD_PHRASES))
 
-# Phrases that contain an alias or symbol but are not the company (case-insensitive). A phrase hit
-# that starts earlier, or starts at the same place and is longer, suppresses the alias hit. Kept
-# for names whose company sense dominates otherwise (Meta, Oracle, Amazon, Zoom, Arm, Lucid, Ford).
-BLOCK_PHRASES = frozenset(_lines('''
+_PHRASES_THAT_ARE_NOT_THE_COMPANY = '''
 Oracle of Omaha | Meta-analysis | Meta analysis | Meta-analyses | Phase III | World War III
 Super Group stage | Henry Ford | Gerald Ford | Harrison Ford | Tom Ford | Mr Ford | Mr. Ford
 Ford Foundation | Amazon rainforest | Amazon River | Amazon basin | Amazon jungle | Zoom in
 Zoom out | Zoom into | Lucid dream | Lucid dreams | Lucid dreaming | Arm wrestling | Arm's length
 Arm in arm | Best Buy now | Five Below zero | Dell'Oro | Expand Energy Production | Chewy toy
 Workday morning | Colgate University
-# Chinese: a common word straddles the name (提高通胀, 中美光伏, 欧美银行, 美国银行业, 西部数据中心,
-# 反思科技, 带着礼来)
+'''
+_ZH_WORDS_STRADDLING_A_NAME = '''
 提高通 | 美光伏 | 欧美银 | 美国银行业 | 西部数据中心 | 反思科 | 带着礼来
-'''))
+'''
+BLOCK_PHRASES = frozenset(_lines(_PHRASES_THAT_ARE_NOT_THE_COMPANY + _ZH_WORDS_STRADDLING_A_NAME))
 
-# Chinese names that are also everyday words (苹果 = apple, 应用材料 = applied materials): they count
-# only with a stock cue within ``TickerCfg.zh_cue_window`` characters, or the symbol in the text.
 ZH_GUARDED = frozenset(_lines('美银 | 高通 | 美光 | 苹果 | 应用材料'))
 ZH_STOCK_CUES = tuple(_lines('股 | 公司 | 财报 | 市值 | 营收 | 盘前 | 盘后 | 美股 | 目标价 | % | $'))
 
-# Upper-case symbols that are ordinary words or acronyms when written without ``$`` (bare match
-# skipped; cashtags still count). Dictionary words among listed symbols, minus those whose ticker sense
-# dominates in market text (META, COIN, HOOD, SNOW, PATH, DELL, PLUG, SHOP, ...), plus acronyms.
-SYMBOL_STOPLIST = frozenset(_lines('''
+_DICTIONARY_WORD_SYMBOLS = '''
 ACH | ACRE | ACT | ACTU | AES | AGEN | AGIO | AGO | AIR | AIT | ALCO | ALE | ALEC | ALIT | ALK | ALL
 ALLY | ALMS | ALT | ALTO | AME | AMP | AMT | ANGO | APA | ARE | ARX | ATOM | AURA | AVA | AVO
 BAH | BAM | BANC | BAND | BARK | BASE | BEAM | BEN | BETA | BILL | BOLD | BOOM | BOOT | BOW | BULL
@@ -128,7 +156,8 @@ SION | SITE | SKIL | SKIN | SKY | SLAB | SMA | SOC | SON | SPOT | SPRY | SRI | S
 STIM | STRA | STUB | SWIM | SYRE | TALK | TAP | TARA | TARS | TEAD | TEAM | TECH | TERN | THO | TIC
 TILE | TOI | TOL | TOWN | TREE | TRI | TRIP | TRON | TRUE | TUSK | TWIN | TWO | UNIT | VELO | VERA
 VERI | VIA | WAB | WASH | WAT | WATT | WAY | WELL | WEN | WEST | WOLF | WOOF | WOW | YOU | ZIP | ZYME
-# acronyms of markets, macro, tech and chat
+'''
+_MARKET_MACRO_TECH_AND_CHAT_ACRONYMS = '''
 CEO | CFO | CTO | IPO | ETF | GDP | CPI | PPI | PCE | FOMC | FED | SEC | FDA | FTC | DOJ | DOE
 EPA | IRS | USA | USD | EUR | GBP | JPY | CNY | ATH | EPS | ROI | ROE | YOY | QOQ | EBIT | LLM | GPU
 CPU | TPU | HBM | DRAM | NAND | SSD | PCB | EDA | LED | OLED | IOT | API | SAAS | NATO | OPEC | IMF
@@ -143,13 +172,15 @@ MOD | DTE | EVR | RTX | SPY | QQQ | IWM | DIA | AMC
 URI | TLS | MFA | RPC | ADV | STR | GIS | NSA | PSA | RPM | UTI | ACA | AGM | AFL | BDC | CIO | CMS
 CSR | FPS | INR | MMS | MSA | NPO | OSS | PCT | PII | QSR | SBC | SCI | ATM | SPAC | PIPE | KPI
 SBA | ARS | CRA | PROS
-# found by the 2026-12-13 review: acronyms and plain words written in capitals
+'''
+_CAPITALISED_WORDS_FROM_2026_12_13_REVIEW = '''
 III | DEA | DEI | ADP | CCC | ASIC | RES | DTI | CRM | EXP | KIDS | MAPS | DOCS | FIVE | CARS | FLEX
 PAYS | SUI | SEI | COST
-'''))
+'''
+SYMBOL_STOPLIST = frozenset(_lines(
+    _DICTIONARY_WORD_SYMBOLS + _MARKET_MACRO_TECH_AND_CHAT_ACRONYMS
+    + _CAPITALISED_WORDS_FROM_2026_12_13_REVIEW))
 
-# Listed symbols that are also crypto tokens: their cashtags / bare symbols are dropped in crypto text
-# (a crypto cashtag below, or a crypto word in CRYPTO_WORDS).
 CRYPTO_COLLISIONS = frozenset(_lines('LTC | SUI | SEI | FET | STX | ATOM | DASH | SNX | ENS | PUMP | COMP | NEO | AXS'))
 CRYPTO_TAGS = frozenset(_lines('''
 BTC | ETH | SOL | DOGE | XRP | ADA | AVAX | DOT | LINK | MATIC | POL | BNB | TRX | TON | SHIB | PEPE
@@ -162,8 +193,7 @@ unlock | unlocks | airdrop | airdrops | memecoin | memecoins | DeFi | staking | 
 on-chain | governance vote | mainnet | testnet
 '''))
 
-# alias = SYMBOL. Common names the ticker collection does not carry; override derived aliases.
-ALIASES = _pairs('''
+_COMMON_NAMES = '''
 Google = GOOGL | Alphabet = GOOGL | Facebook = META | Instagram = META | WhatsApp = META
 Nvidia = NVDA | Microsoft = MSFT | Amazon = AMZN | AWS = AMZN | Tesla = TSLA | Netflix = NFLX
 JPMorgan = JPM | JPMorgan Chase = JPM | JP Morgan = JPM | J.P. Morgan = JPM | Goldman = GS
@@ -181,24 +211,23 @@ Bullish Exchange = BLSH | Block Inc = XYZ | Cash App = XYZ | Target Corp = TGT
 Gap Inc = GAP | Old Navy = GAP | Dow Inc = DOW | Visa Inc = V | Mastercard = MA
 Charles Schwab = SCHW | Schwab = SCHW | Morgan Stanley = MS | BlackRock = BLK
 Taiwan Semiconductor = TSM | TSMC = TSM | Alibaba = BABA | Snapchat = SNAP
-# short names the review found missing (2026-12-13)
+'''
+_SHORT_NAMES_FROM_2026_12_13_REVIEW = '''
 Lockheed = LMT | Raytheon = RTX | Northrop = NOC | Amex = AXP | T-Mobile = TMUS
 Bristol Myers = BMY | Bristol-Myers = BMY | Walgreens = WBA | Colgate = CL | Emerson = EMR
 Booking.com = BKNG | AvalonBay = AVB | Wynn = WYNN | Pepsi = PEP
 General Electric = GE | Philip Morris = PM | Estee Lauder = EL | Ralph Lauren = RL | John Deere = DE
 Comcast = CMCSA | Moderna = MRNA | Fortinet = FTNT | Zscaler = ZS | MongoDB = MDB | Atlassian = TEAM
 Spotify = SPOT | DoorDash = DASH | Lyft = LYFT | Southwest Airlines = LUV | Novo Nordisk = NVO
-''')
+'''
+ALIASES = _pairs(_COMMON_NAMES + _SHORT_NAMES_FROM_2026_12_13_REVIEW)
 
-# Several symbols of one company (share classes; names also renamed tickers): the one to report.
-# Only entries known to be right; other groups take the shortest symbol, then alphabetical.
 PREFERRED = frozenset(_lines('''
 GOOGL | BRK.B | FOXA | NWSA | BNY | UAA | LBRDK | LBTYK | FWONK | LLYVK | BATRK | BELFB | CENTA
 LILAK | RUSHA | HEI | LEN | BF.B | CWEN | GEF | MOG.A | UHAL.B | CRD.A | PARA | METC | BH | SATS
 VSCO | EXPI | ACHV | RYI
 '''))
 
-# Chinese name = SYMBOL: the most-discussed US stocks in Chinese market media (2026-12).
 ZH_NAMES = _pairs('''
 苹果 = AAPL | 苹果公司 = AAPL | 微软 = MSFT | 英伟达 = NVDA | 辉达 = NVDA | 亚马逊 = AMZN
 谷歌 = GOOGL | 脸书 = META | 特斯拉 = TSLA | 博通 = AVGO | 伯克希尔 = BRK.B

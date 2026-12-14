@@ -30,7 +30,8 @@ class FakeTimeline:
 
 
 def plan_with(themes, **dates) -> replay.ReplayPlan:
-    raw = {'version': 1, 'fetch_start': '2023-10-01', 'fit_start': '2024-01-01', 'break_start': '2024-03-01',
+    raw = {'version': 1, 'fetch_start': '2023-10-01', 'fit_start': '2024-01-01', 'check_start': '2024-02-01',
+           'break_start': '2024-03-01',
            'end': '2024-04-01', 'themes': themes, **dates}
     return replay.ReplayPlan.model_validate(raw)
 
@@ -46,7 +47,8 @@ class PlanFileTest(unittest.TestCase):
         self.assertEqual(len(plan.themes), 30)
         self.assertEqual(len({t.key for t in plan.themes}), 30)
         self.assertLess(plan.fetch_start, plan.fit_start)
-        self.assertLess(plan.fit_start, plan.break_start)
+        self.assertLess(plan.fit_start, plan.check_start)
+        self.assertLess(plan.check_start, plan.break_start)
         self.assertLess(plan.break_start, plan.end)
         for theme in plan.themes:
             self.assertTrue(5 <= len(theme.basket) <= 15, theme.key)
@@ -82,7 +84,8 @@ class PlanFileTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'themes.json'
             path.write_text(json.dumps({'version': 2, 'fetch_start': '2023-10-01', 'fit_start': '2024-01-01',
-                                        'break_start': '2024-03-01', 'end': '2024-04-01',
+                                        'check_start': '2024-02-01', 'break_start': '2024-03-01',
+                                        'end': '2024-04-01',
                                         'themes': [a_theme()]}))
             self.assertEqual(replay.load_plan(path).version, 2)
 

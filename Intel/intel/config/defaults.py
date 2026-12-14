@@ -1118,8 +1118,10 @@ class ReplayCfg(Section):
     ``horizons``: forward sessions graded (the live ``Call`` grades 5 and 20).
     ``bootstrap_reps`` / ``bootstrap_seed``: cluster bootstrap (by ISO week) of the confidence intervals.
     ``confidence``: two-sided level of the intervals.
-    ``sweep_*``: the threshold grids of the GDELT-adapted rules; ``min_suggest_calls``: fewest fit-window calls a
-    grid point needs before it can be suggested.
+    ``streak_gap_sessions``: a call counts as a new signal only after this many sessions without a call of the
+    same theme and direction (the live rules call every day the score stays high).
+    ``sweep_*``: the threshold grids of the GDELT-adapted rules; ``min_suggest_calls``: fewest selection-window
+    calls a grid point needs before it can be suggested; ``suggest_horizon``: the horizon whose lift ranks them.
     """
     gdelt_window_days: Count = 365
     share_scale: Positive = 100_000.0
@@ -1132,6 +1134,14 @@ class ReplayCfg(Section):
     sweep_fading_max_ratio: tuple[Positive, ...] = (0.6, 0.7, 0.8, 0.9)
     sweep_fade_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
     min_suggest_calls: Count = 30
+    streak_gap_sessions: Count = 5
+    suggest_horizon: Count = 20
+
+    @model_validator(mode='after')
+    def _suggest_horizon_graded(self) -> ReplayCfg:
+        if self.suggest_horizon not in self.horizons:
+            raise ValueError('suggest_horizon must be one of horizons')
+        return self
 
 
 class IntelSettings(Section):

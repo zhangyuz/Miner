@@ -16,8 +16,9 @@ caught by ``suspect_split`` and the member is excluded.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from datetime import datetime
 from statistics import fmean, median
 
@@ -368,13 +369,21 @@ def price_confirmation(db: Database, basket: Sequence[BasketMember], as_of: str,
     ``cfg`` defaults to ``load_settings(db).price``. Members are loaded up to the benchmark's newest
     session, not past it.
     """
-    cfg = cfg or load_settings(db).price
+    return confirm_with(partial(load_bars, db), basket, as_of, cfg or load_settings(db).price)
+
+
+BarLoader = Callable[[Iterable[str], str, int], dict[str, list[Bar]]]
+
+
+def confirm_with(load: BarLoader, basket: Sequence[BasketMember], as_of: str, cfg: PriceCfg) -> PriceConfirmation:
+    """``price_confirmation`` with bars from ``load(symbols, until, count)`` (``load_bars`` semantics; the
+    replay passes bars held in memory)."""
     count = bars_needed(cfg)
-    bars = load_bars(db, [cfg.benchmark], as_of, count)
+    bars = load([cfg.benchmark], as_of, count)
     if cfg.benchmark in bars:
         t0 = bars[cfg.benchmark][-1].date
         members = [m.symbol for m in basket if m.symbol != cfg.benchmark]
-        bars.update(load_bars(db, members, t0, count))
+        bars.update(load(members, t0, count))
     return confirm_from_bars(basket, bars, as_of, cfg)
 
 

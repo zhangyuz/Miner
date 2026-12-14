@@ -2,6 +2,7 @@
   "version": 1,
   "fetch_start": "2023-10-01",
   "fit_start": "2024-01-01",
+  "check_start": "2025-05-01",
   "break_start": "2026-09-15",
   "end": "2026-12-12",
   "themes": [

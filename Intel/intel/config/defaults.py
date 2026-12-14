@@ -508,7 +508,10 @@ class StoryClusterCfg(Section):
 class EmailCfg(Section):
     """Email delivery: breaking alerts, pre-market brief, close report (WP7.1, plan
     docs/superpowers/plans/2026-12-13-intel-wp7.1.md). Send times are ``cadence.brief_time`` and
-    ``cadence.close_report_time``; they also bound the brief windows."""
+    ``cadence.close_report_time``; they also bound the brief windows. A brief is sent only on a weekday
+    (ET) from its send time to its last ``runtime.brief_retry_minutes`` retry plus
+    ``send_window_margin_minutes``: a run beat replays after a restart, or a manual run, outside it sends
+    and claims nothing."""
     tz: str = 'America/New_York'              # brief windows and the once-per-day key (ET date)
     max_breaking: Count = 10                  # breaking stories listed in a brief
     max_top_stories: Count = 10
@@ -529,6 +532,7 @@ class EmailCfg(Section):
     prompt_chars: Count = 8000                # brief facts sent to the LLM
     max_html_bytes: Annotated[int, Field(ge=10_000, le=102_000)] = 95_000   # Gmail clips > ~102 KB
     pending_resend_minutes: Minutes = 20      # a claim pending this long was lost in a crash: resend
+    send_window_margin_minutes: Minutes = 60
 
     @model_validator(mode='after')
     def _known_tz(self) -> EmailCfg:

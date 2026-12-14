@@ -181,18 +181,22 @@ def run_discover_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_theme_metrics_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP5.1 ``intel.scoring.attention``: hourly theme metrics."""
-    raise NotWired('WP5.1 attention metrics')
+    """WP5.1 ``intel.scoring.attention``: hourly theme metrics up to the last completed hour."""
+    from intel.scoring import attention
+    return attention.run_theme_metrics_round(db, settings)
 
 
 def run_after_close_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP5.2–5.4: basket/price confirmation, lifecycle stage, rise/fade scores, calls."""
-    raise NotWired('WP5.2-5.4 after-close scoring')
+    """WP5.2–5.4 ``intel.scoring.daily``: price confirmation, lifecycle stage, rise/fade scores, calls for
+    today's trade date (a no-op on non-trading days)."""
+    from intel.scoring import daily
+    return daily.run_after_close_round(db, settings)
 
 
 def run_grade_calls_round(db: Database, settings: IntelSettings) -> RoundResult:
     """WP6.1 ``intel.evaluate.forward``: 5/20-day excess returns of past calls."""
-    raise NotWired('WP6.1 forward grading')
+    from intel.evaluate import forward
+    return forward.run_grade_calls_round(db, settings)
 
 
 def run_premarket_brief(db: Database, settings: IntelSettings) -> RoundResult:

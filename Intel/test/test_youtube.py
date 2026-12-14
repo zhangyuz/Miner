@@ -251,9 +251,13 @@ class TranscribeTest(IntelDbTestCase):
         return transcribe_pending(self.db, cfg, [self.source], api, ytdlp or FakeYtdlp(), now)
 
     def test_transcript_success_marks_transcribed_and_writes_item(self):
+        """The item's fetched_at is its save time, not the round start: a poller already past
+        the round start (items_fetched_since holds back 120 s) would never see it."""
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
         api = FakeApi()
-        result = self.run_round(api)
+        saved_at = NOW + timedelta(minutes=3)
+        with mock.patch('intel.ingest.youtube.utcnow', return_value=saved_at):
+            result = self.run_round(api)
         self.assertTrue(result.ok, result.errors)
         self.assertEqual(result.saved, 1)
         video = self.video('vidA')
@@ -266,7 +270,7 @@ class TranscribeTest(IntelDbTestCase):
                          ('yt:vidA', 'video', self.source.key, self.source.name))
         self.assertEqual((item.title, item.text, item.lang), ('title vidA', video.transcript, 'zh'))
         self.assertEqual((item.url, item.published_at, item.fetched_at),
-                         (video.url, NOW - timedelta(hours=1), NOW))
+                         (video.url, NOW - timedelta(hours=1), saved_at))
         again = self.run_round(api, now=NOW + timedelta(minutes=30))
         self.assertEqual((again.ok, again.saved, len(api.calls)), (True, 0, 1))
         self.assertEqual(len(self.items()), 1)

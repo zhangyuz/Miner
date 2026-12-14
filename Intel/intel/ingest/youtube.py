@@ -283,19 +283,20 @@ def _transcript(api: Any, ytdlp: YtdlpFetch, cfg: YoutubeCfg, video_id: str,
                                f'{short_error(fallback_exc, cfg.error_max_chars)}') from exc
 
 
-def video_item(video: YoutubeVideo, source: Source, now: datetime) -> Item:
+def video_item(video: YoutubeVideo, source: Source, fetched_at: datetime) -> Item:
     """The append-only item of a video whose transcript state is final."""
     return Item(item_id=f'yt:{video.video_id}', kind=ItemKind.VIDEO, source_key=source.key,
-                author=source.name, published_at=video.published_at, fetched_at=now,
+                author=source.name, published_at=video.published_at, fetched_at=fetched_at,
                 title=video.title, text=video.transcript or video.description or video.title,
                 url=video.url,
                 lang=video.transcript_lang.split('-')[0].lower() if video.transcript else '')
 
 
-def _finish(db: Database, video: YoutubeVideo, source: Source, now: datetime, **fields) -> int:
-    """Item first, then the state: a crash in between only repeats an idempotent item write."""
+def _finish(db: Database, video: YoutubeVideo, source: Source, **fields) -> int:
+    """Item first, then the state: a crash in between only repeats an idempotent item write.
+    The item's ``fetched_at`` is the save time, not the round start (pollers)."""
     final = video.model_copy(update=fields)
-    saved = save_items(db, [video_item(final, source, now)])
+    saved = save_items(db, [video_item(final, source, utcnow())])
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
     return saved
 
@@ -306,7 +307,7 @@ def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, 
     fields = {'attempts': attempts, 'last_attempt_at': now, 'last_error': error}
     if attempts >= cfg.min_attempts and now - video.published_at >= timedelta(
             hours=cfg.give_up_hours):
-        return _finish(db, video, source, now, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
+        return _finish(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
     return 0
 
@@ -316,7 +317,7 @@ def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Sour
     """Not yet airing (or private): note it, count no attempt; give up after days."""
     fields = {'last_attempt_at': now, 'last_error': error}
     if now - video.published_at >= timedelta(days=cfg.unplayable_give_up_days):
-        return _finish(db, video, source, now, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
+        return _finish(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
     return 0
 
@@ -357,7 +358,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
             _note_once(result, TRANSCRIPT_FAILED_NOTE)
             write = partial(_missed, db, cfg, video, source, now, error)
         else:
-            write = partial(_finish, db, video, source, now, status=YoutubeStatus.TRANSCRIBED,
+            write = partial(_finish, db, video, source, status=YoutubeStatus.TRANSCRIBED,
                             transcript=got.text[:cfg.transcript_max_chars],
                             transcript_lang=got.lang, transcript_generated=got.generated,
                             attempts=video.attempts + 1, last_attempt_at=now, last_error='')

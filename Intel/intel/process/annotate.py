@@ -43,11 +43,17 @@ _BATCH_EXPIRED_OR_CANCELED_ERRORS = ('expired', 'canceled')
 
 @dataclass
 class AnnotateResult(RoundResult):
-    """``saved`` = items annotated for the first time this round (a replayed batch adds none)."""
-    submitted: int = 0                                   # items sent in new batches
-    batches: list[str] = field(default_factory=list)     # ids of the new batches
-    failed_items: int = 0                                # results that cost an attempt
-    gave_up: int = 0                                     # items that reached max_ann_attempts
+    """``saved`` = items annotated for the first time this round (a replayed batch adds none).
+
+    ``submitted``: items sent in new batches.
+    ``batches``: ids of the new batches.
+    ``failed_items``: results that cost an attempt.
+    ``gave_up``: items that reached max_ann_attempts.
+    """
+    submitted: int = 0
+    batches: list[str] = field(default_factory=list)
+    failed_items: int = 0
+    gave_up: int = 0
 
 
 def annotation_input(item: Item, cfg: AnnotateCfg) -> Item:
@@ -90,9 +96,10 @@ def validate_tickers(ann: Annotation, linker: Linker,
 
 
 def _eligible(settings: IntelSettings, now: datetime) -> dict:
-    """Items waiting for annotation (in flight included)."""
+    """Items waiting for annotation (in flight included). Only linked items qualify: the prompt lists
+    the rule linker's tickers."""
     return {'ann': None,
-            'linked_at': {'$ne': None},     # the prompt lists the rule linker's tickers
+            'linked_at': {'$ne': None},
             'ann_attempts': {'$lt': settings.llm_runtime.max_ann_attempts},
             'published_at': {'$gte': now - timedelta(days=settings.annotate.max_age_days)},
             '$or': [{'text': {'$regex': r'\S'}}, {'title': {'$regex': r'\S'}}]}
@@ -113,11 +120,12 @@ def annotation_backlog(db: Database, settings: IntelSettings, client: LLMClient 
 def _record_failure(db: Database, settings: IntelSettings, item: Item, error: str, *,
                     counts: bool, marker: str, result: AnnotateResult) -> None:
     """Note a failed try on an un-annotated item; ``counts`` adds an attempt unless ``marker`` (the
-    batch) already did. One atomic write of both fields."""
+    batch) already did. One atomic write of both fields. A failure never touches a stored annotation."""
     if item.ann is not None:
-        return                                  # never let a failure touch a stored annotation
-    if marker and item.ann_error.startswith(marker):
-        return                                  # replayed batch: already recorded
+        return
+    replayed_batch_already_recorded = marker and item.ann_error.startswith(marker)
+    if replayed_batch_already_recorded:
+        return
     text = f'{marker} {error}'.strip()[:settings.annotate.error_chars]
     key = {'item_id': item.item_id}
     if not counts:
@@ -132,12 +140,13 @@ def _record_failure(db: Database, settings: IntelSettings, item: Item, error: st
 
 
 def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) -> None:
-    """Tickers first, then the annotation: a stored ``ann`` implies its tickers are merged."""
+    """Tickers first, then the annotation: a stored ``ann`` implies its tickers are merged. The item's
+    story is refreshed too: story tickers are the union of its items'."""
     mentions = validate_tickers(ann, linker, item.tickers)
     key = {'item_id': item.item_id}
     if mentions:
         add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
-        if item.story_id:                       # story tickers are the union of its items'
+        if item.story_id:
             from intel.process.stories import refresh_story
             refresh_story(db, item.story_id)
     set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), ann_error='')
@@ -156,8 +165,9 @@ def _save_batch(db: Database, settings: IntelSettings, linker: Linker, batch: Ba
             continue
         if batch.status == 'ended' and res.outcome == Outcome.OK and res.annotation is not None:
             _save_annotation(db, linker, item, res.annotation)
-            if item.ann is None:
-                result.saved += 1           # a replayed batch rewrites, it does not save anew
+            first_annotation = item.ann is None
+            if first_annotation:
+                result.saved += 1
             continue
         counts = (batch.status == 'ended' and res.outcome != Outcome.RATE_LIMITED
                   and not (res.outcome == Outcome.FAILED and res.error in _BATCH_EXPIRED_OR_CANCELED_ERRORS))
@@ -210,10 +220,10 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
         tried.update(it.item_id for it in items)
         sub = client.submit_annotations([annotation_input(it, cfg) for it in items])
         by_id = {it.item_id: it for it in items}
-        for failed in sub.failed:           # cannot be submitted at all: a real attempt each round
-            if failed.item_id in by_id:
-                _record_failure(db, settings, by_id[failed.item_id], f'submit: {_describe(failed)}',
-                                counts=True, marker='', result=result)
+        for unsubmittable in sub.failed:
+            if unsubmittable.item_id in by_id:
+                _record_failure(db, settings, by_id[unsubmittable.item_id],
+                                f'submit: {_describe(unsubmittable)}', counts=True, marker='', result=result)
         if sub.outcome in _OUTCOMES_THAT_WAIT_FOR_NEXT_ROUND:
             log.warning('annotate submit: %s (%s); backlog kept', sub.outcome, sub.error)
             result.skip(f'annotate submit: {sub.outcome}; backlog kept')

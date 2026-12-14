@@ -31,7 +31,8 @@ last judgement starts a new one (FOMC chatter cannot use up the checks the decis
 Single writer: runs in the enrich chain on ``intel_process`` (concurrency 1); a ``pending`` alert seen at the
 start of a round is a crashed round's claim and is resent at once (at-least-once per channel).
 
-Skip notes (``NOTE_*``) are fixed strings: health mails each distinct note once.
+Skip notes (``NOTE_*``) and the RoundResult error ``ABANDONED`` are fixed strings: health mails each
+distinct note once. ``_monotonic`` is the round budget's elapsed-time source (tests replace it).
 """
 from __future__ import annotations
 
@@ -65,14 +66,14 @@ NOTE_OVER_BUDGET = ('breaking: LLM over its daily budget; multi-author bursts al
                     'flash-only candidates wait')
 NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
-ABANDONED = 'breaking: an alert was abandoned after the retry window'   # RoundResult error (fixed)
+ABANDONED = 'breaking: an alert was abandoned after the retry window'
 NOTE_ABANDONED = 'breaking: an alert could not be sent within its retry window and was abandoned'
 _GAVE_UP = 'retry window passed'
 NOTE_BUDGET = 'breaking: round time budget spent; remaining candidates wait a round'
 NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
                         'the LLM')
 
-_monotonic = time.monotonic       # elapsed-time source of the round budget (tests replace it)
+_monotonic = time.monotonic
 
 
 def _reached_the_api(res: LlmResult) -> bool:
@@ -82,7 +83,7 @@ def _reached_the_api(res: LlmResult) -> bool:
 
 _FAMILY = {SourceKind.X_LIST.value: 'x', SourceKind.X_ACCOUNT.value: 'x', SourceKind.RSS.value: 'news',
            SourceKind.GDELT.value: 'news', SourceKind.YOUTUBE.value: 'youtube'}
-_UTC = TypeAdapter(UtcDatetime)     # aware -> naive UTC, millisecond precision (what Mongo stores)
+_AS_MONGO_STORES_IT_NAIVE_UTC_MS = TypeAdapter(UtcDatetime)
 _MILESTONE = re.compile(r'^\[authors>=(\d+)\]')
 
 
@@ -194,6 +195,7 @@ def build_prompt(story: Story, items: Sequence[Item], peak: int, trigger: str,
 
 @dataclass(frozen=True)
 class PayloadItem:
+    """One item shown in an alert; ``text`` is cut to ``breaking.prompt_item_chars``."""
     item_id: str
     kind: str
     source_key: str
@@ -201,7 +203,7 @@ class PayloadItem:
     author: str
     published_at: datetime
     title: str
-    text: str                       # cut to ``breaking.prompt_item_chars``
+    text: str
     url: str
 
 
@@ -280,11 +282,12 @@ class BreakingResult(RoundResult):
 
 @dataclass
 class _Candidate:
+    """A story to judge; items published at/after ``since`` (the burst start) are the burst."""
     story: Story
     items: list[Item]
     peak: int
     trigger: str
-    since: datetime                     # burst start: items published at/after it are the burst
+    since: datetime
 
     @property
     def sid(self) -> str:
@@ -310,7 +313,7 @@ class _Round:
         self.flash_since = now - timedelta(minutes=self.cfg.flash_max_age_minutes)
         self.candidate_item_since = min(self.burst_since, self.flash_since)
         self.roots: dict[str, str] = {}
-        self.alerted: dict[str, Alert] = {}      # root story id -> its (earliest) breaking alert
+        self.earliest_alert_by_root: dict[str, Alert] = {}
         self._sources: dict[str, Source] | None = None
 
     def note(self, msg: str) -> None:
@@ -443,7 +446,7 @@ class _Round:
         horizon = min(self.now - lookback, self.candidate_item_since) - timedelta(minutes=cfg.send_retry_minutes)
         for alert in find(self.db, Alert, {'kind': _KIND, 'created_at': {'$gte': horizon}},
                           sort=[('created_at', 1), ('alert_id', 1)]):
-            self.alerted.setdefault(self.root(alert.ref_id), alert)
+            self.earliest_alert_by_root.setdefault(self.root(alert.ref_id), alert)
 
     def deliver_pending(self) -> None:
         """Retry unsent alerts claimed within ``send_retry_minutes``; one just past it is abandoned (marked
@@ -479,7 +482,7 @@ class _Round:
         cutoff = self.candidate_item_since - timedelta(minutes=self.cfg.send_retry_minutes)
         for story in find(self.db, Story, {'last_seen': {'$gte': cutoff}, 'breaking': True}):
             root_id = self.root(story.story_id)
-            if root_id in self.alerted:
+            if root_id in self.earliest_alert_by_root:
                 continue
             try:
                 if root_id != story.story_id:
@@ -497,7 +500,7 @@ class _Round:
     def follow(self) -> None:
         """Move flags to merge survivors; append author-milestone updates."""
         cfg = self.cfg
-        for root_id, alert in list(self.alerted.items()):
+        for root_id, alert in list(self.earliest_alert_by_root.items()):
             try:
                 root = get(self.db, Story, story_id=root_id)
                 if root is None or root.merged_into is not None:
@@ -560,7 +563,7 @@ class _Round:
                 if story is not None and story.merged_into is None and not story.breaking and \
                         story.last_seen >= self.candidate_item_since:
                     stories[sid] = story
-        stories = {sid: s for sid, s in stories.items() if sid not in self.alerted}
+        stories = {sid: s for sid, s in stories.items() if sid not in self.earliest_alert_by_root}
         self.memory.prune(self.db, self.candidate_item_since - timedelta(minutes=cfg.hold_minutes))
         flash_ids: set[str] = set()
         flt = self.flash_filter()
@@ -584,7 +587,7 @@ class _Round:
     def recent(self) -> list[RecentAlert]:
         since = self.now - timedelta(hours=self.cfg.dedup_hours)
         rows = []
-        for root_id, alert in self.alerted.items():
+        for root_id, alert in self.earliest_alert_by_root.items():
             if alert.created_at < since:
                 continue
             story = get(self.db, Story, story_id=root_id)
@@ -693,7 +696,7 @@ class _Round:
             self._count_request(cand)
         if res.ok:
             verdict = res.value
-            duplicate = verdict.duplicate_of and self.root(verdict.duplicate_of) in self.alerted
+            duplicate = verdict.duplicate_of and self.root(verdict.duplicate_of) in self.earliest_alert_by_root
             if verdict.new_event and verdict.market_relevant and not duplicate:
                 self.alert(cand, verdict)
                 return
@@ -701,7 +704,7 @@ class _Round:
                      verdict.duplicate_of, verdict.reason)
             self._reject(cand)
             if duplicate and (verdict.market_relevant or verdict.new_event):
-                self.related(verdict.duplicate_of, cand)     # same event family: an update, never an alert
+                self.related(verdict.duplicate_of, cand)
             return
         log.warning('breaking confirm of %s: %s %s', cand.sid, res.outcome, res.error)
         if res.outcome == Outcome.UNAVAILABLE:
@@ -749,15 +752,16 @@ class _Round:
     def _unconfirmed_last_hour(self) -> int:
         since = self.now - timedelta(hours=1)
         count = 0
-        for alert in self.alerted.values():
+        for alert in self.earliest_alert_by_root.values():
             if alert.created_at >= since:
                 story = get(self.db, Story, story_id=alert.ref_id)
                 count += story is not None and story.breaking_confirmed_at is None
         return count
 
     def related(self, story_id: str, cand: _Candidate) -> None:
-        """A story the LLM matched to an alerted one: a bounded 'related coverage' update."""
-        alert = self.alerted.get(self.root(story_id))
+        """A story the LLM matched to an alerted one is the same event family: a bounded 'related
+        coverage' update, never an alert."""
+        alert = self.earliest_alert_by_root.get(self.root(story_id))
         if alert is None:
             return
         current = get(self.db, Alert, alert_id=alert.alert_id)
@@ -803,7 +807,7 @@ class _Round:
         existing = self.family_alert(story.story_id)
         if existing is not None:
             log.warning('breaking story %s: its family already has alert %s', story.story_id, existing.alert_id)
-            self.alerted[story.story_id] = existing
+            self.earliest_alert_by_root[story.story_id] = existing
             return
         aid = alert_id(_KIND, story.story_id)
         if not insert_new(self.db, [Alert(alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id,
@@ -814,12 +818,13 @@ class _Round:
         (self.result.alerted if story.breaking_confirmed_at else self.result.unconfirmed).append(
             story.story_id)
         authors = self.authors_since(items, self.now)
-        reached = [m for m in self.cfg.update_author_milestones if authors >= m]
-        if reached:     # milestones already passed at alert time are not news later
+        passed_at_alert_time = [m for m in self.cfg.update_author_milestones if authors >= m]
+        if passed_at_alert_time:
+            milestone = passed_at_alert_time[-1]
             add_to_set(self.db, Alert, {'alert_id': aid}, updates=[AlertUpdate(
-                at=self.now, text=f'[authors>={reached[-1]}] 提醒时已有 {authors} 位独立作者')])
+                at=self.now, text=f'[authors>={milestone}] 提醒时已有 {authors} 位独立作者')])
         alert = get(self.db, Alert, alert_id=aid)
-        self.alerted[story.story_id] = alert
+        self.earliest_alert_by_root[story.story_id] = alert
         self.deliver(alert, self.payload(alert, story, items, trigger=trigger))
 
 
@@ -830,7 +835,8 @@ def run_breaking_round(db: Database, settings: IntelSettings, client: LLMClient,
     """One breaking round (see the module docstring). ``cluster`` is the stories round's result, a hint
     only: the scan of recent stories finds the same candidates without it."""
     result = BreakingResult()
-    rnd = _Round(db, settings, client, senders, _UTC.validate_python(now) if now else utcnow(),
+    round_now = _AS_MONGO_STORES_IT_NAIVE_UTC_MS.validate_python(now) if now else utcnow()
+    rnd = _Round(db, settings, client, senders, round_now,
                  _MEMORY if memory is None else memory, result)
     try:
         rnd.load_alerts()

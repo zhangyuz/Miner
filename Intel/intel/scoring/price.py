@@ -81,16 +81,24 @@ DAILY_COLLECTION = 'ticker_daily_info'
 
 @dataclass(frozen=True)
 class Bar:
-    date: str                 # YYYYMMDD session date
-    close: float              # adjusted close, finite and > 0
-    volume: float | None      # None when the stored volume is missing or not finite
-    split: float = 0.0        # stored ``stock_splits`` on this day (0: none recorded)
+    """One daily session of a symbol as read from ``ticker_daily_info``.
+
+    ``date``: YYYYMMDD session date.
+    ``close``: adjusted close, finite and > 0.
+    ``volume``: None when the stored volume is missing or not finite.
+    ``split``: stored ``stock_splits`` on this day (0: none recorded).
+    """
+    date: str
+    close: float
+    volume: float | None
+    split: float = 0.0
 
 
 def _check_trade_date(value: str) -> str:
+    """``value`` if it is a real YYYYMMDD date; ValueError otherwise (also for 20261311)."""
     if not isinstance(value, str) or len(value) != 8 or not value.isdigit():
         raise ValueError(f'trade date must be YYYYMMDD, got {value!r}')
-    datetime.strptime(value, '%Y%m%d')          # raises ValueError for 20261311
+    datetime.strptime(value, '%Y%m%d')
     return value
 
 
@@ -127,6 +135,8 @@ def _bar(doc: dict) -> Bar | None:
 
 def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: bool,
           count: int) -> dict[str, list[Bar]]:
+    """Up to ``count`` valid distinct-date bars per symbol (0: no limit); invalid or repeated rows do
+    not count against ``count``."""
     out: dict[str, list[Bar]] = {}
     for sym in sorted(set(symbols)):
         cursor = (db[DAILY_COLLECTION]
@@ -136,11 +146,11 @@ def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: b
         if count:
             cursor = cursor.batch_size(count)
         bars: dict[str, Bar] = {}
-        for doc in cursor:              # invalid or repeated rows do not count against ``count``
+        for doc in cursor:
             bar = _bar(doc)
             if bar is not None and bar.date not in bars:
                 bars[bar.date] = bar
-                if len(bars) == count:      # count 0: no limit
+                if len(bars) == count:
                     break
         cursor.close()
         if bars:
@@ -355,12 +365,13 @@ def price_confirmation(db: Database, basket: Sequence[BasketMember], as_of: str,
                        cfg: PriceCfg | None = None) -> PriceConfirmation:
     """Load the bars ``basket`` and the benchmark need up to ``as_of`` and confirm (read-only).
 
-    ``cfg`` defaults to ``load_settings(db).price``.
+    ``cfg`` defaults to ``load_settings(db).price``. Members are loaded up to the benchmark's newest
+    session, not past it.
     """
     cfg = cfg or load_settings(db).price
     count = bars_needed(cfg)
     bars = load_bars(db, [cfg.benchmark], as_of, count)
-    if cfg.benchmark in bars:     # members up to the benchmark's newest session, not past it
+    if cfg.benchmark in bars:
         t0 = bars[cfg.benchmark][-1].date
         members = [m.symbol for m in basket if m.symbol != cfg.benchmark]
         bars.update(load_bars(db, members, t0, count))

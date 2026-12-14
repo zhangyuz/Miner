@@ -540,7 +540,10 @@ class ThemeAssignCfg(Section):
     # centroid = normalise(seed_weight x seed + sum of window story vectors): the seed counts as this many
     # stories, so one borderline story moves the centroid a small step (spec §9.3); 0 = plain story mean
     seed_weight: Annotated[float, Field(ge=0)] = 3.0
-    merge_threshold: Cosine = 0.9             # two live themes' centroids at/above: merge (no LLM check)
+    # two live themes' centroids at/above: merge. Effectively OFF until merges are LLM-confirmed: the WP4.1
+    # review measured real duplicates at 0.66-0.86 and distinct siblings at 0.58-0.73, so no safe
+    # vector-only threshold exists; 0.9 only catches near-identical themes.
+    merge_threshold: Cosine = 0.9
     merge_search_limit: Count = 5
     split_drift: Cosine = 0.7                 # cosine(centroid, seed) below: split_candidate
     basket_min_stories: Count = 2             # a symbol joins a basket with at least this many story votes

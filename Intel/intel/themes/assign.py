@@ -1,24 +1,32 @@
 """Story → theme assignment (spec §9.3 step 2; plan docs/superpowers/plans/2026-12-13-intel-wp4.1-4.3.md).
 
-``run_assign_round`` takes live stories (``merged_into`` null) that were never assigned (``assigned_at`` null,
-oldest first) or were *touched* since: a member item has ``clustered_at`` later than the story's
-``assigned_at``. Touches are found from items clustered after the round cursor (``intel_state`` row
-``assign_themes_cursor``; its ``watermark`` is the start of the last round that handled every touched story).
+**Which stories.** Live stories (``merged_into`` null) never assigned (``assigned_at`` null, oldest first) and
+stories *touched* since: a member item has ``clustered_at`` later than the story's ``assigned_at``. Touches are
+found from at most ``touched_scan_limit`` items clustered after the round cursor (``intel_state`` row
+``assign_themes_cursor``). ``pending_share`` of ``max_per_round`` is kept for never-assigned stories, so
+re-touched stories cannot starve new ones; stories deferred last round sit this round's window out. The cursor
+advances (to the round start, or to the scan's boundary) once every touched story it covers was written.
 
-Per story: its vector is the normalised mean of its distinct members' vectors (a retweet of a member is a
-duplicate); the nearest active/dormant themes by ``centroid`` are resolved in Mongo to their live root (a merged
-theme is followed to its survivor; a point without a Mongo theme is ignored). Best cosine ≥ ``assign_threshold``
-→ primary (the current primary is kept within ``keep_margin``), the others ≥ ``secondary_threshold`` →
-secondary; a best cosine in ``[ambiguous_low, assign_threshold)`` → the LLM judge (purpose ``theme_assign``, schema
-``ThemeJudgeOut`` below); lower → the unassigned pool (``assigned_at`` set, no theme), which discovery (WP4.2)
-clusters. Without a usable LLM the band goes to the pool too (spec §9.5: assignment works without the LLM).
+**Decision.** A story's vector is the normalised mean of its newest distinct members' vectors (a retweet of a
+member is a duplicate); the nearest active/dormant themes by ``centroid`` are resolved in Mongo to their live root
+(a merged theme is followed to its survivor; a point without a Mongo theme is ignored). Best cosine ≥
+``assign_threshold`` → primary (the current primary is kept within ``keep_margin``), the others ≥
+``secondary_threshold`` → secondary. A best cosine in ``[ambiguous_low, assign_threshold)`` (the band): the
+current primary is kept, without a call, while it is one of the candidates; else the remembered verdict is
+reused while the candidate set is unchanged; else the LLM judge (purpose ``theme_assign``, schema
+``ThemeJudgeOut``) decides, ``judge_max_stories`` per call and ``judge_calls_per_round`` calls; the rest waits
+(at most ``judge_max_defers`` rounds). Without a verdict (no LLM, over budget, rate limited, any failure, waited
+too long) a story keeps the themes it has; only a story that never had one stays in the pool. Lower → the
+unassigned pool (``assigned_at`` set, no theme), which discovery (WP4.2) clusters.
 
-Writes per story: Qdrant payload ``theme_ids`` of its items → ``primary_theme_id``/``secondary_theme_ids``/
-``assigned_at`` (one ``set_fields``, the commit point). Then each touched theme is refreshed from Mongo
-(``refresh_theme``: ``last_active``, reactivation of a dormant theme, centroid = the same equal-weight mean of
-recent story vectors that ``rebuild_vectors`` computes), including the themes of every story assigned since the
-cursor (a crash before the refresh is repaired by the next round). Then the cursor. Nothing is incremented, so a
-replay converges. Single writer: assignment, discovery and maintenance run on ``intel_process`` (concurrency 1).
+**Writes.** First the round memory (``intel_state`` row ``assign_themes_memory``: themes still to refresh,
+remembered verdicts, deferrals; JSON in ``last_error`` until a contract field exists), with every theme the
+writes will change (old and new); then per story the Qdrant payload ``theme_ids`` of its items →
+``primary_theme_id``/``secondary_theme_ids``/``assigned_at`` (one ``set_fields``, the commit point; a failed
+story is reported and the others go on); then each owed theme is refreshed from Mongo (``refresh_theme``:
+``last_active``, reactivation, centroid = normalise(``seed_weight`` x seed + window story vectors), the rule
+``rebuild_vectors`` applies too) and struck from the memory; then the cursor. Nothing is incremented, so a replay
+converges. Single writer: assignment, discovery and maintenance run on ``intel_process`` (concurrency 1).
 """
 from __future__ import annotations
 

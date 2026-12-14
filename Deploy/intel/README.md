@@ -33,3 +33,22 @@ Read-only CLIs that do not load the model (`python -m intel.sources ...`) may us
 | `/home/miner/intel/x_accounts.db` | intel-data | twscrape account pool (`INTEL_X_POOL_DB`) |
 | `/home/miner/intel/gdelt` | intel-data | GDELT response cache (`INTEL_GDELT_CACHE_DIR`) |
 | `/home/miner/models/fastembed` | intel-models | embedding model files (`INTEL_EMBED_CACHE_DIR`) |
+
+## Reaching Qdrant
+
+Qdrant has no API key, so it is not published on the host (any local process or a DNS-rebinding web
+page could otherwise delete collections). It answers only on the compose network as
+`http://miner-qdrant:6333`. To look at it:
+
+```bash
+# from the intel container (has qdrant-client; does not load the model)
+docker exec miner-intel python -c \
+    "from qdrant_client import QdrantClient; c = QdrantClient(url='http://miner-qdrant:6333'); print(c.get_collections()); print(c.get_aliases())"
+
+# or a temporary loopback port-forward for the web UI / REST (stop it when done)
+docker run --rm -p 127.0.0.1:6333:6333 --network miner_default alpine/socat \
+    TCP-LISTEN:6333,fork,reuseaddr TCP:miner-qdrant:6333
+```
+
+The network is `<project>_default` (`miner_default` for `--project-name miner`); check with
+`docker network ls`.

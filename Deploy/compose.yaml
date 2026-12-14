@@ -299,7 +299,8 @@ services:
         max-size: "20m"
         max-file: "5"
 
-  # Vector index for intel (rebuildable from Mongo). Loopback only.
+  # Vector index for intel (rebuildable from Mongo). Not published on the host (no API key): reach
+  # it on the compose network, see Deploy/intel/README.md.
   qdrant:
     profiles: [intel]
     image: qdrant/qdrant:v1.20.3
@@ -321,8 +322,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    ports:
-      - "127.0.0.1:6333:6333"
 
 volumes:
   miner-dev:

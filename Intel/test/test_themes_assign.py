@@ -69,7 +69,7 @@ class HelpersTest(ThemeDbTest):
         self.assertVec(got[sid(2)], e(2))
         self.assertNotIn(sid(3), got)
         capped = story_vectors(self.db, self.vectors, [sid(1)], max_items=1)
-        self.assertVec(capped[sid(1)], e(0))                    # oldest first
+        self.assertVec(capped[sid(1)], e(1))                    # the newest items
 
     def test_centroid_matches_rebuild(self):
         th = self.theme(1, e(0))

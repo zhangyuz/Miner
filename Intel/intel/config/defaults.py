@@ -527,7 +527,7 @@ class ThemeAssignCfg(Section):
     judge_items_per_story: Count = 2          # item texts shown per story
     judge_item_chars: Count = 200             # each cut to this length
     judge_theme_chars: Count = 160            # theme description cut to this length
-    story_max_items: Count = 200              # items averaged into a story vector (oldest first)
+    story_max_items: Count = 200              # newest items averaged into a story vector
     centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
     merge_threshold: Cosine = 0.9             # two live themes' centroids at/above: merge (no LLM check)
     merge_search_limit: Count = 5

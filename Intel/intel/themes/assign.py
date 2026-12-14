@@ -139,7 +139,7 @@ def members_of(db: Database, story_ids: Sequence[str]) -> dict[str, list[Item]]:
 
 def _vectors_from_members(vectors: VectorStore, members: dict[str, list[Item]],
                           max_items: int) -> dict[str, list[float]]:
-    chosen = {sid: [i.item_id for i in distinct_members(items)][:max_items]
+    chosen = {sid: [i.item_id for i in distinct_members(items)][-max_items:]   # the newest
               for sid, items in members.items()}
     ids = [i for group in chosen.values() for i in group]
     vecs: dict[str, list[float]] = {}
@@ -156,7 +156,7 @@ def _vectors_from_members(vectors: VectorStore, members: dict[str, list[Item]],
 def story_vectors(db: Database, vectors: VectorStore, story_ids: Sequence[str],
                   max_items: int) -> dict[str, list[float]]:
     """Story vector per story id: normalised mean of its distinct members' vectors (at most
-    ``max_items``, oldest first). Stories without any stored vector are left out."""
+    ``max_items``, the newest). Stories without any stored vector are left out."""
     return _vectors_from_members(vectors, members_of(db, story_ids), max_items)
 
 

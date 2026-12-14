@@ -1,0 +1,510 @@
+"""Story → theme assignment (spec §9.3 step 2; plan docs/superpowers/plans/2026-12-13-intel-wp4.1-4.3.md).
+
+``run_assign_round`` takes live stories (``merged_into`` null) that were never assigned (``assigned_at`` null,
+oldest first) or were *touched* since: a member item has ``clustered_at`` later than the story's
+``assigned_at``. Touches are found from items clustered after the round cursor (``intel_state`` row
+``assign_themes_cursor``; its ``watermark`` is the start of the last round that handled every touched story).
+
+Per story: its vector is the normalised mean of its distinct members' vectors (a retweet of a member is a
+duplicate); the nearest active/dormant themes by ``centroid`` are resolved in Mongo to their live root (a merged
+theme is followed to its survivor; a point without a Mongo theme is ignored). Best cosine ≥ ``assign_threshold``
+→ primary (the current primary is kept within ``keep_margin``), the others ≥ ``secondary_threshold`` →
+secondary; a best cosine in ``[ambiguous_low, assign_threshold)`` → the LLM judge (``theme_judge``, schema
+``ThemeJudgeOut`` below); lower → the unassigned pool (``assigned_at`` set, no theme), which discovery (WP4.2)
+clusters. Without a usable LLM the band goes to the pool too (spec §9.5: assignment works without the LLM).
+
+Writes per story: Qdrant payload ``theme_ids`` of its items → ``primary_theme_id``/``secondary_theme_ids``/
+``assigned_at`` (one ``set_fields``, the commit point). Then each touched theme is refreshed from Mongo
+(``refresh_theme``: ``last_active``, reactivation of a dormant theme, centroid = the same equal-weight mean of
+recent story vectors that ``rebuild_vectors`` computes), including the themes of every story assigned since the
+cursor (a crash before the refresh is repaired by the next round). Then the cursor. Nothing is incremented, so a
+replay converges. Single writer: assignment, discovery and maintenance run on ``intel_process`` (concurrency 1).
+"""
+from __future__ import annotations
+
+import logging
+import re
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field
+from pymongo.database import Database
+
+from intel.config.defaults import IntelSettings
+from intel.contracts import (Item, LineageEvent, RoundResult, StageState, Story, Theme, ThemeStage,
+                             ThemeStatus, utcnow)
+from intel.llm.base import LLMClient
+from intel.process.embed import rebuild_running
+from intel.store import find, get, set_fields, upsert
+from intel.store.rebuild_vectors import theme_vectors
+from intel.store.vectors import VectorStore
+
+log = logging.getLogger(__name__)
+
+CURSOR = 'assign_themes_cursor'          # intel_state row; watermark = start of the last complete round
+LIVE = (ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value)
+_VECTOR_PAGE = 1000                      # item vectors read per Qdrant request
+_WS = re.compile(r'\s+')
+
+# Skip notes are fixed strings: health mails each distinct note once, so ids go to the log only.
+REBUILD_NOTE = 'assign: vector rebuild in progress; assignment skipped'
+NO_VECTOR_NOTE = 'assign: stories without item vectors (unassigned pool)'
+JUDGE_DOWN_NOTE = 'assign: LLM judge unavailable; ambiguous stories left unassigned'
+
+
+# ---------------------------------------------------------------- LLM judge schema and prompt
+
+class _Out(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+
+class JudgeVerdict(_Out):
+    story: str = Field(description='the story label, e.g. S1')
+    theme_id: str | None = Field(description="one of the story's candidate theme ids, or null if none fits")
+    reason: str = Field(description='one short sentence')
+
+
+class ThemeJudgeOut(_Out):
+    verdicts: list[JudgeVerdict] = Field(description='one verdict per story label')
+
+
+JUDGE_SYSTEM = """\
+You assign market news stories to existing market narratives ("themes") of a US stock-market intelligence tool.
+A theme is a narrative that runs for weeks (for example "AI data-center power demand" or "GLP-1 weight-loss
+drugs"); a story is one event reported by one or more posts or articles.
+
+For every story you get its texts and a few candidate themes (id, names, description, keywords). Return the id
+of the candidate theme the story is clearly part of, or null when none fits. Mentioning the same company or
+sector is not enough: the story must be about the theme's narrative. Do not pick a theme that is not among the
+story's candidates. Answer every story label exactly once."""
+
+
+def _clip(text: str, limit: int) -> str:
+    return _WS.sub(' ', text).strip()[:limit]
+
+
+def judge_prompt(entries: Sequence[tuple[str, Story, Sequence[Item], Sequence[Theme]]],
+                 settings: IntelSettings) -> str:
+    """User prompt for one judge call: the candidate themes once, then each labelled story."""
+    cfg = settings.theme_assign
+    themes: dict[str, Theme] = {}
+    for _, _, _, cands in entries:
+        for theme in cands:
+            themes.setdefault(theme.theme_id, theme)
+    lines = ['Themes:']
+    for theme in themes.values():
+        keywords = ', '.join(theme.keywords) or '-'
+        lines.append(f'[{theme.theme_id}] {theme.name_zh} / {theme.name_en} — '
+                     f'{_clip(theme.description, cfg.judge_item_chars) or "-"} Keywords: {keywords}')
+    lines += ['', 'Stories:']
+    for label, story, members, cands in entries:
+        lines.append(f'[{label}] candidates: {", ".join(t.theme_id for t in cands)}')
+        if story.title_zh:
+            lines.append(f'- {_clip(story.title_zh, cfg.judge_item_chars)}')
+        for item in members[:cfg.judge_items_per_story]:
+            lines.append(f'- {_clip(item.title or item.text, cfg.judge_item_chars)}')
+    return '\n'.join(lines)
+
+
+# ---------------------------------------------------------------- vectors
+
+def mean_vector(vecs: Sequence[Sequence[float]]) -> list[float] | None:
+    """Normalised mean (as ``rebuild_vectors`` computes it), or None when empty or cancelling out."""
+    if not len(vecs):
+        return None
+    mean = np.mean(np.asarray(vecs, dtype=float), axis=0)
+    norm = float(np.linalg.norm(mean))
+    return (mean / norm).tolist() if norm > 1e-12 else None
+
+
+def distinct_members(items: Sequence[Item]) -> list[Item]:
+    """Members that are not retweets of another member (those duplicate the original's vector)."""
+    ids = {i.item_id for i in items}
+    return [i for i in items if i.retweeted_id not in ids]
+
+
+def members_of(db: Database, story_ids: Sequence[str]) -> dict[str, list[Item]]:
+    """Member items by story, oldest first."""
+    out: dict[str, list[Item]] = defaultdict(list)
+    if story_ids:
+        for item in find(db, Item, {'story_id': {'$in': list(story_ids)}},
+                         sort=[('published_at', 1), ('item_id', 1)]):
+            out[item.story_id].append(item)
+    return out
+
+
+def _vectors_from_members(vectors: VectorStore, members: dict[str, list[Item]],
+                          max_items: int) -> dict[str, list[float]]:
+    chosen = {sid: [i.item_id for i in distinct_members(items)][:max_items]
+              for sid, items in members.items()}
+    ids = [i for group in chosen.values() for i in group]
+    vecs: dict[str, list[float]] = {}
+    for start in range(0, len(ids), _VECTOR_PAGE):
+        vecs.update(vectors.item_vectors(ids[start:start + _VECTOR_PAGE]))
+    out = {}
+    for sid, group in chosen.items():
+        mean = mean_vector([vecs[i] for i in group if i in vecs])
+        if mean is not None:
+            out[sid] = mean
+    return out
+
+
+def story_vectors(db: Database, vectors: VectorStore, story_ids: Sequence[str],
+                  max_items: int) -> dict[str, list[float]]:
+    """Story vector per story id: normalised mean of its distinct members' vectors (at most
+    ``max_items``, oldest first). Stories without any stored vector are left out."""
+    return _vectors_from_members(vectors, members_of(db, story_ids), max_items)
+
+
+# ---------------------------------------------------------------- themes
+
+def live_theme(db: Database, theme_id: str | None) -> Theme | None:
+    """The live theme ``theme_id`` is, or was merged into (followed transitively); None if missing."""
+    seen: set[str] = set()
+    while theme_id and theme_id not in seen:
+        seen.add(theme_id)
+        theme = get(db, Theme, theme_id=theme_id)
+        if theme is None:
+            return None
+        if theme.merged_into is None:
+            return theme
+        theme_id = theme.merged_into
+    return None
+
+
+def theme_centroid(db: Database, settings: IntelSettings, vectors: VectorStore,
+                   theme: Theme) -> list[float] | None:
+    """The theme's centroid from its live primary stories, as ``rebuild_vectors.theme_vectors`` computes it
+    (equal weight per story, ``last_seen`` within ``embed.centroid_days`` before ``last_active``, else all of
+    them), over at most ``centroid_max_stories`` most recent stories. None when it has no story vector."""
+    cfg = settings.theme_assign
+    base = {'primary_theme_id': theme.theme_id, 'merged_into': None}
+    order = [('last_seen', -1), ('story_id', 1)]
+    since = theme.last_active - timedelta(days=settings.embed.centroid_days)
+    stories = find(db, Story, {**base, 'last_seen': {'$gte': since}}, sort=order,
+                   limit=cfg.centroid_max_stories) or \
+        find(db, Story, base, sort=order, limit=cfg.centroid_max_stories)
+    if not stories:
+        return None
+    by_id = {s.story_id: s for s in stories}
+    means = story_vectors(db, vectors, list(by_id), cfg.story_max_items)
+    got = theme_vectors(theme, by_id, means, settings.embed.centroid_days)
+    return None if got is None else got[0]
+
+
+def set_story_themes(db: Database, vectors: VectorStore, story_id: str, primary: str | None,
+                     secondary: Sequence[str], now: datetime,
+                     item_ids: Sequence[str] | None = None) -> None:
+    """Record a story's themes: its items' Qdrant payload ``theme_ids`` first (primary first), then
+    ``primary_theme_id``/``secondary_theme_ids``/``assigned_at`` in one write (the commit point).
+    ``primary`` None = unassigned pool. Discovery (WP4.2) uses this for the stories of a new theme."""
+    secondary = [t for t in dict.fromkeys(secondary) if t != primary]
+    if primary is None and secondary:
+        raise ValueError('a story without a primary theme has no secondary themes')
+    if item_ids is None:
+        item_ids = [i.item_id for i in find(db, Item, {'story_id': story_id})]
+    vectors.set_item_payload(list(item_ids), theme_ids=([primary] if primary else []) + secondary)
+    set_fields(db, Story, {'story_id': story_id}, primary_theme_id=primary,
+               secondary_theme_ids=secondary, assigned_at=now)
+
+
+def refresh_theme(db: Database, settings: IntelSettings, vectors: VectorStore, theme_id: str,
+                  now: datetime) -> bool:
+    """Bring one live theme up to date with its stories (idempotent). Returns True if it was reactivated.
+
+    ``last_active`` = max(current, latest ``last_seen`` of its live primary/secondary stories). A dormant
+    theme whose ``last_active`` is within ``theme.dormant_after_hours`` of ``now`` is reactivated (status,
+    ``reactivated_at``, stage dormant → nascent, lineage) in one write. Then the Qdrant point: centroid
+    recomputed (kept when it has no story vector), status and ``last_active``; a missing point is written
+    with seed = centroid. Merged or missing themes are left alone."""
+    theme = get(db, Theme, theme_id=theme_id)
+    if theme is None or theme.status == ThemeStatus.MERGED:
+        return False
+    latest = find(db, Story, {'merged_into': None, '$or': [{'primary_theme_id': theme_id},
+                                                            {'secondary_theme_ids': theme_id}]},
+                  sort=[('last_seen', -1)], limit=1)
+    updates: dict = {}
+    if latest and latest[0].last_seen > theme.last_active:
+        updates['last_active'] = latest[0].last_seen
+    last_active = updates.get('last_active', theme.last_active)
+    reactivated = theme.status == ThemeStatus.DORMANT and \
+        now - last_active < timedelta(hours=settings.theme.dormant_after_hours)
+    if reactivated:
+        updates.update(status=ThemeStatus.ACTIVE.value, reactivated_at=now,
+                       lineage=[*theme.lineage, LineageEvent(at=now, op='reactivate')])
+        if theme.stage == ThemeStage.DORMANT:
+            updates['stage'] = ThemeStage.NASCENT.value
+    if updates:
+        set_fields(db, Theme, {'theme_id': theme_id}, **updates)
+        theme = get(db, Theme, theme_id=theme_id)
+        log.info('theme %s: %s', theme_id, sorted(updates))
+    centroid = theme_centroid(db, settings, vectors, theme)
+    if centroid is not None and vectors.theme_vector(theme_id) is None:
+        log.warning('theme %s had no Qdrant point; written with seed = centroid', theme_id)
+        vectors.upsert_theme(theme_id, centroid=centroid, seed=centroid, status=theme.status,
+                             last_active=theme.last_active)
+    else:
+        vectors.update_theme(theme_id, centroid=centroid, status=theme.status,
+                             last_active=theme.last_active)
+    return reactivated
+
+
+# ---------------------------------------------------------------- round
+
+@dataclass
+class AssignResult(RoundResult):
+    """``saved`` = stories written. ``assigned``: given a primary theme; ``pooled``: left in the unassigned
+    pool; ``deferred``: ambiguous stories waiting for the next round's judge budget; ``judged``: stories sent
+    to the LLM; ``themes``: themes refreshed; ``reactivated``: dormant themes made active again."""
+    assigned: list[str] = field(default_factory=list)
+    pooled: list[str] = field(default_factory=list)
+    deferred: list[str] = field(default_factory=list)
+    judged: int = 0
+    themes: list[str] = field(default_factory=list)
+    reactivated: list[str] = field(default_factory=list)
+
+
+@dataclass
+class _Decision:
+    story: Story
+    primary: str | None = None
+    secondary: list[str] = field(default_factory=list)
+    candidates: list[Theme] = field(default_factory=list)    # ambiguous band, best first
+
+
+class _Round:
+
+    def __init__(self, db: Database, settings: IntelSettings, vectors: VectorStore,
+                 client: LLMClient | None, result: AssignResult, now: datetime):
+        self.db, self.settings, self.vectors, self.client = db, settings, vectors, client
+        self.cfg = settings.theme_assign
+        self.result, self.now = result, now
+        self._themes: dict[str, Theme | None] = {}
+        self.touched_themes: set[str] = set()
+
+    def theme(self, theme_id: str | None) -> Theme | None:
+        if not theme_id:
+            return None
+        if theme_id not in self._themes:
+            self._themes[theme_id] = live_theme(self.db, theme_id)
+        return self._themes[theme_id]
+
+    def root_story(self, story_id: str) -> Story | None:
+        seen: set[str] = set()
+        story = None
+        while story_id and story_id not in seen:
+            seen.add(story_id)
+            story = get(self.db, Story, story_id=story_id)
+            if story is None or story.merged_into is None:
+                return story
+            story_id = story.merged_into
+        return None
+
+    # ------------------------------------------------------------ selection
+
+    def cursor(self) -> tuple[datetime | None, bool]:
+        """(watermark, stored). Without a stored cursor: the earliest ``assigned_at`` (over-inclusive)."""
+        state = get(self.db, StageState, name=CURSOR)
+        if state is not None and state.watermark is not None:
+            return state.watermark, True
+        first = find(self.db, Story, {'assigned_at': {'$ne': None}}, sort=[('assigned_at', 1)], limit=1)
+        return (first[0].assigned_at if first else None), False
+
+    @staticmethod
+    def _since(watermark: datetime, stored: bool) -> dict:
+        return {'$gt' if stored else '$gte': watermark}
+
+    def touched(self, watermark: datetime | None, stored: bool) -> list[Story]:
+        """Assigned live stories with a member clustered after their ``assigned_at``, oldest first."""
+        if watermark is None:
+            return []
+        latest: dict[str, datetime] = {}
+        for item in find(self.db, Item, {'clustered_at': self._since(watermark, stored),
+                                         'story_id': {'$ne': None}}):
+            latest[item.story_id] = max(item.clustered_at, latest.get(item.story_id, item.clustered_at))
+        out: dict[str, Story] = {}
+        for story_id, clustered in latest.items():
+            story = self.root_story(story_id)
+            if story is not None and story.assigned_at is not None and clustered > story.assigned_at:
+                out[story.story_id] = story
+        return sorted(out.values(), key=lambda s: (s.first_seen, s.story_id))
+
+    def pending(self, limit: int) -> list[Story]:
+        return find(self.db, Story, {'merged_into': None, 'assigned_at': None},
+                    sort=[('first_seen', 1), ('story_id', 1)], limit=limit) if limit > 0 else []
+
+    # ------------------------------------------------------------ decisions
+
+    def decide(self, story: Story, vec: list[float]) -> _Decision:
+        cfg = self.cfg
+        hits = self.vectors.search_themes(vec, limit=cfg.search_limit, using='centroid',
+                                          statuses=list(LIVE), score_threshold=cfg.ambiguous_low)
+        best: dict[str, float] = {}
+        for hit in hits:
+            theme = self.theme(hit.key)
+            if theme is not None and hit.score > best.get(theme.theme_id, -2.0):
+                best[theme.theme_id] = hit.score
+        ranked = sorted(best.items(), key=lambda kv: (-kv[1], kv[0]))
+        if not ranked:
+            return _Decision(story)
+        top_id, top = ranked[0]
+        if top < cfg.assign_threshold:
+            return _Decision(story, candidates=[self.theme(t) for t, _ in ranked[:cfg.judge_max_themes]])
+        primary = top_id
+        current = self.theme(story.primary_theme_id)
+        if current is not None and current.theme_id in best:
+            score = best[current.theme_id]
+            if score >= cfg.assign_threshold and score >= top - cfg.keep_margin:
+                primary = current.theme_id                  # sticky: no flip between close themes
+        secondary = [t for t, s in ranked if t != primary and s >= cfg.secondary_threshold]
+        return _Decision(story, primary, secondary[:cfg.max_secondary])
+
+    def judge(self, band: list[_Decision], members: dict[str, list[Item]]) -> list[_Decision]:
+        """Ask the LLM about ambiguous stories; returns the decided ones (a theme, or the pool). Stories past
+        the round's call budget are left out (deferred). Without a usable LLM the band goes to the pool."""
+        cfg = self.cfg
+        if not band:
+            return []
+        if cfg.judge_calls_per_round == 0:
+            return band
+        if self.client is None or not self.client.available:
+            self.result.skip(JUDGE_DOWN_NOTE)
+            return band
+        groups = [band[i:i + cfg.judge_max_stories] for i in range(0, len(band), cfg.judge_max_stories)]
+        decided: list[_Decision] = []
+        down = False
+        for n, group in enumerate(groups):
+            if down:
+                decided.extend(group)
+            elif n >= cfg.judge_calls_per_round:
+                self.result.deferred.extend(d.story.story_id for d in group)
+            else:
+                down = not self._ask(group, members)
+                decided.extend(group)
+        return decided
+
+    def _ask(self, group: list[_Decision], members: dict[str, list[Item]]) -> bool:
+        labels = {f'S{n}': d for n, d in enumerate(group, 1)}
+        entries = [(label, d.story, distinct_members(members.get(d.story.story_id, [])), d.candidates)
+                   for label, d in labels.items()]
+        prompt = judge_prompt(entries, self.settings)
+        got = self.client.generate('theme_judge', ThemeJudgeOut, prompt, system=JUDGE_SYSTEM)
+        self.result.judged += len(group)
+        if not got.ok:
+            log.warning('theme judge %s (%s): %d ambiguous stories go to the unassigned pool',
+                        got.outcome, got.error, len(group))
+            self.result.skip(JUDGE_DOWN_NOTE)
+            return False
+        verdicts = {v.story.strip(): v.theme_id for v in got.value.verdicts}
+        for label, d in labels.items():
+            choice = verdicts.get(label)
+            if choice and choice in {t.theme_id for t in d.candidates}:
+                d.primary = choice
+            elif choice:
+                log.warning('theme judge chose %s for %s, not a candidate: unassigned', choice,
+                            d.story.story_id)
+        return True
+
+    # ------------------------------------------------------------ writes
+
+    def write(self, d: _Decision, members: dict[str, list[Item]]) -> None:
+        story = d.story
+        for old in (story.primary_theme_id, *story.secondary_theme_ids):
+            theme = self.theme(old)
+            if theme is not None:
+                self.touched_themes.add(theme.theme_id)
+        set_story_themes(self.db, self.vectors, story.story_id, d.primary, d.secondary, self.now,
+                         item_ids=[i.item_id for i in members.get(story.story_id, [])])
+        if d.primary:
+            self.touched_themes.update([d.primary, *d.secondary])
+            self.result.assigned.append(story.story_id)
+        else:
+            self.result.pooled.append(story.story_id)
+        self.result.saved += 1
+
+    def repair_themes(self, watermark: datetime | None, stored: bool) -> None:
+        """Themes of every story assigned since the cursor: refreshes a crash cut off are redone."""
+        if watermark is None:
+            return
+        for story in find(self.db, Story, {'merged_into': None,
+                                           'assigned_at': self._since(watermark, stored)}):
+            for theme_id in (story.primary_theme_id, *story.secondary_theme_ids):
+                theme = self.theme(theme_id)
+                if theme is not None:
+                    self.touched_themes.add(theme.theme_id)
+
+    def refresh(self) -> None:
+        for theme_id in sorted(self.touched_themes):
+            try:
+                if refresh_theme(self.db, self.settings, self.vectors, theme_id, self.now):
+                    self.result.reactivated.append(theme_id)
+                self.result.themes.append(theme_id)
+            except Exception as exc:  # pylint: disable=broad-exception-caught  # one theme, not all
+                self.result.fail(f'refresh theme {theme_id}: {type(exc).__name__}: {exc}')
+
+
+def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore,
+                     client: LLMClient | None) -> AssignResult:
+    """One assignment round (module doc). ``client`` may be None (no LLM: the ambiguous band is pooled)."""
+    result = AssignResult()
+    if rebuild_running(db, settings):
+        result.skip(REBUILD_NOTE)
+        return result
+    now = utcnow()
+    rnd = _Round(db, settings, vectors, client, result, now)
+    cfg = settings.theme_assign
+    try:
+        watermark, stored = rnd.cursor()
+        touched = rnd.touched(watermark, stored)
+        todo = touched[:cfg.max_per_round]
+        todo += rnd.pending(cfg.max_per_round - len(todo))
+        members = members_of(db, [s.story_id for s in todo])
+        vecs = _vectors_from_members(vectors, members, cfg.story_max_items)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        result.fail(f'select stories: {type(exc).__name__}: {exc}')
+        return result
+    touched_ids = {s.story_id for s in touched}
+    decisions: list[_Decision] = []
+    band: list[_Decision] = []
+    no_vector: list[str] = []
+    try:
+        for story in todo:
+            vec = vecs.get(story.story_id)
+            if vec is None:
+                no_vector.append(story.story_id)
+                decisions.append(_Decision(story))
+                continue
+            d = rnd.decide(story, vec)
+            (band if d.candidates else decisions).append(d)
+        decisions += rnd.judge(band, members)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        result.fail(f'decide: {type(exc).__name__}: {exc}')
+        return result
+    if no_vector:
+        log.warning('%d stories have no item vector; unassigned: %s', len(no_vector), ', '.join(no_vector))
+        result.skip(NO_VECTOR_NOTE)
+    written: set[str] = set()
+    for d in sorted(decisions, key=lambda d: (d.story.first_seen, d.story.story_id)):
+        if rebuild_running(db, settings):          # a rebuild that starts mid-round stops it
+            result.skip(REBUILD_NOTE)
+            break
+        try:
+            rnd.write(d, members)
+            written.add(d.story.story_id)
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            result.fail(f'assign {d.story.story_id}: {type(exc).__name__}: {exc}')
+            break
+    try:
+        rnd.repair_themes(watermark, stored)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        result.fail(f'themes assigned since the cursor: {type(exc).__name__}: {exc}')
+    rnd.refresh()
+    log.info('assign: %d assigned, %d pooled, %d deferred, %d judged, %d themes refreshed',
+             len(result.assigned), len(result.pooled), len(result.deferred), result.judged,
+             len(result.themes))
+    if result.ok and len(touched) <= cfg.max_per_round and touched_ids <= written:
+        upsert(db, StageState(name=CURSOR, watermark=now))
+    return result

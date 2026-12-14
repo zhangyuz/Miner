@@ -485,7 +485,9 @@ class _Round:
                 if alert.status != 'sent' or \
                         self.now - alert.created_at > timedelta(hours=cfg.update_hours):
                     continue
-                reached = [m for m in cfg.update_author_milestones if root.author_count >= m]
+                items = self.items_of([root_id])[root_id]
+                authors = self.authors_since(items, alert.created_at)
+                reached = [m for m in cfg.update_author_milestones if authors >= m]
                 if not reached:
                     continue
                 current = get(self.db, Alert, alert_id=alert.alert_id)
@@ -494,15 +496,20 @@ class _Round:
                 if any(t >= reached[-1] for t in tags) or \
                         len(current.updates) >= cfg.max_updates_per_alert:
                     continue
-                text = (f'[authors>={reached[-1]}] 已有 {root.author_count} 位作者、'
-                        f'{root.item_count} 条报道（{", ".join(root.source_kinds)}）')
+                text = (f'[authors>={reached[-1]}] 已有 {authors} 位独立作者报道'
+                        f'（共 {root.item_count} 条，{", ".join(root.source_kinds)}）')
                 add_to_set(self.db, Alert, {'alert_id': alert.alert_id},
                            updates=[AlertUpdate(at=self.now, text=text)])
                 self.result.updated.append(alert.alert_id)
-                items = self.items_of([root_id])[root_id]
                 self.send_update(self.payload(alert, root, items, kind='update', update_text=text))
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'follow {alert.alert_id}: {type(exc).__name__}: {exc}')
+
+    def authors_since(self, items: Sequence[Item], alerted_at: datetime) -> int:
+        """Distinct independent authors (no retweeters) who posted since the alerted burst began. Older
+        posts a fold brings in (chatter of an older survivor) never cross a milestone."""
+        since = alerted_at - timedelta(minutes=self.cfg.window_minutes + self.cfg.burst_lag_minutes)
+        return len({member(i).author for i in _independent(items) if i.published_at >= since})
 
     def move_flag(self, loser_id: str, root: Story) -> Story:
         """The flagged story ``loser_id`` was folded into ``root``: one live story carries the flag."""
@@ -748,10 +755,11 @@ class _Round:
         self.result.saved += 1
         (self.result.alerted if story.breaking_confirmed_at else self.result.unconfirmed).append(
             story.story_id)
-        reached = [m for m in self.cfg.update_author_milestones if story.author_count >= m]
+        authors = self.authors_since(items, self.now)
+        reached = [m for m in self.cfg.update_author_milestones if authors >= m]
         if reached:     # milestones already passed at alert time are not news later
             add_to_set(self.db, Alert, {'alert_id': aid}, updates=[AlertUpdate(
-                at=self.now, text=f'[authors>={reached[-1]}] 提醒时已有 {story.author_count} 位作者')])
+                at=self.now, text=f'[authors>={reached[-1]}] 提醒时已有 {authors} 位独立作者')])
         alert = get(self.db, Alert, alert_id=aid)
         self.alerted[story.story_id] = alert
         self.deliver(alert, self.payload(alert, story, items, trigger=trigger))

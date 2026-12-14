@@ -604,6 +604,28 @@ class TestFollow(_Base):
         tags = [u.text.split(']')[0] for u in get(self.db, Alert, alert_id=alert.alert_id).updates]
         self.assertEqual(tags, ['[authors>=6', '[authors>=24'])
 
+    def test_milestones_count_independent_authors_only(self):
+        sid = self.burst(3)
+        first = find(self.db, Item, {'story_id': sid})[0]
+        self.go(fake(('', YES)))
+        self.story([self.item(f'rt{k}', 8, retweet_of=first.item_id) for k in range(10)], sid=sid)
+        res = self.go(fake(('', YES)), minute=12)
+        self.assertEqual((res.updated, [p.kind for p in self.sender.sent]), ([], ['alert']))
+
+    def test_fold_into_an_older_story_mails_no_milestone(self):
+        loser = self.burst(3, start=4)
+        self.go(fake(('', YES)))
+        old = self.story([self.item(f'chatter{k}', -60 + k, text='FOMC preview') for k in range(10)])
+        for i in find(self.db, Item, {'story_id': loser}):
+            set_fields(self.db, Item, {'item_id': i.item_id}, story_id=old)
+        write_story(self.db, old, [member(i) for i in find(self.db, Item, {'story_id': old})])
+        set_fields(self.db, Story, {'story_id': loser}, merged_into=old, item_count=0, author_count=0,
+                   source_kinds=[], tickers=[])
+        res = self.go(fake(('', YES)), minute=12)                 # the survivor has 13 authors
+        self.assertEqual(res.updated, [])
+        self.assertEqual([p.kind for p in self.sender.sent], ['alert'])
+        self.assertTrue(all('独立作者' in u.text for u in self.alerts()[0].updates))
+
     def test_milestones_passed_at_alert_time_not_repeated(self):
         sid = self.story([self.item(f'u{k}', k % 10) for k in range(7)])
         self.go(fake(('', YES)), minute=12)

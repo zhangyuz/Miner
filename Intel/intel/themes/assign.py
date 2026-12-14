@@ -278,6 +278,10 @@ class _Memory:
     before the stories, removed once refreshed: a write-ahead list, so a crash after moving a story from
     theme A to B still refreshes both)."""
     refresh: set[str] = field(default_factory=set)
+    # story -> {'c': sorted candidate ids the judge saw, 'v': its verdict or None}: a story whose band
+    # candidates are unchanged gets the same verdict without a new call
+    judged: dict[str, dict] = field(default_factory=dict)
+    dirty: bool = False
 
     @classmethod
     def load(cls, db: Database) -> _Memory:
@@ -289,11 +293,18 @@ class _Memory:
         except ValueError:
             log.warning('unreadable %s row; starting with an empty memory', MEMORY)
             return cls()
-        return cls(refresh=set(raw.get('refresh', [])))
+        return cls(refresh=set(raw.get('refresh', [])), judged=dict(raw.get('judged', {})))
 
-    def save(self, db: Database, now: datetime) -> None:
-        upsert(db, StageState(name=MEMORY, watermark=now,
-                              last_error=json.dumps({'refresh': sorted(self.refresh)})))
+    def remember(self, story_id: str, candidates: Sequence[str], verdict: str | None) -> None:
+        self.judged.pop(story_id, None)                # re-insert: newest last
+        self.judged[story_id] = {'c': sorted(candidates), 'v': verdict}
+        self.dirty = True
+
+    def save(self, db: Database, now: datetime, keep: int) -> None:
+        judged = dict(list(self.judged.items())[-keep:])
+        upsert(db, StageState(name=MEMORY, watermark=now, last_error=json.dumps(
+            {'refresh': sorted(self.refresh), 'judged': judged})))
+        self.judged, self.dirty = judged, False
 
 
 @dataclass
@@ -393,10 +404,15 @@ class _Round:
         if not ranked:
             return _Decision(story)
         top_id, top = ranked[0]
-        if top < cfg.assign_threshold:
-            return _Decision(story, candidates=[self.theme(t) for t, _ in ranked[:cfg.judge_max_themes]])
-        primary = top_id
         current = self.theme(story.primary_theme_id)
+        if top < cfg.assign_threshold:
+            candidates = [self.theme(t) for t, _ in ranked[:cfg.judge_max_themes]]
+            if current is not None and current in candidates:
+                # still a candidate: keep it, no call (an LLM outage or a touch never re-judges it)
+                secondary = [t for t, s in ranked if t != current.theme_id and s >= cfg.secondary_threshold]
+                return _Decision(story, current.theme_id, secondary[:cfg.max_secondary])
+            return _Decision(story, candidates=candidates)
+        primary = top_id
         if current is not None and current.theme_id in best:
             score = best[current.theme_id]
             if score >= cfg.assign_threshold and score >= top - cfg.keep_margin:
@@ -404,28 +420,50 @@ class _Round:
         secondary = [t for t, s in ranked if t != primary and s >= cfg.secondary_threshold]
         return _Decision(story, primary, secondary[:cfg.max_secondary])
 
+    def keep_existing(self, d: _Decision) -> _Decision:
+        """No verdict (LLM down, judge off): the story keeps the live themes it has; a story that never
+        had one stays in the pool. An outage never un-assigns a story."""
+        primary = self.theme(d.story.primary_theme_id)
+        if primary is not None:
+            d.primary = primary.theme_id
+            live = (self.theme(t) for t in d.story.secondary_theme_ids)
+            d.secondary = list(dict.fromkeys(t.theme_id for t in live
+                                             if t is not None and t.theme_id != d.primary))
+        return d
+
+    def recalled(self, d: _Decision) -> bool:
+        """Apply the remembered verdict when the candidate set is the one the judge saw."""
+        ids = [t.theme_id for t in d.candidates]
+        seen = self.memory.judged.get(d.story.story_id)
+        if seen is None or seen.get('c') != sorted(ids):
+            return False
+        d.primary = seen.get('v') if seen.get('v') in ids else None
+        return True
+
     def judge(self, band: list[_Decision], members: dict[str, list[Item]]) -> list[_Decision]:
         """Ask the LLM about ambiguous stories; returns the decided ones (a theme, or the pool). Stories past
-        the round's call budget are left out (deferred). Without a usable LLM the band goes to the pool."""
+        the round's call budget are left out (deferred). Unchanged candidates reuse the remembered verdict;
+        without a usable LLM every story keeps what it has (``keep_existing``)."""
         cfg = self.cfg
+        decided = [d for d in band if self.recalled(d)]
+        band = [d for d in band if d not in decided]
         if not band:
-            return []
+            return decided
         if cfg.judge_calls_per_round == 0:
-            return band
+            return decided + [self.keep_existing(d) for d in band]
         if self.client is None or not self.client.available:
             self.result.skip(JUDGE_DOWN_NOTE)
-            return band
+            return decided + [self.keep_existing(d) for d in band]
         groups = [band[i:i + cfg.judge_max_stories] for i in range(0, len(band), cfg.judge_max_stories)]
-        decided: list[_Decision] = []
         down = False
         for n, group in enumerate(groups):
             if down:
-                decided.extend(group)
+                decided.extend(self.keep_existing(d) for d in group)
             elif n >= cfg.judge_calls_per_round:
                 self.result.deferred.extend(d.story.story_id for d in group)
             else:
                 down = not self._ask(group, members)
-                decided.extend(group)
+                decided.extend(self.keep_existing(d) if down else d for d in group)
         return decided
 
     def _ask(self, group: list[_Decision], members: dict[str, list[Item]]) -> bool:
@@ -436,18 +474,20 @@ class _Round:
         got = self.client.generate(PURPOSE, ThemeJudgeOut, prompt, system=JUDGE_SYSTEM)
         self.result.judged += len(group)
         if not got.ok:
-            log.warning('theme judge %s (%s): %d ambiguous stories go to the unassigned pool',
+            log.warning('theme judge %s (%s): %d ambiguous stories keep their themes or stay unassigned',
                         got.outcome, got.error, len(group))
             self.result.skip(JUDGE_DOWN_NOTE)
             return False
         verdicts = {v.story.strip(): v.theme_id for v in got.value.verdicts}
         for label, d in labels.items():
             choice = verdicts.get(label)
-            if choice and choice in {t.theme_id for t in d.candidates}:
+            ids = [t.theme_id for t in d.candidates]
+            if choice and choice in ids:
                 d.primary = choice
             elif choice:
                 log.warning('theme judge chose %s for %s, not a candidate: unassigned', choice,
                             d.story.story_id)
+            self.memory.remember(d.story.story_id, ids, d.primary)   # a missing verdict = none
         return True
 
     # ------------------------------------------------------------ writes
@@ -467,7 +507,9 @@ class _Round:
         owed = set().union(*(self.themes_of(d) for d in decisions)) if decisions else set()
         if not owed <= self.memory.refresh:
             self.memory.refresh |= owed
-            self.memory.save(self.db, self.now)
+            self.memory.dirty = True
+        if self.memory.dirty:
+            self.memory.save(self.db, self.now, self.cfg.judge_memory_size)
 
     def write(self, d: _Decision, members: dict[str, list[Item]]) -> None:
         story = d.story
@@ -503,7 +545,7 @@ class _Round:
             except Exception as exc:  # pylint: disable=broad-exception-caught  # one theme, not all
                 self.result.fail(f'refresh theme {theme_id}: {type(exc).__name__}: {exc}')
         if self.memory.refresh != owed:
-            self.memory.save(self.db, self.now)
+            self.memory.save(self.db, self.now, self.cfg.judge_memory_size)
 
 
 def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore,

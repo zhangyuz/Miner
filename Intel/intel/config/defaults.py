@@ -531,6 +531,7 @@ class ThemeAssignCfg(Section):
     judge_items_per_story: Count = 2          # item texts shown per story
     judge_item_chars: Count = 200             # each cut to this length
     judge_theme_chars: Count = 160            # theme description cut to this length
+    judge_memory_size: Count = 2000           # last verdicts remembered (same candidates -> no new call)
     story_max_items: Count = 200              # newest items averaged into a story vector
     centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
     # centroid = normalise(seed_weight x seed + sum of window story vectors): the seed counts as this many

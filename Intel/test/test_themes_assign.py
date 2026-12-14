@@ -481,6 +481,50 @@ class JudgeTest(RoundBase):
         res = self.run_round(llm, s)
         self.assertEqual(res.assigned, [sid(2)])
 
+    def test_band_keeps_current_primary_without_a_call(self):
+        self.story(1, e(0))
+        llm = judge_llm(('S1', self.b))
+        self.run_round(llm)
+        self.assertEqual(self.get_story(1).primary_theme_id, self.a)
+        for minutes in (5, 6, 7):                              # cosine to A falls into the band (0.55)
+            self.item(sid(1), at_cos(0, 5, 0.3), minutes=minutes)
+        res = self.run_round(llm)
+        self.assertEqual((res.assigned, llm.calls), ([sid(1)], 0))
+        self.assertEqual(self.get_story(1).primary_theme_id, self.a)
+
+    def test_outage_keeps_the_existing_assignment(self):
+        for client in (None, judge_llm(('S1', None), rate_limit_after=0),
+                       judge_llm(('S1', None), over_budget=['theme_assign'])):
+            with self.subTest(client=client):
+                self.db.intel_story.delete_many({})
+                self.db.intel_item.delete_many({})
+                self.story(1, e(0), secondary_theme_ids=[])
+                self.run_round(client)
+                self.assertEqual(self.get_story(1).primary_theme_id, self.a)
+                v = unit((1, 0.5), (5, 0.866))
+                for minutes in (5, 6, 7, 8):                   # now only B is near, in the band
+                    self.item(sid(1), v, minutes=minutes)
+                res = self.run_round(client)
+                self.assertTrue(res.ok, res.errors)
+                self.assertEqual((res.assigned, res.pooled), ([sid(1)], []))
+                self.assertEqual(self.get_story(1).primary_theme_id, self.a)    # not un-assigned
+                self.assertEqual(res.skipped, [JUDGE_DOWN_NOTE])
+
+    def test_touches_with_unchanged_candidates_are_not_rejudged(self):
+        self.story(1, self.band)
+        llm = judge_llm()                                       # declines every story
+        self.assertEqual(self.run_round(llm).pooled, [sid(1)])
+        self.assertEqual(llm.calls, 1)
+        for n in range(3):
+            self.item(sid(1), self.band, minutes=5 + n)
+            res = self.run_round(llm)
+            self.assertEqual(res.pooled, [sid(1)])
+        self.assertEqual(llm.calls, 1)
+        self.theme(3, unit((5, 0.7), (2, 0.714)))               # a new band candidate: judged again
+        self.item(sid(1), self.band, minutes=20)
+        self.run_round(llm)
+        self.assertEqual(llm.calls, 2)
+
     def test_judge_off_pools_the_band(self):
         self.story(1, self.band)
         llm = judge_llm(('S1', self.a))

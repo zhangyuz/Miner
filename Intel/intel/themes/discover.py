@@ -28,10 +28,10 @@ Creating a theme writes, in this order: member stories' ``primary_theme_id`` (th
 Qdrant payload ``theme_ids`` → the Qdrant theme point (centroid = seed) → the Mongo theme (the commit point).
 ``repair`` finds stories whose primary theme is not in Mongo (themes are never deleted, so only an unfinished
 creation leaves them), puts them back in the pool and deletes the Qdrant point, and deletes any other Qdrant theme
-point without a Mongo theme: a crash therefore never leaves
-a second theme, the cluster is simply proposed again. Attaching to an existing theme writes per story its items'
-payload first, then the story (the commit point; WP4.1 ``set_story_themes``' order). Single writer: the round runs on ``intel_process``
-(concurrency 1), never beside story clustering or theme assignment.
+point without a Mongo theme: a crash therefore never leaves a second theme, the cluster is simply proposed again.
+Attaching to an existing theme writes per story its items' payload first, then the story (the commit point; WP4.1
+``set_story_themes``' order). Single writer: the round runs on ``intel_process`` (concurrency 1), never beside
+story clustering, theme assignment or any other theme creator.
 """
 from __future__ import annotations
 

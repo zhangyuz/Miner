@@ -10,8 +10,8 @@ from intel.config.defaults import (AttentionCfg, CallCfg, IntelSettings, Lifecyc
 
 class ScoringConfigTest(unittest.TestCase):
     def test_sections_are_the_last_settings_fields(self):
-        self.assertEqual(list(IntelSettings.model_fields)[-5:],
-                         ['attention', 'lifecycle', 'scores', 'calls', 'after_close'])
+        self.assertEqual(list(IntelSettings.model_fields)[-6:],
+                         ['attention', 'lifecycle', 'scores', 'calls', 'after_close', 'replay'])
 
     def test_every_section_documents_that_it_is_uncalibrated(self):
         for section in (AttentionCfg, LifecycleCfg, ScoreCfg, CallCfg):

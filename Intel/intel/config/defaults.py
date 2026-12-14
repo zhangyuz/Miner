@@ -1098,6 +1098,14 @@ class AfterCloseCfg(Section):
     catch_up_sessions: Count = 5
 
 
+class ReplayCfg(Section):
+    """WP6.2 GDELT historical replay (spec §6 历史回放): research settings, never read by the live pipeline.
+
+    ``gdelt_window_days``: longest GDELT request window (the client refuses longer than ``gdelt.max_timespan_days``).
+    """
+    gdelt_window_days: Count = 365
+
+
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     gdelt: Gdelt = Gdelt()
@@ -1125,6 +1133,7 @@ class IntelSettings(Section):
     scores: ScoreCfg = ScoreCfg()
     calls: CallCfg = CallCfg()
     after_close: AfterCloseCfg = AfterCloseCfg()
+    replay: ReplayCfg = ReplayCfg()
 
 
     @model_validator(mode='after')

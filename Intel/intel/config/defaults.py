@@ -369,6 +369,10 @@ class LlmRuntime(Section):
     batch_results_give_up_hours: Count = 72  # after ended_at, unreadable results; API keeps 29 days
     max_ann_attempts: Count = 3              # WP2.3: stop retrying an item after this many failures
     rate_limit_backoff_s: Annotated[float, Field(gt=0)] = 60.0
+    # SDK client: synchronous judgments run on the single-writer enrich path, so a hung API call must
+    # not stall it for the SDK default (600 s x 3 attempts).
+    request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
+    sdk_max_retries: Annotated[int, Field(ge=0, le=3)] = 1
     # Cache pricing as multiples of the model's input price (5-minute TTL writes; reads per model).
     cache_write_multiplier: Annotated[float, Field(gt=0)] = 1.25
     cache_read_multiplier: dict[str, Annotated[float, Field(gt=0, le=1)]] = {

@@ -316,6 +316,25 @@ class TestConfirm(_Base):
         [p] = self.sender.sent
         self.assertEqual(p.reason_zh, YES['reason'])
 
+    def test_more_authors_without_a_bigger_burst_not_reasked(self):
+        sid = self.burst(3)
+        client = fake(('', NO))
+        self.go(client)
+        self.story([self.item(f'old{k}', -100 + 20 * k) for k in range(3)], sid=sid)   # spread out
+        self.assertEqual(get(self.db, Story, story_id=sid).author_count, 6)
+        self.go(client, minute=11)
+        self.assertEqual(client.calls, 1)
+
+    def test_second_claim_of_a_story_does_nothing(self):
+        sid = self.burst(3)
+        self.go(fake(('', YES)))
+        story = get(self.db, Story, story_id=sid)
+        result = brk.BreakingResult()
+        rnd = brk._Round(self.db, DEFAULTS, fake(('', YES)), [self.sender], T0 + timedelta(minutes=11),
+                         self.memory, result)
+        rnd.claim(story, find(self.db, Item, {'story_id': sid}))
+        self.assertEqual((result.saved, len(self.sender.sent), len(self.alerts())), (0, 1, 1))
+
     def test_annotation_prefilter_skips_llm(self):
         sid = self.burst(3, annotation=ann(candidate=False))
         client = fake(('', YES))

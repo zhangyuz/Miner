@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import BasketMember, Call
-from intel.evaluate.forward import PARTIAL_NOTE, HitRate, hit_rates, run_grade_calls_round
+from intel.evaluate.forward import PARTIAL_NOTE, UNGRADABLE_NOTE, HitRate, hit_rates, run_grade_calls_round
 from intel.store import find, insert_new
 
 from _intel_testdb import IntelDbTestCase
@@ -91,6 +91,19 @@ class GradeTest(IntelDbTestCase):
         result = run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 24, 23))
         self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
         self.assertEqual(result.skipped, [PARTIAL_NOTE])
+
+    def test_a_call_whose_basket_stays_unpriced_is_closed_with_a_note_after_the_grace(self):
+        insert_new(self.db, [call(basket=(('AAA', 0.25), ('ZZZ', 0.25), ('YYY', 0.25)))])
+        grace = DEFAULTS.calls.grade_grace_sessions
+        self.market(5 + grace - 1)
+        waiting = run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 23, 23))
+        self.assertEqual((waiting.saved, waiting.skipped, self.graded().graded_5d_at), (0, [], None))
+        self.market(5 + grace)
+        closed_at = datetime(2026, 12, 24, 23)
+        closed = run_grade_calls_round(self.db, DEFAULTS, now=closed_at)
+        got = self.graded()
+        self.assertEqual((got.excess_5d, got.graded_5d_at, closed.skipped), (None, closed_at, [UNGRADABLE_NOTE]))
+        self.assertEqual(run_grade_calls_round(self.db, DEFAULTS, now=closed_at + timedelta(days=1)).skipped, [])
 
     def test_calls_older_than_the_grading_age_are_left(self):
         insert_new(self.db, [call()])

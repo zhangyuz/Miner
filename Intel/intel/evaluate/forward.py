@@ -5,8 +5,10 @@ from the call-date close (``scoring.price.forward_excess``: the end bar is stric
 nothing the call could not know is used as its base, and a window not yet elapsed is not graded). A catch-up
 call is graded from the close of the market date it was created on (``grade_base_date``). A grade
 is stored when every member is priced, or, once the benchmark has ``calls.grade_grace_sessions`` more
-sessions after the window end, with partial coverage (fixed skip note, never silently). Graded calls are
-never graded again; calls older than ``calls.max_grade_age_days`` are left.
+sessions after the window end, with partial coverage (fixed skip note, never silently). A call still below
+``price.min_coverage`` by then can never be graded: its grade time is stored with the excess None and a fixed
+skip note (calib plan ruling 14). Graded calls are never graded again; calls older than
+``calls.max_grade_age_days`` are left.
 """
 from __future__ import annotations
 
@@ -29,6 +31,8 @@ log = logging.getLogger(__name__)
 
 HORIZONS = {5: ('excess_5d', 'graded_5d_at'), 20: ('excess_20d', 'graded_20d_at')}
 PARTIAL_NOTE = 'grade_calls: a grade with partial basket coverage was stored after the grace sessions'
+UNGRADABLE_NOTE = ('grade_calls: a call stayed below the price coverage after the grace sessions; '
+                   'closed without a grade')
 ALL_STAGES = 'all'
 
 
@@ -45,6 +49,16 @@ def grade_base_date(call: Call, settings: IntelSettings) -> str:
     return max(call.trade_date, trade_date_of(call.created_at, settings))
 
 
+def _close_ungradable(db: Database, call: Call, horizon: int, fx: ForwardExcess, now: datetime,
+                      result: RoundResult) -> None:
+    log.warning('call %s/%s/%s closed ungraded at %dd: %d of %d members priced (%s)', call.theme_id,
+                call.trade_date, call.direction, horizon, fx.used, fx.members, fx.excluded)
+    if UNGRADABLE_NOTE not in result.skipped:
+        result.skip(UNGRADABLE_NOTE)
+    set_fields(db, Call, {'theme_id': call.theme_id, 'trade_date': call.trade_date, 'direction': call.direction},
+               **{HORIZONS[horizon][1]: now})
+
+
 def _grade(db: Database, settings: IntelSettings, call: Call, horizon: int, now: datetime,
            result: RoundResult) -> None:
     value_field, at_field = HORIZONS[horizon]
@@ -52,6 +66,8 @@ def _grade(db: Database, settings: IntelSettings, call: Call, horizon: int, now:
         return
     fx = forward_excess(db, call.basket, grade_base_date(call, settings), horizon, settings.price)
     if fx.value is None:
+        if fx.end_date is not None and _grace_passed(db, fx, settings):
+            _close_ungradable(db, call, horizon, fx, now, result)
         return
     if not fx.complete:
         if not _grace_passed(db, fx, settings):

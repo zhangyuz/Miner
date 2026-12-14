@@ -187,6 +187,10 @@ class PayloadItem:
 class BreakingPayload:
     """Channel-neutral content of one breaking message; senders (email, Discord) render it.
 
+    Every text field (titles, reasons, item titles/texts, authors, source names, urls, ``update_text``) is
+    untrusted web or LLM content: renderers must escape it (HTML), and Discord must neutralise mentions
+    (``@everyone``, ``@here``, user/role mentions) and markdown.
+
     ``kind`` 'alert' is the one message per event; 'update' a follow-up appended to it (``update_text``).
     ``confirmed`` False = the rule fired but the LLM could not judge (render it as 未确认).
     Datetimes are naive UTC.
@@ -718,7 +722,8 @@ class _Round:
         """Flag the story (the verdict's commit point), then claim and deliver its one alert."""
         story = cand.story
         fields: dict = {'breaking': True, 'breaking_confirmed_at': self.now if verdict else None,
-                        'breaking_reason': verdict.reason if verdict else ''}
+                        'breaking_reason': _clip(verdict.reason, self.cfg.reason_max_chars)
+                        if verdict else ''}
         if not story.title_zh:
             title = verdict.title_zh.strip() if verdict else ''
             fields['title_zh'] = _clip(title, self.cfg.title_max_chars) if title else \

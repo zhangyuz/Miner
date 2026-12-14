@@ -220,6 +220,15 @@ class TestConfirm(_Base):
         self.assertEqual(len(p.items), 3)
         self.assertEqual(client.requests[0][0], 'breaking_confirm')
 
+    def test_long_title_and_reason_clipped(self):
+        cfg = DEFAULTS.breaking
+        sid = self.burst(3)
+        self.go(fake(('', dict(YES, title_zh='标' * 500, reason='因' * 5000))))
+        story = get(self.db, Story, story_id=sid)
+        self.assertLessEqual(len(story.title_zh), cfg.title_max_chars)
+        self.assertLessEqual(len(story.breaking_reason), cfg.reason_max_chars)
+        self.assertEqual(self.sender.sent[0].reason_zh, story.breaking_reason)
+
     def test_existing_title_kept(self):
         sid = self.burst(3)
         set_fields(self.db, Story, {'story_id': sid}, title_zh='已有标题')

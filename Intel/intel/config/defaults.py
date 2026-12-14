@@ -528,6 +528,7 @@ class BreakingCfg(Section):
     prompt_max_items: Count = 8
     prompt_item_chars: Count = 400
     title_max_chars: Count = 60
+    reason_max_chars: Count = 200             # Story.breaking_reason / payload reason_zh
     payload_max_items: Count = 5
     update_author_milestones: tuple[Count, ...] = (6, 12, 24)
     max_updates_per_alert: Count = 5

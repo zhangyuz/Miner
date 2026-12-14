@@ -508,7 +508,10 @@ class StoryClusterCfg(Section):
 class EmailCfg(Section):
     """Email delivery: breaking alerts, pre-market brief, close report (WP7.1, plan
     docs/superpowers/plans/2026-12-13-intel-wp7.1.md). Send times are ``cadence.brief_time`` and
-    ``cadence.close_report_time``; they also bound the brief windows."""
+    ``cadence.close_report_time``; they also bound the brief windows. A brief is sent only on a weekday
+    (ET) from its send time to its last ``runtime.brief_retry_minutes`` retry plus
+    ``send_window_margin_minutes``: a run beat replays after a restart, or a manual run, outside it sends
+    and claims nothing."""
     tz: str = 'America/New_York'              # brief windows and the once-per-day key (ET date)
     max_breaking: Count = 10                  # breaking stories listed in a brief
     max_top_stories: Count = 10
@@ -529,6 +532,7 @@ class EmailCfg(Section):
     prompt_chars: Count = 8000                # brief facts sent to the LLM
     max_html_bytes: Annotated[int, Field(ge=10_000, le=102_000)] = 95_000   # Gmail clips > ~102 KB
     pending_resend_minutes: Minutes = 20      # a claim pending this long was lost in a crash: resend
+    send_window_margin_minutes: Minutes = 60
 
     @model_validator(mode='after')
     def _known_tz(self) -> EmailCfg:
@@ -541,7 +545,12 @@ class EmailCfg(Section):
 
 class BreakingCfg(Section):
     """WP3.2 breaking detection (plan docs/superpowers/plans/2026-12-13-intel-wp3.2.md). Owns every breaking
-    threshold: ``window_minutes``/``min_authors`` supersede ``story.breaking_*`` (same defaults)."""
+    threshold: ``window_minutes``/``min_authors`` supersede ``story.breaking_*`` (same defaults).
+
+    A story's judging episode ends ``rejudge_after_minutes`` after its last judgement; the next burst starts a
+    new one with ``max_judgments_per_story`` fresh requests. Within an episode whose requests are spent, a burst
+    of at least ``much_larger_burst_factor`` times the last judged peak (and ``min_authors``) still alerts,
+    unconfirmed, under the unconfirmed rules."""
     window_minutes: Count = 15                # rule: >= min_authors independent authors within this
     min_authors: Count = 3
     # Newness is a recent burst, not the story's age (FOMC/CPI: chatter founds the story hours before the
@@ -555,7 +564,7 @@ class BreakingCfg(Section):
     # to llm_runtime.request_timeout_s x (sdk_max_retries + 1)): past it, candidates wait a round.
     round_budget_s: Annotated[float, Field(gt=0)] = 90.0
     rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much
-    max_judgments_per_story: Count = 3        # LLM requests per story, at most
+    max_judgments_per_story: Count = 3        # LLM requests per judging episode of a story, at most
     hold_minutes: Count = 6                   # transient LLM failure: retry this long, then fall back
     unconfirmed_fallback: bool = True         # authors-rule hits alert unconfirmed when the LLM cannot judge
     # ... but only a stronger burst (this many independent authors, or this many source families: X, news,
@@ -575,6 +584,7 @@ class BreakingCfg(Section):
     update_hours: Count = 24                  # follow an alerted story this long for updates
     send_retry_minutes: Count = 30            # failed/pending alerts are retried this long after the claim
     error_chars: Count = 300
+    much_larger_burst_factor: Annotated[float, Field(gt=1)] = 2.0
 
     @model_validator(mode='after')
     def _milestones(self) -> BreakingCfg:

@@ -406,6 +406,43 @@ class TestConfirm(_Base):
         self.assertEqual(self.go(client, minute=13, settings=settings).saved, 1)
 
 
+class TestJudgingEpisodes(_Base):
+    """Review B C1: pre-event chatter must not use up the LLM checks the real event needs."""
+
+    PREVIEW = 'FOMC preview: Fed expected to hold'
+
+    def chatter_spends_the_cap(self, client) -> str:
+        sid = self.story([self.item(f'pre{k}', k, text=self.PREVIEW) for k in range(3)])
+        self.go(client, minute=5)
+        self.story([self.item(f'pre2_{k}', 6 + k, text=self.PREVIEW) for k in range(3)], sid=sid)
+        self.go(client, minute=10)
+        self.story([self.item(f'pre3_{k}', 11 + k, text=self.PREVIEW) for k in range(3)], sid=sid)
+        self.go(client, minute=15)
+        cap = DEFAULTS.breaking.max_judgments_per_story
+        self.assertEqual((get(self.db, Story, story_id=sid).breaking_check_requests, client.calls), (cap, cap))
+        return sid
+
+    def test_real_event_hours_after_chatter_is_judged(self):
+        client = fake(('Fed SURPRISE', YES), ('', NO))
+        sid = self.chatter_spends_the_cap(client)
+        self.story([self.item(f'real{k}', 240 + k, text='Fed SURPRISE 50bp cut') for k in range(10)], sid=sid)
+        res = self.go(client, minute=252)
+        self.assertEqual((res.alerted, client.calls, len(self.alerts())), ([sid], 4, 1))
+        self.assertEqual(get(self.db, Story, story_id=sid).breaking_check_requests, 1)
+
+    def test_much_larger_burst_alerts_unconfirmed_when_requests_are_spent(self):
+        client = fake(('Fed SURPRISE', YES), ('', NO))
+        sid = self.chatter_spends_the_cap(client)
+        self.story([self.item(f'more{k}', 30 + k % 10, text=self.PREVIEW) for k in range(12)], sid=sid)
+        res = self.go(client, minute=42)
+        self.assertEqual((res.alerted, res.unconfirmed, client.calls), ([], [], 3))
+        self.story([self.item(f'real{k}', 60 + k % 10, text='Fed SURPRISE 50bp cut') for k in range(20)],
+                   sid=sid)
+        res = self.go(client, minute=72)
+        self.assertEqual((res.unconfirmed, client.calls, len(self.alerts())), ([sid], 3, 1))
+        self.assertFalse(self.sender.sent[0].confirmed)
+
+
 class TestLlmDown(_Base):
     def test_unavailable_authors_alert_unconfirmed(self):
         sid = self.burst(5, step=1)
@@ -549,6 +586,36 @@ class TestDelivery(_Base):
         res = self.go(fake(('', YES)), minute=12 + window)
         self.assertTrue(res.ok, res.errors)
 
+    def abandon_one(self) -> int:
+        window = DEFAULTS.breaking.send_retry_minutes
+        self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        return window
+
+    def test_abandoned_alert_is_a_skip_note_while_in_the_scan(self):
+        """Review B I4: the one-round failure never makes enrich stale, so health must hear of it."""
+        window = self.abandon_one()
+        noted = [brk.NOTE_ABANDONED in self.go(fake(('', YES)), minute=m).skipped
+                 for m in (11 + window, 12 + window, 11 + 2 * window)]
+        self.assertEqual(noted, [True, True, False])
+
+    def test_abandoned_alert_is_mailed_by_health(self):
+        from intel.tasks._stage import run_stage
+        from intel.tasks.process import _run_stages
+        window = self.abandon_one()
+        mails = []
+
+        def breaking_stage(db, settings):
+            return self.go(fake(('', YES)), minute=11 + window)
+
+        with mock.patch('intel.health.send_plain_email', lambda *a: mails.append(a) or True), \
+                mock.patch('intel.health.mail_receivers', return_value=['me@example.com']):
+            run_stage('enrich', lambda db, s: _run_stages(db, s, 'enrich', [('breaking', breaking_stage)]),
+                      db=self.db, settings=DEFAULTS)
+        self.assertEqual([subject for subject, _, _ in mails], ['Intel: enrich skipped'])
+        self.assertIn(brk.NOTE_ABANDONED, mails[0][1])
+
     def test_pending_scan_is_bounded(self):
         window = DEFAULTS.breaking.send_retry_minutes
         insert_new(self.db, [Alert(alert_id='breaking:st_aaaaaaaaaaaa', kind='breaking',
@@ -579,6 +646,25 @@ class TestDelivery(_Base):
         self.assertTrue(self.sender.sent[0].confirmed)
         self.go(client, minute=12)
         self.assertEqual(len(self.sender.sent), 1)
+
+    def test_crash_resend_after_a_fold_keeps_confirmed_state_and_reason(self):
+        """Review B M3: the resend is built from the merge survivor, which must carry the flag first."""
+        loser = self.burst(3, start=4)
+        self.sender.ok = _Crash()
+        with self.assertRaises(_Crash):
+            self.go(fake(('', YES)))
+        old = self.story([self.item('early', -30, text='earlier chatter')])
+        for i in find(self.db, Item, {'story_id': loser}):
+            set_fields(self.db, Item, {'item_id': i.item_id}, story_id=old)
+        write_story(self.db, old, [member(i) for i in find(self.db, Item, {'story_id': old})])
+        set_fields(self.db, Story, {'story_id': loser}, merged_into=old, item_count=0, author_count=0,
+                   source_kinds=[], tickers=[])
+        self.sender.ok = True
+        res = self.go(fake(('', YES)), minute=11)
+        self.assertTrue(res.ok, res.errors)
+        [p] = self.sender.sent
+        self.assertEqual((p.story_id, p.confirmed, p.reason_zh, p.title_zh),
+                         (old, True, YES['reason'], YES['title_zh']))
 
     def test_crash_between_flag_and_claim(self):
         sid = self.burst(3)
@@ -644,6 +730,38 @@ class TestFollow(_Base):
         self.assertEqual(flagged[0].title_zh, YES['title_zh'])
         self.assertEqual(flagged[0].breaking_reason, YES['reason'])
         self.assertIsNotNone(flagged[0].breaking_confirmed_at)
+
+    def fold(self, loser: str, into: str) -> None:
+        for i in find(self.db, Item, {'story_id': loser}):
+            set_fields(self.db, Item, {'item_id': i.item_id}, story_id=into)
+        write_story(self.db, into, [member(i) for i in find(self.db, Item, {'story_id': into})])
+        set_fields(self.db, Story, {'story_id': loser}, merged_into=into, item_count=0, author_count=0,
+                   source_kinds=[], tickers=[])
+
+    def test_survivor_active_a_day_later_is_not_alerted_again(self):
+        """Review B I1: the family's alert sits on the folded story; the survivor lives for story.window_hours."""
+        loser = self.burst(3, start=4)
+        self.go(fake(('', YES)))
+        old = self.story([self.item('early', -30)])
+        self.fold(loser, old)
+        self.go(fake(('', YES)), minute=12)
+        self.story([self.item('late', 25 * 60)], sid=old)
+        res = self.go(fake(('', YES)), minute=25 * 60 + 5)
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(([a.alert_id for a in self.alerts()], [p.kind for p in self.sender.sent]),
+                         ([alert_id('breaking', loser)], ['alert']))
+
+    def test_claim_finds_the_family_alert_beyond_the_loaded_horizon(self):
+        loser = self.burst(3, start=4)
+        self.go(fake(('', YES)))
+        old = self.story([self.item('early', -30)])
+        self.fold(loser, old)
+        set_fields(self.db, Story, {'story_id': old}, breaking=True)
+        result = brk.BreakingResult()
+        rnd = brk._Round(self.db, DEFAULTS, fake(('', YES)), [self.sender], T0 + timedelta(days=5),
+                         self.memory, result)
+        rnd.claim(get(self.db, Story, story_id=old), find(self.db, Item, {'story_id': old}))
+        self.assertEqual((result.saved, len(self.sender.sent), len(self.alerts())), (0, 1, 1))
 
     def test_family_alert_guards_even_if_follow_fails(self):
         loser = self.burst(3, start=4)

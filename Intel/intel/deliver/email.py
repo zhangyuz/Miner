@@ -13,8 +13,9 @@ Retries come from extra beat entries (the integrator schedules the same task aga
 a re-run after ``sent`` is a no-op (no collection, no LLM call); after ``failed``, or a claim left pending
 by a crash for longer than ``email.pending_resend_minutes``, it collects, renders and sends again.
 Re-claiming a failed/stale claim is a read-then-write: it relies on the stage lease (Redis, ``run_stage``)
-so that two runs of one brief never overlap. The key is the ET date of the run, so a manual run before
-the scheduled time claims (and sends) that day's brief; the scheduled run is then a no-op.
+so that two runs of one brief never overlap. The key is the ET date of the run. A run outside the brief's
+send window (``in_send_window``: weekdays, send time to last retry plus a margin) sends and claims nothing,
+so neither a slot beat replays after a restart nor a manual run can block that day's real brief.
 
 Their content is a ``BriefInput``: sections that exist today (breaking, top stories, videos) come from
 Mongo (``collect_premarket`` / ``collect_close``); theme sections are ``None`` (not available) until
@@ -62,6 +63,7 @@ _REF = {'premarket': 'premarket_brief', 'close': 'close_report'}
 NARRATIVE_NOTE = 'email: LLM narrative unavailable; fallback used'
 NO_RECEIVERS_NOTE = 'email: no INTEL_MAIL_RECEIVERS; logged only'
 SEND_FAILED = 'email: send failed'
+OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'
 
 _LABEL = {'premarket': '盘前简报', 'close': '收盘日报'}
 _KIND_ZH = {'x': 'X', 'x_list': 'X', 'x_account': 'X', 'youtube': 'YouTube', 'rss': '新闻', 'gdelt': 'GDELT'}
@@ -574,6 +576,20 @@ def brief_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> tup
     return day, min(_utc(start), now), now
 
 
+_SLOT = {'premarket': 'brief_time', 'close': 'close_report_time'}
+
+
+def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:
+    """Whether ``now`` (naive UTC) is a weekday (ET) between the brief's send time and its last retry plus
+    ``email.send_window_margin_minutes``."""
+    local = _local(now, settings)
+    if local.weekday() >= 5:
+        return False
+    slot = datetime.combine(local.date(), _hhmm(getattr(settings.cadence, _SLOT[kind])), _tz(settings))
+    last = max(settings.runtime.brief_retry_minutes, default=0) + settings.email.send_window_margin_minutes
+    return slot <= local <= slot + timedelta(minutes=last)
+
+
 def _item_text(item: Item) -> str:
     if item.ann is not None:
         return item.ann.summary_zh
@@ -851,6 +867,10 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
     now = now or utcnow()
     receivers = mail_receivers() if receivers is None else receivers
     result = RoundResult()
+    if not in_send_window(kind, settings, now):
+        log.info('%s run at %s is outside its send window; nothing sent', kind, now)
+        result.skip(OUTSIDE_WINDOW_NOTE)
+        return result
     day, _, _ = brief_window(kind, settings, now)
     aid = alert_id(BRIEF_ALERT_KIND, f'{kind}:{day.isoformat()}')
     ref_id = f'{_REF[kind]}:{day.isoformat()}'

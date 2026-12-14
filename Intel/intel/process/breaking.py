@@ -23,7 +23,10 @@ or failing past ``hold_minutes``) a strong burst (``unconfirmed_min_authors`` au
 ``unconfirmed_min_families`` source families) still alerts, marked unconfirmed, at most
 ``unconfirmed_max_per_hour``; a flash-only candidate does not. LLM judging stops for the round after
 ``max_confirms_per_round`` requests or ``round_budget_s`` seconds. Judgements are kept on the story (``breaking_checked_at``/``_authors``/``_check_requests``,
-``breaking_reason``), so a rejected story is asked again only when it grows, also after a restart.
+``breaking_reason``), so a rejected story is asked again only when it grows, also after a restart. The
+request cap ``max_judgments_per_story`` holds per judging episode: a burst ``rejudge_after_minutes`` after the
+last judgement starts a new one (FOMC chatter cannot use up the checks the decision needs), and a burst
+``much_larger_burst_factor`` times the last judged one alerts unconfirmed when the episode's requests are spent.
 
 Single writer: runs in the enrich chain on ``intel_process`` (concurrency 1); a ``pending`` alert seen at the
 start of a round is a crashed round's claim and is resent at once (at-least-once per channel).
@@ -62,6 +65,7 @@ NOTE_OVER_BUDGET = ('breaking: LLM over its daily budget; multi-author bursts al
 NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
 ABANDONED = 'breaking: an alert was abandoned after the retry window'   # RoundResult error (fixed)
+NOTE_ABANDONED = 'breaking: an alert could not be sent within its retry window and was abandoned'
 _GAVE_UP = 'retry window passed'
 NOTE_BUDGET = 'breaking: round time budget spent; remaining candidates wait a round'
 NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
@@ -299,6 +303,7 @@ class _Round:
                  result: BreakingResult):
         self.db, self.client, self.senders, self.now = db, client, list(senders), now
         self.cfg = settings.breaking
+        self.story_span = timedelta(hours=settings.story.window_hours)
         self.memory, self.result = memory, result
         self.calls = 0
         self.started = _monotonic()
@@ -440,17 +445,18 @@ class _Round:
     # ------------------------------------------------------------ passes
 
     def load_alerts(self) -> None:
+        """Every breaking alert whose family can still be active: a story takes items for ``story_span``."""
         cfg = self.cfg
-        hours = max(cfg.update_hours, cfg.dedup_hours)
-        horizon = min(self.now - timedelta(hours=hours),
-                      self.horizon - timedelta(minutes=cfg.send_retry_minutes))
+        lookback = max(timedelta(hours=max(cfg.update_hours, cfg.dedup_hours)), self.story_span)
+        horizon = min(self.now - lookback, self.horizon) - timedelta(minutes=cfg.send_retry_minutes)
         for alert in find(self.db, Alert, {'kind': _KIND, 'created_at': {'$gte': horizon}},
                           sort=[('created_at', 1), ('alert_id', 1)]):
             self.alerted.setdefault(self.root(alert.ref_id), alert)
 
     def deliver_pending(self) -> None:
         """Retry unsent alerts claimed within ``send_retry_minutes``; one just past it is abandoned (marked
-        failed, the round fails once with ``ABANDONED``). Older ones are outside the scan."""
+        failed, the round fails once with ``ABANDONED``) and reported as ``NOTE_ABANDONED`` while it is in
+        the scan, so health mails it (and retries a failed mail). Older ones are outside the scan."""
         window = timedelta(minutes=self.cfg.send_retry_minutes)
         for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']},
                                            'created_at': {'$gte': self.now - 2 * window}},
@@ -462,9 +468,12 @@ class _Round:
                     log.error('breaking alert %s not sent within the retry window; abandoned',
                               alert.alert_id)
                     self.result.fail(ABANDONED)
+                self.note(NOTE_ABANDONED)
                 continue
             try:
                 story = get(self.db, Story, story_id=self.root(alert.ref_id))
+                if story is not None and story.story_id != alert.ref_id and story.merged_into is None:
+                    story = self.move_flag(alert.ref_id, story)
                 items = self.items_of([story.story_id])[story.story_id] if story else []
                 if story is None or not items:
                     raise RuntimeError(f'story {alert.ref_id} has no members')
@@ -605,12 +614,10 @@ class _Round:
         """A rejected story that cannot have grown enough to be asked again (``peak <= author_count``),
         so its items (transcripts can be large) are not loaded every round."""
         cfg = self.cfg
-        if story.breaking_checked_at is None:
+        if story.breaking_checked_at is None or self._episode_over(story):
             return False
-        if story.breaking_check_requests >= cfg.max_judgments_per_story:
-            return True
-        if self.now - story.breaking_checked_at >= timedelta(minutes=cfg.rejudge_after_minutes):
-            return False
+        if self._requests_spent(story):
+            return not self._much_larger(story, story.author_count)
         checked = story.breaking_checked_authors
         upgrade = checked < cfg.min_authors <= story.author_count
         return not upgrade and story.author_count < checked + cfg.rejudge_author_step
@@ -621,6 +628,25 @@ class _Round:
         cfg, checked = self.cfg, story.breaking_checked_authors
         return checked < cfg.min_authors <= peak or peak >= checked + cfg.rejudge_author_step or \
             self.now - story.breaking_checked_at >= timedelta(minutes=cfg.rejudge_after_minutes)
+
+    def _episode_over(self, story: Story) -> bool:
+        return story.breaking_checked_at is not None and \
+            self.now - story.breaking_checked_at >= timedelta(minutes=self.cfg.rejudge_after_minutes)
+
+    def _requests_spent(self, story: Story) -> bool:
+        return story.breaking_check_requests >= self.cfg.max_judgments_per_story
+
+    def _much_larger(self, story: Story, peak: int) -> bool:
+        """A burst far above the last judged one: judged again whatever the step, alerted even when spent."""
+        cfg = self.cfg
+        return story.breaking_checked_at is not None and \
+            peak >= cfg.much_larger_burst_factor * max(story.breaking_checked_authors, cfg.min_authors)
+
+    def _new_episode(self, cand: _Candidate) -> None:
+        """The last judgement is old news: this burst is judged as if the story were new."""
+        fresh = {'breaking_checked_at': None, 'breaking_checked_authors': 0, 'breaking_check_requests': 0}
+        set_fields(self.db, Story, {'story_id': cand.sid}, **fresh)
+        cand.story = cand.story.model_copy(update=fresh)
 
     def _count_request(self, cand: _Candidate) -> int:
         n = cand.story.breaking_check_requests + 1
@@ -640,10 +666,13 @@ class _Round:
         self.result.held.append(cand.sid)
 
     def judge(self, cand: _Candidate) -> None:
-        cfg, story = self.cfg, cand.story
-        if story.breaking_checked_at is not None and \
-                (story.breaking_check_requests >= cfg.max_judgments_per_story or
-                 not self._regrown(story, cand.peak)):
+        cfg = self.cfg
+        if self._episode_over(cand.story):
+            self._new_episode(cand)
+        story = cand.story
+        much_larger = self._much_larger(story, cand.peak)
+        if story.breaking_checked_at is not None and not much_larger and \
+                (self._requests_spent(story) or not self._regrown(story, cand.peak)):
             return
         anns = [i.ann for i in cand.items]
         if cfg.annotation_prefilter and all(a is not None for a in anns) and \
@@ -651,7 +680,11 @@ class _Round:
             log.info('breaking candidate %s rejected by its annotations', cand.sid)
             self._reject(cand)
             return
-        if story.breaking_check_requests >= cfg.max_judgments_per_story:
+        if self._requests_spent(story) and much_larger:
+            log.warning('breaking candidate %s: LLM requests spent; a much larger burst falls back', cand.sid)
+            self.fallback(cand, self.now)
+            return
+        if self._requests_spent(story):
             log.warning('breaking candidate %s dropped: %d LLM requests spent', cand.sid,
                         story.breaking_check_requests)
             self._reject(cand)
@@ -767,7 +800,23 @@ class _Round:
         self.memory.release(self.db, story.story_id)
         self.claim(story, cand.items, trigger=cand.trigger)
 
+    def family_alert(self, root_id: str) -> Alert | None:
+        """The earliest breaking alert of ``root_id`` or of any story (transitively) folded into it."""
+        family, frontier = {root_id}, [root_id]
+        while frontier:
+            frontier = [s.story_id for s in find(self.db, Story, {'merged_into': {'$in': frontier}})
+                        if s.story_id not in family]
+            family.update(frontier)
+        found = find(self.db, Alert, {'kind': _KIND, 'ref_id': {'$in': sorted(family)}},
+                     sort=[('created_at', 1), ('alert_id', 1)], limit=1)
+        return found[0] if found else None
+
     def claim(self, story: Story, items: Sequence[Item], *, trigger: str | None = None) -> None:
+        existing = self.family_alert(story.story_id)
+        if existing is not None:
+            log.warning('breaking story %s: its family already has alert %s', story.story_id, existing.alert_id)
+            self.alerted[story.story_id] = existing
+            return
         aid = alert_id(_KIND, story.story_id)
         if not insert_new(self.db, [Alert(alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id,
                                           created_at=self.now)]):

@@ -667,6 +667,40 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual(len(sender.calls), 1)
         self.assertEqual(len(llm.requests), 1)                   # no LLM call once sent
 
+    def test_catch_up_run_outside_the_slot_neither_sends_nor_claims(self):
+        """Review A I1 (probe A/probe_brief.py): beat replays Monday's missed 17:30 slot on Tuesday 08:00."""
+        sender = Recorder()
+        early = em.run_close_report(self.db, S, brief_llm(), sender, now=_at('2026-12-15T13:00:00'),
+                                    receivers=RECEIVERS)
+        self.assertEqual((early.ok, early.saved, early.skipped), (True, 0, [em.OUTSIDE_WINDOW_NOTE]))
+        self.assertEqual((sender.calls, self._alert(day='2026-12-15')), ([], None))
+        real = em.run_close_report(self.db, S, brief_llm(), sender, now=_at('2026-12-15T22:30:00'),
+                                   receivers=RECEIVERS)
+        self.assertEqual((real.saved, [c[0] for c in sender.calls]), (1, ['收盘日报 2026-12-15']))
+
+    def test_send_window_is_the_slot_to_the_last_retry_plus_margin_on_weekdays(self):
+        last = max(S.runtime.brief_retry_minutes) + S.email.send_window_margin_minutes
+        cases = [('premarket', '2026-12-09T13:29:00', False), ('premarket', '2026-12-09T13:30:00', True),
+                 ('premarket', (PRE_NOW + timedelta(minutes=last)).isoformat(), True),
+                 ('premarket', (PRE_NOW + timedelta(minutes=last + 1)).isoformat(), False),
+                 ('premarket', '2026-12-09T23:00:00', False),
+                 ('premarket', '2026-12-12T13:30:00', False), ('close', '2026-12-13T22:30:00', False),
+                 ('close', '2026-12-09T13:30:00', False), ('close', CLOSE_NOW.isoformat(), True),
+                 ('premarket', '2026-07-06T12:30:00', True), ('premarket', '2026-07-06T13:30:00', True)]
+        for kind, now, inside in cases:
+            with self.subTest(kind=kind, now=now):
+                self.assertEqual(em.in_send_window(kind, S, _at(now)), inside)
+
+    def test_manual_run_outside_the_window_does_not_claim(self):
+        sender = Recorder()
+        saturday = em.run_premarket_brief(self.db, S, brief_llm(), sender, now=_at('2026-12-12T13:30:00'),
+                                          receivers=RECEIVERS)
+        evening = em.run_premarket_brief(self.db, S, brief_llm(), sender, now=_at('2026-12-09T23:00:00'),
+                                         receivers=RECEIVERS)
+        self.assertEqual([(r.saved, r.skipped) for r in (saturday, evening)],
+                         [(0, [em.OUTSIDE_WINDOW_NOTE])] * 2)
+        self.assertEqual((sender.calls, find(self.db, Alert, {'alert_id': {'$regex': '^brief:'}})), ([], []))
+
     def test_premarket_and_close_are_independent(self):
         sender = Recorder()
         em.run_premarket_brief(self.db, S, brief_llm(), sender, now=PRE_NOW, receivers=RECEIVERS)

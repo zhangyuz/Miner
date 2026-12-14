@@ -75,6 +75,9 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
               leases: Leases | None = None) -> RoundResult | None:
     """Run one round of stage ``name`` under its lease and record its health.
 
+    The lease lasts the stage's hard time limit: never shorter than the task can run, and a
+    task killed at that limit (or by a container restart) blocks its stage no longer.
+
     Returns None when the stage is unwired or its previous round still runs (nothing recorded),
     else the round's result; an exception becomes a failed result. ``then`` runs after a recorded
     round (its errors are only logged).
@@ -85,8 +88,7 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
         settings = with_env_paths(load_settings(db) if settings is None else settings)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
-    lease_minutes = settings.runtime.stage_lease_minutes.get(name, settings.runtime.lease_minutes)
-    run, token = _acquire(leases, name, lease_minutes * 60)
+    run, token = _acquire(leases, name, hard_time_limit_s(name))
     if not run:
         _logger.info('stage %s skipped: its previous round is still running', name)
         return None

@@ -416,11 +416,6 @@ class Runtime(Section):
     error_chars: Count = 500                     # stored error text per stage
     # A health alert claimed but unconfirmed for this many check intervals is resent (crash mid-send).
     pending_resend_after_checks: Count = 2
-    # A stage round holds a lease so it never overlaps itself; a killed holder blocks the stage for
-    # at most this long (below the 30-minute X alert threshold, above any normal round).
-    lease_minutes: Minutes = 15
-    # Stages whose rounds run longer get their own lease (GDELT: 30 s+ between requests, many themes).
-    stage_lease_minutes: dict[str, Minutes] = {'gdelt': 90}
     # The enrich worker builds the ticker dictionary once and rebuilds it when older than this
     # (the ticker universe changes daily at most).
     linker_max_age_hours: Count = 24

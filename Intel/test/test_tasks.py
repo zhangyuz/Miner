@@ -283,7 +283,7 @@ class StageRunnerTest(IntelDbTestCase):
         for name in ('gdelt', 'news'):
             run_stage(name, lambda db, s: RoundResult(), db=self.db, settings=DEFAULTS,
                       leases=Leases())
-        self.assertEqual(ttls, {'gdelt': 90 * 60, 'news': DEFAULTS.runtime.lease_minutes * 60})
+        self.assertEqual(ttls, {'gdelt': 90 * 60, 'news': ingest.collect_news.time_limit})
 
     def test_unwired_stage_is_silent(self):
         def unwired(db, s):

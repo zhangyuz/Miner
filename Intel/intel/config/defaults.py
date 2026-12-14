@@ -1068,6 +1068,9 @@ class CallCfg(Section):
     Calls are graded 5 and 20 sessions after the call date (the ``Call`` contract's two grade fields).
     ``grade_grace_sessions``: sessions after a horizon's end before a partially covered grade is stored.
     ``max_grade_age_days``: calls older than this (calendar days) are no longer graded.
+    ``stage_call_cooldown_sessions``: a call triggered only by a stage change is not written when the theme has a
+    same-direction call on any of this many benchmark sessions before the trade date (0: no cooldown); a theme
+    oscillating across a stage threshold is called once, not on every re-entry. Score calls are never cooled.
     """
     rise_min_score: Unit = 0.5
     fade_min_score: Unit = 0.5
@@ -1075,6 +1078,7 @@ class CallCfg(Section):
     fade_stages: tuple[StageName, ...] = (ThemeStage.CROWDED.value, ThemeStage.FADING.value)
     grade_grace_sessions: Annotated[int, Field(ge=0)] = 2
     max_grade_age_days: Count = 60
+    stage_call_cooldown_sessions: Annotated[int, Field(ge=0)] = 5
 
 
 class AfterCloseCfg(Section):

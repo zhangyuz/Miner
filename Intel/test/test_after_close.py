@@ -6,11 +6,11 @@ from unittest.mock import patch
 from celery.exceptions import SoftTimeLimitExceeded
 
 from intel.config import DEFAULTS, IntelSettings
-from intel.contracts import Call, Period, Theme, ThemeMetric
+from intel.contracts import BasketMember, Call, Period, Theme, ThemeMetric
 from intel.scoring.daily import (NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
                                  PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, lagged_diffusion,
                                  mark_scored, recent_peak, run_after_close_round, scored_dates, trade_date_of)
-from intel.store import find, get, upsert
+from intel.store import find, get, insert_new, upsert
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, insert_bars, item, store, story, theme, weekdays, x_author
@@ -176,6 +176,23 @@ class AfterCloseTest(IntelDbTestCase):
                                     mentions_w=500.0, diffusion=0.2))
         run_after_close_round(self.db, DEFAULTS, now=NOW)
         self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'fading')
+
+    def test_a_recent_same_direction_call_cools_a_stage_change_call(self):
+        recent = Call(theme_id=T1, trade_date='20261204', as_of=AS_OF - timedelta(days=6), created_at=AS_OF,
+                      direction='rise', score=0.6, stage='emerging', reasons=['理由'], contributions={},
+                      basket=[BasketMember(symbol='AAA', weight=0.25)])
+        insert_new(self.db, [recent])
+        stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
+        self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [])
+        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
+
+    def test_a_call_older_than_the_cooldown_does_not_cool(self):
+        old = Call(theme_id=T1, trade_date='20261202', as_of=AS_OF - timedelta(days=7), created_at=AS_OF,
+                   direction='rise', score=0.6, stage='emerging', reasons=['理由'], contributions={},
+                   basket=[BasketMember(symbol='AAA', weight=0.25)])
+        insert_new(self.db, [old])
+        stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
+        self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [f'{T1}:rise'])
 
     def test_theme_without_basket_gets_no_call_and_a_note(self):
         first = datetime(2026, 12, 7)

@@ -18,8 +18,8 @@ def row(stage, rise=0.0, fade=0.0, **contributions):
                        contributions=contributions)
 
 
-def decide(r, previous, settings=DEFAULTS, subject=BASKETED, now=NOW):
-    return decide_calls(subject, r, previous, '20261210', AS_OF, now, settings)
+def decide(r, previous, settings=DEFAULTS, subject=BASKETED, now=NOW, cooled=frozenset()):
+    return decide_calls(subject, r, previous, '20261210', AS_OF, now, settings, cooled)
 
 
 class DecideCallsTest(unittest.TestCase):
@@ -59,6 +59,21 @@ class DecideCallsTest(unittest.TestCase):
         got, = decide(row('mainstream', rise=0.1, **{'rise:attn_ratio': 0.1}), 'emerging', settings)
         self.assertEqual(got.call.reasons[0], '阶段变为主流')
         self.assertEqual(decide(row('emerging', rise=0.1, **{'rise:attn_ratio': 0.1}), 'nascent', settings), [])
+
+
+class CooldownTest(unittest.TestCase):
+    def test_a_stage_change_in_a_cooled_direction_makes_no_call(self):
+        self.assertEqual(decide(row('emerging', rise=0.1, **{'rise:attn_ratio': 0.1}), 'nascent',
+                                cooled=frozenset({'rise'})), [])
+
+    def test_a_score_call_is_not_cooled(self):
+        got, = decide(row('emerging', rise=0.6, **{'rise:attn_ratio': 0.6}), 'nascent', cooled=frozenset({'rise'}))
+        self.assertEqual((got.direction, got.call.reasons[0]), ('rise', '阶段变为升温'))
+
+    def test_the_other_direction_is_not_cooled(self):
+        got, = decide(row('fading', fade=0.1, **{'fade:rs_weakening': 0.1}), 'mainstream',
+                      cooled=frozenset({'rise'}))
+        self.assertEqual(got.direction, 'fade')
 
 
 class LateCallTest(unittest.TestCase):

@@ -3,7 +3,8 @@
 A theme gets a call per direction when that direction's score reaches ``calls.rise_min_score`` /
 ``fade_min_score``, or when its stage changed that day into one of ``calls.rise_stages`` / ``fade_stages``
 (the stage change is then the first reason). A call needs at least one reason and a basket (it is graded on
-the basket). The store's unique key (theme, trade date, direction) makes writing idempotent. A call made by
+the basket). A stage change does not call a direction the theme was called in within
+``calls.stage_call_cooldown_sessions`` (plan ruling 5). The store's unique key (theme, trade date, direction) makes writing idempotent. A call made by
 a catch-up run (created on a later market date) ends with a reason saying so (plan ruling 3).
 """
 from __future__ import annotations
@@ -59,13 +60,17 @@ def _score(row: ThemeMetric, direction: str) -> float:
 
 
 def decide_calls(theme: Theme, row: ThemeMetric, previous_stage: str | None, trade_date: str,
-                 as_of: datetime, now: datetime, settings: IntelSettings) -> list[CallDecision]:
-    """The calls ``row`` (the theme's daily row for ``trade_date``) warrants, rise first."""
+                 as_of: datetime, now: datetime, settings: IntelSettings,
+                 cooled: frozenset[str] = frozenset()) -> list[CallDecision]:
+    """The calls ``row`` (the theme's daily row for ``trade_date``) warrants, rise first. ``cooled``: the
+    directions with a call within ``calls.stage_call_cooldown_sessions``; a stage change alone does not call
+    them."""
     out = []
     for direction in (Direction.RISE.value, Direction.FADE.value):
         score = _score(row, direction)
         changed_into = row.stage != previous_stage and row.stage in _alerting_stages(direction, settings)
-        if score < _min_score(direction, settings) and not changed_into:
+        scored = score >= _min_score(direction, settings)
+        if not scored and (not changed_into or direction in cooled):
             continue
         texts = [r.text for r in reasons(row, direction, settings.scores)]
         if changed_into:

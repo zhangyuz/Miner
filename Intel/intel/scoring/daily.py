@@ -31,7 +31,7 @@ from pymongo.database import Database
 
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
-from intel.contracts import (Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage, ThemeStatus,
+from intel.contracts import (Call, Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage, ThemeStatus,
                              utcnow)
 from intel.scoring import gdelt_breadth
 from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
@@ -191,9 +191,22 @@ class DayScorer:
         self.call(theme, row, previous_stage)
         self.set_stage(theme, stage)
 
+    def cooled(self, theme: Theme) -> frozenset[str]:
+        """Directions the theme was called in on the ``calls.stage_call_cooldown_sessions`` sessions before
+        the trade date."""
+        window = self.settings.calls.stage_call_cooldown_sessions
+        if not window:
+            return frozenset()
+        before = [d for d in sessions(self.db, self.trade_date, window + 1, self.settings) if d < self.trade_date]
+        if not before:
+            return frozenset()
+        recent = find(self.db, Call, {'theme_id': theme.theme_id,
+                                      'trade_date': {'$gte': before[-window:][0], '$lt': self.trade_date}})
+        return frozenset(c.direction for c in recent)
+
     def call(self, theme: Theme, row: ThemeMetric, previous_stage: str | None) -> None:
         for decision in decide_calls(theme, row, previous_stage, self.trade_date, self.as_of, self.now,
-                                     self.settings):
+                                     self.settings, self.cooled(theme)):
             if decision.call is None:
                 log.info('theme %s qualified for a %s call without a basket', theme.theme_id,
                          decision.direction)

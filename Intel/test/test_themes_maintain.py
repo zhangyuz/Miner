@@ -7,7 +7,7 @@ from intel.process.embed import claim_rebuild_lease
 from intel.scoring.price import basket_weights
 from intel.store import set_fields
 from intel.themes.assign import set_story_themes
-from intel.themes.maintain import REBUILD_NOTE, run_maintain_round
+from intel.themes.maintain import DORMANCY_PAUSED_NOTE, REBUILD_NOTE, run_maintain_round
 
 from _themes_testkit import NOW, ThemeDbTest, at_cos, e, sid, tid
 
@@ -24,6 +24,10 @@ class MaintainTest(ThemeDbTest):
 
     # ------------------------------------------------------------ dormancy
 
+    def setUp(self):
+        super().setUp()
+        self.item(sid(999), None)                     # collection is alive: an item fetched 2 h ago
+
     def test_dormant_after_72h(self):
         old = self.theme(1, e(0), last_active=NOW - timedelta(hours=80), stage='mainstream')
         fresh = self.theme(2, e(1), last_active=NOW - timedelta(hours=10))
@@ -37,6 +41,16 @@ class MaintainTest(ThemeDbTest):
         again = self.run_round()
         self.assertEqual((again.dormant, again.reactivated), ([], []))
         self.assertEqual(len(self.get_theme(1).lineage), 1)
+
+    def test_no_dormancy_while_collection_is_down(self):
+        self.db.intel_item.delete_many({})
+        self.item(sid(999), None, minutes=-60 * 10)        # last fetch 12 h ago: collection is down
+        self.theme(1, e(0), last_active=NOW - timedelta(hours=80))
+        res = self.run_round()
+        self.assertEqual((res.dormant, res.skipped), ([], [DORMANCY_PAUSED_NOTE]))
+        self.assertEqual(self.get_theme(1).status, 'active')
+        self.item(sid(998), None)                          # collection is back
+        self.assertEqual(self.run_round().dormant, [tid(1)])
 
     def test_replay_clock(self):
         old = NOW - timedelta(days=10)

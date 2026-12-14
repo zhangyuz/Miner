@@ -7,7 +7,9 @@
 2. **Refresh** every live (active/dormant) theme from its stories (``assign.refresh_theme``): ``last_active``,
    reactivation of a dormant theme with a recent story, centroid over the sliding window.
 3. **Dormancy**: an active theme without a new story for ``theme.dormant_after_hours`` → status dormant (``stage``
-   is WP5.3's and never written here), lineage ``dormant``, Qdrant payload. It stays searchable, so a new story reactivates it.
+   is WP5.3's and never written here), lineage ``dormant``, Qdrant payload. It stays searchable, so a new story
+   reactivates it. Paused (fixed note) while no item was fetched in ``theme_assign.dormancy_fetch_hours``: a
+   collection outage is not silence.
 4. **Merges**: live themes whose centroids have cosine ≥ ``theme_assign.merge_threshold``, best pair first, each
    theme at most once per round. The smaller (fewer live primary stories, then younger, then larger id) is merged
    into the other: loser ``status``/``merged_into``/lineage (the commit point) → survivor lineage, ``first_seen``,
@@ -32,7 +34,8 @@ import numpy as np
 from pymongo.database import Database
 
 from intel.config.defaults import IntelSettings
-from intel.contracts import BasketMember, LineageEvent, RoundResult, Story, Theme, ThemeStatus, utcnow
+from intel.contracts import (BasketMember, Item, LineageEvent, RoundResult, Story, Theme, ThemeStatus,
+                             utcnow)
 from intel.process.embed import rebuild_running
 from intel.scoring.price import basket_weights
 from intel.store import find, get, set_fields
@@ -42,6 +45,7 @@ from intel.themes.assign import LIVE, live_theme, refresh_theme, set_story_theme
 log = logging.getLogger(__name__)
 
 REBUILD_NOTE = 'maintain: vector rebuild in progress; maintenance skipped'
+DORMANCY_PAUSED_NOTE = 'maintain: no items fetched recently; dormancy paused'
 
 
 @dataclass
@@ -165,6 +169,12 @@ class _Round:
         log.info('theme %s dormant (last active %s)', theme.theme_id, theme.last_active)
         return True
 
+    def collecting(self) -> bool:
+        """True when an item was fetched within ``dormancy_fetch_hours`` (collection is not down)."""
+        newest = find(self.db, Item, {}, sort=[('fetched_at', -1)], limit=1)
+        return bool(newest) and \
+            self.now - newest[0].fetched_at <= timedelta(hours=self.cfg.dormancy_fetch_hours)
+
     def _size(self, theme: Theme) -> tuple:
         stories = len(find(self.db, Story, {'primary_theme_id': theme.theme_id, 'merged_into': None}))
         return (-stories, theme.first_seen, theme.theme_id)      # smallest tuple survives
@@ -242,7 +252,12 @@ def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorSto
     try:
         rnd.each('repair merge', find(db, Theme, {'status': ThemeStatus.MERGED.value}), rnd.repair)
         rnd.each('refresh', rnd.live(), rnd.refresh)
-        rnd.each('dormancy', rnd.live(), rnd.dormancy)
+        if rnd.collecting():
+            rnd.each('dormancy', rnd.live(), rnd.dormancy)
+        else:
+            log.warning('maintain: no item fetched in %d h; dormancy paused',
+                        settings.theme_assign.dormancy_fetch_hours)
+            result.skip(DORMANCY_PAUSED_NOTE)
         rnd.merges()
         rnd.each('basket', rnd.live(), rnd.basket)
         rnd.each('split flag', rnd.live(), rnd.split_flag)

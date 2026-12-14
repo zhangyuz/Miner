@@ -543,6 +543,9 @@ class ThemeAssignCfg(Section):
     merge_threshold: Cosine = 0.9             # two live themes' centroids at/above: merge (no LLM check)
     merge_search_limit: Count = 5
     split_drift: Cosine = 0.7                 # cosine(centroid, seed) below: split_candidate
+    # dormancy pauses while the newest item was fetched longer ago than this (a collection outage must not
+    # make themes dormant and then look like comebacks)
+    dormancy_fetch_hours: Count = 6
 
     @model_validator(mode='after')
     def _ordered(self) -> ThemeAssignCfg:

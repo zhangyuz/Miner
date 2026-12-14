@@ -87,3 +87,23 @@ class SendHtmlEmailTest(TestCase):
         from detonator import send_html_email
         ssl_cls.return_value.__enter__.return_value.sendmail.side_effect = smtplib.SMTPException('x')
         self.assertFalse(send_html_email('s', 't', '<p>h</p>', ['a@example.com']))
+
+
+class BadHeaderTest(TestCase):
+    """A subject that cannot be a header never raises: the old contract is 'returns False'."""
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_bad_subject_without_credentials_returns_false(self, ssl_cls):
+        from detonator import send_html_email
+        self.assertFalse(send_plain_email('a\nBcc: x@example.com', 'b', ['a@example.com']))
+        self.assertFalse(send_html_email('a\r\nb', 't', '<p>h</p>', ['a@example.com']))
+        ssl_cls.assert_not_called()
+
+    @patch.dict(os.environ, CREDS, clear=True)
+    @patch('detonator._mail.smtplib.SMTP_SSL')
+    def test_bad_subject_with_credentials_returns_false(self, ssl_cls):
+        from detonator import send_html_email
+        self.assertFalse(send_plain_email('a\nBcc: x@example.com', 'b', ['a@example.com']))
+        self.assertFalse(send_html_email('a\r\nb', 't', '<p>h</p>', ['a@example.com']))
+        ssl_cls.assert_not_called()

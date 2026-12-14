@@ -346,20 +346,32 @@ class _Round:
     def _since(watermark: datetime, stored: bool) -> dict:
         return {'$gt' if stored else '$gte': watermark}
 
-    def touched(self, watermark: datetime | None, stored: bool) -> list[Story]:
-        """Assigned live stories with a member clustered after their ``assigned_at``, oldest first."""
+    def touched(self, watermark: datetime | None, stored: bool) -> tuple[list[Story], datetime | None]:
+        """(assigned live stories with a member clustered after their ``assigned_at``, oldest first;
+        the cursor value once they are handled: None = the round start, else the scan's boundary when
+        ``touched_scan_limit`` items were read: the next round goes on from there)."""
         if watermark is None:
-            return []
+            return [], None
+        limit = self.cfg.touched_scan_limit
+        items = find(self.db, Item, {'clustered_at': self._since(watermark, stored),
+                                     'story_id': {'$ne': None}},
+                     sort=[('clustered_at', 1), ('item_id', 1)], limit=limit)
+        boundary = None
+        if len(items) >= limit:
+            last = items[-1].clustered_at
+            # items sharing the last instant may continue past the page: rescan them (handled ones are
+            # no longer touched), unless the whole page is that one instant (then move past it)
+            boundary = last if items[0].clustered_at == last else last - timedelta(milliseconds=1)
+            items = [i for i in items if i.clustered_at <= boundary]
         latest: dict[str, datetime] = {}
-        for item in find(self.db, Item, {'clustered_at': self._since(watermark, stored),
-                                         'story_id': {'$ne': None}}):
+        for item in items:
             latest[item.story_id] = max(item.clustered_at, latest.get(item.story_id, item.clustered_at))
         out: dict[str, Story] = {}
         for story_id, clustered in latest.items():
             story = self.root_story(story_id)
             if story is not None and story.assigned_at is not None and clustered > story.assigned_at:
                 out[story.story_id] = story
-        return sorted(out.values(), key=lambda s: (s.first_seen, s.story_id))
+        return sorted(out.values(), key=lambda s: (s.first_seen, s.story_id)), boundary
 
     def pending(self, limit: int) -> list[Story]:
         return find(self.db, Story, {'merged_into': None, 'assigned_at': None},
@@ -506,7 +518,7 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
     cfg = settings.theme_assign
     try:
         watermark, stored = rnd.cursor()
-        touched = rnd.touched(watermark, stored)
+        touched, boundary = rnd.touched(watermark, stored)
         todo = touched[:cfg.max_per_round]
         todo += rnd.pending(cfg.max_per_round - len(todo))
         members = members_of(db, [s.story_id for s in todo])
@@ -515,6 +527,7 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
         result.fail(f'select stories: {type(exc).__name__}: {exc}')
         return result
     touched_ids = {s.story_id for s in touched}
+    failed = False                                 # selection or a story write failed: keep the cursor
     decisions: list[_Decision] = []
     band: list[_Decision] = []
     no_vector: list[str] = []
@@ -547,9 +560,9 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
         try:
             rnd.write(d, members)
             written.add(d.story.story_id)
-        except Exception as exc:  # pylint: disable=broad-exception-caught
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # one story, not all
+            failed = True
             result.fail(f'assign {d.story.story_id}: {type(exc).__name__}: {exc}')
-            break
     try:
         rnd.repair_themes(watermark, stored)
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -558,6 +571,7 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
     log.info('assign: %d assigned, %d pooled, %d deferred, %d judged, %d themes refreshed',
              len(result.assigned), len(result.pooled), len(result.deferred), result.judged,
              len(result.themes))
-    if result.ok and len(touched) <= cfg.max_per_round and touched_ids <= written:
-        upsert(db, StageState(name=CURSOR, watermark=now))
+    # A failed theme refresh does not hold the cursor: the refresh stays owed in the memory row.
+    if not failed and touched_ids <= written:
+        upsert(db, StageState(name=CURSOR, watermark=boundary or now))
     return result

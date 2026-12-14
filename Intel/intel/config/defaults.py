@@ -513,6 +513,7 @@ class ThemeAssignCfg(Section):
     (GLP-1 stories 0.53-0.78 to the GLP-1 seed, 0.57-0.79 to the other GLP-1 stories' mean; noise stories at most
     0.50 / 0.53). Placeholders: recalibrate in the first two weeks (spec §9.3)."""
     max_per_round: Count = 500                # stories handled per assignment round
+    touched_scan_limit: Count = 5000          # newly clustered items read per round to find touched stories
     search_limit: Count = 5                   # nearest themes read per story
     assign_threshold: Cosine = 0.58           # at/above: primary theme without the LLM
     secondary_threshold: Cosine = 0.58        # other themes at/above: secondary

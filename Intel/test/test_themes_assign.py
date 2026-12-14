@@ -315,7 +315,7 @@ class AssignRoundTest(RoundBase):
             res = self.run_round()
         self.assertFalse(res.ok)
         self.assertEqual(self.get_story(1).primary_theme_id, tid(1))
-        self.assertIsNone(self.cursor())
+        self.assertIsNotNone(self.cursor())          # the story was written: the refresh is owed instead
         self.assertVec(self.vectors.theme_vector(tid(1)), e(0))         # not refreshed yet
         res = self.run_round()
         self.assertTrue(res.ok, res.errors)
@@ -338,6 +338,37 @@ class AssignRoundTest(RoundBase):
         self.assertTrue(res.ok, res.errors)
         self.assertEqual(sorted(res.themes), [tid(1), tid(2)])    # the theme it left too
         self.assertEqual(self.run_round().themes, [])
+
+    def test_failed_story_write_does_not_stop_the_others(self):
+        self.theme(1, e(0))
+        self.story(1, e(0))
+        self.story(2, e(0))
+        real = assign_mod.set_story_themes
+
+        def flaky(db, vectors, story_id, *args, **kw):
+            if story_id == sid(1):
+                raise RuntimeError('boom')
+            return real(db, vectors, story_id, *args, **kw)
+        with mock.patch.object(assign_mod, 'set_story_themes', side_effect=flaky):
+            res = self.run_round()
+        self.assertFalse(res.ok)
+        self.assertEqual(res.assigned, [sid(2)])
+        self.assertEqual(self.run_round().assigned, [sid(1)])
+
+    def test_touched_scan_is_paged(self):
+        self.theme(1, e(0))
+        self.story(1, e(0))
+        self.story(2, e(0))
+        self.run_round()
+        first = self.cursor()
+        self.item(sid(1), e(0), minutes=5)
+        self.item(sid(2), e(0), minutes=5)
+        s = settings(touched_scan_limit=1)
+        res = self.run_round(s=s)
+        self.assertEqual(res.assigned, [sid(1)])
+        self.assertGreater(self.cursor(), first)
+        self.assertEqual(self.run_round(s=s).assigned, [sid(2)])
+        self.assertEqual(self.run_round(s=s).assigned, [])
 
     def test_cap_keeps_cursor(self):
         self.theme(1, e(0))

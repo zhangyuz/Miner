@@ -18,8 +18,6 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 
-# ---------------------------------------------------------------- enums
-
 class SourceKind(StrEnum):
     X_LIST = 'x_list'
     X_ACCOUNT = 'x_account'
@@ -104,8 +102,6 @@ class MentionSource(StrEnum):
     LLM = 'llm'
 
 
-# ---------------------------------------------------------------- value types
-
 def _naive_utc(value: datetime) -> datetime:
     """Aware -> UTC; drop tzinfo; truncate to milliseconds (what BSON stores)."""
     if value.tzinfo is not None:
@@ -152,8 +148,6 @@ def alert_id(kind: str, ref_id: str) -> str:
 class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid', use_enum_values=True, validate_default=True)
 
-
-# ---------------------------------------------------------------- sources and items
 
 class Source(Contract):
     key: Annotated[str, Field(pattern=r'^(xlist|x|yt|rss|gdelt):.+')]
@@ -254,9 +248,15 @@ class YoutubeVideo(Contract):
     last_error: str = ''
 
 
-# ---------------------------------------------------------------- stories and themes
-
 class Story(Contract):
+    """A cluster of items about one event.
+
+    ``breaking_checked_at``/``_authors``/``_check_requests`` and ``breaking_reason`` are WP3.2's
+    breaking judgment memory (it survives restarts): the last LLM check, the author count it saw, how
+    many requests were actually sent, and the confirmed reason (kept for resent alerts).
+    ``discover_rejected_at``/``discover_failed_at`` are WP4.2's discovery memory: judged not market
+    relevant / naming failed; both expire by config TTL.
+    """
     story_id: StoryId
     first_seen: UtcDatetime
     last_seen: UtcDatetime
@@ -271,13 +271,10 @@ class Story(Contract):
     secondary_theme_ids: list[ThemeId] = []
     merged_into: StoryId | None = None        # set when clustering folded this story into another
     assigned_at: UtcDatetime | None = None    # theme assignment ran (null theme = unassigned pool)
-    # WP3.2 breaking judgment memory (survives restarts): last LLM check, the author count it saw,
-    # how many requests were actually sent, and the confirmed reason (kept for resent alerts).
     breaking_checked_at: UtcDatetime | None = None
     breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
     breaking_check_requests: Annotated[int, Field(ge=0)] = 0
     breaking_reason: str = ''
-    # WP4.2 discovery memory: judged not market relevant / naming failed (both expire by config TTL).
     discover_rejected_at: UtcDatetime | None = None
     discover_failed_at: UtcDatetime | None = None
 
@@ -403,8 +400,6 @@ class Call(Contract):
         _check_basket(self.basket)
         return self
 
-
-# ---------------------------------------------------------------- operations
 
 class AlertUpdate(Contract):
     at: UtcDatetime

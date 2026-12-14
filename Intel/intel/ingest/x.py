@@ -1,7 +1,9 @@
 """X list collector on twscrape 0.21.1: burner cookie accounts, one int cursor per list.
 
 Burner cookies come only from env ``INTEL_X_ACCOUNTS`` and go only into twscrape's SQLite
-account pool; they are never logged, stored in Mongo or put into error texts.
+account pool; they are never logged, stored in Mongo or put into error texts. Without a burner account
+the round only notes ``DISABLED`` as skipped and stays ok (the master plan's "X collector disabled, others
+run"), so health does not alert on a deliberate setup.
 """
 from __future__ import annotations
 
@@ -35,8 +37,6 @@ _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'      # JSON list of {"username": ..., "cookies": ...}
 POOL_DB_ENV = 'INTEL_X_POOL_DB'        # overrides settings.x.pool_db
 
-# The round's skipped note when no burner account is configured: ok stays True (the master
-# plan's "X collector disabled, others run"), so health does not alert on a deliberate setup.
 DISABLED = f'x: disabled (no burner accounts in {ACCOUNTS_ENV})'
 
 LIST_FAILED_NOTE = 'x: a list failed (others work); see the log'
@@ -169,8 +169,6 @@ async def collect_list(api, list_id: str, cursor: str | None, page_limit: int) -
     return Collected(new, len(parsed), None if newest is None else str(newest), overflow)
 
 
-# ---------------------------------------------------------------- accounts
-
 def _entry_cookies(entry: object) -> tuple[str, dict[str, str]]:
     """(username, cookies) of one env entry; ValueError texts never contain the values."""
     if not isinstance(entry, dict):
@@ -247,8 +245,6 @@ def make_api(pool_db: str) -> API:
     os.makedirs(os.path.dirname(os.path.abspath(pool_db)), exist_ok=True)
     return API(pool_db, raise_when_no_account=True)
 
-
-# ---------------------------------------------------------------- round
 
 class _ListError(Exception):
     """A list-level failure whose message is complete as it is."""

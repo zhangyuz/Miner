@@ -1,11 +1,19 @@
-"""After-close scoring round (spec §3.3: 17:15 ET on trading days; plan rulings 9-13).
+"""After-close scoring round (spec §3.3; plan rulings 9-13; review C1).
+
+The day's bars land over the evening (MinerService chain from 17:00 ET), so the round reruns every
+``after_close.retry_minutes`` and scores each trade date once, when it is ready. The dates it considers are
+the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed and that come
+after the newest scored date (with nothing scored yet: the newest session only), oldest first. A date is
+ready when the live baskets' symbols with a bar for it reach ``after_close.min_bar_coverage``; before
+``after_close.final_time`` an un-ready date is left for the next run, from then on it is scored with the
+bars that exist (with a note). A date without a benchmark bar is not a session (bars not in yet, or a
+holiday).
 
 Per live theme, for one trade date: the hourly rows up to ``as_of`` are completed, then one daily
 ``ThemeMetric`` (attention over the 24 h before ``as_of``, trend from the hourly series, price confirmation
 of the basket up to the trade date, lifecycle stage, rise/fade scores with contributions) is upserted, the
-calls it warrants are inserted, and last the theme's ``stage`` is set. A rerun rewrites the same row and
-adds no call. A day without a benchmark bar (holiday, bars not in yet), or a run before ``as_of``, scores
-nothing.
+calls it warrants are inserted, and last the theme's ``stage`` is set. A forced rerun of a date rewrites
+the same rows and adds no call.
 """
 from __future__ import annotations
 
@@ -31,17 +39,22 @@ from intel.store import find, insert_new, set_fields, upsert
 log = logging.getLogger(__name__)
 
 DAY = timedelta(hours=24)
-TOO_EARLY_NOTE = 'after_close: run before the after-close time; nothing scored'
-NOT_TRADING_NOTE = 'after_close: no benchmark bar for the trade date (holiday or bars not in yet); nothing scored'
+TOO_EARLY_NOTE = "after_close: run before today's after-close time; today not scored yet"
+NOT_IN_YET_NOTE = "after_close: no benchmark bar for today yet; retried next run"
+NOT_TRADING_NOTE = 'after_close: no benchmark bar for the trade date by the final time (holiday); not scored'
+NOT_READY_NOTE = 'after_close: basket bars below the ready coverage; retried next run'
+PARTIAL_BARS_NOTE = 'after_close: scored at the final time with basket bars below the ready coverage'
 NO_BASKET_NOTE = 'after_close: a theme qualified for a call but has no basket; no call'
 THEME_FAILED = 'after_close: a theme failed; see the log'
 
 
 @dataclass
 class AfterCloseResult(RoundResult):
-    """``saved`` = daily rows written. ``calls``: ``<theme_id>:<direction>`` inserted by this run;
-    ``stages``: theme id → stage written."""
-    trade_date: str = ''
+    """``saved`` = daily rows written. ``scored``: trade dates scored, oldest first; ``coverage``: trade
+    date → share of the live baskets' symbols with a bar that day; ``calls``: ``<theme_id>:<direction>``
+    inserted by this run; ``stages``: theme id → last stage written."""
+    scored: list[str] = field(default_factory=list)
+    coverage: dict[str, float] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
     stages: dict[str, str] = field(default_factory=dict)
 
@@ -51,18 +64,38 @@ def trade_date_of(now: datetime, settings: IntelSettings) -> str:
     return now.replace(tzinfo=timezone.utc).astimezone(tz).strftime('%Y%m%d')
 
 
-def close_as_of(trade_date: str, settings: IntelSettings) -> datetime:
-    """The trade date at ``cadence.after_close_time`` in the market zone, floored to the hour, naive UTC."""
-    hour, minute = map(int, settings.cadence.after_close_time.split(':'))
+def market_time(trade_date: str, hhmm: str, settings: IntelSettings) -> datetime:
+    """``hhmm`` on the trade date in the market zone, naive UTC."""
+    hour, minute = map(int, hhmm.split(':'))
     local = datetime.combine(datetime.strptime(trade_date, '%Y%m%d').date(), time(hour, minute),
                              ZoneInfo(settings.lifecycle.market_tz))
-    return floor_hour(local.astimezone(timezone.utc).replace(tzinfo=None))
+    return local.astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def is_trading_day(db: Database, trade_date: str, settings: IntelSettings) -> bool:
+def close_as_of(trade_date: str, settings: IntelSettings) -> datetime:
+    """The trade date at ``cadence.after_close_time`` in the market zone, floored to the hour, naive UTC."""
+    return floor_hour(market_time(trade_date, settings.cadence.after_close_time, settings))
+
+
+def sessions(db: Database, until: str, count: int, settings: IntelSettings) -> list[str]:
+    """The benchmark's newest ``count`` session dates on or before ``until``, oldest first."""
     benchmark = settings.price.benchmark
-    bars = load_bars(db, [benchmark], trade_date, 1).get(benchmark, [])
-    return bool(bars) and bars[-1].date == trade_date
+    return [bar.date for bar in load_bars(db, [benchmark], until, count).get(benchmark, [])]
+
+
+def newest_scored(db: Database) -> datetime | None:
+    rows = find(db, ThemeMetric, {'period': Period.DAY.value}, sort=[('ts', -1)], limit=1)
+    return rows[0].ts if rows else None
+
+
+def bar_coverage(db: Database, trade_date: str, as_of: datetime) -> float:
+    """Share of the live active themes' basket symbols with a bar dated ``trade_date`` (1 without any)."""
+    themes = find(db, Theme, {'status': ThemeStatus.ACTIVE.value, 'first_seen': {'$lt': as_of}})
+    symbols = sorted({m.symbol for t in themes for m in t.basket})
+    if not symbols:
+        return 1.0
+    bars = load_bars(db, symbols, trade_date, 1)
+    return sum(1 for sym in symbols if bars.get(sym) and bars[sym][-1].date == trade_date) / len(symbols)
 
 
 def recent_peak(today: float | None, previous: Sequence[ThemeMetric], days: int) -> float | None:
@@ -165,19 +198,9 @@ class _Day:
         self.set_stage(theme, ThemeStage.DORMANT.value)
 
 
-def run_after_close_round(db: Database, settings: IntelSettings, now: datetime | None = None,
-                          trade_date: str | None = None) -> AfterCloseResult:
-    """Score every live theme for ``trade_date`` (default: today in the market zone)."""
-    now = now or utcnow()
-    trade_date = trade_date or trade_date_of(now, settings)
-    result = AfterCloseResult(trade_date=trade_date)
+def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
+                result: AfterCloseResult) -> None:
     as_of = close_as_of(trade_date, settings)
-    if now < as_of:
-        result.skip(TOO_EARLY_NOTE)
-        return result
-    if not is_trading_day(db, trade_date, settings):
-        result.skip(NOT_TRADING_NOTE)
-        return result
     day = _Day(db, settings, trade_date, as_of, now, result)
     live = {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]},
             'first_seen': {'$lt': as_of}}
@@ -191,4 +214,63 @@ def run_after_close_round(db: Database, settings: IntelSettings, now: datetime |
             log.exception('after-close scoring failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:
                 result.fail(THEME_FAILED)
+    result.scored.append(trade_date)
+
+
+def _today_note(today: str, session_dates: list[str], now: datetime, settings: IntelSettings) -> str | None:
+    if now < close_as_of(today, settings):
+        return TOO_EARLY_NOTE
+    if today in session_dates:
+        return None
+    return NOT_IN_YET_NOTE if now < market_time(today, settings.after_close.final_time, settings) \
+        else NOT_TRADING_NOTE
+
+
+def due_dates(db: Database, settings: IntelSettings, now: datetime, result: AfterCloseResult) -> list[str]:
+    """Sessions to score, oldest first (module docstring); notes why today is not among them."""
+    today = trade_date_of(now, settings)
+    found = sessions(db, today, settings.after_close.catch_up_sessions, settings)
+    note = _today_note(today, found, now, settings)
+    if note:
+        result.skip(note)
+    passed = [d for d in found if close_as_of(d, settings) <= now]
+    newest = newest_scored(db)
+    return [d for d in passed if day_ts(d) > newest] if newest else passed[-1:]
+
+
+def _ready(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
+           result: AfterCloseResult) -> bool:
+    coverage = bar_coverage(db, trade_date, close_as_of(trade_date, settings))
+    result.coverage[trade_date] = coverage
+    if coverage >= settings.after_close.min_bar_coverage:
+        return True
+    if now < market_time(trade_date, settings.after_close.final_time, settings):
+        result.skip(NOT_READY_NOTE)
+        return False
+    log.warning('after-close %s scored with %.0f%% of basket bars', trade_date, coverage * 100)
+    if PARTIAL_BARS_NOTE not in result.skipped:
+        result.skip(PARTIAL_BARS_NOTE)
+    return True
+
+
+def run_after_close_round(db: Database, settings: IntelSettings, now: datetime | None = None,
+                          trade_date: str | None = None) -> AfterCloseResult:
+    """Score the due trade dates (module docstring), or only ``trade_date`` when given (forced: it is
+    scored again even when it already has rows, still only once it is a session past its ``as_of``)."""
+    now = now or utcnow()
+    result = AfterCloseResult()
+    if trade_date is None:
+        dates = due_dates(db, settings, now, result)
+    elif now < close_as_of(trade_date, settings):
+        result.skip(TOO_EARLY_NOTE)
+        dates = []
+    elif trade_date not in sessions(db, trade_date, 1, settings):
+        result.skip(NOT_TRADING_NOTE)
+        dates = []
+    else:
+        dates = [trade_date]
+    for due in dates:
+        if not _ready(db, settings, due, now, result):
+            break
+        _score_date(db, settings, due, now, result)
     return result

@@ -72,19 +72,20 @@ ENRICH_STAGES: list[tuple[str, Stage]] = [
 ]
 
 
-def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """Every ``ENRICH_STAGES`` entry in order. A failing or raising stage fails the round but the
-    later stages still run (each works on its own backlog); errors and skipped notes are prefixed
-    with the stage name; ``saved`` is the sum. A stage raising ``NotWired`` is left out."""
+def _run_stages(db: Database, settings: IntelSettings, chain: str,
+                stages: list[tuple[str, Stage]]) -> RoundResult:
+    """Every stage in order. A failing or raising stage fails the round but the later stages still
+    run (each works on its own backlog); errors and skipped notes are prefixed with the stage name;
+    ``saved`` is the sum. A stage raising ``NotWired`` is left out."""
     out = RoundResult()
-    for name, stage in ENRICH_STAGES:
+    for name, stage in stages:
         try:
             got = stage(db, settings)
         except NotWired as exc:
-            _logger.info('enrich stage %s is not wired yet (%s)', name, exc)
+            _logger.info('%s stage %s is not wired yet (%s)', chain, name, exc)
             continue
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one stage, not all
-            _logger.exception('enrich stage %s failed', name)
+            _logger.exception('%s stage %s failed', chain, name)
             out.fail(f'{name}: {type(exc).__name__}: {exc}')
             continue
         out.saved += got.saved
@@ -93,6 +94,11 @@ def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:
             for msg in got.errors or ['failed']:
                 out.fail(f'{name}: {msg}')
     return out
+
+
+def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:
+    """Every ``ENRICH_STAGES`` entry in order (see ``_run_stages``)."""
+    return _run_stages(db, settings, 'enrich', ENRICH_STAGES)
 
 
 def count_annotation_backlog(db: Database, settings: IntelSettings) -> int:
@@ -120,13 +126,41 @@ def run_annotate_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_assign_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP4.1 ``intel.themes.assign``: stories → themes by centroid similarity."""
-    raise NotWired('WP4.1 theme assignment')
+    """WP4.1: (re)assign stories to themes, with this process's vector store and the LLM client
+    for the ambiguous band; refreshes the themes it touched."""
+    # pylint: disable=import-outside-toplevel
+    from intel.llm import make_client
+    from intel.themes import assign
+    return assign.run_assign_round(db, settings, _resources.vector_store(settings.embed),
+                                   make_client(db, settings))
+
+
+def discover_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP4.2: new themes from the unassigned pool (named by the LLM)."""
+    # pylint: disable=import-outside-toplevel
+    from intel.llm import make_client
+    from intel.themes import discover
+    return discover.run_discover_round(db, settings, _resources.vector_store(settings.embed),
+                                       make_client(db, settings))
+
+
+def maintain_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP4.3: dormancy, merges, baskets, split flags."""
+    from intel.themes import maintain  # pylint: disable=import-outside-toplevel
+    return maintain.run_maintain_round(db, settings, _resources.vector_store(settings.embed))
+
+
+# Discovery slot (cadence.discover): assignment runs on its own cadence before it on the same
+# single-writer queue; stories that discovery attaches are refreshed by assignment's next repair.
+THEME_STAGES: list[tuple[str, Stage]] = [
+    ('discover', discover_stage),
+    ('maintain', maintain_stage),
+]
 
 
 def run_discover_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP4.2 ``intel.themes.discover`` (+ WP4.3 maintenance): cluster unassigned stories, name themes."""
-    raise NotWired('WP4.2 theme discovery')
+    """Every ``THEME_STAGES`` entry in order (see ``_run_stages``)."""
+    return _run_stages(db, settings, 'themes', THEME_STAGES)
 
 
 def run_theme_metrics_round(db: Database, settings: IntelSettings) -> RoundResult:

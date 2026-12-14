@@ -148,6 +148,8 @@ class StaleMinutes(Section):
     youtube: Minutes = 120
     enrich: Minutes = 60             # four backstop intervals (cadence.enrich_minutes)
     annotate: Minutes = 120          # scheduled every cadence.annotate interval; failures alert
+    assign_themes: Minutes = 150     # five cadence.assign intervals
+    discover_themes: Minutes = 480   # four cadence.discover intervals (discovery + maintenance)
 
 
 class Health(Section):

@@ -277,6 +277,9 @@ class Story(Contract):
     breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
     breaking_check_requests: Annotated[int, Field(ge=0)] = 0
     breaking_reason: str = ''
+    # WP4.2 discovery memory: judged not market relevant / naming failed (both expire by config TTL).
+    discover_rejected_at: UtcDatetime | None = None
+    discover_failed_at: UtcDatetime | None = None
 
     @model_validator(mode='after')
     def _consistent(self) -> Story:

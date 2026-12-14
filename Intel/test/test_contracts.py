@@ -163,6 +163,11 @@ class ContractsTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             story(breaking_check_requests=-1)
 
+    def test_story_remembers_discovery_outcomes(self):
+        s = story()
+        self.assertEqual((s.discover_rejected_at, s.discover_failed_at), (None, None))
+        self.assertEqual(story(discover_rejected_at=T0, discover_failed_at=T0).discover_failed_at, T0)
+
     def test_story_assigned_at_marks_the_unassigned_pool(self):
         self.assertIsNone(story().assigned_at)
         pooled = story(assigned_at=T0)          # assignment ran, no theme fitted

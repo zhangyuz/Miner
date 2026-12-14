@@ -24,14 +24,18 @@ class Section(BaseModel):
 
 
 class Cadence(Section):
+    """Schedule intervals and times of day.
+
+    ``enrich_minutes`` is a backstop: enrichment is chained after every ingest round that saved
+    items; the schedule also drains a backlog left by a failed batch or a dropped chain message,
+    and keeps enrich health meaningful.
+    """
     x_peak_minutes: Minutes = 3
     x_offpeak_minutes: Minutes = 10
     x_peak_start_hour: Annotated[int, Field(ge=0, le=23)] = 4      # ET, weekdays
     x_peak_end_hour: Annotated[int, Field(ge=1, le=24)] = 20
     news_minutes: Minutes = 5
     youtube_minutes: Minutes = 30
-    # Enrichment is chained after every ingest round that saved items; this backstop also drains a
-    # backlog left by a failed batch or a dropped chain message, and keeps enrich health meaningful.
     enrich_minutes: Minutes = 15
     annotate_minutes: Minutes = 15
     annotate_backlog: Count = 100
@@ -62,7 +66,6 @@ class Gdelt(Section):
 
 _JUDGE = 'claude-opus-5-5'
 
-# Model ids the pipeline may be configured with (a price key outside this set is a typo).
 KNOWN_MODELS = frozenset({'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'})
 
 
@@ -96,11 +99,14 @@ PURPOSES = tuple(LlmModels.model_fields)
 
 
 class Llm(Section):
+    """Provider, model and daily cap per purpose, batch size and prices.
+
+    ``prices_per_mtok``: USD per million tokens as (input, output); official list prices, 2026-11.
+    """
     provider: str = 'claude'
     models: LlmModels = LlmModels()
     daily_usd_caps: LlmCaps = LlmCaps()
     batch_size: Count = 100
-    # USD per million tokens: (input, output). Official list prices, 2026-11.
     prices_per_mtok: dict[str, tuple[float, float]] = {
         'claude-haiku-5-5': (0.10, 0.50),
         'claude-sonnet-5-5': (2.0, 10.0),
@@ -153,11 +159,15 @@ class StaleMinutes(Section):
 
 
 class Health(Section):
+    """Health thresholds and skipped-note announcements.
+
+    ``notify_skipped``: announce each distinct skipped note of a stage once (X disabled, page
+    overflow): email when INTEL_MAIL_RECEIVERS is set, else the log. Skipped notes never make a
+    round fail. ``max_skip_notes_per_round``: new notes announced per stage round, at most; the
+    rest get one summary per stage per UTC day.
+    """
     stale_minutes: StaleMinutes = StaleMinutes()
-    # Announce each distinct skipped note of a stage once (X disabled, page overflow): email when
-    # INTEL_MAIL_RECEIVERS is set, else the log. Skipped notes never make a round fail.
     notify_skipped: bool = True
-    # New notes announced per stage round, at most; the rest get one summary per stage per UTC day.
     max_skip_notes_per_round: Count = 3
     daily_stale_minutes: Minutes = 150    # brief/report slot + last retry 60 + expiry 60 + limit 15
 
@@ -166,7 +176,18 @@ _RSS_SLUG = re.compile(r'[a-z0-9_-]+')
 
 
 class NewsCfg(Section):
-    """News RSS collector (WP1.2) and the sources CLI."""
+    """News RSS collector (WP1.2) and the sources CLI.
+
+    ``stale_feed_hours``: a feed whose newest entry is older than this counts as failed (silently
+    dead feeds). ``future_tolerance_minutes``: an entry dated up to this far past fetch time is
+    clock skew: stored at fetch time but not marked date_estimated (WP-I); further in the future,
+    the date is not trusted. ``exclude_title_patterns``: regexes searched in the cleaned title;
+    matches are not news (quote and analysis pages, section landing pages, bare tickers).
+    ``default_feeds``: slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved
+    to www.bloomberg.com). None is flash by default: the user marks 快讯源 (spec J7). The
+    reuters_markets query excludes quote pages (they filled all 100 slots on 2026-12-13) and spans
+    3 days so a weekend still has Friday's articles (when:1d on a Sunday returned none).
+    """
     timeout_s: Annotated[float, Field(gt=0)] = 20.0
     total_timeout_s: Annotated[float, Field(gt=0)] = 60.0   # whole download, wall clock
     max_body_bytes: Count = 5_000_000
@@ -175,20 +196,13 @@ class NewsCfg(Section):
     max_entries_per_feed: Count = 100
     max_title_chars: Count = 500
     max_text_chars: Count = 2000
-    # A feed whose newest entry is older than this counts as failed (silently dead feeds).
     stale_feed_hours: Count = 96
-    # An entry dated up to this far past fetch time is clock skew: stored at fetch time but not
-    # marked date_estimated (WP-I). Further in the future, the date is not trusted.
     future_tolerance_minutes: Annotated[int, Field(ge=0)] = 10
-    # Regexes searched in the cleaned title; matches are not news (quote and analysis pages,
-    # section landing pages, bare tickers).
     exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',
                                          r'\| Breaking Stock Market News',
                                          r'^[!-~]+$']   # one ASCII token (bare ticker); not unspaced zh
     rss_flash_default: bool = False              # 快讯源 is opt-in: the user marks them (spec J7)
     youtube_handle_url: str = 'https://www.youtube.com/@{}'
-    # slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved to
-    # www.bloomberg.com). None is flash by default: the user marks 快讯源 (spec J7).
     default_feeds: dict[str, tuple[str, str, bool]] = {
         'cnbc_top': ('CNBC Top News', 'https://www.cnbc.com/id/100003114/device/rss/rss.html', False),
         'cnbc_markets': ('CNBC Economy', 'https://www.cnbc.com/id/20910258/device/rss/rss.html',
@@ -202,8 +216,6 @@ class NewsCfg(Section):
                               'https://www.bloomberg.com/feeds/markets/news.rss', False),
         'bloomberg_economics': ('Bloomberg Economics',
                                 'https://www.bloomberg.com/feeds/economics/news.rss', False),
-        # Quote pages excluded in the query (they filled all 100 slots on 2026-12-13); 3 days so a
-        # weekend still has Friday's articles (when:1d on a Sunday returned none).
         'reuters_markets': ('Reuters Markets', 'https://news.google.com/rss/search?q=site:reuters.com/'
                             'markets+-%22Stock+Price%22+-%22Stock+Analysis%22+when:3d'
                             '&hl=en-US&gl=US&ceid=US:en', False),
@@ -227,30 +239,33 @@ class NewsCfg(Section):
 
 
 class YoutubeCfg(Section):
-    """WP1.3 collector: channel RSS feeds, transcripts, yt-dlp auto-subtitle fallback."""
+    """WP1.3 collector: channel RSS feeds, transcripts, yt-dlp auto-subtitle fallback.
+
+    A pending video becomes no_transcript only when both ``give_up_hours`` (24 h: spec) and
+    ``min_attempts`` (a floor for an old backlog) hold. An unplayable video (scheduled
+    live/premiere, private, members-only) counts no attempt; it gives up only
+    ``unplayable_give_up_days`` after published_at. ``language_sets``: named language sets a
+    source's ``languages`` may refer to; order = preference. ``ytdlp_block_markers``: yt-dlp error
+    texts meaning "YouTube is blocking us" (back off, count no attempt). ``transcript_max_chars``:
+    stored transcript / item text cut to this (near-uncut, far below Mongo's 16 MB document cap).
+    """
     feed_url: str = 'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
     watch_url: str = 'https://www.youtube.com/watch?v={video_id}'
     user_agent: str = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
                        '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
     http_timeout_s: Annotated[float, Field(gt=0)] = 20.0
     transcripts_per_round: Count = 5
-    # A pending video becomes no_transcript only when both hold (24 h: spec; floor: old backlog).
     give_up_hours: Count = 24
     min_attempts: Count = 3
-    # Unplayable (scheduled live/premiere, private, members-only) counts no attempt; it gives
-    # up only this many days after published_at.
     unplayable_give_up_days: Count = 7
-    # Named language sets a source's ``languages`` may refer to; order = preference.
     language_sets: dict[str, list[str]] = {
         'zh': ['zh-Hans', 'zh-CN', 'zh', 'zh-Hant', 'zh-TW', 'en'],
         'en': ['en', 'en-US', 'en-GB'],
     }
     default_language_set: str = 'zh'
     ytdlp_fallback: bool = True
-    # yt-dlp error texts meaning "YouTube is blocking us" (back off, count no attempt).
     ytdlp_block_markers: list[str] = ["not a bot", 'HTTP Error 429', 'Too Many Requests']
     error_max_chars: Count = 300
-    # Stored transcript / item text cut to this (near-uncut, far below Mongo's 16 MB document cap).
     transcript_max_chars: Count = 2_000_000
 
     @model_validator(mode='after')
@@ -320,6 +335,13 @@ class PriceCfg(Section):
 
     ``short_window``/``long_window`` feed ``ThemeMetric.rs_spy_5d``/``rs_spy_20d`` and ``ma_short``/
     ``ma_long`` feed ``pct_above_ma20``/``pct_above_ma50``: the metric names follow these defaults.
+
+    Unadjusted-split guard: a member whose day-over-day close ratio (over the bars it would use)
+    leaves [1/split_band, split_band] and lands within ``split_tolerance`` of a ``split_ratios``
+    entry or its inverse, or matches a recorded ``stock_splits`` value, is excluded as
+    ``suspect_split``. 3:2 and 4:3 are left out of ``split_ratios``: +50% / -33% earnings days sit
+    on them (1.2% of 2922 tickers flagged on 2026-12-11 vs 0.14% without); a recorded
+    stock_splits value still catches those splits.
     """
     benchmark: Symbol = 'SPY'
     short_window: Count = 5
@@ -333,11 +355,6 @@ class PriceCfg(Section):
     rs_basis: Literal['weighted', 'equal'] = 'weighted'       # basket return used for RS / excess
     basket_min_members: Count = 1
     basket_max_members: Count = 10
-    # Unadjusted-split guard: a member whose day-over-day close ratio (over the bars it would use)
-    # leaves [1/split_band, split_band] and lands within split_tolerance of a split ratio or its
-    # inverse, or matches a recorded ``stock_splits`` value, is excluded as ``suspect_split``.
-    # 3:2 and 4:3 left out: +50% / -33% earnings days sit on them (1.2% of 2922 tickers flagged
-    # on 2026-12-11 vs 0.14% without); a recorded stock_splits value still catches those splits.
     split_ratios: tuple[Annotated[float, Field(gt=1)], ...] = (2.0, 3.0, 4.0, 5.0, 10.0)
     split_tolerance: Annotated[float, Field(gt=0, lt=0.2)] = 0.03
     split_band: Annotated[float, Field(gt=1)] = 1.4
@@ -355,20 +372,26 @@ class PriceCfg(Section):
 
 
 Effort = Literal['low', 'medium', 'high', 'xhigh', 'max']
-# Above ~21k max_tokens the SDK refuses a non-streaming request (expected time > 10 min).
-MaxTokens = Annotated[int, Field(ge=1, le=21_000)]
+NonStreamingMaxTokens = Annotated[int, Field(ge=1, le=21_000)]
 
 
 class LlmRuntime(Section):
     """How the LLM layer (WP0.2) calls models. Dict keys are exactly the purposes.
 
     ``timeout_s``: read timeout of one synchronous request per purpose (long outputs need minutes).
-    Requests that cost money are never resent, so a timed-out one is booked as an estimate."""
+    Requests that cost money are never resent, so a timed-out one is booked as an estimate.
+
+    ``max_tokens`` stays at or below ~21k: above it the SDK refuses a non-streaming request
+    (expected time > 10 min). ``request_timeout_s`` is the SDK client default (batch calls); its
+    retries apply to reads only. Synchronous judgments run on the single-writer enrich path, so a
+    hung API call must not stall it for the SDK default (600 s). Cache pricing is a multiple of the
+    model's input price: ``cache_write_multiplier`` for 5-minute-TTL writes,
+    ``cache_read_multiplier`` per model for reads."""
     effort: dict[str, Effort] = {
         'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
         'theme_assign': 'medium', 'theme_judge': 'high', 'brief': 'medium', 'video_summary': 'medium',
     }
-    max_tokens: dict[str, MaxTokens] = {
+    max_tokens: dict[str, NonStreamingMaxTokens] = {
         'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
         'theme_assign': 8192, 'theme_judge': 8192, 'brief': 16000, 'video_summary': 16000,
     }
@@ -377,11 +400,8 @@ class LlmRuntime(Section):
     batch_results_give_up_hours: Count = 72  # after ended_at, unreadable results; API keeps 29 days
     max_ann_attempts: Count = 3              # WP2.3: stop retrying an item after this many failures
     rate_limit_backoff_s: Annotated[float, Field(gt=0)] = 60.0
-    # SDK client default (batch calls); its retries apply to reads only. Synchronous judgments run on the
-    # single-writer enrich path, so a hung API call must not stall it for the SDK default (600 s).
     request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
     sdk_max_retries: Annotated[int, Field(ge=0, le=3)] = 1
-    # Cache pricing as multiples of the model's input price (5-minute TTL writes; reads per model).
     cache_write_multiplier: Annotated[float, Field(gt=0)] = 1.25
     cache_read_multiplier: dict[str, Annotated[float, Field(gt=0, le=1)]] = {
         'claude-haiku-5-5': 0.1, 'claude-sonnet-5-5': 0.05, 'claude-opus-5-5': 0.05,
@@ -409,26 +429,29 @@ class LlmRuntime(Section):
 
 
 class Runtime(Section):
-    """WP0.3: schedule cadences not in ``Cadence``, run expiry, health bookkeeping."""
-    # GDELT is a daily D-1 breadth feature (user decision 2026-12-13): one run a day, every day,
-    # at this time in UTC (not the Celery timezone, so DST does not move it).
+    """WP0.3: schedule cadences not in ``Cadence``, run expiry, health bookkeeping.
+
+    ``gdelt_time_utc``: GDELT is a daily D-1 breadth feature (user decision 2026-12-13): one run a
+    day, every day, at this time in UTC (not the Celery timezone, so DST does not move it).
+    ``expires_fraction``: a scheduled run left in the queue expires after this share of its interval
+    (P1: 150 s / 3 min). ``brief_retry_minutes``: re-runs of each brief/report; a sent one is a
+    no-op, a failed or lost send is retried. ``pending_resend_after_checks``: a health alert claimed
+    but unconfirmed for this many check intervals is resent (crash mid-send).
+    ``linker_max_age_hours``: the enrich worker builds the ticker dictionary once and rebuilds it
+    when older than this (the ticker universe changes daily at most). ``embed_mem_arena``: the
+    onnxruntime CPU memory arena of the embedding session; off because the arm64 image (mpnet,
+    32 x 500 Chinese chars) measured steady RSS 1617 MB vs 1766 MB on, with the same vectors.
+    """
     gdelt_time_utc: HHMM = '06:00'
     theme_metrics_minutes: Minutes = 60          # spec §3.3: hourly theme metrics
     health_check_minutes: Minutes = 10           # P1 plan: health check every 10 min
-    # A scheduled run left in the queue expires after this share of its interval (P1: 150 s / 3 min).
     expires_fraction: Annotated[float, Field(gt=0, le=1)] = 0.8
     daily_expires_minutes: Minutes = 60          # time-of-day runs (after close, briefs)
-    # Re-runs of each brief/report: a sent one is a no-op, a failed or lost send is retried.
     brief_retry_minutes: tuple[Minutes, ...] = (30, 60)
     chain_expires_minutes: Minutes = 10          # enrich/annotate enqueued after a round
     error_chars: Count = 500                     # stored error text per stage
-    # A health alert claimed but unconfirmed for this many check intervals is resent (crash mid-send).
     pending_resend_after_checks: Count = 2
-    # The enrich worker builds the ticker dictionary once and rebuilds it when older than this
-    # (the ticker universe changes daily at most).
     linker_max_age_hours: Count = 24
-    # onnxruntime CPU memory arena of the embedding session. Off: measured in the arm64 image
-    # (mpnet, 32 x 500 Chinese chars) steady RSS 1617 MB vs 1766 MB on; same vectors.
     embed_mem_arena: bool = False
 
 
@@ -443,7 +466,11 @@ DEFAULT_STAGE_TIME_LIMIT_MINUTES = 15
 SOFT_TIME_LIMIT_MARGIN_S = 60
 
 class TickerCfg(Section):
-    """WP2.2 ticker linker: dictionary building and matching rules (decisions in the WP2.2 plan)."""
+    """WP2.2 ticker linker: dictionary building and matching rules (decisions in the WP2.2 plan).
+
+    A text whose share of all-caps words (symbols excluded) is above ``shout_upper_ratio`` is
+    shouting: bare symbols are then ignored. Texts with fewer than ``shout_min_words`` words are
+    never shouting."""
     universe_collection: str = 'ticker'
     min_universe: Count = 500             # fewer symbols = wrong source: link nothing, fail the round
     batch_size: Count = 500
@@ -451,8 +478,6 @@ class TickerCfg(Section):
     max_text_chars: Count = 200_000       # longer texts (transcripts) are scanned up to this length
     min_alias_len: Count = 3
     bare_symbol_min_len: Count = 3        # shorter symbols need a cashtag
-    # A text whose share of all-caps words (symbols excluded) is above the ratio is shouting:
-    # bare symbols are then ignored. Texts with fewer words are never shouting.
     shout_upper_ratio: Annotated[float, Field(gt=0, le=1)] = 0.6
     shout_min_words: Count = 4
     acronym_max_len: Count = 4            # all-caps aliases up to this many letters match exactly
@@ -476,20 +501,21 @@ class TickerCfg(Section):
 class EmbedCfg(Section):
     """Local embedding model and Qdrant (WP2.1). Model, prefix and threshold come from the spike:
     docs/superpowers/specs/2026-12-13-intel-embedding-spike.md. Changing ``model``/``dim`` needs
-    ``python -m intel.store.rebuild_vectors``."""
+    ``python -m intel.store.rebuild_vectors``.
+
+    ``max_tokens`` is set on the tokenizer after load (fastembed loads it at 512); 128 = mpnet's
+    training length, so a news item is embedded as its title + lead. ``same_story_threshold``:
+    cosine at/above which two items are one story; a spike placeholder that WP3.1 calibrates."""
     model: str = 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2'
     dim: Count = 768
     text_prefix: str = ''                     # prepended to every text (e5 models need 'query: ')
     batch_size: Count = 32
     max_chars: Count = 1000                   # coarse pre-cut before tokenising
-    # token cap set on the tokenizer after load (fastembed loads it at 512); 128 = mpnet's
-    # training length, so a news item is embedded as its title + lead
     max_tokens: Annotated[int, Field(ge=1, le=512)] = 128
     cache_dir: str = '~/.cache/miner-intel-models'
     threads: Annotated[int, Field(ge=0)] = 0  # onnxruntime intra-op threads; 0 = its default
     qdrant_url: str = 'http://qdrant:6333'
     qdrant_timeout_s: Count = 30
-    # cosine at/above which two items are one story; spike placeholder, WP3.1 calibrates
     same_story_threshold: Annotated[float, Field(gt=0, le=1)] = 0.62
     max_per_round: Count = 300                # items per embed_pending call (and rebuild page)
     centroid_days: Count = 14                 # rebuild: story window for centroid and seed
@@ -499,23 +525,24 @@ class EmbedCfg(Section):
 
 class AnnotateCfg(Section):
     """WP2.3 LLM annotator; decisions in docs/superpowers/plans/2026-12-13-intel-wp2.3.md. Batch size
-    is ``llm.batch_size``, the retry cap ``llm_runtime.max_ann_attempts``."""
+    is ``llm.batch_size``, the retry cap ``llm_runtime.max_ann_attempts``.
+
+    Spend is booked when a batch is collected, so the daily USD cap cannot stop submits made before
+    then: no new batch while ``max_in_flight_items`` items are in flight (3 batches of 100)."""
     max_text_chars: Count = 6000          # item text cut for the request (transcripts reach 2 M chars)
     max_age_days: Count = 14              # older items are not queued (nor counted in the backlog)
     batches_per_round: Count = 1          # spec: 100 items per run; the enrich chain re-triggers
     error_chars: Count = 300              # stored ann_error / RoundResult entry, at most
-    # Spend is booked when a batch is collected, so the daily USD cap cannot stop submits made
-    # before then: no new batch while this many items are in flight (3 batches of 100).
     max_in_flight_items: Count = 300
 
 
 class StoryClusterCfg(Section):
     """Story clustering (WP3.1, plan docs/superpowers/plans/2026-12-13-intel-wp3.1.md). The join
     threshold is ``embed.same_story_threshold`` (item-to-item cosine, calibrated by the WP2.1 spike);
-    the window and the longest story span are ``story.window_hours``."""
+    the window and the longest story span are ``story.window_hours``. ``centroid_min`` is the
+    anti-chaining guard: cosine of the item to the candidate story's normalised centroid."""
     max_per_round: Count = 300                # items per cluster_pending call (embed's round size)
     search_limit: Count = 20                  # nearest clustered items read per item
-    # anti-chaining guard: cosine of the item to the candidate story's normalised centroid
     centroid_min: Annotated[float, Field(gt=0, le=1)] = 0.55
 
 
@@ -525,14 +552,16 @@ class EmailCfg(Section):
     ``cadence.close_report_time``; they also bound the brief windows. A brief is sent only on a weekday
     (ET) from its send time to its last ``runtime.brief_retry_minutes`` retry plus
     ``send_window_margin_minutes``: a run beat replays after a restart, or a manual run, outside it sends
-    and claims nothing."""
+    and claims nothing.
+
+    ``video_lookback_hours``: a video's zh summary can arrive long after publication, so a brief
+    lists videos summarized in its window (annotation time) or, for intel_youtube summaries (no
+    timestamp yet), published this far back."""
     tz: str = 'America/New_York'              # brief windows and the once-per-day key (ET date)
     max_breaking: Count = 10                  # breaking stories listed in a brief
     max_top_stories: Count = 10
     min_story_authors: Count = 2              # top stories need at least this many distinct authors
     max_videos: Count = 5
-    # A video's zh summary can arrive long after publication: a brief lists videos summarized in its
-    # window (annotation time) or, for intel_youtube summaries (no timestamp yet), published this far back.
     video_lookback_hours: Count = 48
     max_themes: Count = 10                    # per theme list (themes, rising, fading)
     max_calls: Count = 10
@@ -564,25 +593,28 @@ class BreakingCfg(Section):
     A story's judging episode ends ``rejudge_after_minutes`` after its last judgement; the next burst starts a
     new one with ``max_judgments_per_story`` fresh requests. Within an episode whose requests are spent, a burst
     of at least ``much_larger_burst_factor`` times the last judged peak (and ``min_authors``) still alerts,
-    unconfirmed, under the unconfirmed rules."""
+    unconfirmed, under the unconfirmed rules.
+
+    Newness is a recent burst, not the story's age (FOMC/CPI: chatter founds the story hours before
+    the news): independent authors published within the last ``window_minutes`` +
+    ``burst_lag_minutes`` (fetch delay). ``round_budget_s``: wall-clock budget for judging in one
+    round (the enrich chain is single-writer; an LLM call can take up to
+    ``llm_runtime.timeout_s['breaking_confirm']``); past it, candidates wait a round. The
+    ``unconfirmed_fallback`` alerts only a stronger burst (``unconfirmed_min_authors`` independent
+    authors, or ``unconfirmed_min_families`` source families: X, news, YouTube) and at most
+    ``unconfirmed_max_per_hour`` alerts an hour; the rest wait for the LLM."""
     window_minutes: Count = 15                # rule: >= min_authors independent authors within this
     min_authors: Count = 3
-    # Newness is a recent burst, not the story's age (FOMC/CPI: chatter founds the story hours before the
-    # news): independent authors published within the last window_minutes + burst_lag_minutes (fetch delay).
     burst_lag_minutes: Annotated[int, Field(ge=0)] = 10
     flash_max_age_minutes: Count = 60         # a flash item counts while at most this old (RSS lag)
     rejudge_after_minutes: Count = 120        # a rejected story with a new burst this much later is asked again
     annotation_prefilter: bool = True         # all items annotated, none a breaking_candidate -> reject
     max_confirms_per_round: Count = 5         # LLM calls per round; the rest wait a round
-    # Wall-clock budget for judging in one round (the enrich chain is single-writer; an LLM call can take up
-    # to llm_runtime.timeout_s['breaking_confirm']): past it, candidates wait a round.
     round_budget_s: Annotated[float, Field(gt=0)] = 90.0
     rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much
     max_judgments_per_story: Count = 3        # LLM requests per judging episode of a story, at most
     hold_minutes: Count = 6                   # transient LLM failure: retry this long, then fall back
     unconfirmed_fallback: bool = True         # authors-rule hits alert unconfirmed when the LLM cannot judge
-    # ... but only a stronger burst (this many independent authors, or this many source families: X, news,
-    # YouTube) and at most this many unconfirmed alerts an hour; the rest wait for the LLM.
     unconfirmed_min_authors: Count = 5
     unconfirmed_min_families: Count = 2
     unconfirmed_max_per_hour: Count = 3
@@ -618,11 +650,24 @@ class ThemeAssignCfg(Section):
 
     Thresholds are story-vector-to-theme-centroid cosines, calibrated on the WP8.1 corpus with the real model
     (GLP-1 stories 0.53-0.78 to the GLP-1 seed, 0.57-0.79 to the other GLP-1 stories' mean; noise stories at most
-    0.50 / 0.53). Placeholders: recalibrate in the first two weeks (spec §9.3)."""
+    0.50 / 0.53). Placeholders: recalibrate in the first two weeks (spec §9.3).
+
+    ``pending_share``: share of ``max_per_round`` kept for never-assigned stories (touched ones get
+    the rest; unused slots of either side go to the other), so re-touched stories cannot starve new
+    ones. One theme_assign call (Opus): <= 6 stories x 2 items x 200 chars + <= 18 theme lines of
+    160 chars ~ 4-5k input tokens + ~1-1.5k output (verdicts + thinking) ~ $0.02-0.04; the
+    $0.7/day cap allows 20+ calls. ``judge_max_defers``: a band story waits for the judge budget at
+    most this many rounds, then keeps its themes (or stays in the pool) as if the LLM were down;
+    stories deferred in a round sit out the next round's window. ``seed_weight``: centroid =
+    normalise(seed_weight x seed + sum of window story vectors), so one borderline story moves the
+    centroid a small step (spec §9.3); 0 = plain story mean. ``merge_threshold``: two live themes'
+    centroids at/above it merge. Effectively OFF until merges are LLM-confirmed: the WP4.1 review
+    measured real duplicates at 0.66-0.86 and distinct siblings at 0.58-0.73, so no safe vector-only
+    threshold exists; 0.9 only catches near-identical themes. ``dormancy_fetch_hours``: dormancy
+    pauses while the newest item was fetched longer ago than this (a collection outage must not
+    make themes dormant and then look like comebacks)."""
     max_per_round: Count = 500                # stories handled per assignment round
     touched_scan_limit: Count = 5000          # newly clustered items read per round to find touched stories
-    # share of max_per_round kept for never-assigned stories (touched ones get the rest; unused slots of
-    # either side go to the other), so re-touched stories cannot starve new ones
     pending_share: Annotated[float, Field(gt=0, le=1)] = 0.5
     search_limit: Count = 5                   # nearest themes read per story
     assign_threshold: Cosine = 0.58           # at/above: primary theme without the LLM
@@ -630,8 +675,6 @@ class ThemeAssignCfg(Section):
     max_secondary: Annotated[int, Field(ge=0)] = 2
     ambiguous_low: Cosine = 0.48              # [ambiguous_low, assign_threshold): ask the LLM judge
     keep_margin: Annotated[float, Field(ge=0, lt=1)] = 0.02   # current primary kept within this of the best
-    # One theme_assign call (Opus): <= 6 stories x 2 items x 200 chars + <= 18 theme lines of 160 chars
-    # ~ 4-5k input tokens + ~1-1.5k output (verdicts + thinking) ~ $0.02-0.04; cap $0.7/day ~ 20+ calls.
     judge_max_stories: Count = 6              # band stories per theme_assign call
     judge_calls_per_round: Annotated[int, Field(ge=0)] = 1    # the rest of the band waits a round
     judge_max_themes: Count = 3               # candidate themes shown per story
@@ -639,24 +682,15 @@ class ThemeAssignCfg(Section):
     judge_item_chars: Count = 200             # each cut to this length
     judge_theme_chars: Count = 160            # theme description cut to this length
     judge_memory_size: Count = 2000           # last verdicts remembered (same candidates -> no new call)
-    # a band story waits for the judge budget at most this many rounds, then keeps its themes (or stays in
-    # the pool) as if the LLM were down; stories deferred in a round sit out the next round's window
     judge_max_defers: Count = 3
     story_max_items: Count = 200              # newest items averaged into a story vector
     centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
-    # centroid = normalise(seed_weight x seed + sum of window story vectors): the seed counts as this many
-    # stories, so one borderline story moves the centroid a small step (spec §9.3); 0 = plain story mean
     seed_weight: Annotated[float, Field(ge=0)] = 3.0
-    # two live themes' centroids at/above: merge. Effectively OFF until merges are LLM-confirmed: the WP4.1
-    # review measured real duplicates at 0.66-0.86 and distinct siblings at 0.58-0.73, so no safe
-    # vector-only threshold exists; 0.9 only catches near-identical themes.
     merge_threshold: Cosine = 0.9
     merge_search_limit: Count = 5
     split_drift: Cosine = 0.7                 # cosine(centroid, seed) below: split_candidate
     basket_min_stories: Count = 2             # a symbol joins a basket with at least this many story votes
     basket_seed_min_stories: Count = 5        # an existing basket stays until this many window stories exist
-    # dormancy pauses while the newest item was fetched longer ago than this (a collection outage must not
-    # make themes dormant and then look like comebacks)
     dormancy_fetch_hours: Count = 6
     round_budget_s: Annotated[float, Field(gt=0)] = 120.0      # wall clock per assignment round
     maintain_budget_s: Annotated[float, Field(gt=0)] = 120.0   # theme refreshes per maintenance round

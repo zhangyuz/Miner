@@ -151,8 +151,6 @@ def embed_items(db: Database, settings: IntelSettings, embedder: Embedder, vecto
     return result
 
 
-# ---------------------------------------------------------------- rebuild lease
-
 REBUILD_LEASE = 'vectors_rebuild'     # intel_state name; watermark = lease start / last renewal
 
 

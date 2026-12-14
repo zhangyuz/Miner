@@ -166,8 +166,6 @@ def load_bars_after(db: Database, symbols: Iterable[str], after: str,
     return {sym: [b for b in bars if b.date > after] for sym, bars in out.items()}
 
 
-# ---------------------------------------------------------------- price confirmation
-
 RS_SHORT, RS_LONG, RS_CHANGE = 'rs_spy_5d', 'rs_spy_20d', 'rs_change'
 MA_SHORT, MA_LONG, VOLUME = 'pct_above_ma20', 'pct_above_ma50', 'volume_ratio'
 METRIC_FIELDS = (RS_SHORT, RS_LONG, RS_CHANGE, MA_SHORT, MA_LONG, VOLUME)

@@ -138,8 +138,6 @@ def resolve_youtube_channel(handle: str, cfg: NewsCfg, get: Callable = requests.
     return channel_id
 
 
-# ---------------------------------------------------------------- CLI
-
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog='python -m intel.sources', description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)

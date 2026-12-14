@@ -30,6 +30,8 @@ counts, no duplicate stories. Story fields owned by later stages (breaking, titl
 Single writer: one ``cluster_pending`` at a time (the enrich chain on the ``intel_process`` queue,
 concurrency 1). Decisions read a per-round in-memory view of the stories they touch (members, vectors
 for centroids); stats are always recomputed from the members in Mongo at write time.
+
+Skip notes (``*_NOTE``) are fixed strings: health mails each distinct note once, so ids go to the log only.
 """
 from __future__ import annotations
 
@@ -57,12 +59,9 @@ _KIND_BY_ITEM = {ItemKind.TWEET: SourceKind.X_ACCOUNT, ItemKind.VIDEO: SourceKin
                  ItemKind.NEWS: SourceKind.RSS}
 _KIND_ORDER = list(SourceKind)
 
-# Skip notes are fixed strings: health mails each distinct note once, so ids go to the log only.
 NO_VECTOR_NOTE = 'stories: embedded items without a vector (no story)'
 REBUILD_NOTE = 'stories: vector rebuild in progress; clustering skipped'
 
-
-# ---------------------------------------------------------------- members and stats
 
 def author_key(item: Item) -> str:
     """Who posted ``item``, for distinct-author counts: the lower-cased author, else the source key
@@ -163,8 +162,6 @@ def refresh_story(db: Database, story_id: str) -> Story | None:
     return get(db, Story, story_id=story_id)
 
 
-# ---------------------------------------------------------------- round
-
 @dataclass
 class ClusterResult(RoundResult):
     """``saved`` = items given a story. ``touched``: live stories changed this round (first-touch
@@ -243,8 +240,6 @@ class _Round:
             seen.add(nxt)
             story_id = nxt
 
-    # ------------------------------------------------------------ decisions
-
     def _retweet_story(self, item: Item) -> str | None:
         if not item.retweeted_id:
             return None
@@ -309,8 +304,6 @@ class _Round:
                 losers.append(sid)
                 first, last = lo, hi
         return survivor, losers
-
-    # ------------------------------------------------------------ writes
 
     def fold(self, loser: str, survivor: str) -> None:
         """Move the loser's members into the survivor. The caller has already set

@@ -15,11 +15,12 @@ SETTINGS_COLLECTION = 'intel_setting'
 
 @dataclass(frozen=True)
 class Spec:
+    """A collection: its contract model, key fields and indexes. ``immutable`` fields are fixed once
+    stored; a spec with any is append-only (no whole-document replace)."""
     name: str
     model: type[BaseModel]
     key: tuple[str, ...]
     indexes: tuple[IndexModel, ...] = ()
-    # Fields fixed once stored. A spec with any is append-only: no whole-document replace.
     immutable: frozenset[str] = frozenset()
 
     @property

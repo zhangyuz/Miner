@@ -134,8 +134,6 @@ class VectorStore:
     def connect(cls, url: str, dim: int, timeout: int = 30) -> VectorStore:
         return cls(QdrantClient(url=url, timeout=timeout), dim)
 
-    # ------------------------------------------------------------ collections
-
     def _vectors_config(self, named: bool) -> qm.VectorParams | dict[str, qm.VectorParams]:
         params = qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE, on_disk=True)
         return {n: params for n in THEME_VECTORS} if named else params
@@ -164,7 +162,9 @@ class VectorStore:
 
     def ensure_collections(self) -> None:
         """Create missing collections and payload indexes; refuse a stored vector layout (size,
-        distance, named vectors) that differs from the configured one."""
+        distance, named vectors) that differs from the configured one. The live store serves a
+        versioned collection through an alias, so a rebuild can fill a new version and switch the alias
+        atomically (``swap_in``)."""
         for name, indexes, named in ((self.items, _ITEM_INDEXES, False),
                                      (self.themes, _THEME_INDEXES, True)):
             if self.client.collection_exists(name):
@@ -173,8 +173,6 @@ class VectorStore:
                 self._move_to_disk(name, info.config.params.vectors, named)
                 have = set(info.payload_schema or {})
             else:
-                # the live store serves a versioned collection through an alias, so a rebuild can
-                # fill a new version and switch the alias atomically (swap_in)
                 target = name if self.version else f'{name}_{_new_version()}'
                 self.client.create_collection(target, vectors_config=self._vectors_config(named),
                                               on_disk_payload=True)
@@ -231,8 +229,6 @@ class VectorStore:
         if len(vec) != self.dim:
             raise ValueError(f'vector has {len(vec)} dimensions, store expects {self.dim}')
         return vec
-
-    # ------------------------------------------------------------ items
 
     def upsert_items(self, points: Sequence[ItemPoint]) -> int:
         if not points:
@@ -335,8 +331,6 @@ class VectorStore:
                 yield r.payload['item_id'], _out(r.payload), list(r.vector) if with_vectors else None
             if offset is None:
                 return
-
-    # ------------------------------------------------------------ themes
 
     @staticmethod
     def _using(using: str) -> str:

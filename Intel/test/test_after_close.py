@@ -327,6 +327,47 @@ class EveningTest(IntelDbTestCase):
         self.assertEqual(result.scored, ['20261209'])
 
 
+def edt(month_day: int, hour: int, minute: int = 0) -> datetime:
+    """A July New York time (UTC-4) as naive UTC."""
+    return datetime(2026, 7, month_day, hour, minute) + timedelta(hours=4)
+
+
+class SummerEveningTest(IntelDbTestCase):
+    """New York is UTC-4 in July: the evening path keeps its New York times (review m5)."""
+
+    def setUp(self):
+        super().setUp()
+        self.days = weekdays(date(2026, 3, 2), 95)
+        self.july_10 = self.days.index(date(2026, 7, 10))
+        self.insert_bars(self.days[:self.july_10])
+        as_of = datetime(2026, 7, 10, 21)
+        st = story(1, datetime(2026, 7, 6), as_of, primary=T1)
+        store(self.db, themes=[theme(1, datetime(2026, 7, 6), basket=BASKET)], stories=[st],
+              items=[item(st.story_id, as_of - timedelta(hours=h, minutes=a), f'syn_big{a}')
+                     for a in range(10) for h in (2, 9)])
+        mark_scored(self.db, '20260709')
+
+    def insert_bars(self, days):
+        for sym in ('SPY', 'AAA', 'BBB'):
+            insert_bars(self.db, sym, days, [100.0 + self.days.index(d) for d in days])
+
+    def test_the_bars_wait_and_the_session_is_scored_at_its_summer_as_of(self):
+        early = run_after_close_round(self.db, DEFAULTS, now=edt(10, 17, 15))
+        self.assertEqual((early.scored, early.skipped, early.waiting), ([], [], [NOT_IN_YET_NOTE]))
+        self.insert_bars([date(2026, 7, 10)])
+        later = run_after_close_round(self.db, DEFAULTS, now=edt(10, 18, 45))
+        self.assertEqual((later.scored, later.skipped), (['20260710'], []))
+        self.assertEqual(close_as_of('20260710', DEFAULTS), datetime(2026, 7, 10, 21))
+        hourly = find(self.db, ThemeMetric, {'theme_id': T1, 'period': 'hour'}, sort=[('ts', -1)], limit=1)
+        self.assertEqual(hourly[0].ts, datetime(2026, 7, 10, 20))
+
+    def test_no_benchmark_bar_is_a_holiday_only_at_the_summer_last_run(self):
+        final = run_after_close_round(self.db, DEFAULTS, now=edt(10, 21, 45))
+        self.assertEqual((final.skipped, final.waiting), ([], [NOT_IN_YET_NOTE]))
+        last = run_after_close_round(self.db, DEFAULTS, now=edt(10, 22, 15))
+        self.assertEqual((last.skipped, last.waiting), ([NOT_TRADING_NOTE], []))
+
+
 class Killed(BaseException):
     """A worker killed mid-round (hard time limit): nothing after it runs."""
 

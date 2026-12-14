@@ -45,12 +45,6 @@ class ScoringConfigTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             AttentionCfg(short_half_life_hours=200, long_half_life_hours=168)
 
-    def test_horizons_positive_and_distinct(self):
-        with self.assertRaises(ValidationError):
-            CallCfg(horizons=(5, 5))
-        with self.assertRaises(ValidationError):
-            CallCfg(horizons=(0, 20))
-
     def test_alerting_stages_are_stage_names(self):
         self.assertEqual(DEFAULTS.calls.rise_stages, ('emerging',))
         self.assertEqual(DEFAULTS.calls.fade_stages, ('crowded', 'fading'))

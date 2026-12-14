@@ -1059,7 +1059,7 @@ class CallCfg(Section):
 
     A call is written when the direction's score reaches ``rise_min_score``/``fade_min_score``, or when the
     stage changed into one of ``rise_stages``/``fade_stages`` that day.
-    ``horizons``: trading sessions after the call date at which it is graded.
+    Calls are graded 5 and 20 sessions after the call date (the ``Call`` contract's two grade fields).
     ``grade_grace_sessions``: sessions after a horizon's end before a partially covered grade is stored.
     ``max_grade_age_days``: calls older than this (calendar days) are no longer graded.
     """
@@ -1067,15 +1067,8 @@ class CallCfg(Section):
     fade_min_score: Unit = 0.5
     rise_stages: tuple[StageName, ...] = (ThemeStage.EMERGING.value,)
     fade_stages: tuple[StageName, ...] = (ThemeStage.CROWDED.value, ThemeStage.FADING.value)
-    horizons: tuple[Count, ...] = (5, 20)
     grade_grace_sessions: Annotated[int, Field(ge=0)] = 2
     max_grade_age_days: Count = 60
-
-    @model_validator(mode='after')
-    def _distinct_horizons(self) -> CallCfg:
-        if len(set(self.horizons)) != len(self.horizons):
-            raise ValueError('horizons must be distinct')
-        return self
 
 
 class IntelSettings(Section):

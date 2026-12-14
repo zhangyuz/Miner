@@ -1,12 +1,13 @@
 """WP5.3/5.4 after-close round: daily rows, stage, scores, calls (test Mongo, synthetic bars)."""
 import unittest
 from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Call, Period, Theme, ThemeMetric
 from intel.scoring.daily import (NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
-                                 PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, close_as_of, lagged_diffusion, recent_peak,
-                                 run_after_close_round, trade_date_of)
+                                 PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, lagged_diffusion,
+                                 mark_scored, recent_peak, run_after_close_round, scored_dates, trade_date_of)
 from intel.store import find, get, upsert
 
 from _intel_testdb import IntelDbTestCase
@@ -215,6 +216,7 @@ class EveningTest(IntelDbTestCase):
               authors=[x_author(f'syn_big{a}', 500_000) for a in range(20)])
         upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='nascent',
                                     mentions_w=1.0))
+        mark_scored(self.db, '20261209')
 
     def test_first_run_before_the_bars_skips_and_a_later_run_scores(self):
         early = run_after_close_round(self.db, DEFAULTS, now=et(10, 17, 15))
@@ -271,9 +273,55 @@ class EveningTest(IntelDbTestCase):
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
 
     def test_a_fresh_install_scores_only_the_newest_session(self):
-        self.db['intel_theme_metric'].delete_many({'period': 'day'})
+        self.db['intel_state'].delete_many({})
         result = run_after_close_round(self.db, DEFAULTS, now=et(10, 17, 15))
         self.assertEqual(result.scored, ['20261209'])
+
+
+class Killed(BaseException):
+    """A worker killed mid-round (hard time limit): nothing after it runs."""
+
+
+class CompletionTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        bars(self.db)
+        first = datetime(2026, 12, 7)
+        stories = [story(n, first, AS_OF, primary=hexid('th', n)) for n in (1, 2)]
+        store(self.db, themes=[theme(n, first, basket=BASKET) for n in (1, 2)], stories=stories,
+              items=[item(None, datetime(2026, 11, 1), 'syn_collector'),
+                     *(i for st in stories for i in buzz(st.story_id))],
+              authors=[x_author(f'syn_big{a}', 500_000) for a in range(20)])
+
+    def test_a_round_killed_halfway_is_scored_again_without_duplicate_calls(self):
+        score = DayScorer.score
+
+        def die_on_the_second(day, theme_):
+            if theme_.theme_id == T2:
+                raise Killed()
+            score(day, theme_)
+        with patch.object(DayScorer, 'score', die_on_the_second), self.assertRaises(Killed):
+            run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(sorted(day_rows(self.db)), [datetime(2026, 12, 10)])
+        self.assertEqual(scored_dates(self.db), [])
+        again = run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(minutes=30))
+        self.assertEqual((again.scored, again.calls), ([TRADE], [f'{T2}:rise']))
+        self.assertEqual(sorted(c.theme_id for c in find(self.db, Call, {})), [T1, T2])
+        self.assertEqual(scored_dates(self.db), [TRADE])
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(hours=1)).scored, [])
+
+    def test_a_failed_theme_still_completes_the_date(self):
+        with patch.object(DayScorer, 'score', side_effect=RuntimeError('boom')):
+            result = run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertFalse(result.ok)
+        self.assertEqual(scored_dates(self.db), [TRADE])
+
+    def test_completion_memory_is_bounded(self):
+        for n in range(1, 31):
+            mark_scored(self.db, f'202611{n:02d}')
+        mark_scored(self.db, TRADE)
+        got = scored_dates(self.db)
+        self.assertEqual((len(got), got[-1]), (DEFAULTS.after_close.catch_up_sessions * 4, TRADE))
 
 
 if __name__ == '__main__':

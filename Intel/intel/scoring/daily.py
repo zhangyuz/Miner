@@ -4,6 +4,8 @@ The day's bars land over the evening (MinerService chain from 17:00 ET), so the 
 ``after_close.retry_minutes`` and scores each trade date once, when it is ready. The dates it considers are
 the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed and that come
 after the newest scored date (with nothing scored yet: the newest session only), oldest first. A date is
+scored once its round went through every live theme (``intel_state`` row ``after_close_scored``): a run
+killed partway leaves it due, and the rerun rewrites the rows and adds no call twice. A date is
 ready when the live baskets' symbols with a bar for it reach ``after_close.min_bar_coverage``; before
 ``after_close.final_time`` an un-ready date is left for the next run, from then on it is scored with the
 bars that exist (with a note). A date without a benchmark bar is not a session (bars not in yet, or a
@@ -25,8 +27,10 @@ from zoneinfo import ZoneInfo
 
 from pymongo.database import Database
 
+from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
-from intel.contracts import (Period, RoundResult, Theme, ThemeMetric, ThemeStage, ThemeStatus, utcnow)
+from intel.contracts import (Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage, ThemeStatus,
+                             utcnow)
 from intel.scoring import gdelt_breadth
 from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
                                      is_reactivated, trend_rows, update_hourly)
@@ -34,11 +38,13 @@ from intel.scoring.calls import decide_calls
 from intel.scoring.lifecycle import StageInputs, stage_for
 from intel.scoring.price import METRIC_FIELDS, load_bars, price_confirmation
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
-from intel.store import find, insert_new, set_fields, upsert
+from intel.store import find, get, insert_new, set_fields, upsert
 
 log = logging.getLogger(__name__)
 
 DAY = timedelta(hours=24)
+SCORED_STATE = 'after_close_scored'
+DATES_KEY = 'dates'
 TOO_EARLY_NOTE = "after_close: run before today's after-close time; today not scored yet"
 NOT_IN_YET_NOTE = "after_close: no benchmark bar for today yet; retried next run"
 NOT_TRADING_NOTE = 'after_close: no benchmark bar for the trade date by the final time (holiday); not scored'
@@ -85,9 +91,17 @@ def sessions(db: Database, until: str, count: int, settings: IntelSettings) -> l
     return [bar.date for bar in load_bars(db, [benchmark], until, count).get(benchmark, [])]
 
 
-def newest_scored(db: Database) -> datetime | None:
-    rows = find(db, ThemeMetric, {'period': Period.DAY.value}, sort=[('ts', -1)], limit=1)
-    return rows[0].ts if rows else None
+def scored_dates(db: Database) -> list[str]:
+    """Trade dates whose round finished (every live theme went through), oldest first."""
+    state = get(db, StageState, name=SCORED_STATE)
+    return list(state.data.get(DATES_KEY, [])) if state else []
+
+
+def mark_scored(db: Database, trade_date: str, settings: IntelSettings = DEFAULTS) -> None:
+    """Record that ``trade_date``'s round finished; the newest ``catch_up_sessions * 4`` dates are kept."""
+    keep = settings.after_close.catch_up_sessions * 4
+    dates = sorted({*scored_dates(db), trade_date})[-keep:]
+    upsert(db, StageState(name=SCORED_STATE, data={DATES_KEY: dates}))
 
 
 def bar_coverage(db: Database, trade_date: str, as_of: datetime) -> float:
@@ -115,7 +129,9 @@ def day_ts(trade_date: str) -> datetime:
     return datetime.strptime(trade_date, '%Y%m%d')
 
 
-class _Day:
+class DayScorer:
+    """Scores the live themes for one trade date, theme by theme."""
+
     def __init__(self, db: Database, settings: IntelSettings, trade_date: str, as_of: datetime,
                  now: datetime, result: AfterCloseResult):
         self.db, self.settings, self.trade_date, self.as_of, self.now = db, settings, trade_date, as_of, now
@@ -203,7 +219,7 @@ class _Day:
 def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
                 result: AfterCloseResult) -> None:
     as_of = close_as_of(trade_date, settings)
-    day = _Day(db, settings, trade_date, as_of, now, result)
+    day = DayScorer(db, settings, trade_date, as_of, now, result)
     live = {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]},
             'first_seen': {'$lt': as_of}}
     for theme in find(db, Theme, live, sort=[('theme_id', 1)]):
@@ -216,6 +232,7 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
             log.exception('after-close scoring failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:
                 result.fail(THEME_FAILED)
+    mark_scored(db, trade_date, settings)
     result.scored.append(trade_date)
 
 
@@ -241,8 +258,8 @@ def due_dates(db: Database, settings: IntelSettings, now: datetime, result: Afte
     found = sessions(db, today, settings.after_close.catch_up_sessions, settings)
     _note_today(today, found, now, settings, result)
     passed = [d for d in found if close_as_of(d, settings) <= now]
-    newest = newest_scored(db)
-    return [d for d in passed if day_ts(d) > newest] if newest else passed[-1:]
+    done = scored_dates(db)
+    return [d for d in passed if d > done[-1]] if done else passed[-1:]
 
 
 def _ready(db: Database, settings: IntelSettings, trade_date: str, now: datetime,

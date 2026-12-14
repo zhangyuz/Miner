@@ -4,7 +4,8 @@ close report (17:30 ET), as Chinese HTML with a plain-text alternative, sent onl
 
 Breaking: the breaking emitter (WP3.2) owns the once-per-event claim (``Alert('breaking:<story_id>')``)
 and its retries, and calls ``EmailSender.send`` (its ``Sender`` protocol) or ``send_breaking`` with its
-payload (``BreakingPayloadLike``: WP3.2's field names); this module renders and sends and writes no alert
+payload (``BreakingPayloadLike``: the field names of WP3.2's ``intel.process.breaking.BreakingPayload`` /
+``PayloadItem``, read structurally: this module never imports that one); it renders and sends and writes no alert
 of its own. Without receivers the sender's channel is ``log`` (logged, settled, never recorded as email).
 
 Briefs: ``run_premarket_brief`` / ``run_close_report`` claim ``alert_id('brief', '<kind>:<ET date>')`` in
@@ -25,7 +26,7 @@ whenever the LLM does not answer (any non-OK outcome or an exception).
 
 Every user or LLM string is HTML-escaped and stripped of control/invisible/bidi characters; links are
 rendered only for printable http(s) URLs; fields, lists and the whole HTML are size-capped. Runs on
-``intel_process``.
+``intel_process``. Skip notes (``*_NOTE``) are fixed text: health mails each distinct note once.
 """
 from __future__ import annotations
 
@@ -59,7 +60,6 @@ BriefKind = Literal['premarket', 'close']
 BRIEF_ALERT_KIND = AlertKind.BRIEF        # claim ids are alert_id(AlertKind.BRIEF, '<kind>:<ET date>')
 _REF = {'premarket': 'premarket_brief', 'close': 'close_report'}
 
-# Skip notes are fixed text (health mails each distinct note once).
 NARRATIVE_NOTE = 'email: LLM narrative unavailable; fallback used'
 NO_RECEIVERS_NOTE = 'email: no INTEL_MAIL_RECEIVERS; logged only'
 SEND_FAILED = 'email: send failed'
@@ -75,14 +75,9 @@ _ITEM_KIND_SOURCE = {'tweet': 'x_account', 'news': 'rss', 'video': 'youtube'}
 _TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
 _UPDATE_TAGS = re.compile(r'^(?:\s*\[[^\]\n]{0,80}\])+\s*')   # WP3.2 '[authors>=N]', '[related st_..]'
 _CONTROL = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')           # line breaks/controls -> space
-# Invisible text: C1 controls, zero-width and directional marks, bidi embeddings/isolates, BOM.
-_INVISIBLE = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
+_C1_ZERO_WIDTH_BIDI_AND_BOM = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
 _SPACE = re.compile(r'\s+')
 
-
-# ---------------------------------------------------------------- breaking payload (by interface)
-# Field names follow WP3.2's producer (``intel.process.breaking.BreakingPayload`` / ``PayloadItem``);
-# this module reads them structurally and never imports that module.
 
 class PayloadItemLike(Protocol):
     @property
@@ -138,8 +133,6 @@ class BreakingPayloadLike(Protocol):
     @property
     def update_text(self) -> str: ...                # 'update' only; may start with WP3.2 tags
 
-
-# ---------------------------------------------------------------- brief input model
 
 @dataclass(frozen=True)
 class ItemLine:
@@ -254,12 +247,10 @@ BRIEF_SYSTEM = """\
 3 句以内，不超过 200 字。"""
 
 
-# ---------------------------------------------------------------- text helpers
-
 def cut(value: str, limit: int) -> str:
     """Whitespace collapsed, control/invisible/bidi characters removed, at most ``limit`` characters
     (… when cut). Every rendered string and the subject pass through here."""
-    text = _SPACE.sub(' ', _CONTROL.sub(' ', _INVISIBLE.sub('', value or ''))).strip()
+    text = _SPACE.sub(' ', _CONTROL.sub(' ', _C1_ZERO_WIDTH_BIDI_AND_BOM.sub('', value or ''))).strip()
     return text if len(text) <= limit else text[:max(limit - 1, 0)].rstrip() + '…'
 
 
@@ -309,8 +300,6 @@ def _pct(value: float | None) -> str:
 def _num(value: float | None) -> str:
     return '—' if value is None else f'{value:.2f}'
 
-
-# ---------------------------------------------------------------- rendering
 
 def _link(url: str) -> str:
     href = safe_url(url)
@@ -550,8 +539,6 @@ def render_brief(brief: BriefInput, settings: IntelSettings) -> Rendered:
     return out
 
 
-# ---------------------------------------------------------------- collect
-
 def _hhmm(value: str) -> time:
     hour, minute = value.split(':')
     return time(int(hour), int(minute))
@@ -720,8 +707,6 @@ def collect_close(db: Database, settings: IntelSettings, now: datetime) -> Brief
     return _collect('close', db, settings, now)
 
 
-# ---------------------------------------------------------------- narrative
-
 def _facts(brief: BriefInput, settings: IntelSettings) -> str:
     def stories(values):
         return [f'- {s.title}（{s.author_count} 位作者）{(" " + _tickers(s.tickers)) if s.tickers else ""}'
@@ -786,8 +771,6 @@ def narrative(brief: BriefInput, settings: IntelSettings,
         return fallback_narrative(brief), result.outcome if not result.ok else Outcome.FAILED
     return text, Outcome.OK
 
-
-# ---------------------------------------------------------------- sending
 
 def _send(sender: HtmlSend, rendered: Rendered, receivers: list[str]) -> bool:
     try:

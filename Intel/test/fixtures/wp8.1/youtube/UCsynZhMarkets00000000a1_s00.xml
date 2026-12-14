@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WP8.1 synthetic YouTube channel feed: invented channel and videos. -->
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCsynZhMarkets00000000a1"/>
+ <id>yt:channel:synZhMarkets00000000a1</id>
+ <yt:channelId>synZhMarkets00000000a1</yt:channelId>
+ <title>合成美股频道</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCsynZhMarkets00000000a1"/>
+ <author><name>合成美股频道</name><uri>https://www.youtube.com/channel/UCsynZhMarkets00000000a1</uri></author>
+ <published>2021-03-01T00:00:00+00:00</published>
+</feed>

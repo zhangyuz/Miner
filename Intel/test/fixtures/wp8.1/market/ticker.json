@@ -1,0 +1,102 @@
+[
+ {
+  "ticker": "CEG",
+  "name": "Constellation Energy Corporatio",
+  "sector": "Utilities",
+  "sectorDisp": "Utilities",
+  "sectorKey": "utilities",
+  "industry": "Utilities - Renewable",
+  "industryDisp": "Utilities - Renewable",
+  "industryKey": "utilities-renewable"
+ },
+ {
+  "ticker": "VST",
+  "name": "Vistra Corp.",
+  "sector": "Utilities",
+  "sectorDisp": "Utilities",
+  "sectorKey": "utilities",
+  "industry": "Utilities - Independent Power Producers",
+  "industryDisp": "Utilities - Independent Power Producers",
+  "industryKey": "utilities-independent-power-producers"
+ },
+ {
+  "ticker": "OKLO",
+  "name": "Oklo Inc.",
+  "sector": "Utilities",
+  "sectorDisp": "Utilities",
+  "sectorKey": "utilities",
+  "industry": "Utilities - Regulated Electric",
+  "industryDisp": "Utilities - Regulated Electric",
+  "industryKey": "utilities-regulated-electric"
+ },
+ {
+  "ticker": "SMR",
+  "name": "NuScale Power Corporation",
+  "sector": "Industrials",
+  "sectorDisp": "Industrials",
+  "sectorKey": "industrials",
+  "industry": "Specialty Industrial Machinery",
+  "industryDisp": "Specialty Industrial Machinery",
+  "industryKey": "specialty-industrial-machinery"
+ },
+ {
+  "ticker": "LEU",
+  "name": "Centrus Energy Corp.",
+  "sector": "Energy",
+  "sectorDisp": "Energy",
+  "sectorKey": "energy",
+  "industry": "Uranium",
+  "industryDisp": "Uranium",
+  "industryKey": "uranium"
+ },
+ {
+  "ticker": "LLY",
+  "name": "Eli Lilly and Company",
+  "sector": "Healthcare",
+  "sectorDisp": "Healthcare",
+  "sectorKey": "healthcare",
+  "industry": "Drug Manufacturers - General",
+  "industryDisp": "Drug Manufacturers - General",
+  "industryKey": "drug-manufacturers-general"
+ },
+ {
+  "ticker": "VKTX",
+  "name": "Viking Therapeutics, Inc.",
+  "sector": "Healthcare",
+  "sectorDisp": "Healthcare",
+  "sectorKey": "healthcare",
+  "industry": "Biotechnology",
+  "industryDisp": "Biotechnology",
+  "industryKey": "biotechnology"
+ },
+ {
+  "ticker": "HIMS",
+  "name": "Hims & Hers Health, Inc.",
+  "sector": "Consumer Defensive",
+  "sectorDisp": "Consumer Defensive",
+  "sectorKey": "consumer-defensive",
+  "industry": "Household & Personal Products",
+  "industryDisp": "Household & Personal Products",
+  "industryKey": "household-personal-products"
+ },
+ {
+  "ticker": "AMGN",
+  "name": "Amgen Inc.",
+  "sector": "Healthcare",
+  "sectorDisp": "Healthcare",
+  "sectorKey": "healthcare",
+  "industry": "Drug Manufacturers - General",
+  "industryDisp": "Drug Manufacturers - General",
+  "industryKey": "drug-manufacturers-general"
+ },
+ {
+  "ticker": "MDGL",
+  "name": "Madrigal Pharmaceuticals, Inc.",
+  "sector": "Healthcare",
+  "sectorDisp": "Healthcare",
+  "sectorKey": "healthcare",
+  "industry": "Biotechnology",
+  "industryDisp": "Biotechnology",
+  "industryKey": "biotechnology"
+ }
+]

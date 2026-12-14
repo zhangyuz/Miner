@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WP8.1 synthetic feed: fictional events. -->
+<rss version="2.0">
+<channel>
+<title>Synthetic Power Trade Press</title>
+<link>https://power.example.com/</link>
+<description>Synthetic Power Trade Press</description>
+<language>en-us</language>
+<item>
+<title>Transmission permitting reform bill advances in committee</title>
+<link>https://power.example.com/2026/12/08/n030</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/08/n030</guid>
+<pubDate>Tue, 08 Dec 2026 13:30:00 GMT</pubDate>
+<description>&lt;p&gt;A bill to speed up permits for interstate transmission lines advanced in committee.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Reactor restart ahead of schedule, Constellation Energy says</title>
+<link>https://power.example.com/2026/12/08/n007</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/08/n007</guid>
+<pubDate>Tue, 08 Dec 2026 10:40:00 GMT</pubDate>
+<description>&lt;p&gt;Constellation Energy said work to restart a retired nuclear reactor is ahead of plan, with fuel loading possible earlier than expected.&lt;/p&gt;</description>
+</item>
+<item>
+<title>Grid operator issues winter reliability outlook</title>
+<link>https://power.example.com/2026/12/07/n044</link>
+<guid isPermaLink="true">https://power.example.com/2026/12/07/n044</guid>
+<pubDate>Mon, 07 Dec 2026 20:00:00 GMT</pubDate>
+<description>&lt;p&gt;A regional grid operator said winter reserves look adequate under normal weather.&lt;/p&gt;</description>
+</item>
+</channel>
+</rss>

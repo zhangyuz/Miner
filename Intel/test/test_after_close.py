@@ -1,0 +1,167 @@
+"""WP5.3/5.4 after-close round: daily rows, stage, scores, calls (test Mongo, synthetic bars)."""
+import unittest
+from datetime import date, datetime, timedelta
+
+from intel.config import DEFAULTS, IntelSettings
+from intel.contracts import Call, Period, Theme, ThemeMetric
+from intel.scoring.daily import (NO_BASKET_NOTE, NOT_TRADING_NOTE, TOO_EARLY_NOTE, close_as_of,
+                                 run_after_close_round, trade_date_of)
+from intel.store import find, get, upsert
+
+from _intel_testdb import IntelDbTestCase
+from _scoring_kit import hexid, insert_bars, item, store, story, theme, weekdays, x_author
+
+TRADE = '20261210'
+AS_OF = datetime(2026, 12, 10, 22)
+NOW = datetime(2026, 12, 10, 22, 20)
+T1, T2 = hexid('th', 1), hexid('th', 2)
+BASKET = (('AAA', 0.25), ('BBB', 0.25))
+
+
+def bars(db, last=date(2026, 12, 10)):
+    days = [d for d in weekdays(date(2026, 7, 1), 140) if d <= last]
+    n = len(days)
+    spy = [100 * 1.001 ** i for i in range(n)]
+    insert_bars(db, 'SPY', days, spy)
+    for sym in ('AAA', 'BBB'):
+        excess = [1.0] * (n - 8) + [1.005 ** k for k in range(1, 9)]
+        insert_bars(db, sym, days, [50 * 1.001 ** i * e for i, e in enumerate(excess)])
+
+
+def buzz(story_id, n_authors=20, stances=('bullish', 'bearish')):
+    out = []
+    for a in range(n_authors):
+        for h in (3, 12):
+            out.append(item(story_id, AS_OF - timedelta(hours=h, minutes=a), f'syn_big{a}',
+                            stance=stances[a % len(stances)]))
+    return out
+
+
+def day_rows(db, theme_id=T1):
+    return {r.ts: r for r in find(db, ThemeMetric, {'theme_id': theme_id, 'period': Period.DAY.value})}
+
+
+class ClockTest(unittest.TestCase):
+    def test_trade_date_and_as_of_in_the_market_zone(self):
+        self.assertEqual(trade_date_of(datetime(2026, 12, 11, 2, 0), DEFAULTS), TRADE)
+        self.assertEqual(close_as_of(TRADE, DEFAULTS), AS_OF)
+        self.assertEqual(close_as_of('20260710', DEFAULTS), datetime(2026, 7, 10, 21))
+
+
+class AfterCloseTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        bars(self.db)
+        first = datetime(2026, 12, 7)
+        st = story(1, first, AS_OF, primary=T1)
+        store(self.db, themes=[theme(1, first, basket=BASKET)], stories=[st], items=buzz(st.story_id),
+              authors=[x_author(f'syn_big{a}', 500_000) for a in range(20)])
+
+    def test_daily_row_stage_and_theme_stage(self):
+        result = run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertTrue(result.ok, result.errors)
+        row = day_rows(self.db)[datetime(2026, 12, 10)]
+        self.assertEqual((row.stage, row.mentions_w, row.authors, row.diffusion), ('emerging', 40.0, 20.0, 1.0))
+        self.assertGreater(row.attn_ratio, DEFAULTS.lifecycle.emerging_min_ratio)
+        self.assertGreater(row.rs_spy_5d, 0)
+        self.assertGreater(row.rs_change, 0)
+        self.assertAlmostEqual(row.disagreement, 1.0)
+        self.assertEqual(sum(v for k, v in row.contributions.items() if k.startswith('rise:')), row.rise_score)
+        self.assertEqual(get(self.db, Theme, theme_id=T1).stage, 'emerging')
+        self.assertEqual(result.stages, {T1: 'emerging'})
+        hourly = find(self.db, ThemeMetric, {'theme_id': T1, 'period': 'hour'}, sort=[('ts', -1)], limit=1)
+        self.assertEqual(hourly[0].ts, AS_OF - timedelta(hours=1))
+
+    def test_stage_change_into_emerging_makes_one_rise_call(self):
+        result = run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(result.calls, [f'{T1}:rise'])
+        call, = find(self.db, Call, {})
+        self.assertEqual((call.trade_date, call.direction, call.stage, call.as_of, call.created_at),
+                         (TRADE, 'rise', 'emerging', AS_OF, NOW))
+        self.assertEqual(call.reasons[0], '阶段变为升温')
+        self.assertEqual([(m.symbol, m.weight) for m in call.basket], list(BASKET))
+        self.assertEqual(set(call.contributions), set(DEFAULTS.scores.rise_weights))
+        self.assertEqual(call.score, day_rows(self.db)[datetime(2026, 12, 10)].rise_score)
+
+    def test_rerun_writes_the_same_row_and_no_new_call(self):
+        run_after_close_round(self.db, DEFAULTS, now=NOW)
+        before = self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0})
+        again = run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(hours=2))
+        self.assertEqual(again.calls, [])
+        self.assertEqual(self.db['intel_call'].count_documents({}), 1)
+        self.assertEqual(self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0}), before)
+
+    def test_items_and_bars_after_as_of_change_nothing(self):
+        run_after_close_round(self.db, DEFAULTS, now=NOW)
+        before = self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0})
+        store(self.db, items=[item(hexid('st', 1), AS_OF, 'syn_late', stance='bullish'),
+                              item(hexid('st', 1), AS_OF + timedelta(minutes=30), 'syn_later')])
+        insert_bars(self.db, 'AAA', [date(2026, 12, 11)], [500.0])
+        insert_bars(self.db, 'SPY', [date(2026, 12, 11)], [1.0])
+        run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(days=1), trade_date=TRADE)
+        self.assertEqual(self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0}), before)
+
+    def test_non_trading_day_is_a_no_op(self):
+        result = run_after_close_round(self.db, DEFAULTS, now=datetime(2026, 12, 11, 22, 30))
+        self.assertEqual((result.trade_date, result.skipped, result.saved), ('20261211', [NOT_TRADING_NOTE], 0))
+        self.assertEqual(day_rows(self.db), {})
+        self.assertEqual(get(self.db, Theme, theme_id=T1).stage, 'nascent')
+
+    def test_run_before_the_after_close_time_is_a_no_op(self):
+        result = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1))
+        self.assertEqual(result.skipped, [TOO_EARLY_NOTE])
+        self.assertEqual(day_rows(self.db), {})
+
+    def test_no_call_below_the_score_without_a_stage_change(self):
+        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='emerging',
+                                    mentions_w=1.0))
+        settings = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
+        result = run_after_close_round(self.db, settings, now=NOW)
+        self.assertEqual(result.calls, [])
+        self.assertLess(day_rows(self.db)[datetime(2026, 12, 10)].rise_score, 1.0)
+
+    def test_score_over_the_threshold_calls_without_a_stage_change(self):
+        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='emerging',
+                                    mentions_w=1.0))
+        settings = IntelSettings.model_validate({'calls': {'rise_min_score': 0.01, 'fade_min_score': 0.0}})
+        result = run_after_close_round(self.db, settings, now=NOW)
+        self.assertEqual(result.calls, [f'{T1}:rise'])
+        call, = find(self.db, Call, {})
+        self.assertNotIn('阶段变为升温', call.reasons)
+
+    def test_previous_daily_row_sets_the_peak_and_the_previous_stage(self):
+        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='crowded',
+                                    mentions_w=500.0, diffusion=0.2))
+        run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'fading')
+
+    def test_theme_without_basket_gets_no_call_and_a_note(self):
+        first = datetime(2026, 12, 7)
+        st = story(2, first, AS_OF, primary=T2)
+        store(self.db, themes=[theme(2, first)], stories=[st], items=buzz(st.story_id))
+        result = run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(result.calls, [f'{T1}:rise'])
+        self.assertEqual(result.skipped, [NO_BASKET_NOTE])
+        self.assertIsNone(day_rows(self.db, T2)[datetime(2026, 12, 10)].rs_spy_5d)
+
+    def test_dormant_theme_gets_one_dormant_row(self):
+        store(self.db, themes=[theme(2, datetime(2026, 11, 1), status='dormant', stage='mainstream')])
+        run_after_close_round(self.db, DEFAULTS, now=NOW)
+        row = day_rows(self.db, T2)[datetime(2026, 12, 10)]
+        self.assertEqual((row.stage, row.mentions_w, row.rise_score), ('dormant', None, None))
+        self.assertAlmostEqual(row.age_days, (AS_OF - datetime(2026, 11, 1)).total_seconds() / 86400)
+        self.assertEqual(get(self.db, Theme, theme_id=T2).stage, 'dormant')
+        bars_next = date(2026, 12, 11)
+        insert_bars(self.db, 'SPY', [bars_next], [120.0])
+        later = run_after_close_round(self.db, DEFAULTS, now=datetime(2026, 12, 11, 22, 30))
+        self.assertNotIn(T2, later.stages)
+        self.assertNotIn(datetime(2026, 12, 11), day_rows(self.db, T2))
+
+    def test_theme_created_after_as_of_is_not_scored(self):
+        store(self.db, themes=[theme(2, AS_OF + timedelta(minutes=10))])
+        result = run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(sorted(result.stages), [T1])
+
+
+if __name__ == '__main__':
+    unittest.main()

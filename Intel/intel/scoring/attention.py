@@ -359,7 +359,7 @@ def attention_fields(theme: Theme, counts: WindowCounts, trend: Trend, rss_total
     return out
 
 
-def _stored_hours(db: Database, theme_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
+def stored_hours(db: Database, theme_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
     rows = find(db, ThemeMetric, {'theme_id': theme_id, 'period': Period.HOUR.value,
                                   'ts': {'$gte': start, '$lt': end}})
     return {row.ts: row.mentions_w or 0.0 for row in rows}
@@ -385,7 +385,7 @@ def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
     cfg = ctx.settings.attention
     first_hour = floor_hour(theme.first_seen)
     history_start = end - timedelta(days=cfg.baseline_days + 1) - HOUR
-    rows = _stored_hours(ctx.db, theme.theme_id, history_start, end)
+    rows = stored_hours(ctx.db, theme.theme_id, history_start, end)
     due = due_hours(rows, first_hour, end, cfg)
     if not due:
         return 0

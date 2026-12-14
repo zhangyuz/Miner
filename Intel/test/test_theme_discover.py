@@ -313,8 +313,9 @@ class DiscoverRoundTest(DiscoverDbTest):
         client = self.llm()                                   # default: not market relevant
         res = self.run_round(client)
         self.assertEqual((res.ok, res.saved, res.rejected, client.calls), (True, 0, 1, 1))
-        names = {s.name for s in find(self.db, StageState, {})}
-        self.assertEqual(names, {f'theme_reject:{s}' for s in a})
+        # remembered on the stories themselves (no intel_state document per story)
+        self.assertEqual({get(self.db, Story, story_id=s).discover_rejected_at for s in a}, {NOW})
+        self.assertEqual(find(self.db, StageState, {}), [])
         self.assertEqual({self.primary(s) for s in a}, {None})
         res = self.run_round(client)
         self.assertEqual((res.rejected, client.calls), (0, 1))          # not asked again
@@ -334,6 +335,8 @@ class DiscoverRoundTest(DiscoverDbTest):
         self.assertEqual(client.calls, 2)
         self.run_round(client, now=NOW + ttl + timedelta(hours=2))     # refreshed: not asked
         self.assertEqual(client.calls, 2)
+        self.assertEqual({s.discover_rejected_at for s in find(self.db, Story, {})} - {None},
+                         {NOW + ttl})
 
     def test_llm_unavailable(self):
         self.pool()

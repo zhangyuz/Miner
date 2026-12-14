@@ -15,7 +15,7 @@
    ``discover.reject_ttl_hours`` is skipped;
 6. **naming**: c-TF-IDF keywords, representative items and the nearest existing themes go to the LLM
    (purpose ``theme_name``), biggest clusters first, at most ``discover.max_named_per_round`` calls; then
-   - not market relevant → each story remembered in ``intel_state`` as ``theme_reject:<story_id>``;
+   - not market relevant → each story remembered (``Story.discover_rejected_at``);
    - duplicate of an existing theme (followed through merges) → the stories are attached to it;
    - else a new theme (stage nascent) is created.
 
@@ -41,8 +41,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.database import Database
 
 from intel.config.defaults import IntelSettings
-from intel.contracts import (Item, RoundResult, SourceKind, StageState, Story, Theme, ThemeStage,
-                             ThemeStatus, new_theme_id, utcnow)
+from intel.contracts import (Item, RoundResult, SourceKind, Story, Theme, ThemeStage, ThemeStatus,
+                             new_theme_id, utcnow)
 from intel.llm.base import LLMClient, Outcome
 from intel.process.embed import rebuild_running
 from intel.process.stories import author_key, source_kind
@@ -55,7 +55,6 @@ from intel.themes.keywords import ctfidf, tokens
 log = logging.getLogger(__name__)
 
 PURPOSE = 'theme_name'
-REJECT_PREFIX = 'theme_reject:'          # intel_state name of a story judged not market relevant
 
 # Skip notes are fixed strings: health mails each distinct note once; ids and counts go to the log.
 REBUILD_NOTE = 'discover: vector rebuild in progress; discovery skipped'
@@ -301,10 +300,9 @@ class _Round:
         """Share of the candidate's stories judged not market relevant within the last
         ``discover.reject_ttl_hours`` (an early wrong verdict must not hide a rising theme for the
         whole window)."""
-        names = [REJECT_PREFIX + sid for sid in cand.story_ids]
         since = self.now - timedelta(hours=self.cfg.reject_ttl_hours)
-        marked = find(self.db, StageState, {'name': {'$in': names}, 'watermark': {'$gt': since}})
-        return len(marked) / len(names)
+        marked = [s for s in cand.stories if s.discover_rejected_at and s.discover_rejected_at > since]
+        return len(marked) / len(cand.stories)
 
     # ------------------------------------------------------------ prompt
 
@@ -401,11 +399,9 @@ class _Round:
                  ', '.join(cand.story_ids), theme.theme_id)
 
     def reject(self, cand: Candidate) -> None:
-        """Remember the verdict per story (``watermark`` = when; a repeated verdict renews it)."""
+        """Remember the verdict on each story (``discover_rejected_at``; a repeated verdict renews it)."""
         for sid in cand.story_ids:
-            name = REJECT_PREFIX + sid
-            if not insert_new(self.db, [StageState(name=name, since=self.now, watermark=self.now)]):
-                set_fields(self.db, StageState, {'name': name}, watermark=self.now)
+            set_fields(self.db, Story, {'story_id': sid}, discover_rejected_at=self.now)
         log.info('discover: cluster not market relevant, remembered: %s', ', '.join(cand.story_ids))
 
     def resolve(self, theme_id: str | None) -> Theme | None:

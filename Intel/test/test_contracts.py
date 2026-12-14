@@ -152,6 +152,10 @@ class ContractsTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             Alert(alert_id='x', kind='breaking', ref_id='st_1', created_at=T0, status='sent')
 
+    def test_briefs_have_their_own_alert_kind(self):
+        from intel.contracts import AlertKind
+        self.assertEqual(AlertKind('brief'), AlertKind.BRIEF)     # not counted as health alerts
+
     def test_story_assigned_at_marks_the_unassigned_pool(self):
         self.assertIsNone(story().assigned_at)
         pooled = story(assigned_at=T0)          # assignment ran, no theme fitted

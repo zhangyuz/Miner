@@ -145,6 +145,15 @@ class AvailabilityTest(ClaudeTestCase):
             client = claude.ClaudeClient(self.db, DEFAULTS)
         self.assertTrue(client.available)
 
+    def test_sdk_client_has_a_short_timeout_and_few_retries(self):
+        # synchronous judgments run on the single-writer enrich path: a hung API must not stall it
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
+                mock.patch.object(claude.anthropic, 'Anthropic') as built:
+            claude.ClaudeClient(self.db, DEFAULTS)
+        built.assert_called_once_with(timeout=DEFAULTS.llm_runtime.request_timeout_s,
+                                      max_retries=DEFAULTS.llm_runtime.sdk_max_retries)
+        self.assertLessEqual(DEFAULTS.llm_runtime.request_timeout_s, 90)
+
     def test_unknown_purpose_raises(self):
         with self.assertRaises(ValueError):
             self.client.generate('gossip', Verdict, 'p', system='s')

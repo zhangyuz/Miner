@@ -156,6 +156,13 @@ class ContractsTest(unittest.TestCase):
         from intel.contracts import AlertKind
         self.assertEqual(AlertKind('brief'), AlertKind.BRIEF)     # not counted as health alerts
 
+    def test_story_remembers_breaking_judgments(self):
+        s = story()
+        self.assertEqual((s.breaking_checked_at, s.breaking_checked_authors, s.breaking_check_requests,
+                          s.breaking_reason), (None, 0, 0, ''))
+        with self.assertRaises(ValidationError):
+            story(breaking_check_requests=-1)
+
     def test_story_assigned_at_marks_the_unassigned_pool(self):
         self.assertIsNone(story().assigned_at)
         pooled = story(assigned_at=T0)          # assignment ran, no theme fitted

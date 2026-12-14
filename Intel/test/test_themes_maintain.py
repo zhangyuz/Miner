@@ -1,11 +1,13 @@
 """Theme maintenance (WP4.3): dormancy, reactivation, merges, baskets, split flags on test Mongo + Qdrant."""
 import unittest
 from datetime import timedelta
+from unittest import mock
 
 from intel.contracts import BasketMember, Theme
 from intel.process.embed import claim_rebuild_lease
 from intel.scoring.price import basket_weights
 from intel.store import set_fields
+from intel.themes import maintain as maintain_mod
 from intel.themes.assign import set_story_themes
 from intel.themes.maintain import DORMANCY_PAUSED_NOTE, REBUILD_NOTE, run_maintain_round
 
@@ -196,6 +198,27 @@ class MaintainTest(ThemeDbTest):
         res = self.run_round()
         self.assertEqual((res.skipped, res.dormant), ([REBUILD_NOTE], []))
         self.assertEqual(self.get_theme(1).status, 'active')
+
+    def test_rebuild_starting_mid_round_stops_the_next_steps(self):
+        self.theme(1, e(0), last_active=NOW - timedelta(hours=80))
+
+        def claim(*_args, **_kw):
+            claim_rebuild_lease(self.db, self.settings)
+            return False
+        with mock.patch.object(maintain_mod, 'refresh_theme', side_effect=claim):
+            res = run_maintain_round(self.db, self.settings, self.vectors)
+        self.assertEqual((res.dormant, res.skipped), ([], [REBUILD_NOTE]))
+        self.assertEqual(self.get_theme(1).status, 'active')
+
+    def test_merge_search_failure_does_not_skip_baskets(self):
+        th = self.theme(1, e(0))
+        for n in range(2):
+            self.story(n, e(0), tickers=['NVDA'], primary_theme_id=th)
+        with mock.patch.object(self.vectors, 'search_themes', side_effect=RuntimeError('qdrant')):
+            res = run_maintain_round(self.db, self.settings, self.vectors)
+        self.assertFalse(res.ok)
+        self.assertEqual(res.baskets, [th])
+        self.assertTrue(any(err.startswith('merges') for err in res.errors), res.errors)
 
     def test_merged_stories_do_not_count(self):
         th = self.theme(1, e(0), status='dormant', last_active=NOW - timedelta(days=6))

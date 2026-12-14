@@ -251,24 +251,31 @@ def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorSto
                        now: datetime | None = None) -> MaintainResult:
     """One maintenance round over every theme (module doc). ``now`` replaces the clock (replays)."""
     result = MaintainResult()
-    if rebuild_running(db, settings):
-        result.skip(REBUILD_NOTE)
-        return result
     rnd = _Round(db, settings, vectors, result, now or utcnow())
-    try:
-        rnd.each('repair merge', find(db, Theme, {'status': ThemeStatus.MERGED.value}), rnd.repair)
-        rnd.each('refresh', rnd.live(), rnd.refresh)
+
+    def dormancy() -> None:
         if rnd.collecting():
             rnd.each('dormancy', rnd.live(), rnd.dormancy)
         else:
             log.warning('maintain: no item fetched in %d h; dormancy paused',
                         settings.theme_assign.dormancy_fetch_hours)
             result.skip(DORMANCY_PAUSED_NOTE)
-        rnd.merges()
-        rnd.each('basket', rnd.live(), rnd.basket)
-        rnd.each('split flag', rnd.live(), rnd.split_flag)
-    except Exception as exc:  # pylint: disable=broad-exception-caught  # e.g. Mongo/Qdrant down
-        result.fail(f'maintain: {type(exc).__name__}: {exc}')
+
+    steps = [('repair merges', lambda: rnd.each('repair merge', find(
+                 db, Theme, {'status': ThemeStatus.MERGED.value}), rnd.repair)),
+             ('refresh', lambda: rnd.each('refresh', rnd.live(), rnd.refresh)),
+             ('dormancy', dormancy),
+             ('merges', rnd.merges),
+             ('baskets', lambda: rnd.each('basket', rnd.live(), rnd.basket)),
+             ('split flags', lambda: rnd.each('split flag', rnd.live(), rnd.split_flag))]
+    for name, step in steps:
+        if rebuild_running(db, settings):       # a rebuild that starts mid-round stops the rest
+            result.skip(REBUILD_NOTE)
+            break
+        try:
+            step()
+        except Exception as exc:  # pylint: disable=broad-exception-caught  # one step, not the others
+            result.fail(f'{name}: {type(exc).__name__}: {exc}')
     log.info('maintain: %d dormant, %d reactivated, %d merged, %d repaired, %d baskets, %d split flags',
              len(result.dormant), len(result.reactivated), len(result.merged), len(result.repaired),
              len(result.baskets), len(result.split_flagged))

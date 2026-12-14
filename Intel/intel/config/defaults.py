@@ -159,6 +159,7 @@ class Health(Section):
     notify_skipped: bool = True
     # New notes announced per stage round, at most; the rest get one summary per stage per UTC day.
     max_skip_notes_per_round: Count = 3
+    daily_stale_minutes: Minutes = 150    # brief/report slot + last retry 60 + expiry 60 + limit 15
 
 
 _RSS_SLUG = re.compile(r'[a-z0-9_-]+')
@@ -423,11 +424,6 @@ class Runtime(Section):
     error_chars: Count = 500                     # stored error text per stage
     # A health alert claimed but unconfirmed for this many check intervals is resent (crash mid-send).
     pending_resend_after_checks: Count = 2
-    # A stage round holds a lease so it never overlaps itself; a killed holder blocks the stage for
-    # at most this long (below the 30-minute X alert threshold, above any normal round).
-    lease_minutes: Minutes = 15
-    # Stages whose rounds run longer get their own lease (GDELT: 30 s+ between requests, many themes).
-    stage_lease_minutes: dict[str, Minutes] = {'gdelt': 90}
     # The enrich worker builds the ticker dictionary once and rebuilds it when older than this
     # (the ticker universe changes daily at most).
     linker_max_age_hours: Count = 24
@@ -435,6 +431,16 @@ class Runtime(Section):
     # (mpnet, 32 x 500 Chinese chars) steady RSS 1617 MB vs 1766 MB on; same vectors.
     embed_mem_arena: bool = False
 
+
+
+STAGE_TIME_LIMIT_MINUTES: dict[str, int] = {
+    'x': 10, 'news': 15, 'youtube': 20, 'gdelt': 90,
+    'enrich': 20, 'annotate': 30, 'assign_themes': 20, 'discover_themes': 30,
+    'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30,
+    'premarket_brief': 15, 'close_report': 15, 'health': 5,
+}
+DEFAULT_STAGE_TIME_LIMIT_MINUTES = 15
+SOFT_TIME_LIMIT_MARGIN_S = 60
 
 class TickerCfg(Section):
     """WP2.2 ticker linker: dictionary building and matching rules (decisions in the WP2.2 plan)."""
@@ -652,6 +658,8 @@ class ThemeAssignCfg(Section):
     # dormancy pauses while the newest item was fetched longer ago than this (a collection outage must not
     # make themes dormant and then look like comebacks)
     dormancy_fetch_hours: Count = 6
+    round_budget_s: Annotated[float, Field(gt=0)] = 120.0      # wall clock per assignment round
+    maintain_budget_s: Annotated[float, Field(gt=0)] = 120.0   # theme refreshes per maintenance round
 
     @model_validator(mode='after')
     def _ordered(self) -> ThemeAssignCfg:
@@ -692,6 +700,7 @@ class ThemeDiscoverCfg(Section):
     vector_batch: Count = 512                 # item vectors read from Qdrant per request
     story_items: Count = 50                   # newest items per story read (vector, keywords, prompt)
     extra_stopwords: list[str] = []
+    round_budget_s: Annotated[float, Field(gt=0)] = 120.0      # naming calls stop past this wall clock
 
     @model_validator(mode='after')
     def _names(self) -> ThemeDiscoverCfg:

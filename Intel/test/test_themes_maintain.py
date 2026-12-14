@@ -9,9 +9,10 @@ from intel.scoring.price import basket_weights
 from intel.store import set_fields
 from intel.themes import maintain as maintain_mod
 from intel.themes.assign import set_story_themes
-from intel.themes.maintain import DORMANCY_PAUSED_NOTE, REBUILD_NOTE, run_maintain_round
+from intel.themes.maintain import (BUDGET_NOTE, DORMANCY_PAUSED_NOTE, REBUILD_NOTE,
+                                   run_maintain_round)
 
-from _themes_testkit import NOW, ThemeDbTest, at_cos, e, sid, tid
+from _themes_testkit import NOW, JumpClock, ThemeDbTest, at_cos, e, sid, tid
 
 
 class MaintainTest(ThemeDbTest):
@@ -72,6 +73,23 @@ class MaintainTest(ThemeDbTest):
         got = self.get_theme(1)
         self.assertEqual((got.status, got.stage), ('active', 'dormant'))
         self.assertIsNotNone(got.reactivated_at)
+
+    def test_time_budget_rotates_the_refresh_through_every_theme(self):
+        """Each round refreshes at least one theme within its budget and starts after the last
+        one refreshed, so a long theme list is covered over rounds instead of its head only."""
+        themes = []
+        for n in (1, 2, 3):
+            th = self.theme(n, e(n), status='dormant', stage='dormant',
+                            last_active=NOW - timedelta(days=6))
+            self.story(n, e(n), primary_theme_id=th)
+            themes.append(th)
+        reactivated = []
+        for _ in themes:
+            res = run_maintain_round(self.db, self.settings, self.vectors, clock=JumpClock())
+            self.assertTrue(res.ok, res.errors)
+            self.assertIn(BUDGET_NOTE, res.skipped)
+            reactivated += res.reactivated
+        self.assertEqual(reactivated, themes)
 
     # ------------------------------------------------------------ merges
 

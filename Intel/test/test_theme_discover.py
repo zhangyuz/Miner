@@ -534,6 +534,21 @@ class DiscoverRoundTest(DiscoverDbTest):
         self.assertEqual(len(self.themes()), 2)
         self.assertIsNotNone(self.primary(far[0]))
 
+    def test_time_budget_stops_naming_and_the_next_round_continues(self):
+        from _themes_testkit import JumpClock
+        self.pool()
+        for k in range(6):
+            self.story([unit((5, 1.0), (10 + k % 5, 0.15)), unit((5, 1.0), (10 + k % 5, 0.1))],
+                       authors=[f'q{k}', f'qfeed{k}'], kinds=['x', 'rss'],
+                       texts={0: 'reactor second wave'})
+        client = self.llm(('reactor', A_NAME))
+        res = run_discover_round(self.db, self.settings, self.vectors, client, now=NOW,
+                                 clock=JumpClock())
+        self.assertEqual((res.saved, client.calls, res.skipped), (1, 1, [disc.BUDGET_NOTE]))
+        res = self.run_round(client)
+        self.assertEqual((res.saved, client.calls), (1, 2))
+        self.assertEqual(len(self.themes()), 2)
+
     def test_pool_cap_note(self):
         self.pool()
         res = self.run_round(self.llm(('reactor', A_NAME)), settings(max_pool=10))

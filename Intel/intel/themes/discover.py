@@ -36,6 +36,7 @@ story clustering, theme assignment or any other theme creator.
 from __future__ import annotations
 
 import logging
+import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -54,6 +55,7 @@ from intel.process.stories import author_key, source_kind
 from intel.scoring.price import basket_weights
 from intel.store import find, get, insert_new, set_fields
 from intel.store.vectors import VectorStore
+from intel.themes._budget import Clock, RoundBudget
 from intel.themes.hdbscan import hdbscan_labels
 from intel.themes.keywords import ctfidf, tokens
 
@@ -69,6 +71,7 @@ RATE_LIMIT_NOTE = 'discover: LLM rate limited; theme naming skipped'
 NAME_FAILED_NOTE = 'discover: LLM could not name a cluster; retried after fail_ttl_hours'
 POOL_CAP_NOTE = 'discover: unassigned pool above max_pool; oldest stories left out'
 CALL_CAP_NOTE = 'discover: more candidate clusters than max_named_per_round; the rest wait'
+BUDGET_NOTE = 'discover: round time budget used; the remaining clusters wait for the next round'
 
 _STOP_NOTES = {Outcome.UNAVAILABLE: NO_LLM_NOTE, Outcome.OVER_BUDGET: OVER_BUDGET_NOTE,
                Outcome.RATE_LIMITED: RATE_LIMIT_NOTE}
@@ -522,8 +525,12 @@ class _Round:
 
 
 def run_discover_round(db: Database, settings: IntelSettings, vectors: VectorStore,
-                       client: LLMClient, *, now: datetime | None = None) -> DiscoverResult:
-    """One discovery round (module doc). ``now`` defaults to ``utcnow()`` (tests pass a fixed time)."""
+                       client: LLMClient, *, now: datetime | None = None,
+                       clock: Clock = time.monotonic) -> DiscoverResult:
+    """One discovery round (module doc). ``now`` defaults to ``utcnow()`` (tests pass a fixed time).
+    Naming stops once ``discover.round_budget_s`` of wall clock (``clock``) is spent; the clusters
+    left are found again next round."""
+    budget = RoundBudget(settings.discover.round_budget_s, clock)
     now = now or utcnow()
     result = DiscoverResult()
     if rebuild_running(db, settings, now):
@@ -558,7 +565,10 @@ def run_discover_round(db: Database, settings: IntelSettings, vectors: VectorSto
                  settings.discover.max_named_per_round)
         result.skip(CALL_CAP_NOTE)
         todo = todo[:settings.discover.max_named_per_round]
-    for cand in todo:
+    for n, cand in enumerate(todo):
+        if n and budget.spent():
+            result.skip(BUDGET_NOTE)
+            break
         try:
             if not rnd.name(cand):
                 break

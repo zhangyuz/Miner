@@ -5,6 +5,7 @@ from unittest.mock import patch
 from intel.config import DEFAULTS
 from intel.contracts import RoundResult, StageState
 from intel.store import get
+from intel.tasks import ingest, process
 from intel.tasks._lease import LocalLeases, RedisLeases
 from intel.tasks._stage import run_stage
 
@@ -85,10 +86,15 @@ class StageLeaseTest(IntelDbTestCase):
         self.assertFalse(self.stage('news', boom).ok)
         self.assertTrue(self.stage('news', lambda db, s: RoundResult()).ok)
 
-    def test_lease_ttl_from_settings(self):
-        with patch.object(self.leases, 'acquire', wraps=self.leases.acquire) as acquire:
-            self.stage('youtube', lambda db, s: RoundResult())
-        acquire.assert_called_once_with('youtube', DEFAULTS.runtime.lease_minutes * 60)
+    def test_lease_expires_with_the_tasks_hard_time_limit(self):
+        """A task killed at its hard limit (or by a restart) leaves a lease that ends no later
+        than the task could have run, and never ends while the task can still run."""
+        for task, stage in ((ingest.collect_youtube, 'youtube'), (process.discover_themes,
+                                                                  'discover_themes'),
+                            (process.check_health, 'health')):
+            with patch.object(self.leases, 'acquire', wraps=self.leases.acquire) as acquire:
+                self.stage(stage, lambda db, s: RoundResult())
+            acquire.assert_called_once_with(stage, task.time_limit)
 
     def test_lease_store_down_runs_anyway(self):
         class Down:

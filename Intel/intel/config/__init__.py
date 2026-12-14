@@ -20,16 +20,26 @@ def _merge(base: dict, overrides: dict) -> dict:
     return out
 
 
+class InvalidOverrides(ValueError):
+    """The stored overrides no longer validate (e.g. a field a later release renamed)."""
+
+
 def _apply(overrides: dict) -> IntelSettings:
     try:
         return IntelSettings.model_validate(_merge(DEFAULTS.model_dump(), overrides))
     except ValidationError as exc:
-        raise ValueError(f'invalid intel settings override: {exc}') from exc
+        raise InvalidOverrides(f'invalid intel settings override: {exc}') from exc
+
+
+def stored_overrides(db: Database) -> dict | None:
+    doc = db[SETTINGS_COLLECTION].find_one({'_id': _DOC_ID})
+    return doc['overrides'] if doc else None
 
 
 def load_settings(db: Database) -> IntelSettings:
-    doc = db[SETTINGS_COLLECTION].find_one({'_id': _DOC_ID})
-    return _apply(doc['overrides']) if doc else DEFAULTS
+    """Defaults deep-merged with the stored overrides; ``InvalidOverrides`` if they do not validate."""
+    overrides = stored_overrides(db)
+    return DEFAULTS if overrides is None else _apply(overrides)
 
 
 def save_overrides(db: Database, overrides: dict) -> IntelSettings:
@@ -40,5 +50,5 @@ def save_overrides(db: Database, overrides: dict) -> IntelSettings:
     return settings
 
 
-__all__ = ['DEFAULTS', 'KNOWN_MODELS', 'PURPOSES', 'IntelSettings', 'load_settings',
-           'save_overrides']
+__all__ = ['DEFAULTS', 'KNOWN_MODELS', 'PURPOSES', 'IntelSettings', 'InvalidOverrides',
+           'load_settings', 'save_overrides', 'stored_overrides']

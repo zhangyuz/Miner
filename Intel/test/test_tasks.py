@@ -189,8 +189,68 @@ class RoutingTest(unittest.TestCase):
         for task in (ingest.collect_x, ingest.collect_news, ingest.collect_youtube,
                      ingest.collect_gdelt):
             self.assertEqual(queue_of(task.name), 'intel_ingest')
-        for task in (process.enrich, process.annotate, process.check_health, process.after_close):
+        for task in (process.enrich, process.annotate, process.after_close):
             self.assertEqual(queue_of(task.name), 'intel_process')
+
+    def test_health_check_runs_outside_the_queue_it_watches(self):
+        """A wedged or backlogged intel_process worker must not hold up the check that reports it."""
+        self.assertEqual(queue_of(process.check_health.name), 'intel_ingest')
+
+    def test_process_worker_reserves_one_task_at_a_time(self):
+        """Prefetch 1: no run is reserved by the worker behind a long round; each is taken
+        from the queue when the single slot frees (and dropped there if it has expired)."""
+        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
+        worker = re.search(r'celery --app=intel worker -Q intel_process[^&]*', entry).group(0)
+        self.assertIn('--prefetch-multiplier=1', worker)
+
+    def test_ingest_worker_consumes_the_health_queue(self):
+        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
+        self.assertRegex(entry, r'worker -Q intel_ingest\b')
+
+
+class TimeLimitTest(unittest.TestCase):
+    """Every intel task has a soft and a hard Celery time limit: nothing may hang forever."""
+
+    def intel_tasks(self):
+        names = [n for n in app.tasks if n.startswith('intel.')]
+        self.assertGreaterEqual(len(names), 14)
+        return [app.tasks[n] for n in names]
+
+    def test_every_intel_task_has_soft_below_hard_limit(self):
+        for task in self.intel_tasks():
+            self.assertIsNotNone(task.time_limit, task.name)
+            self.assertIsNotNone(task.soft_time_limit, task.name)
+            self.assertLess(task.soft_time_limit, task.time_limit, task.name)
+
+    def test_health_is_short_annotate_and_discovery_generous(self):
+        self.assertLessEqual(process.check_health.time_limit, 5 * 60)
+        for task in (process.annotate, process.discover_themes):
+            self.assertGreaterEqual(task.soft_time_limit, 20 * 60, task.name)
+
+
+class SoftTimeLimitTest(IntelDbTestCase):
+    """A soft time limit ends the whole round: recorded as a failure, lease released."""
+
+    def test_soft_limit_in_a_chain_stage_stops_the_chain_and_is_recorded(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+        from intel.tasks._lease import LocalLeases
+        ran = []
+
+        def slow(db, s):
+            raise SoftTimeLimitExceeded()
+
+        def later(db, s):
+            ran.append('later')
+            return RoundResult()
+
+        leases = LocalLeases()
+        with patch.object(process, 'ENRICH_STAGES', [('slow', slow), ('later', later)]):
+            result = run_stage('enrich', process.run_enrich_round, db=self.db, settings=DEFAULTS,
+                               leases=leases)
+        self.assertFalse(result.ok)
+        self.assertEqual(ran, [])
+        self.assertIn('SoftTimeLimitExceeded', get(self.db, StageState, name='enrich').last_error)
+        self.assertIsNotNone(leases.acquire('enrich', 60))
 
 
 class StageRunnerTest(IntelDbTestCase):
@@ -230,7 +290,7 @@ class StageRunnerTest(IntelDbTestCase):
         for name in ('gdelt', 'news'):
             run_stage(name, lambda db, s: RoundResult(), db=self.db, settings=DEFAULTS,
                       leases=Leases())
-        self.assertEqual(ttls, {'gdelt': 90 * 60, 'news': DEFAULTS.runtime.lease_minutes * 60})
+        self.assertEqual(ttls, {'gdelt': 90 * 60, 'news': ingest.collect_news.time_limit})
 
     def test_unwired_stage_is_silent(self):
         def unwired(db, s):
@@ -247,6 +307,49 @@ class StageRunnerTest(IntelDbTestCase):
             process.check_health()
         self.assertTrue(get(self.db, StageState, name='news').alerted)
         self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
+
+    def store_bad_override(self, overrides=None):
+        self.db['intel_setting'].replace_one(
+            {'_id': 'global'},
+            {'_id': 'global', 'overrides': overrides or {'cadence': {'renamed_field': 1}}},
+            upsert=True)
+
+    def test_invalid_stored_override_runs_every_stage_on_defaults(self):
+        """A field a later release renamed must not stop every stage silently (probe_health)."""
+        self.store_bad_override()
+        seen = []
+        with self.assertLogs('Intel.tasks', level='ERROR'):
+            result = run_stage('news', lambda db, s: seen.append(s) or RoundResult(saved=1),
+                               db=self.db)
+        self.assertTrue(result.ok)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0].cadence, DEFAULTS.cadence)
+        self.assertIsNotNone(get(self.db, StageState, name='news').last_ok_at)
+
+    def test_health_mails_an_invalid_override_once_per_override(self):
+        from intel.contracts import Alert
+        from intel.store import find
+        self.store_bad_override()
+
+        def check():
+            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                    patch('intel.tasks.process.mail_receivers', return_value=[]), \
+                    self.assertLogs('Intel', level='WARNING') as logs:
+                self.assertTrue(process.check_health())
+            return '\n'.join(logs.output)
+
+        def announced():
+            return find(self.db, Alert, {'ref_id': 'settings:invalid'})
+
+        first = check()
+        self.assertIn('Intel: invalid intel settings override', first)
+        self.assertIn('renamed_field', first)
+        self.assertNotIn('Intel: invalid intel settings override', check())
+        self.assertEqual([a.status for a in announced()], ['sent'])
+        self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
+        self.store_bad_override({'news': {'no_such_field': 2}})
+        check()
+        self.assertEqual(len(announced()), 2)
 
     def test_ingest_saved_items_chain_enrich(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \

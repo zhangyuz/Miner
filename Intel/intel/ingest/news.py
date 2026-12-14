@@ -2,7 +2,7 @@
 
 One round fetches each feed (requests, timeout and user agent from ``NewsCfg``), parses it with
 feedparser and stores new entries with ``save_items``; a failing feed is reported in the
-``RoundResult`` and the others still run. Mapping rules: see the WP1.2 plan, Decisions 4-10.
+``RoundResult`` (a fixed skipped note while any feed works) and the others still run. Mapping rules: see the WP1.2 plan, Decisions 4-10.
 """
 from __future__ import annotations
 
@@ -25,10 +25,12 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.config.defaults import NewsCfg
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, utcnow
+from intel.ingest._tally import SourceTally
 from intel.sources import enabled_sources
 from intel.store import save_items
 
 _log = logging.getLogger(__name__)
+FEED_FAILED_NOTE = 'news: a feed failed (others work); see the log'
 _SPACE = re.compile(r'\s+')
 _CHUNK_BYTES = 64 * 1024
 
@@ -142,12 +144,14 @@ def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> lis
 
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
-    """Fetch every enabled RSS source once; ``saved`` counts items new to ``intel_item``."""
+    """Fetch every enabled RSS source once; ``saved`` counts items new to ``intel_item``.
+    Failed feeds are ``FEED_FAILED_NOTE`` while any feed works; all failing fails the round."""
     cfg = settings.news
     if fetch is None:
         def fetch(url: str) -> bytes:
             return fetch_feed(url, cfg)
     result = RoundResult()
+    tally = SourceTally(FEED_FAILED_NOTE, _log)
     for source in enabled_sources(db, SourceKind.RSS):
         try:
             parsed = parse_feed(fetch(source.url), source.url)
@@ -155,5 +159,8 @@ def run_news_round(db: Database, settings: IntelSettings,
         except SoftTimeLimitExceeded:
             raise                         # the Celery task's time limit ends the whole round
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one feed never stops the round
-            result.fail(f'{source.key}: {exc!r}')
+            tally.failure(f'{source.key}: {exc!r}')
+        else:
+            tally.success()
+    tally.settle(result)
     return result

@@ -1,4 +1,4 @@
-"""WP-I: skipped notes (X disabled, page overflow) are announced once and never fail health."""
+"""WP-I: skipped notes (X disabled, page overflow) are announced once a day and never fail health."""
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -44,6 +44,17 @@ class NoteSkippedTest(IntelDbTestCase):
         self.assertEqual(receivers, RECEIVERS)
         [alert] = find(self.db, Alert, {'ref_id': 'x:skipped'})
         self.assertEqual(alert.status, 'sent')
+
+    def test_recurring_note_announced_again_each_utc_day(self):
+        """LLM over budget / unavailable recurs: mailed at most once a day, not once ever."""
+        note = 'breaking: LLM over its daily budget; multi-author bursts alert unconfirmed'
+        for hours in (0, 3, 8):                                 # 15:00, 18:00, 23:00 UTC
+            self.note('enrich', [note], now=T0 + timedelta(hours=hours))
+        self.assertEqual(len(self.send.calls), 1)
+        self.note('enrich', [note], now=T0 + timedelta(hours=9))    # 00:00 UTC next day
+        self.note('enrich', [note], now=T0 + timedelta(hours=10))
+        self.assertEqual(len(self.send.calls), 2)
+        self.assertIn('at most once a day', self.send.calls[0][1])
 
     def test_distinct_notes_and_stages_announced_separately(self):
         self.note('x', ['xlist:1: page limit 400 reached', DISABLED,

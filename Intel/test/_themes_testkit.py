@@ -55,6 +55,17 @@ def at_cos(i, j, c):
     return unit((i, c), (j, math.sqrt(1 - c * c)))
 
 
+class JumpClock:
+    """A round's wall clock: 0 when the round starts, then far past any time budget."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self) -> float:
+        self.calls += 1
+        return 0.0 if self.calls == 1 else 1e9
+
+
 def sid(n):
     return f'st_{n:012x}'
 

@@ -3,32 +3,39 @@
 A stage listed in ``settings.health.stale_minutes`` is *down* when it has run at least once
 (a ``StageState`` exists) and has had no successful round for longer than its threshold: errors,
 a stopped worker and a stopped beat all look the same. A stage that has never succeeded is measured from
-its first recorded round (``since``).
+its first recorded round (``since``). The once-a-weekday premarket_brief and close_report are down
+when their last weekday slot is ``health.daily_stale_minutes`` past without a successful round.
 
 Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, status pending) and
 marked sent/failed afterwards, so a crash or a second check never sends one event twice:
 - down     ``health:<stage>:<last_ok_at ISO | never>``   ref_id ``<stage>:down``
 - recovery ``<down alert id>:recovered``                  ref_id ``<stage>:up``
-- skipped ``health:<stage>:skip:<note>``                   ref_id ``<stage>:skipped``
+- skipped ``health:<stage>:skip:<UTC date>:<note>``       ref_id ``<stage>:skipped``
 A failed send is retried by the next check; a claim left pending by a crash mid-send is resent once
 it is older than ``runtime.pending_resend_after_checks`` check intervals.
 
 Skipped notes (``RoundResult.skipped``: X disabled, page overflow) leave the round ok, so they never
-make a stage stale; each distinct note of a stage is announced once (``note_skipped``).
+make a stage stale; each distinct note of a stage is announced at most once per UTC day
+(``note_skipped``), so a recurring condition (LLM over budget, unavailable) is announced again.
 Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, alerts are logged only.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import datetime, time as dtime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from detonator import get_logger, send_plain_email
 from pymongo.database import Database
 
-from intel.config import DEFAULTS, IntelSettings
+from intel.config import DEFAULTS, IntelSettings, InvalidOverrides, load_settings, stored_overrides
 from intel.contracts import Alert, AlertKind, AlertUpdate, StageState, alert_id, utcnow
+from intel.redact import redact_urls
 from intel.store import add_to_set, find, get, insert_new, set_fields
 
 RECEIVERS_ENV = 'INTEL_MAIL_RECEIVERS'
@@ -55,8 +62,9 @@ def record_ok(db: Database, name: str, now: datetime | None = None) -> None:
 
 def record_error(db: Database, name: str, err: BaseException | str, now: datetime | None = None,
                  limit: int = DEFAULTS.runtime.error_chars) -> None:
-    """A failed round of stage ``name``; ``err`` is stored truncated to ``limit`` characters."""
-    text = str(err) or (type(err).__name__ if isinstance(err, BaseException) else 'error')
+    """A failed round of stage ``name``; ``err`` is stored without URL secrets (``redact_urls``),
+    truncated to ``limit`` characters."""
+    text = redact_urls(str(err) or (type(err).__name__ if isinstance(err, BaseException) else 'error'))
     now = now or utcnow()
     insert_new(db, [StageState(name=name, since=now)])
     set_fields(db, StageState, _key(name), last_error=text[:limit], last_error_at=now)
@@ -98,9 +106,9 @@ def _fmt(value: datetime | None) -> str:
     return f'{value:%Y-%m-%d %H:%M} UTC' if value else 'never'
 
 
-def _down_message(state: StageState, minutes: int, now: datetime) -> tuple[str, str]:
+def _down_message(state: StageState, threshold: str, now: datetime) -> tuple[str, str]:
     subject = f'Intel: {state.name} down'
-    body = (f'Stage {state.name} has had no successful round for more than {minutes} minutes.\n'
+    body = (f'Stage {state.name} has had no successful round {threshold}.\n'
             f'Checked: {_fmt(now)}\nLast success: {_fmt(state.last_ok_at)}\n'
             f'Last error: {_fmt(state.last_error_at)} {state.last_error}\n')
     return subject, body
@@ -113,28 +121,74 @@ def _up_message(state: StageState, now: datetime) -> tuple[str, str]:
     return subject, body
 
 
+def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta) -> datetime:
+    """The latest weekday ``hhmm`` (in ``tz``) whose grace has passed by ``now``; naive UTC."""
+    hour, minute = map(int, hhmm.split(':'))
+    today = now.replace(tzinfo=timezone.utc).astimezone(tz).date()
+    for back in range(8):
+        day = today - timedelta(days=back)
+        if day.weekday() >= 5:
+            continue
+        slot = datetime.combine(day, dtime(hour, minute), tzinfo=tz).astimezone(timezone.utc)
+        slot = slot.replace(tzinfo=None)
+        if slot + grace <= now:
+            return slot
+    raise AssertionError('a weekday slot exists within any eight days')
+
+
+def daily_slots(settings: IntelSettings) -> dict[str, str]:
+    """The once-a-weekday stages and their scheduled time (``email.tz``)."""
+    return {'premarket_brief': settings.cadence.brief_time,
+            'close_report': settings.cadence.close_report_time}
+
+
+@dataclass(frozen=True)
+class _Threshold:
+    """When a stage counts as down: no successful round after ``deadline``."""
+    deadline: datetime
+    text: str
+
+
+def _thresholds(settings: IntelSettings, now: datetime) -> dict[str, _Threshold]:
+    out = {name: _Threshold(now - timedelta(minutes=minutes),
+                            f'for more than {minutes} minutes')
+           for name, minutes in settings.health.stale_minutes.model_dump().items()}
+    tz = ZoneInfo(settings.email.tz)
+    grace = timedelta(minutes=settings.health.daily_stale_minutes)
+    for name, hhmm in daily_slots(settings).items():
+        slot = _last_weekday_slot(now, hhmm, tz, grace)
+        out[name] = _Threshold(slot, f'since its {hhmm} {settings.email.tz} slot ({_fmt(slot)})')
+    return out
+
+
 def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                 receivers: list[str] | None = None) -> list[Alert]:
     """Alert stages down past their threshold (once per outage) and recovered ones (once).
 
+    Interval stages (``health.stale_minutes``) are down after that many minutes without a
+    successful round; the daily weekday stages (``daily_slots``) when their last weekday slot
+    is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
+    The down alert is keyed by the outage (``last_ok_at``), so ``alerted`` left set by an
+    unsent recovery never hides a later outage.
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
     runtime = settings.runtime
     stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
     out: list[Alert] = []
-    for name, minutes in settings.health.stale_minutes.model_dump().items():
+    for name, threshold in _thresholds(settings, now).items():
         state = get(db, StageState, name=name)
         if state is None:
             continue
         reference = state.last_ok_at or state.since
-        down = reference is None or now - reference > timedelta(minutes=minutes)
-        if down and not state.alerted:
+        down = reference is None or reference < threshold.deadline
+        if down:
             since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
             aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')
-            settled, alert = _deliver(db, aid, f'{name}:down', *_down_message(state, minutes, now),
+            settled, alert = _deliver(db, aid, f'{name}:down',
+                                      *_down_message(state, threshold.text, now),
                                       now, receivers, send, stale_after)
-            if settled:
+            if settled and not state.alerted:
                 set_fields(db, StageState, _key(name), alerted=True)
         elif not down and state.alerted:
             latest = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{name}:down'},
@@ -152,6 +206,34 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     return out
 
 
+def _settings_message(error: str, now: datetime) -> tuple[str, str]:
+    subject = 'Intel: invalid intel settings override'
+    body = ('The stored intel settings override (intel_setting) no longer validates, so every '
+            'stage runs on the code defaults until it is fixed or removed.\n'
+            f'Checked: {_fmt(now)}\nError: {error}\nThis is mailed once per stored override.\n')
+    return subject, body
+
+
+def check_settings(db: Database, settings: IntelSettings, now: datetime,
+                   send: Send = send_plain_email,
+                   receivers: list[str] | None = None) -> list[Alert]:
+    """Mail once per stored override that no longer validates (keyed by its content).
+    Returns the alert sent or attempted by this call."""
+    try:
+        load_settings(db)
+        return []
+    except InvalidOverrides as exc:
+        error = str(exc)[:settings.runtime.error_chars]
+    receivers = mail_receivers() if receivers is None else receivers
+    runtime = settings.runtime
+    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
+    content = json.dumps(stored_overrides(db), sort_keys=True, default=str)
+    aid = alert_id(AlertKind.HEALTH, f'settings:invalid:{hashlib.sha1(content.encode()).hexdigest()}')
+    _, alert = _deliver(db, aid, 'settings:invalid', *_settings_message(error, now), now,
+                        receivers, send, stale_after)
+    return [alert] if alert is not None else []
+
+
 _ITEM_ID = re.compile(r'\b[\w.-]+:[\w.-]+')     # x:123, rss:9f3a.., xlist:42
 _DIGITS = re.compile(r'\d+')
 _KEY_CHARS = 200
@@ -163,10 +245,14 @@ def skip_note_key(note: str) -> str:
     return _DIGITS.sub('#', _ITEM_ID.sub('<id>', note))[:_KEY_CHARS]
 
 
+def _skip_alert_id(name: str, note: str, now: datetime) -> str:
+    return alert_id(AlertKind.HEALTH, f'{name}:skip:{now:%Y-%m-%d}:{skip_note_key(note)}')
+
+
 def _skip_message(name: str, note: str, now: datetime) -> tuple[str, str]:
     subject = f'Intel: {name} skipped'
     body = (f'Stage {name} skipped part of its work (the stage still counts as healthy):\n'
-            f'{note}\nFirst seen: {_fmt(now)}\nThis note is sent once.\n')
+            f'{note}\nFirst seen today: {_fmt(now)}\nThis note is sent at most once a day.\n')
     return subject, body
 
 
@@ -192,7 +278,7 @@ def _claim_silently(db: Database, aid: str, ref_id: str, now: datetime) -> None:
 def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[str],
                  now: datetime | None = None, send: Send | None = None,
                  receivers: list[str] | None = None) -> list[Alert]:
-    """Announce stage ``name``'s new skipped ``notes`` once each (``health.notify_skipped``).
+    """Announce stage ``name``'s skipped ``notes`` once each per UTC day (``health.notify_skipped``).
 
     Skipped notes must be stable text: the alert key is ``skip_note_key(note)`` (ids and numbers
     removed), so a note that embeds item ids or counts is still one announcement, but other
@@ -216,8 +302,8 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
     distinct: dict[str, str] = {}
     for note in notes:
         distinct.setdefault(skip_note_key(note), note)
-    for key, note in distinct.items():
-        aid = alert_id(AlertKind.HEALTH, f'{name}:skip:{key}')
+    for note in distinct.values():
+        aid = _skip_alert_id(name, note, now)
         existing = get(db, Alert, alert_id=aid)
         if existing is None and announced >= settings.health.max_skip_notes_per_round:
             overflow.append(note)
@@ -241,6 +327,5 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
             if alert is not None:
                 out.append(alert)
         for note in overflow:
-            _claim_silently(db, alert_id(AlertKind.HEALTH, f'{name}:skip:{skip_note_key(note)}'),
-                            ref_id, now)
+            _claim_silently(db, _skip_alert_id(name, note, now), ref_id, now)
     return out

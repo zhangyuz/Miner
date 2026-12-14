@@ -1,7 +1,10 @@
 """Stage health: one alert per outage, one recovery, never two emails for one event."""
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
+
+import requests
 
 from intel.config import DEFAULTS
 from intel.contracts import Alert, StageState
@@ -64,6 +67,21 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual((s.last_ok_at, s.last_error_at, s.alerted, s.watermark),
                          (minutes(2), minutes(1), True, T0))
         self.assertEqual(len(s.last_error), DEFAULTS.runtime.error_chars)
+
+    def test_stored_and_mailed_errors_carry_no_url_secrets(self):
+        """A paid feed URL may carry a token in its query or credentials in its authority."""
+        err = requests.HTTPError('403 Client Error: Forbidden for url: '
+                                 'https://feeds.example.com/rss?key=SECRET1&x=1#frag')
+        record_ok(self.db, 'news', now=T0)
+        record_error(self.db, 'news', f'rss:paid: {err!r}; https://user:SECRET2@feeds.example.com/a',
+                     now=minutes(1))
+        stored = self.state('news').last_error
+        self.assertIn('https://feeds.example.com/rss', stored)
+        self.check(minutes(31))
+        for text in (stored, self.send.calls[0][1]):
+            self.assertNotIn('SECRET1', text)
+            self.assertNotIn('SECRET2', text)
+            self.assertNotIn('x=1', text)
 
     def test_error_from_exception_without_message_names_its_type(self):
         record_error(self.db, 'news', TimeoutError(), now=T0)
@@ -209,8 +227,76 @@ class HealthTest(IntelDbTestCase):
                           f'health:x:{minutes(40).isoformat()}'])
         self.assertEqual(len(self.send.calls), 3)
 
+    def test_new_outage_alerts_even_if_the_recovery_mail_failed(self):
+        """``alerted`` left set by an unsent recovery must not hide the next outage."""
+        self.stop_x_for(33)
+        record_ok(self.db, 'x', now=minutes(40))
+        self.send.result = False
+        self.check(minutes(40))                    # recovery mail fails: still alerted
+        self.assertTrue(self.state().alerted)
+        self.send.result = True
+        record_error(self.db, 'x', RuntimeError('all lists failing'), now=minutes(75))
+        alerts = self.check(minutes(75))
+        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{minutes(40).isoformat()}'])
+        self.assertIn('all lists failing', self.send.calls[-1][1])
+
     def test_mail_receivers_from_env(self):
         with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ' a@example.com, ,b@example.com '}):
             self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(mail_receivers(), [])
+
+
+def et(day, hhmm):
+    """Naive UTC of ``hhmm`` New York time on 2026-12-``day`` (Fri 11, Sat 12, Mon 14)."""
+    hour, minute = map(int, hhmm.split(':'))
+    local = datetime(2026, 12, day, hour, minute, tzinfo=ZoneInfo('America/New_York'))
+    return local.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+class DailyStageHealthTest(IntelDbTestCase):
+    """Brief and close report run once a weekday: down when the last weekday slot passed its
+    grace (last retry + expiry + time limit) without a successful round; weekends never alarm."""
+
+    def setUp(self):
+        super().setUp()
+        self.send = FakeSend()
+
+    def check(self, now):
+        return check_stale(self.db, DEFAULTS, now, send=self.send, receivers=RECEIVERS)
+
+    def subjects(self):
+        return [c[0] for c in self.send.calls]
+
+    def test_friday_brief_does_not_alarm_over_the_weekend(self):
+        record_ok(self.db, 'premarket_brief', now=et(11, '08:30'))
+        for day, hhmm in ((12, '12:00'), (13, '23:00'), (14, '10:55')):
+            self.check(et(day, hhmm))
+        self.assertEqual(self.send.calls, [])
+
+    def test_failed_brief_alerts_once_its_slot_grace_is_over(self):
+        record_ok(self.db, 'premarket_brief', now=et(11, '08:30'))
+        record_error(self.db, 'premarket_brief', 'send failed', now=et(14, '09:30'))
+        self.assertEqual(self.check(et(14, '10:59')), [])
+        alerts = self.check(et(14, '11:01'))
+        self.assertEqual([a.alert_id for a in alerts],
+                         [f'health:premarket_brief:{et(11, "08:30").isoformat()}'])
+        self.assertEqual(self.subjects(), ['Intel: premarket_brief down'])
+        self.assertIn('08:30', self.send.calls[0][1])
+        self.assertIn('send failed', self.send.calls[0][1])
+        self.check(et(14, '16:00'))
+        self.assertEqual(len(self.send.calls), 1)
+
+    def test_close_report_recovery_the_next_day(self):
+        record_ok(self.db, 'close_report', now=et(11, '17:30'))
+        self.check(et(14, '20:01'))
+        self.assertEqual(self.subjects(), ['Intel: close_report down'])
+        record_ok(self.db, 'close_report', now=et(15, '17:30'))
+        self.check(et(15, '17:40'))
+        self.assertEqual(self.subjects(), ['Intel: close_report down',
+                                           'Intel: close_report recovered'])
+
+    def test_brief_that_never_ran_is_not_alerted(self):
+        self.check(et(15, '23:00'))
+        self.assertEqual(self.send.calls, [])
+

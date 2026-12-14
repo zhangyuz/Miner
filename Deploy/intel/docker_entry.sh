@@ -1,13 +1,13 @@
 #!/bin/bash
 # miner-intel processes (spec §3.2), all children of this script, logging to the container's
 # stdout/stderr (size-capped by the compose logging options):
-#   worker intel_ingest   collectors, short tasks, concurrency 2
-#   worker intel_process  embedding, clustering, LLM, scoring, health check, concurrency 1
+#   worker intel_ingest   collectors, short tasks, health check, concurrency 2
+#   worker intel_process  embedding, clustering, LLM, scoring, concurrency 1
 #   beat                  this container's own beat; it schedules intel tasks only
 # No --detach and no pidfiles: the script knows its children's pids directly, so nothing stale
 # survives a restart. If any child exits, the others are stopped and the script exits 1, so
-# `restart: unless-stopped` restarts the container (the health check runs inside intel_process
-# and cannot report its own worker's death).
+# `restart: unless-stopped` restarts the container (the health check runs in this container
+# and cannot report its death).
 set -uo pipefail
 
 PIDS=()
@@ -45,8 +45,8 @@ done
 celery --app=intel worker -Q intel_ingest --concurrency=2 --hostname=intel-ingest@miner-intel \
     --loglevel INFO &
 PIDS+=($!)
-celery --app=intel worker -Q intel_process --concurrency=1 --hostname=intel-process@miner-intel \
-    --loglevel INFO &
+celery --app=intel worker -Q intel_process --concurrency=1 --prefetch-multiplier=1 \
+    --hostname=intel-process@miner-intel --loglevel INFO &
 PIDS+=($!)
 celery --app=intel beat --loglevel INFO --schedule "$DATA_DIR/celerybeat-schedule" &
 PIDS+=($!)

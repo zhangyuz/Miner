@@ -12,12 +12,12 @@ from intel.process.embed import claim_rebuild_lease
 from intel.store import find, get
 from intel.store import rebuild_vectors
 from intel.themes import assign as assign_mod
-from intel.themes.assign import (CURSOR, JUDGE_DOWN_NOTE, NO_VECTOR_NOTE, REBUILD_NOTE,
+from intel.themes.assign import (BUDGET_NOTE, CURSOR, JUDGE_DOWN_NOTE, NO_VECTOR_NOTE, REBUILD_NOTE,
                                  ThemeJudgeOut, mean_vector, refresh_theme, run_assign_round,
                                  set_story_themes, story_vectors, theme_centroid)
 
-from _themes_testkit import (NOW, T0, ThemeDbTest, anchored, at_cos, cos, e, settings, sid, tid,
-                             unit)
+from _themes_testkit import (NOW, T0, JumpClock, ThemeDbTest, anchored, at_cos, cos, e, settings,
+                             sid, tid, unit)
 
 
 class ThemeAssignCfgTest(unittest.TestCase):
@@ -400,6 +400,21 @@ class AssignRoundTest(RoundBase):
             res = self.run_round(s=s)
             self.assertIn(sid(10 + n), res.assigned)
         self.assertTrue(self.run_round(s=settings(max_per_round=5)).assigned)   # the touched backlog
+
+    def test_time_budget_stops_the_round_and_the_next_round_continues(self):
+        """Theme rounds share the single process worker with breaking: they stop at their
+        wall-clock budget (after at least one story) and the rest waits for the next round."""
+        self.theme(1, e(0))
+        self.theme(2, e(1))
+        for n, vec in ((1, e(0)), (2, e(0)), (3, e(1))):
+            self.story(n, vec, minutes=n)
+        res = run_assign_round(self.db, self.settings, self.vectors, None, clock=JumpClock())
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual((res.assigned, res.skipped), ([sid(1)], [BUDGET_NOTE]))
+        self.assertEqual(len(res.themes), 1)
+        res = self.run_round()
+        self.assertEqual(sorted(res.assigned), [sid(2), sid(3)])
+        self.assertEqual(sorted(res.themes), [tid(1), tid(2)])
 
     def test_pending_backlog_does_not_hold_cursor(self):
         self.theme(1, e(0))

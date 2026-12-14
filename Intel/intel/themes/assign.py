@@ -33,6 +33,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import time
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -51,6 +52,7 @@ from intel.process.embed import rebuild_running
 from intel.store import find, get, set_fields, upsert
 from intel.store.rebuild_vectors import theme_vectors
 from intel.store.vectors import VectorStore
+from intel.themes._budget import Clock, RoundBudget
 
 log = logging.getLogger(__name__)
 
@@ -67,6 +69,7 @@ _WS = re.compile(r'\s+')
 REBUILD_NOTE = 'assign: vector rebuild in progress; assignment skipped'
 NO_VECTOR_NOTE = 'assign: stories without item vectors (unassigned pool)'
 JUDGE_DOWN_NOTE = 'assign: LLM judge unavailable; ambiguous stories left unassigned'
+BUDGET_NOTE = 'assign: round time budget used; the rest waits for the next round'
 
 
 # ---------------------------------------------------------------- LLM judge schema and prompt
@@ -563,10 +566,15 @@ class _Round:
                 if theme is not None:
                     self.touched_themes.add(theme.theme_id)
 
-    def refresh(self) -> None:
-        """Refresh the touched themes and every theme still owed from an earlier round."""
+    def refresh(self, budget: RoundBudget) -> None:
+        """Refresh the touched themes and every theme still owed from an earlier round, until the
+        round's budget is spent (the rest stays owed)."""
         owed = set(self.memory.refresh)
-        for theme_id in sorted(self.touched_themes | owed):
+        for n, theme_id in enumerate(sorted(self.touched_themes | owed)):
+            if n and budget.spent():
+                if BUDGET_NOTE not in self.result.skipped:
+                    self.result.skip(BUDGET_NOTE)
+                break
             try:
                 if refresh_theme(self.db, self.settings, self.vectors, theme_id, self.now):
                     self.result.reactivated.append(theme_id)
@@ -579,13 +587,17 @@ class _Round:
 
 
 def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore,
-                     client: LLMClient | None, *, now: datetime | None = None) -> AssignResult:
+                     client: LLMClient | None, *, now: datetime | None = None,
+                     clock: Clock = time.monotonic) -> AssignResult:
     """One assignment round (module doc). ``client`` may be None (no LLM: the ambiguous band is pooled).
-    ``now`` replaces the clock (replays); default ``utcnow()``."""
+    ``now`` replaces the clock (replays); default ``utcnow()``. Story writes and theme refreshes stop
+    once ``theme_assign.round_budget_s`` of wall clock (``clock``) is spent: unwritten stories keep
+    the cursor and owed themes stay in the memory, so the next round continues."""
     result = AssignResult()
     if rebuild_running(db, settings):
         result.skip(REBUILD_NOTE)
         return result
+    budget = RoundBudget(settings.theme_assign.round_budget_s, clock)
     now = now or utcnow()
     rnd = _Round(db, settings, vectors, client, result, now)
     cfg = settings.theme_assign
@@ -629,6 +641,9 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
         return result
     written: set[str] = set()
     for d in sorted(decisions, key=lambda d: (d.story.first_seen, d.story.story_id)):
+        if written and budget.spent():
+            result.skip(BUDGET_NOTE)
+            break
         if rebuild_running(db, settings):          # a rebuild that starts mid-round stops it
             result.skip(REBUILD_NOTE)
             break
@@ -642,7 +657,7 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
         rnd.repair_themes(watermark, stored)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         result.fail(f'themes assigned since the cursor: {type(exc).__name__}: {exc}')
-    rnd.refresh()
+    rnd.refresh(budget)
     log.info('assign: %d assigned, %d pooled, %d deferred, %d judged, %d themes refreshed',
              len(result.assigned), len(result.pooled), len(result.deferred), result.judged,
              len(result.themes))

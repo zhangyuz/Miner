@@ -1,4 +1,5 @@
-"""Processing tasks (queue ``intel_process``, concurrency 1). Thin: each runs one round and records health.
+"""Processing tasks (queue ``intel_process``, concurrency 1; ``check_health`` on ``intel_ingest``).
+Thin: each runs one round and records health.
 
 The embedding model, Qdrant store and ticker dictionary are per-process objects
 (``intel.tasks._resources``), built lazily in the ``intel_process`` worker child on first use.
@@ -10,15 +11,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from celery.exceptions import SoftTimeLimitExceeded
 from detonator import get_logger
 from minerworkers import app
 from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, utcnow
-from intel.health import check_stale, mail_receivers
+from intel.health import check_settings, check_stale, mail_receivers
 from intel.tasks import _resources
-from intel.tasks._stage import NotWired, outcome, run_stage
+from intel.tasks._stage import NotWired, outcome, run_stage, time_limits
 
 Stage = Callable[[Database, IntelSettings], RoundResult]
 
@@ -76,7 +78,8 @@ def _run_stages(db: Database, settings: IntelSettings, chain: str,
                 stages: list[tuple[str, Stage]]) -> RoundResult:
     """Every stage in order. A failing or raising stage fails the round but the later stages still
     run (each works on its own backlog); errors and skipped notes are prefixed with the stage name;
-    ``saved`` is the sum. A stage raising ``NotWired`` is left out."""
+    ``saved`` is the sum. A stage raising ``NotWired`` is left out; the task's soft time limit
+    ends the whole chain (``run_stage`` records it)."""
     out = RoundResult()
     for name, stage in stages:
         try:
@@ -84,6 +87,8 @@ def _run_stages(db: Database, settings: IntelSettings, chain: str,
         except NotWired as exc:
             _logger.info('%s stage %s is not wired yet (%s)', chain, name, exc)
             continue
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one stage, not all
             _logger.exception('%s stage %s failed', chain, name)
             out.fail(f'{name}: {type(exc).__name__}: {exc}')
@@ -205,7 +210,9 @@ def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
-    alerts = check_stale(db, settings, utcnow(), receivers=mail_receivers())
+    now, receivers = utcnow(), mail_receivers()
+    alerts = check_settings(db, settings, now, receivers=receivers)
+    alerts += check_stale(db, settings, now, receivers=receivers)
     return RoundResult(saved=len(alerts))
 
 
@@ -215,51 +222,53 @@ def _chain_annotate(db: Database, settings: IntelSettings, result: RoundResult) 
         annotate.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('enrich'))
 def enrich() -> bool | None:
     return outcome(run_stage('enrich', run_enrich_round, then=_chain_annotate))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('annotate'))
 def annotate() -> bool | None:
     return outcome(run_stage('annotate', run_annotate_round))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('assign_themes'))
 def assign_themes() -> bool | None:
     return outcome(run_stage('assign_themes', run_assign_round))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('discover_themes'))
 def discover_themes() -> bool | None:
     return outcome(run_stage('discover_themes', run_discover_round))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('theme_metrics'))
 def theme_metrics() -> bool | None:
     return outcome(run_stage('theme_metrics', run_theme_metrics_round))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('after_close'))
 def after_close() -> bool | None:
     return outcome(run_stage('after_close', run_after_close_round))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('grade_calls'))
 def grade_calls() -> bool | None:
     return outcome(run_stage('grade_calls', run_grade_calls_round))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('premarket_brief'))
 def premarket_brief() -> bool | None:
     return outcome(run_stage('premarket_brief', run_premarket_brief))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('close_report'))
 def close_report() -> bool | None:
     return outcome(run_stage('close_report', run_close_report))
 
 
-@app.task(ignore_result=True)
+@app.task(ignore_result=True, **time_limits('health'))
 def check_health() -> bool | None:
+    """Routed to ``intel_ingest`` (``minerworkers.celeryconfig``): a wedged or backlogged
+    ``intel_process`` worker cannot hold up the check that reports it."""
     return outcome(run_stage('health', run_health_round))

@@ -6,7 +6,9 @@ from collections.abc import Callable
 from detonator import get_logger, make_db_connection
 from pymongo.database import Database
 
-from intel.config import DEFAULTS, IntelSettings, load_settings
+from intel.config import DEFAULTS, IntelSettings, InvalidOverrides, load_settings
+from intel.config.defaults import (DEFAULT_STAGE_TIME_LIMIT_MINUTES, SOFT_TIME_LIMIT_MARGIN_S,
+                                   STAGE_TIME_LIMIT_MINUTES)
 from intel.contracts import RoundResult
 from intel.health import note_skipped, record_error, record_ok
 from intel.store import ensure_indexes, intel_db
@@ -24,6 +26,20 @@ class NotWired(NotImplementedError):
     """A placeholder whose lane function the integrator has not connected yet."""
 
 
+def hard_time_limit_s(stage: str) -> int:
+    return 60 * STAGE_TIME_LIMIT_MINUTES.get(stage, DEFAULT_STAGE_TIME_LIMIT_MINUTES)
+
+
+def time_limits(stage: str) -> dict[str, int]:
+    """Celery task options: the stage's hard limit and a soft limit ``SOFT_TIME_LIMIT_MARGIN_S``
+    earlier, so ``run_stage`` records the failure and releases the lease before the kill.
+
+    Module constants, not ``IntelSettings``: Celery reads a task's limits once, when the worker
+    starts, so a stored override could never apply to them."""
+    hard = hard_time_limit_s(stage)
+    return {'time_limit': hard, 'soft_time_limit': hard - SOFT_TIME_LIMIT_MARGIN_S}
+
+
 def stage_db() -> Database:
     """The production intel database (mongoengine default connection), indexed once per process."""
     global _indexed  # pylint: disable=global-statement
@@ -33,6 +49,16 @@ def stage_db() -> Database:
         ensure_indexes(db)
         _indexed = True
     return db
+
+
+def settings_or_defaults(db: Database) -> IntelSettings:
+    """The stored settings, or ``DEFAULTS`` when the override no longer validates: a stale
+    override must not stop every stage (the health round mails it, ``check_settings``)."""
+    try:
+        return load_settings(db)
+    except InvalidOverrides:
+        _logger.exception('INVALID INTEL SETTINGS OVERRIDE; running on the defaults')
+        return DEFAULTS
 
 
 def _acquire(leases: Leases, name: str, ttl_s: int) -> tuple[bool, str | None]:
@@ -59,6 +85,9 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
               leases: Leases | None = None) -> RoundResult | None:
     """Run one round of stage ``name`` under its lease and record its health.
 
+    The lease lasts the stage's hard time limit: never shorter than the task can run, and a
+    task killed at that limit (or by a container restart) blocks its stage no longer.
+
     Returns None when the stage is unwired or its previous round still runs (nothing recorded),
     else the round's result; an exception becomes a failed result. ``then`` runs after a recorded
     round (its errors are only logged).
@@ -66,11 +95,10 @@ def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database |
     leases = default_leases() if leases is None else leases
     try:
         db = stage_db() if db is None else db
-        settings = with_env_paths(load_settings(db) if settings is None else settings)
+        settings = with_env_paths(settings_or_defaults(db) if settings is None else settings)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
-    lease_minutes = settings.runtime.stage_lease_minutes.get(name, settings.runtime.lease_minutes)
-    run, token = _acquire(leases, name, lease_minutes * 60)
+    run, token = _acquire(leases, name, hard_time_limit_s(name))
     if not run:
         _logger.info('stage %s skipped: its previous round is still running', name)
         return None

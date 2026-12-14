@@ -271,6 +271,12 @@ class Story(Contract):
     secondary_theme_ids: list[ThemeId] = []
     merged_into: StoryId | None = None        # set when clustering folded this story into another
     assigned_at: UtcDatetime | None = None    # theme assignment ran (null theme = unassigned pool)
+    # WP3.2 breaking judgment memory (survives restarts): last LLM check, the author count it saw,
+    # how many requests were actually sent, and the confirmed reason (kept for resent alerts).
+    breaking_checked_at: UtcDatetime | None = None
+    breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
+    breaking_check_requests: Annotated[int, Field(ge=0)] = 0
+    breaking_reason: str = ''
 
     @model_validator(mode='after')
     def _consistent(self) -> Story:

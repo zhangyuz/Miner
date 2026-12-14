@@ -120,7 +120,9 @@ class ClaudeClient:
 
     def __init__(self, db: Database, settings: IntelSettings, sdk: Any | None = None):
         if sdk is None and os.environ.get(API_KEY_ENV):
-            sdk = anthropic.Anthropic()
+            runtime = settings.llm_runtime
+            sdk = anthropic.Anthropic(timeout=runtime.request_timeout_s,
+                                      max_retries=runtime.sdk_max_retries)
         self._db = db
         self._settings = settings
         self._sdk = sdk

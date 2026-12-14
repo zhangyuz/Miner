@@ -682,6 +682,38 @@ class TestFollow(_Base):
         self.assertEqual(flagged[0].breaking_reason, YES['reason'])
         self.assertIsNotNone(flagged[0].breaking_confirmed_at)
 
+    def fold(self, loser: str, into: str) -> None:
+        for i in find(self.db, Item, {'story_id': loser}):
+            set_fields(self.db, Item, {'item_id': i.item_id}, story_id=into)
+        write_story(self.db, into, [member(i) for i in find(self.db, Item, {'story_id': into})])
+        set_fields(self.db, Story, {'story_id': loser}, merged_into=into, item_count=0, author_count=0,
+                   source_kinds=[], tickers=[])
+
+    def test_survivor_active_a_day_later_is_not_alerted_again(self):
+        """Review B I1: the family's alert sits on the folded story; the survivor lives for story.window_hours."""
+        loser = self.burst(3, start=4)
+        self.go(fake(('', YES)))
+        old = self.story([self.item('early', -30)])
+        self.fold(loser, old)
+        self.go(fake(('', YES)), minute=12)
+        self.story([self.item('late', 25 * 60)], sid=old)
+        res = self.go(fake(('', YES)), minute=25 * 60 + 5)
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(([a.alert_id for a in self.alerts()], [p.kind for p in self.sender.sent]),
+                         ([alert_id('breaking', loser)], ['alert']))
+
+    def test_claim_finds_the_family_alert_beyond_the_loaded_horizon(self):
+        loser = self.burst(3, start=4)
+        self.go(fake(('', YES)))
+        old = self.story([self.item('early', -30)])
+        self.fold(loser, old)
+        set_fields(self.db, Story, {'story_id': old}, breaking=True)
+        result = brk.BreakingResult()
+        rnd = brk._Round(self.db, DEFAULTS, fake(('', YES)), [self.sender], T0 + timedelta(days=5),
+                         self.memory, result)
+        rnd.claim(get(self.db, Story, story_id=old), find(self.db, Item, {'story_id': old}))
+        self.assertEqual((result.saved, len(self.sender.sent), len(self.alerts())), (0, 1, 1))
+
     def test_family_alert_guards_even_if_follow_fails(self):
         loser = self.burst(3, start=4)
         self.go(fake(('', YES)))

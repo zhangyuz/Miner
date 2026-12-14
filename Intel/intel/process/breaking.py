@@ -302,6 +302,7 @@ class _Round:
                  result: BreakingResult):
         self.db, self.client, self.senders, self.now = db, client, list(senders), now
         self.cfg = settings.breaking
+        self.story_span = timedelta(hours=settings.story.window_hours)
         self.memory, self.result = memory, result
         self.calls = 0
         self.started = _monotonic()
@@ -443,10 +444,10 @@ class _Round:
     # ------------------------------------------------------------ passes
 
     def load_alerts(self) -> None:
+        """Every breaking alert whose family can still be active: a story takes items for ``story_span``."""
         cfg = self.cfg
-        hours = max(cfg.update_hours, cfg.dedup_hours)
-        horizon = min(self.now - timedelta(hours=hours),
-                      self.horizon - timedelta(minutes=cfg.send_retry_minutes))
+        lookback = max(timedelta(hours=max(cfg.update_hours, cfg.dedup_hours)), self.story_span)
+        horizon = min(self.now - lookback, self.horizon) - timedelta(minutes=cfg.send_retry_minutes)
         for alert in find(self.db, Alert, {'kind': _KIND, 'created_at': {'$gte': horizon}},
                           sort=[('created_at', 1), ('alert_id', 1)]):
             self.alerted.setdefault(self.root(alert.ref_id), alert)
@@ -794,7 +795,23 @@ class _Round:
         self.memory.release(self.db, story.story_id)
         self.claim(story, cand.items, trigger=cand.trigger)
 
+    def family_alert(self, root_id: str) -> Alert | None:
+        """The earliest breaking alert of ``root_id`` or of any story (transitively) folded into it."""
+        family, frontier = {root_id}, [root_id]
+        while frontier:
+            frontier = [s.story_id for s in find(self.db, Story, {'merged_into': {'$in': frontier}})
+                        if s.story_id not in family]
+            family.update(frontier)
+        found = find(self.db, Alert, {'kind': _KIND, 'ref_id': {'$in': sorted(family)}},
+                     sort=[('created_at', 1), ('alert_id', 1)], limit=1)
+        return found[0] if found else None
+
     def claim(self, story: Story, items: Sequence[Item], *, trigger: str | None = None) -> None:
+        existing = self.family_alert(story.story_id)
+        if existing is not None:
+            log.warning('breaking story %s: its family already has alert %s', story.story_id, existing.alert_id)
+            self.alerted[story.story_id] = existing
+            return
         aid = alert_id(_KIND, story.story_id)
         if not insert_new(self.db, [Alert(alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id,
                                           created_at=self.now)]):

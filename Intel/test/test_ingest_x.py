@@ -431,13 +431,21 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.add_list(LIST_KEY, cursor='3')
         self.add_list(LIST2_KEY, minutes=1)
         api = self.fake_api({LIST_ID: [], LIST2_ID: [40]})
-        result = self.run_round(api)
-        self.assertFalse(result.ok)
-        self.assertEqual(len(result.errors), 1)
-        self.assertIn(LIST_KEY, result.errors[0])
-        self.assertIn('empty timeline', result.errors[0])
+        with self.assertLogs(x_module.log, level='WARNING') as logs:
+            result = self.run_round(api)
+        self.assertEqual((result.ok, result.errors, result.skipped),
+                         (True, [], [x_module.LIST_FAILED_NOTE]))
+        self.assertIn(f'{LIST_KEY}: empty timeline', '\n'.join(logs.output))
         self.assertEqual(result.saved, 1)
         self.assertEqual((self.cursor(LIST_KEY), self.cursor(LIST2_KEY)), ('3', '40'))
+
+    def test_every_list_failing_fails_the_round(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: [], LIST2_ID: RuntimeError('boom')})
+        result = self.run_round(api)
+        self.assertFalse(result.ok)
+        self.assertEqual([e.split(': ')[0] for e in result.errors], [LIST_KEY, LIST2_KEY])
 
     def test_list_exception_does_not_advance_cursor(self):
         self.add_list(LIST_KEY, cursor='10')
@@ -505,9 +513,11 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.add_list(LIST_KEY)
         entries = json.loads(ACCOUNTS) + [{'username': 'b'}]
         api = self.fake_api({LIST_ID: [8]})
-        result = self.run_round(api, environ={'INTEL_X_ACCOUNTS': json.dumps(entries)})
-        self.assertFalse(result.ok)
-        self.assertEqual(result.errors, ['INTEL_X_ACCOUNTS[2]: missing cookies'])
+        with self.assertLogs(x_module.log, level='WARNING') as logs:
+            result = self.run_round(api, environ={'INTEL_X_ACCOUNTS': json.dumps(entries)})
+        self.assertEqual((result.ok, result.errors, result.skipped),
+                         (True, [], [x_module.ACCOUNT_ENTRY_NOTE]))
+        self.assertIn('INTEL_X_ACCOUNTS[2]: missing cookies', '\n'.join(logs.output))
         self.assertEqual((result.saved, self.cursor(LIST_KEY)), (1, '8'))
 
     def test_no_enabled_lists_is_ok(self):
@@ -536,10 +546,10 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.add_list('xlist:not-a-number')
         self.add_list(LIST_KEY, minutes=1)
         api = self.fake_api({LIST_ID: [9]})
-        result = self.run_round(api)
-        self.assertFalse(result.ok)
-        self.assertEqual(len(result.errors), 1)
-        self.assertIn('xlist:not-a-number', result.errors[0])
+        with self.assertLogs(x_module.log, level='WARNING') as logs:
+            result = self.run_round(api)
+        self.assertEqual((result.ok, result.skipped), (True, [x_module.LIST_FAILED_NOTE]))
+        self.assertIn('xlist:not-a-number', '\n'.join(logs.output))
         self.assertEqual(self.cursor(LIST_KEY), '9')
 
     def test_unmappable_tweet_is_skipped_and_reported_not_blocking(self):
@@ -552,11 +562,12 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
                 raise ValueError('synthetic mapping failure')
             return real(tweet, *args)
 
-        with mock.patch.object(x_module, 'tweet_to_items', poisoned):
+        with mock.patch.object(x_module, 'tweet_to_items', poisoned), \
+                self.assertLogs(x_module.log, level='WARNING') as logs:
             result = self.run_round(api)
-        self.assertFalse(result.ok)
-        self.assertEqual(len(result.errors), 1)
-        self.assertIn(f'{LIST_KEY}: tweet 13 skipped', result.errors[0])
+        self.assertEqual((result.ok, result.errors, result.skipped),
+                         (True, [], [x_module.TWEET_SKIPPED_NOTE]))
+        self.assertIn(f'{LIST_KEY}: tweet 13 skipped', '\n'.join(logs.output))
         self.assertEqual(result.saved, 1)
         self.assertEqual(self.cursor(LIST_KEY), '13')
 

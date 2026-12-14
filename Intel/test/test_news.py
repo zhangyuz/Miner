@@ -246,21 +246,34 @@ class RoundTest(IntelDbTestCase):
         stored = find(self.db, Item, {})
         self.assertEqual({i.source_key for i in stored}, {'rss:basic'})
 
-    def test_round_continues_after_a_failing_feed(self):
+    def test_a_failing_feed_is_a_fixed_note_while_others_work(self):
+        """One dead feed must not mark news down (review A I2); its key goes to the log."""
         self.add('down', requests.ConnectionError('connection refused'))
         self.add('basic', fixture('rss_basic.xml'))
-        result = self.run_round()
-        self.assertFalse(result.ok)
-        self.assertEqual(len(result.errors), 1)
-        self.assertTrue(result.errors[0].startswith('rss:down: '))
+        with self.assertLogs(news.__name__, level='WARNING') as logs:
+            result = self.run_round()
+        self.assertEqual((result.ok, result.errors, result.skipped),
+                         (True, [], [news.FEED_FAILED_NOTE]))
         self.assertEqual(result.saved, 3)
+        self.assertIn('rss:down', '\n'.join(logs.output))
 
     def test_html_body_fails_source(self):
         self.add('wall', b'<!DOCTYPE html><html><body><h1>Are you a robot?</h1></body></html>')
         self.add('basic', fixture('rss_basic.xml'))
-        result = self.run_round()
-        self.assertEqual([e.split(':', 2)[1] for e in result.errors], ['wall'])
+        with self.assertLogs(news.__name__, level='WARNING') as logs:
+            result = self.run_round()
+        self.assertEqual((result.ok, result.skipped), (True, [news.FEED_FAILED_NOTE]))
+        self.assertIn('rss:wall', '\n'.join(logs.output))
         self.assertEqual(result.saved, 3)
+
+    def test_every_feed_failing_fails_the_round(self):
+        self.add('down', requests.ConnectionError('connection refused'))
+        self.add('wall', b'<!DOCTYPE html><html><body>robot?</body></html>')
+        with self.assertLogs(news.__name__, level='WARNING'):
+            result = self.run_round()
+        self.assertFalse(result.ok)
+        self.assertEqual([e.split(':', 2)[1] for e in result.errors], ['down', 'wall'])
+        self.assertEqual(result.skipped, [])
 
     def test_soft_time_limit_is_not_swallowed(self):
         self.add('slow', SoftTimeLimitExceeded())
@@ -281,6 +294,48 @@ class RoundTest(IntelDbTestCase):
         self.add('second', fixture('rss_basic.xml'))
         self.assertEqual(self.run_round().saved, 3)
         self.assertEqual({i.source_key for i in find(self.db, Item, {})}, {'rss:first'})
+
+
+class PartialOutageHealthTest(IntelDbTestCase):
+    """probe_health.py: one of two feeds down must not alert, and the later total outage must."""
+
+    def test_partial_failure_stays_healthy_total_outage_alerts(self):
+        from intel.contracts import StageState, utcnow
+        from intel.health import check_stale
+        from intel.store import get
+        from intel.tasks._lease import LocalLeases
+        from intel.tasks._stage import run_stage
+        sources.add_source(self.db, 'rss', 'good', url='https://good.example/rss')
+        sources.add_source(self.db, 'rss', 'bad', url='https://bad.example/rss')
+        fresh = feed('<title>Fed holds rates steady</title><link>https://good.example/a</link>'
+                     f'<guid>a1</guid><pubDate>{utcnow():%a, %d %b %Y %H:%M:%S} GMT</pubDate>')
+        dead = {'bad'}
+
+        def fetch(url):
+            if any(name in url for name in dead):
+                raise ConnectionError('403 Forbidden')
+            return fresh
+
+        def collect():
+            with self.assertLogs(news.__name__, level='WARNING'), \
+                    mock.patch('intel.health.mail_receivers', return_value=[]):
+                return run_stage('news', lambda d, s: news.run_news_round(d, s, fetch=fetch),
+                                 db=self.db, settings=DEFAULTS, leases=LocalLeases())
+
+        sent = []
+
+        def check(after):
+            return check_stale(self.db, DEFAULTS, utcnow() + after, receivers=['me@example.com'],
+                               send=lambda s, b, r: sent.append(s) or True)
+
+        self.assertTrue(collect().ok)
+        self.assertIsNotNone(get(self.db, StageState, name='news').last_ok_at)
+        check(timedelta(minutes=10))
+        self.assertEqual(sent, [])
+        dead.add('good')
+        self.assertFalse(collect().ok)
+        check(timedelta(minutes=31))
+        self.assertEqual(sent, ['Intel: news down'])
 
 
 if __name__ == '__main__':

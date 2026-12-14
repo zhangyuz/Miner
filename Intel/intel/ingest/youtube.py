@@ -28,9 +28,19 @@ from youtube_transcript_api import (CouldNotRetrieveTranscript, NoTranscriptFoun
 from intel.config.defaults import IntelSettings, YoutubeCfg
 from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, YoutubeStatus,
                              YoutubeVideo, utcnow)
+from intel.ingest._tally import SourceTally
 from intel.store import find, insert_new, save_items, set_fields
 
 log = logging.getLogger(__name__)
+
+CHANNEL_FAILED_NOTE = 'youtube: a channel feed failed (others work); see the log'
+TRANSCRIPTS_BLOCKED_NOTE = 'youtube: transcripts blocked or YouTube unavailable; backing off'
+TRANSCRIPT_FAILED_NOTE = 'youtube: a video could not be transcribed or stored; see the log'
+
+
+def _note_once(result: RoundResult, note: str) -> None:
+    if note not in result.skipped:
+        result.skip(note)
 
 
 @dataclass(frozen=True)
@@ -126,8 +136,10 @@ def channel_id_of(source: Source) -> str:
 
 def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fetch: FeedFetch,
                   now: datetime) -> RoundResult:
-    """Record each enabled channel's new videos as pending. One channel failing skips only it."""
+    """Record each enabled channel's new videos as pending. One channel failing skips only it
+    (``CHANNEL_FAILED_NOTE`` while any channel works; every channel failing fails)."""
     result = RoundResult()
+    tally = SourceTally(CHANNEL_FAILED_NOTE, log)
     for source in sources:
         channel_id = channel_id_of(source)
         try:
@@ -137,11 +149,12 @@ def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fet
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
-            log.warning('youtube feed %s failed: %r', source.key, exc)
-            result.fail(f'{source.key}: {short_error(exc, cfg.error_max_chars)}')
+            tally.failure(f'{source.key}: {short_error(exc, cfg.error_max_chars)}')
             continue
+        tally.success()
         if added:
             log.info('youtube %s: %d new videos', source.key, added)
+    tally.settle(result)
     return result
 
 
@@ -311,7 +324,8 @@ def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Sour
 def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], transcript_api: Any,
                        ytdlp: YtdlpFetch, now: datetime) -> RoundResult:
     """Try a few pending videos of enabled channels: never-tried first (newest first), then
-    least recently tried. A block stops the step without counting an attempt."""
+    least recently tried. A block stops the step without counting an attempt. Never fails the
+    round (the channel feeds decide that): blocks and per-video failures are fixed notes."""
     result = RoundResult()
     by_channel = {channel_id_of(s): s for s in sources}
     pending = find(db, YoutubeVideo,
@@ -326,7 +340,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
                               resolve_languages(source.languages, cfg))
         except _BLOCKED as exc:
             log.warning('youtube transcripts back off at %s: %r', video.video_id, exc)
-            result.fail(f'youtube back-off: {short_error(exc, cfg.error_max_chars)}')
+            result.skip(TRANSCRIPTS_BLOCKED_NOTE)
             break
         except VideoUnplayable as exc:
             error = short_error(exc, cfg.error_max_chars)
@@ -340,7 +354,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log.exception('youtube transcript %s failed', video.video_id)
             error = short_error(exc, cfg.error_max_chars)
-            result.fail(f'yt:{video.video_id}: {error}')
+            _note_once(result, TRANSCRIPT_FAILED_NOTE)
             write = partial(_missed, db, cfg, video, source, now, error)
         else:
             write = partial(_finish, db, video, source, now, status=YoutubeStatus.TRANSCRIBED,
@@ -356,7 +370,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
             # count an attempt so the video drops in priority and can still be given up.
             log.exception('youtube store %s failed', video.video_id)
             error = short_error(exc, cfg.error_max_chars)
-            result.fail(f'yt:{video.video_id}: store: {error}')
+            _note_once(result, TRANSCRIPT_FAILED_NOTE)
             set_fields(db, YoutubeVideo, key, attempts=video.attempts + 1, last_attempt_at=now,
                        last_error=error)
     return result
@@ -409,4 +423,5 @@ def run_youtube_round(db: Database, settings: IntelSettings, feed_fetch: FeedFet
         db, cfg, sources, transcript_api if transcript_api is not None else transcript_client(cfg),
         ytdlp or (lambda video_id, languages: ytdlp_subtitles(video_id, languages, cfg)), now)
     return RoundResult(ok=polled.ok and transcribed.ok, saved=polled.saved + transcribed.saved,
-                       errors=polled.errors + transcribed.errors)
+                       errors=polled.errors + transcribed.errors,
+                       skipped=polled.skipped + transcribed.skipped)

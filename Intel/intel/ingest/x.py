@@ -26,6 +26,7 @@ from twscrape.utils import get_by_path, parse_cookies
 from intel import store
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, XAuthor, utcnow
+from intel.ingest._tally import SourceTally
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +38,10 @@ POOL_DB_ENV = 'INTEL_X_POOL_DB'        # overrides settings.x.pool_db
 # The round's skipped note when no burner account is configured: ok stays True (the master
 # plan's "X collector disabled, others run"), so health does not alert on a deliberate setup.
 DISABLED = f'x: disabled (no burner accounts in {ACCOUNTS_ENV})'
+
+LIST_FAILED_NOTE = 'x: a list failed (others work); see the log'
+TWEET_SKIPPED_NOTE = 'x: tweets that could not be mapped were skipped; see the log'
+ACCOUNT_ENTRY_NOTE = f'x: an {ACCOUNTS_ENV} entry is invalid (the valid ones run); see the log'
 
 _LIST_ID = re.compile(r'[0-9]+')
 _ENTRY_TWEET = re.compile(r'(?:^|-)tweet-(\d+)(?:-|$)')    # entry ids name their tweet
@@ -330,12 +335,15 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
     if not sources:
         return result
     accounts, errors = parse_accounts(environ.get(ACCOUNTS_ENV))
-    for msg in errors:
-        fail(msg)
     if not accounts:
+        for msg in errors:
+            fail(msg)
         if result.ok:
             result.skip(DISABLED)
         return result
+    if errors:
+        log.warning('x round: %s', '; '.join(errors))
+        result.skip(ACCOUNT_ENTRY_NOTE)
     try:
         api = api_factory(pool_db_path(settings, environ))
         await sync_accounts(api.pool, accounts)
@@ -343,13 +351,17 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
         fail(f'x account pool: {type(exc).__name__}: {exc}')
         return result
 
+    tally = SourceTally(LIST_FAILED_NOTE, log)
     for n, source in enumerate(sources):
         await sleep(rng.uniform(*(cfg.start_jitter_s if n == 0 else cfg.list_jitter_s)))
         try:
             saved, skipped, note = await _collect_and_save(db, settings, api, source)
             result.saved += saved
-            for msg in skipped:
-                fail(f'{source.key}: {msg}')
+            tally.success()
+            if skipped:
+                log.warning('x round: %s: %s', source.key, '; '.join(skipped))
+                if TWEET_SKIPPED_NOTE not in result.skipped:
+                    result.skip(TWEET_SKIPPED_NOTE)
             if note:        # not a failure: a skipped note, like DISABLED
                 msg = f'{source.key}: {note}'[:cfg.max_error_chars]
                 log.warning('x round: %s', msg)
@@ -358,11 +370,12 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
             fail(f'{source.key}: {await _no_account_message(api.pool)}')
             break
         except _ListError as exc:
-            fail(f'{source.key}: {exc}')
+            tally.failure(f'{source.key}: {exc}'[:cfg.max_error_chars])
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught  # one list, not all
-            fail(f'{source.key}: {type(exc).__name__}: {exc}')
+            tally.failure(f'{source.key}: {type(exc).__name__}: {exc}'[:cfg.max_error_chars])
+    tally.settle(result)
     return result
 
 
@@ -371,8 +384,9 @@ def run_x_round(db: Database, settings: IntelSettings,
     """One collection round over every enabled ``x_list`` source (sync entry for Celery).
 
     No enabled list -> ok, nothing done. No burner account in ``INTEL_X_ACCOUNTS`` -> ok with
-    the ``DISABLED`` skipped note. A list that fails (empty timeline, X error, bad id) is reported and
-    the next list still runs; no available account (all rate-limited or inactive) stops the
+    the ``DISABLED`` skipped note. A list that fails (empty timeline, X error, bad id) is logged and
+    the next list still runs: ``LIST_FAILED_NOTE`` while any list works, a failed round when none
+    does (``SourceTally``); no available account (all rate-limited or inactive) stops and fails the
     round. Keyword arguments go to ``run_x_round_async`` (``environ``, ``sleep``, ``rng``).
     """
     return asyncio.run(run_x_round_async(db, settings, api_factory, **kwargs))

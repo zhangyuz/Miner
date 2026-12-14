@@ -1,6 +1,8 @@
 """Container paths from the environment: the compose file points them at the intel volumes, so a
 redeploy keeps the embedding model, the GDELT cache and the X account pool. Unset or blank, the
-config values stay (tests and dev use their own temp dirs).
+config values stay (tests and dev use their own temp dirs). ``EMBED_CACHE_ENV`` sets
+``embed.cache_dir`` (fastembed model files), ``GDELT_CACHE_ENV`` ``gdelt_client.cache_dir`` and
+``X_POOL_DB_ENV`` ``x.pool_db`` (``intel.ingest.x`` reads it as well).
 """
 from __future__ import annotations
 
@@ -9,9 +11,9 @@ from collections.abc import Mapping
 
 from intel.config import IntelSettings
 
-EMBED_CACHE_ENV = 'INTEL_EMBED_CACHE_DIR'     # -> embed.cache_dir (fastembed model files)
-GDELT_CACHE_ENV = 'INTEL_GDELT_CACHE_DIR'     # -> gdelt_client.cache_dir
-X_POOL_DB_ENV = 'INTEL_X_POOL_DB'             # -> x.pool_db (intel.ingest.x reads it as well)
+EMBED_CACHE_ENV = 'INTEL_EMBED_CACHE_DIR'
+GDELT_CACHE_ENV = 'INTEL_GDELT_CACHE_DIR'
+X_POOL_DB_ENV = 'INTEL_X_POOL_DB'
 
 _SECTION_AND_FIELD_BY_ENV = {
     EMBED_CACHE_ENV: ('embed', 'cache_dir'),

@@ -69,12 +69,12 @@ def _fast_embedder(cfg: EmbedCfg, mem_arena: bool = False):
 def embedder(cfg: EmbedCfg, mem_arena: bool = False,
              factory: Callable[[EmbedCfg], Any] | None = None):
     """This process's embedder for ``cfg``; ``mem_arena`` = onnxruntime's CPU memory arena
-    (``runtime.embed_mem_arena``)."""
+    (``runtime.embed_mem_arena``). Per-call values (batch_size) follow the config without a reload."""
     key = (tuple(getattr(cfg, f) for f in _EMBED_FIELDS_THAT_RELOAD_THE_MODEL), mem_arena)
     held = _current('embedder', key)
     if held:
         if hasattr(held.obj, 'cfg'):
-            held.obj.cfg = cfg          # per-call values (batch_size) follow the config; no reload
+            held.obj.cfg = cfg
         return held.obj
     return _keep('embedder', key, factory(cfg) if factory else _fast_embedder(cfg, mem_arena))
 

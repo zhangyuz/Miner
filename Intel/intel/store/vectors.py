@@ -11,6 +11,8 @@ Datetimes in and out are naive UTC (the contracts' convention); payloads store R
 
 Vectors and payloads live on disk (page cache, not the container's RAM limit), and item points older
 than ``embed.item_retention_days`` are pruned (``prune_items``), so the index stays bounded.
+
+``QDRANT_URL_ENV`` is set by compose and wins over the configured URL.
 """
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ from intel.contracts import utcnow
 
 ITEMS = 'intel_items'
 THEMES = 'intel_themes'
-THEME_VECTORS = ('centroid', 'seed')     # named vectors of intel_themes (spec §9.2)
+THEME_VECTORS = ('centroid', 'seed')
 
 _ITEM_INDEXES = {
     'item_id': qm.PayloadSchemaType.KEYWORD,
@@ -49,7 +51,7 @@ _MUTABLE_ITEM_FIELDS = frozenset({'story_id', 'theme_ids'})
 _SCROLL_PAGE = 256
 
 
-QDRANT_URL_ENV = 'INTEL_QDRANT_URL'      # set by compose; wins over the configured URL
+QDRANT_URL_ENV = 'INTEL_QDRANT_URL'
 
 
 def qdrant_url(configured: str, environ: Mapping[str, str] | None = None) -> str:
@@ -113,19 +115,21 @@ class ItemPoint:
 
 @dataclass(frozen=True)
 class Hit:
-    key: str                      # item_id or theme_id
-    score: float                  # cosine similarity
+    """A search hit: ``key`` is the item_id or theme_id, ``score`` the cosine similarity."""
+    key: str
+    score: float
     payload: dict[str, Any] = field(default_factory=dict)
 
 
 class VectorStore:
-    """Both intel collections on one Qdrant. ``prefix`` exists for tests only."""
+    """Both intel collections on one Qdrant. ``prefix`` exists for tests only. ``version`` '' is the
+    live store, read and written through aliases."""
 
     def __init__(self, client: QdrantClient, dim: int, prefix: str = '', *, version: str = ''):
         self.client = client
         self.dim = dim
         self.prefix = prefix
-        self.version = version            # '' = the live store, read and written through aliases
+        self.version = version
         suffix = f'_{version}' if version else ''
         self.items = prefix + ITEMS + suffix
         self.themes = prefix + THEMES + suffix
@@ -208,7 +212,7 @@ class VectorStore:
             if alias in old:
                 ops.append(qm.DeleteAliasOperation(delete_alias=qm.DeleteAlias(alias_name=alias)))
             elif self.client.collection_exists(alias):
-                self.client.delete_collection(alias)          # legacy plain collection
+                self.client.delete_collection(alias)
             ops.append(qm.CreateAliasOperation(create_alias=qm.CreateAlias(
                 collection_name=target, alias_name=alias)))
         self.client.update_collection_aliases(change_aliases_operations=ops)

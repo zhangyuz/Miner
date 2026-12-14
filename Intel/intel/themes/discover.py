@@ -200,9 +200,11 @@ def _item_vectors(vectors: VectorStore, item_ids: Sequence[str], batch: int) -> 
 
 @dataclass
 class Candidate:
+    """A cluster proposed as a theme: ``vecs`` are its unit story vectors (rows in ``stories``
+    order), ``centroid`` their normalised mean."""
     stories: list[Story]
-    vecs: np.ndarray                     # unit story vectors, rows in ``stories`` order
-    centroid: np.ndarray                 # normalised mean of ``vecs``
+    vecs: np.ndarray
+    centroid: np.ndarray
     cohesion: float
     authors: int
     families: list[str]
@@ -431,7 +433,7 @@ class _Round:
         centroid = cand.centroid.tolist()
         self.vectors.upsert_theme(theme.theme_id, centroid=centroid, seed=centroid,
                                   status=theme.status, last_active=theme.last_active)
-        insert_new(self.db, [theme])                          # the commit point
+        insert_new(self.db, [theme])
         log.info('discover: new theme %s %r / %r from stories %s', theme.theme_id, theme.name_zh,
                  theme.name_en, ', '.join(cand.story_ids))
         return theme.theme_id

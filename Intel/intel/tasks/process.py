@@ -39,7 +39,8 @@ def link_tickers_stage(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.1: items with ``embedded_at`` null into Qdrant, with this process's model and store."""
+    """WP2.1: items with ``embedded_at`` null into Qdrant, with this process's model and store. A
+    failed round drops the store, so the next round reconnects and re-ensures the collections."""
     from intel.process.embed import embed_pending  # pylint: disable=import-outside-toplevel
     embedder = _resources.embedder(settings.embed, settings.runtime.embed_mem_arena)
     try:
@@ -48,7 +49,7 @@ def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
         _resources.drop_vector_store()
         raise
     if not result.ok:
-        _resources.drop_vector_store()      # reconnect and re-ensure next round
+        _resources.drop_vector_store()
     return result
 
 

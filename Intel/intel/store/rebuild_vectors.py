@@ -178,8 +178,9 @@ def rebuild(db: Database, settings: IntelSettings, embedder: Embedder,
 
 
 def _mongo_target() -> tuple[str, str, int]:
-    """Where the environment points, refusing a DEV/TEST run that lands on 27017 by default."""
-    import detonator   # heavy; only the CLI needs it
+    """Where the environment points, refusing a DEV/TEST run that lands on 27017 by default.
+    ``detonator`` is imported here: it is heavy and only the CLI needs it."""
+    import detonator
     name, host, port = detonator.resolve_mongo_connection()
     explicit = 'MONGO_HOST' in os.environ or 'MONGO_PORT' in os.environ
     if os.environ.get('RUNTIME_ENV', 'DEV') != 'PROD' and port == 27017 and not explicit:

@@ -6,6 +6,11 @@ The embedding model, Qdrant store and ticker dictionary are per-process objects
 
 The ``run_*`` placeholders are where the integrator connects the lane functions; each takes
 ``(db, settings)`` and returns a ``RoundResult``.
+
+``ENRICH_STAGES`` run in order, each over its own backlog marker: tickers come first so a point's Qdrant
+payload carries them; stories need the vectors. ``THEME_STAGES`` fill the discovery slot
+(``cadence.discover``): assignment runs on its own cadence before it on the same single-writer queue,
+and stories that discovery attaches are refreshed by assignment's next repair.
 """
 from __future__ import annotations
 
@@ -64,8 +69,6 @@ def breaking_stage(db: Database, settings: IntelSettings) -> RoundResult:
                                        senders=[EmailSender(db, settings)])
 
 
-# Enrichment stages in order, each over its own backlog marker. Tickers come first so a point's
-# Qdrant payload carries them; stories need the vectors. Integration hook points:
 ENRICH_STAGES: list[tuple[str, Stage]] = [
     ('tickers', link_tickers_stage),
     ('embed', embed_stage),
@@ -164,8 +167,6 @@ def vector_retention_stage(db: Database, settings: IntelSettings) -> RoundResult
     return RoundResult()
 
 
-# Discovery slot (cadence.discover): assignment runs on its own cadence before it on the same
-# single-writer queue; stories that discovery attaches are refreshed by assignment's next repair.
 THEME_STAGES: list[tuple[str, Stage]] = [
     ('discover', discover_stage),
     ('maintain', maintain_stage),

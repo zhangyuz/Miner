@@ -13,8 +13,7 @@ EMBED_CACHE_ENV = 'INTEL_EMBED_CACHE_DIR'     # -> embed.cache_dir (fastembed mo
 GDELT_CACHE_ENV = 'INTEL_GDELT_CACHE_DIR'     # -> gdelt_client.cache_dir
 X_POOL_DB_ENV = 'INTEL_X_POOL_DB'             # -> x.pool_db (intel.ingest.x reads it as well)
 
-# env name -> (settings section, field)
-_PATHS = {
+_SECTION_AND_FIELD_BY_ENV = {
     EMBED_CACHE_ENV: ('embed', 'cache_dir'),
     GDELT_CACHE_ENV: ('gdelt_client', 'cache_dir'),
     X_POOL_DB_ENV: ('x', 'pool_db'),
@@ -26,7 +25,7 @@ def with_env_paths(settings: IntelSettings,
     """``settings`` with every path whose env variable is set replaced; the same object if none is."""
     environ = os.environ if environ is None else environ
     sections: dict[str, dict[str, str]] = {}
-    for env, (section, name) in _PATHS.items():
+    for env, (section, name) in _SECTION_AND_FIELD_BY_ENV.items():
         value = (environ.get(env) or '').strip()
         if value:
             sections.setdefault(section, {})[name] = value

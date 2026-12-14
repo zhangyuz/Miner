@@ -98,6 +98,11 @@ class StoreTest(IntelDbTestCase):
         self.assertIn((('kind', 1), ('status', 1), ('created_at', 1)), keys('intel_alert'))
         self.assertIn((('kind', 1), ('created_at', 1)), keys('intel_alert'))
 
+    def test_per_theme_item_reads_have_a_story_and_time_index(self):
+        keys = {tuple(ix['key'].items()) for ix in self.db['intel_item'].list_indexes()}
+        self.assertIn((('story_id', 1), ('published_at', 1)), keys)
+        self.assertIn((('story_id', 1),), keys)
+
     def test_insert_new_never_overwrites(self):
         first = SAMPLES[Theme].model_copy(update={'name_en': 'A'})
         upsert(self.db, first)

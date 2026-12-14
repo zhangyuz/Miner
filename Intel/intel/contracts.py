@@ -88,6 +88,7 @@ class AlertKind(StrEnum):
     RISE = 'rise'
     FADE = 'fade'
     HEALTH = 'health'
+    BRIEF = 'brief'           # daily pre-market brief / close report (one claim per ET day)
 
 
 class YoutubeStatus(StrEnum):

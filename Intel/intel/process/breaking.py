@@ -452,13 +452,19 @@ class _Round:
                 self.result.fail(f'deliver {alert.alert_id}: {type(exc).__name__}: {exc}')
 
     def repair(self) -> None:
-        """Stories flagged breaking whose family has no alert: a crash between flag and claim."""
+        """Stories flagged breaking whose family has no alert: a crash between flag and claim. A flagged
+        story folded into another since then hands its flag to the live survivor, which is claimed."""
         cutoff = self.horizon - timedelta(minutes=self.cfg.send_retry_minutes)
-        for story in find(self.db, Story, {'last_seen': {'$gte': cutoff}, 'breaking': True,
-                                           'merged_into': None}):
-            if story.story_id in self.alerted:
+        for story in find(self.db, Story, {'last_seen': {'$gte': cutoff}, 'breaking': True}):
+            root_id = self.root(story.story_id)
+            if root_id in self.alerted:
                 continue
             try:
+                if root_id != story.story_id:
+                    root = get(self.db, Story, story_id=root_id)
+                    if root is None or root.merged_into is not None:
+                        continue
+                    story = self.move_flag(story.story_id, root)
                 items = self.items_of([story.story_id])[story.story_id]
                 if items:
                     log.warning('breaking story %s has no alert; claiming it now', story.story_id)
@@ -475,7 +481,7 @@ class _Round:
                 if root is None or root.merged_into is not None:
                     continue
                 if root_id != alert.ref_id:
-                    root = self.move_flag(alert, root)
+                    root = self.move_flag(alert.ref_id, root)
                 if alert.status != 'sent' or \
                         self.now - alert.created_at > timedelta(hours=cfg.update_hours):
                     continue
@@ -498,9 +504,9 @@ class _Round:
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'follow {alert.alert_id}: {type(exc).__name__}: {exc}')
 
-    def move_flag(self, alert: Alert, root: Story) -> Story:
-        """The alerted story was folded into ``root``: one live story carries the flag."""
-        loser = get(self.db, Story, story_id=alert.ref_id)
+    def move_flag(self, loser_id: str, root: Story) -> Story:
+        """The flagged story ``loser_id`` was folded into ``root``: one live story carries the flag."""
+        loser = get(self.db, Story, story_id=loser_id)
         if not root.breaking and loser is not None:
             fields = {'breaking': True, 'breaking_confirmed_at': loser.breaking_confirmed_at,
                       'breaking_reason': loser.breaking_reason}

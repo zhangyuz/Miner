@@ -522,6 +522,27 @@ class TestDelivery(_Base):
         self.assertEqual((len(self.alerts()), len(self.sender.sent)), (1, 1))
 
 
+    def test_crash_after_flag_then_fold_still_alerts_once(self):
+        sid = self.burst(3, start=4)
+        with mock.patch.object(brk, 'insert_new', side_effect=_Crash()):
+            with self.assertRaises(_Crash):
+                self.go(fake(('', YES)))
+        old = self.story([self.item('early', -30, text='earlier chatter')])
+        for i in find(self.db, Item, {'story_id': sid}):
+            set_fields(self.db, Item, {'item_id': i.item_id}, story_id=old)
+        write_story(self.db, old, [member(i) for i in find(self.db, Item, {'story_id': old})])
+        set_fields(self.db, Story, {'story_id': sid}, merged_into=old, item_count=0, author_count=0,
+                   source_kinds=[], tickers=[])
+        client = fake(('', YES))
+        self.go(client, minute=11)
+        [alert] = self.alerts()
+        self.assertEqual((alert.ref_id, alert.status, client.calls), (old, 'sent', 0))
+        self.assertEqual([s.story_id for s in find(self.db, Story, {'breaking': True})], [old])
+        self.assertEqual(self.sender.sent[0].reason_zh, YES['reason'])
+        self.go(client, minute=12)
+        self.assertEqual((len(self.alerts()), len(self.sender.sent)), (1, 1))
+
+
 class TestFollow(_Base):
     def test_story_merged_into_alerted_no_new_alert(self):
         sid = self.burst(3)

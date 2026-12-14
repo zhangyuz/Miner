@@ -157,6 +157,17 @@ class TestRule(_Base):
         res = self.go(fake(('', YES)))
         self.assertEqual(sorted(res.alerted), sorted([a, b]))
 
+    def test_flash_ignores_retweets_and_disabled_sources(self):
+        insert_new(self.db, [Source(key='x:wire', kind='x_account', name='wire', flash=True, added_at=T0),
+                             Source(key='rss:off', kind='rss', name='Off', flash=True, enabled=False,
+                                    added_at=T0)])
+        orig = self.item('someone', 0, text='a rumour')
+        self.story([orig, self.item('wire', 1, retweet_of=orig.item_id)])
+        self.story([self.item('off.example.com', 0, source='rss:off', text='disabled wire')])
+        client = fake(('', YES))
+        res = self.go(client, minute=3)
+        self.assertEqual((res.alerted, client.calls), ([], 0))
+
     def test_stale_burst_not_a_candidate(self):
         cfg = DEFAULTS.breaking
         self.burst(3, start=-200)

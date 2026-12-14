@@ -324,8 +324,9 @@ class _Round:
         return self._sources
 
     def flash_filter(self) -> dict | None:
-        """Item filter for flash-source items: the source itself, or a flagged X list it came through."""
-        flash = [s for s in self.sources().values() if s.flash]
+        """Item filter for flash-source items (enabled sources only; a retweet is not a flash report): the
+        source itself, or a flagged X list it came through."""
+        flash = [s for s in self.sources().values() if s.flash and s.enabled]
         if not flash:
             return None
         keys = [s.key for s in flash]
@@ -333,7 +334,7 @@ class _Round:
         ors: list[dict] = [{'source_key': {'$in': keys}}]
         if lists:
             ors.append({'list_ids': {'$in': lists}})
-        return {'$or': ors}
+        return {'$or': ors, 'retweeted_id': None}
 
     def items_of(self, story_ids: Sequence[str]) -> dict[str, list[Item]]:
         out: dict[str, list[Item]] = {sid: [] for sid in story_ids}

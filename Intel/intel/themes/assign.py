@@ -22,6 +22,7 @@ replay converges. Single writer: assignment, discovery and maintenance run on ``
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections import defaultdict
@@ -46,6 +47,9 @@ log = logging.getLogger(__name__)
 
 PURPOSE = 'theme_assign'                # LLM purpose of the ambiguous-band judge (own daily cap)
 CURSOR = 'assign_themes_cursor'          # intel_state row; watermark = start of the last complete round
+# intel_state row whose ``last_error`` holds the round memory as JSON (themes still to refresh, ...).
+# A workaround until a contract field exists (CONTRACT REQUEST in the WP4.1 report).
+MEMORY = 'assign_themes_memory'
 LIVE = (ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value)
 _VECTOR_PAGE = 1000                      # item vectors read per Qdrant request
 _WS = re.compile(r'\s+')
@@ -268,6 +272,30 @@ class AssignResult(RoundResult):
 
 
 @dataclass
+class _Memory:
+    """What one round leaves for the next: ``refresh`` = themes whose refresh is still owed (written
+    before the stories, removed once refreshed: a write-ahead list, so a crash after moving a story from
+    theme A to B still refreshes both)."""
+    refresh: set[str] = field(default_factory=set)
+
+    @classmethod
+    def load(cls, db: Database) -> _Memory:
+        state = get(db, StageState, name=MEMORY)
+        if state is None or not state.last_error:
+            return cls()
+        try:
+            raw = json.loads(state.last_error)
+        except ValueError:
+            log.warning('unreadable %s row; starting with an empty memory', MEMORY)
+            return cls()
+        return cls(refresh=set(raw.get('refresh', [])))
+
+    def save(self, db: Database, now: datetime) -> None:
+        upsert(db, StageState(name=MEMORY, watermark=now,
+                              last_error=json.dumps({'refresh': sorted(self.refresh)})))
+
+
+@dataclass
 class _Decision:
     story: Story
     primary: str | None = None
@@ -284,6 +312,7 @@ class _Round:
         self.result, self.now = result, now
         self._themes: dict[str, Theme | None] = {}
         self.touched_themes: set[str] = set()
+        self.memory = _Memory.load(db)
 
     def theme(self, theme_id: str | None) -> Theme | None:
         if not theme_id:
@@ -410,16 +439,29 @@ class _Round:
 
     # ------------------------------------------------------------ writes
 
-    def write(self, d: _Decision, members: dict[str, list[Item]]) -> None:
+    def themes_of(self, d: _Decision) -> set[str]:
+        """Live themes a write of ``d`` changes: the story's current ones and its new ones."""
         story = d.story
+        out = {d.primary, *d.secondary} - {None}
         for old in (story.primary_theme_id, *story.secondary_theme_ids):
             theme = self.theme(old)
             if theme is not None:
-                self.touched_themes.add(theme.theme_id)
+                out.add(theme.theme_id)
+        return out
+
+    def owe_refresh(self, decisions: list[_Decision]) -> None:
+        """Record (before any story write) every theme the writes will change."""
+        owed = set().union(*(self.themes_of(d) for d in decisions)) if decisions else set()
+        if not owed <= self.memory.refresh:
+            self.memory.refresh |= owed
+            self.memory.save(self.db, self.now)
+
+    def write(self, d: _Decision, members: dict[str, list[Item]]) -> None:
+        story = d.story
+        self.touched_themes |= self.themes_of(d)
         set_story_themes(self.db, self.vectors, story.story_id, d.primary, d.secondary, self.now,
                          item_ids=[i.item_id for i in members.get(story.story_id, [])])
         if d.primary:
-            self.touched_themes.update([d.primary, *d.secondary])
             self.result.assigned.append(story.story_id)
         else:
             self.result.pooled.append(story.story_id)
@@ -437,13 +479,18 @@ class _Round:
                     self.touched_themes.add(theme.theme_id)
 
     def refresh(self) -> None:
-        for theme_id in sorted(self.touched_themes):
+        """Refresh the touched themes and every theme still owed from an earlier round."""
+        owed = set(self.memory.refresh)
+        for theme_id in sorted(self.touched_themes | owed):
             try:
                 if refresh_theme(self.db, self.settings, self.vectors, theme_id, self.now):
                     self.result.reactivated.append(theme_id)
                 self.result.themes.append(theme_id)
+                self.memory.refresh.discard(theme_id)
             except Exception as exc:  # pylint: disable=broad-exception-caught  # one theme, not all
                 self.result.fail(f'refresh theme {theme_id}: {type(exc).__name__}: {exc}')
+        if self.memory.refresh != owed:
+            self.memory.save(self.db, self.now)
 
 
 def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore,
@@ -487,6 +534,11 @@ def run_assign_round(db: Database, settings: IntelSettings, vectors: VectorStore
     if no_vector:
         log.warning('%d stories have no item vector; unassigned: %s', len(no_vector), ', '.join(no_vector))
         result.skip(NO_VECTOR_NOTE)
+    try:
+        rnd.owe_refresh(decisions)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        result.fail(f'record themes to refresh: {type(exc).__name__}: {exc}')
+        return result
     written: set[str] = set()
     for d in sorted(decisions, key=lambda d: (d.story.first_seen, d.story.story_id)):
         if rebuild_running(db, settings):          # a rebuild that starts mid-round stops it

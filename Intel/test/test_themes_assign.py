@@ -323,6 +323,22 @@ class AssignRoundTest(RoundBase):
         self.assertVec(self.vectors.theme_vector(tid(1)), anchored(e(0), vec))
         self.assertEqual(self.get_theme(1).last_active, self.get_story(1).last_seen)
 
+    def test_crash_after_a_move_refreshes_old_and_new_theme(self):
+        self.theme(1, e(0))
+        self.theme(2, e(1))
+        self.story(1, e(1))
+        self.run_round()
+        self.assertEqual(self.get_story(1).primary_theme_id, tid(2))
+        for minutes in (5, 6, 7, 8):
+            self.item(sid(1), e(0), minutes=minutes)          # the story moves to theme 1
+        with mock.patch.object(assign_mod, 'refresh_theme', side_effect=RuntimeError('boom')):
+            self.assertFalse(self.run_round().ok)
+        self.assertEqual(self.get_story(1).primary_theme_id, tid(1))
+        res = self.run_round()
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(sorted(res.themes), [tid(1), tid(2)])    # the theme it left too
+        self.assertEqual(self.run_round().themes, [])
+
     def test_cap_keeps_cursor(self):
         self.theme(1, e(0))
         self.story(1, e(0))

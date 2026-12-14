@@ -406,6 +406,43 @@ class TestConfirm(_Base):
         self.assertEqual(self.go(client, minute=13, settings=settings).saved, 1)
 
 
+class TestJudgingEpisodes(_Base):
+    """Review B C1: pre-event chatter must not use up the LLM checks the real event needs."""
+
+    PREVIEW = 'FOMC preview: Fed expected to hold'
+
+    def chatter_spends_the_cap(self, client) -> str:
+        sid = self.story([self.item(f'pre{k}', k, text=self.PREVIEW) for k in range(3)])
+        self.go(client, minute=5)
+        self.story([self.item(f'pre2_{k}', 6 + k, text=self.PREVIEW) for k in range(3)], sid=sid)
+        self.go(client, minute=10)
+        self.story([self.item(f'pre3_{k}', 11 + k, text=self.PREVIEW) for k in range(3)], sid=sid)
+        self.go(client, minute=15)
+        cap = DEFAULTS.breaking.max_judgments_per_story
+        self.assertEqual((get(self.db, Story, story_id=sid).breaking_check_requests, client.calls), (cap, cap))
+        return sid
+
+    def test_real_event_hours_after_chatter_is_judged(self):
+        client = fake(('Fed SURPRISE', YES), ('', NO))
+        sid = self.chatter_spends_the_cap(client)
+        self.story([self.item(f'real{k}', 240 + k, text='Fed SURPRISE 50bp cut') for k in range(10)], sid=sid)
+        res = self.go(client, minute=252)
+        self.assertEqual((res.alerted, client.calls, len(self.alerts())), ([sid], 4, 1))
+        self.assertEqual(get(self.db, Story, story_id=sid).breaking_check_requests, 1)
+
+    def test_much_larger_burst_alerts_unconfirmed_when_requests_are_spent(self):
+        client = fake(('Fed SURPRISE', YES), ('', NO))
+        sid = self.chatter_spends_the_cap(client)
+        self.story([self.item(f'more{k}', 30 + k % 10, text=self.PREVIEW) for k in range(12)], sid=sid)
+        res = self.go(client, minute=42)
+        self.assertEqual((res.alerted, res.unconfirmed, client.calls), ([], [], 3))
+        self.story([self.item(f'real{k}', 60 + k % 10, text='Fed SURPRISE 50bp cut') for k in range(20)],
+                   sid=sid)
+        res = self.go(client, minute=72)
+        self.assertEqual((res.unconfirmed, client.calls, len(self.alerts())), ([sid], 3, 1))
+        self.assertFalse(self.sender.sent[0].confirmed)
+
+
 class TestLlmDown(_Base):
     def test_unavailable_authors_alert_unconfirmed(self):
         sid = self.burst(5, step=1)

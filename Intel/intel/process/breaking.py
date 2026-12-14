@@ -23,7 +23,10 @@ or failing past ``hold_minutes``) a strong burst (``unconfirmed_min_authors`` au
 ``unconfirmed_min_families`` source families) still alerts, marked unconfirmed, at most
 ``unconfirmed_max_per_hour``; a flash-only candidate does not. LLM judging stops for the round after
 ``max_confirms_per_round`` requests or ``round_budget_s`` seconds. Judgements are kept on the story (``breaking_checked_at``/``_authors``/``_check_requests``,
-``breaking_reason``), so a rejected story is asked again only when it grows, also after a restart.
+``breaking_reason``), so a rejected story is asked again only when it grows, also after a restart. The
+request cap ``max_judgments_per_story`` holds per judging episode: a burst ``rejudge_after_minutes`` after the
+last judgement starts a new one (FOMC chatter cannot use up the checks the decision needs), and a burst
+``much_larger_burst_factor`` times the last judged one alerts unconfirmed when the episode's requests are spent.
 
 Single writer: runs in the enrich chain on ``intel_process`` (concurrency 1); a ``pending`` alert seen at the
 start of a round is a crashed round's claim and is resent at once (at-least-once per channel).
@@ -605,12 +608,10 @@ class _Round:
         """A rejected story that cannot have grown enough to be asked again (``peak <= author_count``),
         so its items (transcripts can be large) are not loaded every round."""
         cfg = self.cfg
-        if story.breaking_checked_at is None:
+        if story.breaking_checked_at is None or self._episode_over(story):
             return False
-        if story.breaking_check_requests >= cfg.max_judgments_per_story:
-            return True
-        if self.now - story.breaking_checked_at >= timedelta(minutes=cfg.rejudge_after_minutes):
-            return False
+        if self._requests_spent(story):
+            return not self._much_larger(story, story.author_count)
         checked = story.breaking_checked_authors
         upgrade = checked < cfg.min_authors <= story.author_count
         return not upgrade and story.author_count < checked + cfg.rejudge_author_step
@@ -621,6 +622,25 @@ class _Round:
         cfg, checked = self.cfg, story.breaking_checked_authors
         return checked < cfg.min_authors <= peak or peak >= checked + cfg.rejudge_author_step or \
             self.now - story.breaking_checked_at >= timedelta(minutes=cfg.rejudge_after_minutes)
+
+    def _episode_over(self, story: Story) -> bool:
+        return story.breaking_checked_at is not None and \
+            self.now - story.breaking_checked_at >= timedelta(minutes=self.cfg.rejudge_after_minutes)
+
+    def _requests_spent(self, story: Story) -> bool:
+        return story.breaking_check_requests >= self.cfg.max_judgments_per_story
+
+    def _much_larger(self, story: Story, peak: int) -> bool:
+        """A burst far above the last judged one: judged again whatever the step, alerted even when spent."""
+        cfg = self.cfg
+        return story.breaking_checked_at is not None and \
+            peak >= cfg.much_larger_burst_factor * max(story.breaking_checked_authors, cfg.min_authors)
+
+    def _new_episode(self, cand: _Candidate) -> None:
+        """The last judgement is old news: this burst is judged as if the story were new."""
+        fresh = {'breaking_checked_at': None, 'breaking_checked_authors': 0, 'breaking_check_requests': 0}
+        set_fields(self.db, Story, {'story_id': cand.sid}, **fresh)
+        cand.story = cand.story.model_copy(update=fresh)
 
     def _count_request(self, cand: _Candidate) -> int:
         n = cand.story.breaking_check_requests + 1
@@ -640,10 +660,13 @@ class _Round:
         self.result.held.append(cand.sid)
 
     def judge(self, cand: _Candidate) -> None:
-        cfg, story = self.cfg, cand.story
-        if story.breaking_checked_at is not None and \
-                (story.breaking_check_requests >= cfg.max_judgments_per_story or
-                 not self._regrown(story, cand.peak)):
+        cfg = self.cfg
+        if self._episode_over(cand.story):
+            self._new_episode(cand)
+        story = cand.story
+        much_larger = self._much_larger(story, cand.peak)
+        if story.breaking_checked_at is not None and not much_larger and \
+                (self._requests_spent(story) or not self._regrown(story, cand.peak)):
             return
         anns = [i.ann for i in cand.items]
         if cfg.annotation_prefilter and all(a is not None for a in anns) and \
@@ -651,7 +674,11 @@ class _Round:
             log.info('breaking candidate %s rejected by its annotations', cand.sid)
             self._reject(cand)
             return
-        if story.breaking_check_requests >= cfg.max_judgments_per_story:
+        if self._requests_spent(story) and much_larger:
+            log.warning('breaking candidate %s: LLM requests spent; a much larger burst falls back', cand.sid)
+            self.fallback(cand, self.now)
+            return
+        if self._requests_spent(story):
             log.warning('breaking candidate %s dropped: %d LLM requests spent', cand.sid,
                         story.breaking_check_requests)
             self._reject(cand)

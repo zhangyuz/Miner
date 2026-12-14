@@ -541,7 +541,12 @@ class EmailCfg(Section):
 
 class BreakingCfg(Section):
     """WP3.2 breaking detection (plan docs/superpowers/plans/2026-12-13-intel-wp3.2.md). Owns every breaking
-    threshold: ``window_minutes``/``min_authors`` supersede ``story.breaking_*`` (same defaults)."""
+    threshold: ``window_minutes``/``min_authors`` supersede ``story.breaking_*`` (same defaults).
+
+    A story's judging episode ends ``rejudge_after_minutes`` after its last judgement; the next burst starts a
+    new one with ``max_judgments_per_story`` fresh requests. Within an episode whose requests are spent, a burst
+    of at least ``much_larger_burst_factor`` times the last judged peak (and ``min_authors``) still alerts,
+    unconfirmed, under the unconfirmed rules."""
     window_minutes: Count = 15                # rule: >= min_authors independent authors within this
     min_authors: Count = 3
     # Newness is a recent burst, not the story's age (FOMC/CPI: chatter founds the story hours before the
@@ -555,7 +560,7 @@ class BreakingCfg(Section):
     # to llm_runtime.request_timeout_s x (sdk_max_retries + 1)): past it, candidates wait a round.
     round_budget_s: Annotated[float, Field(gt=0)] = 90.0
     rejudge_author_step: Count = 3            # a rejected story is asked again once its peak grows this much
-    max_judgments_per_story: Count = 3        # LLM requests per story, at most
+    max_judgments_per_story: Count = 3        # LLM requests per judging episode of a story, at most
     hold_minutes: Count = 6                   # transient LLM failure: retry this long, then fall back
     unconfirmed_fallback: bool = True         # authors-rule hits alert unconfirmed when the LLM cannot judge
     # ... but only a stronger burst (this many independent authors, or this many source families: X, news,
@@ -575,6 +580,7 @@ class BreakingCfg(Section):
     update_hours: Count = 24                  # follow an alerted story this long for updates
     send_retry_minutes: Count = 30            # failed/pending alerts are retried this long after the claim
     error_chars: Count = 300
+    much_larger_burst_factor: Annotated[float, Field(gt=1)] = 2.0
 
     @model_validator(mode='after')
     def _milestones(self) -> BreakingCfg:

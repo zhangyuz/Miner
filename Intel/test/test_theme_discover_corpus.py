@@ -4,9 +4,16 @@
 Every corpus item goes through the real ``embed_pending`` and ``cluster_pending`` into test Mongo + test
 Qdrant (tickers from the answer key, as the linker would set them); every story is then marked as seen
 by assignment with no theme, so the whole corpus is the unassigned pool — glp1 stories included, which
-WP4.1 would normally assign to the seeded theme, to exercise the duplicate path. The FakeLLM answers
-with the recorded ``llm_slots.json`` ``theme_name`` entries (rising theme, glp1 duplicate, default "not
-market relevant")."""
+WP4.1 would normally assign to the seeded theme. The FakeLLM answers with the recorded
+``llm_slots.json`` ``theme_name`` entries (rising theme, glp1 duplicate, default "not market
+relevant").
+
+What this proves: the rising theme is created once and early, its members and keywords, no second glp1
+theme, and the seeded glp1 theme offered in the naming prompt. It does *not* prove the duplicate path:
+the corpus' glp1 stories never form a gated candidate cluster, so no glp1 answer is asked (the attach
+check in ``check_no_new_glp1_theme`` only runs if one is). Attaching a duplicate — through merges to the
+survivor — is covered by ``test_theme_discover`` (``test_duplicate_attaches_to_survivor``,
+``test_attach_crash_never_leaves_stale_payload``, ``test_nearest_follows_merges_to_survivor``)."""
 from __future__ import annotations
 
 import json

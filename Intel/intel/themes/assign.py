@@ -9,7 +9,7 @@ Per story: its vector is the normalised mean of its distinct members' vectors (a
 duplicate); the nearest active/dormant themes by ``centroid`` are resolved in Mongo to their live root (a merged
 theme is followed to its survivor; a point without a Mongo theme is ignored). Best cosine ≥ ``assign_threshold``
 → primary (the current primary is kept within ``keep_margin``), the others ≥ ``secondary_threshold`` →
-secondary; a best cosine in ``[ambiguous_low, assign_threshold)`` → the LLM judge (``theme_judge``, schema
+secondary; a best cosine in ``[ambiguous_low, assign_threshold)`` → the LLM judge (purpose ``theme_assign``, schema
 ``ThemeJudgeOut`` below); lower → the unassigned pool (``assigned_at`` set, no theme), which discovery (WP4.2)
 clusters. Without a usable LLM the band goes to the pool too (spec §9.5: assignment works without the LLM).
 
@@ -44,6 +44,7 @@ from intel.store.vectors import VectorStore
 
 log = logging.getLogger(__name__)
 
+PURPOSE = 'theme_assign'                # LLM purpose of the ambiguous-band judge (own daily cap)
 CURSOR = 'assign_themes_cursor'          # intel_state row; watermark = start of the last complete round
 LIVE = (ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value)
 _VECTOR_PAGE = 1000                      # item vectors read per Qdrant request
@@ -64,7 +65,7 @@ class _Out(BaseModel):
 class JudgeVerdict(_Out):
     story: str = Field(description='the story label, e.g. S1')
     theme_id: str | None = Field(description="one of the story's candidate theme ids, or null if none fits")
-    reason: str = Field(description='one short sentence')
+    reason: str = Field(description='at most ten words')
 
 
 class ThemeJudgeOut(_Out):
@@ -98,7 +99,7 @@ def judge_prompt(entries: Sequence[tuple[str, Story, Sequence[Item], Sequence[Th
     for theme in themes.values():
         keywords = ', '.join(theme.keywords) or '-'
         lines.append(f'[{theme.theme_id}] {theme.name_zh} / {theme.name_en} — '
-                     f'{_clip(theme.description, cfg.judge_item_chars) or "-"} Keywords: {keywords}')
+                     f'{_clip(theme.description, cfg.judge_theme_chars) or "-"} Keywords: {keywords}')
     lines += ['', 'Stories:']
     for label, story, members, cands in entries:
         lines.append(f'[{label}] candidates: {", ".join(t.theme_id for t in cands)}')
@@ -391,7 +392,7 @@ class _Round:
         entries = [(label, d.story, distinct_members(members.get(d.story.story_id, [])), d.candidates)
                    for label, d in labels.items()]
         prompt = judge_prompt(entries, self.settings)
-        got = self.client.generate('theme_judge', ThemeJudgeOut, prompt, system=JUDGE_SYSTEM)
+        got = self.client.generate(PURPOSE, ThemeJudgeOut, prompt, system=JUDGE_SYSTEM)
         self.result.judged += len(group)
         if not got.ok:
             log.warning('theme judge %s (%s): %d ambiguous stories go to the unassigned pool',

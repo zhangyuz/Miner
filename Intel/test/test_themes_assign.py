@@ -28,6 +28,12 @@ class ThemeAssignCfgTest(unittest.TestCase):
         self.assertGreater(cfg.merge_threshold, cfg.assign_threshold)
         self.assertGreaterEqual(cfg.max_per_round, 1)
 
+    def test_judge_call_stays_small(self):
+        # spec/review: one theme_assign call well under ~$0.05 (estimate in the plan)
+        cfg = DEFAULTS.theme_assign
+        self.assertLessEqual(cfg.judge_max_stories * cfg.judge_items_per_story * cfg.judge_item_chars, 2400)
+        self.assertLessEqual(cfg.judge_theme_chars, 200)
+
     def test_rejects_bad_band(self):
         from intel.config.defaults import ThemeAssignCfg
         for bad in ({'ambiguous_low': 0.6, 'assign_threshold': 0.6},
@@ -40,9 +46,9 @@ class ThemeAssignCfgTest(unittest.TestCase):
 
 
 def judge_llm(*verdicts, **kw):
-    """FakeLLM answering theme_judge with ``verdicts`` = (label, theme_id or None) pairs."""
+    """FakeLLM answering theme_assign with ``verdicts`` = (label, theme_id or None) pairs."""
     out = {'verdicts': [{'story': label, 'theme_id': theme, 'reason': 'r'} for label, theme in verdicts]}
-    return FakeLLM({'generate': {'theme_judge': [{'match': '', 'output': out}]}}, **kw)
+    return FakeLLM({'generate': {'theme_assign': [{'match': '', 'output': out}]}}, **kw)
 
 
 class HelpersTest(ThemeDbTest):
@@ -366,8 +372,8 @@ class JudgeTest(RoundBase):
                 self.assertIsNotNone(self.get_story(1).assigned_at)
 
     def test_llm_failure_degrades(self):
-        for kw in ({'rate_limit_after': 0}, {'over_budget': ['theme_judge']},
-                   {'refuse': ['theme_judge']}):
+        for kw in ({'rate_limit_after': 0}, {'over_budget': ['theme_assign']},
+                   {'refuse': ['theme_assign']}):
             with self.subTest(**kw):
                 self.db.intel_story.delete_many({})
                 self.story(1, self.band)

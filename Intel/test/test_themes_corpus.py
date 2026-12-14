@@ -99,7 +99,7 @@ class CorpusAssignTest(IntelDbTestCase, IntelQdrantTestCase):
         self.check()
 
     def test_glp1_seed_with_a_judge_that_declines(self):
-        llm = FakeLLM({'generate': {'theme_judge': [{'match': '', 'output': {'verdicts': []}}]}})
+        llm = FakeLLM({'generate': {'theme_assign': [{'match': '', 'output': {'verdicts': []}}]}})
         results = self.run_days(llm)
         self.check()
         self.assertGreater(sum(r.judged for r in results), 0)          # noise near the seed was asked

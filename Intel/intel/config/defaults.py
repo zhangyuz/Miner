@@ -519,11 +519,14 @@ class ThemeAssignCfg(Section):
     max_secondary: Annotated[int, Field(ge=0)] = 2
     ambiguous_low: Cosine = 0.48              # [ambiguous_low, assign_threshold): ask the LLM judge
     keep_margin: Annotated[float, Field(ge=0, lt=1)] = 0.02   # current primary kept within this of the best
-    judge_max_stories: Count = 20             # band stories per theme_judge call
+    # One theme_assign call (Opus): <= 6 stories x 2 items x 200 chars + <= 18 theme lines of 160 chars
+    # ~ 4-5k input tokens + ~1-1.5k output (verdicts + thinking) ~ $0.02-0.04; cap $0.7/day ~ 20+ calls.
+    judge_max_stories: Count = 6              # band stories per theme_assign call
     judge_calls_per_round: Annotated[int, Field(ge=0)] = 1    # the rest of the band waits a round
     judge_max_themes: Count = 3               # candidate themes shown per story
-    judge_items_per_story: Count = 3          # item texts shown per story
-    judge_item_chars: Count = 300             # each cut to this length
+    judge_items_per_story: Count = 2          # item texts shown per story
+    judge_item_chars: Count = 200             # each cut to this length
+    judge_theme_chars: Count = 160            # theme description cut to this length
     story_max_items: Count = 200              # items averaged into a story vector (oldest first)
     centroid_max_stories: Count = 300         # most recent stories read for a theme centroid
     merge_threshold: Cosine = 0.9             # two live themes' centroids at/above: merge (no LLM check)

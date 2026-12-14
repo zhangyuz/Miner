@@ -298,6 +298,20 @@ class TestConfirm(_Base):
         self.go(client, minute=13)
         self.assertEqual(len(get(self.db, Alert, alert_id=alert.alert_id).updates), 1)
 
+    def test_new_event_naming_an_alerted_story_is_related_coverage(self):
+        first = self.burst(3)
+        self.go(fake(('', YES)))
+        second = self.story([self.item(f'z{k}', 5 + k, text='Fed cut: banks react') for k in range(3)])
+        client = fake(('', dict(YES, duplicate_of=first)))
+        res = self.go(client, minute=12)
+        self.assertEqual((res.alerted, res.rejected), ([], [second]))
+        [alert] = self.alerts()
+        self.assertTrue(any(u.text.startswith(f'[related {second}]') for u in alert.updates))
+        self.assertFalse(get(self.db, Story, story_id=second).breaking)
+        third = self.story([self.item(f'y{k}', 6 + k, text='Oil spikes') for k in range(3)])
+        res = self.go(fake(('', dict(YES, duplicate_of='st_999999999999'))), minute=13)   # not alerted
+        self.assertEqual(res.alerted, [third])
+
     def test_confirm_cap_per_round(self):
         for k in range(3):
             self.burst(3, start=k * 3, text=f'event {k}')

@@ -626,13 +626,15 @@ class _Round:
             self._count_request(cand)
         if res.ok:
             verdict = res.value
-            if verdict.new_event and verdict.market_relevant:
+            duplicate = verdict.duplicate_of and self.root(verdict.duplicate_of) in self.alerted
+            if verdict.new_event and verdict.market_relevant and not duplicate:
                 self.alert(cand, verdict)
                 return
-            log.info('breaking candidate %s rejected: %s', cand.sid, verdict.reason)
+            log.info('breaking candidate %s rejected (duplicate of %s): %s', cand.sid,
+                     verdict.duplicate_of, verdict.reason)
             self._reject(cand)
-            if verdict.market_relevant and verdict.duplicate_of:
-                self.related(verdict.duplicate_of, cand)
+            if duplicate and (verdict.market_relevant or verdict.new_event):
+                self.related(verdict.duplicate_of, cand)     # same event family: an update, never an alert
             return
         log.warning('breaking confirm of %s: %s %s', cand.sid, res.outcome, res.error)
         if res.outcome == Outcome.UNAVAILABLE:

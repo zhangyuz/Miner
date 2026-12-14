@@ -255,6 +255,15 @@ class TestConfirm(_Base):
         self.assertLessEqual(len(story.breaking_reason), cfg.reason_max_chars)
         self.assertEqual(self.sender.sent[0].reason_zh, story.breaking_reason)
 
+    def test_aware_now_is_normalised(self):
+        from datetime import timezone
+        sid = self.burst(3)
+        shanghai = timezone(timedelta(hours=8))
+        now = (T0 + timedelta(minutes=10, microseconds=123456)).replace(tzinfo=timezone.utc).astimezone(shanghai)
+        res = run_breaking_round(self.db, DEFAULTS, fake(('', YES)), [self.sender], now=now, memory=self.memory)
+        self.assertEqual(res.alerted, [sid])
+        self.assertEqual(self.alerts()[0].created_at, T0 + timedelta(minutes=10, microseconds=123000))
+
     def test_existing_title_kept(self):
         sid = self.burst(3)
         set_fields(self.db, Story, {'story_id': sid}, title_zh='已有标题')

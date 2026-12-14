@@ -36,12 +36,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from pymongo.database import Database
 
 from intel.config.defaults import BreakingCfg, IntelSettings
 from intel.contracts import (Alert, AlertKind, AlertUpdate, Item, RoundResult, Source, SourceKind, Story,
-                             alert_id, utcnow)
+                             UtcDatetime, alert_id, utcnow)
 from intel.llm.base import LLMClient, LlmResult, Outcome
 from intel.process.stories import ClusterResult, Member, member, peak_authors, source_kind
 from intel.store import add_to_set, find, get, insert_new, set_fields
@@ -69,6 +69,7 @@ _monotonic = time.monotonic       # elapsed-time source of the round budget (tes
 
 _FAMILY = {SourceKind.X_LIST.value: 'x', SourceKind.X_ACCOUNT.value: 'x', SourceKind.RSS.value: 'news',
            SourceKind.GDELT.value: 'news', SourceKind.YOUTUBE.value: 'youtube'}
+_UTC = TypeAdapter(UtcDatetime)     # aware -> naive UTC, millisecond precision (what Mongo stores)
 _MILESTONE = re.compile(r'^\[authors>=(\d+)\]')
 
 
@@ -790,7 +791,7 @@ def run_breaking_round(db: Database, settings: IntelSettings, client: LLMClient,
     """One breaking round (see the module docstring). ``cluster`` is the stories round's result, a hint
     only: the scan of recent stories finds the same candidates without it."""
     result = BreakingResult()
-    rnd = _Round(db, settings, client, senders, now or utcnow(),
+    rnd = _Round(db, settings, client, senders, _UTC.validate_python(now) if now else utcnow(),
                  _MEMORY if memory is None else memory, result)
     try:
         rnd.load_alerts()

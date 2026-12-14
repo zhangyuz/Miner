@@ -412,12 +412,11 @@ def trend_rows(db: Database, theme_id: str, as_of: datetime, cfg: AttentionCfg) 
 
 def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime, cfg: AttentionCfg,
               covered_from: datetime | None = None) -> list[datetime]:
-    """Hours to (re)compute before ``end``: the newest ``refresh_hours`` and every hour without a row
-    within ``backfill_hours``, never before the theme's first hour; oldest first. A theme without any
-    stored row is backfilled over its whole known trend window once."""
+    """Hours to (re)compute before ``end``: the newest ``refresh_hours`` and every hour of the known trend
+    window without a row (a new theme, an outage, a round cut short), never before the theme's first hour;
+    oldest first."""
     have = set(stored)
-    oldest = end - cfg.backfill_hours * HOUR if have else known_since(end, covered_from, cfg)
-    hour = max(floor_hour(first_hour), oldest)
+    hour = max(floor_hour(first_hour), known_since(end, covered_from, cfg))
     refresh_from = end - cfg.refresh_hours * HOUR
     due = []
     while hour < end:
@@ -428,13 +427,18 @@ def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime, c
 
 
 def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
-    """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written."""
+    """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written. The stored
+    rows are read back to the trend start of the oldest due hour."""
     cfg = ctx.settings.attention
     first_hour = floor_hour(theme.first_seen)
-    rows = stored_hours(ctx.db, theme.theme_id, trend_start(end, cfg) - cfg.backfill_hours * HOUR, end)
+    window_start = known_since(end, ctx.covered_from, cfg)
+    rows = stored_hours(ctx.db, theme.theme_id, window_start, end)
     due = due_hours(rows, first_hour, end, cfg, ctx.covered_from)
     if not due:
         return 0
+    reads_from = trend_start(due[0] + HOUR, cfg)
+    if reads_from < window_start:
+        rows.update(stored_hours(ctx.db, theme.theme_id, reads_from, window_start))
     data = ctx.data(theme, due[0], end)
     for hour in due:
         as_of = hour + HOUR

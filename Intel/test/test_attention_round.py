@@ -33,11 +33,16 @@ class DueHoursTest(unittest.TestCase):
         got = due_hours(stored, first, END, CFG)
         self.assertEqual(got, [END - timedelta(hours=3), END - timedelta(hours=2), END - timedelta(hours=1)])
 
-    def test_never_before_the_first_hour_nor_the_backfill_limit(self):
+    def test_never_before_the_first_hour(self):
         got = due_hours([], END - timedelta(hours=2, minutes=30), END, CFG)
         self.assertEqual(got[0], END - timedelta(hours=3))
-        got = due_hours([END - timedelta(days=20)], END - timedelta(days=30), END, CFG)
-        self.assertEqual((got[0], len(got)), (END - timedelta(hours=CFG.backfill_hours), CFG.backfill_hours))
+
+    def test_every_missing_hour_of_the_known_window_is_due_however_old(self):
+        window = (CFG.baseline_days + 1) * 24
+        stored = [END - timedelta(hours=h) for h in range(1, window + 1) if not 100 <= h < 110]
+        got = due_hours(stored, END - timedelta(days=90), END, CFG)
+        self.assertEqual(got, [*(END - timedelta(hours=h) for h in range(109, 99, -1)),
+                               *(END - timedelta(hours=h) for h in range(CFG.refresh_hours, 0, -1))])
 
     def test_a_theme_without_rows_is_filled_over_its_known_window(self):
         old_theme = END - timedelta(days=300)
@@ -111,7 +116,7 @@ class BackfillTrendTest(IntelDbTestCase):
     def test_a_backfilled_hour_reads_its_whole_trend_window(self):
         first = END - timedelta(days=40)
         store(self.db, themes=[theme(1, first)])
-        gap = END - timedelta(hours=CFG.backfill_hours)
+        gap = END - timedelta(hours=72)
         seeded = {first + timedelta(hours=h): 10.0 for h in range(int((gap - first).total_seconds() // 3600))}
         for ts, value in seeded.items():
             upsert(self.db, ThemeMetric(theme_id=T1, period='hour', ts=ts, mentions_w=value))
@@ -120,6 +125,21 @@ class BackfillTrendTest(IntelDbTestCase):
         got = hourly(self.db)[gap]
         self.assertEqual((got.attn_ratio, got.attn_accel, got.attn_z30),
                          (expected.attn_ratio, expected.attn_accel, expected.attn_z30))
+
+
+class OldGapTest(IntelDbTestCase):
+    def test_a_gap_older_than_three_days_is_filled_from_the_items(self):
+        first = END - timedelta(days=40)
+        st = story(1, first, END, primary=T1)
+        store(self.db, themes=[theme(1, first)], stories=[st], items=hourly_items(st.story_id, first, END))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        hole = [END - timedelta(hours=h) for h in range(100, 110)]
+        self.db['intel_theme_metric'].delete_many({'ts': {'$in': hole}})
+        result = run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        rows = hourly(self.db)
+        self.assertEqual(result.saved, len(hole) + CFG.refresh_hours)
+        self.assertEqual([rows[h].mentions_w for h in hole], [1.0] * len(hole))
+        self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, 1.0)
 
 
 class FamiliesTest(unittest.TestCase):

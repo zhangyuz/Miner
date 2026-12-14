@@ -2,20 +2,29 @@
 close report (17:30 ET), as Chinese HTML with a plain-text alternative, sent only to
 ``INTEL_MAIL_RECEIVERS`` (plan docs/superpowers/plans/2026-12-13-intel-wp7.1.md).
 
-Breaking: the breaking emitter (WP3.2) owns the once-per-story claim (``alert_id('breaking', story_id)``)
-and calls ``send_breaking`` (or ``EmailSender.send``) with its payload (``BreakingPayloadLike``); this module renders and
-sends and writes no alert of its own.
+Breaking: the breaking emitter (WP3.2) owns the once-per-event claim (``Alert('breaking:<story_id>')``)
+and its retries, and calls ``EmailSender.send`` (its ``Sender`` protocol) or ``send_breaking`` with its
+payload (``BreakingPayloadLike``: WP3.2's field names); this module renders and sends and writes no alert
+of its own. Without receivers the sender's channel is ``log`` (logged, settled, never recorded as email).
 
-Briefs: ``run_premarket_brief`` / ``run_close_report`` claim ``brief:<kind>:<ET date>`` in ``intel_alert``
-before sending (pending → sent / failed), so each is sent at most once per ET day; a failed send or a claim
-left pending by a crash (older than ``email.pending_resend_minutes``) is sent again by the next run.
+Briefs: ``run_premarket_brief`` / ``run_close_report`` claim ``alert_id('brief', '<kind>:<ET date>')`` in
+``intel_alert`` before sending (pending → sent / failed), so each is sent at most once per ET day.
+Retries come from extra beat entries (the integrator schedules the same task again, e.g. +30 and +60 min):
+a re-run after ``sent`` is a no-op (no collection, no LLM call); after ``failed``, or a claim left pending
+by a crash for longer than ``email.pending_resend_minutes``, it collects, renders and sends again.
+Re-claiming a failed/stale claim is a read-then-write: it relies on the stage lease (Redis, ``run_stage``)
+so that two runs of one brief never overlap. The key is the ET date of the run, so a manual run before
+the scheduled time claims (and sends) that day's brief; the scheduled run is then a no-op.
+
 Their content is a ``BriefInput``: sections that exist today (breaking, top stories, videos) come from
 Mongo (``collect_premarket`` / ``collect_close``); theme sections are ``None`` (not available) until
-Wave 5 fills them. A short zh narrative comes from the ``brief`` LLM purpose, with a deterministic
-fallback whenever the LLM does not answer.
+Wave 5 fills them. Videos are listed when their zh summary became available (annotation time), not when
+published. A short zh narrative comes from the ``brief`` LLM purpose, with a deterministic fallback
+whenever the LLM does not answer (any non-OK outcome or an exception).
 
-Every user or LLM string is HTML-escaped; links are rendered only for http(s) URLs; fields, lists and the
-whole HTML are size-capped. Runs on ``intel_process`` (single writer per stage, under the stage lease).
+Every user or LLM string is HTML-escaped and stripped of control/invisible/bidi characters; links are
+rendered only for printable http(s) URLs; fields, lists and the whole HTML are size-capped. Runs on
+``intel_process``.
 """
 from __future__ import annotations
 

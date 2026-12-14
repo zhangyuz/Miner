@@ -10,12 +10,13 @@ Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, s
 marked sent/failed afterwards, so a crash or a second check never sends one event twice:
 - down     ``health:<stage>:<last_ok_at ISO | never>``   ref_id ``<stage>:down``
 - recovery ``<down alert id>:recovered``                  ref_id ``<stage>:up``
-- skipped ``health:<stage>:skip:<note>``                   ref_id ``<stage>:skipped``
+- skipped ``health:<stage>:skip:<UTC date>:<note>``       ref_id ``<stage>:skipped``
 A failed send is retried by the next check; a claim left pending by a crash mid-send is resent once
 it is older than ``runtime.pending_resend_after_checks`` check intervals.
 
 Skipped notes (``RoundResult.skipped``: X disabled, page overflow) leave the round ok, so they never
-make a stage stale; each distinct note of a stage is announced once (``note_skipped``).
+make a stage stale; each distinct note of a stage is announced at most once per UTC day
+(``note_skipped``), so a recurring condition (LLM over budget, unavailable) is announced again.
 Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, alerts are logged only.
 """
 from __future__ import annotations
@@ -240,10 +241,14 @@ def skip_note_key(note: str) -> str:
     return _DIGITS.sub('#', _ITEM_ID.sub('<id>', note))[:_KEY_CHARS]
 
 
+def _skip_alert_id(name: str, note: str, now: datetime) -> str:
+    return alert_id(AlertKind.HEALTH, f'{name}:skip:{now:%Y-%m-%d}:{skip_note_key(note)}')
+
+
 def _skip_message(name: str, note: str, now: datetime) -> tuple[str, str]:
     subject = f'Intel: {name} skipped'
     body = (f'Stage {name} skipped part of its work (the stage still counts as healthy):\n'
-            f'{note}\nFirst seen: {_fmt(now)}\nThis note is sent once.\n')
+            f'{note}\nFirst seen today: {_fmt(now)}\nThis note is sent at most once a day.\n')
     return subject, body
 
 
@@ -269,7 +274,7 @@ def _claim_silently(db: Database, aid: str, ref_id: str, now: datetime) -> None:
 def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[str],
                  now: datetime | None = None, send: Send | None = None,
                  receivers: list[str] | None = None) -> list[Alert]:
-    """Announce stage ``name``'s new skipped ``notes`` once each (``health.notify_skipped``).
+    """Announce stage ``name``'s skipped ``notes`` once each per UTC day (``health.notify_skipped``).
 
     Skipped notes must be stable text: the alert key is ``skip_note_key(note)`` (ids and numbers
     removed), so a note that embeds item ids or counts is still one announcement, but other
@@ -293,8 +298,8 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
     distinct: dict[str, str] = {}
     for note in notes:
         distinct.setdefault(skip_note_key(note), note)
-    for key, note in distinct.items():
-        aid = alert_id(AlertKind.HEALTH, f'{name}:skip:{key}')
+    for note in distinct.values():
+        aid = _skip_alert_id(name, note, now)
         existing = get(db, Alert, alert_id=aid)
         if existing is None and announced >= settings.health.max_skip_notes_per_round:
             overflow.append(note)
@@ -318,6 +323,5 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
             if alert is not None:
                 out.append(alert)
         for note in overflow:
-            _claim_silently(db, alert_id(AlertKind.HEALTH, f'{name}:skip:{skip_note_key(note)}'),
-                            ref_id, now)
+            _claim_silently(db, _skip_alert_id(name, note, now), ref_id, now)
     return out

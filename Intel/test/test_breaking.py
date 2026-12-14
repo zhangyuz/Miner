@@ -7,6 +7,7 @@ from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import (Alert, Annotation, Item, Source, Story, alert_id)
+from intel.llm.base import LlmResult, Outcome
 from intel.llm.fake import FakeLLM
 from intel.process import breaking as brk
 from intel.process.breaking import (BREAKING_SYSTEM, NOTE_CAP, NOTE_OVER_BUDGET, NOTE_TRANSIENT,
@@ -346,6 +347,38 @@ class TestLlmDown(_Base):
         self.assertEqual(self.go(client, minute=9).held, [sid])
         res = self.go(client, minute=6 + DEFAULTS.breaking.hold_minutes)
         self.assertEqual(res.unconfirmed, [sid])
+
+    def test_local_backoff_is_not_a_judgement(self):
+        """The client's own back-off gate sends no request: it neither counts toward
+        max_judgments_per_story nor drops a flash candidate (they expire by age only)."""
+        sid = self.story([self.item('flash.example.com', 0, source='rss:flash')])
+        client = fake(('', YES), rate_limit_after=0)
+        for minute in (1, 4, 7, 10):
+            self.assertEqual(self.go(client, minute=minute).held, [sid])
+        self.assertEqual(get(self.db, Story, story_id=sid).breaking_check_requests, 0)
+        client.rate_limit_after = None
+        self.assertEqual(self.go(client, minute=13).alerted, [sid])
+
+    def test_local_backoff_does_not_use_the_round_cap(self):
+        first = self.burst(3, text='event one')
+        second = self.burst(3, start=1, text='event two')
+        inner = fake(('', YES))
+        blocked = []
+
+        class OneBlocked:                        # the first request is refused by the local gate
+            available = True
+
+            def generate(self, purpose, schema, prompt, *, system):
+                if not blocked:
+                    blocked.append(prompt)
+                    return LlmResult(Outcome.RATE_LIMITED, error='backing off')
+                return inner.generate(purpose, schema, prompt, system=system)
+
+        settings = DEFAULTS.model_copy(update={'breaking': DEFAULTS.breaking.model_copy(
+            update={'max_confirms_per_round': 1})})
+        res = self.go(OneBlocked(), settings=settings)
+        self.assertEqual(len(res.alerted), 1)
+        self.assertEqual(set(res.alerted + res.held), {first, second})
 
     def test_flash_dropped_after_max_judgments(self):
         sid = self.story([self.item('flash.example.com', 0, source='rss:flash')])

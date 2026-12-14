@@ -615,8 +615,9 @@ class _Round:
         res: LlmResult[BreakingVerdict] = self.client.generate(
             PURPOSE, BreakingVerdict, build_prompt(story, cand.items, cand.peak, cand.trigger,
                                                    self.recent(), cfg, cand.since), system=BREAKING_SYSTEM)
-        sent = res.outcome not in (Outcome.UNAVAILABLE, Outcome.OVER_BUDGET)
-        if sent:
+        # A result without a model never reached the API (no key, over budget, the client's own back-off
+        # gate): it costs nothing, so it counts neither toward the round cap nor the story's requests.
+        if res.ok or res.model:
             self.calls += 1
             self._count_request(cand)
         if res.ok:

@@ -365,6 +365,26 @@ class DiscoverRoundTest(DiscoverDbTest):
                     for item in find(self.db, Item, {'story_id': sid}):
                         self.assertEqual(payload[item.item_id], [survivor])
 
+    def test_nearest_follows_merges_to_survivor(self):
+        # Qdrant still shows two merged themes as open (stale payload); the prompt offers their
+        # survivor once instead of dropping them
+        survivor, loser1, loser2 = new_theme_id(), new_theme_id(), new_theme_id()
+        old = datetime(2026, 11, 1)
+        insert_new(self.db, [
+            Theme(theme_id=survivor, name_zh='核电', name_en='Nuclear', first_seen=old, last_active=old),
+            *[Theme(theme_id=t, name_zh='小堆', name_en='SMR', first_seen=old, last_active=old,
+                    status='merged', merged_into=survivor) for t in (loser1, loser2)]])
+        for t in (loser1, loser2):
+            self.vectors.upsert_theme(t, centroid=unit((0, 1)), seed=unit((0, 1)), status='active',
+                                      last_active=old)
+        self.pool()
+        client = self.llm(('reactor', A_NAME))
+        self.run_round(client)
+        prompt = client.requests[0][1]
+        self.assertEqual(prompt.count(f'<theme id="{survivor}"'), 1)
+        self.assertNotIn(loser1, prompt)
+        self.assertNotIn(loser2, prompt)
+
     def test_unknown_duplicate_creates(self):
         self.pool()
         res = self.run_round(self.llm(('reactor', {**A_NAME, 'duplicate_of': 'th_000000000000'})))

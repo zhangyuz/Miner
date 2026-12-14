@@ -343,11 +343,16 @@ class _Round:
         return text[:chars]
 
     def nearest(self, cand: Candidate) -> list[Theme]:
+        """The nearest open themes, each merged one replaced by its survivor (deduplicated, in hit order:
+        a Qdrant payload may lag behind a merge)."""
         hits = self.vectors.search_themes(cand.centroid.tolist(), limit=self.cfg.nearest_themes,
                                           statuses=_OPEN)
-        ids = [h.key for h in hits]
-        themes = {t.theme_id: t for t in find(self.db, Theme, {'theme_id': {'$in': ids}})}
-        return [themes[i] for i in ids if i in themes and themes[i].merged_into is None]
+        out: dict[str, Theme] = {}
+        for hit in hits:
+            theme = self.resolve(hit.key, quiet=True)
+            if theme is not None and theme.status in _OPEN:
+                out.setdefault(theme.theme_id, theme)
+        return list(out.values())
 
     def prompt(self, cand: Candidate, nearest: Sequence[Theme]) -> str:
         cfg = self.cfg
@@ -442,7 +447,7 @@ class _Round:
             set_fields(self.db, Story, {'story_id': sid}, discover_rejected_at=self.now)
         log.info('discover: cluster not market relevant, remembered: %s', ', '.join(cand.story_ids))
 
-    def resolve(self, theme_id: str | None) -> Theme | None:
+    def resolve(self, theme_id: str | None, *, quiet: bool = False) -> Theme | None:
         """The live theme ``theme_id`` names, through merges; None if unknown."""
         seen: set[str] = set()
         current = (theme_id or '').strip()
@@ -450,8 +455,9 @@ class _Round:
             seen.add(current)
             theme = get(self.db, Theme, theme_id=current)
             if theme is None:
-                log.warning('discover: LLM named unknown duplicate theme %r; creating a new one',
-                            theme_id)
+                if not quiet:
+                    log.warning('discover: LLM named unknown duplicate theme %r; creating a new one',
+                                theme_id)
                 return None
             if theme.merged_into is None:
                 return theme

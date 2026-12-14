@@ -99,6 +99,20 @@ datetimes naive UTC. No `#` comments.
     reasons rebuilt from the row; calls = created or graded in the window. When no daily row exists yet the
     sections stay None (scoring not running), so today's renders are unchanged.
 
+16. **Cold start (review I1).** Collection starts at the earliest item `fetched_at` (one indexed sorted
+    read per round); hours before it are unknown, not zero. Trend fields are None until
+    `min_history_days` (7) of the trend window are covered. A theme older than its known hours seeds both
+    EWMAs with its first known day's mean; a theme born inside them starts at 0 (its earlier zeros are
+    real). A theme without any hourly row is backfilled over its whole known window once.
+17. **Evening after-close (review C1).** The MinerService chain writes the day's bars from 17:00 ET until
+    about 20:30 ET. After-close and grading run every `after_close.retry_minutes` (30) from 17:15 to 22:15
+    ET on weekdays. Each run scores, oldest first, the benchmark sessions within `catch_up_sessions` (5)
+    past their `as_of` and newer than the newest scored date (fresh install: the newest session only).
+    A date is ready when ≥ `min_bar_coverage` (0.95) of the live baskets' symbols have its bar; before
+    `final_time` (21:45 ET) an un-ready date waits, from then on it is scored with what exists (note).
+    Briefs keep their times and label the theme lists and calls with the scored session
+    (`（基于 M月D日收盘）`); calls shown = that session's calls plus calls graded in the window.
+
 ## Review focus
 
 1. Look-ahead: item/bar after `as_of` read (attention loader, price, grading) — pinned by tests.

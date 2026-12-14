@@ -351,9 +351,13 @@ class ThemeData:
                              latest_sightings(self.prior, self.mentions, start), cfg)
 
 
+FAMILY_STATE = 'theme_metric_families'
+FAMILIES_KEY = 'families'
+
+
 class RoundContext:
-    """Per-round reads shared by every theme: source weights, theme families, GDELT state, RSS counts and
-    when collection started (``covered_from``)."""
+    """Per-round reads shared by every theme: source weights, theme families (and the families the hourly
+    rows were computed for), GDELT state, RSS counts and when collection started (``covered_from``)."""
 
     def __init__(self, db: Database, settings: IntelSettings):
         self.db, self.settings = db, settings
@@ -361,10 +365,21 @@ class RoundContext:
         self.source_weights = {s.key: s.weight for s in find(db, Source, {})}
         self.families = theme_families(find(db, Theme, {}))
         self.gdelt = get(db, StageState, name=gdelt_breadth.STATE_NAME)
+        recorded = get(db, StageState, name=FAMILY_STATE)
+        self.recorded: dict[str, list[str]] = dict(recorded.data.get(FAMILIES_KEY, {})) if recorded else {}
         self._rss: dict[tuple[datetime, datetime], int] = {}
 
     def family(self, theme_id: str) -> frozenset[str]:
         return self.families.get(theme_id, frozenset({theme_id}))
+
+    def family_changed(self, theme_id: str) -> bool:
+        """The theme's family differs from the one its hourly rows were computed for (a merge since); a theme
+        never recorded counts as computed for itself alone (plan calib ruling 4)."""
+        return set(self.recorded.get(theme_id, [theme_id])) != self.family(theme_id)
+
+    def record_family(self, theme_id: str) -> None:
+        self.recorded[theme_id] = sorted(self.family(theme_id))
+        upsert(self.db, StageState(name=FAMILY_STATE, data={FAMILIES_KEY: self.recorded}))
 
     def rss_total(self, start: datetime, end: datetime) -> int:
         if (start, end) not in self._rss:
@@ -428,12 +443,14 @@ def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime, c
 
 def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
     """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written. The stored
-    rows are read back to the trend start of the oldest due hour."""
+    rows are read back to the trend start of the oldest due hour. After a merge into the theme its whole known
+    window is recomputed once (its older rows lack the merged themes' items)."""
     cfg = ctx.settings.attention
     first_hour = floor_hour(theme.first_seen)
     window_start = known_since(end, ctx.covered_from, cfg)
     rows = stored_hours(ctx.db, theme.theme_id, window_start, end)
-    due = due_hours(rows, first_hour, end, cfg, ctx.covered_from)
+    merged = ctx.family_changed(theme.theme_id)
+    due = due_hours({} if merged else rows, first_hour, end, cfg, ctx.covered_from)
     if not due:
         return 0
     reads_from = trend_start(due[0] + HOUR, cfg)
@@ -448,6 +465,8 @@ def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
                                   ctx.rss_total(hour, as_of),
                                   gdelt_breadth.share_for(ctx.gdelt, theme.theme_id, as_of), as_of, cfg)
         upsert(ctx.db, ThemeMetric(theme_id=theme.theme_id, period=Period.HOUR, ts=hour, **fields))
+    if merged:
+        ctx.record_family(theme.theme_id)
     return len(due)
 
 

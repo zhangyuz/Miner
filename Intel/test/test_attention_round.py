@@ -240,6 +240,23 @@ class MembershipTest(IntelDbTestCase):
         self.assertEqual(hourly(self.db)[t0].mentions_w, 1.0)
         self.assertEqual(hourly(self.db, loser.theme_id), {})
 
+    def test_a_merge_restates_the_survivors_whole_window_once(self):
+        first = END - timedelta(days=10)
+        mine, theirs = story(1, first, END, primary=T1), story(2, first, END, primary=hexid('th', 2))
+        store(self.db, themes=[theme(1, first), theme(2, first)], stories=[mine, theirs],
+              items=[*hourly_items(mine.story_id, first, END, 'syn_mine'),
+                     *hourly_items(theirs.story_id, first, END, 'syn_theirs')])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(hourly(self.db)[first].mentions_w, 1.0)
+        upsert(self.db, theme(2, first, status='merged', merged_into=T1))
+        merged = run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        rows = hourly(self.db)
+        self.assertEqual({rows[h].mentions_w for h in rows}, {2.0})
+        self.assertEqual(merged.saved, 10 * 24)
+        steady = attention_trend({h: 2.0 for h in rows}, first, END, CFG, covered_from=first)
+        self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, steady.attn_ratio)
+        self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, CFG.refresh_hours)
+
     def test_dormant_theme_gets_no_rows(self):
         t0 = END - timedelta(hours=2)
         store(self.db, themes=[theme(1, t0, status='dormant')])

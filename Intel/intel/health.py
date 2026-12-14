@@ -166,6 +166,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     Interval stages (``health.stale_minutes``) are down after that many minutes without a
     successful round; the daily weekday stages (``daily_slots``) when their last weekday slot
     is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
+    The down alert is keyed by the outage (``last_ok_at``), so ``alerted`` left set by an
+    unsent recovery never hides a later outage.
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
@@ -178,13 +180,13 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
             continue
         reference = state.last_ok_at or state.since
         down = reference is None or reference < threshold.deadline
-        if down and not state.alerted:
+        if down:
             since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
             aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')
             settled, alert = _deliver(db, aid, f'{name}:down',
                                       *_down_message(state, threshold.text, now),
                                       now, receivers, send, stale_after)
-            if settled:
+            if settled and not state.alerted:
                 set_fields(db, StageState, _key(name), alerted=True)
         elif not down and state.alerted:
             latest = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{name}:down'},

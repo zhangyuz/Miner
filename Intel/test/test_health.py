@@ -210,6 +210,19 @@ class HealthTest(IntelDbTestCase):
                           f'health:x:{minutes(40).isoformat()}'])
         self.assertEqual(len(self.send.calls), 3)
 
+    def test_new_outage_alerts_even_if_the_recovery_mail_failed(self):
+        """``alerted`` left set by an unsent recovery must not hide the next outage."""
+        self.stop_x_for(33)
+        record_ok(self.db, 'x', now=minutes(40))
+        self.send.result = False
+        self.check(minutes(40))                    # recovery mail fails: still alerted
+        self.assertTrue(self.state().alerted)
+        self.send.result = True
+        record_error(self.db, 'x', RuntimeError('all lists failing'), now=minutes(75))
+        alerts = self.check(minutes(75))
+        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{minutes(40).isoformat()}'])
+        self.assertIn('all lists failing', self.send.calls[-1][1])
+
     def test_mail_receivers_from_env(self):
         with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ' a@example.com, ,b@example.com '}):
             self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])

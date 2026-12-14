@@ -193,9 +193,10 @@ def items_fetched_since(db: Database, *, fetched_since: datetime, fetched_since_
 def list_stories(db: Database, *, since: datetime | None = None, ticker: str | None = None,
                  theme_id: str | None = None, breaking: bool | None = None,
                  limit: int = L.DEFAULT_LIMIT) -> list[StoryView]:
-    """Most recently active stories first; ``since`` is exclusive on ``last_seen``."""
+    """Most recently active live stories first (merged ones are left out; ``story_detail`` still
+    resolves them); ``since`` is exclusive on ``last_seen``."""
     limit = _limit(limit)
-    flt: dict[str, Any] = {}
+    flt: dict[str, Any] = {'merged_into': None}
     if since is not None:
         flt['last_seen'] = {'$gt': to_naive_utc(since)}
     if ticker is not None:
@@ -343,7 +344,7 @@ def search(db: Database, q: str, *, days: int = L.SEARCH_DEFAULT_DAYS, limit: in
 
     items = _find(db, ITEMS, flt(('title', 'text', 'ann.summary_zh'), 'tickers', {'published_at': {'$gte': start}}),
                   [('published_at', DESCENDING)], limit)
-    stories = _find(db, STORIES, flt(('title_zh',), 'tickers', {'last_seen': {'$gte': start}}),
+    stories = _find(db, STORIES, flt(('title_zh',), 'tickers', {'last_seen': {'$gte': start}, 'merged_into': None}),
                     [('last_seen', DESCENDING)], limit)
     # Merged themes are left out: their survivor carries the narrative (and usually the same words).
     themes = _find(db, THEMES, flt(('name_zh', 'name_en', 'description', 'keywords'), 'basket.symbol',

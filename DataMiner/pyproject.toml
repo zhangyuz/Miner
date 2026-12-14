@@ -19,6 +19,7 @@ dependencies = [
     "praw",
     "pycryptodome",
     "pycryptodomex",
+    "pydantic>=2.12",
     "pymongo",
     "pysocks",
     "pytz",

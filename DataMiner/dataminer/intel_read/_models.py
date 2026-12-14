@@ -100,6 +100,7 @@ class StoryView(View):
     tickers: list[str] = []
     primary_theme_id: str | None = None
     secondary_theme_ids: list[str] = []
+    merged_into: str | None = Field(default=None, description='folded into this story; hidden from lists')
 
 
 class StoryDetail(BaseModel):

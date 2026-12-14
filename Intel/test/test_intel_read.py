@@ -65,6 +65,14 @@ class IntelReadTest(IntelDbTestCase):
         self.assertEqual(([i.item_id for i in cut.items], cut.items_truncated), (['x:1001', 'x:1002'], True))
         self.assertIsNone(ir.story_detail(self.db, 'st_ffffffffffff'))
 
+    def test_merged_stories_are_hidden_from_lists_but_resolvable(self):
+        self.db.intel_story.insert_one({
+            'story_id': 'st_eeeeeeeeeeee', 'first_seen': S.BASE + timedelta(hours=9),
+            'last_seen': S.BASE + timedelta(hours=9), 'item_count': 0, 'author_count': 0,
+            'source_kinds': [], 'tickers': [], 'merged_into': S.ST_AI})
+        self.assertNotIn('st_eeeeeeeeeeee', [s.story_id for s in ir.list_stories(self.db)])
+        self.assertEqual(ir.story_detail(self.db, 'st_eeeeeeeeeeee').story.merged_into, S.ST_AI)
+
     def test_defaults_match_the_plan(self):
         def default(fn, name):
             return inspect.signature(fn).parameters[name].default

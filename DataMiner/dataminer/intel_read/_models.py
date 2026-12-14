@@ -88,7 +88,9 @@ class ItemPage(BaseModel):
 # ---------------------------------------------------------------- stories
 
 class StoryView(View):
-    OMITTED: ClassVar[frozenset[str]] = frozenset({'assigned_at'})    # pipeline marker
+    OMITTED: ClassVar[frozenset[str]] = frozenset({    # pipeline bookkeeping
+        'assigned_at', 'breaking_checked_at', 'breaking_checked_authors', 'breaking_check_requests',
+        'breaking_reason'})
     story_id: str
     first_seen: UtcTime
     last_seen: UtcTime

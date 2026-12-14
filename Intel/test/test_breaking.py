@@ -617,6 +617,25 @@ class TestDelivery(_Base):
         self.go(client, minute=12)
         self.assertEqual(len(self.sender.sent), 1)
 
+    def test_crash_resend_after_a_fold_keeps_confirmed_state_and_reason(self):
+        """Review B M3: the resend is built from the merge survivor, which must carry the flag first."""
+        loser = self.burst(3, start=4)
+        self.sender.ok = _Crash()
+        with self.assertRaises(_Crash):
+            self.go(fake(('', YES)))
+        old = self.story([self.item('early', -30, text='earlier chatter')])
+        for i in find(self.db, Item, {'story_id': loser}):
+            set_fields(self.db, Item, {'item_id': i.item_id}, story_id=old)
+        write_story(self.db, old, [member(i) for i in find(self.db, Item, {'story_id': old})])
+        set_fields(self.db, Story, {'story_id': loser}, merged_into=old, item_count=0, author_count=0,
+                   source_kinds=[], tickers=[])
+        self.sender.ok = True
+        res = self.go(fake(('', YES)), minute=11)
+        self.assertTrue(res.ok, res.errors)
+        [p] = self.sender.sent
+        self.assertEqual((p.story_id, p.confirmed, p.reason_zh, p.title_zh),
+                         (old, True, YES['reason'], YES['title_zh']))
+
     def test_crash_between_flag_and_claim(self):
         sid = self.burst(3)
         with mock.patch.object(brk, 'insert_new', side_effect=_Crash()):

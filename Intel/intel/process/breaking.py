@@ -469,6 +469,8 @@ class _Round:
                 continue
             try:
                 story = get(self.db, Story, story_id=self.root(alert.ref_id))
+                if story is not None and story.story_id != alert.ref_id and story.merged_into is None:
+                    story = self.move_flag(alert.ref_id, story)
                 items = self.items_of([story.story_id])[story.story_id] if story else []
                 if story is None or not items:
                     raise RuntimeError(f'story {alert.ref_id} has no members')

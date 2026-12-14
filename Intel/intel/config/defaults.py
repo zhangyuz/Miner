@@ -359,7 +359,10 @@ MaxTokens = Annotated[int, Field(ge=1, le=21_000)]
 
 
 class LlmRuntime(Section):
-    """How the LLM layer (WP0.2) calls models. Dict keys are exactly the purposes."""
+    """How the LLM layer (WP0.2) calls models. Dict keys are exactly the purposes.
+
+    ``timeout_s``: read timeout of one synchronous request per purpose (long outputs need minutes).
+    Requests that cost money are never resent, so a timed-out one is booked as an estimate."""
     effort: dict[str, Effort] = {
         'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
         'theme_assign': 'medium', 'theme_judge': 'high', 'brief': 'medium', 'video_summary': 'medium',
@@ -383,8 +386,6 @@ class LlmRuntime(Section):
         'claude-haiku-5-5': 0.1, 'claude-sonnet-5-5': 0.05, 'claude-opus-5-5': 0.05,
     }
     ledger_tz: str = 'America/New_York'      # day boundary of intel_llm_usage.date
-    # Read timeout per synchronous request; long outputs (up to 16k tokens) need minutes. Requests that
-    # cost money are never resent by the SDK, so a timeout is booked as an estimate instead.
     timeout_s: dict[str, Annotated[float, Field(gt=0, le=600)]] = {
         'annotate': 60.0, 'breaking_confirm': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
         'theme_judge': 180.0, 'brief': 420.0, 'video_summary': 420.0,

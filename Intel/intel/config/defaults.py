@@ -1120,7 +1120,8 @@ class ReplayCfg(Section):
     ``cool_off_minutes`` (the last repeats; a success starts over).
     ``share_scale``: GDELT daily share times this is the replay's ``mentions_w`` (articles per 100k monitored).
     ``horizons``: forward sessions graded (the live ``Call`` grades 5 and 20).
-    ``bootstrap_reps`` / ``bootstrap_seed``: cluster bootstrap (by ISO week) of the confidence intervals.
+    ``block_horizons``: intervals treat calls in blocks of whole weeks spanning at least this many horizons as one
+    observation (forward windows overlap across neighbouring blocks only).
     ``confidence``: two-sided level of the intervals.
     ``streak_gap_sessions``: a call counts as a new signal only after this many sessions without a call of the
     same theme and direction (the live rules call every day the score stays high).
@@ -1133,8 +1134,7 @@ class ReplayCfg(Section):
     cool_off_minutes: tuple[Positive, ...] = (15.0, 30.0, 60.0)
     share_scale: Positive = 100_000.0
     horizons: tuple[Count, ...] = (5, 20)
-    bootstrap_reps: Count = 2000
-    bootstrap_seed: int = 20261214
+    block_horizons: Count = 2
     confidence: Annotated[float, Field(gt=0, lt=1)] = 0.95
     sweep_emerging_min_ratio: tuple[Positive, ...] = (1.2, 1.5, 2.0, 2.5, 3.0)
     sweep_rise_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)

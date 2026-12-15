@@ -2,17 +2,18 @@
 
 A call's excess is signed by its direction (a fade hits when the basket lags the benchmark). Its matched
 baseline is the mean signed excess of every replay theme's basket on the same date and horizon; lift = call -
-baseline. Intervals come from a seeded bootstrap that resamples ISO weeks (calls of one week share most of
-their forward window).
+baseline. Intervals are block t-intervals: calls in a block of whole weeks spanning ``replay.block_horizons``
+horizons count as one observation, because calls whose forward windows overlap are not independent (calib plan
+ruling 22).
 """
 from __future__ import annotations
 
-import random
+import math
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
-from statistics import fmean
+from datetime import date, datetime
+from statistics import NormalDist, fmean
 
 from intel.config.defaults import ReplayCfg
 from intel.evaluate.replay_run import SIGN, ReplayCall
@@ -63,32 +64,50 @@ def iso_week(trade_date: str) -> str:
     return f'{year}-W{week:02d}'
 
 
-def _quantile(ordered: Sequence[float], q: float) -> float:
-    return ordered[round(q * (len(ordered) - 1))]
+BLOCK_ANCHOR = date(2024, 1, 1)
 
 
-def cluster_interval(values: Sequence[float], clusters: Sequence[Hashable], cfg: ReplayCfg) -> Interval:
-    """Percentile interval of the mean, resampling whole clusters with replacement (seeded)."""
-    sums: dict[Hashable, list[float]] = defaultdict(lambda: [0.0, 0])
-    for value, cluster in zip(values, clusters, strict=True):
-        sums[cluster][0] += value
-        sums[cluster][1] += 1
-    groups = list(sums.values())
-    rng = random.Random(cfg.bootstrap_seed)
-    means = []
-    for _ in range(cfg.bootstrap_reps):
-        picked = [groups[rng.randrange(len(groups))] for _ in groups]
-        means.append(sum(g[0] for g in picked) / sum(g[1] for g in picked))
-    means.sort()
-    tail = (1 - cfg.confidence) / 2
-    return Interval(_quantile(means, tail), _quantile(means, 1 - tail))
+def block_of(trade_date: str, horizon: int, cfg: ReplayCfg) -> int:
+    """The block of whole weeks (from the Monday ``BLOCK_ANCHOR``) at least ``block_horizons`` horizons long."""
+    weeks = math.ceil(cfg.block_horizons * horizon / 5)
+    days = (datetime.strptime(trade_date, '%Y%m%d').date() - BLOCK_ANCHOR).days
+    return days // (7 * weeks)
+
+
+def t_quantile(p: float, dof: int) -> float:
+    """Student t quantile from the four-term Cornish-Fisher expansion around the normal (Abramowitz-Stegun
+    26.7.5; 95% two-sided: within 0.04 at 2 degrees of freedom, 0.001 from 10)."""
+    z = NormalDist().inv_cdf(p)
+    terms = ((z ** 3 + z) / 4,
+             (5 * z ** 5 + 16 * z ** 3 + 3 * z) / 96,
+             (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / 384,
+             (79 * z ** 9 + 776 * z ** 7 + 1482 * z ** 5 - 1920 * z ** 3 - 945 * z) / 92160)
+    return z + sum(term / dof ** (i + 1) for i, term in enumerate(terms))
+
+
+def block_interval(values: Sequence[float], trade_dates: Sequence[str], horizon: int, cfg: ReplayCfg) -> Interval:
+    """t-interval of the mean with block sums as the observations (ratio estimator); unbounded with fewer than
+    two blocks."""
+    sums: dict[int, list[float]] = defaultdict(lambda: [0.0, 0])
+    for value, trade_date in zip(values, trade_dates, strict=True):
+        block = sums[block_of(trade_date, horizon, cfg)]
+        block[0] += value
+        block[1] += 1
+    k = len(sums)
+    if k < 2:
+        return Interval(-math.inf, math.inf)
+    n = sum(count for _, count in sums.values())
+    mean = sum(total for total, _ in sums.values()) / n
+    spread = k / (k - 1) * sum((total - mean * count) ** 2 for total, count in sums.values())
+    half = t_quantile(1 - (1 - cfg.confidence) / 2, k - 1) * math.sqrt(spread) / n
+    return Interval(mean - half, mean + half)
 
 
 @dataclass(frozen=True)
 class Summary:
     n: int
     themes: int
-    weeks: int
+    blocks: int
     hit_rate: float
     base_hit_rate: float
     mean_excess: float
@@ -99,16 +118,19 @@ class Summary:
 
 
 def summarise(graded: Sequence[Graded], cfg: ReplayCfg) -> Summary | None:
+    """One horizon's calls (the longest horizon present sets the blocks)."""
     if not graded:
         return None
-    weeks = [iso_week(g.call.trade_date) for g in graded]
+    horizon = max(g.horizon for g in graded)
+    dates = [g.call.trade_date for g in graded]
     hits = [float(g.hit) for g in graded]
     lifts = [g.lift for g in graded]
-    return Summary(n=len(graded), themes=len({g.call.key for g in graded}), weeks=len(set(weeks)),
+    return Summary(n=len(graded), themes=len({g.call.key for g in graded}),
+                   blocks=len({block_of(d, horizon, cfg) for d in dates}),
                    hit_rate=fmean(hits), base_hit_rate=fmean(g.base_hit for g in graded),
                    mean_excess=fmean(g.excess for g in graded), mean_baseline=fmean(g.baseline for g in graded),
-                   mean_lift=fmean(lifts), hit_ci=cluster_interval(hits, weeks, cfg),
-                   lift_ci=cluster_interval(lifts, weeks, cfg))
+                   mean_lift=fmean(lifts), hit_ci=block_interval(hits, dates, horizon, cfg),
+                   lift_ci=block_interval(lifts, dates, horizon, cfg))
 
 
 def grouped(graded: Iterable[Graded], label: Callable[[Graded], Hashable],

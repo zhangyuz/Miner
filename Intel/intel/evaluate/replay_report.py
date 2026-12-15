@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -107,17 +108,31 @@ def _grid(settings: IntelSettings) -> list[tuple[str, float, float]]:
         [(FADE, r, s) for r in cfg.sweep_fading_max_ratio for s in cfg.sweep_fade_min_score]
 
 
-def by_window(graded: Sequence[Graded], plan: ReplayPlan, settings: IntelSettings,
-              windows: Mapping[str, tuple[str, ...]]) -> dict[str, dict[int, Summary | None]]:
+def horizon_end(trade_date: str, horizon: int, trade_dates: Sequence[str]) -> str | None:
+    """The session a call's forward window ends on (``horizon`` sessions after it), or None past the dates."""
+    after = bisect_right(trade_dates, trade_date) + horizon - 1
+    return trade_dates[after] if after < len(trade_dates) else None
+
+
+Windows = Mapping[str, tuple[tuple[str, ...], date]]
+
+
+def sweep_windows(plan: ReplayPlan) -> dict[str, tuple[tuple[str, ...], date]]:
+    """Each sweep window's periods and the date its calls' forward windows must end before (an embargo: a
+    selection call is never graded on check-window prices, nor a fit call on coverage-break prices)."""
+    return {SELECT: ((SELECT,), plan.check_start), CHECK: ((CHECK,), plan.break_start), 'fit': (FIT, plan.break_start)}
+
+
+def by_window(graded: Sequence[Graded], plan: ReplayPlan, settings: IntelSettings, windows: Windows,
+              trade_dates: Sequence[str]) -> dict[str, dict[int, Summary | None]]:
     out = {}
-    for name, periods in windows.items():
-        inside = [g for g in graded if period_of(g.call.trade_date, plan) in periods]
+    for name, (periods, embargo) in windows.items():
+        limit = _ymd(embargo)
+        inside = [g for g in graded if period_of(g.call.trade_date, plan) in periods
+                  and (horizon_end(g.call.trade_date, g.horizon, trade_dates) or limit) < limit]
         out[name] = {h: summarise([g for g in inside if g.horizon == h], settings.replay)
                      for h in settings.replay.horizons}
     return out
-
-
-SWEEP_WINDOWS = {SELECT: (SELECT,), CHECK: (CHECK,), 'fit': FIT}
 
 
 def sweep(plan: ReplayPlan, days: Mapping[str, Sequence[Day]], table: ExcessTable, keys: Sequence[str],
@@ -127,13 +142,16 @@ def sweep(plan: ReplayPlan, days: Mapping[str, Sequence[Day]], table: ExcessTabl
         varied = with_thresholds(settings, direction, ratio, min_score)
         calls = [c for c in all_calls(plan, days, varied, GDELT) if c.direction == direction]
         graded = graded_signals(calls, table, keys, trade_dates, settings)
-        out.append(SweepPoint(direction, ratio, min_score, by_window(graded, plan, settings, SWEEP_WINDOWS)))
+        out.append(SweepPoint(direction, ratio, min_score,
+                              by_window(graded, plan, settings, sweep_windows(plan), trade_dates)))
     return out
 
 
 def suggest(points: Sequence[SweepPoint], settings: IntelSettings) -> dict[str, SweepPoint | None]:
     """Per direction, the grid point with the highest lower bound of selection-window lift at
-    ``replay.suggest_horizon`` among those with at least ``replay.min_suggest_calls`` selection calls."""
+    ``replay.suggest_horizon`` among those with at least ``replay.min_suggest_calls`` selection calls. The pick
+    is the best of ``grid_points`` tries (a multiple comparison): read its check-window result, not its own
+    bound."""
     cfg = settings.replay
     out: dict[str, SweepPoint | None] = {RISE: None, FADE: None}
     for point in points:
@@ -202,6 +220,7 @@ class ReplayResult:
     raw_calls: dict[str, dict[str, int]]
     sweep: list[SweepPoint]
     suggested: dict[str, SweepPoint | None]
+    grid_points: dict[str, int]
     weekdays: dict[str, dict[str, float]]
     norm_by_month: dict[str, float]
     calls: dict[str, list[ReplayCall]]
@@ -224,6 +243,7 @@ def run_replay(plan: ReplayPlan, points: Mapping[str, Sequence[VolumePoint]], ba
     return ReplayResult(themes=keys, missing=[t.key for t in plan.themes if t.key not in days],
                         trade_dates=len(trade_dates), rules=rules, raw_calls=raw, sweep=points_swept,
                         suggested=suggest(points_swept, settings),
+                        grid_points={d: sum(1 for p in points_swept if p.direction == d) for d in (RISE, FADE)},
                         weekdays=weekday_profile(days, kept[GDELT], plan), norm_by_month=monthly_norm(points),
                         calls=kept)
 

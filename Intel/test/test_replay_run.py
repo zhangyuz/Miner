@@ -1,6 +1,8 @@
 """WP6.2 replay engine, grading and report: look-ahead, call dedup, grading (synthetic data, no network)."""
 import csv
 import json
+import math
+import random
 import tempfile
 import unittest
 from dataclasses import replace
@@ -17,8 +19,8 @@ from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoi
                                           run_replay, suggest, weekday_profile, with_thresholds, write_outputs)
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
                                        forward_on, prepare_days, replay_calls, rescaled, stage_of, streak_starts)
-from intel.evaluate.replay_stats import (Graded, Interval, Summary, _quantile, cluster_interval, grade, grouped,
-                                         iso_week, summarise)
+from intel.evaluate.replay_stats import (Graded, Interval, Summary, block_interval, block_of, grade, grouped, iso_week,
+                                         summarise, t_quantile)
 from intel.ingest.gdelt import VolumePoint
 from intel.scoring.daily import close_as_of
 from intel.scoring.lifecycle import StageInputs
@@ -280,45 +282,73 @@ def graded(trade_date, excess, baseline=0.0, key='alpha', horizon=5, base_hit=0.
     return Graded(a_call(trade_date, key=key), horizon, excess, baseline, base_hit)
 
 
+def null_calls(seed, horizon, themes=3, n_sessions=660):
+    """Calls every session on ``themes`` themes whose daily excess is i.i.d. with mean 0 (overlapping windows)."""
+    rng = random.Random(seed)
+    days = [ymd(d) for d in weekdays(date(2024, 1, 1), n_sessions)]
+    values, dates = [], []
+    for _ in range(themes):
+        daily = [rng.gauss(0, 0.01) for _ in range(n_sessions + horizon)]
+        for i, day in enumerate(days):
+            values.append(sum(daily[i + 1:i + 1 + horizon]))
+            dates.append(day)
+    return values, dates
+
+
 class IntervalTest(unittest.TestCase):
     def test_iso_weeks(self):
         self.assertEqual(iso_week('20240101'), '2024-W01')
         self.assertEqual(iso_week('20241230'), '2025-W01')
 
-    def test_constant_values_give_a_point_and_one_week_gives_its_mean(self):
-        self.assertEqual(cluster_interval([0.02] * 6, ['a', 'b', 'c', 'a', 'b', 'c'], DEFAULTS.replay),
-                         Interval(0.02, 0.02))
-        one = cluster_interval([0.0, 0.1, 0.2], ['w', 'w', 'w'], DEFAULTS.replay)
-        self.assertAlmostEqual(one.low, 0.1)
-        self.assertAlmostEqual(one.high, 0.1)
+    def test_blocks_span_at_least_twice_the_horizon_in_whole_weeks(self):
+        cfg = DEFAULTS.replay
+        self.assertEqual(block_of('20240101', 5, cfg), block_of('20240112', 5, cfg))
+        self.assertNotEqual(block_of('20240112', 5, cfg), block_of('20240115', 5, cfg))
+        self.assertEqual(block_of('20240101', 20, cfg), block_of('20240223', 20, cfg))
+        self.assertNotEqual(block_of('20240223', 20, cfg), block_of('20240226', 20, cfg))
 
-    def test_the_interval_is_seeded_ordered_and_covers_the_mean(self):
-        values = [0.01 * (i % 7) - 0.02 for i in range(60)]
-        weeks = [f'w{i // 5}' for i in range(60)]
-        first = cluster_interval(values, weeks, DEFAULTS.replay)
-        self.assertEqual(first, cluster_interval(values, weeks, DEFAULTS.replay))
-        mean = sum(values) / len(values)
-        self.assertLess(first.low, mean)
-        self.assertGreater(first.high, mean)
-        cfg = DEFAULTS.replay.model_copy(update={'bootstrap_seed': 7})
-        self.assertNotEqual(first, cluster_interval(values, weeks, cfg))
+    def test_null_mean_intervals_cover_about_ninety_five_percent_at_both_horizons(self):
+        for horizon in DEFAULTS.replay.horizons:
+            covered = 0
+            for seed in range(300):
+                values, dates = null_calls(seed, horizon)
+                got = block_interval(values, dates, horizon, DEFAULTS.replay)
+                covered += got.low <= 0 <= got.high
+            with self.subTest(horizon=horizon):
+                self.assertGreaterEqual(covered / 300, 0.9)
+                self.assertLessEqual(covered / 300, 0.99)
+
+    def test_constant_values_give_a_point_and_one_block_gives_no_interval(self):
+        dates = ['20240101', '20240201', '20240301', '20240401']
+        self.assertEqual(block_interval([0.02] * 4, dates, 5, DEFAULTS.replay), Interval(0.02, 0.02))
+        one = block_interval([0.0, 0.1], ['20240101', '20240102'], 5, DEFAULTS.replay)
+        self.assertEqual(one, Interval(-math.inf, math.inf))
+
+    def test_the_interval_is_the_block_t_interval_of_the_mean(self):
+        values = [0.03, 0.01, -0.01, 0.05]
+        dates = ['20240101', '20240102', '20240115', '20240129']
+        got = block_interval(values, dates, 5, DEFAULTS.replay)
+        mean = 0.02
+        residuals = [0.03 + 0.01 - 2 * mean, -0.01 - mean, 0.05 - mean]
+        se = math.sqrt(3 / 2 * sum(r * r for r in residuals)) / 4
+        self.assertAlmostEqual(got.low, mean - t_quantile(0.975, 2) * se)
+        self.assertAlmostEqual(got.high, mean + t_quantile(0.975, 2) * se)
+        narrow = block_interval(values, dates, 5, DEFAULTS.replay.model_copy(update={'confidence': 0.5}))
+        self.assertLess(got.low, narrow.low)
+        self.assertLess(narrow.high, got.high)
+        with self.assertRaises(ValueError):
+            block_interval([0.1, 0.2], ['20240101'], 5, DEFAULTS.replay)
+
+    def test_t_quantiles(self):
+        self.assertAlmostEqual(t_quantile(0.975, 2), 4.303, delta=0.04)
+        self.assertAlmostEqual(t_quantile(0.975, 10), 2.228, delta=0.001)
+        self.assertAlmostEqual(t_quantile(0.975, 30), 2.042, delta=0.002)
+        self.assertAlmostEqual(t_quantile(0.75, 30), 0.683, delta=0.002)
 
     def test_zero_excess_is_not_a_hit_for_the_call_or_its_peers(self):
         table = {('alpha', '20240405', 5): 0.0, ('beta', '20240405', 5): 0.0}
         got, = grade([a_call('20240405')], table, ['alpha', 'beta'], 5)
         self.assertEqual((got.hit, got.base_hit), (False, 0.0))
-
-    def test_quantiles_and_wider_intervals_at_higher_confidence(self):
-        self.assertEqual([_quantile([0, 1, 2, 3, 4], q) for q in (0.0, 0.3, 0.5, 1.0)], [0, 1, 2, 4])
-        values = [0.01 * (i % 7) - 0.02 for i in range(60)]
-        weeks = [f'w{i // 3}' for i in range(60)]
-        wide = cluster_interval(values, weeks, DEFAULTS.replay)
-        narrow = cluster_interval(values, weeks, DEFAULTS.replay.model_copy(update={'confidence': 0.5}))
-        self.assertLess(wide.low, narrow.low)
-        self.assertLess(narrow.low, narrow.high)
-        self.assertLess(narrow.high, wide.high)
-        with self.assertRaises(ValueError):
-            cluster_interval([0.1, 0.2], ['w'], DEFAULTS.replay)
 
     def test_groups_come_in_label_order(self):
         rows = [graded('20240401', 0.01, key='beta'), graded('20240402', 0.02), graded('20240403', 0.03, key='beta')]
@@ -330,7 +360,7 @@ class IntervalTest(unittest.TestCase):
         rows = [graded('20240401', 0.03, 0.01), graded('20240402', -0.01, 0.01, key='beta'),
                 graded('20240410', 0.05, 0.0, base_hit=0.25)]
         got = summarise(rows, DEFAULTS.replay)
-        self.assertEqual((got.n, got.themes, got.weeks), (3, 2, 2))
+        self.assertEqual((got.n, got.themes, got.blocks), (3, 2, 2))
         self.assertAlmostEqual(got.hit_rate, 2 / 3)
         self.assertAlmostEqual(got.base_hit_rate, 1.25 / 3)
         self.assertAlmostEqual(got.mean_excess, 0.07 / 3)
@@ -340,7 +370,7 @@ class IntervalTest(unittest.TestCase):
 
 
 def summary(n, low):
-    return Summary(n=n, themes=1, weeks=1, hit_rate=0.5, base_hit_rate=0.5, mean_excess=0.0, mean_baseline=0.0,
+    return Summary(n=n, themes=1, blocks=1, hit_rate=0.5, base_hit_rate=0.5, mean_excess=0.0, mean_baseline=0.0,
                    mean_lift=low + 0.01, hit_ci=Interval(0, 1), lift_ci=Interval(low, low + 0.02))
 
 
@@ -375,11 +405,25 @@ class ReportPartsTest(unittest.TestCase):
 
     def test_windows_split_by_horizon(self):
         plan = plan_with([a_theme()])
-        rows = [graded('20240105', 0.01), graded('20240105', 0.03, horizon=20), graded('20240210', 0.05),
+        dates = [ymd(d) for d in weekdays(date(2023, 12, 1), 120)]
+        rows = [graded('20240105', 0.01), graded('20240105', 0.03, horizon=20), graded('20240212', 0.05),
                 graded('20231229', 0.07)]
-        got = replay_report.by_window(rows, plan, DEFAULTS, {'all': (SELECT, CHECK)})
+        got = replay_report.by_window(rows, plan, DEFAULTS, {'all': ((SELECT, CHECK), plan.break_start)}, dates)
         self.assertEqual((got['all'][5].n, got['all'][20].n), (2, 1))
         self.assertAlmostEqual(got['all'][5].mean_excess, 0.03)
+
+    def test_a_call_whose_forward_window_reaches_the_next_window_is_left_out(self):
+        plan = plan_with([a_theme()])
+        dates = [ymd(d) for d in weekdays(date(2023, 12, 1), 120)]
+        last_select = [d for d in dates if d < '20240201']
+        clean, edge = last_select[-6], last_select[-5]
+        rows = [graded(clean, 0.01), graded(edge, 0.02), graded(clean, 0.03, horizon=20), graded('20240201', 0.04)]
+        got = replay_report.by_window(rows, plan, DEFAULTS, replay_report.sweep_windows(plan), dates)
+        self.assertEqual((got[SELECT][5].n, got[SELECT][5].mean_excess), (1, 0.01))
+        self.assertIsNone(got[SELECT][20])
+        self.assertEqual((got[CHECK][5].n, got[CHECK][5].mean_excess), (1, 0.04))
+        self.assertEqual(replay_report.horizon_end(clean, 5, dates), last_select[-1])
+        self.assertIsNone(replay_report.horizon_end(dates[-3], 5, dates))
 
     def test_weekday_profile_and_monthly_norm(self):
         plan = plan_with([a_theme()])
@@ -406,7 +450,7 @@ def scenario_share(day):
 
 def small(settings=DEFAULTS) -> IntelSettings:
     raw = settings.model_dump()
-    raw['replay'].update(bootstrap_reps=50, sweep_emerging_min_ratio=[1.5, 2.0], sweep_rise_min_score=[0.5],
+    raw['replay'].update(suggest_horizon=5, sweep_emerging_min_ratio=[1.5, 2.0], sweep_rise_min_score=[0.5],
                          sweep_fading_max_ratio=[0.8], sweep_fade_min_score=[0.5], min_suggest_calls=1)
     return IntelSettings.model_validate(raw)
 
@@ -432,6 +476,7 @@ class RunReplayTest(unittest.TestCase):
         self.assertGreater(fit.mean_lift, 0)
         self.assertEqual(got.calls[PRODUCTION], [c for c in got.calls[PRODUCTION] if c.direction == 'fade'])
         self.assertEqual(len(got.sweep), 3)
+        self.assertEqual(got.grid_points, {'rise': 2, 'fade': 1})
         self.assertIsNotNone(got.suggested['rise'])
         self.assertEqual(set(got.norm_by_month), {f'2023-{m:02d}' for m in range(9, 13)} |
                          {f'2024-{m:02d}' for m in range(1, 10)})
@@ -452,15 +497,16 @@ class RunReplayTest(unittest.TestCase):
         late = [c for c in starts if period_of(c.trade_date, plan) == BREAK and c.direction == 'rise']
         self.assertGreater(len(late), 0)
         self.assertEqual(got.rules[GDELT]['break'][('rise', 5)].n, len(late))
+        dates = replay_report.replay_dates(bars, plan, settings)
+
+        def clean_fit(direction):
+            return [c for c in starts if c.direction == direction and period_of(c.trade_date, plan) in (SELECT, CHECK)
+                    and replay_report.horizon_end(c.trade_date, 5, dates) < '20240501']
         default_rise = next(p for p in got.sweep if p.direction == 'rise' and p.ratio == 1.5)
-        fit_rises = [c for c in starts if c.direction == 'rise' and period_of(c.trade_date, plan) in (SELECT, CHECK)]
-        self.assertEqual(default_rise.windows['fit'][5].n, len(fit_rises))
         fade_point = next(p for p in got.sweep if p.direction == 'fade')
-        fit_fades = [c for c in starts if c.direction == 'fade' and period_of(c.trade_date, plan) in (SELECT, CHECK)]
-        self.assertNotEqual(len(fit_fades), len(fit_rises))
-        self.assertEqual(fade_point.windows['fit'][5].n, len(fit_fades))
-        self.assertEqual(default_rise.windows['select'][20].n + default_rise.windows['check'][20].n,
-                         default_rise.windows['fit'][20].n)
+        self.assertNotEqual(len(clean_fit('fade')), len(clean_fit('rise')))
+        self.assertEqual(default_rise.windows['fit'][5].n, len(clean_fit('rise')))
+        self.assertEqual(fade_point.windows['fit'][5].n, len(clean_fit('fade')))
 
     def test_replay_dates_and_graded_dates_follow_the_plan_bounds(self):
         plan = scenario_plan().model_copy(update={'end': date(2024, 6, 3)})

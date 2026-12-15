@@ -111,6 +111,21 @@ nothing to any Mongo.
     half checks the pick. (e) The GDELT-adapted stage takes emerging only when the fading rule itself does not
     match (a stage kept from the day before does not block it). (f) Price confirmation in the replay uses the
     live loader logic through `price.confirm_with` with in-memory bars.
+22. **Replay intervals and embargo (review I1, minor 2; replaces the bootstrap of ruling 20).** Calls of one
+    horizon are grouped in blocks of whole weeks spanning `replay.block_horizons` (2) horizons (2 weeks at 5,
+    8 weeks at 20) and the interval is the block t-interval of the mean (block sums as observations). An ISO-week
+    bootstrap covered a null mean only 60-80% at 20 sessions; a percentile block bootstrap still about 86% with
+    ~20 blocks; the t form covers 90-99% at both horizons in a seeded null simulation (the test). A sweep window
+    counts a call only if its forward window ends before the next window starts (selection before
+    `check_start`, check and fit before `break_start`), and `grid_points` reports how many points the pick was
+    chosen from: its own bound is optimistic, the check window is the honest read.
+23. **Level-neutral GDELT scores (review I2).** GDELT share × `replay.share_scale` is not our weighted-mention
+    level: big themes sat above `scores.high_level_mentions` every day, which zeroed the rise `attn_ratio` term.
+    Rule set B scores level-neutral inputs: the rise `attn_ratio` term is undamped (`mentions_w` 0) and the
+    fade `decel_from_high` level factor is 1 (today and the peak rescaled so the peak is at
+    `high_level_mentions`). Rule set A stays verbatim. `summary.json` `levels` counts the fit-window theme-days
+    at or above `high_level_mentions`, below `fading_min_peak_mentions` (fading closed in both rule sets) and
+    without an `attn_ratio` (below `attention.min_long_ewma`).
 
 ## Review focus
 

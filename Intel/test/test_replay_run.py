@@ -20,8 +20,8 @@ from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoi
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
                                        forward_on, prepare_days, replay_calls, rescaled, scored_row, stage_of,
                                        streak_starts)
-from intel.evaluate.replay_stats import (Graded, Interval, Summary, block_interval, block_of, grade, grouped, iso_week,
-                                         summarise, t_quantile)
+from intel.evaluate.replay_stats import (Graded, Interval, Summary, block_interval, block_of, grade, grouped, summarise,
+                                         t_quantile)
 from intel.ingest.gdelt import VolumePoint
 from intel.scoring.daily import close_as_of
 from intel.scoring.lifecycle import StageInputs
@@ -337,10 +337,6 @@ def null_calls(seed, horizon, themes=3, n_sessions=660):
 
 
 class IntervalTest(unittest.TestCase):
-    def test_iso_weeks(self):
-        self.assertEqual(iso_week('20240101'), '2024-W01')
-        self.assertEqual(iso_week('20241230'), '2025-W01')
-
     def test_blocks_span_at_least_twice_the_horizon_in_whole_weeks(self):
         cfg = DEFAULTS.replay
         self.assertEqual(block_of('20240101', 5, cfg), block_of('20240112', 5, cfg))

@@ -59,11 +59,6 @@ class Interval:
     high: float
 
 
-def iso_week(trade_date: str) -> str:
-    year, week, _ = datetime.strptime(trade_date, '%Y%m%d').isocalendar()
-    return f'{year}-W{week:02d}'
-
-
 BLOCK_ANCHOR = date(2024, 1, 1)
 
 

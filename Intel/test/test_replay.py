@@ -163,6 +163,9 @@ class FetchTest(unittest.TestCase):
         until = start + timedelta(minutes=DEFAULTS.replay.cool_off_minutes[0] - 1)
         got = replay.fetch_all(fake, plan, DEFAULTS, pause=pauses.append, clock=lambda: start, until=until)
         self.assertEqual((sorted(got.points), got.missing, pauses), (['alpha'], ['beta', 'gamma'], []))
+        on_time = replay.fetch_all(FakeTimeline(rate_limits=[True]), plan, DEFAULTS, pause=pauses.append,
+                                   clock=lambda: start, until=until + timedelta(minutes=1))
+        self.assertEqual((on_time.missing, pauses), ([], [60 * DEFAULTS.replay.cool_off_minutes[0]]))
 
     def test_the_replay_client_makes_one_attempt_and_spans_the_replay_window(self):
         got = replay.settings_with_cache('/tmp/c', base=DEFAULTS.model_copy(

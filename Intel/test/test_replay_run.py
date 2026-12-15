@@ -18,15 +18,15 @@ from intel.evaluate.replay_data import ReplayTheme, read_points, theme_id
 from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoint, monthly_norm, period_of,
                                           run_replay, suggest, weekday_profile, with_thresholds, write_outputs)
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
-                                       forward_on, prepare_days, replay_calls, rescaled, scored_row, stage_of,
-                                       streak_starts)
+                                       forward_on, level_neutral, prepare_days, replay_calls, rescaled, scored_row,
+                                       stage_of, streak_starts)
 from intel.evaluate.replay_stats import (Graded, Interval, Summary, block_interval, block_of, grade, grouped, summarise,
                                          t_quantile)
 from intel.ingest.gdelt import VolumePoint
 from intel.scoring.daily import close_as_of
 from intel.scoring.lifecycle import StageInputs
 from intel.scoring.price import Bar, forward_excess, load_bars, load_span
-from intel.scoring.scores import Score
+from intel.scoring.scores import Score, ScoreInputs
 
 from _intel_testdb import IntelDbTestCase, test_mongo_uri
 from test_price import insert_bars, weekdays, ymd
@@ -161,6 +161,28 @@ class LevelNeutralTest(unittest.TestCase):
         self.assertGreater(production, 0.0)
         self.assertAlmostEqual(day.gdelt_fade.contributions['decel_from_high'],
                                production / (peak / DEFAULTS.scores.high_level_mentions))
+
+    def test_level_neutral_leaves_unknown_levels_alone(self):
+        def x(mentions, peak):
+            return ScoreInputs(mentions_w=mentions, authors=None, new_authors=None, diffusion=None,
+                               diffusion_before=None, disagreement=None, sentiment=None, sentiment_extreme=None,
+                               attn_ratio=2.0, attn_accel=None, rs_spy_5d=None, rs_spy_20d=None, rs_change=None,
+                               age_days=None, reactivated=None, peak_mentions=peak)
+        cfg = DEFAULTS.scores
+        for unknown in (x(None, 50.0), x(10.0, None), x(10.0, 0.0)):
+            with self.subTest(mentions=unknown.mentions_w, peak=unknown.peak_mentions):
+                self.assertEqual(level_neutral(unknown, cfg)[1], unknown)
+        rise, fade = level_neutral(x(10.0, 400.0), cfg)
+        self.assertEqual(rise.mentions_w, 0.0)
+        self.assertEqual((fade.mentions_w, fade.peak_mentions), (2.5, cfg.high_level_mentions))
+
+    def test_level_counts_at_the_edges(self):
+        plan = plan_with([a_theme()], fit_start='2024-01-01', check_start='2024-01-15', break_start='2024-03-01',
+                         end='2024-06-01')
+        high, gate = DEFAULTS.scores.high_level_mentions, DEFAULTS.lifecycle.fading_min_peak_mentions
+        days = {'alpha': [a_day(0, mentions=high, peak=gate), a_day(1, mentions=high - 1, peak=gate - 1)]}
+        got = replay_report.level_counts(days, plan, DEFAULTS)
+        self.assertEqual((got['theme_days'], got['high_level'], got['below_fading_peak']), (2, 1, 1))
 
     def test_level_counts_over_the_fit_window(self):
         plan = plan_with([a_theme()], fit_start='2024-04-01', check_start='2024-04-15', break_start='2024-05-01',
@@ -377,10 +399,19 @@ class IntervalTest(unittest.TestCase):
             block_interval([0.1, 0.2], ['20240101'], 5, DEFAULTS.replay)
 
     def test_t_quantiles(self):
-        self.assertAlmostEqual(t_quantile(0.975, 2), 4.303, delta=0.04)
-        self.assertAlmostEqual(t_quantile(0.975, 10), 2.228, delta=0.001)
-        self.assertAlmostEqual(t_quantile(0.975, 30), 2.042, delta=0.002)
-        self.assertAlmostEqual(t_quantile(0.75, 30), 0.683, delta=0.002)
+        self.assertAlmostEqual(t_quantile(0.975, 2), 4.3027, delta=0.04)
+        self.assertAlmostEqual(t_quantile(0.975, 3), 3.1824, delta=0.005)
+        self.assertAlmostEqual(t_quantile(0.975, 5), 2.5706, delta=0.0005)
+        self.assertAlmostEqual(t_quantile(0.975, 6), 2.44691, delta=0.00012)
+        self.assertAlmostEqual(t_quantile(0.975, 10), 2.22814, delta=0.00005)
+        self.assertAlmostEqual(t_quantile(0.975, 30), 2.04227, delta=0.00005)
+        self.assertAlmostEqual(t_quantile(0.75, 3), 0.76489, delta=0.0002)
+        self.assertAlmostEqual(t_quantile(0.75, 30), 0.68276, delta=0.00005)
+
+    def test_two_blocks_give_a_finite_interval(self):
+        got = block_interval([0.01, 0.03], ['20240101', '20240115'], 5, DEFAULTS.replay)
+        self.assertAlmostEqual(got.low, 0.02 - t_quantile(0.975, 1) * 0.01)
+        self.assertAlmostEqual(got.high, 0.02 + t_quantile(0.975, 1) * 0.01)
 
     def test_zero_excess_is_not_a_hit_for_the_call_or_its_peers(self):
         table = {('alpha', '20240405', 5): 0.0, ('beta', '20240405', 5): 0.0}
@@ -461,6 +492,8 @@ class ReportPartsTest(unittest.TestCase):
         self.assertEqual((got[CHECK][5].n, got[CHECK][5].mean_excess), (1, 0.04))
         self.assertEqual(replay_report.horizon_end(clean, 5, dates), last_select[-1])
         self.assertIsNone(replay_report.horizon_end(dates[-3], 5, dates))
+        self.assertIsNone(replay_report.horizon_end(dates[-5], 5, dates))
+        self.assertEqual(replay_report.horizon_end(dates[-6], 5, dates), dates[-1])
 
     def test_weekday_profile_and_monthly_norm(self):
         plan = plan_with([a_theme()])

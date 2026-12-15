@@ -8,19 +8,23 @@ from unittest.mock import patch
 
 from intel.config import DEFAULTS
 from intel.evaluate import replay
-from intel.ingest.gdelt import GdeltRateLimited, VolumePoint, build_query
+from intel.ingest.gdelt import GdeltError, GdeltRateLimited, VolumePoint, build_query
 
 
 class FakeTimeline:
     """Answers ``timeline`` from a share function of the day; records every window asked."""
 
-    def __init__(self, share=lambda day: 0.001, norm=100_000, fail_on=()):
+    def __init__(self, share=lambda day: 0.001, norm=100_000, fail_on=(), error=None, rate_limits=()):
         self.share, self.norm, self.fail_on = share, norm, set(fail_on)
+        self.error = error or GdeltRateLimited('429')
+        self.rate_limits = list(rate_limits)
         self.asked: list[tuple[str, datetime, datetime]] = []
 
     def timeline(self, query, start, end, resolution='day', *, deadline=None):
         self.asked.append((query, start, end))
         if query in self.fail_on:
+            raise self.error
+        if self.rate_limits and self.rate_limits.pop(0):
             raise GdeltRateLimited('429')
         out, day = [], start
         while day < end:
@@ -73,6 +77,18 @@ class PlanFileTest(unittest.TestCase):
             with self.subTest(same=same), self.assertRaises(ValueError):
                 plan_with([a_theme()], **same)
 
+    def test_at_most_the_configured_keywords_query_gdelt_and_dropped_ones_are_recorded(self):
+        limit = DEFAULTS.replay.max_keywords
+        with self.assertRaises(ValueError):
+            plan_with([a_theme(keywords=tuple(f'term {n}' for n in range(limit + 1)))])
+        theme = {**a_theme(keywords=tuple(f'term {n}' for n in range(limit))), 'dropped_keywords': ['term x']}
+        self.assertEqual(plan_with([theme]).themes[0].dropped_keywords, ['term x'])
+
+    def test_the_spec_examples_come_first_in_the_packaged_file(self):
+        keys = [t.key for t in replay.load_plan().themes]
+        self.assertEqual(keys[:8], ['ai_compute', 'nuclear', 'glp1', 'tariffs', 'quantum', 'gold', 'btc_miners',
+                                    'regional_banks'])
+
     def test_keywords_without_a_usable_gdelt_term_are_refused(self):
         with self.assertRaises(ValueError):
             plan_with([a_theme(keywords=('AI', '算力'))])
@@ -113,17 +129,55 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(len(points), (date(2024, 4, 1) - date(2023, 10, 1)).days)
         self.assertEqual({q for q, _, _ in fake.asked}, {build_query(['alpha rally'], DEFAULTS.gdelt_client)})
 
-    def test_a_rate_limited_theme_is_reported_and_the_others_are_fetched(self):
+    def test_a_failed_query_is_reported_and_the_others_are_fetched(self):
         plan = plan_with([a_theme(), a_theme(key='beta', keywords=('beta boom',))])
-        fake = FakeTimeline(fail_on={build_query(['alpha rally'], DEFAULTS.gdelt_client)})
-        got = replay.fetch_all(fake, plan, DEFAULTS)
+        fake = FakeTimeline(fail_on={build_query(['alpha rally'], DEFAULTS.gdelt_client)},
+                            error=GdeltError('bad query'))
+        got = replay.fetch_all(fake, plan, DEFAULTS, pause=self.fail_if_paused)
         self.assertEqual(sorted(got.points), ['beta'])
         self.assertEqual(got.missing, ['alpha'])
+
+    def fail_if_paused(self, seconds):
+        self.fail(f'paused {seconds} s')
+
+    def test_rate_limits_pause_for_growing_cool_offs_and_a_success_resets_them(self):
+        plan = plan_with([a_theme(), a_theme(key='beta', keywords=('beta boom',)),
+                          a_theme(key='gamma', keywords=('gamma wave',))])
+        fake = FakeTimeline(rate_limits=[True, True, True, True, False, True, False, False])
+        pauses = []
+        with self.assertLogs('intel.evaluate.replay_data', 'INFO') as logs:
+            got = replay.fetch_all(fake, plan, DEFAULTS, pause=pauses.append, clock=lambda: datetime(2026, 12, 15))
+        minutes = DEFAULTS.replay.cool_off_minutes
+        self.assertEqual(pauses, [60 * m for m in (*minutes, minutes[-1], minutes[0])])
+        self.assertEqual((sorted(got.points), got.missing), (['alpha', 'beta', 'gamma'], []))
+        text = '\n'.join(logs.output)
+        self.assertIn('3/3 themes fetched, 0 missing', text)
+        self.assertIn(f'next request at 2026-12-15 00:{minutes[0]:02.0f}', text)
+
+    def test_a_cool_off_past_the_deadline_stops_and_reports_the_rest_missing(self):
+        plan = plan_with([a_theme(), a_theme(key='beta', keywords=('beta boom',)),
+                          a_theme(key='gamma', keywords=('gamma wave',))])
+        fake = FakeTimeline(rate_limits=[False, True])
+        pauses = []
+        start = datetime(2026, 12, 15)
+        until = start + timedelta(minutes=DEFAULTS.replay.cool_off_minutes[0] - 1)
+        got = replay.fetch_all(fake, plan, DEFAULTS, pause=pauses.append, clock=lambda: start, until=until)
+        self.assertEqual((sorted(got.points), got.missing, pauses), (['alpha'], ['beta', 'gamma'], []))
+
+    def test_the_replay_client_makes_one_attempt_and_spans_the_replay_window(self):
+        got = replay.settings_with_cache('/tmp/c', base=DEFAULTS.model_copy(
+            update={'replay': DEFAULTS.replay.model_copy(update={'gdelt_window_days': 1200})}))
+        self.assertEqual(got.gdelt_client.max_attempts, 1)
+        self.assertEqual(got.gdelt.max_timespan_days, 1200)
+        self.assertEqual(got.gdelt_client.chunk_hours['day'], 1200 * 24)
+        short = replay.settings_with_cache('/tmp/c')
+        self.assertEqual((short.gdelt.max_timespan_days, short.gdelt_client.chunk_hours['day']),
+                         (DEFAULTS.gdelt.max_timespan_days, DEFAULTS.gdelt_client.chunk_hours['day']))
 
 
 class FetchCliTest(unittest.TestCase):
     def test_fetch_builds_a_client_on_the_given_cache_and_reports_missing_themes(self):
-        fake = FakeTimeline(fail_on={build_query(['beta boom'], DEFAULTS.gdelt_client)})
+        fake = FakeTimeline(fail_on={build_query(['beta boom'], DEFAULTS.gdelt_client)}, error=GdeltError('bad'))
         with tempfile.TemporaryDirectory() as tmp:
             themes = Path(tmp) / 'themes.json'
             themes.write_text(plan_with([a_theme(), a_theme(key='beta', keywords=('beta boom',))]).model_dump_json())
@@ -157,6 +211,15 @@ class FetchCliTest(unittest.TestCase):
             with self.subTest(argv=argv), self.assertRaises(SystemExit):
                 replay.main(argv)
         self.assertEqual(replay._parser().description, replay.__doc__.split('\n')[0])
+
+    def test_fetch_stops_at_the_given_deadline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            themes = Path(tmp) / 'themes.json'
+            themes.write_text(plan_with([a_theme()]).model_dump_json())
+            with patch.object(replay, 'GdeltClient', return_value=FakeTimeline()), \
+                    patch.object(replay, 'fetch_all', wraps=replay.fetch_all) as fetch:
+                replay.main(['fetch', '--themes', str(themes), '--cache', tmp, '--until', '2026-12-15T08:00-05:00'])
+        self.assertEqual(fetch.call_args.kwargs['until'], datetime(2026, 12, 15, 13))
 
     def test_fetch_of_every_theme_exits_zero(self):
         with tempfile.TemporaryDirectory() as tmp:

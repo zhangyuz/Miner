@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import logging
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from pymongo import MongoClient
 from pymongo.database import Database
@@ -38,7 +38,7 @@ __all__ = ['Fetched', 'ReplayPlan', 'ReplayTheme', 'fetch_all', 'fetch_points', 
 def _fetch(args: argparse.Namespace) -> int:
     plan = load_plan(args.themes)
     settings = settings_with_cache(args.cache, min_interval_s=args.min_interval)
-    got = fetch_all(GdeltClient(settings), plan, settings)
+    got = fetch_all(GdeltClient(settings), plan, settings, until=args.until)
     log.info('fetched %d themes; missing %s', len(got.points), got.missing)
     if args.out:
         write_points(args.out, got)
@@ -70,6 +70,12 @@ def _run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _utc(text: str) -> datetime:
+    """An ISO time (naive: already UTC) as naive UTC."""
+    value = datetime.fromisoformat(text)
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
 def _spacing(text: str) -> float:
     value = float(text)
     if value < DEFAULTS.gdelt.min_interval_s:
@@ -85,6 +91,7 @@ def _parser() -> argparse.ArgumentParser:
     fetch.add_argument('--cache', required=True, help='GDELT disk cache directory')
     fetch.add_argument('--min-interval', type=_spacing, help='seconds between GDELT requests (>= the default)')
     fetch.add_argument('--out', help='write the fetched points to this JSON file')
+    fetch.add_argument('--until', type=_utc, help='stop when a cool-off would end after this ISO time')
     fetch.set_defaults(run=_fetch)
     run = sub.add_parser('run', help='replay from fetched points and daily bars; write the results')
     run.add_argument('--themes', default=str(REPLAY_THEMES))

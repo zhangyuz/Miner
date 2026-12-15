@@ -1113,7 +1113,11 @@ class AfterCloseCfg(Section):
 class ReplayCfg(Section):
     """WP6.2 GDELT historical replay (spec §6 历史回放): research settings, never read by the live pipeline.
 
-    ``gdelt_window_days``: longest GDELT request window (the client refuses longer than ``gdelt.max_timespan_days``).
+    ``gdelt_window_days``: longest GDELT request window; the replay's client cap (``gdelt.max_timespan_days``,
+    ``gdelt_client.chunk_hours['day']``) is raised to it for the replay only.
+    ``max_keywords``: OR terms per replay query at most (lighter GDELT queries).
+    ``client_attempts``: tries per replay request; a rate limit then pauses the whole fetch for the next of
+    ``cool_off_minutes`` (the last repeats; a success starts over).
     ``share_scale``: GDELT daily share times this is the replay's ``mentions_w`` (articles per 100k monitored).
     ``horizons``: forward sessions graded (the live ``Call`` grades 5 and 20).
     ``bootstrap_reps`` / ``bootstrap_seed``: cluster bootstrap (by ISO week) of the confidence intervals.
@@ -1124,6 +1128,9 @@ class ReplayCfg(Section):
     calls a grid point needs before it can be suggested; ``suggest_horizon``: the horizon whose lift ranks them.
     """
     gdelt_window_days: Count = 365
+    max_keywords: Count = 3
+    client_attempts: Count = 1
+    cool_off_minutes: tuple[Positive, ...] = (15.0, 30.0, 60.0)
     share_scale: Positive = 100_000.0
     horizons: tuple[Count, ...] = (5, 20)
     bootstrap_reps: Count = 2000

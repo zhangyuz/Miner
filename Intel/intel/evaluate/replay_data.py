@@ -4,7 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Sequence
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -14,8 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
-from intel.contracts import Symbol
-from intel.ingest.gdelt import GdeltError, Resolution, VolumePoint, build_query
+from intel.contracts import Symbol, utcnow
+from intel.ingest.gdelt import (GdeltDeadlineExceeded, GdeltError, GdeltRateLimited, Resolution, VolumePoint,
+                                build_query)
 from intel.scoring.gdelt_breadth import Timeline
 
 log = logging.getLogger(__name__)
@@ -25,13 +27,16 @@ MIN_BASKET, MAX_BASKET = 5, 15
 
 
 class ReplayTheme(BaseModel):
-    """``polarity``: +1 when heat around the theme is good for its basket, -1 when it is bad."""
+    """``polarity``: +1 when heat around the theme is good for its basket, -1 when it is bad. ``keywords``: the
+    GDELT query terms (at most ``replay.max_keywords``); ``dropped_keywords``: terms left out of the query to
+    keep it light (recorded, never used)."""
     model_config = ConfigDict(extra='forbid', frozen=True)
     key: str = Field(pattern=r'^[a-z0-9_]+$')
     name_zh: str
     name_en: str
     polarity: Literal[1, -1]
     keywords: list[str] = Field(min_length=1)
+    dropped_keywords: list[str] = []
     basket: list[Symbol] = Field(min_length=MIN_BASKET, max_length=MAX_BASKET)
 
     @model_validator(mode='after')
@@ -62,6 +67,8 @@ class ReplayPlan(BaseModel):
         if len(set(keys)) != len(keys):
             raise ValueError('theme keys repeat')
         for theme in self.themes:
+            if len(theme.keywords) > DEFAULTS.replay.max_keywords:
+                raise ValueError(f'{theme.key}: more than {DEFAULTS.replay.max_keywords} query keywords')
             build_query(theme.keywords, DEFAULTS.gdelt_client)
         return self
 
@@ -107,24 +114,52 @@ class Fetched:
     missing: list[str] = field(default_factory=list)
 
 
-def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings,
-              themes: Sequence[ReplayTheme] | None = None) -> Fetched:
+def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings, *,
+              pause: Callable[[float], None] = time.sleep, clock: Callable[[], datetime] = utcnow,
+              until: datetime | None = None) -> Fetched:
+    """Every theme in plan order, one request at a time. A rate limit or deadline pauses the whole fetch for
+    the next ``replay.cool_off_minutes`` and retries the theme; a cool-off that would end after ``until`` stops
+    the fetch with the rest missing. A query error leaves the theme missing."""
     out = Fetched()
-    for theme in themes or plan.themes:
-        try:
-            out.points[theme.key] = fetch_points(client, theme, plan, settings)
-        except GdeltError as exc:
-            log.warning('GDELT gave no answer for %s: %r', theme.key, exc)
-            out.missing.append(theme.key)
+    cool_offs = settings.replay.cool_off_minutes
+    strikes = 0
+    themes = list(plan.themes)
+    for index, theme in enumerate(themes):
+        while True:
+            try:
+                out.points[theme.key] = fetch_points(client, theme, plan, settings)
+                strikes = 0
+                break
+            except (GdeltRateLimited, GdeltDeadlineExceeded) as exc:
+                minutes = cool_offs[min(strikes, len(cool_offs) - 1)]
+                resume = clock() + timedelta(minutes=minutes)
+                if until is not None and resume > until:
+                    out.missing.extend(t.key for t in themes[index:])
+                    log.info('stopping at %s: the next request (%s) would be after %s', theme.key, resume, until)
+                    return out
+                strikes += 1
+                log.info('GDELT rate limited at %s (%r); next request at %s', theme.key, exc, resume)
+                pause(minutes * 60)
+            except GdeltError as exc:
+                log.warning('GDELT gave no answer for %s: %r', theme.key, exc)
+                out.missing.append(theme.key)
+                break
+        log.info('%d/%d themes fetched, %d missing', len(out.points), len(themes), len(out.missing))
     return out
 
 
 def settings_with_cache(cache_dir: str, base: IntelSettings = DEFAULTS,
                         min_interval_s: float | None = None) -> IntelSettings:
-    """``base`` with the GDELT disk cache at ``cache_dir`` and, when given, another request spacing (the CLI
-    accepts only a slower one; retries unchanged)."""
+    """``base`` for the replay fetch: the GDELT disk cache at ``cache_dir``, ``replay.client_attempts`` tries per
+    request, the span cap raised to ``replay.gdelt_window_days`` and, when given, another request spacing (the
+    CLI accepts only a slower one)."""
     raw = base.model_dump()
     raw['gdelt_client']['cache_dir'] = cache_dir
+    raw['gdelt_client']['max_attempts'] = base.replay.client_attempts
+    window = base.replay.gdelt_window_days
+    if window > base.gdelt.max_timespan_days:
+        raw['gdelt']['max_timespan_days'] = window
+        raw['gdelt_client']['chunk_hours']['day'] = window * 24
     if min_interval_s is not None:
         raw['gdelt']['min_interval_s'] = min_interval_s
     return IntelSettings.model_validate(raw)

@@ -7488,5 +7488,15 @@
     "close": 70.0999984741,
     "volume": 1305942.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "ATRO",
+    "open": 70.5,
+    "high": 71.9700012207,
+    "low": 69.2300033569,
+    "close": 69.2300033569,
+    "volume": 531608.0,
+    "wedge_status": "none"
   }
 ]

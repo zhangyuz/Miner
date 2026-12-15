@@ -3248,5 +3248,15 @@
     "close": 19.0300006866,
     "volume": 408887.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "JCAP",
+    "open": 18.9699993134,
+    "high": 19.2800006866,
+    "low": 18.8999996185,
+    "close": 19.0,
+    "volume": 326208.0,
+    "wedge_status": "none"
   }
 ]

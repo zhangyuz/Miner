@@ -7488,5 +7488,15 @@
     "close": 28.5,
     "volume": 655444.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "KMPR",
+    "open": 28.8700008392,
+    "high": 28.8500003815,
+    "low": 27.9799995422,
+    "close": 28.0200004578,
+    "volume": 577724.0,
+    "wedge_status": "none"
   }
 ]

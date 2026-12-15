@@ -7488,5 +7488,15 @@
     "close": 739.9400024414,
     "volume": 459369.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CASY",
+    "open": 743.549987793,
+    "high": 760.3300170898,
+    "low": 740.0,
+    "close": 757.4000244141,
+    "volume": 477257.0,
+    "wedge_status": "none"
   }
 ]

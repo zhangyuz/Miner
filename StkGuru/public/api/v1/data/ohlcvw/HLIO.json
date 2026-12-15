@@ -7488,5 +7488,15 @@
     "close": 46.6399993896,
     "volume": 432601.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "HLIO",
+    "open": 46.9500007629,
+    "high": 47.3250007629,
+    "low": 44.9599990845,
+    "close": 45.0,
+    "volume": 356035.0,
+    "wedge_status": "none"
   }
 ]

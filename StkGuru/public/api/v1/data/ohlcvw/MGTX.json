@@ -7488,5 +7488,15 @@
     "close": 8.9399995804,
     "volume": 1448545.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "MGTX",
+    "open": 9.0150003433,
+    "high": 9.1999998093,
+    "low": 8.6700000763,
+    "close": 8.720000267,
+    "volume": 827353.0,
+    "wedge_status": "none"
   }
 ]

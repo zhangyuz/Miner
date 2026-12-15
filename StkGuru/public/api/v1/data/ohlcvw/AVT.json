@@ -7488,5 +7488,15 @@
     "close": 74.7099990845,
     "volume": 1405794.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "AVT",
+    "open": 75.0500030518,
+    "high": 76.0,
+    "low": 72.4300003052,
+    "close": 72.5,
+    "volume": 1007414.0,
+    "wedge_status": "none"
   }
 ]

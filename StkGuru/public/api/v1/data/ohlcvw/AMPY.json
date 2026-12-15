@@ -7488,5 +7488,15 @@
     "close": 3.1600000858,
     "volume": 1968479.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "AMPY",
+    "open": 3.1700000763,
+    "high": 3.3350000381,
+    "low": 3.1612999439,
+    "close": 3.25,
+    "volume": 764942.0,
+    "wedge_status": "none"
   }
 ]

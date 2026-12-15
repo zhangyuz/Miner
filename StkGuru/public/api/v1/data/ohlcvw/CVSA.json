@@ -7488,5 +7488,15 @@
     "close": 111.9599990845,
     "volume": 268792.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CVSA",
+    "open": 112.5,
+    "high": 117.1200027466,
+    "low": 110.0,
+    "close": 117.0400009155,
+    "volume": 255359.0,
+    "wedge_status": "none"
   }
 ]

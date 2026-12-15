@@ -6708,5 +6708,15 @@
     "close": 62.0,
     "volume": 4081248.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "AHR",
+    "open": 62.7400016785,
+    "high": 63.0999984741,
+    "low": 62.0247993469,
+    "close": 62.3800010681,
+    "volume": 3242282.0,
+    "wedge_status": "none"
   }
 ]

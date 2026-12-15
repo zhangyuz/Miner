@@ -7488,5 +7488,15 @@
     "close": 15.3400001526,
     "volume": 8546495.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FNB",
+    "open": 15.5,
+    "high": 15.5050001144,
+    "low": 15.0249996185,
+    "close": 15.0399999619,
+    "volume": 7063609.0,
+    "wedge_status": "none"
   }
 ]

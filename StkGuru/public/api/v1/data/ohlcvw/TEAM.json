@@ -7488,5 +7488,15 @@
     "close": 122.2300033569,
     "volume": 3427313.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "TEAM",
+    "open": 122.0,
+    "high": 127.75,
+    "low": 122.0,
+    "close": 124.1200027466,
+    "volume": 2775620.0,
+    "wedge_status": "none"
   }
 ]

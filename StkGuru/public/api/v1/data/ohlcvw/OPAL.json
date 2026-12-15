@@ -7488,5 +7488,15 @@
     "close": 0.8000000119,
     "volume": 929734.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "OPAL",
+    "open": 0.8546000123,
+    "high": 0.9215999842,
+    "low": 0.5881999731,
+    "close": 0.6500999928,
+    "volume": 797706.0,
+    "wedge_status": "none"
   }
 ]

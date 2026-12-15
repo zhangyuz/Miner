@@ -7488,5 +7488,15 @@
     "close": 574.7800292969,
     "volume": 4744113.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "LITE",
+    "open": 576.0,
+    "high": 616.8198852539,
+    "low": 574.5,
+    "close": 575.049987793,
+    "volume": 4368049.0,
+    "wedge_status": "none"
   }
 ]

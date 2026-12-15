@@ -7488,5 +7488,15 @@
     "close": 7.75,
     "volume": 3166114.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "HUN",
+    "open": 7.7899999619,
+    "high": 7.9398999214,
+    "low": 7.4450001717,
+    "close": 7.5199999809,
+    "volume": 3088439.0,
+    "wedge_status": "none"
   }
 ]

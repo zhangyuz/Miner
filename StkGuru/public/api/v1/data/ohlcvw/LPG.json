@@ -7488,5 +7488,15 @@
     "close": 48.0,
     "volume": 542925.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "LPG",
+    "open": 47.5200004578,
+    "high": 48.2700004578,
+    "low": 44.9249992371,
+    "close": 44.9599990845,
+    "volume": 563500.0,
+    "wedge_status": "none"
   }
 ]

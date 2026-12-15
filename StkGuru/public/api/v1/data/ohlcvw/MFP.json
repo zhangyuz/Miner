@@ -738,5 +738,15 @@
     "close": 45.2200012207,
     "volume": 6808605.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "MFP",
+    "open": 44.9500007629,
+    "high": 46.75,
+    "low": 44.7099990845,
+    "close": 45.0299987793,
+    "volume": 445941.0,
+    "wedge_status": "none"
   }
 ]

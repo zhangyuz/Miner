@@ -7488,5 +7488,15 @@
     "close": 2.4400000572,
     "volume": 1965049.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "OEC",
+    "open": 2.4900000095,
+    "high": 2.5399999619,
+    "low": 2.25,
+    "close": 2.2599999905,
+    "volume": 1143527.0,
+    "wedge_status": "none"
   }
 ]

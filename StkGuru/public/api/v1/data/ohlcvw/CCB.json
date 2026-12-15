@@ -7488,5 +7488,15 @@
     "close": 35.25,
     "volume": 260708.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CCB",
+    "open": 36.9749984741,
+    "high": 36.9749984741,
+    "low": 34.0279998779,
+    "close": 34.5,
+    "volume": 250709.0,
+    "wedge_status": "none"
   }
 ]

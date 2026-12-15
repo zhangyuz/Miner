@@ -7488,5 +7488,15 @@
     "close": 244.1600036621,
     "volume": 798793.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "PAYC",
+    "open": 246.6000061035,
+    "high": 247.1199951172,
+    "low": 237.9949951172,
+    "close": 239.0,
+    "volume": 674624.0,
+    "wedge_status": "none"
   }
 ]

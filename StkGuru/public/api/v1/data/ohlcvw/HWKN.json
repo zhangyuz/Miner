@@ -7488,5 +7488,15 @@
     "close": 150.5299987793,
     "volume": 243264.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "HWKN",
+    "open": 151.9100036621,
+    "high": 151.9100036621,
+    "low": 144.6799926758,
+    "close": 145.5,
+    "volume": 88924.0,
+    "wedge_status": "none"
   }
 ]

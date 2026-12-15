@@ -7488,5 +7488,15 @@
     "close": 0.233799994,
     "volume": 12294866.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "VERI",
+    "open": 0.2549999952,
+    "high": 0.2551000118,
+    "low": 0.171299994,
+    "close": 0.1856999993,
+    "volume": 9264229.0,
+    "wedge_status": "none"
   }
 ]

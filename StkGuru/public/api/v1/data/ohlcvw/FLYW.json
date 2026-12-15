@@ -7488,5 +7488,15 @@
     "close": 22.6499996185,
     "volume": 1729619.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FLYW",
+    "open": 22.7600002289,
+    "high": 23.1700000763,
+    "low": 22.25,
+    "close": 22.3549995422,
+    "volume": 1472375.0,
+    "wedge_status": "drop"
   }
 ]

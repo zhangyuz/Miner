@@ -7488,5 +7488,15 @@
     "close": 12.4300003052,
     "volume": 544111.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "ASIX",
+    "open": 12.5,
+    "high": 13.1000003815,
+    "low": 12.3699998856,
+    "close": 12.7899999619,
+    "volume": 399463.0,
+    "wedge_status": "none"
   }
 ]

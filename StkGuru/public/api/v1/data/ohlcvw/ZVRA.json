@@ -7488,5 +7488,15 @@
     "close": 9.2100000381,
     "volume": 593225.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "ZVRA",
+    "open": 9.1999998093,
+    "high": 9.3299999237,
+    "low": 9.0699996948,
+    "close": 9.2100000381,
+    "volume": 501221.0,
+    "wedge_status": "none"
   }
 ]

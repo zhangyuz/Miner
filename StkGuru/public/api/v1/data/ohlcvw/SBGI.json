@@ -7488,5 +7488,15 @@
     "close": 16.6599998474,
     "volume": 1320660.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "SBGI",
+    "open": 16.6700000763,
+    "high": 16.7800006866,
+    "low": 16.2999992371,
+    "close": 16.75,
+    "volume": 531381.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 146.1699981689,
     "volume": 681878.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "AFG",
+    "open": 146.6499938965,
+    "high": 147.25,
+    "low": 145.5,
+    "close": 145.7100067139,
+    "volume": 427476.0,
+    "wedge_status": "none"
   }
 ]

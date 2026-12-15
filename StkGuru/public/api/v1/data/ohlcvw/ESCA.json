@@ -7488,5 +7488,15 @@
     "close": 20.2700004578,
     "volume": 58656.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "ESCA",
+    "open": 20.7999992371,
+    "high": 21.3099994659,
+    "low": 20.0,
+    "close": 20.1700000763,
+    "volume": 82151.0,
+    "wedge_status": "none"
   }
 ]

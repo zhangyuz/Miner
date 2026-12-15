@@ -7488,5 +7488,15 @@
     "close": 6.4000000954,
     "volume": 535226.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "GWRS",
+    "open": 6.4899997711,
+    "high": 6.6900000572,
+    "low": 6.4850001335,
+    "close": 6.5300002098,
+    "volume": 166595.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 2.6099998951,
     "volume": 401552.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "GALT",
+    "open": 2.5899999142,
+    "high": 2.75,
+    "low": 2.5501000881,
+    "close": 2.6500000954,
+    "volume": 145168.0,
+    "wedge_status": "none"
   }
 ]

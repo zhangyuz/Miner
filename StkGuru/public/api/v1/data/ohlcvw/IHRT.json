@@ -7488,5 +7488,15 @@
     "close": 0.349999994,
     "volume": 3151110.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "IHRT",
+    "open": 0.3562000096,
+    "high": 0.4300000072,
+    "low": 0.3558000028,
+    "close": 0.4061999917,
+    "volume": 2956435.0,
+    "wedge_status": "none"
   }
 ]

@@ -1,0 +1,7502 @@
+[
+  {
+    "trade_date": "2023,12,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 246.0,
+    "high": 246.0,
+    "low": 210.0,
+    "close": 219.0,
+    "volume": 456.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 236.0,
+    "high": 238.6000061035,
+    "low": 218.0,
+    "close": 219.0,
+    "volume": 228.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 214.0,
+    "high": 222.0,
+    "low": 214.0,
+    "close": 222.0,
+    "volume": 181.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 236.0,
+    "high": 236.0,
+    "low": 214.0,
+    "close": 218.0,
+    "volume": 311.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 214.0,
+    "high": 232.0,
+    "low": 214.0,
+    "close": 226.0,
+    "volume": 246.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 228.0,
+    "high": 240.0,
+    "low": 216.0,
+    "close": 228.0,
+    "volume": 318.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 232.0,
+    "high": 232.0,
+    "low": 218.6000061035,
+    "close": 224.0,
+    "volume": 333.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 222.0,
+    "high": 230.0,
+    "low": 210.0,
+    "close": 220.0,
+    "volume": 596.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 224.0,
+    "high": 224.0,
+    "low": 202.0,
+    "close": 210.0,
+    "volume": 424.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,01,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 217.0,
+    "low": 205.0,
+    "close": 208.0,
+    "volume": 68.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 202.0,
+    "high": 222.0,
+    "low": 198.0,
+    "close": 220.0,
+    "volume": 361.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 230.0,
+    "low": 210.0,
+    "close": 226.0,
+    "volume": 190.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 224.0,
+    "high": 240.0,
+    "low": 210.0,
+    "close": 230.0,
+    "volume": 181.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 232.0,
+    "high": 236.0,
+    "low": 220.0,
+    "close": 224.0,
+    "volume": 424.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 234.0,
+    "high": 234.0,
+    "low": 227.0,
+    "close": 228.0,
+    "volume": 192.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 226.0,
+    "high": 242.0,
+    "low": 226.0,
+    "close": 241.0,
+    "volume": 588.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 242.0,
+    "high": 266.0,
+    "low": 242.0,
+    "close": 260.0,
+    "volume": 1612.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 280.0,
+    "low": 226.0,
+    "close": 274.0,
+    "volume": 1206.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 280.0,
+    "low": 258.0,
+    "close": 274.0,
+    "volume": 471.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 264.0,
+    "high": 282.0,
+    "low": 260.0,
+    "close": 280.0,
+    "volume": 532.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 282.0,
+    "high": 282.0,
+    "low": 268.0,
+    "close": 279.0,
+    "volume": 215.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 264.0,
+    "high": 286.0,
+    "low": 262.0,
+    "close": 270.0,
+    "volume": 1075.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 266.0,
+    "high": 271.0,
+    "low": 244.0,
+    "close": 260.0,
+    "volume": 594.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 248.0,
+    "high": 272.0,
+    "low": 246.0,
+    "close": 254.0,
+    "volume": 137.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 244.0,
+    "high": 270.0,
+    "low": 244.0,
+    "close": 266.0,
+    "volume": 172.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 270.0,
+    "high": 271.0,
+    "low": 258.0,
+    "close": 260.0,
+    "volume": 167.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 270.0,
+    "low": 250.0,
+    "close": 252.0,
+    "volume": 311.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 242.0,
+    "high": 252.0,
+    "low": 240.0,
+    "close": 250.0,
+    "volume": 461.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 232.0,
+    "high": 260.0,
+    "low": 228.0,
+    "close": 250.0,
+    "volume": 561.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 258.799987793,
+    "low": 233.0,
+    "close": 248.0,
+    "volume": 630.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,02,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 248.0,
+    "high": 268.0,
+    "low": 240.0,
+    "close": 262.0,
+    "volume": 442.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 267.799987793,
+    "low": 256.0,
+    "close": 266.0,
+    "volume": 238.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 268.0,
+    "high": 278.0,
+    "low": 256.0,
+    "close": 268.0,
+    "volume": 277.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 262.0,
+    "high": 263.0,
+    "low": 252.0,
+    "close": 257.799987793,
+    "volume": 162.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 256.0,
+    "high": 258.0,
+    "low": 238.0,
+    "close": 248.0,
+    "volume": 171.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,02,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 252.0,
+    "high": 268.0,
+    "low": 238.0,
+    "close": 260.0,
+    "volume": 451.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 264.0,
+    "high": 268.0,
+    "low": 254.0,
+    "close": 260.0,
+    "volume": 311.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 258.0,
+    "high": 263.799987793,
+    "low": 254.0,
+    "close": 260.0,
+    "volume": 199.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 260.0,
+    "low": 238.0,
+    "close": 238.0,
+    "volume": 226.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,02,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 266.0,
+    "high": 270.0,
+    "low": 250.0,
+    "close": 256.0,
+    "volume": 392.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 256.0,
+    "high": 268.0,
+    "low": 256.0,
+    "close": 260.0,
+    "volume": 502.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 264.0,
+    "low": 246.0,
+    "close": 256.0,
+    "volume": 372.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 282.0,
+    "low": 254.0,
+    "close": 270.0,
+    "volume": 547.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 270.0,
+    "high": 278.0,
+    "low": 266.0,
+    "close": 268.0,
+    "volume": 256.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 266.0,
+    "high": 272.0,
+    "low": 259.0,
+    "close": 260.0,
+    "volume": 113.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 256.0,
+    "high": 272.0,
+    "low": 254.0,
+    "close": 266.0,
+    "volume": 180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 262.0,
+    "high": 284.0,
+    "low": 256.0,
+    "close": 258.0,
+    "volume": 593.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,02,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 279.0,
+    "low": 260.0,
+    "close": 264.0,
+    "volume": 244.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 264.0,
+    "high": 280.0,
+    "low": 262.0,
+    "close": 268.0,
+    "volume": 823.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 274.6000061035,
+    "low": 260.0,
+    "close": 260.0,
+    "volume": 286.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 266.0,
+    "low": 249.8000030518,
+    "close": 256.0,
+    "volume": 468.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,03,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 250.0,
+    "high": 255.0,
+    "low": 230.0,
+    "close": 234.0,
+    "volume": 272.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 244.0,
+    "low": 232.0,
+    "close": 242.0,
+    "volume": 136.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 244.0,
+    "high": 254.0,
+    "low": 232.0,
+    "close": 234.0,
+    "volume": 93.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 250.0,
+    "low": 228.0,
+    "close": 232.0,
+    "volume": 202.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 238.0,
+    "high": 246.0,
+    "low": 216.0,
+    "close": 233.0,
+    "volume": 314.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 228.0,
+    "high": 248.6000061035,
+    "low": 228.0,
+    "close": 234.0,
+    "volume": 115.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 234.0,
+    "high": 249.3999938965,
+    "low": 234.0,
+    "close": 240.0,
+    "volume": 326.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 250.8000030518,
+    "low": 230.0,
+    "close": 236.0,
+    "volume": 294.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 232.0,
+    "high": 237.3999938965,
+    "low": 228.0,
+    "close": 232.0,
+    "volume": 50.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 234.1999969482,
+    "high": 245.0,
+    "low": 228.3999938965,
+    "close": 232.0,
+    "volume": 115.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 232.0,
+    "high": 250.0,
+    "low": 228.0,
+    "close": 238.0,
+    "volume": 297.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 237.0,
+    "high": 246.0,
+    "low": 232.3999938965,
+    "close": 242.0,
+    "volume": 182.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 238.0,
+    "high": 241.8000030518,
+    "low": 230.0,
+    "close": 230.0,
+    "volume": 186.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 228.0,
+    "high": 246.0,
+    "low": 228.0,
+    "close": 234.0,
+    "volume": 189.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 244.0,
+    "high": 244.0,
+    "low": 236.0,
+    "close": 240.0,
+    "volume": 82.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 242.0,
+    "low": 236.0,
+    "close": 240.0,
+    "volume": 99.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 250.0,
+    "high": 250.0,
+    "low": 224.0,
+    "close": 226.0,
+    "volume": 335.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,03,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 230.0,
+    "high": 232.0,
+    "low": 211.6000061035,
+    "close": 226.0,
+    "volume": 303.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 220.0,
+    "high": 226.0,
+    "low": 210.0,
+    "close": 212.0,
+    "volume": 259.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 228.0,
+    "high": 228.0,
+    "low": 210.0,
+    "close": 218.0,
+    "volume": 546.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 212.0,
+    "high": 222.0,
+    "low": 206.0,
+    "close": 210.0,
+    "volume": 258.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 212.0,
+    "high": 212.0,
+    "low": 204.0,
+    "close": 210.0,
+    "volume": 156.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 206.0,
+    "high": 208.0,
+    "low": 202.0,
+    "close": 208.0,
+    "volume": 225.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 206.0,
+    "high": 212.0,
+    "low": 202.0,
+    "close": 205.0,
+    "volume": 477.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 202.0,
+    "high": 210.0,
+    "low": 202.0,
+    "close": 208.0,
+    "volume": 95.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 216.0,
+    "low": 202.0,
+    "close": 214.0,
+    "volume": 88.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 210.0,
+    "low": 198.0,
+    "close": 198.0,
+    "volume": 422.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 196.0,
+    "high": 214.0,
+    "low": 194.0,
+    "close": 200.0,
+    "volume": 374.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 194.0,
+    "high": 198.0,
+    "low": 178.0,
+    "close": 188.6000061035,
+    "volume": 1645.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 190.0,
+    "high": 210.0,
+    "low": 190.0,
+    "close": 201.0,
+    "volume": 381.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 200.0,
+    "high": 204.0,
+    "low": 190.0,
+    "close": 199.3999938965,
+    "volume": 1531.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 200.0,
+    "high": 204.0,
+    "low": 192.0,
+    "close": 200.0,
+    "volume": 540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 200.0,
+    "high": 214.0,
+    "low": 195.1999969482,
+    "close": 212.0,
+    "volume": 403.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,04,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 214.1999969482,
+    "low": 204.0,
+    "close": 210.0,
+    "volume": 486.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 206.0,
+    "high": 220.0,
+    "low": 200.0,
+    "close": 212.0,
+    "volume": 288.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,04,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 222.0,
+    "low": 208.0,
+    "close": 222.0,
+    "volume": 647.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 212.0,
+    "high": 224.0,
+    "low": 210.0,
+    "close": 212.0,
+    "volume": 456.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 206.0,
+    "high": 217.0,
+    "low": 206.0,
+    "close": 206.0,
+    "volume": 466.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 202.0,
+    "high": 216.0,
+    "low": 196.0,
+    "close": 212.0,
+    "volume": 604.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 219.0,
+    "low": 210.0,
+    "close": 211.0,
+    "volume": 129.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 224.0,
+    "low": 210.0,
+    "close": 214.0,
+    "volume": 483.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,05,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 208.0,
+    "high": 215.3999938965,
+    "low": 198.0,
+    "close": 198.6000061035,
+    "volume": 245.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,05,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 206.0,
+    "high": 214.0,
+    "low": 186.0,
+    "close": 192.0,
+    "volume": 526.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 184.0,
+    "high": 198.0,
+    "low": 184.0,
+    "close": 197.0,
+    "volume": 246.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 190.0,
+    "high": 198.0,
+    "low": 184.0,
+    "close": 192.0,
+    "volume": 289.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 192.0,
+    "high": 198.0,
+    "low": 180.8000030518,
+    "close": 184.0,
+    "volume": 970.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 182.0,
+    "high": 186.8000030518,
+    "low": 180.0,
+    "close": 182.0,
+    "volume": 845.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 180.0,
+    "high": 187.1999969482,
+    "low": 180.0,
+    "close": 184.0,
+    "volume": 210.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 182.0,
+    "high": 192.0,
+    "low": 180.0,
+    "close": 190.0,
+    "volume": 671.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 184.3999938965,
+    "high": 190.0,
+    "low": 180.0,
+    "close": 184.0,
+    "volume": 296.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 180.0,
+    "high": 202.0,
+    "low": 180.0,
+    "close": 182.0,
+    "volume": 1214.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 180.0,
+    "high": 187.1999969482,
+    "low": 180.0,
+    "close": 181.6000061035,
+    "volume": 382.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 180.0,
+    "high": 186.0,
+    "low": 180.0,
+    "close": 184.0,
+    "volume": 120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 182.0,
+    "high": 194.0,
+    "low": 180.0,
+    "close": 181.0,
+    "volume": 1137.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 184.0,
+    "high": 186.6000061035,
+    "low": 176.0,
+    "close": 180.0,
+    "volume": 816.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 178.0,
+    "high": 178.0,
+    "low": 172.0,
+    "close": 172.0,
+    "volume": 1335.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 172.0,
+    "high": 194.0,
+    "low": 172.0,
+    "close": 178.0,
+    "volume": 1133.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 177.0,
+    "high": 184.0,
+    "low": 172.0,
+    "close": 174.0,
+    "volume": 635.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 172.0,
+    "high": 173.8000030518,
+    "low": 168.0,
+    "close": 170.0,
+    "volume": 460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 168.0,
+    "high": 170.0,
+    "low": 166.1999969482,
+    "close": 168.0,
+    "volume": 265.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 168.0,
+    "high": 176.0,
+    "low": 168.0,
+    "close": 172.0,
+    "volume": 43.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 168.1999969482,
+    "high": 170.0,
+    "low": 166.1999969482,
+    "close": 166.3999938965,
+    "volume": 251.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 166.0,
+    "high": 176.0,
+    "low": 166.0,
+    "close": 166.0,
+    "volume": 150.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 178.0,
+    "high": 184.0,
+    "low": 168.3999938965,
+    "close": 175.3999938965,
+    "volume": 786.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 168.0,
+    "high": 183.0,
+    "low": 164.0,
+    "close": 170.3999938965,
+    "volume": 517.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 166.0,
+    "high": 178.6000061035,
+    "low": 164.0,
+    "close": 164.0,
+    "volume": 1179.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 162.0,
+    "high": 168.0,
+    "low": 158.1999969482,
+    "close": 168.0,
+    "volume": 423.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 163.8000030518,
+    "high": 163.8000030518,
+    "low": 148.0,
+    "close": 158.0,
+    "volume": 1664.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 152.0,
+    "high": 160.0,
+    "low": 150.0,
+    "close": 152.0,
+    "volume": 152.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 148.0,
+    "high": 158.0,
+    "low": 148.0,
+    "close": 157.6000061035,
+    "volume": 115.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 151.1999969482,
+    "high": 158.0,
+    "low": 142.0,
+    "close": 143.0,
+    "volume": 2221.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.3999938965,
+    "high": 150.0,
+    "low": 130.1999969482,
+    "close": 139.6000061035,
+    "volume": 681.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 144.0,
+    "low": 139.6000061035,
+    "close": 142.0,
+    "volume": 251.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 144.0,
+    "low": 140.0,
+    "close": 142.0,
+    "volume": 239.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 142.0,
+    "low": 136.0,
+    "close": 136.0,
+    "volume": 696.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 138.0,
+    "high": 138.3999938965,
+    "low": 130.0,
+    "close": 130.0,
+    "volume": 1178.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 129.1999969482,
+    "high": 144.0,
+    "low": 126.5999984741,
+    "close": 140.0,
+    "volume": 656.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.0,
+    "high": 147.1999969482,
+    "low": 140.0,
+    "close": 141.0,
+    "volume": 311.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 136.0,
+    "high": 144.3999938965,
+    "low": 136.0,
+    "close": 137.6000061035,
+    "volume": 58.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 147.0,
+    "low": 140.0,
+    "close": 140.3999938965,
+    "volume": 114.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 146.0,
+    "high": 150.0,
+    "low": 140.0,
+    "close": 143.0,
+    "volume": 136.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.3999938965,
+    "high": 150.0,
+    "low": 140.0,
+    "close": 150.0,
+    "volume": 194.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 150.0,
+    "low": 140.0,
+    "close": 145.0,
+    "volume": 202.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 145.0,
+    "high": 150.0,
+    "low": 140.0,
+    "close": 147.6000061035,
+    "volume": 266.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 150.0,
+    "low": 140.0,
+    "close": 140.1999969482,
+    "volume": 162.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.0,
+    "high": 149.8000030518,
+    "low": 141.0,
+    "close": 145.8000030518,
+    "volume": 301.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 150.0,
+    "low": 140.0,
+    "close": 144.0,
+    "volume": 323.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 148.0,
+    "low": 140.0,
+    "close": 142.0,
+    "volume": 261.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 148.0,
+    "low": 138.0,
+    "close": 144.0,
+    "volume": 357.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 143.0,
+    "high": 174.0,
+    "low": 143.0,
+    "close": 173.6000061035,
+    "volume": 617.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 169.6000061035,
+    "high": 169.6000061035,
+    "low": 150.0,
+    "close": 155.6000061035,
+    "volume": 751.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 160.0,
+    "low": 148.0,
+    "close": 150.0,
+    "volume": 427.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 152.3999938965,
+    "low": 148.0,
+    "close": 150.0,
+    "volume": 255.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,07,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 159.6000061035,
+    "low": 148.3999938965,
+    "close": 152.3999938965,
+    "volume": 354.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,07,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 154.1999969482,
+    "low": 150.0,
+    "close": 150.0,
+    "volume": 151.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 157.3999938965,
+    "low": 150.0,
+    "close": 150.0,
+    "volume": 106.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 148.0,
+    "high": 158.0,
+    "low": 144.0,
+    "close": 151.0,
+    "volume": 354.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 144.0,
+    "high": 157.6000061035,
+    "low": 144.0,
+    "close": 152.0,
+    "volume": 93.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.1999969482,
+    "high": 154.3999938965,
+    "low": 148.3999938965,
+    "close": 152.0,
+    "volume": 46.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 152.0,
+    "high": 164.0,
+    "low": 148.3999938965,
+    "close": 156.0,
+    "volume": 343.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.6000061035,
+    "high": 164.0,
+    "low": 150.6000061035,
+    "close": 157.1999969482,
+    "volume": 193.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 152.6000061035,
+    "high": 158.0,
+    "low": 148.1999969482,
+    "close": 148.3999938965,
+    "volume": 202.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,07,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 157.8000030518,
+    "low": 148.1999969482,
+    "close": 148.1999969482,
+    "volume": 49.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 152.0,
+    "low": 148.1999969482,
+    "close": 150.0,
+    "volume": 87.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 153.8000030518,
+    "low": 146.0,
+    "close": 148.8000030518,
+    "volume": 50.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 148.0,
+    "high": 148.0,
+    "low": 140.0,
+    "close": 140.0,
+    "volume": 930.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.0,
+    "high": 147.0,
+    "low": 140.0,
+    "close": 140.0,
+    "volume": 176.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 142.0,
+    "low": 138.0,
+    "close": 138.0,
+    "volume": 703.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 138.0,
+    "high": 141.0,
+    "low": 138.0,
+    "close": 138.0,
+    "volume": 135.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 140.0,
+    "low": 137.0,
+    "close": 138.0,
+    "volume": 58.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 140.0,
+    "low": 137.0,
+    "close": 138.0,
+    "volume": 156.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 144.0,
+    "low": 136.3999938965,
+    "close": 138.0,
+    "volume": 37.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.1999969482,
+    "high": 142.1999969482,
+    "low": 111.0,
+    "close": 115.1999969482,
+    "volume": 4057.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 116.0,
+    "high": 123.5999984741,
+    "low": 108.4000015259,
+    "close": 110.0,
+    "volume": 1401.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 112.8000030518,
+    "high": 125.5999984741,
+    "low": 102.4000015259,
+    "close": 108.1999969482,
+    "volume": 18357.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 110.0,
+    "high": 116.0,
+    "low": 105.0,
+    "close": 109.8000030518,
+    "volume": 1266.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 110.0,
+    "high": 126.0,
+    "low": 108.0,
+    "close": 122.0,
+    "volume": 1788.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 124.0,
+    "high": 132.6000061035,
+    "low": 116.5999984741,
+    "close": 122.0,
+    "volume": 1213.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 122.0,
+    "high": 128.0,
+    "low": 112.1999969482,
+    "close": 128.0,
+    "volume": 1018.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 128.0,
+    "high": 136.0,
+    "low": 126.0,
+    "close": 128.1999969482,
+    "volume": 1583.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 130.0,
+    "high": 144.0,
+    "low": 128.0,
+    "close": 132.0,
+    "volume": 1471.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,08,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 134.0,
+    "high": 140.0,
+    "low": 122.0,
+    "close": 134.1999969482,
+    "volume": 443.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 136.0,
+    "high": 140.0,
+    "low": 128.0,
+    "close": 138.0,
+    "volume": 225.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 138.0,
+    "high": 139.8000030518,
+    "low": 128.3999938965,
+    "close": 131.1999969482,
+    "volume": 209.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 134.0,
+    "high": 141.1999969482,
+    "low": 132.0,
+    "close": 138.6000061035,
+    "volume": 1325.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,08,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 138.0,
+    "high": 144.0,
+    "low": 132.1999969482,
+    "close": 138.1999969482,
+    "volume": 944.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 141.8000030518,
+    "low": 131.6000061035,
+    "close": 138.6000061035,
+    "volume": 151.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 143.8000030518,
+    "high": 144.0,
+    "low": 136.0,
+    "close": 140.0,
+    "volume": 828.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 140.0,
+    "high": 141.0,
+    "low": 138.0,
+    "close": 139.1999969482,
+    "volume": 80.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 139.1999969482,
+    "high": 141.0,
+    "low": 136.0,
+    "close": 139.6000061035,
+    "volume": 391.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.0,
+    "high": 142.0,
+    "low": 135.0,
+    "close": 140.0,
+    "volume": 262.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 136.1999969482,
+    "high": 147.1999969482,
+    "low": 136.0,
+    "close": 142.6000061035,
+    "volume": 494.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.6000061035,
+    "high": 150.1999969482,
+    "low": 142.6000061035,
+    "close": 147.0,
+    "volume": 628.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 151.0,
+    "high": 151.0,
+    "low": 142.6000061035,
+    "close": 147.0,
+    "volume": 345.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 146.0,
+    "high": 148.0,
+    "low": 142.6000061035,
+    "close": 147.0,
+    "volume": 330.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 146.0,
+    "high": 150.0,
+    "low": 146.0,
+    "close": 147.0,
+    "volume": 249.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 147.8000030518,
+    "high": 153.3999938965,
+    "low": 146.0,
+    "close": 151.0,
+    "volume": 476.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 155.0,
+    "low": 146.0,
+    "close": 147.0,
+    "volume": 1238.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 148.3999938965,
+    "high": 152.0,
+    "low": 146.1999969482,
+    "close": 152.0,
+    "volume": 152.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 149.0,
+    "high": 174.0,
+    "low": 145.1999969482,
+    "close": 173.0,
+    "volume": 1548.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 158.0,
+    "high": 168.0,
+    "low": 151.0,
+    "close": 159.1999969482,
+    "volume": 365.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 160.0,
+    "high": 160.0,
+    "low": 150.0,
+    "close": 151.0,
+    "volume": 163.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 156.0,
+    "high": 160.0,
+    "low": 151.0,
+    "close": 159.8000030518,
+    "volume": 129.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 158.0,
+    "high": 160.0,
+    "low": 150.0,
+    "close": 156.1999969482,
+    "volume": 66.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 152.0,
+    "high": 160.0,
+    "low": 152.0,
+    "close": 160.0,
+    "volume": 350.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 162.0,
+    "high": 164.0,
+    "low": 150.0,
+    "close": 155.1999969482,
+    "volume": 491.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 151.1999969482,
+    "high": 158.0,
+    "low": 146.0,
+    "close": 155.0,
+    "volume": 121.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 157.8000030518,
+    "high": 158.0,
+    "low": 150.0,
+    "close": 155.0,
+    "volume": 247.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 153.0,
+    "high": 158.0,
+    "low": 150.0,
+    "close": 150.0,
+    "volume": 108.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,10,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.0,
+    "high": 158.0,
+    "low": 150.0,
+    "close": 157.8000030518,
+    "volume": 49.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 152.1999969482,
+    "high": 154.0,
+    "low": 144.3999938965,
+    "close": 153.3999938965,
+    "volume": 232.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 158.0,
+    "high": 163.6000061035,
+    "low": 140.0,
+    "close": 140.0,
+    "volume": 286.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,10,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 151.0,
+    "high": 151.0,
+    "low": 138.6000061035,
+    "close": 140.0,
+    "volume": 205.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.0,
+    "high": 151.1999969482,
+    "low": 140.1999969482,
+    "close": 144.0,
+    "volume": 26.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 142.0,
+    "high": 144.0,
+    "low": 138.0,
+    "close": 138.8000030518,
+    "volume": 116.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 143.6000061035,
+    "high": 162.0,
+    "low": 143.1999969482,
+    "close": 158.0,
+    "volume": 214.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 152.0,
+    "high": 158.0,
+    "low": 150.0,
+    "close": 154.6000061035,
+    "volume": 157.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 154.0,
+    "high": 166.6000061035,
+    "low": 142.6000061035,
+    "close": 163.8000030518,
+    "volume": 441.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 164.0,
+    "high": 164.0,
+    "low": 152.0,
+    "close": 158.6000061035,
+    "volume": 182.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 150.3999938965,
+    "high": 164.0,
+    "low": 150.3999938965,
+    "close": 159.0,
+    "volume": 408.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 162.0,
+    "high": 164.0,
+    "low": 150.0,
+    "close": 163.3999938965,
+    "volume": 589.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 170.0,
+    "high": 173.8000030518,
+    "low": 160.0,
+    "close": 170.0,
+    "volume": 1922.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 170.0,
+    "high": 176.0,
+    "low": 170.0,
+    "close": 174.0,
+    "volume": 354.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 175.8000030518,
+    "high": 278.0,
+    "low": 174.0,
+    "close": 238.0,
+    "volume": 34775.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 208.0,
+    "high": 260.0,
+    "low": 193.8000030518,
+    "close": 216.0,
+    "volume": 5491.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 218.0,
+    "high": 218.0,
+    "low": 196.0,
+    "close": 198.3999938965,
+    "volume": 2044.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 214.0,
+    "high": 240.0,
+    "low": 208.0,
+    "close": 236.0,
+    "volume": 2262.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 246.0,
+    "high": 358.0,
+    "low": 245.6000061035,
+    "close": 262.0,
+    "volume": 62429.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 254.0,
+    "high": 338.0,
+    "low": 248.0,
+    "close": 324.0,
+    "volume": 10929.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 344.0,
+    "low": 284.0,
+    "close": 308.0,
+    "volume": 3025.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 304.0,
+    "high": 324.0,
+    "low": 292.0,
+    "close": 306.0,
+    "volume": 1638.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 302.0,
+    "high": 309.0,
+    "low": 280.0,
+    "close": 280.0,
+    "volume": 1922.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 280.0,
+    "high": 300.0,
+    "low": 280.0,
+    "close": 292.0,
+    "volume": 746.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 336.3999938965,
+    "low": 300.0,
+    "close": 308.0,
+    "volume": 1108.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 306.0,
+    "high": 346.0,
+    "low": 306.0,
+    "close": 340.0,
+    "volume": 2623.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 348.0,
+    "high": 352.0,
+    "low": 324.0,
+    "close": 332.0,
+    "volume": 1440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 334.0,
+    "high": 342.0,
+    "low": 306.0,
+    "close": 336.0,
+    "volume": 1607.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 344.0,
+    "high": 346.0,
+    "low": 316.0,
+    "close": 318.0,
+    "volume": 1174.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 312.0,
+    "high": 390.0,
+    "low": 312.0,
+    "close": 380.0,
+    "volume": 2864.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 396.0,
+    "high": 427.200012207,
+    "low": 324.200012207,
+    "close": 356.0,
+    "volume": 5032.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 358.0,
+    "high": 376.0,
+    "low": 342.0,
+    "close": 350.0,
+    "volume": 915.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 350.0,
+    "high": 370.0,
+    "low": 342.0,
+    "close": 354.0,
+    "volume": 621.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 354.0,
+    "high": 373.799987793,
+    "low": 354.0,
+    "close": 368.0,
+    "volume": 701.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 370.0,
+    "high": 428.0,
+    "low": 360.0,
+    "close": 416.0,
+    "volume": 1568.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 446.0,
+    "high": 490.0,
+    "low": 336.0,
+    "close": 392.0,
+    "volume": 5262.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 420.0,
+    "high": 442.0,
+    "low": 390.3999938965,
+    "close": 396.0,
+    "volume": 2640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 416.0,
+    "high": 428.0,
+    "low": 400.0,
+    "close": 404.0,
+    "volume": 1478.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 404.0,
+    "high": 422.0,
+    "low": 404.0,
+    "close": 408.0,
+    "volume": 477.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 400.0,
+    "high": 415.6000061035,
+    "low": 400.0,
+    "close": 410.0,
+    "volume": 293.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 402.0,
+    "high": 430.0,
+    "low": 392.0,
+    "close": 416.0,
+    "volume": 924.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 414.0,
+    "high": 438.0,
+    "low": 404.0,
+    "close": 432.0,
+    "volume": 1138.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 422.0,
+    "high": 428.0,
+    "low": 396.0,
+    "close": 400.0,
+    "volume": 1175.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 400.0,
+    "high": 410.0,
+    "low": 337.6000061035,
+    "close": 364.0,
+    "volume": 2822.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,12,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 360.0,
+    "high": 434.0,
+    "low": 352.0,
+    "close": 420.0,
+    "volume": 1494.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 424.0,
+    "high": 490.0,
+    "low": 398.0,
+    "close": 408.0,
+    "volume": 2324.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 406.0,
+    "high": 430.0,
+    "low": 382.0,
+    "close": 394.0,
+    "volume": 760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 400.0,
+    "high": 422.0,
+    "low": 388.0,
+    "close": 410.0,
+    "volume": 925.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 412.0,
+    "high": 414.0,
+    "low": 402.200012207,
+    "close": 408.0,
+    "volume": 277.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 408.0,
+    "high": 418.200012207,
+    "low": 392.0,
+    "close": 406.0,
+    "volume": 930.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 402.0,
+    "high": 411.0,
+    "low": 368.0,
+    "close": 382.0,
+    "volume": 1879.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 380.0,
+    "high": 398.799987793,
+    "low": 360.0,
+    "close": 368.0,
+    "volume": 1020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 390.0,
+    "high": 400.0,
+    "low": 368.0,
+    "close": 370.0,
+    "volume": 842.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 370.0,
+    "high": 379.0,
+    "low": 350.0,
+    "close": 352.0,
+    "volume": 899.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 352.0,
+    "high": 369.3999938965,
+    "low": 348.0,
+    "close": 356.0,
+    "volume": 532.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 384.0,
+    "high": 391.799987793,
+    "low": 338.0,
+    "close": 352.0,
+    "volume": 714.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 344.0,
+    "high": 348.0,
+    "low": 336.0,
+    "close": 342.0,
+    "volume": 708.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 346.0,
+    "high": 356.6000061035,
+    "low": 330.0,
+    "close": 350.0,
+    "volume": 978.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 350.0,
+    "high": 388.0,
+    "low": 346.0,
+    "close": 386.0,
+    "volume": 1081.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 382.0,
+    "high": 390.0,
+    "low": 350.0,
+    "close": 370.0,
+    "volume": 621.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 376.0,
+    "high": 376.0,
+    "low": 348.0,
+    "close": 374.0,
+    "volume": 341.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,01,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 376.0,
+    "high": 394.0,
+    "low": 366.0,
+    "close": 376.0,
+    "volume": 426.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 384.0,
+    "high": 390.0,
+    "low": 372.0,
+    "close": 390.0,
+    "volume": 594.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 388.0,
+    "high": 408.0,
+    "low": 386.0,
+    "close": 398.0,
+    "volume": 788.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 402.0,
+    "high": 402.0,
+    "low": 374.0,
+    "close": 388.0,
+    "volume": 685.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 382.0,
+    "high": 390.799987793,
+    "low": 368.0,
+    "close": 376.0,
+    "volume": 222.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 380.0,
+    "high": 394.0,
+    "low": 350.0,
+    "close": 358.0,
+    "volume": 1728.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 360.0,
+    "high": 374.6000061035,
+    "low": 340.0,
+    "close": 346.0,
+    "volume": 1090.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 348.0,
+    "high": 354.0,
+    "low": 339.0,
+    "close": 342.0,
+    "volume": 678.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 348.0,
+    "high": 356.0,
+    "low": 342.0,
+    "close": 352.0,
+    "volume": 436.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 346.0,
+    "high": 350.0,
+    "low": 338.0,
+    "close": 344.0,
+    "volume": 429.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 354.0,
+    "high": 358.0,
+    "low": 330.0,
+    "close": 332.0,
+    "volume": 924.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 330.0,
+    "high": 336.0,
+    "low": 280.0,
+    "close": 296.0,
+    "volume": 1404.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 300.0,
+    "high": 336.0,
+    "low": 292.0,
+    "close": 312.0,
+    "volume": 909.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 312.0,
+    "high": 325.0,
+    "low": 312.0,
+    "close": 319.0,
+    "volume": 381.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 318.0,
+    "high": 330.0,
+    "low": 317.200012207,
+    "close": 318.0,
+    "volume": 213.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 318.0,
+    "high": 348.0,
+    "low": 312.6000061035,
+    "close": 344.0,
+    "volume": 772.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 356.0,
+    "high": 356.0,
+    "low": 309.0,
+    "close": 320.0,
+    "volume": 641.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 328.0,
+    "low": 320.0,
+    "close": 328.0,
+    "volume": 137.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 332.0,
+    "high": 332.0,
+    "low": 316.0,
+    "close": 320.0,
+    "volume": 214.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 338.0,
+    "low": 318.0,
+    "close": 322.0,
+    "volume": 289.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 322.0,
+    "high": 322.0,
+    "low": 302.0,
+    "close": 320.0,
+    "volume": 665.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 330.0,
+    "high": 334.200012207,
+    "low": 304.0,
+    "close": 310.0,
+    "volume": 598.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 306.0,
+    "high": 338.0,
+    "low": 298.0,
+    "close": 334.0,
+    "volume": 663.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 338.0,
+    "high": 338.0,
+    "low": 310.0,
+    "close": 316.0,
+    "volume": 443.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 304.0,
+    "high": 320.0,
+    "low": 286.3999938965,
+    "close": 296.0,
+    "volume": 1739.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 294.0,
+    "high": 304.0,
+    "low": 274.0,
+    "close": 286.0,
+    "volume": 941.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 286.0,
+    "high": 286.0,
+    "low": 278.0,
+    "close": 280.0,
+    "volume": 322.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 284.0,
+    "high": 284.0,
+    "low": 278.0,
+    "close": 280.0,
+    "volume": 312.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 286.0,
+    "high": 298.0,
+    "low": 275.3999938965,
+    "close": 284.0,
+    "volume": 868.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 284.0,
+    "high": 297.0,
+    "low": 276.3999938965,
+    "close": 280.0,
+    "volume": 221.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 278.0,
+    "high": 294.0,
+    "low": 278.0,
+    "close": 282.0,
+    "volume": 426.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 298.0,
+    "high": 308.0,
+    "low": 282.0,
+    "close": 286.0,
+    "volume": 947.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 290.0,
+    "high": 294.0,
+    "low": 280.0,
+    "close": 290.0,
+    "volume": 395.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 294.0,
+    "high": 294.0,
+    "low": 277.0,
+    "close": 280.0,
+    "volume": 222.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 284.0,
+    "high": 284.0,
+    "low": 276.0,
+    "close": 280.0,
+    "volume": 240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 280.0,
+    "high": 284.0,
+    "low": 262.0,
+    "close": 266.0,
+    "volume": 389.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 272.0,
+    "low": 256.0,
+    "close": 266.0,
+    "volume": 358.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 270.0,
+    "high": 282.0,
+    "low": 266.0,
+    "close": 278.0,
+    "volume": 507.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 284.0,
+    "high": 290.0,
+    "low": 276.0,
+    "close": 290.0,
+    "volume": 239.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 300.0,
+    "high": 304.6000061035,
+    "low": 286.0,
+    "close": 290.0,
+    "volume": 397.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 294.0,
+    "high": 300.0,
+    "low": 286.0,
+    "close": 294.0,
+    "volume": 465.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,03,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 288.0,
+    "high": 312.0,
+    "low": 288.0,
+    "close": 308.0,
+    "volume": 243.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 320.3999938965,
+    "low": 296.0,
+    "close": 300.0,
+    "volume": 327.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 300.0,
+    "high": 302.0,
+    "low": 291.799987793,
+    "close": 302.0,
+    "volume": 252.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 304.0,
+    "high": 304.0,
+    "low": 281.6000061035,
+    "close": 288.0,
+    "volume": 563.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 288.0,
+    "high": 292.0,
+    "low": 276.0,
+    "close": 288.0,
+    "volume": 582.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 288.0,
+    "high": 300.0,
+    "low": 282.0,
+    "close": 298.0,
+    "volume": 291.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 294.0,
+    "high": 300.0,
+    "low": 260.0,
+    "close": 282.0,
+    "volume": 4061.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,03,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 290.0,
+    "high": 290.0,
+    "low": 280.200012207,
+    "close": 288.0,
+    "volume": 169.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 286.0,
+    "high": 286.0,
+    "low": 274.0,
+    "close": 276.0,
+    "volume": 563.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 282.0,
+    "high": 282.0,
+    "low": 261.799987793,
+    "close": 264.0,
+    "volume": 510.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 264.0,
+    "high": 276.0,
+    "low": 260.0,
+    "close": 272.0,
+    "volume": 525.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 274.0,
+    "high": 276.0,
+    "low": 264.6000061035,
+    "close": 274.0,
+    "volume": 283.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 282.0,
+    "high": 282.0,
+    "low": 267.0,
+    "close": 276.0,
+    "volume": 492.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 276.0,
+    "high": 290.0,
+    "low": 270.0,
+    "close": 280.0,
+    "volume": 1327.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 272.0,
+    "high": 280.0,
+    "low": 264.0,
+    "close": 274.0,
+    "volume": 412.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 276.0,
+    "high": 282.0,
+    "low": 264.0,
+    "close": 268.0,
+    "volume": 392.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 268.0,
+    "high": 284.0,
+    "low": 260.0,
+    "close": 280.0,
+    "volume": 646.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 282.0,
+    "high": 282.0,
+    "low": 266.0,
+    "close": 270.0,
+    "volume": 239.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 268.0,
+    "high": 272.0,
+    "low": 256.0,
+    "close": 266.0,
+    "volume": 670.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 266.0,
+    "high": 274.0,
+    "low": 252.0,
+    "close": 254.0,
+    "volume": 463.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 254.0,
+    "high": 270.0,
+    "low": 252.0,
+    "close": 264.0,
+    "volume": 192.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 256.0,
+    "high": 270.0,
+    "low": 244.0,
+    "close": 252.0,
+    "volume": 655.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 254.0,
+    "high": 272.0,
+    "low": 240.0,
+    "close": 248.0,
+    "volume": 687.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 250.0,
+    "low": 223.0,
+    "close": 244.0,
+    "volume": 815.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 250.0,
+    "high": 252.0,
+    "low": 224.0,
+    "close": 224.0,
+    "volume": 461.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 216.0,
+    "high": 220.0,
+    "low": 197.6000061035,
+    "close": 204.0,
+    "volume": 3179.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 198.6000061035,
+    "high": 205.0,
+    "low": 194.0,
+    "close": 202.0,
+    "volume": 947.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 202.0,
+    "high": 204.0,
+    "low": 186.3999938965,
+    "close": 200.0,
+    "volume": 595.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 208.0,
+    "low": 194.3999938965,
+    "close": 204.0,
+    "volume": 342.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 206.0,
+    "low": 200.0,
+    "close": 202.0,
+    "volume": 190.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 214.0,
+    "low": 198.0,
+    "close": 200.0,
+    "volume": 207.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 226.0,
+    "low": 196.0,
+    "close": 198.1999969482,
+    "volume": 539.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 208.0,
+    "high": 211.0,
+    "low": 197.8000030518,
+    "close": 210.0,
+    "volume": 459.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 214.0,
+    "high": 220.0,
+    "low": 206.0,
+    "close": 210.0,
+    "volume": 877.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 212.0,
+    "low": 194.0,
+    "close": 212.0,
+    "volume": 351.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 212.0,
+    "high": 226.0,
+    "low": 202.0,
+    "close": 225.0,
+    "volume": 487.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 226.0,
+    "high": 248.0,
+    "low": 225.6000061035,
+    "close": 246.0,
+    "volume": 229.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 248.0,
+    "high": 248.0,
+    "low": 226.0,
+    "close": 226.6000061035,
+    "volume": 2725.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 232.0,
+    "high": 237.0,
+    "low": 222.0,
+    "close": 226.0,
+    "volume": 219.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 226.0,
+    "high": 236.0,
+    "low": 214.0,
+    "close": 220.0,
+    "volume": 393.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 224.0,
+    "high": 230.0,
+    "low": 206.0,
+    "close": 216.0,
+    "volume": 743.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 218.0,
+    "high": 218.0,
+    "low": 195.6000061035,
+    "close": 212.0,
+    "volume": 768.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 223.0,
+    "high": 232.0,
+    "low": 212.0,
+    "close": 218.0,
+    "volume": 28136.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 224.0,
+    "low": 204.0,
+    "close": 210.0,
+    "volume": 4733.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 214.0,
+    "low": 202.0,
+    "close": 208.0,
+    "volume": 3952.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 212.0,
+    "high": 212.0,
+    "low": 202.0,
+    "close": 206.0,
+    "volume": 4314.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 212.3999938965,
+    "low": 200.0,
+    "close": 204.0,
+    "volume": 784.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 206.0,
+    "low": 200.0,
+    "close": 206.0,
+    "volume": 871.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 206.0,
+    "low": 185.6000061035,
+    "close": 190.0,
+    "volume": 2663.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 192.0,
+    "high": 192.0,
+    "low": 162.0,
+    "close": 168.1999969482,
+    "volume": 2392.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 168.0,
+    "high": 174.0,
+    "low": 144.0,
+    "close": 167.8000030518,
+    "volume": 2623.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 160.0,
+    "high": 175.0,
+    "low": 156.6000061035,
+    "close": 170.0,
+    "volume": 494.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 170.0,
+    "high": 190.0,
+    "low": 167.3999938965,
+    "close": 189.8000030518,
+    "volume": 998.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 184.0,
+    "high": 206.0,
+    "low": 180.3999938965,
+    "close": 204.0,
+    "volume": 1776.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 208.0,
+    "low": 188.0,
+    "close": 206.0,
+    "volume": 748.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 204.0,
+    "high": 228.0,
+    "low": 200.0,
+    "close": 218.0,
+    "volume": 1523.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 218.0,
+    "high": 228.0,
+    "low": 208.0,
+    "close": 222.0,
+    "volume": 805.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 226.0,
+    "high": 227.3999938965,
+    "low": 185.0,
+    "close": 204.0,
+    "volume": 2083.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 208.0,
+    "high": 222.0,
+    "low": 200.0,
+    "close": 212.0,
+    "volume": 657.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 210.0,
+    "high": 213.3999938965,
+    "low": 208.0,
+    "close": 208.0,
+    "volume": 339.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 208.0,
+    "high": 210.0,
+    "low": 202.0,
+    "close": 208.0,
+    "volume": 512.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 212.0,
+    "high": 214.0,
+    "low": 204.0,
+    "close": 212.0,
+    "volume": 313.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 214.0,
+    "high": 216.0,
+    "low": 208.0,
+    "close": 210.0,
+    "volume": 342.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 216.0,
+    "high": 218.0,
+    "low": 212.0,
+    "close": 218.0,
+    "volume": 428.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 220.0,
+    "high": 242.0,
+    "low": 220.0,
+    "close": 238.0,
+    "volume": 3109.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 242.0,
+    "low": 231.0,
+    "close": 234.0,
+    "volume": 956.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 238.0,
+    "high": 240.0,
+    "low": 232.0,
+    "close": 234.0,
+    "volume": 407.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 234.0,
+    "high": 240.0,
+    "low": 234.0,
+    "close": 240.0,
+    "volume": 438.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 256.0,
+    "low": 238.0,
+    "close": 250.0,
+    "volume": 783.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 254.0,
+    "high": 254.0,
+    "low": 230.0,
+    "close": 240.0,
+    "volume": 7136.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 240.0,
+    "high": 290.0,
+    "low": 238.0,
+    "close": 286.0,
+    "volume": 3282.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 288.0,
+    "high": 289.0,
+    "low": 267.3999938965,
+    "close": 276.0,
+    "volume": 1074.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 274.0,
+    "high": 276.0,
+    "low": 258.0,
+    "close": 272.0,
+    "volume": 362.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 268.0,
+    "high": 280.0,
+    "low": 266.0,
+    "close": 272.0,
+    "volume": 4014.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 282.0,
+    "high": 286.0,
+    "low": 260.0,
+    "close": 260.0,
+    "volume": 1880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 260.0,
+    "high": 266.0,
+    "low": 258.0,
+    "close": 264.0,
+    "volume": 687.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 262.0,
+    "high": 298.0,
+    "low": 260.0,
+    "close": 290.0,
+    "volume": 1539.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 288.0,
+    "high": 324.0,
+    "low": 284.0,
+    "close": 320.0,
+    "volume": 2176.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 318.0,
+    "high": 319.799987793,
+    "low": 294.0,
+    "close": 300.0,
+    "volume": 1040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 302.0,
+    "high": 310.0,
+    "low": 286.0,
+    "close": 310.0,
+    "volume": 702.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 312.0,
+    "high": 336.0,
+    "low": 302.0,
+    "close": 330.0,
+    "volume": 2168.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 330.0,
+    "high": 334.0,
+    "low": 302.0,
+    "close": 304.0,
+    "volume": 1340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 298.0,
+    "high": 333.3999938965,
+    "low": 296.0,
+    "close": 320.0,
+    "volume": 1556.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 331.0,
+    "low": 302.0,
+    "close": 322.0,
+    "volume": 694.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 322.0,
+    "high": 342.0,
+    "low": 312.0,
+    "close": 326.0,
+    "volume": 1267.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 328.0,
+    "high": 336.0,
+    "low": 318.0,
+    "close": 322.0,
+    "volume": 1062.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 346.0,
+    "low": 309.799987793,
+    "close": 342.0,
+    "volume": 1372.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 342.0,
+    "high": 368.0,
+    "low": 328.0,
+    "close": 356.0,
+    "volume": 1854.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 354.0,
+    "high": 410.0,
+    "low": 354.0,
+    "close": 364.0,
+    "volume": 2475.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 368.0,
+    "high": 378.0,
+    "low": 350.0,
+    "close": 356.0,
+    "volume": 1554.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 362.0,
+    "high": 362.0,
+    "low": 343.0,
+    "close": 346.0,
+    "volume": 884.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 346.0,
+    "high": 358.0,
+    "low": 334.0,
+    "close": 336.0,
+    "volume": 1216.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 330.0,
+    "high": 366.0,
+    "low": 330.0,
+    "close": 366.0,
+    "volume": 778.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 364.0,
+    "high": 394.0,
+    "low": 354.0,
+    "close": 378.0,
+    "volume": 800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 382.0,
+    "high": 394.0,
+    "low": 366.0,
+    "close": 380.0,
+    "volume": 1209.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 390.0,
+    "high": 390.0,
+    "low": 352.0,
+    "close": 354.0,
+    "volume": 939.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 354.0,
+    "high": 372.0,
+    "low": 354.0,
+    "close": 372.0,
+    "volume": 369.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 376.0,
+    "high": 376.0,
+    "low": 350.0,
+    "close": 372.0,
+    "volume": 989.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 370.0,
+    "high": 376.0,
+    "low": 361.0,
+    "close": 370.0,
+    "volume": 540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 374.0,
+    "high": 374.0,
+    "low": 350.0,
+    "close": 360.0,
+    "volume": 517.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 370.0,
+    "high": 374.0,
+    "low": 330.0,
+    "close": 336.0,
+    "volume": 1295.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 340.0,
+    "high": 350.0,
+    "low": 328.0,
+    "close": 330.0,
+    "volume": 655.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 332.0,
+    "high": 342.0,
+    "low": 324.0,
+    "close": 338.0,
+    "volume": 720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 332.0,
+    "high": 340.0,
+    "low": 326.0,
+    "close": 336.0,
+    "volume": 305.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 334.0,
+    "high": 336.0,
+    "low": 326.0,
+    "close": 326.0,
+    "volume": 327.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 350.0,
+    "high": 350.799987793,
+    "low": 330.0,
+    "close": 338.0,
+    "volume": 2098.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 334.0,
+    "high": 344.0,
+    "low": 320.0,
+    "close": 332.0,
+    "volume": 1683.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 330.0,
+    "high": 340.200012207,
+    "low": 310.0,
+    "close": 334.0,
+    "volume": 1374.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 334.0,
+    "high": 338.0,
+    "low": 318.0,
+    "close": 330.0,
+    "volume": 943.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 334.0,
+    "low": 306.0,
+    "close": 320.0,
+    "volume": 1181.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 316.0,
+    "high": 386.0,
+    "low": 311.3999938965,
+    "close": 366.0,
+    "volume": 3786.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 364.0,
+    "high": 370.0,
+    "low": 344.0,
+    "close": 344.0,
+    "volume": 1284.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 348.0,
+    "high": 355.0,
+    "low": 332.0,
+    "close": 336.0,
+    "volume": 641.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,08,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 336.0,
+    "high": 351.0,
+    "low": 326.0,
+    "close": 338.0,
+    "volume": 831.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 336.0,
+    "high": 342.0,
+    "low": 332.0,
+    "close": 334.0,
+    "volume": 408.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 330.0,
+    "high": 339.799987793,
+    "low": 320.0,
+    "close": 322.0,
+    "volume": 827.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 332.0,
+    "low": 318.0,
+    "close": 326.0,
+    "volume": 372.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 324.0,
+    "high": 332.0,
+    "low": 320.0,
+    "close": 322.0,
+    "volume": 310.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 342.0,
+    "low": 316.799987793,
+    "close": 326.0,
+    "volume": 893.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 334.0,
+    "low": 316.0,
+    "close": 316.0,
+    "volume": 535.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 318.0,
+    "high": 324.0,
+    "low": 316.0,
+    "close": 320.0,
+    "volume": 408.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 324.6000061035,
+    "low": 312.0,
+    "close": 312.0,
+    "volume": 657.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 320.0,
+    "low": 304.0,
+    "close": 308.0,
+    "volume": 612.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 302.0,
+    "high": 324.0,
+    "low": 294.3999938965,
+    "close": 320.0,
+    "volume": 1125.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 326.0,
+    "low": 308.0,
+    "close": 320.0,
+    "volume": 328.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 314.0,
+    "high": 324.0,
+    "low": 308.0,
+    "close": 322.0,
+    "volume": 363.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 316.0,
+    "high": 330.0,
+    "low": 314.0,
+    "close": 321.0,
+    "volume": 669.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 326.0,
+    "low": 314.0,
+    "close": 322.0,
+    "volume": 445.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 318.0,
+    "high": 324.0,
+    "low": 314.0,
+    "close": 314.0,
+    "volume": 638.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 312.0,
+    "high": 331.3999938965,
+    "low": 312.0,
+    "close": 322.0,
+    "volume": 696.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 322.0,
+    "high": 334.0,
+    "low": 322.0,
+    "close": 322.0,
+    "volume": 603.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 322.0,
+    "high": 334.0,
+    "low": 312.0,
+    "close": 316.0,
+    "volume": 1110.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 316.0,
+    "high": 324.0,
+    "low": 316.0,
+    "close": 320.0,
+    "volume": 664.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 324.0,
+    "low": 316.0,
+    "close": 320.0,
+    "volume": 442.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 322.0,
+    "high": 330.0,
+    "low": 320.0,
+    "close": 324.0,
+    "volume": 2775.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,09,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 334.0,
+    "low": 322.0,
+    "close": 322.0,
+    "volume": 712.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 332.0,
+    "high": 332.0,
+    "low": 319.0,
+    "close": 322.0,
+    "volume": 746.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 326.0,
+    "low": 316.0,
+    "close": 320.0,
+    "volume": 1748.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 316.0,
+    "high": 329.6000061035,
+    "low": 314.0,
+    "close": 324.0,
+    "volume": 1228.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 316.0,
+    "high": 328.0,
+    "low": 316.0,
+    "close": 322.0,
+    "volume": 1008.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 328.0,
+    "low": 320.0,
+    "close": 324.0,
+    "volume": 811.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,09,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.3999938965,
+    "high": 334.0,
+    "low": 320.0,
+    "close": 326.0,
+    "volume": 767.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 335.0,
+    "low": 318.0,
+    "close": 322.0,
+    "volume": 1949.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 322.0,
+    "high": 330.0,
+    "low": 319.0,
+    "close": 322.0,
+    "volume": 1612.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 330.0,
+    "low": 320.0,
+    "close": 326.0,
+    "volume": 1232.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,10,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 335.799987793,
+    "low": 322.0,
+    "close": 324.0,
+    "volume": 1405.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 324.0,
+    "high": 333.0,
+    "low": 322.0,
+    "close": 328.0,
+    "volume": 2737.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 328.0,
+    "high": 340.0,
+    "low": 326.0,
+    "close": 330.0,
+    "volume": 3449.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 338.0,
+    "high": 392.0,
+    "low": 334.0,
+    "close": 390.0,
+    "volume": 3668.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 388.0,
+    "high": 410.0,
+    "low": 324.0,
+    "close": 356.0,
+    "volume": 8105.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 350.0,
+    "high": 390.0,
+    "low": 332.0,
+    "close": 384.0,
+    "volume": 2842.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 378.0,
+    "high": 420.0,
+    "low": 368.200012207,
+    "close": 408.0,
+    "volume": 4345.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 420.0,
+    "high": 432.0,
+    "low": 370.0,
+    "close": 374.0,
+    "volume": 2457.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 372.0,
+    "high": 396.0,
+    "low": 362.6000061035,
+    "close": 392.0,
+    "volume": 1674.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 398.0,
+    "high": 402.0,
+    "low": 382.0,
+    "close": 388.0,
+    "volume": 1003.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 390.0,
+    "high": 400.0,
+    "low": 380.0,
+    "close": 396.0,
+    "volume": 680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 390.0,
+    "high": 410.0,
+    "low": 380.0,
+    "close": 386.0,
+    "volume": 1815.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 390.0,
+    "high": 390.0,
+    "low": 366.0,
+    "close": 372.0,
+    "volume": 1013.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 368.0,
+    "high": 378.0,
+    "low": 358.0,
+    "close": 370.0,
+    "volume": 1169.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 368.0,
+    "high": 390.0,
+    "low": 354.0,
+    "close": 364.0,
+    "volume": 1488.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 358.0,
+    "high": 366.0,
+    "low": 351.0,
+    "close": 364.0,
+    "volume": 1428.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 362.0,
+    "high": 369.0,
+    "low": 350.0,
+    "close": 356.0,
+    "volume": 611.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,10,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 350.0,
+    "high": 370.0,
+    "low": 350.0,
+    "close": 352.0,
+    "volume": 626.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 362.0,
+    "high": 375.0,
+    "low": 349.0,
+    "close": 358.0,
+    "volume": 1247.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 358.0,
+    "high": 358.0,
+    "low": 338.0,
+    "close": 346.0,
+    "volume": 783.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 342.0,
+    "high": 347.0,
+    "low": 332.0,
+    "close": 336.0,
+    "volume": 1391.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 332.0,
+    "high": 340.0,
+    "low": 327.0,
+    "close": 330.0,
+    "volume": 531.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 328.0,
+    "high": 336.0,
+    "low": 319.3999938965,
+    "close": 330.0,
+    "volume": 649.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 332.0,
+    "high": 334.6000061035,
+    "low": 314.0,
+    "close": 326.0,
+    "volume": 1038.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 312.0,
+    "high": 324.0,
+    "low": 311.0,
+    "close": 320.0,
+    "volume": 1314.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 326.0,
+    "low": 310.0,
+    "close": 316.0,
+    "volume": 562.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 322.0,
+    "high": 324.0,
+    "low": 312.0,
+    "close": 318.0,
+    "volume": 1109.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 314.0,
+    "high": 317.0,
+    "low": 304.0,
+    "close": 312.0,
+    "volume": 892.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 320.0,
+    "high": 332.0,
+    "low": 316.0,
+    "close": 320.0,
+    "volume": 13426.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 316.0,
+    "high": 368.0,
+    "low": 288.0,
+    "close": 358.0,
+    "volume": 3966.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 352.0,
+    "high": 366.0,
+    "low": 320.0,
+    "close": 342.0,
+    "volume": 995.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 340.0,
+    "high": 352.0,
+    "low": 326.3999938965,
+    "close": 336.0,
+    "volume": 789.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 326.0,
+    "high": 351.0,
+    "low": 322.0,
+    "close": 336.0,
+    "volume": 1451.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 336.0,
+    "high": 376.0,
+    "low": 336.0,
+    "close": 360.0,
+    "volume": 2115.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 354.0,
+    "high": 390.0,
+    "low": 341.799987793,
+    "close": 382.0,
+    "volume": 1914.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 386.0,
+    "high": 390.0,
+    "low": 368.0,
+    "close": 386.0,
+    "volume": 3513.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 390.0,
+    "high": 419.200012207,
+    "low": 384.0,
+    "close": 408.0,
+    "volume": 3296.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 406.0,
+    "high": 432.0,
+    "low": 390.0,
+    "close": 428.0,
+    "volume": 2590.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 430.0,
+    "high": 540.0,
+    "low": 430.0,
+    "close": 500.0,
+    "volume": 7763.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 504.0,
+    "high": 570.0,
+    "low": 500.0,
+    "close": 534.0,
+    "volume": 8427.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 554.0,
+    "high": 716.0,
+    "low": 552.0,
+    "close": 690.0,
+    "volume": 14964.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 692.0,
+    "high": 746.0,
+    "low": 656.0,
+    "close": 730.0,
+    "volume": 5219.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 720.0,
+    "high": 730.0,
+    "low": 584.0,
+    "close": 634.0,
+    "volume": 8396.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 634.0,
+    "high": 688.0,
+    "low": 603.0,
+    "close": 676.0,
+    "volume": 5724.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 676.0,
+    "high": 740.0,
+    "low": 658.0,
+    "close": 704.0,
+    "volume": 5610.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 706.0,
+    "high": 743.799987793,
+    "low": 704.0,
+    "close": 720.0,
+    "volume": 10822.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 736.0,
+    "high": 860.0,
+    "low": 730.0,
+    "close": 802.0,
+    "volume": 9010.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 800.0,
+    "high": 806.0,
+    "low": 718.0,
+    "close": 780.0,
+    "volume": 4637.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 782.0,
+    "high": 800.0,
+    "low": 760.0,
+    "close": 772.0,
+    "volume": 2127.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 776.0,
+    "high": 815.0,
+    "low": 748.0,
+    "close": 798.0,
+    "volume": 3213.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 778.0,
+    "high": 897.799987793,
+    "low": 778.0,
+    "close": 880.0,
+    "volume": 7199.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 882.0,
+    "high": 910.0,
+    "low": 840.0,
+    "close": 844.0,
+    "volume": 4786.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 850.0,
+    "high": 850.0,
+    "low": 746.0,
+    "close": 754.0,
+    "volume": 5768.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 750.0,
+    "high": 800.0,
+    "low": 740.0,
+    "close": 740.0,
+    "volume": 5548.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 760.0,
+    "high": 798.0,
+    "low": 712.0,
+    "close": 744.0,
+    "volume": 3589.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 752.0,
+    "high": 790.0,
+    "low": 689.0,
+    "close": 696.0,
+    "volume": 3642.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 694.0,
+    "high": 733.0,
+    "low": 687.799987793,
+    "close": 714.0,
+    "volume": 3494.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 728.0,
+    "high": 760.0,
+    "low": 716.0,
+    "close": 730.0,
+    "volume": 1788.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 726.0,
+    "high": 754.0,
+    "low": 720.0,
+    "close": 734.0,
+    "volume": 1208.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 732.0,
+    "high": 750.0,
+    "low": 720.0,
+    "close": 732.0,
+    "volume": 716.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 732.0,
+    "high": 736.4000244141,
+    "low": 668.0,
+    "close": 712.0,
+    "volume": 1942.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 712.0,
+    "high": 712.0,
+    "low": 676.0,
+    "close": 680.0,
+    "volume": 974.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,12,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 676.0,
+    "high": 678.0,
+    "low": 636.0,
+    "close": 652.0,
+    "volume": 2535.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 652.0,
+    "high": 670.0,
+    "low": 639.4000244141,
+    "close": 670.0,
+    "volume": 2343.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 668.0,
+    "high": 675.4000244141,
+    "low": 589.0,
+    "close": 600.0,
+    "volume": 2565.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 618.0,
+    "high": 618.0,
+    "low": 570.0,
+    "close": 572.0,
+    "volume": 2840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 572.0,
+    "high": 588.0,
+    "low": 544.4000244141,
+    "close": 556.0,
+    "volume": 4005.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 580.0,
+    "high": 606.0,
+    "low": 570.5999755859,
+    "close": 582.0,
+    "volume": 4526.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 588.0,
+    "high": 590.0,
+    "low": 534.0,
+    "close": 536.0,
+    "volume": 3092.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 550.0,
+    "high": 563.0,
+    "low": 526.0,
+    "close": 538.0,
+    "volume": 3073.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 534.0,
+    "high": 612.0,
+    "low": 512.0,
+    "close": 590.0,
+    "volume": 12304.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 610.0,
+    "high": 630.0,
+    "low": 563.0,
+    "close": 602.0,
+    "volume": 11074.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 596.0,
+    "high": 628.0,
+    "low": 584.0,
+    "close": 602.0,
+    "volume": 4982.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 600.0,
+    "high": 616.0,
+    "low": 570.0,
+    "close": 576.0,
+    "volume": 4673.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 590.0,
+    "high": 732.0,
+    "low": 590.0,
+    "close": 710.0,
+    "volume": 14288.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 700.0,
+    "high": 744.0,
+    "low": 660.0,
+    "close": 684.0,
+    "volume": 7746.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 680.0,
+    "high": 690.0,
+    "low": 624.0,
+    "close": 650.0,
+    "volume": 4704.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 640.0,
+    "high": 674.0,
+    "low": 622.0,
+    "close": 648.0,
+    "volume": 3911.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 644.0,
+    "high": 645.0,
+    "low": 600.0,
+    "close": 616.0,
+    "volume": 5766.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,01,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 614.0,
+    "high": 637.0,
+    "low": 584.0,
+    "close": 596.0,
+    "volume": 3509.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 598.0,
+    "high": 682.0,
+    "low": 598.0,
+    "close": 662.0,
+    "volume": 9626.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 668.0,
+    "high": 670.0,
+    "low": 630.0,
+    "close": 636.0,
+    "volume": 6028.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 628.0,
+    "high": 630.0,
+    "low": 46.0,
+    "close": 54.0,
+    "volume": 121841.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,01,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 50.0,
+    "high": 51.5999984741,
+    "low": 32.2000007629,
+    "close": 34.0,
+    "volume": 170472.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 33.0,
+    "high": 36.5999984741,
+    "low": 31.3999996185,
+    "close": 36.0,
+    "volume": 49467.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 36.5999984741,
+    "high": 36.7999992371,
+    "low": 28.7999992371,
+    "close": 29.0,
+    "volume": 42737.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.3999996185,
+    "high": 32.4000015259,
+    "low": 28.0,
+    "close": 31.7999992371,
+    "volume": 25754.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.7999992371,
+    "high": 31.7999992371,
+    "low": 28.6000003815,
+    "close": 29.2000007629,
+    "volume": 20008.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.2000007629,
+    "high": 29.2000007629,
+    "low": 26.6000003815,
+    "close": 27.7999992371,
+    "volume": 24743.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.0,
+    "high": 29.2000007629,
+    "low": 25.0,
+    "close": 26.0,
+    "volume": 190550.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 56.5999984741,
+    "high": 130.3999938965,
+    "low": 49.2000007629,
+    "close": 105.5999984741,
+    "volume": 7967477.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 143.0,
+    "high": 196.0,
+    "low": 105.0,
+    "close": 122.0,
+    "volume": 4207692.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 77.8000030518,
+    "high": 83.0,
+    "low": 44.2000007629,
+    "close": 45.2000007629,
+    "volume": 841324.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 56.2000007629,
+    "high": 59.5999984741,
+    "low": 38.2000007629,
+    "close": 40.0,
+    "volume": 907480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 34.7999992371,
+    "high": 37.0,
+    "low": 31.6000003815,
+    "close": 37.0,
+    "volume": 280952.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.4000015259,
+    "high": 47.4000015259,
+    "low": 31.7999992371,
+    "close": 35.5999984741,
+    "volume": 642232.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.0,
+    "high": 34.0,
+    "low": 32.0,
+    "close": 32.4000015259,
+    "volume": 133164.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.3999996185,
+    "high": 33.4000015259,
+    "low": 30.0,
+    "close": 30.0,
+    "volume": 111951.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.7999992371,
+    "high": 30.7999992371,
+    "low": 27.0,
+    "close": 27.3999996185,
+    "volume": 71459.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.0,
+    "high": 31.2000007629,
+    "low": 27.0,
+    "close": 27.7999992371,
+    "volume": 106050.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.2000007629,
+    "high": 31.6000003815,
+    "low": 26.0,
+    "close": 26.3999996185,
+    "volume": 727450.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.3999996185,
+    "high": 28.3999996185,
+    "low": 26.6000003815,
+    "close": 27.7999992371,
+    "volume": 155003.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 26.7999992371,
+    "high": 26.7999992371,
+    "low": 20.6000003815,
+    "close": 25.2000007629,
+    "volume": 134304.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 22.2000007629,
+    "high": 22.2000007629,
+    "low": 19.7999992371,
+    "close": 19.7999992371,
+    "volume": 122801.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.0,
+    "high": 19.3999996185,
+    "low": 17.6000003815,
+    "close": 19.0,
+    "volume": 88626.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.3999996185,
+    "high": 22.0,
+    "low": 17.7999992371,
+    "close": 20.7999992371,
+    "volume": 165799.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.2000007629,
+    "high": 27.6000003815,
+    "low": 20.2000007629,
+    "close": 21.7999992371,
+    "volume": 1155888.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.2000007629,
+    "high": 22.0,
+    "low": 19.6000003815,
+    "close": 20.3999996185,
+    "volume": 164448.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.6000003815,
+    "high": 21.7999992371,
+    "low": 19.0,
+    "close": 21.3999996185,
+    "volume": 115695.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.0,
+    "high": 21.0,
+    "low": 19.2000007629,
+    "close": 20.7999992371,
+    "volume": 178572.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.3999996185,
+    "high": 24.6000003815,
+    "low": 21.0,
+    "close": 21.7999992371,
+    "volume": 238141.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.7999992371,
+    "high": 21.7999992371,
+    "low": 20.0,
+    "close": 21.3999996185,
+    "volume": 89673.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.2000007629,
+    "high": 21.3999996185,
+    "low": 20.2000007629,
+    "close": 21.3999996185,
+    "volume": 81479.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.3999996185,
+    "high": 20.7999992371,
+    "low": 20.0,
+    "close": 20.7999992371,
+    "volume": 51780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.2000007629,
+    "high": 20.3999996185,
+    "low": 19.2000007629,
+    "close": 19.7999992371,
+    "volume": 57043.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.7999992371,
+    "high": 20.3999996185,
+    "low": 19.0,
+    "close": 19.3999996185,
+    "volume": 72816.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.0,
+    "high": 18.2000007629,
+    "low": 16.2000007629,
+    "close": 17.6000003815,
+    "volume": 77736.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.0,
+    "high": 19.0,
+    "low": 16.0,
+    "close": 16.0,
+    "volume": 70014.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.2000007629,
+    "high": 20.6000003815,
+    "low": 16.0,
+    "close": 20.3999996185,
+    "volume": 89819.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.0,
+    "high": 19.3999996185,
+    "low": 17.6000003815,
+    "close": 18.6000003815,
+    "volume": 42707.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.0,
+    "high": 22.2000007629,
+    "low": 17.6000003815,
+    "close": 20.3999996185,
+    "volume": 160919.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.7999992371,
+    "high": 20.6000003815,
+    "low": 18.0,
+    "close": 18.7999992371,
+    "volume": 76993.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.6000003815,
+    "high": 19.6000003815,
+    "low": 17.0,
+    "close": 17.6000003815,
+    "volume": 49612.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 22.6000003815,
+    "high": 22.7999992371,
+    "low": 18.3999996185,
+    "close": 20.2000007629,
+    "volume": 837216.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.0,
+    "high": 20.6000003815,
+    "low": 18.6000003815,
+    "close": 20.2000007629,
+    "volume": 74045.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.3999996185,
+    "high": 21.6000003815,
+    "low": 19.6000003815,
+    "close": 20.3999996185,
+    "volume": 74308.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.0,
+    "high": 20.0,
+    "low": 18.6000003815,
+    "close": 19.7999992371,
+    "volume": 44276.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.6000003815,
+    "high": 19.6000003815,
+    "low": 17.6000003815,
+    "close": 17.6000003815,
+    "volume": 115875.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.7999992371,
+    "high": 37.7999992371,
+    "low": 18.0,
+    "close": 32.5999984741,
+    "volume": 2892991.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 66.8000030518,
+    "high": 76.8000030518,
+    "low": 34.0,
+    "close": 36.5999984741,
+    "volume": 5708569.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.2000007629,
+    "high": 31.7999992371,
+    "low": 23.2000007629,
+    "close": 24.7999992371,
+    "volume": 848306.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.0,
+    "high": 30.7999992371,
+    "low": 22.6000003815,
+    "close": 27.2000007629,
+    "volume": 586838.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.7999992371,
+    "high": 29.3999996185,
+    "low": 22.7999992371,
+    "close": 28.2000007629,
+    "volume": 217125.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,04,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.0,
+    "high": 26.5,
+    "low": 24.0,
+    "close": 25.0,
+    "volume": 151535.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.3999996185,
+    "high": 25.0,
+    "low": 22.3999996185,
+    "close": 24.6000003815,
+    "volume": 129470.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.5,
+    "high": 28.0,
+    "low": 23.3999996185,
+    "close": 26.7999992371,
+    "volume": 145665.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.3999996185,
+    "high": 29.0,
+    "low": 25.6000003815,
+    "close": 27.3999996185,
+    "volume": 138975.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,04,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.7000007629,
+    "high": 28.2000007629,
+    "low": 24.6200008392,
+    "close": 25.3999996185,
+    "volume": 87365.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.3999996185,
+    "high": 28.3999996185,
+    "low": 25.2000007629,
+    "close": 26.7999992371,
+    "volume": 85550.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.0,
+    "high": 28.6000003815,
+    "low": 26.7999992371,
+    "close": 27.3999996185,
+    "volume": 75885.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,04,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.3999996185,
+    "high": 30.6000003815,
+    "low": 26.0,
+    "close": 27.2000007629,
+    "volume": 106900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.3999996185,
+    "high": 27.3999996185,
+    "low": 26.2000007629,
+    "close": 27.2000007629,
+    "volume": 58960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 26.3999996185,
+    "high": 26.8600006104,
+    "low": 25.0,
+    "close": 25.7999992371,
+    "volume": 51975.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.0,
+    "high": 25.3999996185,
+    "low": 23.3999996185,
+    "close": 24.6000003815,
+    "volume": 80215.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.7999992371,
+    "high": 25.2000007629,
+    "low": 24.0,
+    "close": 24.6000003815,
+    "volume": 51575.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.0,
+    "high": 26.3999996185,
+    "low": 24.0,
+    "close": 26.2000007629,
+    "volume": 32745.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.6000003815,
+    "high": 26.7999992371,
+    "low": 25.2000007629,
+    "close": 26.6000003815,
+    "volume": 37180.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,05,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.3999996185,
+    "high": 26.0,
+    "low": 24.2000007629,
+    "close": 24.3999996185,
+    "volume": 47755.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.7999992371,
+    "high": 25.0,
+    "low": 23.6000003815,
+    "close": 24.6000003815,
+    "volume": 55285.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.7999992371,
+    "high": 25.7999992371,
+    "low": 24.3999996185,
+    "close": 24.3999996185,
+    "volume": 36810.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.6000003815,
+    "high": 26.2000007629,
+    "low": 24.2000007629,
+    "close": 26.0,
+    "volume": 46275.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.6000003815,
+    "high": 26.4599990845,
+    "low": 24.0,
+    "close": 25.6000003815,
+    "volume": 62335.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.0,
+    "high": 25.3999996185,
+    "low": 24.3999996185,
+    "close": 24.7999992371,
+    "volume": 27455.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.3999996185,
+    "high": 25.2000007629,
+    "low": 24.0,
+    "close": 25.2000007629,
+    "volume": 31650.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.3999996185,
+    "high": 25.3999996185,
+    "low": 24.0,
+    "close": 24.3999996185,
+    "volume": 25755.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.0,
+    "high": 24.3999996185,
+    "low": 23.6000003815,
+    "close": 23.6000003815,
+    "volume": 23715.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.6000003815,
+    "high": 23.6000003815,
+    "low": 22.7999992371,
+    "close": 23.0,
+    "volume": 29780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.0,
+    "high": 27.0,
+    "low": 15.8000001907,
+    "close": 19.8999996185,
+    "volume": 1179545.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.7999992371,
+    "high": 22.2000007629,
+    "low": 19.2000007629,
+    "close": 21.3999996185,
+    "volume": 91740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.3999996185,
+    "high": 22.0,
+    "low": 20.1800003052,
+    "close": 21.6000003815,
+    "volume": 63360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.7999992371,
+    "high": 21.7999992371,
+    "low": 20.2000007629,
+    "close": 21.3999996185,
+    "volume": 60240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.7999992371,
+    "high": 22.6000003815,
+    "low": 20.7999992371,
+    "close": 22.0,
+    "volume": 61165.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.3999996185,
+    "high": 25.6000003815,
+    "low": 21.2000007629,
+    "close": 24.0,
+    "volume": 89790.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 24.0,
+    "high": 25.3999996185,
+    "low": 23.0,
+    "close": 23.0,
+    "volume": 49090.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 22.7999992371,
+    "high": 23.8999996185,
+    "low": 22.2000007629,
+    "close": 23.3999996185,
+    "volume": 34025.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.6000003815,
+    "high": 24.6000003815,
+    "low": 23.0,
+    "close": 23.0,
+    "volume": 35530.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.0,
+    "high": 23.7800006866,
+    "low": 22.2000007629,
+    "close": 22.2000007629,
+    "volume": 36895.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 22.0,
+    "high": 22.2999992371,
+    "low": 21.0,
+    "close": 21.0,
+    "volume": 31945.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.3999996185,
+    "high": 21.3999996185,
+    "low": 20.0,
+    "close": 20.6000003815,
+    "volume": 55550.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.3999996185,
+    "high": 23.0,
+    "low": 20.2000007629,
+    "close": 22.0,
+    "volume": 51840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.6000003815,
+    "high": 21.7999992371,
+    "low": 20.2000007629,
+    "close": 20.2000007629,
+    "volume": 39890.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.3999996185,
+    "high": 20.6000003815,
+    "low": 20.0,
+    "close": 20.0,
+    "volume": 12365.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.7999992371,
+    "high": 20.2000007629,
+    "low": 19.1000003815,
+    "close": 19.3999996185,
+    "volume": 40585.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.6000003815,
+    "high": 20.2999992371,
+    "low": 18.2000007629,
+    "close": 18.2000007629,
+    "volume": 16260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.3999996185,
+    "high": 19.2199993134,
+    "low": 17.7999992371,
+    "close": 18.9400005341,
+    "volume": 18685.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.7999992371,
+    "high": 19.8999996185,
+    "low": 18.3400001526,
+    "close": 18.6800003052,
+    "volume": 17510.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.6200008392,
+    "high": 19.6000003815,
+    "low": 18.3999996185,
+    "close": 18.6200008392,
+    "volume": 10770.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.3999996185,
+    "high": 18.4599990845,
+    "low": 18.0,
+    "close": 18.0,
+    "volume": 9115.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.7999992371,
+    "high": 18.8600006104,
+    "low": 17.7000007629,
+    "close": 18.0599994659,
+    "volume": 14520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.0,
+    "high": 20.2000007629,
+    "low": 17.8400001526,
+    "close": 18.8999996185,
+    "volume": 36830.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.3999996185,
+    "high": 19.2000007629,
+    "low": 18.2199993134,
+    "close": 18.5599994659,
+    "volume": 5815.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.3999996185,
+    "high": 20.0,
+    "low": 18.0,
+    "close": 19.3600006104,
+    "volume": 20405.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 20.2000007629,
+    "high": 20.2000007629,
+    "low": 18.9400005341,
+    "close": 19.0400009155,
+    "volume": 9880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.0400009155,
+    "high": 19.7000007629,
+    "low": 18.6399993896,
+    "close": 19.5200004578,
+    "volume": 9915.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.9400005341,
+    "high": 20.2999992371,
+    "low": 18.5599994659,
+    "close": 18.8799991608,
+    "volume": 16155.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.6000003815,
+    "high": 19.3999996185,
+    "low": 17.6800003052,
+    "close": 18.4200000763,
+    "volume": 32995.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.5200004578,
+    "high": 19.2600002289,
+    "low": 16.8400001526,
+    "close": 18.1900005341,
+    "volume": 82400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.0,
+    "high": 18.0300006866,
+    "low": 15.1000003815,
+    "close": 16.75,
+    "volume": 103400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 16.3099994659,
+    "high": 17.2900009155,
+    "low": 16.0699996948,
+    "close": 17.2299995422,
+    "volume": 45000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.2099990845,
+    "high": 17.5300006866,
+    "low": 16.8199996948,
+    "close": 16.9799995422,
+    "volume": 18900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 16.8799991608,
+    "high": 17.8400001526,
+    "low": 16.3799991608,
+    "close": 17.5,
+    "volume": 40500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.5799999237,
+    "high": 17.8400001526,
+    "low": 16.8999996185,
+    "close": 17.25,
+    "volume": 10100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.4799995422,
+    "high": 17.7199993134,
+    "low": 16.9200000763,
+    "close": 17.4899997711,
+    "volume": 10500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.4400005341,
+    "high": 17.7000007629,
+    "low": 17.2299995422,
+    "close": 17.5400009155,
+    "volume": 23600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.6100006104,
+    "high": 18.2099990845,
+    "low": 17.2099990845,
+    "close": 17.25,
+    "volume": 54000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 16.7000007629,
+    "high": 19.9799995422,
+    "low": 16.2299995422,
+    "close": 19.2900009155,
+    "volume": 84600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.0900001526,
+    "high": 19.6299991608,
+    "low": 17.3199996948,
+    "close": 18.5799999237,
+    "volume": 39600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.8199996948,
+    "high": 20.7199993134,
+    "low": 18.4699993134,
+    "close": 18.6700000763,
+    "volume": 61700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.6800003052,
+    "high": 18.8799991608,
+    "low": 17.8999996185,
+    "close": 18.8799991608,
+    "volume": 40000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.8799991608,
+    "high": 19.4899997711,
+    "low": 18.2900009155,
+    "close": 18.8199996948,
+    "volume": 26900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.9899997711,
+    "high": 19.1350002289,
+    "low": 18.5400009155,
+    "close": 18.7800006866,
+    "volume": 11000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.5799999237,
+    "high": 18.8799991608,
+    "low": 17.5,
+    "close": 18.5400009155,
+    "volume": 43700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.2399997711,
+    "high": 18.6399993896,
+    "low": 17.7999992371,
+    "close": 18.2800006866,
+    "volume": 21600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 18.3999996185,
+    "high": 18.3999996185,
+    "low": 17.5100002289,
+    "close": 17.8549995422,
+    "volume": 14900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.7199993134,
+    "high": 18.4899997711,
+    "low": 17.6000003815,
+    "close": 17.8500003815,
+    "volume": 18100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 17.4699993134,
+    "high": 19.3700008392,
+    "low": 17.3600006104,
+    "close": 19.3700008392,
+    "volume": 37600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 19.5100002289,
+    "high": 22.4099998474,
+    "low": 18.4270000458,
+    "close": 22.0,
+    "volume": 80400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 21.8099994659,
+    "high": 23.6599998474,
+    "low": 21.7649993896,
+    "close": 23.0300006866,
+    "volume": 58800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.4699993134,
+    "high": 24.5900001526,
+    "low": 21.5499992371,
+    "close": 23.3899993896,
+    "volume": 35200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 23.5049991608,
+    "high": 26.6149997711,
+    "low": 23.5,
+    "close": 24.9650001526,
+    "volume": 54400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 25.3600006104,
+    "high": 27.4799995422,
+    "low": 24.8099994659,
+    "close": 27.4099998474,
+    "volume": 26300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.1599998474,
+    "high": 29.9899997711,
+    "low": 27.1599998474,
+    "close": 28.8799991608,
+    "volume": 42800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.1700000763,
+    "high": 30.3199996948,
+    "low": 28.5520000458,
+    "close": 29.5400009155,
+    "volume": 26100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.9200000763,
+    "high": 30.7700004578,
+    "low": 29.25,
+    "close": 30.2000007629,
+    "volume": 30300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.0,
+    "high": 31.4699993134,
+    "low": 29.6800003052,
+    "close": 30.6499996185,
+    "volume": 33700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.5,
+    "high": 33.1100006104,
+    "low": 30.5,
+    "close": 32.7299995422,
+    "volume": 35200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.9199981689,
+    "high": 33.2599983215,
+    "low": 30.0400009155,
+    "close": 31.2600002289,
+    "volume": 43900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.8899993896,
+    "high": 33.7369995117,
+    "low": 30.8899993896,
+    "close": 32.4099998474,
+    "volume": 34400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.7800006866,
+    "high": 35.2000007629,
+    "low": 31.7800006866,
+    "close": 34.0400009155,
+    "volume": 26000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 34.9500007629,
+    "high": 35.4099998474,
+    "low": 33.0800018311,
+    "close": 34.1199989319,
+    "volume": 39000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 33.0,
+    "high": 34.8600006104,
+    "low": 32.2700004578,
+    "close": 32.9099998474,
+    "volume": 28600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.8899993896,
+    "high": 35.2299995422,
+    "low": 31.25,
+    "close": 34.5699996948,
+    "volume": 23400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 34.5699996948,
+    "high": 35.1500015259,
+    "low": 31.6200008392,
+    "close": 32.1100006104,
+    "volume": 23300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.7700004578,
+    "high": 34.0849990845,
+    "low": 32.5699996948,
+    "close": 33.9300003052,
+    "volume": 9500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 33.0,
+    "high": 33.5050010681,
+    "low": 32.5,
+    "close": 33.4799995422,
+    "volume": 5700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.4000015259,
+    "high": 33.6899986267,
+    "low": 30.9300003052,
+    "close": 30.9300003052,
+    "volume": 17400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.8999996185,
+    "high": 32.0099983215,
+    "low": 31.3099994659,
+    "close": 31.3099994659,
+    "volume": 13700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.9899997711,
+    "high": 32.8600006104,
+    "low": 29.9500007629,
+    "close": 32.5,
+    "volume": 16500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.9099998474,
+    "high": 35.3400001526,
+    "low": 31.8500003815,
+    "close": 33.75,
+    "volume": 27200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 34.0400009155,
+    "high": 34.0400009155,
+    "low": 31.4699993134,
+    "close": 32.5699996948,
+    "volume": 34200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 33.0299987793,
+    "high": 33.4799995422,
+    "low": 32.1100006104,
+    "close": 32.1100006104,
+    "volume": 16500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.9199981689,
+    "high": 33.0499992371,
+    "low": 31.9599990845,
+    "close": 32.1500015259,
+    "volume": 15500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.9599990845,
+    "high": 32.9599990845,
+    "low": 30.2299995422,
+    "close": 30.5499992371,
+    "volume": 11000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.5300006866,
+    "high": 33.4000015259,
+    "low": 30.0,
+    "close": 31.3199996948,
+    "volume": 37900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.8799991608,
+    "high": 31.8799991608,
+    "low": 29.0049991608,
+    "close": 29.5,
+    "volume": 12700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.4699993134,
+    "high": 31.0300006866,
+    "low": 28.7600002289,
+    "close": 30.3150005341,
+    "volume": 10300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.0,
+    "high": 30.0,
+    "low": 28.3099994659,
+    "close": 28.9599990845,
+    "volume": 3600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.8799991608,
+    "high": 30.4400005341,
+    "low": 28.8799991608,
+    "close": 29.5499992371,
+    "volume": 11300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.2800006866,
+    "high": 29.2800006866,
+    "low": 26.9950008392,
+    "close": 28.5900001526,
+    "volume": 33600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.5699996948,
+    "high": 29.9899997711,
+    "low": 27.1499996185,
+    "close": 28.8449993134,
+    "volume": 15900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.3899993896,
+    "high": 28.5,
+    "low": 25.7749996185,
+    "close": 27.1700000763,
+    "volume": 49300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.1700000763,
+    "high": 27.8299999237,
+    "low": 26.6200008392,
+    "close": 27.0100002289,
+    "volume": 11900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.2000007629,
+    "high": 30.0,
+    "low": 27.2000007629,
+    "close": 29.4799995422,
+    "volume": 48800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.4599990845,
+    "high": 31.0,
+    "low": 28.5370006561,
+    "close": 31.0,
+    "volume": 13600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.7900009155,
+    "high": 32.9900016785,
+    "low": 30.5,
+    "close": 31.3500003815,
+    "volume": 24000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.0100002289,
+    "high": 31.0100002289,
+    "low": 29.0249996185,
+    "close": 30.1499996185,
+    "volume": 7600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.8099994659,
+    "high": 30.8099994659,
+    "low": 29.6000003815,
+    "close": 30.0,
+    "volume": 10900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.3999996185,
+    "high": 31.0,
+    "low": 29.9799995422,
+    "close": 31.0,
+    "volume": 10300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.0,
+    "high": 31.2000007629,
+    "low": 26.8999996185,
+    "close": 29.0,
+    "volume": 40800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.7000007629,
+    "high": 32.0,
+    "low": 26.4500007629,
+    "close": 31.1700000763,
+    "volume": 21800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.9699993134,
+    "high": 32.591999054,
+    "low": 30.6200008392,
+    "close": 31.0100002289,
+    "volume": 10600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.9899997711,
+    "high": 31.9899997711,
+    "low": 29.2000007629,
+    "close": 30.6800003052,
+    "volume": 20900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.2000007629,
+    "high": 31.0599994659,
+    "low": 29.2000007629,
+    "close": 29.2000007629,
+    "volume": 68400.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.0,
+    "high": 29.7800006866,
+    "low": 28.0,
+    "close": 28.1000003815,
+    "volume": 22100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.6800003052,
+    "high": 28.1499996185,
+    "low": 26.8099994659,
+    "close": 26.8099994659,
+    "volume": 27800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 26.7399997711,
+    "high": 27.9500007629,
+    "low": 26.7199993134,
+    "close": 26.7199993134,
+    "volume": 12700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 27.0949993134,
+    "high": 29.7999992371,
+    "low": 26.6499996185,
+    "close": 29.3600006104,
+    "volume": 31900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.5,
+    "high": 37.0,
+    "low": 29.8400001526,
+    "close": 31.7299995422,
+    "volume": 138700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.5100002289,
+    "high": 32.6049995422,
+    "low": 26.5,
+    "close": 32.4000015259,
+    "volume": 76900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.5100002289,
+    "high": 30.7999992371,
+    "low": 25.1299991608,
+    "close": 27.8700008392,
+    "volume": 84300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 26.7199993134,
+    "high": 30.2339992523,
+    "low": 26.7199993134,
+    "close": 30.0,
+    "volume": 26900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.9909992218,
+    "high": 33.7099990845,
+    "low": 28.9909992218,
+    "close": 33.2299995422,
+    "volume": 9000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.1800003052,
+    "high": 34.9300003052,
+    "low": 31.1800003052,
+    "close": 32.0299987793,
+    "volume": 11600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.1700000763,
+    "high": 34.6100006104,
+    "low": 31.0100002289,
+    "close": 34.4500007629,
+    "volume": 41600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 34.9900016785,
+    "high": 41.0,
+    "low": 34.7900009155,
+    "close": 40.2700004578,
+    "volume": 317100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 39.5400009155,
+    "high": 40.9799995422,
+    "low": 34.0,
+    "close": 34.6800003052,
+    "volume": 216300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 35.7000007629,
+    "high": 35.7000007629,
+    "low": 31.3400001526,
+    "close": 32.8300018311,
+    "volume": 166100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 31.6100006104,
+    "high": 33.2050018311,
+    "low": 27.3950004578,
+    "close": 33.0800018311,
+    "volume": 89800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 33.7999992371,
+    "high": 35.2000007629,
+    "low": 30.3199996948,
+    "close": 31.3799991608,
+    "volume": 53200.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.5799999237,
+    "high": 33.4900016785,
+    "low": 30.2900009155,
+    "close": 32.4749984741,
+    "volume": 127500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.3199996948,
+    "high": 33.4000015259,
+    "low": 31.0,
+    "close": 32.9550018311,
+    "volume": 62900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.8600006104,
+    "high": 33.7550010681,
+    "low": 30.5100002289,
+    "close": 31.6200008392,
+    "volume": 64300.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.6700000763,
+    "high": 34.4000015259,
+    "low": 30.0,
+    "close": 32.9500007629,
+    "volume": 98000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.9350013733,
+    "high": 34.0900001526,
+    "low": 31.0200004578,
+    "close": 33.5499992371,
+    "volume": 96500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 32.9500007629,
+    "high": 33.5449981689,
+    "low": 31.8500003815,
+    "close": 33.1599998474,
+    "volume": 60300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 33.7999992371,
+    "high": 34.1450004578,
+    "low": 31.1410007477,
+    "close": 31.6700000763,
+    "volume": 57900.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 30.468000412,
+    "high": 30.9099998474,
+    "low": 27.0300006866,
+    "close": 29.3099994659,
+    "volume": 53400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 28.8400001526,
+    "high": 31.0949993134,
+    "low": 28.8400001526,
+    "close": 31.0,
+    "volume": 33600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 29.5,
+    "high": 35.1199989319,
+    "low": 29.5,
+    "close": 33.7750015259,
+    "volume": 125200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 33.2700004578,
+    "high": 39.9199981689,
+    "low": 32.5649986267,
+    "close": 38.6199989319,
+    "volume": 166300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 38.6199989319,
+    "high": 45.0,
+    "low": 38.3300018311,
+    "close": 38.3300018311,
+    "volume": 156500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 37.9749984741,
+    "high": 41.7200012207,
+    "low": 35.0,
+    "close": 39.7799987793,
+    "volume": 138200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 39.9500007629,
+    "high": 40.4300003052,
+    "low": 37.2000007629,
+    "close": 39.7999992371,
+    "volume": 55400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 43.0699996948,
+    "high": 43.4850006104,
+    "low": 35.0800018311,
+    "close": 37.3600006104,
+    "volume": 215400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 36.5099983215,
+    "high": 40.1749992371,
+    "low": 36.1899986267,
+    "close": 38.4500007629,
+    "volume": 139600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 37.9399986267,
+    "high": 43.0,
+    "low": 37.9399986267,
+    "close": 40.5900001526,
+    "volume": 119800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 41.9900016785,
+    "high": 41.9900016785,
+    "low": 38.5200004578,
+    "close": 39.9399986267,
+    "volume": 114400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 39.0499992371,
+    "high": 42.0,
+    "low": 38.9199981689,
+    "close": 39.8800010681,
+    "volume": 200700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 39.4099998474,
+    "high": 43.6100006104,
+    "low": 39.4000015259,
+    "close": 41.9000015259,
+    "volume": 234600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 42.0999984741,
+    "high": 45.1850013733,
+    "low": 39.9199981689,
+    "close": 41.7000007629,
+    "volume": 211100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 42.3800010681,
+    "high": 42.9000015259,
+    "low": 37.2480010986,
+    "close": 39.3100013733,
+    "volume": 150200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 39.0,
+    "high": 43.1150016785,
+    "low": 38.7799987793,
+    "close": 41.6100006104,
+    "volume": 49400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 40.8400001526,
+    "high": 44.5050010681,
+    "low": 40.8400001526,
+    "close": 41.6199989319,
+    "volume": 246500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 41.5,
+    "high": 46.2099990845,
+    "low": 41.0,
+    "close": 44.0149993896,
+    "volume": 118400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 44.6800003052,
+    "high": 46.9900016785,
+    "low": 43.0540008545,
+    "close": 46.9599990845,
+    "volume": 54400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 46.6800003052,
+    "high": 50.5600013733,
+    "low": 46.2400016785,
+    "close": 49.0,
+    "volume": 86700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 50.4500007629,
+    "high": 54.7999992371,
+    "low": 49.8100013733,
+    "close": 53.25,
+    "volume": 123300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 53.9799995422,
+    "high": 57.7649993896,
+    "low": 53.5600013733,
+    "close": 54.9900016785,
+    "volume": 146800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 55.0,
+    "high": 57.4300003052,
+    "low": 53.1800003052,
+    "close": 54.0900001526,
+    "volume": 101400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 54.2999992371,
+    "high": 55.5499992371,
+    "low": 52.3600006104,
+    "close": 53.0600013733,
+    "volume": 83800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 52.9900016785,
+    "high": 54.4949989319,
+    "low": 52.1300010681,
+    "close": 52.7000007629,
+    "volume": 73600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 51.0,
+    "high": 53.7200012207,
+    "low": 45.4609985352,
+    "close": 48.5099983215,
+    "volume": 1573400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 48.8100013733,
+    "high": 60.0,
+    "low": 48.8100013733,
+    "close": 59.0099983215,
+    "volume": 321347.0,
+    "wedge_status": "none"
+  }
+]

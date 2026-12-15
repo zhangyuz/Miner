@@ -7488,5 +7488,15 @@
     "close": 4.4699997902,
     "volume": 15039777.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "IBRX",
+    "open": 4.5,
+    "high": 4.5850000381,
+    "low": 4.3299999237,
+    "close": 4.4099998474,
+    "volume": 9413264.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 22.9099998474,
     "volume": 13171079.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FIS",
+    "open": 23.0,
+    "high": 23.4249992371,
+    "low": 22.6399993896,
+    "close": 23.0,
+    "volume": 14162101.0,
+    "wedge_status": "none"
   }
 ]

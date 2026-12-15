@@ -7488,5 +7488,15 @@
     "close": 82.0,
     "volume": 3654236.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "DINO",
+    "open": 82.75,
+    "high": 84.2600021362,
+    "low": 81.3499984741,
+    "close": 81.6500015259,
+    "volume": 2587535.0,
+    "wedge_status": "none"
   }
 ]

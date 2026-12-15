@@ -7488,5 +7488,15 @@
     "close": 5318.7797851562,
     "volume": 29686.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "NVR",
+    "open": 5320.2998046875,
+    "high": 5322.25,
+    "low": 5175.0,
+    "close": 5201.740234375,
+    "volume": 46132.0,
+    "wedge_status": "none"
   }
 ]

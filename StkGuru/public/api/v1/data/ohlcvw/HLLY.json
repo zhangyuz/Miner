@@ -7488,5 +7488,15 @@
     "close": 2.3699998856,
     "volume": 901891.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "HLLY",
+    "open": 2.3800001144,
+    "high": 2.4500000477,
+    "low": 2.3499999046,
+    "close": 2.3900001049,
+    "volume": 599914.0,
+    "wedge_status": "none"
   }
 ]

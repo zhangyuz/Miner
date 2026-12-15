@@ -7488,5 +7488,15 @@
     "close": 245.6300048828,
     "volume": 614533.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "JAZZ",
+    "open": 243.9799957275,
+    "high": 246.3999938965,
+    "low": 241.5,
+    "close": 241.7400054932,
+    "volume": 441562.0,
+    "wedge_status": "none"
   }
 ]

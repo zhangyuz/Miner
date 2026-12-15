@@ -7488,5 +7488,15 @@
     "close": 9.1099996567,
     "volume": 290375.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "VMD",
+    "open": 9.0100002289,
+    "high": 9.2357997894,
+    "low": 9.0,
+    "close": 9.0799999237,
+    "volume": 187189.0,
+    "wedge_status": "none"
   }
 ]

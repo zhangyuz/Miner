@@ -5878,5 +5878,15 @@
     "close": 37.1699981689,
     "volume": 771255.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "LIF",
+    "open": 37.5,
+    "high": 38.2400016785,
+    "low": 36.1399993896,
+    "close": 37.4399986267,
+    "volume": 801639.0,
+    "wedge_status": "none"
   }
 ]

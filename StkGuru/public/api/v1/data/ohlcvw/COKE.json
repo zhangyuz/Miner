@@ -7488,5 +7488,15 @@
     "close": 208.2100067139,
     "volume": 472805.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "COKE",
+    "open": 210.0,
+    "high": 211.5,
+    "low": 205.8800048828,
+    "close": 210.8899993896,
+    "volume": 439259.0,
+    "wedge_status": "none"
   }
 ]

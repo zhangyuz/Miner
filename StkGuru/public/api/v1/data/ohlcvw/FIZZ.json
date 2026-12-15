@@ -7488,5 +7488,15 @@
     "close": 35.1899986267,
     "volume": 910210.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FIZZ",
+    "open": 35.9500007629,
+    "high": 36.0699996948,
+    "low": 34.1800003052,
+    "close": 34.75,
+    "volume": 505993.0,
+    "wedge_status": "none"
   }
 ]

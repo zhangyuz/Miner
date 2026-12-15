@@ -7488,5 +7488,15 @@
     "close": 97.7300033569,
     "volume": 1786918.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CAKE",
+    "open": 97.9100036621,
+    "high": 99.0,
+    "low": 93.9000015259,
+    "close": 96.6500015259,
+    "volume": 2151793.0,
+    "wedge_status": "none"
   }
 ]

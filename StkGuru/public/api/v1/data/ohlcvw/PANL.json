@@ -7488,5 +7488,15 @@
     "close": 8.6400003433,
     "volume": 424807.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "PANL",
+    "open": 8.6000003815,
+    "high": 8.6000003815,
+    "low": 8.279999733,
+    "close": 8.3199996948,
+    "volume": 497088.0,
+    "wedge_status": "none"
   }
 ]

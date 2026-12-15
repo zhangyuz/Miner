@@ -7488,5 +7488,15 @@
     "close": 21.8999996185,
     "volume": 341746.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "MMI",
+    "open": 22.25,
+    "high": 22.3600006104,
+    "low": 21.4099998474,
+    "close": 21.5200004578,
+    "volume": 243023.0,
+    "wedge_status": "none"
   }
 ]

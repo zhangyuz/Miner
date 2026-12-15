@@ -5108,5 +5108,15 @@
     "close": 52.6699981689,
     "volume": 1278939.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "GRDN",
+    "open": 52.9399986267,
+    "high": 53.2900009155,
+    "low": 52.25,
+    "close": 52.5699996948,
+    "volume": 550624.0,
+    "wedge_status": "none"
   }
 ]

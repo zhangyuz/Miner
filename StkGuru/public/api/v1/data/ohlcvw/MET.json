@@ -7488,5 +7488,15 @@
     "close": 88.7200012207,
     "volume": 5911997.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "MET",
+    "open": 89.5,
+    "high": 90.2054977417,
+    "low": 87.6699981689,
+    "close": 88.0299987793,
+    "volume": 6531362.0,
+    "wedge_status": "none"
   }
 ]

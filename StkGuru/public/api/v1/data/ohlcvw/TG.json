@@ -7488,5 +7488,15 @@
     "close": 5.6100001335,
     "volume": 659310.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "TG",
+    "open": 5.6500000954,
+    "high": 5.625,
+    "low": 5.2750000954,
+    "close": 5.3299999237,
+    "volume": 201471.0,
+    "wedge_status": "none"
   }
 ]

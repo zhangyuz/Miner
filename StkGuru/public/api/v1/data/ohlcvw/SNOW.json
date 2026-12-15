@@ -7488,5 +7488,15 @@
     "close": 265.0,
     "volume": 22594877.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "SNOW",
+    "open": 267.0,
+    "high": 286.6799926758,
+    "low": 267.1099853516,
+    "close": 278.1000061035,
+    "volume": 8415800.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 2.8299999237,
     "volume": 1706279.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "POWW",
+    "open": 2.8001000881,
+    "high": 2.8499999046,
+    "low": 2.75,
+    "close": 2.7699999809,
+    "volume": 1755629.0,
+    "wedge_status": "none"
   }
 ]

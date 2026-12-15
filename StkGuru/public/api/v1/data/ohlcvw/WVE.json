@@ -7488,5 +7488,15 @@
     "close": 2.7000000477,
     "volume": 11682585.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "WVE",
+    "open": 2.75,
+    "high": 2.8289999962,
+    "low": 2.6610000134,
+    "close": 2.6900000572,
+    "volume": 2957793.0,
+    "wedge_status": "none"
   }
 ]

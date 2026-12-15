@@ -7488,5 +7488,15 @@
     "close": 2.75,
     "volume": 4932188.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "RWT",
+    "open": 2.75,
+    "high": 2.7799999714,
+    "low": 2.4900000095,
+    "close": 2.4900000095,
+    "volume": 3209549.0,
+    "wedge_status": "none"
   }
 ]

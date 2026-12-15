@@ -7488,5 +7488,15 @@
     "close": 17.7800006866,
     "volume": 2606044.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "HLF",
+    "open": 18.0,
+    "high": 18.0750007629,
+    "low": 17.5200004578,
+    "close": 17.5300006866,
+    "volume": 1571065.0,
+    "wedge_status": "none"
   }
 ]

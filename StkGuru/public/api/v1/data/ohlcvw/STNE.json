@@ -7488,5 +7488,15 @@
     "close": 7.3600001335,
     "volume": 5793123.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "STNE",
+    "open": 7.3400001526,
+    "high": 7.3600001335,
+    "low": 6.9699997902,
+    "close": 7.0,
+    "volume": 3282463.0,
+    "wedge_status": "none"
   }
 ]

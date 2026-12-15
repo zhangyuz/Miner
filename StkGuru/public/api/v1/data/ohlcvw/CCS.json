@@ -7488,5 +7488,15 @@
     "close": 49.2099990845,
     "volume": 537242.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CCS",
+    "open": 49.75,
+    "high": 49.2649993896,
+    "low": 46.5999984741,
+    "close": 47.0200004578,
+    "volume": 396086.0,
+    "wedge_status": "none"
   }
 ]

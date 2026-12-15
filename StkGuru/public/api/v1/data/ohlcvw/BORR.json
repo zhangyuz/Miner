@@ -7488,5 +7488,15 @@
     "close": 4.4099998474,
     "volume": 17380149.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "BORR",
+    "open": 4.4499998093,
+    "high": 4.5749998093,
+    "low": 4.25,
+    "close": 4.2699999809,
+    "volume": 9328246.0,
+    "wedge_status": "none"
   }
 ]

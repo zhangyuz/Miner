@@ -7488,5 +7488,15 @@
     "close": 6.4600000381,
     "volume": 356382.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "LFCR",
+    "open": 6.4800000191,
+    "high": 6.4800000191,
+    "low": 6.4499998093,
+    "close": 6.4499998093,
+    "volume": 101372.0,
+    "wedge_status": "none"
   }
 ]

@@ -948,5 +948,15 @@
     "close": 121.2099990845,
     "volume": 2354939.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FDXF",
+    "open": 122.0,
+    "high": 122.6432037354,
+    "low": 117.5500030518,
+    "close": 119.0899963379,
+    "volume": 1010279.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 2.5399999619,
     "volume": 1443734.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CURI",
+    "open": 2.5299999714,
+    "high": 2.5899999142,
+    "low": 2.4600000381,
+    "close": 2.5199999809,
+    "volume": 463246.0,
+    "wedge_status": "none"
   }
 ]

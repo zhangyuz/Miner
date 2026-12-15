@@ -7488,5 +7488,15 @@
     "close": 319.3599853516,
     "volume": 492639.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "RNR",
+    "open": 321.0,
+    "high": 322.700012207,
+    "low": 318.5,
+    "close": 321.1400146484,
+    "volume": 425641.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 49.8800010681,
     "volume": 604000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "PLSE",
+    "open": 51.0499992371,
+    "high": 52.0600013733,
+    "low": 49.8950004578,
+    "close": 50.0,
+    "volume": 324000.0,
+    "wedge_status": "none"
   }
 ]

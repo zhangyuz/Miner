@@ -7488,5 +7488,15 @@
     "close": 10.8199996948,
     "volume": 658804.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "PRAA",
+    "open": 10.8599996567,
+    "high": 11.0200004578,
+    "low": 10.1700000763,
+    "close": 11.0,
+    "volume": 709803.0,
+    "wedge_status": "none"
   }
 ]

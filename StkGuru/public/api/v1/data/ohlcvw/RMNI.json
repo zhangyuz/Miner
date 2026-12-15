@@ -7488,5 +7488,15 @@
     "close": 5.0799999237,
     "volume": 1160558.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "RMNI",
+    "open": 5.0349998474,
+    "high": 5.2199997902,
+    "low": 5.0,
+    "close": 5.0300002098,
+    "volume": 341923.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 4.8000001907,
     "volume": 1109591.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "IMXI",
+    "open": 4.8400001526,
+    "high": 4.875,
+    "low": 4.5500001907,
+    "close": 4.8600001335,
+    "volume": 826638.0,
+    "wedge_status": "none"
   }
 ]

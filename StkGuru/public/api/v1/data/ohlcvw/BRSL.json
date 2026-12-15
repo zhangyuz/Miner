@@ -7488,5 +7488,15 @@
     "close": 8.6099996567,
     "volume": 1848289.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "BRSL",
+    "open": 8.779999733,
+    "high": 8.8900003433,
+    "low": 8.5100002289,
+    "close": 8.529999733,
+    "volume": 1546632.0,
+    "wedge_status": "none"
   }
 ]

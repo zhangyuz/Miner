@@ -7488,5 +7488,15 @@
     "close": 20.8899993896,
     "volume": 4501968.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "AMRX",
+    "open": 20.7600002289,
+    "high": 21.0,
+    "low": 20.6401004791,
+    "close": 20.9099998474,
+    "volume": 1673560.0,
+    "wedge_status": "none"
   }
 ]

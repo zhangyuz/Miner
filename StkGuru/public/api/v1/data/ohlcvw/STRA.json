@@ -7488,5 +7488,15 @@
     "close": 49.1199989319,
     "volume": 305175.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "STRA",
+    "open": 49.1500015259,
+    "high": 51.7400016785,
+    "low": 48.6500015259,
+    "close": 51.5,
+    "volume": 304805.0,
+    "wedge_status": "none"
   }
 ]

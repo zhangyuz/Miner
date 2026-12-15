@@ -7488,5 +7488,15 @@
     "close": 34.5,
     "volume": 946223.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "STOK",
+    "open": 34.9000015259,
+    "high": 35.8800010681,
+    "low": 34.3600006104,
+    "close": 34.8800010681,
+    "volume": 901217.0,
+    "wedge_status": "none"
   }
 ]

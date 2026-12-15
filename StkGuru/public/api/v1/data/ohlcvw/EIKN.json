@@ -1708,5 +1708,15 @@
     "close": 4.9299998283,
     "volume": 724974.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "EIKN",
+    "open": 5.0099000931,
+    "high": 5.2449998856,
+    "low": 4.8499999046,
+    "close": 4.8600001335,
+    "volume": 359066.0,
+    "wedge_status": "none"
   }
 ]

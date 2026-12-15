@@ -1438,5 +1438,15 @@
     "close": 6.0799999237,
     "volume": 1100457.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "SWMR",
+    "open": 6.0799999237,
+    "high": 6.3699998856,
+    "low": 5.8800001144,
+    "close": 6.1500000954,
+    "volume": 399337.0,
+    "wedge_status": "none"
   }
 ]

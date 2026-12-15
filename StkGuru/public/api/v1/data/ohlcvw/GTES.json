@@ -7488,5 +7488,15 @@
     "close": 23.0499992371,
     "volume": 2206998.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "GTES",
+    "open": 23.1700000763,
+    "high": 23.2759990692,
+    "low": 22.4400005341,
+    "close": 22.5,
+    "volume": 1816914.0,
+    "wedge_status": "none"
   }
 ]

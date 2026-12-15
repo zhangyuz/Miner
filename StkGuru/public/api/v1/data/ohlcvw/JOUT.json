@@ -7488,5 +7488,15 @@
     "close": 30.375,
     "volume": 226425.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "JOUT",
+    "open": 30.8500003815,
+    "high": 32.5218009949,
+    "low": 25.0,
+    "close": 25.0900001526,
+    "volume": 245153.0,
+    "wedge_status": "none"
   }
 ]

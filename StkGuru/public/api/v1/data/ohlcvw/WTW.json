@@ -7488,5 +7488,15 @@
     "close": 350.25,
     "volume": 775989.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "WTW",
+    "open": 345.0,
+    "high": 350.8999938965,
+    "low": 339.325012207,
+    "close": 339.5700073242,
+    "volume": 573701.0,
+    "wedge_status": "drop"
   }
 ]

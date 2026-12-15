@@ -7488,5 +7488,15 @@
     "close": 8.1599998474,
     "volume": 219610.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "ESOA",
+    "open": 8.2600002289,
+    "high": 8.3099002838,
+    "low": 8.0699996948,
+    "close": 8.0699996948,
+    "volume": 159305.0,
+    "wedge_status": "none"
   }
 ]

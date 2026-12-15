@@ -7488,5 +7488,15 @@
     "close": 258.950012207,
     "volume": 2103534.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CI",
+    "open": 261.0,
+    "high": 261.0,
+    "low": 255.1000061035,
+    "close": 255.4199981689,
+    "volume": 2186742.0,
+    "wedge_status": "none"
   }
 ]

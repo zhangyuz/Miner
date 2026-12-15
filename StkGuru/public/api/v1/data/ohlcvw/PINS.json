@@ -7488,5 +7488,15 @@
     "close": 20.5,
     "volume": 13309875.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "PINS",
+    "open": 20.7199993134,
+    "high": 20.7399997711,
+    "low": 19.5209999084,
+    "close": 19.6000003815,
+    "volume": 10481413.0,
+    "wedge_status": "drop"
   }
 ]

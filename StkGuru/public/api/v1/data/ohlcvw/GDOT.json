@@ -7488,5 +7488,15 @@
     "close": 10.3100004196,
     "volume": 955196.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "GDOT",
+    "open": 10.3699998856,
+    "high": 10.5,
+    "low": 10.1999998093,
+    "close": 10.220000267,
+    "volume": 477982.0,
+    "wedge_status": "none"
   }
 ]

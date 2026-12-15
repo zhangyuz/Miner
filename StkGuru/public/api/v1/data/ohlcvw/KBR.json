@@ -7488,5 +7488,15 @@
     "close": 36.8400001526,
     "volume": 1892346.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "KBR",
+    "open": 37.0,
+    "high": 37.1899986267,
+    "low": 36.2975006104,
+    "close": 36.3699989319,
+    "volume": 1464366.0,
+    "wedge_status": "none"
   }
 ]

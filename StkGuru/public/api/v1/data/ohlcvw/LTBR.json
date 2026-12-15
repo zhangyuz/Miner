@@ -7488,5 +7488,15 @@
     "close": 3.2799999714,
     "volume": 1427578.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "LTBR",
+    "open": 3.3199999332,
+    "high": 3.4000000954,
+    "low": 3.2349998951,
+    "close": 3.2699999809,
+    "volume": 495638.0,
+    "wedge_status": "none"
   }
 ]

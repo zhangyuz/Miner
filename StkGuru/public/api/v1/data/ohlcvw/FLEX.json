@@ -7488,5 +7488,15 @@
     "close": 70.9100036621,
     "volume": 6030926.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FLEX",
+    "open": 71.1949996948,
+    "high": 75.0,
+    "low": 70.8099975586,
+    "close": 71.5400009155,
+    "volume": 3809671.0,
+    "wedge_status": "none"
   }
 ]

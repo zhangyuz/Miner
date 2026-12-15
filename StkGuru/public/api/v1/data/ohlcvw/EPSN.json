@@ -7488,5 +7488,15 @@
     "close": 5.25,
     "volume": 332116.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "EPSN",
+    "open": 5.2300000191,
+    "high": 5.2565999031,
+    "low": 5.0959000587,
+    "close": 5.1300001144,
+    "volume": 50819.0,
+    "wedge_status": "none"
   }
 ]

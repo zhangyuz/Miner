@@ -7488,5 +7488,15 @@
     "close": 23.9599990845,
     "volume": 4583617.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "SMMT",
+    "open": 23.7099990845,
+    "high": 24.2700004578,
+    "low": 22.5100002289,
+    "close": 23.0,
+    "volume": 5299524.0,
+    "wedge_status": "none"
   }
 ]

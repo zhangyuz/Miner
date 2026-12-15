@@ -7488,5 +7488,15 @@
     "close": 125.6699981689,
     "volume": 1403931.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "RYTM",
+    "open": 129.0,
+    "high": 129.0,
+    "low": 126.7799987793,
+    "close": 127.75,
+    "volume": 3639571.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 8.1800003052,
     "volume": 2063014.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "BCBP",
+    "open": 8.1800003052,
+    "high": 8.220000267,
+    "low": 8.0,
+    "close": 8.0,
+    "volume": 453433.0,
+    "wedge_status": "none"
   }
 ]

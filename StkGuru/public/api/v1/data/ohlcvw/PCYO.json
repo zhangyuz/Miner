@@ -7488,5 +7488,15 @@
     "close": 9.1499996185,
     "volume": 422116.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "PCYO",
+    "open": 9.2100000381,
+    "high": 9.3249998093,
+    "low": 9.0699996948,
+    "close": 9.0699996948,
+    "volume": 96135.0,
+    "wedge_status": "none"
   }
 ]

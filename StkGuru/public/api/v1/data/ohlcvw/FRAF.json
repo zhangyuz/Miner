@@ -7488,5 +7488,15 @@
     "close": 64.4300003052,
     "volume": 134177.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FRAF",
+    "open": 64.9000015259,
+    "high": 65.0,
+    "low": 63.5299987793,
+    "close": 63.625,
+    "volume": 108105.0,
+    "wedge_status": "none"
   }
 ]

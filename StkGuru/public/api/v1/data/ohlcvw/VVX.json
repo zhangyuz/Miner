@@ -7488,5 +7488,15 @@
     "close": 80.7699966431,
     "volume": 231048.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "VVX",
+    "open": 80.4199981689,
+    "high": 79.25,
+    "low": 75.1600036621,
+    "close": 76.0,
+    "volume": 384493.0,
+    "wedge_status": "drop"
   }
 ]

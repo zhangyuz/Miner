@@ -7488,5 +7488,15 @@
     "close": 6.0100002289,
     "volume": 3362813.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CXM",
+    "open": 6.0300002098,
+    "high": 6.1599998474,
+    "low": 5.9899997711,
+    "close": 6.0,
+    "volume": 2563968.0,
+    "wedge_status": "none"
   }
 ]

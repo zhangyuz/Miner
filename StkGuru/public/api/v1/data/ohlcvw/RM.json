@@ -7488,5 +7488,15 @@
     "close": 30.5,
     "volume": 151571.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "RM",
+    "open": 31.0400009155,
+    "high": 31.5349998474,
+    "low": 29.7000007629,
+    "close": 29.8700008392,
+    "volume": 88180.0,
+    "wedge_status": "none"
   }
 ]

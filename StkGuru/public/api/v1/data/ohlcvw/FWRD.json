@@ -7488,5 +7488,15 @@
     "close": 22.25,
     "volume": 922576.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "FWRD",
+    "open": 22.4599990845,
+    "high": 22.7600002289,
+    "low": 21.3500995636,
+    "close": 21.3799991608,
+    "volume": 397445.0,
+    "wedge_status": "none"
   }
 ]

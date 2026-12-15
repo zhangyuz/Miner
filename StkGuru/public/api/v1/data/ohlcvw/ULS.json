@@ -6258,5 +6258,15 @@
     "close": 81.4499969482,
     "volume": 911127.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "ULS",
+    "open": 82.0,
+    "high": 82.0,
+    "low": 79.4899978638,
+    "close": 79.6699981689,
+    "volume": 620064.0,
+    "wedge_status": "none"
   }
 ]

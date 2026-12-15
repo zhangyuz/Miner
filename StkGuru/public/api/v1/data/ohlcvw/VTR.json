@@ -7488,5 +7488,15 @@
     "close": 88.6900024414,
     "volume": 3523372.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "VTR",
+    "open": 89.5,
+    "high": 90.2699966431,
+    "low": 88.6545028687,
+    "close": 89.6100006104,
+    "volume": 2242802.0,
+    "wedge_status": "none"
   }
 ]

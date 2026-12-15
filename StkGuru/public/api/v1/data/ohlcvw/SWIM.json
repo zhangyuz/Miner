@@ -7488,5 +7488,15 @@
     "close": 9.3699998856,
     "volume": 2836495.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "SWIM",
+    "open": 9.4499998093,
+    "high": 9.5799999237,
+    "low": 9.180100441,
+    "close": 9.2100000381,
+    "volume": 1065286.0,
+    "wedge_status": "none"
   }
 ]

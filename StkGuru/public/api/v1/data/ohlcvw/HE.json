@@ -7488,5 +7488,15 @@
     "close": 7.6599998474,
     "volume": 6146797.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "HE",
+    "open": 7.6700000763,
+    "high": 7.9650001526,
+    "low": 7.625,
+    "close": 7.6700000763,
+    "volume": 5246967.0,
+    "wedge_status": "none"
   }
 ]

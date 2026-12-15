@@ -7488,5 +7488,15 @@
     "close": 41.0999984741,
     "volume": 173319.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "WLFC",
+    "open": 40.9099998474,
+    "high": 41.8199996948,
+    "low": 39.25,
+    "close": 39.4500007629,
+    "volume": 193396.0,
+    "wedge_status": "none"
   }
 ]

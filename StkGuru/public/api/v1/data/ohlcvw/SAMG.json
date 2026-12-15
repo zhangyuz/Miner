@@ -7488,5 +7488,15 @@
     "close": 9.4499998093,
     "volume": 1279136.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "SAMG",
+    "open": 9.5500001907,
+    "high": 9.7700004578,
+    "low": 9.3100004196,
+    "close": 9.7100000381,
+    "volume": 245388.0,
+    "wedge_status": "none"
   }
 ]

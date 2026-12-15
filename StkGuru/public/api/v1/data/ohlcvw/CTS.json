@@ -7488,5 +7488,15 @@
     "close": 60.7200012207,
     "volume": 309874.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "CTS",
+    "open": 60.7999992371,
+    "high": 61.3550987244,
+    "low": 58.625,
+    "close": 58.7299995422,
+    "volume": 290253.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 3.2200000286,
     "volume": 990531.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "OSUR",
+    "open": 3.25,
+    "high": 3.3399999142,
+    "low": 3.2100000381,
+    "close": 3.2300000191,
+    "volume": 357503.0,
+    "wedge_status": "none"
   }
 ]

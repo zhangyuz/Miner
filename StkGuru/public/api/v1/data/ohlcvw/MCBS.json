@@ -7488,5 +7488,15 @@
     "close": 31.75,
     "volume": 144478.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "MCBS",
+    "open": 31.8999996185,
+    "high": 31.8999996185,
+    "low": 30.6800003052,
+    "close": 30.6900005341,
+    "volume": 99876.0,
+    "wedge_status": "none"
   }
 ]

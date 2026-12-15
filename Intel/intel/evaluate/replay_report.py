@@ -185,6 +185,18 @@ def weekday_profile(days: Mapping[str, Sequence[Day]], calls: Sequence[ReplayCal
                  'calls_per_100': 100 * counts[wd] / n} for wd, n in theme_days.items()}
 
 
+def level_counts(days: Mapping[str, Sequence[Day]], plan: ReplayPlan, settings: IntelSettings) -> dict[str, int]:
+    """Fit-window theme-days whose GDELT level saturates a production level rule: ``mentions_w`` at or above
+    ``scores.high_level_mentions`` (rise damping full), a recent peak below ``lifecycle.fading_min_peak_mentions``
+    (fading closed), and a known level without ``attn_ratio`` (below ``attention.min_long_ewma``)."""
+    fit = [d for seq in days.values() for d in seq if period_of(d.trade_date, plan) in FIT]
+    high, gate = settings.scores.high_level_mentions, settings.lifecycle.fading_min_peak_mentions
+    return {'theme_days': len(fit),
+            'high_level': sum(1 for d in fit if (d.row.mentions_w or 0.0) >= high),
+            'below_fading_peak': sum(1 for d in fit if (d.stage_inputs.peak_mentions or 0.0) < gate),
+            'no_ratio': sum(1 for d in fit if d.row.mentions_w is not None and d.row.attn_ratio is None)}
+
+
 def monthly_norm(points: Mapping[str, Sequence[VolumePoint]]) -> dict[str, float]:
     """Median daily ``norm`` (articles GDELT monitored) per month across themes: the coverage break."""
     months: dict[str, list[int]] = defaultdict(list)
@@ -221,6 +233,7 @@ class ReplayResult:
     sweep: list[SweepPoint]
     suggested: dict[str, SweepPoint | None]
     grid_points: dict[str, int]
+    levels: dict[str, int]
     weekdays: dict[str, dict[str, float]]
     norm_by_month: dict[str, float]
     calls: dict[str, list[ReplayCall]]
@@ -244,6 +257,7 @@ def run_replay(plan: ReplayPlan, points: Mapping[str, Sequence[VolumePoint]], ba
                         trade_dates=len(trade_dates), rules=rules, raw_calls=raw, sweep=points_swept,
                         suggested=suggest(points_swept, settings),
                         grid_points={d: sum(1 for p in points_swept if p.direction == d) for d in (RISE, FADE)},
+                        levels=level_counts(days, plan, settings),
                         weekdays=weekday_profile(days, kept[GDELT], plan), norm_by_month=monthly_norm(points),
                         calls=kept)
 

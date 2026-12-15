@@ -18,7 +18,8 @@ from intel.evaluate.replay_data import ReplayTheme, read_points, theme_id
 from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoint, monthly_norm, period_of,
                                           run_replay, suggest, weekday_profile, with_thresholds, write_outputs)
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
-                                       forward_on, prepare_days, replay_calls, rescaled, stage_of, streak_starts)
+                                       forward_on, prepare_days, replay_calls, rescaled, scored_row, stage_of,
+                                       streak_starts)
 from intel.evaluate.replay_stats import (Graded, Interval, Summary, block_interval, block_of, grade, grouped, iso_week,
                                          summarise, t_quantile)
 from intel.ingest.gdelt import VolumePoint
@@ -133,6 +134,46 @@ class PrepareDaysTest(unittest.TestCase):
         self.assertEqual(peaks[dates[spike + lookback]], 100.0)
 
 
+class LevelNeutralTest(unittest.TestCase):
+    def days(self, base, surge):
+        shares = {datetime(2024, 1, 1) + timedelta(days=n): base for n in range(300)}
+        for n in range(3):
+            shares[datetime(2024, 4, 8) + timedelta(days=n)] = surge
+        dates = [ymd(d) for d in SESSIONS if date(2024, 3, 1) <= d <= date(2024, 4, 30)]
+        return prepare_days(a_replay_theme(), shares, BarIndex(bars_for(('SPY', *BASKET5))), dates, DEFAULTS)
+
+    def test_a_surge_in_a_big_share_theme_still_counts_under_the_gdelt_rules(self):
+        day = next(d for d in self.days(0.005, 0.02) if d.trade_date == '20240411')
+        self.assertGreater(day.row.mentions_w, DEFAULTS.scores.high_level_mentions)
+        self.assertGreater(day.row.attn_ratio, 1.0)
+        self.assertEqual(day.rise.contributions['attn_ratio'], 0.0)
+        self.assertGreater(day.gdelt_rise.contributions['attn_ratio'], 0.0)
+        row = scored_row(day, 'emerging', DEFAULTS, GDELT)
+        self.assertGreater(row.contributions['rise:attn_ratio'], 0.0)
+        self.assertEqual(scored_row(day, 'emerging', DEFAULTS, PRODUCTION).contributions['rise:attn_ratio'], 0.0)
+
+    def test_the_fade_level_factor_is_one_and_the_peak_share_is_kept(self):
+        days = self.days(0.0002, 0.0004)
+        day = next(d for d in days if d.trade_date == '20240419')
+        peak = day.stage_inputs.peak_mentions
+        self.assertLess(peak, DEFAULTS.scores.high_level_mentions)
+        production = day.fade.contributions['decel_from_high']
+        self.assertGreater(production, 0.0)
+        self.assertAlmostEqual(day.gdelt_fade.contributions['decel_from_high'],
+                               production / (peak / DEFAULTS.scores.high_level_mentions))
+
+    def test_level_counts_over_the_fit_window(self):
+        plan = plan_with([a_theme()], fit_start='2024-04-01', check_start='2024-04-15', break_start='2024-05-01',
+                         end='2024-06-01')
+        got = replay_report.level_counts({'alpha': self.days(0.005, 0.02), 'beta': self.days(5e-6, 5e-6)}, plan,
+                                         DEFAULTS)
+        fit_days = 2 * sum(1 for d in SESSIONS if date(2024, 4, 1) <= d <= date(2024, 4, 30))
+        self.assertEqual(got['theme_days'], fit_days)
+        self.assertEqual(got['high_level'], fit_days // 2)
+        self.assertEqual(got['below_fading_peak'], fit_days // 2)
+        self.assertEqual(got['no_ratio'], fit_days // 2)
+
+
 class ForwardTest(IntelDbTestCase):
     def test_matches_the_live_grade_and_reads_nothing_past_the_horizon(self):
         days = SESSIONS[:60]
@@ -190,7 +231,7 @@ def a_day(i, ratio=1.0, rise=0.0, fade=0.0, mentions=50.0, peak=50.0, dates=None
                       contributions={**{f'rise:{k}': v for k, v in rise_score.contributions.items()},
                                      **{f'fade:{k}': v for k, v in fade_score.contributions.items()}})
     return Day(trade_date, close_as_of(trade_date, DEFAULTS), inputs(ratio=ratio, mentions=mentions, peak=peak),
-               rise_score, fade_score, row)
+               rise_score, fade_score, rise_score, fade_score, row)
 
 
 class ReplayCallsTest(unittest.TestCase):

@@ -3,8 +3,9 @@
 For every benchmark session D the replay rebuilds what the after-close round would have seen at D's
 ``as_of``: GDELT's gated daily share of the UTC days up to D-1 as the only attention input, price confirmation
 from the bars up to D, the WP5.3 stage, scores and calls. Two rule sets: ``production`` runs the live functions
-verbatim on the inputs GDELT can observe; ``gdelt`` lets emerging rest on ``attn_ratio`` alone and rescales each
-score over its observable terms. Forward excess uses only bars after D. Nothing here reads Mongo.
+verbatim on the inputs GDELT can observe; ``gdelt`` lets emerging rest on ``attn_ratio`` alone, scores
+level-neutral inputs (ruling 23) and rescales each score over its observable terms. Forward excess uses only
+bars after D. Nothing here reads Mongo.
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
-from intel.config.defaults import AttentionCfg, IntelSettings
+from intel.config.defaults import AttentionCfg, IntelSettings, ScoreCfg
 from intel.contracts import BasketMember, Direction, Period, Theme, ThemeMetric, ThemeStage, ThemeStatus
 from intel.evaluate.replay_data import ReplayTheme, theme_id
 from intel.ingest.gdelt import VolumePoint
@@ -108,13 +109,28 @@ def attention_on(shares: Mapping[datetime, float | None], as_of: datetime,
 
 @dataclass(frozen=True)
 class Day:
-    """One theme on one session, before the stage: what does not depend on the previous stage."""
+    """One theme on one session, before the stage: what does not depend on the previous stage. ``rise``/``fade``:
+    production scores; ``gdelt_rise``/``gdelt_fade``: scores from level-neutral inputs (``level_neutral``)."""
     trade_date: str
     as_of: datetime
     stage_inputs: StageInputs
     rise: Score
     fade: Score
+    gdelt_rise: Score
+    gdelt_fade: Score
     row: ThemeMetric
+
+
+def level_neutral(x: ScoreInputs, cfg: ScoreCfg) -> tuple[ScoreInputs, ScoreInputs]:
+    """(rise, fade) inputs without the level terms (calib plan ruling 23): GDELT share times ``share_scale`` is not
+    our weighted-mention level, so the rise ``attn_ratio`` term is not damped by it (``mentions_w`` 0) and the
+    fade ``decel_from_high`` level factor is 1 (today and the peak rescaled so the peak is
+    ``high_level_mentions``; the share of the peak is kept)."""
+    rise = replace(x, mentions_w=0.0) if x.mentions_w is not None else x
+    if x.mentions_w is None or not x.peak_mentions:
+        return rise, x
+    factor = cfg.high_level_mentions / x.peak_mentions
+    return rise, replace(x, mentions_w=x.mentions_w * factor, peak_mentions=cfg.high_level_mentions)
 
 
 def rescaled(score: Score, weights: Mapping[str, float], direction: str) -> float:
@@ -141,16 +157,20 @@ def prepare_days(theme: ReplayTheme, shares: Mapping[datetime, float | None], ba
         stage_inputs = StageInputs(status=ThemeStatus.ACTIVE.value, age_days=None, mentions_w=mentions,
                                    authors=None, diffusion=None, sentiment_extreme=None,
                                    attn_ratio=trend.attn_ratio, peak_mentions=peak, previous=None)
-        rise, fade = score_both(ScoreInputs(
+        score_inputs = ScoreInputs(
             mentions_w=mentions, authors=None, new_authors=None, diffusion=None, diffusion_before=None,
             disagreement=None, sentiment=None, sentiment_extreme=None, attn_ratio=trend.attn_ratio,
             attn_accel=trend.attn_accel, rs_spy_5d=price['rs_spy_5d'], rs_spy_20d=price['rs_spy_20d'],
-            rs_change=price['rs_change'], age_days=None, reactivated=None, peak_mentions=peak), settings.scores)
+            rs_change=price['rs_change'], age_days=None, reactivated=None, peak_mentions=peak)
+        rise, fade = score_both(score_inputs, settings.scores)
+        neutral_rise, neutral_fade = level_neutral(score_inputs, settings.scores)
+        gdelt_rise = score_both(neutral_rise, settings.scores)[0]
+        gdelt_fade = score_both(neutral_fade, settings.scores)[1]
         row = ThemeMetric(theme_id=tid, period=Period.DAY, ts=day_ts(trade_date), mentions_w=mentions,
                           gdelt_volume=share, attn_ratio=trend.attn_ratio, attn_accel=trend.attn_accel,
                           attn_z30=trend.attn_z30, **price, rise_score=rise.value, fade_score=fade.value,
                           contributions=metric_contributions(rise, fade))
-        out.append(Day(trade_date, as_of, stage_inputs, rise, fade, row))
+        out.append(Day(trade_date, as_of, stage_inputs, rise, fade, gdelt_rise, gdelt_fade, row))
     return out
 
 
@@ -171,8 +191,9 @@ def scored_row(day: Day, stage: str, settings: IntelSettings, rules: Rules) -> T
     weights = settings.scores
     return day.row.model_copy(update={
         'stage': stage,
-        'rise_score': rescaled(day.rise, weights.rise_weights, Direction.RISE.value),
-        'fade_score': rescaled(day.fade, weights.fade_weights, Direction.FADE.value)})
+        'rise_score': rescaled(day.gdelt_rise, weights.rise_weights, Direction.RISE.value),
+        'fade_score': rescaled(day.gdelt_fade, weights.fade_weights, Direction.FADE.value),
+        'contributions': metric_contributions(day.gdelt_rise, day.gdelt_fade)})
 
 
 @dataclass(frozen=True)

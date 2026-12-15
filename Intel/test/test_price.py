@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from intel.config import DEFAULTS, load_settings, save_overrides
 from intel.contracts import BasketMember, Theme, ThemeMetric
 from intel.scoring.price import (Bar, ForwardExcess, bars_needed, basket_weights, confirm_from_bars, forward_excess,
-                                 load_bars, load_bars_after, price_confirmation)
+                                 forward_excess_from_bars, load_bars, load_bars_after, price_confirmation)
 
 from _intel_testdb import IntelDbTestCase
 
@@ -461,6 +461,19 @@ class ForwardExcessTest(IntelDbTestCase):
 
     def excess(self, basket, horizon=5, call=None, cfg=None):
         return self.grade(basket, horizon, call, cfg).value
+
+    def test_the_in_memory_core_matches_the_loaded_grade_on_a_longer_history(self):
+        self.seed(self.CALL + 30)
+        basket = members(AAA=0.25, BBB=0.25, ZZZ=0.25)
+        history = {sym: [Bar(date=ymd(d), close=c, volume=1e6) for d, c in zip(DAYS, closes)]
+                   for sym, closes in (('SPY', growth(100.0, 0.005, self.CALL + 30)),
+                                       ('AAA', growth(50.0, 0.01, self.CALL + 30)),
+                                       ('BBB', [20.0] * (self.CALL + 30)))}
+        for horizon in (1, 5, 20):
+            with self.subTest(horizon=horizon):
+                self.assertEqual(forward_excess_from_bars(basket, history, ymd(DAYS[self.CALL]), horizon, self.cfg),
+                                 self.grade(basket, horizon))
+        self.assertIsNone(forward_excess_from_bars(basket, history, ymd(DAYS[self.CALL + 29]), 5, self.cfg).value)
 
     def test_result_reports_coverage(self):
         self.seed(self.CALL + 6)

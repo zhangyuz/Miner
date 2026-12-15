@@ -1,22 +1,26 @@
 """WP5.1 attention metrics: pure functions (explicit as_of, no Mongo)."""
 import math
 import unittest
-from datetime import datetime, timedelta
+from statistics import fmean, pstdev
+from datetime import date, datetime, timedelta
 
 from intel.config import DEFAULTS
 from intel.config.defaults import AttentionCfg
 from intel.scoring.attention import (Mention, Tier, age_days, attention_trend, ewma, is_reactivated,
-                                     latest_sightings, news_share, sentiment_measures, window_counts)
+                                     latest_sightings, news_share, quiet_dates, quiet_hours,
+                                     sentiment_measures, series_trend, window_counts)
 
 CFG = DEFAULTS.attention
+CFG_TZ = DEFAULTS.lifecycle.market_tz
 H0 = datetime(2026, 12, 10, 14)
 AS_OF = H0 + timedelta(hours=1)
 
 
-def m(author, minute=0, *, hour=H0, tier=Tier.X_NICHE, weight=1.0, stance=None, item=None, rss=False):
+def m(author, minute=0, *, hour=H0, tier=Tier.X_NICHE, weight=1.0, stance=None, item=None, rss=False,
+      person=True):
     at = hour + timedelta(minutes=minute)
     return Mention(item_id=item or f'x:{author}{hour:%d%H}{minute}', author=author, tier=tier, weight=weight,
-                   published_at=at, stance=stance, rss=rss)
+                   published_at=at, stance=stance, rss=rss, person=person)
 
 
 def counts(mentions, start=H0, as_of=AS_OF, seen=None, cfg=CFG):
@@ -49,6 +53,14 @@ class WeightedMentionsTest(unittest.TestCase):
         self.assertIsNone(got.sentiment)
         self.assertIsNone(got.disagreement)
         self.assertIsNone(got.sentiment_extreme)
+
+
+class FeedVoiceTest(unittest.TestCase):
+    def test_a_feed_without_byline_counts_weight_but_is_no_author(self):
+        got = counts([m('alice', 1), m('rss:wire', 2, tier=Tier.NEWS, person=False),
+                      m('rss:wire', 3, tier=Tier.NEWS, person=False)])
+        self.assertEqual((got.mentions_w, got.authors, got.new_authors), (2.0, 1, 1))
+        self.assertEqual(got.diffusion, 0.5)
 
 
 class NewAuthorsTest(unittest.TestCase):
@@ -141,6 +153,85 @@ class NewsShareTest(unittest.TestCase):
 def series(values, end=AS_OF):
     """Hourly rows ending at ``end`` (the last value is the hour before ``end``)."""
     return {end - timedelta(hours=len(values) - i): float(v) for i, v in enumerate(values)}
+
+
+def weekday_only_rows(end, days=40):
+    """1 mention every hour of a New York weekday, none on weekends."""
+    out, hour = {}, end - timedelta(days=days)
+    while hour < end:
+        out[hour] = 1.0 if (hour - timedelta(hours=5)).weekday() < 5 else 0.0
+        hour += timedelta(hours=1)
+    return out
+
+
+class SessionHoursTest(unittest.TestCase):
+    MONDAY = datetime(2026, 12, 7, 22)
+    FRIDAY = datetime(2026, 12, 4, 22)
+
+    def quiet(self, end):
+        days = quiet_dates(date(2026, 10, 1), date(2026, 12, 31), sessions=())
+        return quiet_hours(end - timedelta(days=70), end, days, CFG_TZ)
+
+    def test_monday_reads_like_friday_for_weekday_only_attention(self):
+        rows = weekday_only_rows(self.MONDAY)
+        monday = attention_trend(rows, self.MONDAY - timedelta(days=60), self.MONDAY, CFG,
+                                 quiet=self.quiet(self.MONDAY))
+        friday = attention_trend(rows, self.MONDAY - timedelta(days=60), self.FRIDAY, CFG,
+                                 quiet=self.quiet(self.FRIDAY))
+        self.assertAlmostEqual(monday.attn_ratio, 1.0, delta=0.02)
+        self.assertAlmostEqual(monday.attn_ratio, friday.attn_ratio, delta=0.02)
+        calendar = attention_trend(rows, self.MONDAY - timedelta(days=60), self.MONDAY, CFG)
+        self.assertLess(calendar.attn_ratio, 0.9)
+
+    def test_weekends_and_holidays_before_the_newest_session_are_quiet(self):
+        sessions = {'20261123', '20261124', '20261125', '20261127', '20261130'}
+        got = quiet_dates(date(2026, 11, 23), date(2026, 12, 1), sessions)
+        self.assertEqual(got, {date(2026, 11, 26), date(2026, 11, 28), date(2026, 11, 29)})
+
+    def test_quiet_hours_follow_the_market_zone(self):
+        hours = quiet_hours(datetime(2026, 11, 27), datetime(2026, 12, 1), {date(2026, 11, 28)}, CFG_TZ)
+        self.assertEqual(min(hours), datetime(2026, 11, 28, 5))
+        self.assertEqual(max(hours), datetime(2026, 11, 29, 4))
+        self.assertEqual(len(hours), 24)
+
+    def test_quiet_bounds_are_inclusive_dates_and_a_half_open_hour_window(self):
+        self.assertEqual(quiet_dates(date(2026, 11, 28), date(2026, 11, 28), set()), {date(2026, 11, 28)})
+        start, end = datetime(2026, 11, 28, 5), datetime(2026, 11, 28, 9)
+        hours = quiet_hours(start, end, {date(2026, 11, 28)}, CFG_TZ)
+        self.assertEqual(sorted(hours), [start + timedelta(hours=h) for h in range(4)])
+
+    def test_a_daily_accel_lag_shorter_than_a_day_is_one_day(self):
+        cfg = CFG.model_copy(update={'accel_lag_hours': 6})
+        values = [1.0] * 20 + [4.0] * 11
+        self.assertEqual(series_trend(values, seeded=True, cfg=cfg, steps_per_day=1).attn_accel,
+                         series_trend(values, seeded=True, cfg=CFG, steps_per_day=1).attn_accel)
+
+
+class DailySeriesTrendTest(unittest.TestCase):
+    def test_a_daily_series_uses_the_half_lives_in_days(self):
+        values = [1.0] * 20 + [4.0] * 11
+        got = series_trend(values, seeded=True, cfg=CFG, steps_per_day=1)
+        short = ewma(values, CFG.short_half_life_hours / 24, seed=1.0)
+        long = ewma(values, CFG.long_half_life_hours / 24, seed=1.0)
+        self.assertAlmostEqual(got.attn_ratio, short / long)
+        earlier = ewma(values[:-1], CFG.short_half_life_hours / 24, 1.0) / ewma(values[:-1], 7.0, 1.0)
+        self.assertAlmostEqual(got.attn_accel, short / long - earlier)
+        self.assertAlmostEqual(got.attn_z30, (4.0 - fmean(values[:-1])) / max(CFG.z_std_floor, pstdev(values[:-1])))
+
+    def test_a_flat_daily_series_reads_flat(self):
+        got = series_trend([3.0] * 31, seeded=True, cfg=CFG, steps_per_day=1)
+        self.assertEqual((got.attn_ratio, got.attn_accel, got.attn_z30), (1.0, 0.0, 0.0))
+
+    def test_the_minimum_long_level_scales_to_a_day(self):
+        low = 0.04 * 24
+        self.assertIsNone(series_trend([low] * 31, seeded=True, cfg=CFG, steps_per_day=1).attn_ratio)
+        self.assertIsNotNone(series_trend([0.06 * 24] * 31, seeded=True, cfg=CFG, steps_per_day=1).attn_ratio)
+
+    def test_the_hourly_trend_is_the_series_trend_of_its_hours(self):
+        rows = series([1] * 24 * 30 + [10] * 24)
+        got = attention_trend(rows, first_hour=AS_OF - timedelta(days=60), as_of=AS_OF, cfg=CFG)
+        values = [rows.get(AS_OF - timedelta(hours=h), 0.0) for h in range(24 * 31, 0, -1)]
+        self.assertEqual(got, series_trend(values, seeded=True, cfg=CFG))
 
 
 class TrendTest(unittest.TestCase):

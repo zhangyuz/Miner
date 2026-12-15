@@ -3,10 +3,10 @@ import unittest
 from datetime import datetime, timedelta
 
 from intel.config import DEFAULTS, IntelSettings
-from intel.contracts import StageState
+from intel.contracts import StageState, ThemeMetric
 from intel.ingest.gdelt import GdeltError, GdeltRateLimited, VolumePoint
 from intel.scoring.gdelt_breadth import STATE_NAME, gated_share, run_gdelt_breadth_round
-from intel.store import get, upsert
+from intel.store import find, get, upsert
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, store, theme
@@ -92,10 +92,11 @@ class GdeltRoundTest(IntelDbTestCase):
         result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
         self.assertTrue(result.ok)
         self.assertEqual(result.saved, 1)
-        self.assertEqual(stored(self.db), {'20261209': {hexid('th', 1): 0.01, hexid('th', 2): None}})
+        self.assertEqual(stored(self.db)['20261209'], {hexid('th', 1): 0.01, hexid('th', 2): None})
         (query, start, end, resolution), = client.queries
+        oldest = DAY - timedelta(days=CFG.gdelt_catch_up_days - 1)
         self.assertEqual((start, end, resolution),
-                         (DAY - timedelta(days=CFG.gdelt_baseline_days), DAY + timedelta(days=1), 'day'))
+                         (oldest - timedelta(days=CFG.gdelt_baseline_days), DAY + timedelta(days=1), 'day'))
         self.assertIn('nuclear', query)
 
     def test_rerun_skips_themes_already_done(self):
@@ -111,19 +112,53 @@ class GdeltRoundTest(IntelDbTestCase):
         self.assertEqual(stored(self.db), {})
         self.assertEqual(len(client.queries), 1)
 
+    def test_days_a_stopped_run_missed_are_caught_up_with_one_request_per_theme(self):
+        upsert(self.db, StageState(name=STATE_NAME, data={'days': {
+            '20261208': {hexid('th', 1): 0.5, hexid('th', 2): None}}}))
+        client = FakeGdelt()
+        run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
+        days = stored(self.db)
+        self.assertEqual(days['20261208'][hexid('th', 1)], 0.5)
+        self.assertEqual(days['20261209'][hexid('th', 1)], 0.01)
+        self.assertEqual(days['20261207'][hexid('th', 1)], 0.005)
+        self.assertEqual(len(client.queries), 1)
+        again = FakeGdelt()
+        run_gdelt_breadth_round(self.db, DEFAULTS, again, now=NOW)
+        self.assertEqual(again.queries, [])
+
     def test_query_error_is_none_and_the_run_goes_on(self):
         client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltError('bad')})
         result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
         self.assertTrue(result.ok)
         self.assertEqual(result.skipped, ['gdelt_breadth: a theme query failed; see the log'])
-        self.assertEqual(stored(self.db), {'20261209': {hexid('th', 1): None, hexid('th', 2): None}})
+        self.assertEqual(stored(self.db)['20261209'], {hexid('th', 1): None, hexid('th', 2): None})
 
     def test_old_days_are_pruned(self):
         old = {f'202611{d:02d}': {} for d in range(1, 30)}
         upsert(self.db, StageState(name=STATE_NAME, data={'days': old}))
-        settings = IntelSettings.model_validate({'attention': {'gdelt_keep_days': 2}})
+        settings = IntelSettings.model_validate({'attention': {'gdelt_keep_days': 2, 'gdelt_catch_up_days': 1}})
         run_gdelt_breadth_round(self.db, settings, FakeGdelt(), now=NOW)
         self.assertEqual(sorted(stored(self.db)), ['20261129', '20261209'])
+
+
+class FillRowsTest(IntelDbTestCase):
+    def test_rows_reading_the_day_get_its_share_and_set_values_stay(self):
+        t1 = hexid('th', 1)
+        store(self.db, themes=[theme(1, datetime(2026, 11, 1)).model_copy(update={'keywords': ['nuclear']})])
+        rows = {datetime(2026, 12, 9, 23): None, datetime(2026, 12, 10, 5): 0.5, datetime(2026, 12, 10, 4): None,
+                datetime(2026, 12, 10, 23): None}
+        for ts, value in rows.items():
+            upsert(self.db, ThemeMetric(theme_id=t1, period='hour', ts=ts, gdelt_volume=value))
+        upsert(self.db, ThemeMetric(theme_id=t1, period='day', ts=datetime(2026, 12, 10)))
+        upsert(self.db, ThemeMetric(theme_id=t1, period='day', ts=datetime(2026, 12, 9)))
+        run_gdelt_breadth_round(self.db, DEFAULTS, FakeGdelt(), now=datetime(2026, 12, 11, 6))
+        got = {(r.period, r.ts): r.gdelt_volume for r in find(self.db, ThemeMetric, {})}
+        self.assertEqual(got[('hour', datetime(2026, 12, 9, 23))], 0.01)
+        self.assertEqual(got[('hour', datetime(2026, 12, 10, 4))], 0.01)
+        self.assertEqual(got[('hour', datetime(2026, 12, 10, 5))], 0.5)
+        self.assertIsNone(got[('hour', datetime(2026, 12, 10, 23))])
+        self.assertEqual(got[('day', datetime(2026, 12, 10))], 0.01)
+        self.assertEqual(got[('day', datetime(2026, 12, 9))], 0.005)
 
 
 if __name__ == '__main__':

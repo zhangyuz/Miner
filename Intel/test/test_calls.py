@@ -18,8 +18,8 @@ def row(stage, rise=0.0, fade=0.0, **contributions):
                        contributions=contributions)
 
 
-def decide(r, previous, settings=DEFAULTS, subject=BASKETED):
-    return decide_calls(subject, r, previous, '20261210', AS_OF, NOW, settings)
+def decide(r, previous, settings=DEFAULTS, subject=BASKETED, now=NOW, cooled=frozenset()):
+    return decide_calls(subject, r, previous, '20261210', AS_OF, now, settings, cooled)
 
 
 class DecideCallsTest(unittest.TestCase):
@@ -59,6 +59,35 @@ class DecideCallsTest(unittest.TestCase):
         got, = decide(row('mainstream', rise=0.1, **{'rise:attn_ratio': 0.1}), 'emerging', settings)
         self.assertEqual(got.call.reasons[0], '阶段变为主流')
         self.assertEqual(decide(row('emerging', rise=0.1, **{'rise:attn_ratio': 0.1}), 'nascent', settings), [])
+
+
+class CooldownTest(unittest.TestCase):
+    def test_a_stage_change_in_a_cooled_direction_makes_no_call(self):
+        self.assertEqual(decide(row('emerging', rise=0.1, **{'rise:attn_ratio': 0.1}), 'nascent',
+                                cooled=frozenset({'rise'})), [])
+
+    def test_a_score_call_is_not_cooled(self):
+        got, = decide(row('emerging', rise=0.6, **{'rise:attn_ratio': 0.6}), 'nascent', cooled=frozenset({'rise'}))
+        self.assertEqual((got.direction, got.call.reasons[0]), ('rise', '阶段变为升温'))
+
+    def test_the_other_direction_is_not_cooled(self):
+        got, = decide(row('fading', fade=0.1, **{'fade:rs_weakening': 0.1}), 'mainstream',
+                      cooled=frozenset({'rise'}))
+        self.assertEqual(got.direction, 'fade')
+
+
+class LateCallTest(unittest.TestCase):
+    def test_a_call_created_on_a_later_market_date_says_so_last(self):
+        late = datetime(2026, 12, 12, 2, 30)
+        got, = decide(row('emerging', rise=0.1, **{'rise:attn_ratio': 0.1}), 'nascent', now=late)
+        self.assertEqual(got.call.reasons,
+                         ['阶段变为升温', '关注度加速 2.0 倍', '补算：12月11日生成，自该日收盘起评'])
+        self.assertEqual(got.call.created_at, late)
+
+    def test_a_call_created_the_same_market_evening_is_on_time(self):
+        evening = datetime(2026, 12, 11, 4, 59)
+        got, = decide(row('emerging', rise=0.1, **{'rise:attn_ratio': 0.1}), 'nascent', now=evening)
+        self.assertEqual(got.call.reasons, ['阶段变为升温', '关注度加速 2.0 倍'])
 
 
 if __name__ == '__main__':

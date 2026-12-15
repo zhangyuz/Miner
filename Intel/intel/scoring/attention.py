@@ -10,18 +10,21 @@ from __future__ import annotations
 import logging
 import math
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from enum import StrEnum
 from statistics import fmean, pstdev
+from zoneinfo import ZoneInfo
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
 from intel.config.defaults import AttentionCfg, IntelSettings
 from intel.contracts import (Item, ItemKind, Period, RoundResult, Source, StageState, Stance, Story, Theme,
                              ThemeMetric, ThemeStatus, XAuthor, utcnow)
 from intel.scoring import gdelt_breadth
+from intel.scoring.price import load_bars
 from intel.store import SPECS, find, get, upsert
 
 log = logging.getLogger(__name__)
@@ -45,7 +48,9 @@ MAINSTREAM_TIERS = frozenset({Tier.X_BIG, Tier.NEWS, Tier.YOUTUBE})
 
 @dataclass(frozen=True)
 class Mention:
-    """``rss``: the item came from one of our RSS feeds (``news_share`` numerator)."""
+    """``rss``: the item came from one of our RSS feeds (``news_share`` numerator). ``person``: the author is a
+    person or channel (X handle, YouTube channel, news byline); False for a feed without a byline, which counts
+    as one weighted voice per hour but is not an author (calib plan ruling 7)."""
     item_id: str
     author: str
     tier: Tier
@@ -53,6 +58,7 @@ class Mention:
     published_at: datetime
     stance: str | None = None
     rss: bool = False
+    person: bool = True
 
 
 @dataclass(frozen=True)
@@ -149,7 +155,7 @@ def window_counts(mentions: Iterable[Mention], start: datetime, as_of: datetime,
     heaviest = [_heaviest(group) for group in groups.values()]
     mentions_w = sum(m.weight for m in heaviest)
     mainstream_w = sum(m.weight for m in heaviest if m.tier in MAINSTREAM_TIERS)
-    authors = {m.author for m in inside}
+    authors = {m.author for m in inside if m.person}
     sentiment, disagreement, extreme = sentiment_measures(*_stance_votes(groups.values()), cfg)
     return WindowCounts(
         mentions_w=mentions_w,
@@ -175,11 +181,12 @@ def ewma(values: Sequence[float], half_life_hours: float, seed: float = 0.0) -> 
     return level
 
 
-def _ratio(values: Sequence[float], seed: float, cfg: AttentionCfg) -> float | None:
-    long = ewma(values, cfg.long_half_life_hours, seed)
-    if long < cfg.min_long_ewma:
+def _ratio(values: Sequence[float], seed: float, cfg: AttentionCfg, steps_per_day: int) -> float | None:
+    per_step = steps_per_day / DAY_HOURS
+    long = ewma(values, cfg.long_half_life_hours * per_step, seed)
+    if long < cfg.min_long_ewma / per_step:
         return None
-    return ewma(values, cfg.short_half_life_hours, seed) / long
+    return ewma(values, cfg.short_half_life_hours * per_step, seed) / long
 
 
 def trend_start(as_of: datetime, cfg: AttentionCfg) -> datetime:
@@ -194,31 +201,79 @@ def known_since(as_of: datetime, covered_from: datetime | None, cfg: AttentionCf
     return start if covered_from is None else max(start, floor_hour(covered_from))
 
 
+def quiet_dates(first: date, last: date, sessions: Collection[str]) -> set[date]:
+    """Market dates in ``[first, last]`` without a session: weekends, and weekdays before the newest of
+    ``sessions`` (YYYYMMDD) that are not among them (holidays). Later weekdays are not known to be quiet."""
+    newest = max(sessions) if sessions else ''
+    out, day = set(), first
+    while day <= last:
+        key = day.strftime('%Y%m%d')
+        if day.weekday() >= 5 or (key < newest and key not in sessions):
+            out.add(day)
+        day += timedelta(days=1)
+    return out
+
+
+def quiet_hours(start: datetime, end: datetime, quiet: Iterable[date], market_tz: str) -> frozenset[datetime]:
+    """The UTC hours in ``[start, end)`` whose market-zone date is quiet."""
+    tz = ZoneInfo(market_tz)
+    out = set()
+    for day in quiet:
+        hour, stop = (datetime.combine(d, time(), tz).astimezone(timezone.utc).replace(tzinfo=None)
+                      for d in (day, day + timedelta(days=1)))
+        while hour < stop:
+            if start <= hour < end:
+                out.add(hour)
+            hour += HOUR
+    return frozenset(out)
+
+
 def hourly_series(rows: Mapping[datetime, float], first_hour: datetime, as_of: datetime,
-                  cfg: AttentionCfg, covered_from: datetime | None = None) -> list[float]:
-    """``mentions_w`` per hour, oldest first, for the hours from the later of ``first_hour`` and
-    ``known_since`` up to the hour before ``as_of``; no row reads as 0."""
+                  cfg: AttentionCfg, covered_from: datetime | None = None,
+                  quiet: Collection[datetime] = frozenset()) -> list[float]:
+    """``mentions_w`` per session hour, oldest first, for the hours from the later of ``first_hour`` and
+    ``known_since`` up to the hour before ``as_of``; no row reads as 0; ``quiet`` hours (weekends,
+    holidays) are left out, so half-lives, the accel lag and the z blocks count session hours (calib plan
+    ruling 6)."""
     end = floor_hour(as_of)
     hour = max(floor_hour(first_hour), known_since(as_of, covered_from, cfg))
     values = []
     while hour < end:
-        values.append(rows.get(hour) or 0.0)
+        if hour not in quiet:
+            values.append(rows.get(hour) or 0.0)
         hour += HOUR
     return values
 
 
-def _z_score(values: Sequence[float], cfg: AttentionCfg) -> float | None:
-    """Last 24 h against the preceding full 24 h blocks (``baseline_days`` at most)."""
-    blocks = [sum(values[end - DAY_HOURS:end])
-              for end in range(len(values) - DAY_HOURS, DAY_HOURS - 1, -DAY_HOURS)][:cfg.baseline_days]
+def _z_score(values: Sequence[float], cfg: AttentionCfg, steps_per_day: int) -> float | None:
+    """The last day against the preceding full day blocks (``baseline_days`` at most)."""
+    day = steps_per_day
+    blocks = [sum(values[end - day:end]) for end in range(len(values) - day, day - 1, -day)][:cfg.baseline_days]
     if len(blocks) < cfg.min_baseline_days:
         return None
     spread = max(pstdev(blocks), cfg.z_std_floor)
-    return (sum(values[-DAY_HOURS:]) - fmean(blocks)) / spread
+    return (sum(values[-day:]) - fmean(blocks)) / spread
+
+
+def series_trend(values: Sequence[float], seeded: bool, cfg: AttentionCfg,
+                 steps_per_day: int = DAY_HOURS) -> Trend:
+    """``attn_ratio``, ``attn_accel`` and ``attn_z30`` of a mentions series, oldest first, with
+    ``steps_per_day`` values a day (24: the hourly rows; 1: a daily series such as the replay's GDELT share).
+    Half-lives, the accel lag and ``min_long_ewma`` are configured in hours and scaled to the step; z compares
+    day sums. ``seeded``: both EWMAs start from the first day's mean (history before the series exists),
+    else from 0."""
+    seed = fmean(values[:steps_per_day]) if seeded and values else 0.0
+    ratio = _ratio(values, seed, cfg, steps_per_day)
+    lag = max(1, round(cfg.accel_lag_hours * steps_per_day / DAY_HOURS))
+    earlier = _ratio(values[:-lag], seed, cfg, steps_per_day) if len(values) > lag else None
+    accel = ratio - earlier if ratio is not None and earlier is not None else None
+    return Trend(attn_ratio=finite_or_none(ratio), attn_accel=finite_or_none(accel),
+                 attn_z30=finite_or_none(_z_score(values, cfg, steps_per_day)))
 
 
 def attention_trend(rows: Mapping[datetime, float], first_hour: datetime, as_of: datetime,
-                    cfg: AttentionCfg, covered_from: datetime | None = None) -> Trend:
+                    cfg: AttentionCfg, covered_from: datetime | None = None,
+                    quiet: Collection[datetime] = frozenset()) -> Trend:
     """``attn_ratio`` (short/long EWMA), ``attn_accel`` (ratio change over ``accel_lag_hours``) and
     ``attn_z30`` from the hourly ``mentions_w`` rows before ``as_of`` (ruling 6). All None while fewer than
     ``min_history_days`` of the window are covered by collection (warm-up). A theme older than its known
@@ -226,14 +281,8 @@ def attention_trend(rows: Mapping[datetime, float], first_hour: datetime, as_of:
     known = known_since(as_of, covered_from, cfg)
     if floor_hour(as_of) - known < timedelta(days=cfg.min_history_days):
         return Trend(attn_ratio=None, attn_accel=None, attn_z30=None)
-    values = hourly_series(rows, first_hour, as_of, cfg, covered_from)
-    seed = fmean(values[:DAY_HOURS]) if floor_hour(first_hour) < known and values else 0.0
-    ratio = _ratio(values, seed, cfg)
-    lag = cfg.accel_lag_hours
-    earlier = _ratio(values[:-lag], seed, cfg) if len(values) > lag else None
-    accel = ratio - earlier if ratio is not None and earlier is not None else None
-    return Trend(attn_ratio=finite_or_none(ratio), attn_accel=finite_or_none(accel),
-                 attn_z30=finite_or_none(_z_score(values, cfg)))
+    values = hourly_series(rows, first_hour, as_of, cfg, covered_from, quiet)
+    return series_trend(values, seeded=floor_hour(first_hour) < known, cfg=cfg)
 
 
 def age_days(first_seen: datetime, as_of: datetime) -> float:
@@ -248,6 +297,10 @@ def is_reactivated(reactivated_at: datetime | None, as_of: datetime, cfg: Attent
 def author_identity(author: str, source_key: str) -> str:
     """Lower-cased author, or the source key when the item has no author (feeds without bylines)."""
     return author.strip().lower() or source_key
+
+
+def is_person(author: str) -> bool:
+    return bool(author.strip())
 
 
 def theme_families(themes: Iterable[Theme]) -> dict[str, frozenset[str]]:
@@ -320,27 +373,36 @@ class ThemeData:
             item_id=i.item_id, author=author_identity(i.author, i.source_key), tier=_tier(i, followers, cfg),
             weight=source_weights.get(i.source_key, DEFAULT_SOURCE_WEIGHT) * weight[i.story_id],
             published_at=i.published_at, stance=i.ann.stance if i.ann else None,
-            rss=i.source_key.startswith(RSS_PREFIX)) for i in items]
+            rss=i.source_key.startswith(RSS_PREFIX), person=is_person(i.author)) for i in items]
         self.prior = self._sightings(db, sorted(weight), lookback, start) if weight else {}
 
     @staticmethod
     def _sightings(db: Database, story_ids: list[str], lookback: datetime,
                    start: datetime) -> dict[str, datetime]:
-        trimmed = {'$trim': {'input': '$author'}}
-        identity = {'$cond': [{'$eq': [trimmed, '']}, '$source_key', {'$toLower': trimmed}]}
+        """Grouped by the raw (author, source key) in Mongo, merged by ``author_identity`` in Python, so the
+        identity rule is the same as the window's (Mongo's ``$toLower`` is defined for ASCII only)."""
         rows = _item_collection(db).aggregate([
             {'$match': {'story_id': {'$in': story_ids}, 'published_at': {'$gte': lookback, '$lt': start}}},
-            {'$group': {'_id': identity, 'last': {'$max': '$published_at'}}}])
-        return {row['_id']: row['last'] for row in rows}
+            {'$group': {'_id': {'author': '$author', 'source_key': '$source_key'},
+                        'last': {'$max': '$published_at'}}}])
+        out: dict[str, datetime] = {}
+        for row in rows:
+            identity = author_identity(row['_id']['author'], row['_id']['source_key'])
+            out[identity] = max(out.get(identity, row['last']), row['last'])
+        return out
 
     def counts(self, start: datetime, as_of: datetime, cfg: AttentionCfg) -> WindowCounts:
         return window_counts(self.mentions, start, as_of,
                              latest_sightings(self.prior, self.mentions, start), cfg)
 
 
+FAMILY_STATE = 'theme_metric_families'
+FAMILIES_KEY = 'families'
+
+
 class RoundContext:
-    """Per-round reads shared by every theme: source weights, theme families, GDELT state, RSS counts and
-    when collection started (``covered_from``)."""
+    """Per-round reads shared by every theme: source weights, theme families (and the families the hourly
+    rows were computed for), GDELT state, RSS counts and when collection started (``covered_from``)."""
 
     def __init__(self, db: Database, settings: IntelSettings):
         self.db, self.settings = db, settings
@@ -348,10 +410,36 @@ class RoundContext:
         self.source_weights = {s.key: s.weight for s in find(db, Source, {})}
         self.families = theme_families(find(db, Theme, {}))
         self.gdelt = get(db, StageState, name=gdelt_breadth.STATE_NAME)
+        recorded = get(db, StageState, name=FAMILY_STATE)
+        self.recorded: dict[str, list[str]] = dict(recorded.data.get(FAMILIES_KEY, {})) if recorded else {}
         self._rss: dict[tuple[datetime, datetime], int] = {}
+        self._sessions: set[str] | None = None
+
+    def market_date(self, at: datetime) -> date:
+        return at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(self.settings.lifecycle.market_tz)).date()
+
+    def quiet(self, start: datetime, end: datetime) -> frozenset[datetime]:
+        """Quiet hours in ``[start, end)``; the benchmark's sessions are read once per round, as far back as
+        hourly rows are kept."""
+        first, last = self.market_date(start), self.market_date(end)
+        if self._sessions is None:
+            benchmark = self.settings.price.benchmark
+            bars = load_bars(self.db, [benchmark], last.strftime('%Y%m%d'), self.settings.attention.hourly_keep_days)
+            self._sessions = {b.date for b in bars.get(benchmark, [])}
+        return quiet_hours(start, end, quiet_dates(first, last, self._sessions),
+                           self.settings.lifecycle.market_tz)
 
     def family(self, theme_id: str) -> frozenset[str]:
         return self.families.get(theme_id, frozenset({theme_id}))
+
+    def family_changed(self, theme_id: str) -> bool:
+        """The theme's family differs from the one its hourly rows were computed for (a merge since); a theme
+        never recorded counts as computed for itself alone (calib plan ruling 4)."""
+        return set(self.recorded.get(theme_id, [theme_id])) != self.family(theme_id)
+
+    def record_family(self, theme_id: str) -> None:
+        self.recorded[theme_id] = sorted(self.family(theme_id))
+        upsert(self.db, StageState(name=FAMILY_STATE, data={FAMILIES_KEY: self.recorded}))
 
     def rss_total(self, start: datetime, end: datetime) -> int:
         if (start, end) not in self._rss:
@@ -399,12 +487,11 @@ def trend_rows(db: Database, theme_id: str, as_of: datetime, cfg: AttentionCfg) 
 
 def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime, cfg: AttentionCfg,
               covered_from: datetime | None = None) -> list[datetime]:
-    """Hours to (re)compute before ``end``: the newest ``refresh_hours`` and every hour without a row
-    within ``backfill_hours``, never before the theme's first hour; oldest first. A theme without any
-    stored row is backfilled over its whole known trend window once."""
+    """Hours to (re)compute before ``end``: the newest ``refresh_hours`` and every hour of the known trend
+    window without a row (a new theme, an outage, a round cut short), never before the theme's first hour;
+    oldest first."""
     have = set(stored)
-    oldest = end - cfg.backfill_hours * HOUR if have else known_since(end, covered_from, cfg)
-    hour = max(floor_hour(first_hour), oldest)
+    hour = max(floor_hour(first_hour), known_since(end, covered_from, cfg))
     refresh_from = end - cfg.refresh_hours * HOUR
     due = []
     while hour < end:
@@ -415,40 +502,63 @@ def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime, c
 
 
 def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
-    """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written."""
+    """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written. The stored
+    rows are read back to the trend start of the oldest due hour. After a merge into the theme its whole known
+    window is recomputed once (its older rows lack the merged themes' items)."""
     cfg = ctx.settings.attention
     first_hour = floor_hour(theme.first_seen)
-    rows = stored_hours(ctx.db, theme.theme_id, trend_start(end, cfg) - cfg.backfill_hours * HOUR, end)
-    due = due_hours(rows, first_hour, end, cfg, ctx.covered_from)
+    window_start = known_since(end, ctx.covered_from, cfg)
+    rows = stored_hours(ctx.db, theme.theme_id, window_start, end)
+    merged = ctx.family_changed(theme.theme_id)
+    due = due_hours({} if merged else rows, first_hour, end, cfg, ctx.covered_from)
     if not due:
         return 0
+    reads_from = trend_start(due[0] + HOUR, cfg)
+    if reads_from < window_start:
+        rows.update(stored_hours(ctx.db, theme.theme_id, reads_from, window_start))
+    quiet = ctx.quiet(reads_from, end)
     data = ctx.data(theme, due[0], end)
     for hour in due:
         as_of = hour + HOUR
         counts = data.counts(hour, as_of, cfg)
         rows[hour] = counts.mentions_w
-        fields = attention_fields(theme, counts, attention_trend(rows, first_hour, as_of, cfg, ctx.covered_from),
+        trend = attention_trend(rows, first_hour, as_of, cfg, ctx.covered_from, quiet)
+        fields = attention_fields(theme, counts, trend,
                                   ctx.rss_total(hour, as_of),
                                   gdelt_breadth.share_for(ctx.gdelt, theme.theme_id, as_of), as_of, cfg)
         upsert(ctx.db, ThemeMetric(theme_id=theme.theme_id, period=Period.HOUR, ts=hour, **fields))
+    if merged:
+        ctx.record_family(theme.theme_id)
     return len(due)
 
 
 THEME_FAILED = 'theme_metrics: a theme failed; see the log'
 
 
+def prune_hourly(db: Database, before: datetime) -> int:
+    """Delete hourly rows older than ``before`` (daily rows stay). ``store`` has no delete, so this is the one
+    raw write of the module (calib plan ruling 12). Returns how many were deleted."""
+    return db[SPECS[ThemeMetric].name].delete_many(
+        {'period': Period.HOUR.value, 'ts': {'$lt': before}}).deleted_count
+
+
 def run_theme_metrics_round(db: Database, settings: IntelSettings,
                             now: datetime | None = None) -> RoundResult:
     """Hourly rows of every active theme up to the last completed hour (spec §3.3 主题指标). Dormant and
-    merged themes get none (ruling 2). ``saved`` = rows written."""
+    merged themes get none (ruling 2). Hourly rows older than ``attention.hourly_keep_days`` are deleted.
+    ``saved`` = rows written."""
     end = floor_hour(now or utcnow())
     ctx = RoundContext(db, settings)
     result = RoundResult()
     for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('theme_id', 1)]):
         try:
             result.saved += update_hourly(ctx, theme, end)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception:  # pylint: disable=broad-exception-caught
             log.exception('theme metrics failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:
                 result.fail(THEME_FAILED)
+    pruned = prune_hourly(db, end - timedelta(days=settings.attention.hourly_keep_days))
+    log.info('theme metrics: %d rows written, %d old hourly rows deleted', result.saved, pruned)
     return result

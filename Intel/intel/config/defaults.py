@@ -917,14 +917,16 @@ class AttentionCfg(Section):
     ``new_author_days``: an author is new when the theme saw nothing from them this many days before.
     ``min_directional_weight``: sentiment needs this much bullish plus bearish vote weight.
     ``refresh_hours``: the newest hourly rows recomputed every round (late annotations, assignments).
-    ``backfill_hours``: missing hourly rows are filled this far back (outage); a theme without any hourly
-    row is filled over its whole known trend window once.
+    Every hour of the known trend window without a row is computed (new theme, outage, a round cut short).
+    ``hourly_keep_days``: hourly rows older than this are deleted by the hourly round; it must exceed two trend
+    windows (a rebuild of the window reads one more window behind its oldest hour).
     ``min_history_days``: trend fields are None until collection covers this many days of the trend
     window (cold start: earlier hours are unknown, not zero).
     ``reactivated_days``: a theme reactivated this recently counts as reactivated.
     ``gdelt_*``: a GDELT day is valid when its monitored-article ``norm`` is at least
     ``gdelt_min_norm_ratio`` times the median norm of the ``gdelt_baseline_days`` before it (with at least
-    ``gdelt_min_baseline_days`` of them); the ``intel_state`` row keeps ``gdelt_keep_days`` days.
+    ``gdelt_min_baseline_days`` of them); the ``intel_state`` row keeps ``gdelt_keep_days`` days; each run
+    fills the last ``gdelt_catch_up_days`` days a theme misses (a rate-limited run's days are caught up).
     """
     secondary_weight: Unit = 0.5
     big_account_followers: Annotated[int, Field(ge=0)] = 100_000
@@ -938,13 +940,14 @@ class AttentionCfg(Section):
     new_author_days: Count = 30
     min_directional_weight: Positive = 1.0
     refresh_hours: Hours = 3
-    backfill_hours: Hours = 72
     min_history_days: Annotated[int, Field(ge=0)] = 7
     reactivated_days: Count = 7
     gdelt_baseline_days: Count = 90
     gdelt_min_norm_ratio: Positive = 0.5
     gdelt_min_baseline_days: Count = 30
     gdelt_keep_days: Count = 7
+    gdelt_catch_up_days: Count = 3
+    hourly_keep_days: Count = 63
 
     @model_validator(mode='after')
     def _half_lives_ordered(self) -> AttentionCfg:
@@ -952,6 +955,10 @@ class AttentionCfg(Section):
             raise ValueError('short_half_life_hours must be below long_half_life_hours')
         if self.min_history_days > self.baseline_days:
             raise ValueError('min_history_days must not exceed baseline_days')
+        if self.gdelt_catch_up_days > self.gdelt_keep_days:
+            raise ValueError('gdelt_catch_up_days must not exceed gdelt_keep_days')
+        if self.hourly_keep_days <= 2 * (self.baseline_days + 1):
+            raise ValueError('hourly_keep_days must exceed two trend windows (2 x (baseline_days + 1))')
         return self
 
 
@@ -1068,6 +1075,9 @@ class CallCfg(Section):
     Calls are graded 5 and 20 sessions after the call date (the ``Call`` contract's two grade fields).
     ``grade_grace_sessions``: sessions after a horizon's end before a partially covered grade is stored.
     ``max_grade_age_days``: calls older than this (calendar days) are no longer graded.
+    ``stage_call_cooldown_sessions``: a call triggered only by a stage change is not written when the theme has a
+    same-direction call on any of this many benchmark sessions before the trade date (0: no cooldown); a theme
+    oscillating across a stage threshold is called once, not on every re-entry. Score calls are never cooled.
     """
     rise_min_score: Unit = 0.5
     fade_min_score: Unit = 0.5
@@ -1075,6 +1085,7 @@ class CallCfg(Section):
     fade_stages: tuple[StageName, ...] = (ThemeStage.CROWDED.value, ThemeStage.FADING.value)
     grade_grace_sessions: Annotated[int, Field(ge=0)] = 2
     max_grade_age_days: Count = 60
+    stage_call_cooldown_sessions: Annotated[int, Field(ge=0)] = 5
 
 
 class AfterCloseCfg(Section):
@@ -1084,7 +1095,8 @@ class AfterCloseCfg(Section):
     Times are ET on weekdays; the values are hand-set.
 
     ``retry_minutes``/``last_run_time``: runs every ``retry_minutes`` from ``cadence.after_close_time`` up to
-    ``last_run_time``; a run whose dates are all scored does nothing.
+    ``last_run_time``; a run whose dates are all scored does nothing. A trade date without a benchmark bar is
+    a holiday only from ``last_run_time`` on (or once a later session exists).
     ``min_bar_coverage``: a trade date is ready when the benchmark has its bar and at least this share of
     the live baskets' symbols have a bar dated that day.
     ``final_time``: from this time on an un-ready date is scored with the bars that exist (with a note).
@@ -1096,6 +1108,47 @@ class AfterCloseCfg(Section):
     min_bar_coverage: Unit = 0.95
     final_time: HHMM = '21:45'
     catch_up_sessions: Count = 5
+
+
+class ReplayCfg(Section):
+    """WP6.2 GDELT historical replay (spec §6 历史回放): research settings, never read by the live pipeline.
+
+    ``gdelt_window_days``: longest GDELT request window; the replay's client cap (``gdelt.max_timespan_days``,
+    ``gdelt_client.chunk_hours['day']``) is raised to it for the replay only.
+    ``max_keywords``: OR terms per replay query at most (lighter GDELT queries).
+    ``client_attempts``: tries per replay request; a rate limit then pauses the whole fetch for the next of
+    ``cool_off_minutes`` (the last repeats; a success starts over).
+    ``share_scale``: GDELT daily share times this is the replay's ``mentions_w`` (articles per 100k monitored).
+    ``horizons``: forward sessions graded (the live ``Call`` grades 5 and 20).
+    ``block_horizons``: intervals treat calls in blocks of whole weeks spanning at least this many horizons as one
+    observation (forward windows overlap across neighbouring blocks only).
+    ``confidence``: two-sided level of the intervals.
+    ``streak_gap_sessions``: a call counts as a new signal only after this many sessions without a call of the
+    same theme and direction (the live rules call every day the score stays high).
+    ``sweep_*``: the threshold grids of the GDELT-adapted rules; ``min_suggest_calls``: fewest selection-window
+    calls a grid point needs before it can be suggested; ``suggest_horizon``: the horizon whose lift ranks them.
+    """
+    gdelt_window_days: Count = 365
+    max_keywords: Count = 3
+    client_attempts: Count = 1
+    cool_off_minutes: tuple[Positive, ...] = (15.0, 30.0, 60.0)
+    share_scale: Positive = 100_000.0
+    horizons: tuple[Count, ...] = (5, 20)
+    block_horizons: Count = 2
+    confidence: Annotated[float, Field(gt=0, lt=1)] = 0.95
+    sweep_emerging_min_ratio: tuple[Positive, ...] = (1.2, 1.5, 2.0, 2.5, 3.0)
+    sweep_rise_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
+    sweep_fading_max_ratio: tuple[Positive, ...] = (0.6, 0.7, 0.8, 0.9)
+    sweep_fade_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
+    min_suggest_calls: Count = 30
+    streak_gap_sessions: Count = 5
+    suggest_horizon: Count = 20
+
+    @model_validator(mode='after')
+    def _suggest_horizon_graded(self) -> ReplayCfg:
+        if self.suggest_horizon not in self.horizons:
+            raise ValueError('suggest_horizon must be one of horizons')
+        return self
 
 
 class IntelSettings(Section):
@@ -1125,6 +1178,7 @@ class IntelSettings(Section):
     scores: ScoreCfg = ScoreCfg()
     calls: CallCfg = CallCfg()
     after_close: AfterCloseCfg = AfterCloseCfg()
+    replay: ReplayCfg = ReplayCfg()
 
 
     @model_validator(mode='after')

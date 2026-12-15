@@ -10,8 +10,8 @@ from intel.config.defaults import (AttentionCfg, CallCfg, IntelSettings, Lifecyc
 
 class ScoringConfigTest(unittest.TestCase):
     def test_sections_are_the_last_settings_fields(self):
-        self.assertEqual(list(IntelSettings.model_fields)[-5:],
-                         ['attention', 'lifecycle', 'scores', 'calls', 'after_close'])
+        self.assertEqual(list(IntelSettings.model_fields)[-6:],
+                         ['attention', 'lifecycle', 'scores', 'calls', 'after_close', 'replay'])
 
     def test_every_section_documents_that_it_is_uncalibrated(self):
         for section in (AttentionCfg, LifecycleCfg, ScoreCfg, CallCfg):
@@ -45,6 +45,23 @@ class ScoringConfigTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             AttentionCfg(min_history_days=31, baseline_days=30)
         self.assertEqual(AttentionCfg(min_history_days=30, baseline_days=30).min_history_days, 30)
+
+    def test_gdelt_catch_up_stays_within_the_kept_days(self):
+        with self.assertRaises(ValidationError):
+            AttentionCfg(gdelt_catch_up_days=8, gdelt_keep_days=7)
+        self.assertEqual(AttentionCfg(gdelt_catch_up_days=7, gdelt_keep_days=7).gdelt_catch_up_days, 7)
+
+    def test_hourly_rows_outlive_two_trend_windows(self):
+        with self.assertRaises(ValidationError):
+            AttentionCfg(baseline_days=30, hourly_keep_days=62)
+        self.assertEqual(AttentionCfg(baseline_days=30, hourly_keep_days=63).hourly_keep_days, 63)
+        self.assertEqual(AttentionCfg(baseline_days=10, min_history_days=5, hourly_keep_days=23).hourly_keep_days, 23)
+        with self.assertRaises(ValidationError):
+            AttentionCfg(baseline_days=10, min_history_days=5, hourly_keep_days=22)
+
+    def test_replay_suggests_from_a_graded_horizon(self):
+        with self.assertRaises(ValidationError):
+            IntelSettings.model_validate({'replay': {'horizons': [5, 20], 'suggest_horizon': 10}})
 
     def test_short_half_life_must_be_below_long(self):
         with self.assertRaises(ValidationError):

@@ -9,13 +9,14 @@ killed partway leaves it due, and the rerun rewrites the rows and adds no call t
 when, of the live baskets' symbols that had a bar on the previous session, ``after_close.min_bar_coverage``
 have one for it; before ``after_close.final_time`` an un-ready date is left for the next run (a logged wait,
 not a skip note), from then on it is scored with the bars that exist (with a note). A date without a
-benchmark bar is not a session (bars not in yet, or a holiday).
+benchmark bar is not a session: a wait until the last evening run (``after_close.last_run_time``) or until a
+later session proves the holiday, then a holiday note.
 
 Per live theme, for one trade date: the hourly rows up to ``as_of`` are completed, then one daily
 ``ThemeMetric`` (attention over the 24 h before ``as_of``, trend from the hourly series, price confirmation
 of the basket up to the trade date, lifecycle stage, rise/fade scores with contributions) is upserted, the
-calls it warrants are inserted, and last the theme's ``stage`` is set. A forced rerun of a date rewrites
-the same rows and adds no call.
+calls it warrants are inserted, and last the theme's ``stage`` is set (unless a newer daily row exists). A
+forced rerun of a date rewrites the same rows and adds no call.
 """
 from __future__ import annotations
 
@@ -25,18 +26,19 @@ from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
-from intel.contracts import (Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage, ThemeStatus,
+from intel.contracts import (Call, Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage, ThemeStatus,
                              utcnow)
 from intel.scoring import gdelt_breadth
 from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
-                                     is_reactivated, trend_rows, update_hourly)
-from intel.scoring.calls import decide_calls
+                                     is_reactivated, trend_rows, trend_start, update_hourly)
+from intel.scoring.calls import decide_calls, trade_date_of
 from intel.scoring.lifecycle import StageInputs, stage_for
-from intel.scoring.price import METRIC_FIELDS, load_bars, price_confirmation
+from intel.scoring.price import METRIC_FIELDS, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
 from intel.store import find, get, insert_new, set_fields, upsert
 
@@ -46,8 +48,9 @@ DAY = timedelta(hours=24)
 SCORED_STATE = 'after_close_scored'
 DATES_KEY = 'dates'
 TOO_EARLY_NOTE = "after_close: run before today's after-close time; today not scored yet"
-NOT_IN_YET_NOTE = "after_close: no benchmark bar for today yet; retried next run"
-NOT_TRADING_NOTE = 'after_close: no benchmark bar for the trade date by the final time (holiday); not scored'
+NOT_IN_YET_NOTE = 'after_close: no benchmark bar for the trade date yet; retried next run'
+NOT_TRADING_NOTE = ('after_close: no benchmark bar for the trade date by the last evening run '
+                    '(holiday, or bars very late: the next evening catches it up); not scored')
 NOT_READY_NOTE = 'after_close: basket bars below the ready coverage; retried next run'
 PARTIAL_BARS_NOTE = 'after_close: scored at the final time with basket bars below the ready coverage'
 NO_BASKET_NOTE = 'after_close: a theme qualified for a call but has no basket; no call'
@@ -65,11 +68,6 @@ class AfterCloseResult(RoundResult):
     coverage: dict[str, float] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
     stages: dict[str, str] = field(default_factory=dict)
-
-
-def trade_date_of(now: datetime, settings: IntelSettings) -> str:
-    tz = ZoneInfo(settings.lifecycle.market_tz)
-    return now.replace(tzinfo=timezone.utc).astimezone(tz).strftime('%Y%m%d')
 
 
 def market_time(trade_date: str, hhmm: str, settings: IntelSettings) -> datetime:
@@ -156,7 +154,8 @@ class DayScorer:
         start = self.as_of - DAY
         counts = self.ctx.data(theme, start, self.as_of).counts(start, self.as_of, cfg)
         trend = attention_trend(trend_rows(self.db, theme.theme_id, self.as_of, cfg),
-                                floor_hour(theme.first_seen), self.as_of, cfg, self.ctx.covered_from)
+                                floor_hour(theme.first_seen), self.as_of, cfg, self.ctx.covered_from,
+                                self.ctx.quiet(trend_start(self.as_of, cfg), self.as_of))
         return attention_fields(theme, counts, trend, self.ctx.rss_total(start, self.as_of),
                                 gdelt_breadth.share_for(self.ctx.gdelt, theme.theme_id, self.as_of),
                                 self.as_of, cfg)
@@ -193,9 +192,22 @@ class DayScorer:
         self.call(theme, row, previous_stage)
         self.set_stage(theme, stage)
 
+    def cooled(self, theme: Theme) -> frozenset[str]:
+        """Directions the theme was called in on the ``calls.stage_call_cooldown_sessions`` sessions before
+        the trade date."""
+        window = self.settings.calls.stage_call_cooldown_sessions
+        if not window:
+            return frozenset()
+        before = [d for d in sessions(self.db, self.trade_date, window + 1, self.settings) if d < self.trade_date]
+        if not before:
+            return frozenset()
+        recent = find(self.db, Call, {'theme_id': theme.theme_id,
+                                      'trade_date': {'$gte': before[-window:][0], '$lt': self.trade_date}})
+        return frozenset(c.direction for c in recent)
+
     def call(self, theme: Theme, row: ThemeMetric, previous_stage: str | None) -> None:
         for decision in decide_calls(theme, row, previous_stage, self.trade_date, self.as_of, self.now,
-                                     self.settings):
+                                     self.settings, self.cooled(theme)):
             if decision.call is None:
                 log.info('theme %s qualified for a %s call without a basket', theme.theme_id,
                          decision.direction)
@@ -204,9 +216,14 @@ class DayScorer:
             elif insert_new(self.db, [decision.call]):
                 self.result.calls.append(f'{theme.theme_id}:{decision.direction}')
 
+    def newer_row_exists(self, theme: Theme) -> bool:
+        return bool(find(self.db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value,
+                                                'ts': {'$gt': self.ts}}, limit=1))
+
     def set_stage(self, theme: Theme, stage: str) -> None:
+        """The theme's stage follows its newest daily row: a rerun of an older date leaves it."""
         self.result.stages[theme.theme_id] = stage
-        if theme.stage != stage:
+        if theme.stage != stage and not self.newer_row_exists(theme):
             set_fields(self.db, Theme, {'theme_id': theme.theme_id}, stage=stage)
 
     def dormant(self, theme: Theme) -> None:
@@ -233,6 +250,8 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
                 day.dormant(theme)
             else:
                 day.score(theme)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception:  # pylint: disable=broad-exception-caught
             log.exception('after-close scoring failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:
@@ -246,22 +265,31 @@ def _wait(result: AfterCloseResult, note: str) -> None:
     result.waiting.append(note)
 
 
-def _note_today(today: str, session_dates: list[str], now: datetime, settings: IntelSettings,
+def _no_benchmark_bar(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
+                      result: AfterCloseResult) -> None:
+    """A date without a benchmark bar is a holiday once a later session proves it or the last evening run
+    has come (``after_close.last_run_time``); before that the bar may still land (a wait)."""
+    benchmark = settings.price.benchmark
+    proven = bool(load_bars_after(db, [benchmark], trade_date, 1).get(benchmark))
+    if proven or now >= market_time(trade_date, settings.after_close.last_run_time, settings):
+        result.skip(NOT_TRADING_NOTE)
+    else:
+        _wait(result, NOT_IN_YET_NOTE)
+
+
+def _note_today(db: Database, today: str, session_dates: list[str], now: datetime, settings: IntelSettings,
                 result: AfterCloseResult) -> None:
     if now < close_as_of(today, settings):
         _wait(result, TOO_EARLY_NOTE)
     elif today not in session_dates:
-        if now < market_time(today, settings.after_close.final_time, settings):
-            _wait(result, NOT_IN_YET_NOTE)
-        else:
-            result.skip(NOT_TRADING_NOTE)
+        _no_benchmark_bar(db, settings, today, now, result)
 
 
 def due_dates(db: Database, settings: IntelSettings, now: datetime, result: AfterCloseResult) -> list[str]:
     """Sessions to score, oldest first (module docstring); notes why today is not among them."""
     today = trade_date_of(now, settings)
     found = sessions(db, today, settings.after_close.catch_up_sessions, settings)
-    _note_today(today, found, now, settings, result)
+    _note_today(db, today, found, now, settings, result)
     passed = [d for d in found if close_as_of(d, settings) <= now]
     done = scored_dates(db)
     return [d for d in passed if d > done[-1]] if done else passed[-1:]
@@ -294,7 +322,7 @@ def run_after_close_round(db: Database, settings: IntelSettings, now: datetime |
         _wait(result, TOO_EARLY_NOTE)
         dates = []
     elif trade_date not in sessions(db, trade_date, 1, settings):
-        result.skip(NOT_TRADING_NOTE)
+        _no_benchmark_bar(db, settings, trade_date, now, result)
         dates = []
     else:
         dates = [trade_date]

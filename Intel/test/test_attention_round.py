@@ -1,22 +1,31 @@
 """WP5.1 hourly theme metrics round against the test Mongo."""
 import math
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
+
+from celery.exceptions import SoftTimeLimitExceeded
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Period, StageState, ThemeMetric
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import (attention_trend, due_hours, hourly_series, run_theme_metrics_round,
-                                     theme_families, trend_start)
+from intel.scoring.attention import (RoundContext, ThemeData, attention_trend, due_hours, hourly_series, quiet_dates,
+                                     quiet_hours, run_theme_metrics_round, theme_families, trend_start)
 from intel.store import find, upsert
 
 from _intel_testdb import IntelDbTestCase
-from _scoring_kit import hexid, item, source, store, story, theme, x_author
+from _scoring_kit import hexid, insert_bars, item, source, store, story, theme, weekdays, x_author
 
 CFG = DEFAULTS.attention
 NOW = datetime(2026, 12, 10, 15, 20)
 END = datetime(2026, 12, 10, 15)
 T1 = hexid('th', 1)
+
+
+def weekend_hours(start, end):
+    """The quiet hours of a test without benchmark bars: New York weekends."""
+    days = quiet_dates(start.date() - timedelta(days=1), end.date() + timedelta(days=1), ())
+    return quiet_hours(start, end, days, DEFAULTS.lifecycle.market_tz)
 
 
 def hourly(db, theme_id=T1):
@@ -30,11 +39,16 @@ class DueHoursTest(unittest.TestCase):
         got = due_hours(stored, first, END, CFG)
         self.assertEqual(got, [END - timedelta(hours=3), END - timedelta(hours=2), END - timedelta(hours=1)])
 
-    def test_never_before_the_first_hour_nor_the_backfill_limit(self):
+    def test_never_before_the_first_hour(self):
         got = due_hours([], END - timedelta(hours=2, minutes=30), END, CFG)
         self.assertEqual(got[0], END - timedelta(hours=3))
-        got = due_hours([END - timedelta(days=20)], END - timedelta(days=30), END, CFG)
-        self.assertEqual((got[0], len(got)), (END - timedelta(hours=CFG.backfill_hours), CFG.backfill_hours))
+
+    def test_every_missing_hour_of_the_known_window_is_due_however_old(self):
+        window = (CFG.baseline_days + 1) * 24
+        stored = [END - timedelta(hours=h) for h in range(1, window + 1) if not 100 <= h < 110]
+        got = due_hours(stored, END - timedelta(days=90), END, CFG)
+        self.assertEqual(got, [*(END - timedelta(hours=h) for h in range(109, 99, -1)),
+                               *(END - timedelta(hours=h) for h in range(CFG.refresh_hours, 0, -1))])
 
     def test_a_theme_without_rows_is_filled_over_its_known_window(self):
         old_theme = END - timedelta(days=300)
@@ -66,6 +80,15 @@ class NothingDueTest(IntelDbTestCase):
         self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, 0)
 
 
+class TimeLimitTest(IntelDbTestCase):
+    def test_a_soft_time_limit_is_not_swallowed_as_a_theme_failure(self):
+        store(self.db, themes=[theme(1, END - timedelta(days=2)), theme(2, END - timedelta(days=2))])
+        with patch('intel.scoring.attention.update_hourly', side_effect=SoftTimeLimitExceeded()) as update, \
+                self.assertRaises(SoftTimeLimitExceeded):
+            run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(update.call_count, 1)
+
+
 class ColdStartTest(IntelDbTestCase):
     def test_old_theme_right_after_collection_start_has_no_trend(self):
         collection = END - timedelta(days=3)
@@ -89,7 +112,8 @@ class ColdStartTest(IntelDbTestCase):
         self.assertEqual(min(rows), born)
         self.assertEqual(len(rows), 10 * 24)
         steady = {ts: 1.0 for ts in rows}
-        expected = attention_trend(steady, born, END, CFG, covered_from=collection)
+        expected = attention_trend(steady, born, END, CFG, covered_from=collection,
+                                   quiet=weekend_hours(collection, END))
         last = rows[END - timedelta(hours=1)]
         self.assertAlmostEqual(last.attn_ratio, expected.attn_ratio)
         self.assertLess(last.attn_ratio, 2.0)
@@ -99,7 +123,7 @@ class BackfillTrendTest(IntelDbTestCase):
     def test_a_backfilled_hour_reads_its_whole_trend_window(self):
         first = END - timedelta(days=40)
         store(self.db, themes=[theme(1, first)])
-        gap = END - timedelta(hours=CFG.backfill_hours)
+        gap = END - timedelta(hours=72)
         seeded = {first + timedelta(hours=h): 10.0 for h in range(int((gap - first).total_seconds() // 3600))}
         for ts, value in seeded.items():
             upsert(self.db, ThemeMetric(theme_id=T1, period='hour', ts=ts, mentions_w=value))
@@ -108,6 +132,47 @@ class BackfillTrendTest(IntelDbTestCase):
         got = hourly(self.db)[gap]
         self.assertEqual((got.attn_ratio, got.attn_accel, got.attn_z30),
                          (expected.attn_ratio, expected.attn_accel, expected.attn_z30))
+
+
+class OldGapTest(IntelDbTestCase):
+    def test_a_gap_older_than_three_days_is_filled_from_the_items(self):
+        first = END - timedelta(days=40)
+        st = story(1, first, END, primary=T1)
+        store(self.db, themes=[theme(1, first)], stories=[st], items=hourly_items(st.story_id, first, END))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        hole = [END - timedelta(hours=h) for h in range(100, 110)]
+        self.db['intel_theme_metric'].delete_many({'ts': {'$in': hole}})
+        result = run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        rows = hourly(self.db)
+        self.assertEqual(result.saved, len(hole) + CFG.refresh_hours)
+        self.assertEqual([rows[h].mentions_w for h in hole], [1.0] * len(hole))
+        self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, 1.0)
+
+
+class QuietHoursRoundTest(IntelDbTestCase):
+    def test_a_weekday_without_a_benchmark_bar_is_quiet_once_a_later_session_exists(self):
+        days = [d for d in weekdays(date(2026, 11, 2), 22) if d != date(2026, 11, 26)]
+        insert_bars(self.db, 'SPY', days, [100.0] * len(days))
+        quiet = RoundContext(self.db, DEFAULTS).quiet(datetime(2026, 11, 25), datetime(2026, 12, 1))
+        self.assertIn(datetime(2026, 11, 26, 5), quiet)
+        self.assertIn(datetime(2026, 11, 28, 12), quiet)
+        self.assertNotIn(datetime(2026, 11, 25, 15), quiet)
+        self.assertNotIn(datetime(2026, 11, 27, 15), quiet)
+
+
+class RetentionTest(IntelDbTestCase):
+    def test_hourly_rows_older_than_the_keep_days_are_deleted_and_daily_rows_stay(self):
+        keep = END - timedelta(days=CFG.hourly_keep_days)
+        for ts in (keep - timedelta(hours=1), keep):
+            upsert(self.db, ThemeMetric(theme_id=T1, period='hour', ts=ts, mentions_w=1.0))
+        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 1, 5), mentions_w=1.0))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(sorted(hourly(self.db)), [keep])
+        self.assertEqual(self.db['intel_theme_metric'].count_documents({'period': 'day'}), 1)
+
+    def test_the_keep_days_must_outlast_a_rebuild_read(self):
+        with self.assertRaises(ValueError):
+            IntelSettings.model_validate({'attention': {'hourly_keep_days': 2 * (CFG.baseline_days + 1)}})
 
 
 class FamiliesTest(unittest.TestCase):
@@ -208,6 +273,24 @@ class MembershipTest(IntelDbTestCase):
         self.assertEqual(hourly(self.db)[t0].mentions_w, 1.0)
         self.assertEqual(hourly(self.db, loser.theme_id), {})
 
+    def test_a_merge_restates_the_survivors_whole_window_once(self):
+        first = END - timedelta(days=10)
+        mine, theirs = story(1, first, END, primary=T1), story(2, first, END, primary=hexid('th', 2))
+        store(self.db, themes=[theme(1, first), theme(2, first)], stories=[mine, theirs],
+              items=[*hourly_items(mine.story_id, first, END, 'syn_mine'),
+                     *hourly_items(theirs.story_id, first, END, 'syn_theirs')])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(hourly(self.db)[first].mentions_w, 1.0)
+        upsert(self.db, theme(2, first, status='merged', merged_into=T1))
+        merged = run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        rows = hourly(self.db)
+        self.assertEqual({rows[h].mentions_w for h in rows}, {2.0})
+        self.assertEqual(merged.saved, 10 * 24)
+        steady = attention_trend({h: 2.0 for h in rows}, first, END, CFG, covered_from=first,
+                                 quiet=weekend_hours(first, END))
+        self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, steady.attn_ratio)
+        self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, CFG.refresh_hours)
+
     def test_dormant_theme_gets_no_rows(self):
         t0 = END - timedelta(hours=2)
         store(self.db, themes=[theme(1, t0, status='dormant')])
@@ -252,7 +335,7 @@ class DiffusionAndNewsTest(IntelDbTestCase):
         self.assertEqual(row.source_kinds, 3.0)
         self.assertAlmostEqual(row.diffusion, 2 / 3)
         self.assertEqual(row.news_share, 0.25)
-        self.assertEqual(row.authors, 3.0)
+        self.assertEqual(row.authors, 2.0)
 
     def test_big_account_threshold_is_inclusive_and_unknown_authors_are_niche(self):
         t0 = END - timedelta(hours=1)
@@ -281,6 +364,21 @@ class DiffusionAndNewsTest(IntelDbTestCase):
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         row = hourly(self.db)[t0]
         self.assertEqual((row.authors, row.new_authors), (3.0, 2.0))
+
+
+    def test_a_non_ascii_byline_seen_before_in_other_case_is_not_new(self):
+        t0 = END - timedelta(hours=1)
+        before = story(11, t0 - timedelta(days=5), primary=T1)
+        now_story = story(12, t0, primary=T1)
+        store(self.db, themes=[theme(1, t0 - timedelta(days=6))], stories=[before, now_story],
+              items=[item(before.story_id, t0 - timedelta(days=5), 'ÉLODIE DURAND', kind='news',
+                          source_key='rss:wire'),
+                     item(now_story.story_id, t0 + timedelta(minutes=1), 'Élodie Durand', kind='news',
+                          source_key='rss:wire')])
+        data = ThemeData(self.db, DEFAULTS, frozenset({T1}), t0, END, {})
+        self.assertEqual(len(data.prior), 1)
+        got = data.counts(t0, END, CFG)
+        self.assertEqual((got.authors, got.new_authors), (1, 0))
 
 
 class GdeltTest(IntelDbTestCase):

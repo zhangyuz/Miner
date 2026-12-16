@@ -7498,5 +7498,15 @@
     "close": 10.220000267,
     "volume": 525459.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SHEN",
+    "open": 10.2600002289,
+    "high": 10.2600002289,
+    "low": 9.8299999237,
+    "close": 10.0,
+    "volume": 360541.0,
+    "wedge_status": "none"
   }
 ]

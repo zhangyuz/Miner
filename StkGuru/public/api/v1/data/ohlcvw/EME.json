@@ -7498,5 +7498,15 @@
     "close": 638.3900146484,
     "volume": 290992.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "EME",
+    "open": 641.6300048828,
+    "high": 649.0,
+    "low": 636.75,
+    "close": 638.1599731445,
+    "volume": 309344.0,
+    "wedge_status": "none"
   }
 ]

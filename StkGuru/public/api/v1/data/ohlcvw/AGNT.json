@@ -7498,5 +7498,15 @@
     "close": 2.2999999523,
     "volume": 2558277.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "AGNT",
+    "open": 2.3299999237,
+    "high": 2.361000061,
+    "low": 2.0750000477,
+    "close": 2.1700000763,
+    "volume": 2696154.0,
+    "wedge_status": "none"
   }
 ]

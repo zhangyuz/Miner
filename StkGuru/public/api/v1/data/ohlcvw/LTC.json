@@ -7498,5 +7498,15 @@
     "close": 43.6100006104,
     "volume": 826641.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "LTC",
+    "open": 43.7400016785,
+    "high": 44.2099990845,
+    "low": 42.9000015259,
+    "close": 43.0,
+    "volume": 767177.0,
+    "wedge_status": "none"
   }
 ]

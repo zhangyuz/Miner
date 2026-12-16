@@ -7498,5 +7498,15 @@
     "close": 18.75,
     "volume": 1908669.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PLAB",
+    "open": 18.9599990845,
+    "high": 19.5450000763,
+    "low": 18.9599990845,
+    "close": 19.1299991608,
+    "volume": 2258724.0,
+    "wedge_status": "none"
   }
 ]

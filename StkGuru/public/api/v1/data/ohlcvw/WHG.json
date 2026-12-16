@@ -7498,5 +7498,15 @@
     "close": 14.529999733,
     "volume": 36085.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "WHG",
+    "open": 14.6499996185,
+    "high": 14.6450004578,
+    "low": 14.25,
+    "close": 14.25,
+    "volume": 13618.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 19.1200008392,
     "volume": 183062.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "GNE",
+    "open": 19.2199993134,
+    "high": 19.5300006866,
+    "low": 18.875,
+    "close": 19.25,
+    "volume": 117469.0,
+    "wedge_status": "none"
   }
 ]

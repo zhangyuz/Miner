@@ -7498,5 +7498,15 @@
     "close": 7.75,
     "volume": 729227.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "KRNY",
+    "open": 7.7899999619,
+    "high": 7.7899999619,
+    "low": 7.5999999046,
+    "close": 7.5999999046,
+    "volume": 876866.0,
+    "wedge_status": "none"
   }
 ]

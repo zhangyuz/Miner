@@ -7498,5 +7498,15 @@
     "close": 105.5,
     "volume": 4964771.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "EW",
+    "open": 107.0,
+    "high": 107.0599975586,
+    "low": 104.0504989624,
+    "close": 104.6100006104,
+    "volume": 5041790.0,
+    "wedge_status": "none"
   }
 ]

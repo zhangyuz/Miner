@@ -7498,5 +7498,15 @@
     "close": 22.2049999237,
     "volume": 2383114.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SBRA",
+    "open": 22.2999992371,
+    "high": 22.4349994659,
+    "low": 21.7399997711,
+    "close": 21.75,
+    "volume": 2100091.0,
+    "wedge_status": "none"
   }
 ]

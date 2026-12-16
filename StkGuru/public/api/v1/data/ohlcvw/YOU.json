@@ -7498,5 +7498,15 @@
     "close": 51.6699981689,
     "volume": 2005671.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "YOU",
+    "open": 51.8400001526,
+    "high": 55.2000007629,
+    "low": 51.0,
+    "close": 53.2400016785,
+    "volume": 2462034.0,
+    "wedge_status": "none"
   }
 ]

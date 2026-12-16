@@ -7498,5 +7498,15 @@
     "close": 6.5100002289,
     "volume": 1025543.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "OFIX",
+    "open": 6.5100002289,
+    "high": 6.5799999237,
+    "low": 6.1500000954,
+    "close": 6.3600001335,
+    "volume": 474770.0,
+    "wedge_status": "none"
   }
 ]

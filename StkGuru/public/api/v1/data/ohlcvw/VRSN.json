@@ -7498,5 +7498,15 @@
     "close": 328.1900024414,
     "volume": 714136.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "VRSN",
+    "open": 329.200012207,
+    "high": 329.2600097656,
+    "low": 324.0,
+    "close": 324.2900085449,
+    "volume": 664814.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 364.9899902344,
     "volume": 536723.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "HEI",
+    "open": 364.2799987793,
+    "high": 365.5,
+    "low": 356.9299926758,
+    "close": 357.5,
+    "volume": 758352.0,
+    "wedge_status": "none"
   }
 ]

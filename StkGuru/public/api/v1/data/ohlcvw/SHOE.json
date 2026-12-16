@@ -7498,5 +7498,15 @@
     "close": 10.5,
     "volume": 1007504.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SHOE",
+    "open": 10.6000003815,
+    "high": 10.6400003433,
+    "low": 10.1300001144,
+    "close": 10.279999733,
+    "volume": 1027938.0,
+    "wedge_status": "none"
   }
 ]

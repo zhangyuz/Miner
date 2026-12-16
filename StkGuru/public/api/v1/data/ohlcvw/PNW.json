@@ -7498,5 +7498,15 @@
     "close": 96.8300018311,
     "volume": 2230265.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PNW",
+    "open": 97.5,
+    "high": 99.6999969482,
+    "low": 97.4000015259,
+    "close": 98.1399993896,
+    "volume": 2040919.0,
+    "wedge_status": "none"
   }
 ]

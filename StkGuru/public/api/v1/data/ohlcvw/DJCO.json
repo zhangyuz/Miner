@@ -7498,5 +7498,15 @@
     "close": 490.1799926758,
     "volume": 36767.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "DJCO",
+    "open": 493.0,
+    "high": 493.5,
+    "low": 472.0299987793,
+    "close": 474.3299865723,
+    "volume": 29801.0,
+    "wedge_status": "none"
   }
 ]

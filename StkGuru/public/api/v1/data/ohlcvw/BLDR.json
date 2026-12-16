@@ -7498,5 +7498,15 @@
     "close": 50.6699981689,
     "volume": 1985590.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "BLDR",
+    "open": 51.0,
+    "high": 51.8100013733,
+    "low": 47.9099998474,
+    "close": 47.9500007629,
+    "volume": 3306559.0,
+    "wedge_status": "none"
   }
 ]

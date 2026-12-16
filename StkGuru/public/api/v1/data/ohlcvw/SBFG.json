@@ -7498,5 +7498,15 @@
     "close": 25.5750007629,
     "volume": 38582.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SBFG",
+    "open": 25.9200000763,
+    "high": 26.1499996185,
+    "low": 25.375,
+    "close": 26.1499996185,
+    "volume": 36980.0,
+    "wedge_status": "none"
   }
 ]

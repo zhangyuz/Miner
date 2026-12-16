@@ -7498,5 +7498,15 @@
     "close": 0.9908999801,
     "volume": 8588856.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "HTZ",
+    "open": 1.0,
+    "high": 1.0099999905,
+    "low": 0.8924999833,
+    "close": 0.9075000286,
+    "volume": 12237351.0,
+    "wedge_status": "none"
   }
 ]

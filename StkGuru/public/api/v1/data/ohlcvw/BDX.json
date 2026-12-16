@@ -7498,5 +7498,15 @@
     "close": 208.3800048828,
     "volume": 1513986.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "BDX",
+    "open": 210.0,
+    "high": 210.0,
+    "low": 203.8249969482,
+    "close": 203.9600067139,
+    "volume": 1653111.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 20.2099990845,
     "volume": 148155.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "MCFT",
+    "open": 20.25,
+    "high": 20.6299991608,
+    "low": 19.625,
+    "close": 20.0,
+    "volume": 158612.0,
+    "wedge_status": "none"
   }
 ]

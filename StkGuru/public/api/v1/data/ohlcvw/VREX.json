@@ -7498,5 +7498,15 @@
     "close": 18.25,
     "volume": 997321.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "VREX",
+    "open": 18.2999992371,
+    "high": 18.4099998474,
+    "low": 18.25,
+    "close": 18.3500003815,
+    "volume": 657041.0,
+    "wedge_status": "none"
   }
 ]

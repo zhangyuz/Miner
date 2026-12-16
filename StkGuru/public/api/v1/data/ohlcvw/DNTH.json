@@ -7498,5 +7498,15 @@
     "close": 99.0,
     "volume": 878090.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "DNTH",
+    "open": 100.0,
+    "high": 103.7799987793,
+    "low": 98.8499984741,
+    "close": 99.0599975586,
+    "volume": 1394779.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 30.7299995422,
     "volume": 2818405.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SYM",
+    "open": 31.9650001526,
+    "high": 33.0,
+    "low": 31.7800006866,
+    "close": 31.9400005341,
+    "volume": 3729160.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 1.6200000048,
     "volume": 1133696.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "TRON",
+    "open": 1.6499999762,
+    "high": 1.7899999619,
+    "low": 1.6349999905,
+    "close": 1.7899999619,
+    "volume": 811032.0,
+    "wedge_status": "none"
   }
 ]

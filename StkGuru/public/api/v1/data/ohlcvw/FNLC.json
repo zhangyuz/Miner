@@ -7498,5 +7498,15 @@
     "close": 31.5400009155,
     "volume": 50232.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "FNLC",
+    "open": 31.6900005341,
+    "high": 32.1949996948,
+    "low": 30.6100006104,
+    "close": 31.0,
+    "volume": 46036.0,
+    "wedge_status": "none"
   }
 ]

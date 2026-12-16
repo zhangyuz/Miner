@@ -7498,5 +7498,15 @@
     "close": 3.2599999905,
     "volume": 1064132.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "FIP",
+    "open": 3.2699999809,
+    "high": 3.3199999332,
+    "low": 3.0,
+    "close": 3.0299999714,
+    "volume": 1098982.0,
+    "wedge_status": "none"
   }
 ]

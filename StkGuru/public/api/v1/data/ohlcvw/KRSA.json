@@ -7498,5 +7498,15 @@
     "close": 44.75,
     "volume": 812604.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "KRSA",
+    "open": 44.9500007629,
+    "high": 45.8149986267,
+    "low": 41.6549987793,
+    "close": 44.0,
+    "volume": 271818.0,
+    "wedge_status": "none"
   }
 ]

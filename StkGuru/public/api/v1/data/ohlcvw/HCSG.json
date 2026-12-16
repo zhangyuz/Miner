@@ -7498,5 +7498,15 @@
     "close": 25.2000007629,
     "volume": 583977.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "HCSG",
+    "open": 25.3400001526,
+    "high": 25.3400001526,
+    "low": 24.5,
+    "close": 24.5100002289,
+    "volume": 473530.0,
+    "wedge_status": "none"
   }
 ]

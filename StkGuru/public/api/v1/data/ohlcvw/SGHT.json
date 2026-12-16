@@ -7498,5 +7498,15 @@
     "close": 13.4799995422,
     "volume": 809286.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SGHT",
+    "open": 13.5,
+    "high": 13.8000001907,
+    "low": 13.3900003433,
+    "close": 13.529999733,
+    "volume": 989191.0,
+    "wedge_status": "none"
   }
 ]

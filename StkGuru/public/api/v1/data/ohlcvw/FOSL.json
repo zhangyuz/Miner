@@ -7498,5 +7498,15 @@
     "close": 9.720000267,
     "volume": 1433978.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "FOSL",
+    "open": 9.8100004196,
+    "high": 9.8149995804,
+    "low": 9.0500001907,
+    "close": 9.0699996948,
+    "volume": 1037883.0,
+    "wedge_status": "none"
   }
 ]

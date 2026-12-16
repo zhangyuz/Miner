@@ -7498,5 +7498,15 @@
     "close": 31.0,
     "volume": 6889391.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "GEN",
+    "open": 31.1000003815,
+    "high": 31.1499996185,
+    "low": 30.1550006866,
+    "close": 30.6399993896,
+    "volume": 6547029.0,
+    "wedge_status": "drop"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 1.0399999619,
     "volume": 51488774.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PLUG",
+    "open": 1.0399999619,
+    "high": 1.0599999428,
+    "low": 1.0,
+    "close": 1.0099999905,
+    "volume": 58155436.0,
+    "wedge_status": "none"
   }
 ]

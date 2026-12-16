@@ -7498,5 +7498,15 @@
     "close": 33.25,
     "volume": 864744.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "FRME",
+    "open": 33.25,
+    "high": 33.3650016785,
+    "low": 32.3050003052,
+    "close": 32.3300018311,
+    "volume": 877482.0,
+    "wedge_status": "none"
   }
 ]

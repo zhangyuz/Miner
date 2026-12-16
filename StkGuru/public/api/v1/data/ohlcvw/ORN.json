@@ -7498,5 +7498,15 @@
     "close": 6.5799999237,
     "volume": 558889.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "ORN",
+    "open": 6.6799998283,
+    "high": 6.75,
+    "low": 6.4899997711,
+    "close": 6.5700001717,
+    "volume": 371304.0,
+    "wedge_status": "none"
   }
 ]

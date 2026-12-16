@@ -7498,5 +7498,15 @@
     "close": 53.2299995422,
     "volume": 1569133.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "BRKR",
+    "open": 54.125,
+    "high": 55.4700012207,
+    "low": 52.5,
+    "close": 54.8300018311,
+    "volume": 1556125.0,
+    "wedge_status": "none"
   }
 ]

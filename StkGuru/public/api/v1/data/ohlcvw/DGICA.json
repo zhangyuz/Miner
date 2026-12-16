@@ -7498,5 +7498,15 @@
     "close": 16.75,
     "volume": 162315.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "DGICA",
+    "open": 16.8600006104,
+    "high": 17.2749996185,
+    "low": 16.6601009369,
+    "close": 16.9599990845,
+    "volume": 247167.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 35.4199981689,
     "volume": 424385.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PRKS",
+    "open": 35.2599983215,
+    "high": 35.75,
+    "low": 33.5499992371,
+    "close": 33.6100006104,
+    "volume": 433250.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 76.0599975586,
     "volume": 3219801.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "DECK",
+    "open": 76.5299987793,
+    "high": 76.5400009155,
+    "low": 72.8799972534,
+    "close": 73.0,
+    "volume": 4107498.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 114.75,
     "volume": 723197.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SITE",
+    "open": 114.8600006104,
+    "high": 115.8499984741,
+    "low": 111.6299972534,
+    "close": 111.75,
+    "volume": 585078.0,
+    "wedge_status": "none"
   }
 ]

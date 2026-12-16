@@ -7498,5 +7498,15 @@
     "close": 98.5800018311,
     "volume": 1663640.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "OLLI",
+    "open": 100.4000015259,
+    "high": 101.0,
+    "low": 96.2399978638,
+    "close": 96.5999984741,
+    "volume": 1602742.0,
+    "wedge_status": "none"
   }
 ]

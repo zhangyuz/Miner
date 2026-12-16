@@ -4148,5 +4148,15 @@
     "close": 9.9200000763,
     "volume": 739699.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "TIC",
+    "open": 10.0,
+    "high": 10.0649995804,
+    "low": 9.4399995804,
+    "close": 9.5399999619,
+    "volume": 1139301.0,
+    "wedge_status": "none"
   }
 ]

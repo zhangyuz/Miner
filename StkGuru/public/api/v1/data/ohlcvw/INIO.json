@@ -878,5 +878,15 @@
     "close": 13.4399995804,
     "volume": 4967569.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "INIO",
+    "open": 13.6256999969,
+    "high": 14.0,
+    "low": 13.2049999237,
+    "close": 13.2899999619,
+    "volume": 3078082.0,
+    "wedge_status": "none"
   }
 ]

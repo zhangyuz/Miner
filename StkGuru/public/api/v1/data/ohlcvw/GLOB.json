@@ -7498,5 +7498,15 @@
     "close": 42.5299987793,
     "volume": 777328.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "GLOB",
+    "open": 42.5,
+    "high": 42.3968009949,
+    "low": 40.1209983826,
+    "close": 40.2000007629,
+    "volume": 1471755.0,
+    "wedge_status": "none"
   }
 ]

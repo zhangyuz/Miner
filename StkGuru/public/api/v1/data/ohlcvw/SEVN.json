@@ -7498,5 +7498,15 @@
     "close": 6.6550002098,
     "volume": 375526.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SEVN",
+    "open": 6.7399997711,
+    "high": 6.7899999619,
+    "low": 6.5,
+    "close": 6.5,
+    "volume": 246048.0,
+    "wedge_status": "none"
   }
 ]

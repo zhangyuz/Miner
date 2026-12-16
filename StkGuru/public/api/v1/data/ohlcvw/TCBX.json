@@ -7498,5 +7498,15 @@
     "close": 33.0299987793,
     "volume": 164339.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "TCBX",
+    "open": 33.2000007629,
+    "high": 33.2700004578,
+    "low": 32.4900016785,
+    "close": 32.5,
+    "volume": 166361.0,
+    "wedge_status": "none"
   }
 ]

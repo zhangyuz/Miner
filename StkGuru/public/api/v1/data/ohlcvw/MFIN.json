@@ -7498,5 +7498,15 @@
     "close": 9.1300001144,
     "volume": 75694.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "MFIN",
+    "open": 9.1400003433,
+    "high": 9.4849996567,
+    "low": 8.6400003433,
+    "close": 8.7600002289,
+    "volume": 77148.0,
+    "wedge_status": "none"
   }
 ]

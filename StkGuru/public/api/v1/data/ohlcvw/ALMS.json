@@ -5738,5 +5738,15 @@
     "close": 3.7599999905,
     "volume": 4365263.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "ALMS",
+    "open": 3.75,
+    "high": 3.8900001049,
+    "low": 3.7400000095,
+    "close": 3.7699999809,
+    "volume": 1304251.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 18.2099990845,
     "volume": 390308.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "BWB",
+    "open": 18.3099994659,
+    "high": 18.6100006104,
+    "low": 17.9200000763,
+    "close": 18.0,
+    "volume": 292281.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 110.9199981689,
     "volume": 1985854.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "FWONK",
+    "open": 111.0,
+    "high": 111.1900024414,
+    "low": 108.8899993896,
+    "close": 109.2300033569,
+    "volume": 1850837.0,
+    "wedge_status": "none"
   }
 ]

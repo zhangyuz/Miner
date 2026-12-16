@@ -7498,5 +7498,15 @@
     "close": 164.9400024414,
     "volume": 193614.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PVLA",
+    "open": 167.9600067139,
+    "high": 179.8899993896,
+    "low": 167.6999969482,
+    "close": 175.0,
+    "volume": 307798.0,
+    "wedge_status": "none"
   }
 ]

@@ -3228,5 +3228,15 @@
     "close": 8.8599996567,
     "volume": 440706.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "AEBI",
+    "open": 8.8699998856,
+    "high": 8.9600000381,
+    "low": 8.6000003815,
+    "close": 8.6400003433,
+    "volume": 448260.0,
+    "wedge_status": "none"
   }
 ]

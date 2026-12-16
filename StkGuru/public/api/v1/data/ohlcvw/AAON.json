@@ -7498,5 +7498,15 @@
     "close": 82.2699966431,
     "volume": 900878.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "AAON",
+    "open": 83.0,
+    "high": 85.625,
+    "low": 82.5100021362,
+    "close": 82.8099975586,
+    "volume": 884181.0,
+    "wedge_status": "none"
   }
 ]

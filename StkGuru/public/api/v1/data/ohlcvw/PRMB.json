@@ -7498,5 +7498,15 @@
     "close": 22.2700004578,
     "volume": 5217415.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PRMB",
+    "open": 22.4599990845,
+    "high": 22.7999992371,
+    "low": 22.0,
+    "close": 22.0200004578,
+    "volume": 3935969.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 19.6399993896,
     "volume": 190710.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "NVCT",
+    "open": 19.9899997711,
+    "high": 20.2000007629,
+    "low": 19.25,
+    "close": 19.8999996185,
+    "volume": 182538.0,
+    "wedge_status": "none"
   }
 ]

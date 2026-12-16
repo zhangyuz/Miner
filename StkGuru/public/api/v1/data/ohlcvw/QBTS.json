@@ -7498,5 +7498,15 @@
     "close": 8.6199998856,
     "volume": 14097740.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "QBTS",
+    "open": 8.5550003052,
+    "high": 9.1149997711,
+    "low": 8.5,
+    "close": 8.7700004578,
+    "volume": 15282909.0,
+    "wedge_status": "none"
   }
 ]

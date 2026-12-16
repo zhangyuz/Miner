@@ -7498,5 +7498,15 @@
     "close": 9.5900001526,
     "volume": 160094.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "ACIC",
+    "open": 9.6199998856,
+    "high": 9.6400003433,
+    "low": 9.3599996567,
+    "close": 9.3699998856,
+    "volume": 173224.0,
+    "wedge_status": "none"
   }
 ]

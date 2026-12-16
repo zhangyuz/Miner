@@ -7498,5 +7498,15 @@
     "close": 80.0,
     "volume": 435455.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SKYW",
+    "open": 80.8199996948,
+    "high": 81.2600021362,
+    "low": 77.7699966431,
+    "close": 77.8099975586,
+    "volume": 307105.0,
+    "wedge_status": "none"
   }
 ]

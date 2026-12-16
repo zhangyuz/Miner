@@ -458,5 +458,15 @@
     "close": 10.3599996567,
     "volume": 269163.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "BLSM",
+    "open": 10.5,
+    "high": 10.7700004578,
+    "low": 10.3100004196,
+    "close": 10.5,
+    "volume": 357909.0,
+    "wedge_status": "none"
   }
 ]

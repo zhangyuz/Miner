@@ -7498,5 +7498,15 @@
     "close": 0.7845000029,
     "volume": 6511124.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "ABAT",
+    "open": 0.7997999787,
+    "high": 0.8100000024,
+    "low": 0.700600028,
+    "close": 0.7019000053,
+    "volume": 8197773.0,
+    "wedge_status": "none"
   }
 ]

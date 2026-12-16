@@ -7498,5 +7498,15 @@
     "close": 408.5,
     "volume": 22424111.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "AMD",
+    "open": 410.5899963379,
+    "high": 426.25,
+    "low": 403.6878967285,
+    "close": 415.7900085449,
+    "volume": 23622400.0,
+    "wedge_status": "none"
   }
 ]

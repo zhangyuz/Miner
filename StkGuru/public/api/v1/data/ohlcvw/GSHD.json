@@ -7498,5 +7498,15 @@
     "close": 40.25,
     "volume": 302054.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "GSHD",
+    "open": 40.2400016785,
+    "high": 40.6599998474,
+    "low": 38.4500007629,
+    "close": 39.0900001526,
+    "volume": 312369.0,
+    "wedge_status": "none"
   }
 ]

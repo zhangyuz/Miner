@@ -7498,5 +7498,15 @@
     "close": 69.2399978638,
     "volume": 658024.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "WSFS",
+    "open": 69.25,
+    "high": 69.6050033569,
+    "low": 67.2600021362,
+    "close": 67.2600021362,
+    "volume": 639068.0,
+    "wedge_status": "none"
   }
 ]

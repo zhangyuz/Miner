@@ -7498,5 +7498,15 @@
     "close": 9.4600000381,
     "volume": 788046.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "EVC",
+    "open": 9.529999733,
+    "high": 9.6899995804,
+    "low": 9.3999996185,
+    "close": 9.470000267,
+    "volume": 750382.0,
+    "wedge_status": "none"
   }
 ]

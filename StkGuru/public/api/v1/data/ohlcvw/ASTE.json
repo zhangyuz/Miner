@@ -7498,5 +7498,15 @@
     "close": 35.1199989319,
     "volume": 195309.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "ASTE",
+    "open": 35.8238983154,
+    "high": 36.0,
+    "low": 33.5900001526,
+    "close": 33.9900016785,
+    "volume": 268070.0,
+    "wedge_status": "none"
   }
 ]

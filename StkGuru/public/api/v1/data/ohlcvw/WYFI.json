@@ -2968,5 +2968,15 @@
     "close": 8.5600004196,
     "volume": 1017268.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "WYFI",
+    "open": 8.8400001526,
+    "high": 9.595000267,
+    "low": 8.5900001526,
+    "close": 9.1400003433,
+    "volume": 1074852.0,
+    "wedge_status": "none"
   }
 ]

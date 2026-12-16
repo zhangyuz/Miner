@@ -7498,5 +7498,15 @@
     "close": 12.6300001144,
     "volume": 2501979.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "RSI",
+    "open": 12.75,
+    "high": 13.279999733,
+    "low": 12.6499996185,
+    "close": 12.9099998474,
+    "volume": 2469752.0,
+    "wedge_status": "none"
   }
 ]

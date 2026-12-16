@@ -7498,5 +7498,15 @@
     "close": 0.2684000134,
     "volume": 157030993.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "CABA",
+    "open": 0.2800000012,
+    "high": 0.3190000057,
+    "low": 0.2680000067,
+    "close": 0.3037,
+    "volume": 60116877.0,
+    "wedge_status": "none"
   }
 ]

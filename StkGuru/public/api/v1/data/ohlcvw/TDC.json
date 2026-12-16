@@ -7498,5 +7498,15 @@
     "close": 31.1299991608,
     "volume": 2350374.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "TDC",
+    "open": 31.3899993896,
+    "high": 31.5,
+    "low": 30.6200008392,
+    "close": 30.6700000763,
+    "volume": 1533930.0,
+    "wedge_status": "none"
   }
 ]

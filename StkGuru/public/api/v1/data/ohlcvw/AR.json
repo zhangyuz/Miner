@@ -7498,5 +7498,15 @@
     "close": 33.1199989319,
     "volume": 4273087.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "AR",
+    "open": 32.75,
+    "high": 33.25,
+    "low": 32.0699996948,
+    "close": 32.0800018311,
+    "volume": 5689051.0,
+    "wedge_status": "none"
   }
 ]

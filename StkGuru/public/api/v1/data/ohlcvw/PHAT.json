@@ -7498,5 +7498,15 @@
     "close": 5.5,
     "volume": 636993.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PHAT",
+    "open": 5.5500001907,
+    "high": 5.8777999878,
+    "low": 5.5050001144,
+    "close": 5.5399999619,
+    "volume": 1746204.0,
+    "wedge_status": "pop"
   }
 ]

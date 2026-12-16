@@ -7498,5 +7498,15 @@
     "close": 32.8600006104,
     "volume": 673623.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "TDS",
+    "open": 32.75,
+    "high": 33.3800010681,
+    "low": 31.9200000763,
+    "close": 32.0600013733,
+    "volume": 1016759.0,
+    "wedge_status": "none"
   }
 ]

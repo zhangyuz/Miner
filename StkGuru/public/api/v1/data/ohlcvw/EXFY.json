@@ -7498,5 +7498,15 @@
     "close": 1.4800000191,
     "volume": 1097574.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "EXFY",
+    "open": 1.4800000191,
+    "high": 1.5190000534,
+    "low": 1.3350000381,
+    "close": 1.4199999571,
+    "volume": 728139.0,
+    "wedge_status": "none"
   }
 ]

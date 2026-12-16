@@ -7498,5 +7498,15 @@
     "close": 71.8399963379,
     "volume": 222961.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "OTTR",
+    "open": 71.5,
+    "high": 71.7399978638,
+    "low": 70.0100021362,
+    "close": 70.2699966431,
+    "volume": 222740.0,
+    "wedge_status": "none"
   }
 ]

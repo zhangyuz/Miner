@@ -7498,5 +7498,15 @@
     "close": 18.8799991608,
     "volume": 3929124.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "EBC",
+    "open": 18.8999996185,
+    "high": 19.2199993134,
+    "low": 18.5,
+    "close": 18.5,
+    "volume": 4801418.0,
+    "wedge_status": "none"
   }
 ]

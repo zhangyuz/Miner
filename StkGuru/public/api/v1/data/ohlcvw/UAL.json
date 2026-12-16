@@ -7498,5 +7498,15 @@
     "close": 108.8399963379,
     "volume": 3720133.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "UAL",
+    "open": 112.0,
+    "high": 112.0,
+    "low": 108.0,
+    "close": 108.0299987793,
+    "volume": 3408880.0,
+    "wedge_status": "none"
   }
 ]

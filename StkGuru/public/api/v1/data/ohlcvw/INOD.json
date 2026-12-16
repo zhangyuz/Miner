@@ -7498,5 +7498,15 @@
     "close": 29.3700008392,
     "volume": 1055009.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "INOD",
+    "open": 29.75,
+    "high": 29.8600006104,
+    "low": 28.2150001526,
+    "close": 28.6299991608,
+    "volume": 894805.0,
+    "wedge_status": "none"
   }
 ]

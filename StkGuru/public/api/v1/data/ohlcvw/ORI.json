@@ -7498,5 +7498,15 @@
     "close": 38.0699996948,
     "volume": 1587916.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "ORI",
+    "open": 38.0,
+    "high": 38.0800018311,
+    "low": 37.5800018311,
+    "close": 37.6100006104,
+    "volume": 1733080.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 6.3600001335,
     "volume": 266189.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "EVCM",
+    "open": 6.3600001335,
+    "high": 6.3600001335,
+    "low": 5.9000000954,
+    "close": 5.9499998093,
+    "volume": 175354.0,
+    "wedge_status": "none"
   }
 ]

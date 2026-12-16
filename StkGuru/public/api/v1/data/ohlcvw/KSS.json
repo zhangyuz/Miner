@@ -7498,5 +7498,15 @@
     "close": 22.75,
     "volume": 4673443.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "KSS",
+    "open": 22.7199993134,
+    "high": 23.0,
+    "low": 20.9449996948,
+    "close": 21.0100002289,
+    "volume": 3850307.0,
+    "wedge_status": "none"
   }
 ]

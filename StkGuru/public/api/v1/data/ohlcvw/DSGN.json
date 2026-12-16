@@ -7498,5 +7498,15 @@
     "close": 9.3000001907,
     "volume": 739136.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "DSGN",
+    "open": 9.3599996567,
+    "high": 9.718000412,
+    "low": 9.220000267,
+    "close": 9.4099998474,
+    "volume": 416255.0,
+    "wedge_status": "none"
   }
 ]

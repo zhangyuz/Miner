@@ -7498,5 +7498,15 @@
     "close": 72.3099975586,
     "volume": 1959762.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "NXT",
+    "open": 73.0699996948,
+    "high": 74.1200027466,
+    "low": 70.25,
+    "close": 70.25,
+    "volume": 1950584.0,
+    "wedge_status": "none"
   }
 ]

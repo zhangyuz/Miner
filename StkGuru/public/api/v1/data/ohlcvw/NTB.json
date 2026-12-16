@@ -7498,5 +7498,15 @@
     "close": 50.7599983215,
     "volume": 170380.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "NTB",
+    "open": 50.5,
+    "high": 50.8899993896,
+    "low": 50.25,
+    "close": 50.3199996948,
+    "volume": 268135.0,
+    "wedge_status": "none"
   }
 ]

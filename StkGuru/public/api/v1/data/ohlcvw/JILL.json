@@ -7498,5 +7498,15 @@
     "close": 10.279999733,
     "volume": 480987.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "JILL",
+    "open": 10.1999998093,
+    "high": 10.1949996948,
+    "low": 9.461400032,
+    "close": 9.720000267,
+    "volume": 457792.0,
+    "wedge_status": "none"
   }
 ]

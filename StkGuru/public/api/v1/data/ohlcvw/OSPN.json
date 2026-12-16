@@ -7498,5 +7498,15 @@
     "close": 24.1650009155,
     "volume": 542279.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "OSPN",
+    "open": 24.1900005341,
+    "high": 24.5,
+    "low": 23.6000003815,
+    "close": 24.2700004578,
+    "volume": 448227.0,
+    "wedge_status": "none"
   }
 ]

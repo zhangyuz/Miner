@@ -7498,5 +7498,15 @@
     "close": 3.5699999332,
     "volume": 562839.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "LTRX",
+    "open": 3.6199998856,
+    "high": 3.75,
+    "low": 3.5599999428,
+    "close": 3.5799999237,
+    "volume": 653155.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 41.5,
     "volume": 893774.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "XENE",
+    "open": 41.7299995422,
+    "high": 42.6899986267,
+    "low": 41.4199981689,
+    "close": 42.3300018311,
+    "volume": 1308780.0,
+    "wedge_status": "none"
   }
 ]

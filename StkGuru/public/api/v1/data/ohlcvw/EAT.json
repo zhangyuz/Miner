@@ -7498,5 +7498,15 @@
     "close": 216.7200012207,
     "volume": 1848197.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "EAT",
+    "open": 219.75,
+    "high": 219.0,
+    "low": 205.0099945068,
+    "close": 206.8300018311,
+    "volume": 715757.0,
+    "wedge_status": "drop"
   }
 ]

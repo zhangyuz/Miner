@@ -7498,5 +7498,15 @@
     "close": 31.2600002289,
     "volume": 1017300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "CDP",
+    "open": 31.4699993134,
+    "high": 31.625,
+    "low": 31.25,
+    "close": 31.4400005341,
+    "volume": 1914981.0,
+    "wedge_status": "none"
   }
 ]

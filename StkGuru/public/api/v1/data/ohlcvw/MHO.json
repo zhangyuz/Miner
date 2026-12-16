@@ -7498,5 +7498,15 @@
     "close": 121.0,
     "volume": 195121.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "MHO",
+    "open": 121.0999984741,
+    "high": 122.0,
+    "low": 116.4499969482,
+    "close": 116.7099990845,
+    "volume": 228868.0,
+    "wedge_status": "none"
   }
 ]

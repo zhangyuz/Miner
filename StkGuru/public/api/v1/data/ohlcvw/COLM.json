@@ -7498,5 +7498,15 @@
     "close": 67.3399963379,
     "volume": 1030357.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "COLM",
+    "open": 67.8000030518,
+    "high": 68.5400009155,
+    "low": 65.875,
+    "close": 65.8899993896,
+    "volume": 1253913.0,
+    "wedge_status": "none"
   }
 ]

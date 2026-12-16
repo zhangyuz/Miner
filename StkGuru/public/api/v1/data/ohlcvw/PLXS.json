@@ -7498,5 +7498,15 @@
     "close": 185.0,
     "volume": 265063.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "PLXS",
+    "open": 187.75,
+    "high": 189.0599975586,
+    "low": 183.6900024414,
+    "close": 183.8600006104,
+    "volume": 401955.0,
+    "wedge_status": "none"
   }
 ]

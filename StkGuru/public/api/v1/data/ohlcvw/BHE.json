@@ -7498,5 +7498,15 @@
     "close": 56.6699981689,
     "volume": 393483.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "BHE",
+    "open": 56.9900016785,
+    "high": 57.6899986267,
+    "low": 56.0,
+    "close": 56.3300018311,
+    "volume": 275316.0,
+    "wedge_status": "none"
   }
 ]

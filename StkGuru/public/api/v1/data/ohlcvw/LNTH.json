@@ -7498,5 +7498,15 @@
     "close": 102.0,
     "volume": 454693.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "LNTH",
+    "open": 102.2200012207,
+    "high": 102.2200012207,
+    "low": 102.0449981689,
+    "close": 102.0800018311,
+    "volume": 375158.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 71.5400009155,
     "volume": 910276.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "LEU",
+    "open": 69.5,
+    "high": 72.1200027466,
+    "low": 68.75,
+    "close": 69.7699966431,
+    "volume": 681456.0,
+    "wedge_status": "none"
   }
 ]

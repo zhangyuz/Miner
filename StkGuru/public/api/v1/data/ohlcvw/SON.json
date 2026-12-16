@@ -7498,5 +7498,15 @@
     "close": 46.2299995422,
     "volume": 892631.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SON",
+    "open": 46.2700004578,
+    "high": 46.3549995422,
+    "low": 44.7299995422,
+    "close": 44.75,
+    "volume": 941018.0,
+    "wedge_status": "none"
   }
 ]

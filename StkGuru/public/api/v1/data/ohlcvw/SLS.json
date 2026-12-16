@@ -7498,5 +7498,15 @@
     "close": 14.154999733,
     "volume": 15995421.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "SLS",
+    "open": 14.125,
+    "high": 14.125,
+    "low": 11.1400003433,
+    "close": 11.3800001144,
+    "volume": 21091646.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 7.8899998665,
     "volume": 432317.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "BOOM",
+    "open": 7.8800001144,
+    "high": 7.9250001907,
+    "low": 7.3899998665,
+    "close": 7.5799999237,
+    "volume": 407831.0,
+    "wedge_status": "drop"
   }
 ]

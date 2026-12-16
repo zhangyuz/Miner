@@ -7498,5 +7498,15 @@
     "close": 5.5599999428,
     "volume": 2008175.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "MEI",
+    "open": 5.5599999428,
+    "high": 5.7649998665,
+    "low": 5.5,
+    "close": 5.6799998283,
+    "volume": 1074696.0,
+    "wedge_status": "none"
   }
 ]

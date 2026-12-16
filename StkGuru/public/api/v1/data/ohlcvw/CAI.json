@@ -3308,5 +3308,15 @@
     "close": 16.0,
     "volume": 2988003.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "CAI",
+    "open": 16.0400009155,
+    "high": 16.6900005341,
+    "low": 15.6999998093,
+    "close": 15.8000001907,
+    "volume": 3379433.0,
+    "wedge_status": "none"
   }
 ]

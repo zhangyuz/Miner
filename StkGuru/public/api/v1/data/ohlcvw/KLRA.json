@@ -1238,5 +1238,15 @@
     "close": 13.5600004196,
     "volume": 463753.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "KLRA",
+    "open": 13.4899997711,
+    "high": 14.0,
+    "low": 13.25,
+    "close": 13.7449998856,
+    "volume": 894872.0,
+    "wedge_status": "none"
   }
 ]

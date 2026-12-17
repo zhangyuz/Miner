@@ -7508,5 +7508,15 @@
     "close": 32.3899993896,
     "volume": 931583.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "DMRA",
+    "open": 32.3800010681,
+    "high": 32.6599998474,
+    "low": 31.25,
+    "close": 31.9500007629,
+    "volume": 419131.0,
+    "wedge_status": "none"
   }
 ]

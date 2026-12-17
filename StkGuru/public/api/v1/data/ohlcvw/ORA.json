@@ -7508,5 +7508,15 @@
     "close": 84.0,
     "volume": 669894.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ORA",
+    "open": 84.7300033569,
+    "high": 85.9700012207,
+    "low": 84.0625,
+    "close": 85.2300033569,
+    "volume": 831263.0,
+    "wedge_status": "none"
   }
 ]

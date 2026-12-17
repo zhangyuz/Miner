@@ -7508,5 +7508,15 @@
     "close": 2.0199999809,
     "volume": 205570.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "MGNX",
+    "open": 2.0199999809,
+    "high": 2.0299999714,
+    "low": 1.9500000477,
+    "close": 1.9600000381,
+    "volume": 407345.0,
+    "wedge_status": "none"
   }
 ]

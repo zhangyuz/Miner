@@ -3608,5 +3608,15 @@
     "close": 22.25,
     "volume": 182963.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "STRZ",
+    "open": 22.1200008392,
+    "high": 22.4200000763,
+    "low": 21.4701004028,
+    "close": 21.8799991608,
+    "volume": 143819.0,
+    "wedge_status": "none"
   }
 ]

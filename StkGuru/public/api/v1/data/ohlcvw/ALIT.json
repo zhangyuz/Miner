@@ -7508,5 +7508,15 @@
     "close": 8.9399995804,
     "volume": 784661.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ALIT",
+    "open": 8.7700004578,
+    "high": 8.9099998474,
+    "low": 8.2700004578,
+    "close": 8.7700004578,
+    "volume": 810693.0,
+    "wedge_status": "none"
   }
 ]

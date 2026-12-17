@@ -2258,5 +2258,15 @@
     "close": 2.0199999809,
     "volume": 552070.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "GLOO",
+    "open": 2.0499999523,
+    "high": 2.2699999809,
+    "low": 1.9802000523,
+    "close": 2.1700000763,
+    "volume": 547229.0,
+    "wedge_status": "none"
   }
 ]

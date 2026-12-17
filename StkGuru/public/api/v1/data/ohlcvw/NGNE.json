@@ -7508,5 +7508,15 @@
     "close": 20.1499996185,
     "volume": 238019.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "NGNE",
+    "open": 20.0,
+    "high": 20.9899997711,
+    "low": 20.0,
+    "close": 20.4799995422,
+    "volume": 864578.0,
+    "wedge_status": "none"
   }
 ]

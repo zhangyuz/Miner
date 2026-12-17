@@ -5608,5 +5608,15 @@
     "close": 4.5300002098,
     "volume": 1862514.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ARTV",
+    "open": 4.5599999428,
+    "high": 4.5749998093,
+    "low": 4.5199999809,
+    "close": 4.5500001907,
+    "volume": 937149.0,
+    "wedge_status": "none"
   }
 ]

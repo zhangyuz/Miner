@@ -7508,5 +7508,15 @@
     "close": 68.75,
     "volume": 583707.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "INDB",
+    "open": 68.9599990845,
+    "high": 69.3099975586,
+    "low": 68.2699966431,
+    "close": 69.0400009155,
+    "volume": 702985.0,
+    "wedge_status": "none"
   }
 ]

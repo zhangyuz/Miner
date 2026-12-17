@@ -7508,5 +7508,15 @@
     "close": 39.75,
     "volume": 28248.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "EFSI",
+    "open": 39.9700012207,
+    "high": 40.0050010681,
+    "low": 39.75,
+    "close": 39.75,
+    "volume": 37011.0,
+    "wedge_status": "none"
   }
 ]

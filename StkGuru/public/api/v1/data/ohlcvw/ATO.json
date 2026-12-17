@@ -7508,5 +7508,15 @@
     "close": 162.75,
     "volume": 1057267.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ATO",
+    "open": 161.9199981689,
+    "high": 162.5850067139,
+    "low": 160.5,
+    "close": 160.8999938965,
+    "volume": 1310457.0,
+    "wedge_status": "none"
   }
 ]

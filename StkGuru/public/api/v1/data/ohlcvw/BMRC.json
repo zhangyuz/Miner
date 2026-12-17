@@ -7508,5 +7508,15 @@
     "close": 22.9200000763,
     "volume": 157547.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "BMRC",
+    "open": 23.0799999237,
+    "high": 23.2700004578,
+    "low": 22.75,
+    "close": 23.0599994659,
+    "volume": 168921.0,
+    "wedge_status": "none"
   }
 ]

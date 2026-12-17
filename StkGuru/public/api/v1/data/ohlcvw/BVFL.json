@@ -7508,5 +7508,15 @@
     "close": 19.6900005341,
     "volume": 22240.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "BVFL",
+    "open": 19.6599998474,
+    "high": 19.75,
+    "low": 19.5200004578,
+    "close": 19.6049995422,
+    "volume": 20561.0,
+    "wedge_status": "none"
   }
 ]

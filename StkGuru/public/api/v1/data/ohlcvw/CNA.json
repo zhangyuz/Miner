@@ -7508,5 +7508,15 @@
     "close": 44.5,
     "volume": 481197.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CNA",
+    "open": 44.0600013733,
+    "high": 44.75,
+    "low": 43.9300003052,
+    "close": 44.2599983215,
+    "volume": 2877179.0,
+    "wedge_status": "none"
   }
 ]

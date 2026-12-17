@@ -7508,5 +7508,15 @@
     "close": 9.1099996567,
     "volume": 126014.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "MASS",
+    "open": 9.1700000763,
+    "high": 9.8549995422,
+    "low": 9.1700000763,
+    "close": 9.8000001907,
+    "volume": 207964.0,
+    "wedge_status": "none"
   }
 ]

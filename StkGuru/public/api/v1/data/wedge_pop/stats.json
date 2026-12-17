@@ -1360,7 +1360,7 @@
   },
   {
     "date": "20251226",
-    "total": 194,
+    "total": 195,
     "pop": [
       "ACHV",
       "ADSK",
@@ -1531,6 +1531,7 @@
       "SLAB",
       "SLB",
       "SLP",
+      "SLTE",
       "SPFI",
       "SPWR",
       "SRTA",
@@ -1559,8 +1560,8 @@
       "WTTR",
       "ZUMZ"
     ],
-    "pop_pct": 0.304,
-    "drop_pct": 0.696
+    "pop_pct": 0.303,
+    "drop_pct": 0.697
   },
   {
     "date": "20251229",
@@ -1866,7 +1867,7 @@
   },
   {
     "date": "20251230",
-    "total": 301,
+    "total": 302,
     "pop": [
       "ADC",
       "ADP",
@@ -2117,6 +2118,7 @@
       "SHOP",
       "SION",
       "SKYX",
+      "SLTE",
       "SMBC",
       "SNX",
       "SPFI",
@@ -2172,8 +2174,8 @@
       "ZBIO",
       "ZWS"
     ],
-    "pop_pct": 0.173,
-    "drop_pct": 0.827
+    "pop_pct": 0.172,
+    "drop_pct": 0.828
   },
   {
     "date": "20251231",
@@ -4644,7 +4646,7 @@
   },
   {
     "date": "20260120",
-    "total": 347,
+    "total": 348,
     "pop": [
       "AL",
       "BLFS",
@@ -4867,6 +4869,7 @@
       "MTD",
       "MUR",
       "NDAQ",
+      "NGEN",
       "NKE",
       "NMRK",
       "NPWR",
@@ -6283,7 +6286,7 @@
   },
   {
     "date": "20260129",
-    "total": 186,
+    "total": 187,
     "pop": [
       "AMTB",
       "BATRK",
@@ -6318,6 +6321,7 @@
       "RF",
       "RGA",
       "RHLD",
+      "SLTE",
       "STLD",
       "STT",
       "THG",
@@ -6474,8 +6478,8 @@
       "ZENA",
       "ZS"
     ],
-    "pop_pct": 0.242,
-    "drop_pct": 0.758
+    "pop_pct": 0.246,
+    "drop_pct": 0.754
   },
   {
     "date": "20260130",
@@ -6878,7 +6882,7 @@
   },
   {
     "date": "20260203",
-    "total": 173,
+    "total": 174,
     "pop": [
       "ABCB",
       "ADMA",
@@ -7030,6 +7034,7 @@
       "SEMR",
       "SHOO",
       "SITM",
+      "SLTE",
       "SMTI",
       "SSTK",
       "STGW",
@@ -7056,8 +7061,8 @@
       "XYL",
       "ZM"
     ],
-    "pop_pct": 0.162,
-    "drop_pct": 0.838
+    "pop_pct": 0.161,
+    "drop_pct": 0.839
   },
   {
     "date": "20260204",
@@ -7894,7 +7899,7 @@
   },
   {
     "date": "20260211",
-    "total": 188,
+    "total": 189,
     "pop": [
       "ABT",
       "ANNA",
@@ -7922,6 +7927,7 @@
       "PPTA",
       "RDN",
       "REYN",
+      "SLTE",
       "SPNT",
       "SYNA",
       "TFX",
@@ -8087,8 +8093,8 @@
       "WSBF",
       "XFOR"
     ],
-    "pop_pct": 0.16,
-    "drop_pct": 0.84
+    "pop_pct": 0.164,
+    "drop_pct": 0.836
   },
   {
     "date": "20260212",
@@ -9659,7 +9665,7 @@
   },
   {
     "date": "20260224",
-    "total": 115,
+    "total": 116,
     "pop": [
       "AREC",
       "ARQT",
@@ -9765,6 +9771,7 @@
       "RNAM",
       "RTX",
       "SHC",
+      "SLTE",
       "SMA",
       "STLD",
       "STX",
@@ -9779,8 +9786,8 @@
       "VATE",
       "WM"
     ],
-    "pop_pct": 0.383,
-    "drop_pct": 0.617
+    "pop_pct": 0.379,
+    "drop_pct": 0.621
   },
   {
     "date": "20260225",
@@ -15535,7 +15542,7 @@
   },
   {
     "date": "20260413",
-    "total": 133,
+    "total": 134,
     "pop": [
       "ABX",
       "ADAM",
@@ -15616,6 +15623,7 @@
       "SAMG",
       "SANA",
       "SBH",
+      "SLTE",
       "SMID",
       "SOFI",
       "SOLV",
@@ -15673,8 +15681,8 @@
       "WTTR",
       "XNCR"
     ],
-    "pop_pct": 0.707,
-    "drop_pct": 0.293
+    "pop_pct": 0.709,
+    "drop_pct": 0.291
   },
   {
     "date": "20260414",
@@ -16144,7 +16152,7 @@
   },
   {
     "date": "20260417",
-    "total": 126,
+    "total": 127,
     "pop": [
       "ACM",
       "ACTU",
@@ -16253,6 +16261,7 @@
       "NEU",
       "NEXT",
       "NFLX",
+      "NGEN",
       "NGS",
       "NOV",
       "OGE",
@@ -16275,8 +16284,8 @@
       "WTTR",
       "XYL"
     ],
-    "pop_pct": 0.476,
-    "drop_pct": 0.524
+    "pop_pct": 0.472,
+    "drop_pct": 0.528
   },
   {
     "date": "20260420",
@@ -16389,7 +16398,7 @@
   },
   {
     "date": "20260421",
-    "total": 162,
+    "total": 163,
     "pop": [
       "ACI",
       "ADM",
@@ -16521,6 +16530,7 @@
       "SHLS",
       "SIDU",
       "SLSN",
+      "SLTE",
       "SPRB",
       "SPRY",
       "SRPT",
@@ -16556,8 +16566,8 @@
       "WTBA",
       "XEL"
     ],
-    "pop_pct": 0.099,
-    "drop_pct": 0.901
+    "pop_pct": 0.098,
+    "drop_pct": 0.902
   },
   {
     "date": "20260422",
@@ -17106,7 +17116,7 @@
   },
   {
     "date": "20260427",
-    "total": 126,
+    "total": 127,
     "pop": [
       "ADM",
       "ADPT",
@@ -17212,6 +17222,7 @@
       "SBET",
       "SES",
       "SKYD",
+      "SLTE",
       "SMA",
       "SMTI",
       "SPOT",
@@ -17237,8 +17248,8 @@
       "ZSPC",
       "ZVRA"
     ],
-    "pop_pct": 0.175,
-    "drop_pct": 0.825
+    "pop_pct": 0.173,
+    "drop_pct": 0.827
   },
   {
     "date": "20260428",
@@ -31491,7 +31502,7 @@
   },
   {
     "date": "20260804",
-    "total": 154,
+    "total": 155,
     "pop": [
       "ACHC",
       "AGX",
@@ -31564,6 +31575,7 @@
       "ROOT",
       "SANM",
       "SIGI",
+      "SLTE",
       "SNPS",
       "SOLS",
       "SOUN",
@@ -31650,8 +31662,8 @@
       "WTI",
       "WYNN"
     ],
-    "pop_pct": 0.552,
-    "drop_pct": 0.448
+    "pop_pct": 0.555,
+    "drop_pct": 0.445
   },
   {
     "date": "20260805",
@@ -32410,7 +32422,7 @@
   },
   {
     "date": "20260811",
-    "total": 157,
+    "total": 159,
     "pop": [
       "AGNC",
       "APLD",
@@ -32454,6 +32466,7 @@
       "MRAM",
       "MRDN",
       "MTH",
+      "NGEN",
       "NMRA",
       "NPKI",
       "NVAX",
@@ -32555,6 +32568,7 @@
       "SGRY",
       "SHIM",
       "SJM",
+      "SLTE",
       "SNDA",
       "SONO",
       "STRA",
@@ -32572,8 +32586,8 @@
       "YETI",
       "ZUMZ"
     ],
-    "pop_pct": 0.42,
-    "drop_pct": 0.58
+    "pop_pct": 0.421,
+    "drop_pct": 0.579
   },
   {
     "date": "20260812",
@@ -36013,7 +36027,7 @@
   },
   {
     "date": "20260908",
-    "total": 251,
+    "total": 252,
     "pop": [
       "ACTG",
       "AMRC",
@@ -36237,6 +36251,7 @@
       "SHC",
       "SJM",
       "SKYH",
+      "SLTE",
       "SPB",
       "SPGI",
       "SPTX",
@@ -36493,7 +36508,7 @@
   },
   {
     "date": "20260910",
-    "total": 162,
+    "total": 163,
     "pop": [
       "AROW",
       "ARQ",
@@ -36637,6 +36652,7 @@
       "SGHC",
       "SGI",
       "SLAB",
+      "SLTE",
       "SMP",
       "SNX",
       "SSMR",
@@ -36660,8 +36676,8 @@
       "XRN",
       "ZBIO"
     ],
-    "pop_pct": 0.154,
-    "drop_pct": 0.846
+    "pop_pct": 0.153,
+    "drop_pct": 0.847
   },
   {
     "date": "20260911",
@@ -37413,7 +37429,7 @@
   },
   {
     "date": "20260918",
-    "total": 185,
+    "total": 186,
     "pop": [
       "AEHR",
       "AIN",
@@ -37552,6 +37568,7 @@
       "MVBF",
       "NABL",
       "NEM",
+      "NGEN",
       "NPK",
       "NUE",
       "NVR",
@@ -37603,8 +37620,8 @@
       "ZBIO",
       "ZYME"
     ],
-    "pop_pct": 0.205,
-    "drop_pct": 0.795
+    "pop_pct": 0.204,
+    "drop_pct": 0.796
   },
   {
     "date": "20260921",
@@ -37830,7 +37847,7 @@
   },
   {
     "date": "20260922",
-    "total": 196,
+    "total": 197,
     "pop": [
       "AARD",
       "AAT",
@@ -37924,6 +37941,7 @@
       "ROK",
       "SHOO",
       "SITE",
+      "SLTE",
       "SRI",
       "STNE",
       "SUNB",
@@ -38031,8 +38049,8 @@
       "WDAY",
       "WTTR"
     ],
-    "pop_pct": 0.556,
-    "drop_pct": 0.444
+    "pop_pct": 0.558,
+    "drop_pct": 0.442
   },
   {
     "date": "20260923",
@@ -38266,7 +38284,7 @@
   },
   {
     "date": "20260924",
-    "total": 104,
+    "total": 105,
     "pop": [
       "ACCO",
       "ALNY",
@@ -38358,6 +38376,7 @@
       "RGA",
       "SGP",
       "SHAZ",
+      "SLTE",
       "SMMT",
       "SNX",
       "SSRM",
@@ -38375,8 +38394,8 @@
       "ZD",
       "ZYME"
     ],
-    "pop_pct": 0.356,
-    "drop_pct": 0.644
+    "pop_pct": 0.352,
+    "drop_pct": 0.648
   },
   {
     "date": "20260925",
@@ -41217,7 +41236,7 @@
   },
   {
     "date": "20261020",
-    "total": 143,
+    "total": 144,
     "pop": [
       "ACT",
       "ALEC",
@@ -41320,6 +41339,7 @@
       "SFIX",
       "SI",
       "SLB",
+      "SLTE",
       "SRCE",
       "SWIM",
       "SWKS",
@@ -41365,8 +41385,8 @@
       "UFPT",
       "VALU"
     ],
-    "pop_pct": 0.846,
-    "drop_pct": 0.154
+    "pop_pct": 0.847,
+    "drop_pct": 0.153
   },
   {
     "date": "20261021",
@@ -42474,7 +42494,7 @@
   },
   {
     "date": "20261102",
-    "total": 158,
+    "total": 159,
     "pop": [
       "BCML",
       "BDC",
@@ -42619,6 +42639,7 @@
       "SDRL",
       "SFL",
       "SIBN",
+      "SLTE",
       "SM",
       "SRPT",
       "SUPN",
@@ -42637,8 +42658,8 @@
       "WTTR",
       "XPRO"
     ],
-    "pop_pct": 0.228,
-    "drop_pct": 0.772
+    "pop_pct": 0.226,
+    "drop_pct": 0.774
   },
   {
     "date": "20261103",
@@ -43318,7 +43339,7 @@
   },
   {
     "date": "20261106",
-    "total": 171,
+    "total": 172,
     "pop": [
       "BPRN",
       "BRKR",
@@ -43466,6 +43487,7 @@
       "SRCE",
       "SSB",
       "STAG",
+      "STIM",
       "STLN",
       "TAP",
       "TBCH",
@@ -43499,7 +43521,7 @@
   },
   {
     "date": "20261109",
-    "total": 126,
+    "total": 127,
     "pop": [
       "AAPL",
       "ALCO",
@@ -43581,6 +43603,7 @@
       "SAH",
       "SCHW",
       "SEVN",
+      "SLTE",
       "SSRM",
       "SYBT",
       "TBBK",
@@ -43630,8 +43653,8 @@
       "VRSN",
       "ZURA"
     ],
-    "pop_pct": 0.746,
-    "drop_pct": 0.254
+    "pop_pct": 0.748,
+    "drop_pct": 0.252
   },
   {
     "date": "20261110",
@@ -43987,7 +44010,7 @@
   },
   {
     "date": "20261112",
-    "total": 224,
+    "total": 225,
     "pop": [
       "AES",
       "AM",
@@ -44181,6 +44204,7 @@
       "SHOE",
       "SHOO",
       "SIGA",
+      "SLTE",
       "SMHI",
       "SOFI",
       "SPRB",
@@ -44216,8 +44240,8 @@
       "ZGN",
       "ZYME"
     ],
-    "pop_pct": 0.121,
-    "drop_pct": 0.879
+    "pop_pct": 0.12,
+    "drop_pct": 0.88
   },
   {
     "date": "20261113",
@@ -44652,7 +44676,7 @@
   },
   {
     "date": "20261117",
-    "total": 350,
+    "total": 351,
     "pop": [
       "ABUS",
       "AII",
@@ -44668,6 +44692,7 @@
       "RUSHA",
       "SCHL",
       "SLDE",
+      "SLTE",
       "SPCX",
       "SPRY",
       "UTZ"
@@ -45007,8 +45032,8 @@
       "ZION",
       "ZM"
     ],
-    "pop_pct": 0.049,
-    "drop_pct": 0.951
+    "pop_pct": 0.051,
+    "drop_pct": 0.949
   },
   {
     "date": "20261118",
@@ -45173,7 +45198,7 @@
   },
   {
     "date": "20261119",
-    "total": 343,
+    "total": 344,
     "pop": [
       "AKTS",
       "ETRA",
@@ -45444,6 +45469,7 @@
       "SFD",
       "SHW",
       "SI",
+      "SLTE",
       "SMG",
       "SMID",
       "SMPL",
@@ -47154,7 +47180,7 @@
   },
   {
     "date": "20261207",
-    "total": 212,
+    "total": 213,
     "pop": [
       "ANNA",
       "BATRA",
@@ -47336,6 +47362,7 @@
       "ST",
       "STAG",
       "STEP",
+      "STIM",
       "STRT",
       "SVCO",
       "SYM",
@@ -48053,7 +48080,7 @@
   },
   {
     "date": "20261211",
-    "total": 123,
+    "total": 124,
     "pop": [
       "ACCV",
       "BLSH",
@@ -48136,6 +48163,7 @@
       "MSCI",
       "NAT",
       "NET",
+      "NGEN",
       "NGS",
       "NOV",
       "NRC",
@@ -48181,8 +48209,8 @@
       "XNCR",
       "YOU"
     ],
-    "pop_pct": 0.187,
-    "drop_pct": 0.813
+    "pop_pct": 0.185,
+    "drop_pct": 0.815
   },
   {
     "date": "20261214",
@@ -48473,10 +48501,120 @@
   },
   {
     "date": "20261216",
-    "total": 0,
-    "pop": [],
-    "drop": [],
-    "pop_pct": 0.0,
-    "drop_pct": 0.0
+    "total": 108,
+    "pop": [
+      "ANIK",
+      "ATTO",
+      "BE",
+      "CD",
+      "CDNS",
+      "CEVA",
+      "CTKB",
+      "CWEN",
+      "ECG",
+      "GSIT",
+      "HALO",
+      "HYNE",
+      "KMT",
+      "LSBK",
+      "MG",
+      "MKTW",
+      "NGS",
+      "NTGR",
+      "PAYO",
+      "RBRK",
+      "RGCO",
+      "ROG",
+      "SAFT",
+      "SHC",
+      "SPXC",
+      "SVV",
+      "TJX",
+      "XPER"
+    ],
+    "drop": [
+      "ACRE",
+      "ADCT",
+      "AGEN",
+      "AMPL",
+      "ANGX",
+      "APC",
+      "ASMB",
+      "AWK",
+      "AWR",
+      "AXSM",
+      "BKD",
+      "BRT",
+      "CALM",
+      "CBOE",
+      "CMCSA",
+      "CODI",
+      "COR",
+      "CRAI",
+      "CTNM",
+      "CTRE",
+      "CWT",
+      "CZR",
+      "DH",
+      "DIS",
+      "DMC",
+      "EIX",
+      "EMBC",
+      "ENSG",
+      "ESS",
+      "FOSL",
+      "GLUE",
+      "HEI",
+      "HEI.A",
+      "HYMC",
+      "IIIV",
+      "IMVT",
+      "INVH",
+      "IOT",
+      "IPSC",
+      "IVR",
+      "JBIO",
+      "KIDS",
+      "KRYS",
+      "LTC",
+      "LXRX",
+      "MITK",
+      "MLM",
+      "MLP",
+      "MSI",
+      "NU",
+      "NXDT",
+      "OLLI",
+      "OLP",
+      "OPCH",
+      "OPFI",
+      "OVID",
+      "PALI",
+      "PFGC",
+      "PLD",
+      "PLMR",
+      "PRAX",
+      "QSR",
+      "QTTB",
+      "REFI",
+      "RKLB",
+      "RMR",
+      "ROIV",
+      "SBC",
+      "SG",
+      "SHEN",
+      "SLG",
+      "SPRY",
+      "SRZN",
+      "TARS",
+      "TCI",
+      "UAL",
+      "UHT",
+      "WTRG",
+      "XPOF",
+      "YUM"
+    ],
+    "pop_pct": 0.259,
+    "drop_pct": 0.741
   }
 ]

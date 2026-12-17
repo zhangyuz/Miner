@@ -528,5 +528,15 @@
     "close": 18.5900001526,
     "volume": 1663571.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "JMKE",
+    "open": 18.625,
+    "high": 19.0100002289,
+    "low": 18.1900005341,
+    "close": 18.5400009155,
+    "volume": 1792775.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 21.6299991608,
     "volume": 371741.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ONT",
+    "open": 21.6200008392,
+    "high": 22.4799995422,
+    "low": 21.6200008392,
+    "close": 21.75,
+    "volume": 281652.0,
+    "wedge_status": "none"
   }
 ]

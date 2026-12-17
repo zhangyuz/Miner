@@ -7508,5 +7508,15 @@
     "close": 3.0699999332,
     "volume": 518171.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ARKO",
+    "open": 3.0950000286,
+    "high": 3.25,
+    "low": 2.9500000477,
+    "close": 3.2400000095,
+    "volume": 954084.0,
+    "wedge_status": "none"
   }
 ]

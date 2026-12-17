@@ -7508,5 +7508,15 @@
     "close": 7.4400000572,
     "volume": 689536.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "AVTX",
+    "open": 7.4400000572,
+    "high": 8.1599998474,
+    "low": 7.3299999237,
+    "close": 7.7399997711,
+    "volume": 1472184.0,
+    "wedge_status": "none"
   }
 ]

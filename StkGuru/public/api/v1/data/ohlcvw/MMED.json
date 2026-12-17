@@ -1528,5 +1528,15 @@
     "close": 20.6100006104,
     "volume": 4802597.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "MMED",
+    "open": 20.6399993896,
+    "high": 21.0799999237,
+    "low": 20.3939990997,
+    "close": 21.0,
+    "volume": 3098664.0,
+    "wedge_status": "none"
   }
 ]

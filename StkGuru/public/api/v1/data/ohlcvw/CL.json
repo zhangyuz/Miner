@@ -7508,5 +7508,15 @@
     "close": 94.7399978638,
     "volume": 4529448.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CL",
+    "open": 93.2200012207,
+    "high": 95.1500015259,
+    "low": 93.0,
+    "close": 94.25,
+    "volume": 6195244.0,
+    "wedge_status": "none"
   }
 ]

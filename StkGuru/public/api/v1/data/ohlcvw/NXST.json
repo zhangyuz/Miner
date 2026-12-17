@@ -7508,5 +7508,15 @@
     "close": 197.6699981689,
     "volume": 409438.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "NXST",
+    "open": 196.0399932861,
+    "high": 198.5,
+    "low": 193.7700042725,
+    "close": 196.7299957275,
+    "volume": 486921.0,
+    "wedge_status": "none"
   }
 ]

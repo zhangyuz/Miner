@@ -7508,5 +7508,15 @@
     "close": 240.0,
     "volume": 1051832.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "LPLA",
+    "open": 242.0,
+    "high": 242.0,
+    "low": 232.7550048828,
+    "close": 235.7299957275,
+    "volume": 1269902.0,
+    "wedge_status": "none"
   }
 ]

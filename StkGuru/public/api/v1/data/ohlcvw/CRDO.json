@@ -7508,5 +7508,15 @@
     "close": 84.3099975586,
     "volume": 5388276.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CRDO",
+    "open": 89.875,
+    "high": 93.5599975586,
+    "low": 87.75,
+    "close": 92.6299972534,
+    "volume": 8567190.0,
+    "wedge_status": "none"
   }
 ]

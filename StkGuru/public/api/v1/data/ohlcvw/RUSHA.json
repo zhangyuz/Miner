@@ -7508,5 +7508,15 @@
     "close": 43.4199981689,
     "volume": 720254.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "RUSHA",
+    "open": 43.3499984741,
+    "high": 43.9300003052,
+    "low": 42.25,
+    "close": 43.2750015259,
+    "volume": 864091.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 0.5149999857,
     "volume": 494801.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "HYPR",
+    "open": 0.5191000104,
+    "high": 0.576399982,
+    "low": 0.4862000048,
+    "close": 0.5623999834,
+    "volume": 636978.0,
+    "wedge_status": "none"
   }
 ]

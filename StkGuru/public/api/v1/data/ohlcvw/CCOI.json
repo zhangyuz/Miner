@@ -7508,5 +7508,15 @@
     "close": 2.4549999237,
     "volume": 2732297.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CCOI",
+    "open": 2.5199999809,
+    "high": 3.3599998951,
+    "low": 2.5,
+    "close": 3.3550000191,
+    "volume": 3365274.0,
+    "wedge_status": "none"
   }
 ]

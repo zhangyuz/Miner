@@ -7508,5 +7508,15 @@
     "close": 10.3699998856,
     "volume": 17783877.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "APLD",
+    "open": 10.8249998093,
+    "high": 11.0818004608,
+    "low": 10.1199998856,
+    "close": 11.0,
+    "volume": 26421012.0,
+    "wedge_status": "none"
   }
 ]

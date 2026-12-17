@@ -7508,5 +7508,15 @@
     "close": 44.8699989319,
     "volume": 1193941.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ZWS",
+    "open": 45.2099990845,
+    "high": 45.2099990845,
+    "low": 44.4500007629,
+    "close": 45.0,
+    "volume": 999521.0,
+    "wedge_status": "none"
   }
 ]

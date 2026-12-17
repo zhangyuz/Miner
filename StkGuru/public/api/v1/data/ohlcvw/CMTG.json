@@ -7508,5 +7508,15 @@
     "close": 1.2100000381,
     "volume": 1572135.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CMTG",
+    "open": 1.2100000381,
+    "high": 1.2999999523,
+    "low": 1.2022999525,
+    "close": 1.2699999809,
+    "volume": 832198.0,
+    "wedge_status": "none"
   }
 ]

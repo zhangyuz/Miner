@@ -7508,5 +7508,15 @@
     "close": 92.9599990845,
     "volume": 855613.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "LEA",
+    "open": 92.0100021362,
+    "high": 93.0100021362,
+    "low": 91.375,
+    "close": 92.9499969482,
+    "volume": 852162.0,
+    "wedge_status": "none"
   }
 ]

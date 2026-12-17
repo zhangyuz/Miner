@@ -7508,5 +7508,15 @@
     "close": 46.4500007629,
     "volume": 2208239.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "HRB",
+    "open": 46.1199989319,
+    "high": 48.5,
+    "low": 46.0099983215,
+    "close": 48.4599990845,
+    "volume": 3671699.0,
+    "wedge_status": "none"
   }
 ]

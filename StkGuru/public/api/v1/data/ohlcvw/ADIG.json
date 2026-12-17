@@ -528,5 +528,15 @@
     "close": 9.3400001526,
     "volume": 1192533.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "ADIG",
+    "open": 9.3400001526,
+    "high": 9.4600000381,
+    "low": 8.5200004578,
+    "close": 8.6499996185,
+    "volume": 1425825.0,
+    "wedge_status": "none"
   }
 ]

@@ -2108,5 +2108,15 @@
     "close": 4.8000001907,
     "volume": 597351.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CDNL",
+    "open": 4.9200000763,
+    "high": 5.0250000954,
+    "low": 4.7100000381,
+    "close": 4.8899998665,
+    "volume": 487033.0,
+    "wedge_status": "none"
   }
 ]

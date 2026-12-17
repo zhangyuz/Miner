@@ -7508,5 +7508,15 @@
     "close": 27.75,
     "volume": 61019.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "PKBK",
+    "open": 27.6499996185,
+    "high": 28.2399997711,
+    "low": 27.4950008392,
+    "close": 27.9699993134,
+    "volume": 86937.0,
+    "wedge_status": "none"
   }
 ]

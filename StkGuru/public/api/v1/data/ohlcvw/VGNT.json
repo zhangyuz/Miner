@@ -1378,5 +1378,15 @@
     "close": 42.1100006104,
     "volume": 607371.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "VGNT",
+    "open": 42.0,
+    "high": 42.3600006104,
+    "low": 41.1599998474,
+    "close": 42.0299987793,
+    "volume": 1037532.0,
+    "wedge_status": "none"
   }
 ]

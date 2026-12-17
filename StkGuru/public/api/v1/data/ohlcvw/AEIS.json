@@ -7508,5 +7508,15 @@
     "close": 208.5399932861,
     "volume": 446762.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "AEIS",
+    "open": 221.3899993896,
+    "high": 223.0,
+    "low": 210.9499969482,
+    "close": 219.2799987793,
+    "volume": 525799.0,
+    "wedge_status": "none"
   }
 ]

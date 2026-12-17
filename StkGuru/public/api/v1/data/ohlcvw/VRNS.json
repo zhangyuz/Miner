@@ -7508,5 +7508,15 @@
     "close": 49.6199989319,
     "volume": 3324989.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "VRNS",
+    "open": 49.7000007629,
+    "high": 49.7599983215,
+    "low": 49.625,
+    "close": 49.7099990845,
+    "volume": 2814919.0,
+    "wedge_status": "none"
   }
 ]

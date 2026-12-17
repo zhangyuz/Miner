@@ -7508,5 +7508,15 @@
     "close": 85.6100006104,
     "volume": 198421.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "FEIM",
+    "open": 88.2350006104,
+    "high": 88.9499969482,
+    "low": 86.0,
+    "close": 88.4000015259,
+    "volume": 208159.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 14.25,
     "volume": 379449.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "LYEL",
+    "open": 14.1000003815,
+    "high": 14.5923995972,
+    "low": 13.6049995422,
+    "close": 13.7100000381,
+    "volume": 217831.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 31.6800003052,
     "volume": 916234.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "GBX",
+    "open": 31.6499996185,
+    "high": 31.9099998474,
+    "low": 30.0,
+    "close": 30.3700008392,
+    "volume": 1116443.0,
+    "wedge_status": "none"
   }
 ]

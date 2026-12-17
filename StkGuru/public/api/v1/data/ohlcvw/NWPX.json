@@ -7508,5 +7508,15 @@
     "close": 82.75,
     "volume": 108855.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "NWPX",
+    "open": 84.6299972534,
+    "high": 85.5899963379,
+    "low": 83.3479995728,
+    "close": 84.4000015259,
+    "volume": 93740.0,
+    "wedge_status": "none"
   }
 ]

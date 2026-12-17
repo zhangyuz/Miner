@@ -7508,5 +7508,15 @@
     "close": 282.0,
     "volume": 451228.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CLH",
+    "open": 285.0,
+    "high": 287.0,
+    "low": 280.9649963379,
+    "close": 283.4100036621,
+    "volume": 583549.0,
+    "wedge_status": "none"
   }
 ]

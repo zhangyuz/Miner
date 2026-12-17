@@ -7508,5 +7508,15 @@
     "close": 282.7099914551,
     "volume": 4086215.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "MCD",
+    "open": 278.0,
+    "high": 282.7149963379,
+    "low": 277.0199890137,
+    "close": 279.0,
+    "volume": 6005994.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 2.5,
     "volume": 630387.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "XFOR",
+    "open": 2.4700000286,
+    "high": 2.6809999943,
+    "low": 2.4008998871,
+    "close": 2.6700000763,
+    "volume": 925993.0,
+    "wedge_status": "none"
   }
 ]

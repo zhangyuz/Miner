@@ -7508,5 +7508,15 @@
     "close": 85.2900009155,
     "volume": 1464844.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "SSB",
+    "open": 85.0,
+    "high": 85.9649963379,
+    "low": 84.1200027466,
+    "close": 85.3099975586,
+    "volume": 1818001.0,
+    "wedge_status": "none"
   }
 ]

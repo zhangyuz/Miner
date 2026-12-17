@@ -7508,5 +7508,15 @@
     "close": 230.8999938965,
     "volume": 87772.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "CRAI",
+    "open": 229.25,
+    "high": 229.25,
+    "low": 220.1613006592,
+    "close": 225.0099945068,
+    "volume": 73931.0,
+    "wedge_status": "drop"
   }
 ]

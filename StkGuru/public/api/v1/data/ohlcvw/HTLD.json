@@ -7508,5 +7508,15 @@
     "close": 9.4300003052,
     "volume": 614370.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "HTLD",
+    "open": 9.4300003052,
+    "high": 9.6800003052,
+    "low": 9.3400001526,
+    "close": 9.5100002289,
+    "volume": 1317912.0,
+    "wedge_status": "none"
   }
 ]

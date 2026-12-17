@@ -7508,5 +7508,15 @@
     "close": 26.7900009155,
     "volume": 948998.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "TRN",
+    "open": 26.7999992371,
+    "high": 27.0,
+    "low": 25.7999992371,
+    "close": 25.9899997711,
+    "volume": 852779.0,
+    "wedge_status": "none"
   }
 ]

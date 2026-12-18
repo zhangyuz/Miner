@@ -7508,5 +7508,15 @@
     "close": 97.5800018311,
     "volume": 242214.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "PLUS",
+    "open": 98.1299972534,
+    "high": 99.75,
+    "low": 96.875,
+    "close": 98.0299987793,
+    "volume": 254424.0,
+    "wedge_status": "none"
   }
 ]

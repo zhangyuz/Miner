@@ -7508,5 +7508,15 @@
     "close": 59.2799987793,
     "volume": 283391.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ACNB",
+    "open": 59.5,
+    "high": 60.2799987793,
+    "low": 59.3800010681,
+    "close": 59.75,
+    "volume": 132470.0,
+    "wedge_status": "none"
   }
 ]

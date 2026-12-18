@@ -7508,5 +7508,15 @@
     "close": 84.5599975586,
     "volume": 295834.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "TNK",
+    "open": 85.8899993896,
+    "high": 88.1449966431,
+    "low": 85.0,
+    "close": 87.0599975586,
+    "volume": 195129.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 90.4950027466,
     "volume": 3351457.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "LULU",
+    "open": 90.5,
+    "high": 92.5650024414,
+    "low": 90.25,
+    "close": 92.3700027466,
+    "volume": 2647703.0,
+    "wedge_status": "none"
   }
 ]

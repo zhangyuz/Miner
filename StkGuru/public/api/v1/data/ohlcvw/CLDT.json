@@ -7508,5 +7508,15 @@
     "close": 13.0,
     "volume": 1214511.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "CLDT",
+    "open": 12.9300003052,
+    "high": 13.2749996185,
+    "low": 12.7901000977,
+    "close": 13.1700000763,
+    "volume": 1035743.0,
+    "wedge_status": "none"
   }
 ]

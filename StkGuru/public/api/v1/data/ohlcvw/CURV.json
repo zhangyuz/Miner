@@ -7508,5 +7508,15 @@
     "close": 1.4299999475,
     "volume": 288744.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "CURV",
+    "open": 1.4600000381,
+    "high": 1.6000000238,
+    "low": 1.4018000364,
+    "close": 1.5800000429,
+    "volume": 159378.0,
+    "wedge_status": "none"
   }
 ]

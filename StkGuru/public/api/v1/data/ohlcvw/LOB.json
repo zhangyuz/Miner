@@ -7508,5 +7508,15 @@
     "close": 27.75,
     "volume": 705180.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "LOB",
+    "open": 27.9699993134,
+    "high": 28.4899997711,
+    "low": 27.9099998474,
+    "close": 28.0300006866,
+    "volume": 529263.0,
+    "wedge_status": "none"
   }
 ]

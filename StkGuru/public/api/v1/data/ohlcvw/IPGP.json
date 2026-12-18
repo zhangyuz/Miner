@@ -7508,5 +7508,15 @@
     "close": 69.0,
     "volume": 424581.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "IPGP",
+    "open": 71.0899963379,
+    "high": 71.4449996948,
+    "low": 68.5199966431,
+    "close": 69.0400009155,
+    "volume": 1040071.0,
+    "wedge_status": "none"
   }
 ]

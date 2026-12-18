@@ -7508,5 +7508,15 @@
     "close": 80.3600006104,
     "volume": 499696.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "DIOD",
+    "open": 83.2799987793,
+    "high": 86.75,
+    "low": 82.7399978638,
+    "close": 86.5299987793,
+    "volume": 460049.0,
+    "wedge_status": "none"
   }
 ]

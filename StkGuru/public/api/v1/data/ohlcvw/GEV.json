@@ -6378,5 +6378,15 @@
     "close": 767.0700073242,
     "volume": 3936471.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "GEV",
+    "open": 792.0,
+    "high": 816.0,
+    "low": 790.049987793,
+    "close": 805.200012207,
+    "volume": 3321355.0,
+    "wedge_status": "none"
   }
 ]

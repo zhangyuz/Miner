@@ -7508,5 +7508,15 @@
     "close": 37.25,
     "volume": 1111219.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "SLGN",
+    "open": 36.6800003052,
+    "high": 37.1599998474,
+    "low": 36.7939987183,
+    "close": 37.0400009155,
+    "volume": 624590.0,
+    "wedge_status": "none"
   }
 ]

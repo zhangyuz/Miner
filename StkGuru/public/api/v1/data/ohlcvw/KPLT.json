@@ -7508,5 +7508,15 @@
     "close": 9.6700000763,
     "volume": 126615.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "KPLT",
+    "open": 9.6700000763,
+    "high": 10.3352003098,
+    "low": 9.6700000763,
+    "close": 9.9499998093,
+    "volume": 120181.0,
+    "wedge_status": "none"
   }
 ]

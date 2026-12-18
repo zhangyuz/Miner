@@ -1728,5 +1728,15 @@
     "close": 13.1199998856,
     "volume": 1421120.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "OFRM",
+    "open": 13.1999998093,
+    "high": 14.5,
+    "low": 12.9849996567,
+    "close": 13.8299999237,
+    "volume": 1293620.0,
+    "wedge_status": "none"
   }
 ]

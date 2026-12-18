@@ -7508,5 +7508,15 @@
     "close": 90.7900009155,
     "volume": 2565558.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "XYL",
+    "open": 90.0,
+    "high": 94.7099990845,
+    "low": 89.5801010132,
+    "close": 94.6900024414,
+    "volume": 3426149.0,
+    "wedge_status": "none"
   }
 ]

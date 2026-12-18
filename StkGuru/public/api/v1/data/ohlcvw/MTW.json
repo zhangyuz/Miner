@@ -7508,5 +7508,15 @@
     "close": 22.1200008392,
     "volume": 313803.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "MTW",
+    "open": 22.5,
+    "high": 23.2099990845,
+    "low": 22.2771205902,
+    "close": 23.1800003052,
+    "volume": 294613.0,
+    "wedge_status": "none"
   }
 ]

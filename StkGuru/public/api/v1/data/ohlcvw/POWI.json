@@ -7508,5 +7508,15 @@
     "close": 43.1800003052,
     "volume": 732399.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "POWI",
+    "open": 44.625,
+    "high": 46.0,
+    "low": 44.4449996948,
+    "close": 45.9900016785,
+    "volume": 874479.0,
+    "wedge_status": "none"
   }
 ]

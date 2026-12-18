@@ -7508,5 +7508,15 @@
     "close": 79.6100006104,
     "volume": 1928411.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ESTC",
+    "open": 80.75,
+    "high": 80.7799987793,
+    "low": 76.4250030518,
+    "close": 76.6100006104,
+    "volume": 2717449.0,
+    "wedge_status": "none"
   }
 ]

@@ -5028,5 +5028,15 @@
     "close": 31.1800003052,
     "volume": 658990.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "CBLL",
+    "open": 31.1000003815,
+    "high": 31.9099998474,
+    "low": 31.0,
+    "close": 31.3600006104,
+    "volume": 964572.0,
+    "wedge_status": "none"
   }
 ]

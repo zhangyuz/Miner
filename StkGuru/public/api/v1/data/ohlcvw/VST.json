@@ -7508,5 +7508,15 @@
     "close": 130.2700042725,
     "volume": 5217352.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "VST",
+    "open": 133.4700012207,
+    "high": 136.6300048828,
+    "low": 133.0,
+    "close": 135.5,
+    "volume": 5174798.0,
+    "wedge_status": "none"
   }
 ]

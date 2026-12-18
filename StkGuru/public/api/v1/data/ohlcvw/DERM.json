@@ -7508,5 +7508,15 @@
     "close": 3.4000000954,
     "volume": 350880.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "DERM",
+    "open": 3.3800001144,
+    "high": 3.7300000191,
+    "low": 3.3199999332,
+    "close": 3.6700000763,
+    "volume": 334922.0,
+    "wedge_status": "none"
   }
 ]

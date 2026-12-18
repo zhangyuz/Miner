@@ -2358,5 +2358,15 @@
     "close": 13.3699998856,
     "volume": 154005.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "XZO",
+    "open": 13.4200000763,
+    "high": 14.0100002289,
+    "low": 13.162563324,
+    "close": 13.75,
+    "volume": 136355.0,
+    "wedge_status": "none"
   }
 ]

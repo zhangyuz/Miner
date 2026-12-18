@@ -7508,5 +7508,15 @@
     "close": 5.8899998665,
     "volume": 685551.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ILPT",
+    "open": 5.9299998283,
+    "high": 6.3550000191,
+    "low": 5.8499999046,
+    "close": 6.3299999237,
+    "volume": 804165.0,
+    "wedge_status": "none"
   }
 ]

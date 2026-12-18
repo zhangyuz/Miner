@@ -7508,5 +7508,15 @@
     "close": 58.4199981689,
     "volume": 6199414.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "FTI",
+    "open": 59.5,
+    "high": 59.9599990845,
+    "low": 59.2799987793,
+    "close": 59.9000015259,
+    "volume": 4281164.0,
+    "wedge_status": "none"
   }
 ]

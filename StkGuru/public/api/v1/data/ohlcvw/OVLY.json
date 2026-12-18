@@ -7508,5 +7508,15 @@
     "close": 29.4599990845,
     "volume": 34875.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "OVLY",
+    "open": 29.7800006866,
+    "high": 30.4549999237,
+    "low": 29.4699993134,
+    "close": 29.5,
+    "volume": 18743.0,
+    "wedge_status": "none"
   }
 ]

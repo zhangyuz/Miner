@@ -7508,5 +7508,15 @@
     "close": 11.7700004578,
     "volume": 1376717.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "GRPN",
+    "open": 11.8299999237,
+    "high": 12.5600004196,
+    "low": 11.75,
+    "close": 12.3599996567,
+    "volume": 993304.0,
+    "wedge_status": "none"
   }
 ]

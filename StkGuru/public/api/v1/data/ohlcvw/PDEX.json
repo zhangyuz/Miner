@@ -7508,5 +7508,15 @@
     "close": 67.7799987793,
     "volume": 26464.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "PDEX",
+    "open": 67.0,
+    "high": 73.1500015259,
+    "low": 67.0,
+    "close": 73.1500015259,
+    "volume": 63894.0,
+    "wedge_status": "none"
   }
 ]

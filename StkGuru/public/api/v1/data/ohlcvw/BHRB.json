@@ -7508,5 +7508,15 @@
     "close": 62.8499984741,
     "volume": 224864.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "BHRB",
+    "open": 63.0,
+    "high": 63.8899993896,
+    "low": 62.8499984741,
+    "close": 63.3400001526,
+    "volume": 210229.0,
+    "wedge_status": "none"
   }
 ]

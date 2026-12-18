@@ -7508,5 +7508,15 @@
     "close": 67.3349990845,
     "volume": 248891.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ESTA",
+    "open": 67.6500015259,
+    "high": 67.7799987793,
+    "low": 62.25,
+    "close": 63.7299995422,
+    "volume": 700697.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 56.9700012207,
     "volume": 739956.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "BOH",
+    "open": 57.2700004578,
+    "high": 57.6599998474,
+    "low": 56.863899231,
+    "close": 57.0,
+    "volume": 644905.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 49.4199981689,
     "volume": 5202180.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "KMX",
+    "open": 53.0,
+    "high": 58.2999992371,
+    "low": 51.1100006104,
+    "close": 56.2900009155,
+    "volume": 7540534.0,
+    "wedge_status": "none"
   }
 ]

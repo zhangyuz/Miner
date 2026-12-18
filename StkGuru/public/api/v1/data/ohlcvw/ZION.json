@@ -7508,5 +7508,15 @@
     "close": 53.9000015259,
     "volume": 3147502.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ZION",
+    "open": 54.5299987793,
+    "high": 55.625,
+    "low": 54.3400001526,
+    "close": 55.2000007629,
+    "volume": 2674844.0,
+    "wedge_status": "none"
   }
 ]

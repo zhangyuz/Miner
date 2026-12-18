@@ -7508,5 +7508,15 @@
     "close": 23.6700000763,
     "volume": 1668177.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "SPNT",
+    "open": 23.5,
+    "high": 24.5550003052,
+    "low": 23.2299995422,
+    "close": 24.4400005341,
+    "volume": 1490882.0,
+    "wedge_status": "none"
   }
 ]

@@ -4048,5 +4048,15 @@
     "close": 22.5100002289,
     "volume": 1150244.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "KMTS",
+    "open": 22.7199993134,
+    "high": 23.741399765,
+    "low": 22.5100002289,
+    "close": 23.375,
+    "volume": 899011.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 89.4800033569,
     "volume": 376617.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "AWR",
+    "open": 88.6100006104,
+    "high": 90.8799972534,
+    "low": 83.0,
+    "close": 89.5199966431,
+    "volume": 280332.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 6.25,
     "volume": 5830748.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "NAT",
+    "open": 6.3400001526,
+    "high": 6.5599999428,
+    "low": 6.2899999619,
+    "close": 6.4000000954,
+    "volume": 3732767.0,
+    "wedge_status": "none"
   }
 ]

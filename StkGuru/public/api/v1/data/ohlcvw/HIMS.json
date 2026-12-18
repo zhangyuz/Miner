@@ -7508,5 +7508,15 @@
     "close": 12.4499998093,
     "volume": 8381491.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "HIMS",
+    "open": 12.6899995804,
+    "high": 13.125,
+    "low": 12.4799995422,
+    "close": 12.9899997711,
+    "volume": 12169253.0,
+    "wedge_status": "none"
   }
 ]

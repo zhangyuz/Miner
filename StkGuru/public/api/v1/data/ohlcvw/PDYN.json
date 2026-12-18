@@ -7508,5 +7508,15 @@
     "close": 2.5250000954,
     "volume": 761845.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "PDYN",
+    "open": 2.5999999046,
+    "high": 2.8699998856,
+    "low": 2.5899999142,
+    "close": 2.8150000572,
+    "volume": 711365.0,
+    "wedge_status": "none"
   }
 ]

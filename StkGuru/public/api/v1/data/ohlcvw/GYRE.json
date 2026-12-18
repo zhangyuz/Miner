@@ -7508,5 +7508,15 @@
     "close": 4.2199997902,
     "volume": 1924521.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "GYRE",
+    "open": 4.1599998474,
+    "high": 4.2199997902,
+    "low": 3.6099998951,
+    "close": 3.6150000095,
+    "volume": 899477.0,
+    "wedge_status": "none"
   }
 ]

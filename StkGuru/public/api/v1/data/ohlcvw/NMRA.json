@@ -7508,5 +7508,15 @@
     "close": 0.2016000003,
     "volume": 2390035.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "NMRA",
+    "open": 0.2056999952,
+    "high": 0.2172999978,
+    "low": 0.202000007,
+    "close": 0.202000007,
+    "volume": 3266603.0,
+    "wedge_status": "none"
   }
 ]

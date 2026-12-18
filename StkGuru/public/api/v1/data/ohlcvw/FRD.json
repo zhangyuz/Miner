@@ -7508,5 +7508,15 @@
     "close": 39.6599998474,
     "volume": 61625.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "FRD",
+    "open": 40.0,
+    "high": 40.4000015259,
+    "low": 39.4599990845,
+    "close": 40.0900001526,
+    "volume": 39592.0,
+    "wedge_status": "none"
   }
 ]

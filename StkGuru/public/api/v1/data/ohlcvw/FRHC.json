@@ -7508,5 +7508,15 @@
     "close": 180.0,
     "volume": 177885.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "FRHC",
+    "open": 184.9980010986,
+    "high": 198.3350067139,
+    "low": 179.5200042725,
+    "close": 192.8000030518,
+    "volume": 301202.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 16.2649993896,
     "volume": 58739.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "MNSB",
+    "open": 16.4400005341,
+    "high": 16.7000007629,
+    "low": 16.25,
+    "close": 16.6000003815,
+    "volume": 48988.0,
+    "wedge_status": "none"
   }
 ]

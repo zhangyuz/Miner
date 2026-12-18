@@ -7508,5 +7508,15 @@
     "close": 46.9099998474,
     "volume": 5190587.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "MKC",
+    "open": 46.1599998474,
+    "high": 47.3600006104,
+    "low": 46.0699996948,
+    "close": 47.0,
+    "volume": 3383591.0,
+    "wedge_status": "none"
   }
 ]

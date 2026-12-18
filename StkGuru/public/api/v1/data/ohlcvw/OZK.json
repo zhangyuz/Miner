@@ -7508,5 +7508,15 @@
     "close": 42.4749984741,
     "volume": 1881467.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "OZK",
+    "open": 42.6800003052,
+    "high": 43.2000007629,
+    "low": 42.5,
+    "close": 43.0,
+    "volume": 1982221.0,
+    "wedge_status": "none"
   }
 ]

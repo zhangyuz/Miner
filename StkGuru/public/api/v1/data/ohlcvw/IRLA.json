@@ -7508,5 +7508,15 @@
     "close": 64.2099990845,
     "volume": 207296.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "IRLA",
+    "open": 64.0,
+    "high": 72.5,
+    "low": 64.0,
+    "close": 70.7300033569,
+    "volume": 384665.0,
+    "wedge_status": "none"
   }
 ]

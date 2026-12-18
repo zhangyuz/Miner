@@ -1248,5 +1248,15 @@
     "close": 31.3500003815,
     "volume": 920746.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ALMR",
+    "open": 32.0,
+    "high": 34.75,
+    "low": 31.7999992371,
+    "close": 34.5499992371,
+    "volume": 1256805.0,
+    "wedge_status": "none"
   }
 ]

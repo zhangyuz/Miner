@@ -2548,5 +2548,15 @@
     "close": 20.2099990845,
     "volume": 586216.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "PXED",
+    "open": 20.0,
+    "high": 20.1900005341,
+    "low": 19.6200008392,
+    "close": 19.7999992371,
+    "volume": 169671.0,
+    "wedge_status": "none"
   }
 ]

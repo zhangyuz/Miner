@@ -7508,5 +7508,15 @@
     "close": 91.2799987793,
     "volume": 973077.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "RBA",
+    "open": 90.9000015259,
+    "high": 92.1500015259,
+    "low": 90.8349990845,
+    "close": 91.75,
+    "volume": 827409.0,
+    "wedge_status": "none"
   }
 ]

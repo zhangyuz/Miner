@@ -3328,5 +3328,15 @@
     "close": 26.0,
     "volume": 1550099.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "SLDE",
+    "open": 25.8600006104,
+    "high": 26.1849994659,
+    "low": 25.4200000763,
+    "close": 25.5200004578,
+    "volume": 1852408.0,
+    "wedge_status": "none"
   }
 ]

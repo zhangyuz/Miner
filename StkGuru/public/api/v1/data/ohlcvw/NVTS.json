@@ -7508,5 +7508,15 @@
     "close": 6.9200000763,
     "volume": 10619728.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "NVTS",
+    "open": 7.5,
+    "high": 7.8499999046,
+    "low": 7.4749999046,
+    "close": 7.6599998474,
+    "volume": 11450729.0,
+    "wedge_status": "none"
   }
 ]

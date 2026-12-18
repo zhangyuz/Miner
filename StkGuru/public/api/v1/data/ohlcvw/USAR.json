@@ -7508,5 +7508,15 @@
     "close": 4.4600000381,
     "volume": 27922792.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "USAR",
+    "open": 4.7800002098,
+    "high": 5.1849999428,
+    "low": 4.75,
+    "close": 4.9499998093,
+    "volume": 33712111.0,
+    "wedge_status": "none"
   }
 ]

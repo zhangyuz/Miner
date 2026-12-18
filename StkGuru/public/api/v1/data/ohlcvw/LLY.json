@@ -7508,5 +7508,15 @@
     "close": 1331.1099853516,
     "volume": 3190265.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "LLY",
+    "open": 1320.0,
+    "high": 1331.4699707031,
+    "low": 1315.25,
+    "close": 1325.0,
+    "volume": 2816201.0,
+    "wedge_status": "none"
   }
 ]

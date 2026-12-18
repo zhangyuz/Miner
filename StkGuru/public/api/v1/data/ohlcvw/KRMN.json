@@ -4188,5 +4188,15 @@
     "close": 34.3100013733,
     "volume": 2138860.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "KRMN",
+    "open": 35.0,
+    "high": 36.4000015259,
+    "low": 34.5699996948,
+    "close": 35.8699989319,
+    "volume": 2277803.0,
+    "wedge_status": "none"
   }
 ]

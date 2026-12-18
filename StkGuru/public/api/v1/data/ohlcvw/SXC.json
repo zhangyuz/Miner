@@ -7508,5 +7508,15 @@
     "close": 9.3500003815,
     "volume": 1651702.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "SXC",
+    "open": 9.4300003052,
+    "high": 9.625,
+    "low": 9.3149995804,
+    "close": 9.6099996567,
+    "volume": 1018095.0,
+    "wedge_status": "none"
   }
 ]

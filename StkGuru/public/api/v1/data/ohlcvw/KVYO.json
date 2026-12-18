@@ -7508,5 +7508,15 @@
     "close": 18.5300006866,
     "volume": 5168573.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "KVYO",
+    "open": 18.7000007629,
+    "high": 18.8799991608,
+    "low": 18.2549991608,
+    "close": 18.75,
+    "volume": 5157755.0,
+    "wedge_status": "none"
   }
 ]

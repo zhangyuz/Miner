@@ -5228,5 +5228,15 @@
     "close": 22.5300006866,
     "volume": 486702.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ZBIO",
+    "open": 22.7999992371,
+    "high": 25.6900005341,
+    "low": 22.25,
+    "close": 25.0699996948,
+    "volume": 812917.0,
+    "wedge_status": "none"
   }
 ]

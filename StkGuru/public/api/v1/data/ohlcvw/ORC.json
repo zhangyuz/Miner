@@ -7508,5 +7508,15 @@
     "close": 4.9600000381,
     "volume": 8290127.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ORC",
+    "open": 5.0,
+    "high": 5.1385998726,
+    "low": 4.9800000191,
+    "close": 5.0599999428,
+    "volume": 9854171.0,
+    "wedge_status": "none"
   }
 ]

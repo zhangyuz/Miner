@@ -7508,5 +7508,15 @@
     "close": 33.8800010681,
     "volume": 841228.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "UVV",
+    "open": 33.5800018311,
+    "high": 35.0,
+    "low": 33.7014007568,
+    "close": 34.7400016785,
+    "volume": 487330.0,
+    "wedge_status": "none"
   }
 ]

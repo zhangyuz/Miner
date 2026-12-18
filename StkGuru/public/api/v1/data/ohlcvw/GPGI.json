@@ -7508,5 +7508,15 @@
     "close": 16.1599998474,
     "volume": 2158624.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "GPGI",
+    "open": 16.2299995422,
+    "high": 17.0,
+    "low": 16.0900001526,
+    "close": 16.9400005341,
+    "volume": 1649006.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 33.3600006104,
     "volume": 56452.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "OBT",
+    "open": 33.7999992371,
+    "high": 34.25,
+    "low": 33.5499992371,
+    "close": 33.7599983215,
+    "volume": 96326.0,
+    "wedge_status": "none"
   }
 ]

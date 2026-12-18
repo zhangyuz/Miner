@@ -4228,5 +4228,15 @@
     "close": 2.9100000858,
     "volume": 343064.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "SION",
+    "open": 2.9600000381,
+    "high": 3.2550001144,
+    "low": 2.9600000381,
+    "close": 3.1900000572,
+    "volume": 596190.0,
+    "wedge_status": "none"
   }
 ]

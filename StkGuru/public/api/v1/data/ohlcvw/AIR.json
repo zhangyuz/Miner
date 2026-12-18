@@ -7508,5 +7508,15 @@
     "close": 105.3499984741,
     "volume": 336045.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "AIR",
+    "open": 105.5,
+    "high": 109.5,
+    "low": 105.4199981689,
+    "close": 109.0,
+    "volume": 348738.0,
+    "wedge_status": "none"
   }
 ]

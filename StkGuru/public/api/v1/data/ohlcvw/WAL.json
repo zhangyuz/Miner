@@ -7508,5 +7508,15 @@
     "close": 60.75,
     "volume": 1623362.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "WAL",
+    "open": 61.3899993896,
+    "high": 62.6100006104,
+    "low": 61.25,
+    "close": 62.3100013733,
+    "volume": 1240820.0,
+    "wedge_status": "none"
   }
 ]

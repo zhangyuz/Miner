@@ -3358,5 +3358,15 @@
     "close": 3.0099999905,
     "volume": 318418.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "AIRO",
+    "open": 3.0999999046,
+    "high": 3.25,
+    "low": 3.0999999046,
+    "close": 3.2400000095,
+    "volume": 232154.0,
+    "wedge_status": "none"
   }
 ]

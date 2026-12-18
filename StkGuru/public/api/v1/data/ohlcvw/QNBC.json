@@ -7508,5 +7508,15 @@
     "close": 41.8899993896,
     "volume": 129366.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "QNBC",
+    "open": 42.2900009155,
+    "high": 43.75,
+    "low": 42.0,
+    "close": 42.2999992371,
+    "volume": 101498.0,
+    "wedge_status": "none"
   }
 ]

@@ -6158,5 +6158,15 @@
     "close": 95.1200027466,
     "volume": 3802277.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "VIK",
+    "open": 94.8199996948,
+    "high": 97.0599975586,
+    "low": 94.0,
+    "close": 96.5699996948,
+    "volume": 3129540.0,
+    "wedge_status": "none"
   }
 ]

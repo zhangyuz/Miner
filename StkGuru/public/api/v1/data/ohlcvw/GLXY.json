@@ -3548,5 +3548,15 @@
     "close": 9.0200004578,
     "volume": 8127212.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "GLXY",
+    "open": 9.6899995804,
+    "high": 10.5,
+    "low": 9.6700000763,
+    "close": 10.4799995422,
+    "volume": 14650014.0,
+    "wedge_status": "none"
   }
 ]

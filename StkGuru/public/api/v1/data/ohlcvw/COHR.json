@@ -7508,5 +7508,15 @@
     "close": 258.9800109863,
     "volume": 5806065.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "COHR",
+    "open": 269.5,
+    "high": 289.1099853516,
+    "low": 268.0,
+    "close": 287.3699951172,
+    "volume": 7373539.0,
+    "wedge_status": "none"
   }
 ]

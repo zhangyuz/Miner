@@ -7508,5 +7508,15 @@
     "close": 3.0,
     "volume": 1947156.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "BUR",
+    "open": 3.0499999523,
+    "high": 3.1500000954,
+    "low": 3.0199999809,
+    "close": 3.1199998856,
+    "volume": 2065455.0,
+    "wedge_status": "none"
   }
 ]

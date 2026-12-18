@@ -7508,5 +7508,15 @@
     "close": 26.3700008392,
     "volume": 1886726.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "OUST",
+    "open": 27.6749992371,
+    "high": 29.2299995422,
+    "low": 27.5,
+    "close": 29.0,
+    "volume": 2019847.0,
+    "wedge_status": "none"
   }
 ]

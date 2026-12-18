@@ -7508,5 +7508,15 @@
     "close": 1.7799999714,
     "volume": 1127797.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "NAGE",
+    "open": 1.7699999809,
+    "high": 1.9299999475,
+    "low": 1.7699999809,
+    "close": 1.9199999571,
+    "volume": 614733.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 7.3299999237,
     "volume": 303665.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "DTIL",
+    "open": 7.4600000381,
+    "high": 8.4600000381,
+    "low": 7.4600000381,
+    "close": 8.1199998856,
+    "volume": 618984.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 28.2800006866,
     "volume": 1328594.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "ENOV",
+    "open": 28.0,
+    "high": 28.2999992371,
+    "low": 27.2350006104,
+    "close": 27.6100006104,
+    "volume": 1414830.0,
+    "wedge_status": "none"
   }
 ]

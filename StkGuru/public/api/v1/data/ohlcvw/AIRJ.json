@@ -7508,5 +7508,15 @@
     "close": 1.2799999714,
     "volume": 884344.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "AIRJ",
+    "open": 1.3300000429,
+    "high": 1.4450000525,
+    "low": 1.3300000429,
+    "close": 1.3500000238,
+    "volume": 1344972.0,
+    "wedge_status": "none"
   }
 ]

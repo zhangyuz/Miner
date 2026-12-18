@@ -7508,5 +7508,15 @@
     "close": 175.5,
     "volume": 2299462.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "RVMD",
+    "open": 177.3000030518,
+    "high": 183.25,
+    "low": 177.3000030518,
+    "close": 181.5200042725,
+    "volume": 2940539.0,
+    "wedge_status": "none"
   }
 ]

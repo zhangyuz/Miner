@@ -7508,5 +7508,15 @@
     "close": 31.4500007629,
     "volume": 3239066.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "OPCH",
+    "open": 31.4500007629,
+    "high": 31.5,
+    "low": 31.4500007629,
+    "close": 31.4500007629,
+    "volume": 2393369.0,
+    "wedge_status": "none"
   }
 ]

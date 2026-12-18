@@ -7508,5 +7508,15 @@
     "close": 134.5,
     "volume": 752277.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "IDA",
+    "open": 134.1300048828,
+    "high": 136.25,
+    "low": 132.9850006104,
+    "close": 135.6100006104,
+    "volume": 498749.0,
+    "wedge_status": "none"
   }
 ]

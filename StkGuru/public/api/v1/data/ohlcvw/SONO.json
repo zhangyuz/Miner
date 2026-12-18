@@ -7508,5 +7508,15 @@
     "close": 19.1399993896,
     "volume": 2553919.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "SONO",
+    "open": 19.3799991608,
+    "high": 20.3199996948,
+    "low": 19.25,
+    "close": 19.4200000763,
+    "volume": 2802264.0,
+    "wedge_status": "none"
   }
 ]

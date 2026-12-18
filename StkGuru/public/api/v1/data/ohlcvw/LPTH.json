@@ -7508,5 +7508,15 @@
     "close": 6.25,
     "volume": 2296380.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "LPTH",
+    "open": 6.5,
+    "high": 7.0100002289,
+    "low": 6.4699997902,
+    "close": 6.9200000763,
+    "volume": 3331096.0,
+    "wedge_status": "none"
   }
 ]

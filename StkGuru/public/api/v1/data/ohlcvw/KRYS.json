@@ -7508,5 +7508,15 @@
     "close": 339.299987793,
     "volume": 427681.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "KRYS",
+    "open": 342.8800048828,
+    "high": 360.0,
+    "low": 339.3099975586,
+    "close": 357.25,
+    "volume": 294607.0,
+    "wedge_status": "none"
   }
 ]

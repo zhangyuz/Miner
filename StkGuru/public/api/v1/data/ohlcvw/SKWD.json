@@ -7508,5 +7508,15 @@
     "close": 59.6800003052,
     "volume": 323607.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "SKWD",
+    "open": 59.2750015259,
+    "high": 61.75,
+    "low": 58.8499984741,
+    "close": 61.7000007629,
+    "volume": 498458.0,
+    "wedge_status": "none"
   }
 ]

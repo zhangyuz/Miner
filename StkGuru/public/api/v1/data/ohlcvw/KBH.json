@@ -7508,5 +7508,15 @@
     "close": 40.0699996948,
     "volume": 2187806.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "KBH",
+    "open": 39.3300018311,
+    "high": 41.0,
+    "low": 39.0800018311,
+    "close": 40.5800018311,
+    "volume": 1912976.0,
+    "wedge_status": "none"
   }
 ]

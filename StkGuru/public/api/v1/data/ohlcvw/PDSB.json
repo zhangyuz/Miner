@@ -7508,5 +7508,15 @@
     "close": 0.472600013,
     "volume": 2773701.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "PDSB",
+    "open": 0.5,
+    "high": 0.5,
+    "low": 0.4253000021,
+    "close": 0.449000001,
+    "volume": 4156792.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 28.0,
     "volume": 2025949.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "BHF",
+    "open": 28.2700004578,
+    "high": 29.4500007629,
+    "low": 27.8899993896,
+    "close": 28.0699996948,
+    "volume": 2610986.0,
+    "wedge_status": "none"
   }
 ]

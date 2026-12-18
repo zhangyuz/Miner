@@ -7508,5 +7508,15 @@
     "close": 25.0300006866,
     "volume": 13545705.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "DOW",
+    "open": 25.5,
+    "high": 25.8950004578,
+    "low": 25.3700008392,
+    "close": 25.75,
+    "volume": 8063059.0,
+    "wedge_status": "none"
   }
 ]

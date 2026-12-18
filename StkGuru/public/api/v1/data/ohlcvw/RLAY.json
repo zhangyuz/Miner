@@ -7508,5 +7508,15 @@
     "close": 23.5599994659,
     "volume": 6755719.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "RLAY",
+    "open": 23.9349994659,
+    "high": 25.0249996185,
+    "low": 23.7999992371,
+    "close": 24.5,
+    "volume": 6084761.0,
+    "wedge_status": "none"
   }
 ]

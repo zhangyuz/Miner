@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,19,00,00,00,000000",
-    "ticker": "ASST",
-    "open": 43.2000007629,
-    "high": 43.5,
-    "low": 37.0999984741,
-    "close": 39.0,
-    "volume": 2228.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,20,00,00,00,000000",
     "ticker": "ASST",
     "open": 46.5,

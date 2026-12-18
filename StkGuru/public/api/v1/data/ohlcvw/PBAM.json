@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,19,00,00,00,000000",
-    "ticker": "PBAM",
-    "open": 33.9000015259,
-    "high": 34.0,
-    "low": 33.8100013733,
-    "close": 34.0,
-    "volume": 4800.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,20,00,00,00,000000",
     "ticker": "PBAM",
     "open": 34.0,

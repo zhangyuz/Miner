@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,19,00,00,00,000000",
-    "ticker": "PROP",
-    "open": 8.25,
-    "high": 8.25,
-    "low": 5.3099999428,
-    "close": 6.0,
-    "volume": 47600.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,20,00,00,00,000000",
     "ticker": "PROP",
     "open": 6.0100002289,

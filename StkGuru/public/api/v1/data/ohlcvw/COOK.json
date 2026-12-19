@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,20,00,00,00,000000",
-    "ticker": "COOK",
-    "open": 138.0,
-    "high": 144.5,
-    "low": 135.5,
-    "close": 136.0,
-    "volume": 7628.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,21,00,00,00,000000",
     "ticker": "COOK",
     "open": 136.5,

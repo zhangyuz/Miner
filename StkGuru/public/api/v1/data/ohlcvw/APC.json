@@ -1698,5 +1698,15 @@
     "close": 15.7899999619,
     "volume": 259629.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "APC",
+    "open": 15.8000001907,
+    "high": 16.3999996185,
+    "low": 15.6400003433,
+    "close": 16.25,
+    "volume": 226973.0,
+    "wedge_status": "none"
   }
 ]

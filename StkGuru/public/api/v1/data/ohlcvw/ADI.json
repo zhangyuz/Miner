@@ -7508,5 +7508,15 @@
     "close": 362.8599853516,
     "volume": 5181121.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "ADI",
+    "open": 355.0,
+    "high": 369.4599914551,
+    "low": 355.0,
+    "close": 367.1499938965,
+    "volume": 11482525.0,
+    "wedge_status": "none"
   }
 ]

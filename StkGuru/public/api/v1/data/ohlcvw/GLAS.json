@@ -7508,5 +7508,15 @@
     "close": 1.6000000238,
     "volume": 653427.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "GLAS",
+    "open": 1.5599999428,
+    "high": 1.6200000048,
+    "low": 1.1799999475,
+    "close": 1.3400000334,
+    "volume": 4602561.0,
+    "wedge_status": "none"
   }
 ]

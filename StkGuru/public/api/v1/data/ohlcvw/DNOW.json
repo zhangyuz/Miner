@@ -7508,5 +7508,15 @@
     "close": 12.8100004196,
     "volume": 1350137.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "DNOW",
+    "open": 12.75,
+    "high": 13.1800003052,
+    "low": 12.8050003052,
+    "close": 13.0900001526,
+    "volume": 2721427.0,
+    "wedge_status": "none"
   }
 ]

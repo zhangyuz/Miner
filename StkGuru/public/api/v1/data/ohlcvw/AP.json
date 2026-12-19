@@ -7508,5 +7508,15 @@
     "close": 6.5,
     "volume": 101644.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "AP",
+    "open": 6.4299998283,
+    "high": 7.0700001717,
+    "low": 6.4800000191,
+    "close": 7.0300002098,
+    "volume": 172119.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 19.6900005341,
     "volume": 1808946.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "RARE",
+    "open": 19.4699993134,
+    "high": 20.1399993896,
+    "low": 19.4699993134,
+    "close": 20.0,
+    "volume": 9098149.0,
+    "wedge_status": "none"
   }
 ]

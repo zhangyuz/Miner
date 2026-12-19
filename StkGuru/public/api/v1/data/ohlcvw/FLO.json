@@ -7508,5 +7508,15 @@
     "close": 4.2600002289,
     "volume": 9346581.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "FLO",
+    "open": 4.25,
+    "high": 4.4099998474,
+    "low": 4.2100000381,
+    "close": 4.3400001526,
+    "volume": 16053721.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 50.8899993896,
     "volume": 1028798.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "SMG",
+    "open": 50.6800003052,
+    "high": 52.0,
+    "low": 50.3899993896,
+    "close": 51.3600006104,
+    "volume": 1063931.0,
+    "wedge_status": "none"
   }
 ]

@@ -6208,5 +6208,15 @@
     "close": 77.3300018311,
     "volume": 1384809.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "LOAR",
+    "open": 77.0,
+    "high": 80.9850006104,
+    "low": 76.9800033569,
+    "close": 80.4000015259,
+    "volume": 2024313.0,
+    "wedge_status": "none"
   }
 ]

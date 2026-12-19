@@ -7508,5 +7508,15 @@
     "close": 13.5399999619,
     "volume": 59413.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "RMBI",
+    "open": 13.5,
+    "high": 13.8299999237,
+    "low": 13.5,
+    "close": 13.529999733,
+    "volume": 80924.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 27.1299991608,
     "volume": 6801034.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "INVH",
+    "open": 27.2299995422,
+    "high": 27.5,
+    "low": 27.0499992371,
+    "close": 27.0799999237,
+    "volume": 13868335.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 93.8199996948,
     "volume": 2612539.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "TROW",
+    "open": 94.2200012207,
+    "high": 94.7699966431,
+    "low": 93.75,
+    "close": 94.1299972534,
+    "volume": 2939546.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 5.7399997711,
     "volume": 487149.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "ANTX",
+    "open": 5.7150001526,
+    "high": 5.8526000977,
+    "low": 5.5117998123,
+    "close": 5.6199998856,
+    "volume": 596768.0,
+    "wedge_status": "drop"
   }
 ]

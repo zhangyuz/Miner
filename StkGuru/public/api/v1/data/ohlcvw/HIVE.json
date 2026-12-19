@@ -7508,5 +7508,15 @@
     "close": 1.4600000381,
     "volume": 8248672.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "HIVE",
+    "open": 1.4099999666,
+    "high": 1.625,
+    "low": 1.4099999666,
+    "close": 1.5800000429,
+    "volume": 20614037.0,
+    "wedge_status": "none"
   }
 ]

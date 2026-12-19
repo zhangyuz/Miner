@@ -7508,5 +7508,15 @@
     "close": 6.1199998856,
     "volume": 5084209.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "GENI",
+    "open": 6.125,
+    "high": 6.5850000381,
+    "low": 6.0850000381,
+    "close": 6.4600000381,
+    "volume": 7192494.0,
+    "wedge_status": "none"
   }
 ]

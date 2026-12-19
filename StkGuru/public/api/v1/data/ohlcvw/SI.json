@@ -3048,5 +3048,15 @@
     "close": 24.75,
     "volume": 131444.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "SI",
+    "open": 24.75,
+    "high": 25.4088993073,
+    "low": 23.7800006866,
+    "close": 24.4300003052,
+    "volume": 182997.0,
+    "wedge_status": "none"
   }
 ]

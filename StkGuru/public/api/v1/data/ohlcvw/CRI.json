@@ -7508,5 +7508,15 @@
     "close": 32.3400001526,
     "volume": 1269544.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "CRI",
+    "open": 32.4099998474,
+    "high": 34.0,
+    "low": 32.2949981689,
+    "close": 33.7299995422,
+    "volume": 1338321.0,
+    "wedge_status": "none"
   }
 ]

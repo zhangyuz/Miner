@@ -7508,5 +7508,15 @@
     "close": 166.1499938965,
     "volume": 165485.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "PSMT",
+    "open": 166.3200073242,
+    "high": 169.2687072754,
+    "low": 166.2799987793,
+    "close": 167.0,
+    "volume": 557820.0,
+    "wedge_status": "none"
   }
 ]

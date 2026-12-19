@@ -7508,5 +7508,15 @@
     "close": 70.0100021362,
     "volume": 886273.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "TDW",
+    "open": 69.5,
+    "high": 71.8300018311,
+    "low": 69.4000015259,
+    "close": 71.0100021362,
+    "volume": 1188386.0,
+    "wedge_status": "none"
   }
 ]

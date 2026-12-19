@@ -4648,5 +4648,15 @@
     "close": 6.5300002098,
     "volume": 73441.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "BALY",
+    "open": 6.6100001335,
+    "high": 7.6686000824,
+    "low": 6.6739997864,
+    "close": 7.3899998665,
+    "volume": 153573.0,
+    "wedge_status": "none"
   }
 ]

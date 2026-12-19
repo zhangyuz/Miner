@@ -7508,5 +7508,15 @@
     "close": 9.8699998856,
     "volume": 1642840.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "VIR",
+    "open": 9.720000267,
+    "high": 9.75,
+    "low": 9.3000001907,
+    "close": 9.3299999237,
+    "volume": 7240806.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 5.25,
     "volume": 132910.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "DIBS",
+    "open": 5.2699999809,
+    "high": 5.4699997902,
+    "low": 5.2699999809,
+    "close": 5.3600001335,
+    "volume": 150065.0,
+    "wedge_status": "pop"
   }
 ]

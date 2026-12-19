@@ -5088,5 +5088,15 @@
     "close": 50.8699989319,
     "volume": 62106.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "CBNA",
+    "open": 50.4399986267,
+    "high": 51.8899993896,
+    "low": 50.2200012207,
+    "close": 51.0,
+    "volume": 91612.0,
+    "wedge_status": "pop"
   }
 ]

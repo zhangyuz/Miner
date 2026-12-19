@@ -7508,5 +7508,15 @@
     "close": 26.9400005341,
     "volume": 2582745.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "COGT",
+    "open": 26.9400005341,
+    "high": 26.9950008392,
+    "low": 26.25,
+    "close": 26.3700008392,
+    "volume": 4605642.0,
+    "wedge_status": "none"
   }
 ]

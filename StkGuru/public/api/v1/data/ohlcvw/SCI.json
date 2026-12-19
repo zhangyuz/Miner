@@ -7508,5 +7508,15 @@
     "close": 72.5800018311,
     "volume": 993964.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "SCI",
+    "open": 72.75,
+    "high": 74.0100021362,
+    "low": 72.5999984741,
+    "close": 73.5,
+    "volume": 2037120.0,
+    "wedge_status": "pop"
   }
 ]

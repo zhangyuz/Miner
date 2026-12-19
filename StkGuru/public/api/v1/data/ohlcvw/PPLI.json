@@ -7508,5 +7508,15 @@
     "close": 40.25,
     "volume": 815303.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "PPLI",
+    "open": 40.2799987793,
+    "high": 41.3800010681,
+    "low": 39.9300003052,
+    "close": 40.8199996948,
+    "volume": 1214816.0,
+    "wedge_status": "none"
   }
 ]

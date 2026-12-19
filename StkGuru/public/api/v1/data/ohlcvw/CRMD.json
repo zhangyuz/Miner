@@ -7508,5 +7508,15 @@
     "close": 5.6100001335,
     "volume": 1236906.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "CRMD",
+    "open": 5.5,
+    "high": 5.7049999237,
+    "low": 5.5,
+    "close": 5.5599999428,
+    "volume": 1747198.0,
+    "wedge_status": "none"
   }
 ]

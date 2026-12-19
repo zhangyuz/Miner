@@ -7508,5 +7508,15 @@
     "close": 64.3399963379,
     "volume": 516036.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "AGO",
+    "open": 64.5,
+    "high": 65.4899978638,
+    "low": 64.3899993896,
+    "close": 64.9199981689,
+    "volume": 1368389.0,
+    "wedge_status": "none"
   }
 ]

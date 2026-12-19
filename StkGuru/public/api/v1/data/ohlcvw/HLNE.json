@@ -7508,5 +7508,15 @@
     "close": 75.2300033569,
     "volume": 591250.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "HLNE",
+    "open": 75.5299987793,
+    "high": 76.3499984741,
+    "low": 75.25,
+    "close": 75.4899978638,
+    "volume": 1250996.0,
+    "wedge_status": "none"
   }
 ]

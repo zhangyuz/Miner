@@ -7508,5 +7508,15 @@
     "close": 33.2799987793,
     "volume": 215500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "PAHC",
+    "open": 33.25,
+    "high": 34.6699981689,
+    "low": 32.9790000916,
+    "close": 34.4500007629,
+    "volume": 334349.0,
+    "wedge_status": "none"
   }
 ]

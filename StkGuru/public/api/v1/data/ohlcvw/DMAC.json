@@ -7508,5 +7508,15 @@
     "close": 9.5200004578,
     "volume": 273646.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "DMAC",
+    "open": 9.4099998474,
+    "high": 9.5200004578,
+    "low": 8.9200000763,
+    "close": 9.1800003052,
+    "volume": 352751.0,
+    "wedge_status": "none"
   }
 ]

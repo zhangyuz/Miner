@@ -7508,5 +7508,15 @@
     "close": 0.719900012,
     "volume": 15581624.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "XRX",
+    "open": 0.6992999911,
+    "high": 0.7572000027,
+    "low": 0.6632000208,
+    "close": 0.75,
+    "volume": 12497362.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 1.5700000525,
     "volume": 457719.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "NCMI",
+    "open": 1.5499999523,
+    "high": 1.6399999857,
+    "low": 1.5349999666,
+    "close": 1.6100000143,
+    "volume": 461030.0,
+    "wedge_status": "none"
   }
 ]

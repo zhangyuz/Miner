@@ -7508,5 +7508,15 @@
     "close": 7.9000000954,
     "volume": 928965.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "NRDS",
+    "open": 7.8299999237,
+    "high": 8.0249996185,
+    "low": 7.3400001526,
+    "close": 7.8899998665,
+    "volume": 898593.0,
+    "wedge_status": "none"
   }
 ]

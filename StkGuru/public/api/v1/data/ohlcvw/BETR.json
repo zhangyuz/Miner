@@ -7508,5 +7508,15 @@
     "close": 10.0900001526,
     "volume": 620070.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "BETR",
+    "open": 9.970000267,
+    "high": 11.3850002289,
+    "low": 9.970000267,
+    "close": 10.9099998474,
+    "volume": 545709.0,
+    "wedge_status": "none"
   }
 ]

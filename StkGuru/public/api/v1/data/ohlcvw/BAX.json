@@ -7508,5 +7508,15 @@
     "close": 25.5,
     "volume": 4994345.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "BAX",
+    "open": 25.4699993134,
+    "high": 26.0300006866,
+    "low": 25.3799991608,
+    "close": 25.75,
+    "volume": 6783589.0,
+    "wedge_status": "none"
   }
 ]

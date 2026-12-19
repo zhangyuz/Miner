@@ -7508,5 +7508,15 @@
     "close": 7.0599999428,
     "volume": 973390.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "EMBC",
+    "open": 7.0100002289,
+    "high": 7.5199999809,
+    "low": 7.0100002289,
+    "close": 7.5,
+    "volume": 1787248.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 9.5,
     "volume": 3073831.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "PWP",
+    "open": 8.8000001907,
+    "high": 9.1099996567,
+    "low": 6.7049999237,
+    "close": 7.9000000954,
+    "volume": 12362111.0,
+    "wedge_status": "none"
   }
 ]

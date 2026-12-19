@@ -7508,5 +7508,15 @@
     "close": 31.0200004578,
     "volume": 1353006.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "FIBK",
+    "open": 31.1200008392,
+    "high": 31.4449996948,
+    "low": 31.0,
+    "close": 31.1200008392,
+    "volume": 2989326.0,
+    "wedge_status": "none"
   }
 ]

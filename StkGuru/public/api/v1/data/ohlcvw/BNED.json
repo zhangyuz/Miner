@@ -7508,5 +7508,15 @@
     "close": 16.6800003052,
     "volume": 380152.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "BNED",
+    "open": 16.5100002289,
+    "high": 17.0,
+    "low": 16.6299991608,
+    "close": 16.6700000763,
+    "volume": 478783.0,
+    "wedge_status": "none"
   }
 ]

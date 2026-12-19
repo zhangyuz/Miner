@@ -7508,5 +7508,15 @@
     "close": 361.25,
     "volume": 396165.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "WWD",
+    "open": 355.0,
+    "high": 368.2900085449,
+    "low": 355.0,
+    "close": 364.1700134277,
+    "volume": 887732.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 52.75,
     "volume": 89441.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "RGR",
+    "open": 52.5699996948,
+    "high": 54.6500015259,
+    "low": 52.8950004578,
+    "close": 54.0200004578,
+    "volume": 219633.0,
+    "wedge_status": "none"
   }
 ]

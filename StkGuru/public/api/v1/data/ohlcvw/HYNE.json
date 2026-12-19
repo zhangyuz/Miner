@@ -2168,5 +2168,15 @@
     "close": 17.9400005341,
     "volume": 63852.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "HYNE",
+    "open": 17.7800006866,
+    "high": 18.0,
+    "low": 17.7099990845,
+    "close": 17.9500007629,
+    "volume": 104841.0,
+    "wedge_status": "none"
   }
 ]

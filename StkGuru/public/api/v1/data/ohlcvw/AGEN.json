@@ -7508,5 +7508,15 @@
     "close": 7.5599999428,
     "volume": 978396.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "AGEN",
+    "open": 7.5,
+    "high": 7.5373001099,
+    "low": 6.8499999046,
+    "close": 6.9099998474,
+    "volume": 736457.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 29.0699996948,
     "volume": 787618.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "CLDX",
+    "open": 29.0,
+    "high": 29.1800003052,
+    "low": 28.0599994659,
+    "close": 28.2900009155,
+    "volume": 2293024.0,
+    "wedge_status": "none"
   }
 ]

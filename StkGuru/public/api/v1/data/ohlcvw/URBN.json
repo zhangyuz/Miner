@@ -7508,5 +7508,15 @@
     "close": 70.7699966431,
     "volume": 1313230.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "URBN",
+    "open": 70.5299987793,
+    "high": 71.5,
+    "low": 69.6299972534,
+    "close": 69.75,
+    "volume": 3794711.0,
+    "wedge_status": "none"
   }
 ]

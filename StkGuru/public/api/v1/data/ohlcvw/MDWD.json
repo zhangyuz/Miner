@@ -7508,5 +7508,15 @@
     "close": 12.4099998474,
     "volume": 174157.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "MDWD",
+    "open": 12.470000267,
+    "high": 12.6499996185,
+    "low": 12.0,
+    "close": 12.279999733,
+    "volume": 283412.0,
+    "wedge_status": "none"
   }
 ]

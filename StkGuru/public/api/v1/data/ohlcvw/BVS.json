@@ -7508,5 +7508,15 @@
     "close": 10.5,
     "volume": 315465.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "BVS",
+    "open": 10.4799995422,
+    "high": 11.0799999237,
+    "low": 10.4799995422,
+    "close": 10.9300003052,
+    "volume": 897165.0,
+    "wedge_status": "none"
   }
 ]

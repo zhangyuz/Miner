@@ -1078,5 +1078,15 @@
     "close": 18.0799999237,
     "volume": 20963940.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "FRVO",
+    "open": 17.8383998871,
+    "high": 18.5149993896,
+    "low": 17.5,
+    "close": 17.5799999237,
+    "volume": 11746238.0,
+    "wedge_status": "none"
   }
 ]

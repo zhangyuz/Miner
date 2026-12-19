@@ -7508,5 +7508,15 @@
     "close": 298.7699890137,
     "volume": 175040.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "MYRG",
+    "open": 297.0899963379,
+    "high": 305.5,
+    "low": 293.4549865723,
+    "close": 304.1900024414,
+    "volume": 636989.0,
+    "wedge_status": "none"
   }
 ]

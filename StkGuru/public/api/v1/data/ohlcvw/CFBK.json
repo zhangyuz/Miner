@@ -7508,5 +7508,15 @@
     "close": 31.7600002289,
     "volume": 65107.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "CFBK",
+    "open": 31.8899993896,
+    "high": 32.5800018311,
+    "low": 31.3400001526,
+    "close": 31.5,
+    "volume": 51358.0,
+    "wedge_status": "none"
   }
 ]

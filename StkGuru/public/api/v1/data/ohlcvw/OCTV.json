@@ -1018,5 +1018,15 @@
     "close": 21.1000003815,
     "volume": 3200117.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "OCTV",
+    "open": 21.1000003815,
+    "high": 21.5300006866,
+    "low": 20.8626003265,
+    "close": 21.0,
+    "volume": 4580626.0,
+    "wedge_status": "none"
   }
 ]

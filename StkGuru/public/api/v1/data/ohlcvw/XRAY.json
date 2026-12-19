@@ -7508,5 +7508,15 @@
     "close": 7.4499998093,
     "volume": 5463007.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "XRAY",
+    "open": 7.4499998093,
+    "high": 7.839799881,
+    "low": 7.3949999809,
+    "close": 7.6700000763,
+    "volume": 6063025.0,
+    "wedge_status": "none"
   }
 ]

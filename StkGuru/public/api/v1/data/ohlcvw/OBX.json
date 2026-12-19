@@ -578,5 +578,15 @@
     "close": 17.7700004578,
     "volume": 1023822.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "OBX",
+    "open": 17.5,
+    "high": 18.25,
+    "low": 14.8299999237,
+    "close": 15.0,
+    "volume": 3346601.0,
+    "wedge_status": "drop"
   }
 ]

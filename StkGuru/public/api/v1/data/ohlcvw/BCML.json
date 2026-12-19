@@ -7508,5 +7508,15 @@
     "close": 26.8099994659,
     "volume": 75033.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "BCML",
+    "open": 26.7000007629,
+    "high": 27.25,
+    "low": 26.6000003815,
+    "close": 26.8199996948,
+    "volume": 105776.0,
+    "wedge_status": "none"
   }
 ]

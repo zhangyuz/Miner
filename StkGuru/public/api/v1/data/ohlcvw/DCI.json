@@ -7508,5 +7508,15 @@
     "close": 86.1900024414,
     "volume": 930470.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "DCI",
+    "open": 86.5,
+    "high": 87.7799987793,
+    "low": 86.1699981689,
+    "close": 86.3600006104,
+    "volume": 3614095.0,
+    "wedge_status": "none"
   }
 ]

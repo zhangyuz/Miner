@@ -7508,5 +7508,15 @@
     "close": 35.6199989319,
     "volume": 199717.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "CTRN",
+    "open": 35.4000015259,
+    "high": 37.6399993896,
+    "low": 35.4000015259,
+    "close": 37.25,
+    "volume": 334065.0,
+    "wedge_status": "none"
   }
 ]

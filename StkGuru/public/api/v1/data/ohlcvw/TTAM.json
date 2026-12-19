@@ -4238,5 +4238,15 @@
     "close": 9.9799995422,
     "volume": 717821.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "TTAM",
+    "open": 9.8900003433,
+    "high": 10.1099996567,
+    "low": 9.8000001907,
+    "close": 9.8999996185,
+    "volume": 413487.0,
+    "wedge_status": "none"
   }
 ]

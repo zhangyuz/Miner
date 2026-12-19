@@ -7508,5 +7508,15 @@
     "close": 29.6700000763,
     "volume": 5346243.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "RXO",
+    "open": 29.7000007629,
+    "high": 30.0,
+    "low": 29.3899993896,
+    "close": 29.3999996185,
+    "volume": 4829472.0,
+    "wedge_status": "none"
   }
 ]

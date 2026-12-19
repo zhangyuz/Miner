@@ -7508,5 +7508,15 @@
     "close": 19.5,
     "volume": 208994.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "KE",
+    "open": 19.1399993896,
+    "high": 19.7199993134,
+    "low": 18.5949993134,
+    "close": 19.3400001526,
+    "volume": 278168.0,
+    "wedge_status": "none"
   }
 ]

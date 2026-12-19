@@ -7508,5 +7508,15 @@
     "close": 93.0,
     "volume": 352559.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "EXPO",
+    "open": 93.8799972534,
+    "high": 95.2499008179,
+    "low": 93.2600021362,
+    "close": 94.0400009155,
+    "volume": 1061628.0,
+    "wedge_status": "none"
   }
 ]

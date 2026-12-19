@@ -3158,5 +3158,15 @@
     "close": 66.7300033569,
     "volume": 596657.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "AUGO",
+    "open": 63.6699981689,
+    "high": 66.5899963379,
+    "low": 63.5,
+    "close": 66.4899978638,
+    "volume": 549267.0,
+    "wedge_status": "none"
   }
 ]

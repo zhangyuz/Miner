@@ -7508,5 +7508,15 @@
     "close": 12.6800003052,
     "volume": 462452.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "CARS",
+    "open": 12.7100000381,
+    "high": 13.0,
+    "low": 12.5200004578,
+    "close": 12.8299999237,
+    "volume": 1266096.0,
+    "wedge_status": "none"
   }
 ]

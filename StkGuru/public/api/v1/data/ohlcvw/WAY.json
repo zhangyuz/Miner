@@ -5908,5 +5908,15 @@
     "close": 27.75,
     "volume": 1281446.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "WAY",
+    "open": 27.75,
+    "high": 28.8899993896,
+    "low": 27.75,
+    "close": 28.3700008392,
+    "volume": 4776210.0,
+    "wedge_status": "none"
   }
 ]

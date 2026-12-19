@@ -7508,5 +7508,15 @@
     "close": 45.8899993896,
     "volume": 305244.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "HMN",
+    "open": 46.0600013733,
+    "high": 46.7550010681,
+    "low": 45.6049995422,
+    "close": 45.75,
+    "volume": 546358.0,
+    "wedge_status": "none"
   }
 ]

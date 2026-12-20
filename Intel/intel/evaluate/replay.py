@@ -15,6 +15,7 @@ import argparse
 import logging
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from pymongo import MongoClient
 from pymongo.database import Database
@@ -24,6 +25,7 @@ from intel.config.defaults import IntelSettings
 from intel.evaluate.replay_data import (REPLAY_THEMES, Fetched, ReplayPlan, ReplayTheme, fetch_all, fetch_points,
                                         fetch_windows, load_plan, read_points, settings_with_cache, theme_id,
                                         write_points)
+from intel.evaluate.replay_nodes import NodePool, check_node, load_nodes
 from intel.evaluate.replay_report import run_replay, write_outputs
 from intel.evaluate.replay_run import BarIndex
 from intel.ingest.gdelt import GdeltClient
@@ -31,18 +33,29 @@ from intel.scoring.price import load_span
 
 log = logging.getLogger(__name__)
 
+NODE_STATE = 'nodes-state.json'
+
 __all__ = ['Fetched', 'ReplayPlan', 'ReplayTheme', 'fetch_all', 'fetch_points', 'fetch_windows', 'load_plan',
            'main', 'replay_bars', 'settings_with_cache', 'theme_id']
 
 
 def _fetch(args: argparse.Namespace) -> int:
     plan = load_plan(args.themes)
-    settings = settings_with_cache(args.cache, min_interval_s=args.min_interval)
-    got = fetch_all(GdeltClient(settings), plan, settings, until=args.until)
+    settings = settings_with_cache(args.cache, min_interval_s=args.min_interval, window_days=args.window_days)
+    pool = NodePool(load_nodes(args.nodes), Path(args.cache) / NODE_STATE, settings, until=args.until) \
+        if args.nodes else None
+    got = fetch_all(GdeltClient(settings, session=pool), plan, settings, until=args.until)
     log.info('fetched %d themes; missing %s', len(got.points), got.missing)
     if args.out:
         write_points(args.out, got)
     return 1 if got.missing else 0
+
+
+def _check_nodes(args: argparse.Namespace) -> int:
+    answers = {node.name: check_node(node, DEFAULTS.gdelt_client.base_url) for node in load_nodes(args.nodes)}
+    for name, answer in answers.items():
+        log.info('%s: %s', name, answer)
+    return 0 if set(answers.values()) == {'ok'} else 1
 
 
 BAR_LEAD_DAYS = 120
@@ -92,7 +105,12 @@ def _parser() -> argparse.ArgumentParser:
     fetch.add_argument('--min-interval', type=_spacing, help='seconds between GDELT requests (>= the default)')
     fetch.add_argument('--out', help='write the fetched points to this JSON file')
     fetch.add_argument('--until', type=_utc, help='stop when a cool-off would end after this ISO time')
+    fetch.add_argument('--nodes', help='JSON list of machines to send from: [{"name": "v1", "ssh": "user@host"}]')
+    fetch.add_argument('--window-days', type=int, help='longest span of one request')
     fetch.set_defaults(run=_fetch)
+    check = sub.add_parser('check-nodes', help='test ssh, python3 and the route to GDELT; sends no GDELT request')
+    check.add_argument('--nodes', required=True)
+    check.set_defaults(run=_check_nodes)
     run = sub.add_parser('run', help='replay from fetched points and daily bars; write the results')
     run.add_argument('--themes', default=str(REPLAY_THEMES))
     run.add_argument('--points', required=True, help='JSON file written by fetch --out')

@@ -1118,6 +1118,8 @@ class ReplayCfg(Section):
     ``max_keywords``: OR terms per replay query at most (lighter GDELT queries).
     ``client_attempts``: tries per replay request; a rate limit then pauses the whole fetch for the next of
     ``cool_off_minutes`` (the last repeats; a success starts over).
+    ``max_rate_limits_in_a_row``: the fetch gives up after this many refusals without a success.
+    ``node_rest_minutes``: how long the machine that was rate limited rests, growing with each refusal.
     ``share_scale``: GDELT daily share times this is the replay's ``mentions_w`` (articles per 100k monitored).
     ``horizons``: forward sessions graded (the live ``Call`` grades 5 and 20).
     ``block_horizons``: intervals treat calls in blocks of whole weeks spanning at least this many horizons as one
@@ -1132,6 +1134,8 @@ class ReplayCfg(Section):
     max_keywords: Count = 3
     client_attempts: Count = 1
     cool_off_minutes: tuple[Positive, ...] = (15.0, 30.0, 60.0)
+    max_rate_limits_in_a_row: Count = 8
+    node_rest_minutes: tuple[Positive, ...] = (60.0, 120.0, 240.0)
     share_scale: Positive = 100_000.0
     horizons: tuple[Count, ...] = (5, 20)
     block_horizons: Count = 2

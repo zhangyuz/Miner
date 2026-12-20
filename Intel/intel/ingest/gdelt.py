@@ -206,8 +206,24 @@ class GdeltRateLimited(GdeltError):
     """Retries ran out on GDELT's rate limit. Callers should stop the run, not try the next query."""
 
 
+class GdeltBlocked(GdeltError):
+    """GDELT refuses this client (401/403), or nothing is left to ask with. Stop; asking again makes it worse."""
+
+
+class GdeltCoarseResolution(GdeltError):
+    """GDELT answered with buckets longer than asked for; the same window will always do so."""
+
+
 class GdeltDeadlineExceeded(GdeltError):
     """The caller's deadline passed (or the next wait would pass it); nothing was slept or sent."""
+
+
+BLOCKED_STATUSES = (401, 403)
+
+
+def is_rate_limited(status: int, text: str) -> bool:
+    """A 429, or GDELT's limit notice sent as plain text with another status."""
+    return status == 429 or (not text.lstrip().startswith('{') and 'limit requests' in text.lower())
 
 
 class _Transient(Exception):
@@ -368,10 +384,12 @@ class GdeltClient:
         except requests.RequestException as exc:
             raise _Transient(f'{type(exc).__name__}') from exc
         status, text = resp.status_code, (resp.text or '').strip()
-        if status == 429 or (not text.startswith('{') and 'limit requests' in text.lower()):
+        if is_rate_limited(status, text):
             raise _Transient(f'HTTP {status} rate limited', rate_limited=True)
         if status >= 500:
             raise _Transient(f'HTTP {status}')
+        if status in BLOCKED_STATUSES:
+            raise GdeltBlocked(f'GDELT HTTP {status}')
         if status != 200:
             raise GdeltQueryError(f'GDELT HTTP {status}: {_scrub(text)}')
         if not text:
@@ -408,7 +426,7 @@ def _parse(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
             got = _infer_resolution([r[0] for r in rows])
             log.warning('unknown GDELT date_resolution %r; timestamps suggest %s', label, got)
         if _STEP[got] > _STEP[wanted]:
-            raise GdeltError(f'GDELT returned {got} buckets, {wanted} requested')
+            raise GdeltCoarseResolution(f'GDELT returned {got} buckets, {wanted} requested')
     return rows
 
 

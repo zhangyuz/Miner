@@ -555,14 +555,15 @@ class MarketDataShovel(SingletonParent):
                 checked = False
                 continue
             values = {k: float(v) for k, v in final.loc[[key]].iloc[0].items()}
-            if abs(values['close'] / bar['close'] - 1) > self.SETTLE_MAX_CLOSE_MOVE:
-                _logger.warning('Close of %s on %s moved from %s to %s: not settled', *key, bar['close'], values['close'])
+            stored = {k: float('nan') if bar.get(k) is None else bar[k] for k in self.OHLCV}
+            if abs(values['close'] / stored['close'] - 1) > self.SETTLE_MAX_CLOSE_MOVE:
+                _logger.warning('Close of %s on %s moved from %s to %s: not settled', *key, stored['close'], values['close'])
                 checked = False
                 continue
-            if np.allclose([values[k] for k in self.OHLCV], [bar[k] for k in self.OHLCV], rtol=1e-6, atol=0):
+            if np.allclose([values[k] for k in self.OHLCV], [stored[k] for k in self.OHLCV], rtol=1e-6, atol=0):
                 continue
             ops.append(UpdateOne({'_id': bar['_id']}, {'$set': values}))
-            if first_changed_close is None and not np.isclose(values['close'], bar['close'], rtol=1e-6, atol=0):
+            if first_changed_close is None and not np.isclose(values['close'], stored['close'], rtol=1e-6, atol=0):
                 first_changed_close = bar['trade_date']
         if first_changed_close:   # before the closes: a run that dies in between is redone by the next one
             TickerDailyInfo._get_collection().update_many(

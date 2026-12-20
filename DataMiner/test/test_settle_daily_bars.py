@@ -144,6 +144,17 @@ class SettleDailyBarsTest(unittest.TestCase):
         self.assertEqual(self.ohlcv('NFLX'), (1100.0, 1110.0, 1090.0, 1102.9, 10))
         self.assertEqual((result.corrected, result.unresolved), (0, ['NFLX']))
 
+    def test_a_bar_stored_without_prices_is_filled_in(self):
+        # 13 tickers on 2026-09-03 were stored with empty OHLC
+        self.store('ROKU', '20261218', (None, None, None, None, 2026722.0), sma20=float('nan'))
+        self.store('BARE', '20261218', (1.0, 1.0, 1.0, 1.0, 1))
+        self.db.ticker_daily_info.update_one({'ticker': 'BARE'}, {'$unset': {'close': ''}})
+        final = (90.0, 92.0, 89.0, 91.0, 2026800)
+        result = self.settle(yahoo(ROKU={'20261218': final}, BARE={'20261218': final}))
+        self.assertEqual((self.ohlcv('ROKU'), self.ohlcv('BARE')), (final, final))
+        self.assertEqual((result.corrected, result.reclosed, result.unresolved), (2, ['BARE', 'ROKU'], []))
+        self.assertNotIn('sma20', self.bar('ROKU'))
+
     def test_missing_or_incomplete_yahoo_rows_leave_the_bar_for_the_next_run(self):
         nan = float('nan')
         for t in ('GONE', 'HALF', 'GOOD'):

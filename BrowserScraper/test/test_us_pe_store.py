@@ -93,6 +93,14 @@ class UsPeStoreTest(unittest.TestCase):
         self.assertEqual(self.stored(), [('1102', 25.0, 1.0), ('1217', 24.145, 15.35), ('1218', 24.707, -14.07)])
         self.assertEqual(self.pages_read, 1)
 
+    def test_the_date_range_includes_both_ends_and_rows_are_shown(self):
+        rows = page(*((f'2026-12-{d}', '24.0', '1.0%') for d in (18, 17, 16, 15)))
+        with patch.object(self.scraper, '_iter_pe_pages', return_value=iter([rows])):
+            self.scraper.update_idx_pe_to_db('spx', start_date='2026,12,16,00,00,00,000000',
+                                             end_date='2026,12,17,00,00,00,000000')
+        shown = MarketPe.series('spx', datetime(2026, 1, 1), datetime(2026, 12, 31))
+        self.assertEqual([d.trade_date.day for d in shown], [16, 17])
+
     def test_other_indexes_keep_their_rows(self):
         MarketPe(idx='ndx', trade_date=datetime(2026, 12, 18), pe=26.43, yoy_change=-22.0).save()
         self.update(page(('2026-12-18', '24.707', '-14.07%')))

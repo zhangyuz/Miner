@@ -110,6 +110,13 @@ class SettleDailyBarsTest(unittest.TestCase):
         self.assertEqual((self.download.call_args.kwargs['start'], self.download.call_args.kwargs['end']),
                          ('2026-12-16', '2026-12-18'))
 
+    def test_a_long_repair_asks_the_calendar_far_enough_back(self):
+        sessions = [d.strftime('%Y%m%d') for d in pd.bdate_range('2026-09-01', '2026-12-18')][::-1]
+        self.calendar.us_trade_dates_since.side_effect = lambda start: [d for d in sessions if d > start]
+        oldest = sessions[39]
+        self.store('AME', oldest, (1.0, 1.0, 1.0, 1.0, 1), datetime.strptime(oldest + '2230+0000', '%Y%m%d%H%M%z'))
+        self.assertEqual(self.settle(yahoo(AME={oldest: (1.0, 2.0, 1.0, 1.0, 1)}), sessions=40).corrected, 1)
+
     def test_bars_fetched_after_their_session_was_final_are_left_alone(self):
         next_morning = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
         self.store('LATE', '20261218', (1.0, 1.0, 1.0, 1.0, 1), next_morning)

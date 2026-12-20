@@ -504,7 +504,6 @@ class StageState(Contract):
     last_ok_at: UtcDatetime | None = None
     last_error: str = ''
     last_error_at: UtcDatetime | None = None
-    alerted: bool = False
     watermark: UtcDatetime | None = None
     data: dict[str, Any] = {}
 

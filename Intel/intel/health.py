@@ -138,9 +138,9 @@ def _down_message(state: StageState, threshold: str, now: datetime) -> tuple[str
     return subject, body
 
 
-def _up_message(state: StageState, reported: datetime | None, now: datetime) -> tuple[str, str]:
+def _up_message(state: StageState, reported: datetime, now: datetime) -> tuple[str, str]:
     subject = f'Intel: {state.name} recovered'
-    body = (f'Stage {state.name} is running again.\nChecked: {_fmt(now)}\n'
+    body = (f'An outage of stage {state.name} is over.\nChecked: {_fmt(now)}\n'
             f'Reported down: {_fmt(reported)}\nLast success: {_fmt(state.last_ok_at)}\n'
             f'Last error: {_fmt(state.last_error_at)} {state.last_error}\n')
     return subject, body
@@ -190,6 +190,7 @@ def _thresholds(settings: IntelSettings, now: datetime) -> dict[str, _Threshold]
     return out
 
 
+_RECOVERIES_KEPT = 5
 _OPTIONAL_STAGES = ('discord_bot',)
 
 
@@ -200,6 +201,21 @@ def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:
                     if name not in _OPTIONAL_STAGES])
 
 
+def _recoveries(db: Database, state: StageState, current: str | None, now: datetime, receivers: list[str],
+                send: Send, stale_after: timedelta) -> list[Alert]:
+    """Mail the end of each of the stage's newest ``_RECOVERIES_KEPT`` outages but the ``current`` one, oldest
+    first, once: also of an outage whose own mail never left. The outage's alert row says one is due."""
+    outages = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{state.name}:down'},
+                   sort=[('created_at', -1)], limit=_RECOVERIES_KEPT)
+    sent = []
+    for outage in reversed(outages):
+        if outage.alert_id != current:
+            _, alert = _deliver(db, f'{outage.alert_id}:recovered', f'{state.name}:up',
+                                *_up_message(state, outage.created_at, now), now, receivers, send, stale_after)
+            sent += [alert] if alert is not None else []
+    return sent
+
+
 def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                 receivers: list[str] | None = None) -> list[Alert]:
     """Alert stages down past their threshold (once per outage) and recovered ones (once).
@@ -207,9 +223,7 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     Interval stages (``health.stale_minutes``) are down after that many minutes without a
     successful round; the daily and evening weekday stages (``daily_slots``) when their last weekday slot
     is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
-    The down alert is keyed by the outage (``last_ok_at``), so ``alerted`` left set by an
-    unsent recovery never hides a later outage. ``alerted`` is set before the mail goes out: a recovery is
-    due after every outage found, and tells of one whose own mail never left.
+    The down alert is keyed by the outage (``last_ok_at``).
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
@@ -222,26 +236,13 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
             continue
         reference = state.last_ok_at or state.since
         down = reference is None or reference < threshold.deadline
+        aid = alert_id(AlertKind.HEALTH, f"{name}:{state.last_ok_at.isoformat() if state.last_ok_at else 'never'}")
+        out += _recoveries(db, state, aid if down else None, now, receivers, send, stale_after)
         if down:
-            if not state.alerted:
-                set_fields(db, StageState, _key(name), alerted=True)
-            since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
-            aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')
             _, alert = _deliver(db, aid, f'{name}:down', *_down_message(state, threshold.text, now),
                                 now, receivers, send, stale_after)
-        elif not down and state.alerted:
-            latest = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{name}:down'},
-                          sort=[('created_at', -1)], limit=1)
-            base = latest[0].alert_id if latest else alert_id(AlertKind.HEALTH, f'{name}:unknown')
-            reported = latest[0].created_at if latest else None
-            settled, alert = _deliver(db, f'{base}:recovered', f'{name}:up', *_up_message(state, reported, now),
-                                      now, receivers, send, stale_after)
-            if settled:
-                set_fields(db, StageState, _key(name), alerted=False)
-        else:
-            continue
-        if alert is not None:
-            out.append(alert)
+            if alert is not None:
+                out.append(alert)
     return out
 
 

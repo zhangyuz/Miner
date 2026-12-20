@@ -60,12 +60,12 @@ class HealthTest(IntelDbTestCase):
 
     def test_record_ok_and_error_keep_other_fields(self):
         record_ok(self.db, 'x', now=T0)
-        set_fields(self.db, StageState, {'name': 'x'}, alerted=True, watermark=T0)
+        set_fields(self.db, StageState, {'name': 'x'}, watermark=T0)
         record_error(self.db, 'x', 'e' * 2000, now=minutes(1))
         record_ok(self.db, 'x', now=minutes(2))
         s = self.state()
-        self.assertEqual((s.last_ok_at, s.last_error_at, s.alerted, s.watermark),
-                         (minutes(2), minutes(1), True, T0))
+        self.assertEqual((s.last_ok_at, s.last_error_at, s.watermark),
+                         (minutes(2), minutes(1), T0))
         self.assertEqual(len(s.last_error), DEFAULTS.runtime.error_chars)
 
     def test_stored_and_mailed_errors_carry_no_url_secrets(self):
@@ -97,7 +97,6 @@ class HealthTest(IntelDbTestCase):
         self.assertIn('x', subject)
         self.assertIn('timeline empty', body)
         self.assertEqual(receivers, RECEIVERS)
-        self.assertTrue(self.state().alerted)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
         # still down: further checks send nothing
         self.assertEqual(self.check(minutes(60)), [])
@@ -113,7 +112,6 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual([a.alert_id for a in recovered],
                          [f'health:x:{T0.isoformat()}:recovered'])
         self.assertIn('recovered', self.send.calls[1][0])
-        self.assertFalse(self.state().alerted)
 
     def test_not_alerted_at_exactly_the_threshold(self):
         self.stop_x_for(30)
@@ -176,6 +174,22 @@ class HealthTest(IntelDbTestCase):
             self.assertIn(part, body)
         self.check(minutes(50))
         self.assertEqual(len(self.send.calls), 2)
+
+    def test_each_outage_is_told_after_a_mail_server_was_down_through_two_of_them(self):
+        self.send.result = False
+        for ok_at in (0, 40, 80):
+            record_ok(self.db, 'x', now=minutes(ok_at))
+            self.check(minutes(ok_at))
+            self.check(minutes(ok_at + 31))
+        self.send.calls.clear()
+        self.send.result = True
+        record_ok(self.db, 'x', now=minutes(120))
+        self.check(minutes(120))
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: x recovered'] * 3)
+        for (_, body, _), reported in zip(self.send.calls, (31, 71, 111)):
+            self.assertIn(f'Reported down: {minutes(reported):%Y-%m-%d %H:%M} UTC', body)
+        self.check(minutes(125))
+        self.assertEqual(len(self.send.calls), 3)
 
     def test_a_crash_while_the_outage_is_mailed_does_not_lose_the_recovery(self):
         record_ok(self.db, 'x', now=T0)
@@ -257,7 +271,6 @@ class HealthTest(IntelDbTestCase):
             alerts = self.check(minutes(31), receivers=[])
         self.assertEqual(self.send.calls, [])
         self.assertEqual((alerts[0].status, alerts[0].channels), ('sent', ['log']))
-        self.assertTrue(self.state().alerted)
 
     def test_failed_send_is_retried_then_settles(self):
         record_ok(self.db, 'x', now=T0)
@@ -269,7 +282,6 @@ class HealthTest(IntelDbTestCase):
         self.check(minutes(51))
         self.assertEqual(len(self.send.calls), 2)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
-        self.assertTrue(self.state().alerted)
 
     def test_fresh_pending_claim_not_resent_stale_one_is(self):
         """A crash between claim and send leaves a pending alert. While it may still be in flight
@@ -284,7 +296,6 @@ class HealthTest(IntelDbTestCase):
         self.check(minutes(55))
         self.assertEqual(len(self.send.calls), 1)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
-        self.assertTrue(self.state().alerted)
 
     def test_retry_claim_ages_from_the_retry(self):
         """A failed send re-claimed later is in flight from that retry, not from its creation."""
@@ -313,16 +324,15 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(len(self.send.calls), 3)
 
     def test_new_outage_alerts_even_if_the_recovery_mail_failed(self):
-        """``alerted`` left set by an unsent recovery must not hide the next outage."""
         self.stop_x_for(33)
         record_ok(self.db, 'x', now=minutes(40))
         self.send.result = False
-        self.check(minutes(40))                    # recovery mail fails: still alerted
-        self.assertTrue(self.state().alerted)
+        self.check(minutes(40))                    # recovery mail fails
         self.send.result = True
         record_error(self.db, 'x', RuntimeError('all lists failing'), now=minutes(75))
         alerts = self.check(minutes(75))
-        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{minutes(40).isoformat()}'])
+        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{T0.isoformat()}:recovered',
+                                                        f'health:x:{minutes(40).isoformat()}'])
         self.assertIn('all lists failing', self.send.calls[-1][1])
 
     def test_mail_receivers_from_env(self):

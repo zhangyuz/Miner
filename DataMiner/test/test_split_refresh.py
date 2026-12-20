@@ -104,6 +104,25 @@ class SplitRefreshTest(unittest.TestCase):
         self.assertIn('No new bar for NFLX', logs.output[0])
         self.assertEqual(self.closes(), [1154.2, 1112.2])
 
+    def test_incomplete_last_bar_keeps_the_history_and_asks_for_a_retry(self):
+        # seen 2026-12-14..18 after 20:00 ET: new index members never got any history
+        listing = bars([('2025-11-17', 10.0, 10.5, 0.0), ('2025-11-18', 10.5, 11.0, 0.0),
+                        ('2025-11-19', float('nan'), float('nan'), 0.0)])
+        self.assertFalse(self.fetch(self.yticker(listing, FULL)))
+        self.assertEqual(self.closes(), [1154.2, 1112.2, 10.5, 11.0])
+
+    def test_history_with_a_hole_is_refused(self):
+        holed = bars([('2025-11-17', 10.0, 10.5, 0.0), ('2025-11-18', 10.5, float('nan'), 0.0),
+                      ('2025-11-19', 11.0, 11.2, 0.0)])
+        with self.assertLogs('MarketDataShovel', 'ERROR') as logs:
+            self.assertFalse(self.fetch(self.yticker(holed, FULL)))
+        self.assertIn('2025-11-18', logs.output[0])
+        self.assertEqual(self.closes(), [1154.2, 1112.2])
+
+    def test_only_an_incomplete_bar_stores_nothing(self):
+        self.assertFalse(self.fetch(self.yticker(bars([('2025-11-17', float('nan'), float('nan'), 0.0)]), FULL)))
+        self.assertEqual(self.closes(), [1154.2, 1112.2])
+
     def test_refresh_refuses_dates_that_do_not_match_stored_keys(self):
         shifted = FULL.copy()
         shifted.index = shifted.index + pd.Timedelta(hours=5)       # same days, different stored key

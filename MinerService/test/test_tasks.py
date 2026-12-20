@@ -2,7 +2,8 @@ import asyncio
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from minerservice import tasks
+from dataminer import SettledBars
+from minerservice import setup_periodic_tasks, tasks
 from minerservice.api.v1 import tasks as api_tasks
 
 
@@ -26,6 +27,23 @@ class DailyUpdatesTaskTestCase(TestCase):
         self.assertEqual(order, sorted(order))
         self.assertEqual(order[2], order[1] + 1)
         workflow.apply_async.assert_called_once_with()
+
+    @patch('minerservice.tasks.Indicators.get_instance')
+    @patch('minerservice.tasks.MarketDataShovel.get_instance')
+    def test_settling_bars_recomputes_averages_of_changed_closes_only(self, shovel, indicators):
+        settle = shovel.return_value.settle_us_daily_bars
+        settle.return_value = SettledBars(corrected=3, reclosed=['AME'], unresolved=['GONE'])
+        self.assertEqual(tasks.settle_us_daily_bars_task.run(),
+                         {'corrected': 3, 'reclosed': ['AME'], 'unresolved': ['GONE']})
+        settle.assert_called_once_with(sessions=3)
+        indicators.return_value.update_indicators_for_tickers.assert_called_once_with(['AME'])
+
+    @patch('minerservice.is_prod', return_value=True)
+    def test_bars_settle_on_the_morning_after_each_session(self, _):
+        sender = MagicMock()
+        setup_periodic_tasks(sender)
+        when = {c.kwargs['name']: c.args[0] for c in sender.add_periodic_task.call_args_list}['us-daily-bars-settle-0700']
+        self.assertEqual((when.hour, when.minute, when.day_of_week), ({7}, {0}, {2, 3, 4, 5, 6}))
 
     @patch('minerservice.tasks.MarketDataShovel.get_instance')
     def test_index_step_fetches_spy_and_qqq(self, mock_instance):

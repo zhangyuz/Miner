@@ -2,10 +2,15 @@
 
 ## Daily bars may be stored before they are final (data-finality)
 
-Status: open, parked on 2026-12-02. Mitigation in place: the US daily chain starts at
-17:00 ET instead of 16:05 (`MinerService/minerservice/__init__.py`).
+Status: stored history fixed on 2026-12-20, evening signals still open.
 
-**Problem**
+- The US daily chain starts at 17:00 ET instead of 16:05.
+- `settle_us_daily_bars_task` (07:00 ET, Tue–Sat) overwrites OHLCV of the bars stored on the last
+  three evenings with Yahoo's final values and recomputes the averages of changed closes.
+- Still open: the scans that run in the evening chain read that evening's preliminary bars, and a
+  `wedge_status` computed from them is not recomputed.
+
+**Problem (before the settling task)**
 
 - The chain stores Yahoo's daily bar for the session once the exchange has closed.
 - It never re-fetches a stored bar: the next update starts the day after the latest stored

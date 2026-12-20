@@ -46,3 +46,11 @@ pace shared by all of them. This machine coordinates; a node needs only `python3
 
 A 429 pauses every node and rests the limited one for 1, 2, then 4 hours. Eight refusals in a row end the fetch.
 A 401/403 ends it at once and it stays stopped until someone deletes `nodes-state.json`. Finished themes are cached.
+
+Open minors:
+- A node request that ends itself by SIGALRM may look like an unreachable node (ssh exit 255); use a handler that
+  exits 1.
+- The longer-than-daily check uses the smallest gap; the median gap of sorted rows is sturdier. It should apply to
+  DAY requests only.
+- A `nodes-state.json` written before 7a3c5e12c6 fails to load with an unclear message.
+- A node with ssh but no route to GDELT stays in rotation; run `check-nodes` before each fetch.

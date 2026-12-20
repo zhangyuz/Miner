@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 import requests
 
 from intel.config import DEFAULTS
-from intel.contracts import Alert, StageState
+from intel.contracts import Alert, AlertUpdate, StageState
 from intel.health import check_stale, expect_stages, mail_receivers, record_error, record_ok
 from intel.store import find, get, insert_new, set_fields
 
@@ -204,6 +204,34 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(len([t for t in tried if t[1] == 'a@x.com']), 3)
         self.assertEqual({a.ref_id for a in self.health_alerts()}, {'x:down', 'news:down', 'enrich:down'})
 
+    def test_every_outage_is_recorded_before_any_mail_goes_out(self):
+        for name in ('x', 'news'):
+            record_ok(self.db, name, now=T0)
+        with self.assertRaises(KeyboardInterrupt):
+            check_stale(self.db, DEFAULTS, minutes(31), send=Mock(side_effect=KeyboardInterrupt),
+                        receivers=RECEIVERS)
+        self.assertEqual({a.ref_id for a in self.health_alerts()}, {'x:down', 'news:down'})
+        self.check(minutes(36))
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: news down'])     # x may still be in flight
+
+    def test_mail_stops_at_the_time_budget_and_goes_on_in_the_next_round(self):
+        for name in ('x', 'news', 'enrich'):
+            record_ok(self.db, name, now=T0)
+        budget = DEFAULTS.runtime.health_mail_budget_s
+        with patch('intel.health.monotonic', side_effect=[0.0, 1.0, budget, budget]):
+            self.check(minutes(100))
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: x down'])
+        self.check(minutes(105))
+        self.assertEqual([c[0] for c in self.send.calls[1:]], ['Intel: news down', 'Intel: enrich down'])
+
+    def test_the_end_of_an_outage_of_many_weeks_is_told(self):
+        record_ok(self.db, 'x', now=T0)
+        self.check(minutes(31))
+        weeks = minutes(60 * 24 * 45)
+        record_ok(self.db, 'x', now=weeks)
+        self.check(weeks)
+        self.assertEqual(self.send.calls[-1][0], 'Intel: x recovered')
+
     def test_a_crash_while_the_outage_is_mailed_does_not_lose_the_recovery(self):
         record_ok(self.db, 'x', now=T0)
         with self.assertRaises(KeyboardInterrupt):
@@ -301,7 +329,8 @@ class HealthTest(IntelDbTestCase):
         it is not resent; older than 2 health-check intervals it counts as failed (at least once)."""
         record_ok(self.db, 'x', now=T0)
         insert_new(self.db, [Alert(alert_id=f'health:x:{T0.isoformat()}', kind='health',
-                                   ref_id='x:down', created_at=minutes(31))])
+                                   ref_id='x:down', created_at=minutes(31),
+                                   updates=[AlertUpdate(at=minutes(31), text='attempt via email')])])
         self.check(minutes(34))
         self.check(minutes(51))                    # 20 min after the claim: still in flight
         self.assertEqual(self.send.calls, [])

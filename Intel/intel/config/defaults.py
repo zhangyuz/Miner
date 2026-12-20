@@ -498,7 +498,8 @@ class Runtime(Section):
     32 x 500 Chinese chars) measured steady RSS 1617 MB vs 1766 MB on, with the same vectors.
 
     ``theme_metrics_minutes``: spec §3.3: hourly theme metrics.
-    ``health_check_minutes``: P1 plan: health check every 10 min.
+    ``health_check_minutes``: P1 plan: health check every 10 min. ``health_mail_budget_s``: no new mail of one
+    check after this long (the task is killed at 5 min); the next check sends the rest.
     ``daily_expires_minutes``: time-of-day runs (after close, briefs).
     ``chain_expires_minutes``: enrich/annotate enqueued after a round.
     ``error_chars``: stored error text per stage.
@@ -506,6 +507,7 @@ class Runtime(Section):
     gdelt_time_utc: HHMM = '06:00'
     theme_metrics_minutes: Minutes = 60
     health_check_minutes: Minutes = 10
+    health_mail_budget_s: Annotated[float, Field(gt=0, le=150)] = 120.0
     expires_fraction: Annotated[float, Field(gt=0, le=1)] = 0.8
     daily_expires_minutes: Minutes = 60
     brief_retry_minutes: tuple[Minutes, ...] = (30, 60)

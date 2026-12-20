@@ -37,8 +37,14 @@ def window(first: str) -> dict:
     return {'interval': '1d', 'trade_date': {'$gte': f'{first[:4]},{first[4:6]},{first[6:]}'}}
 
 
+def maintained_tickers(db) -> set[str]:
+    """Tickers whose averages the evening chain keeps up; for others (^HSI, SPY, ...) a filled average would go stale."""
+    return set(db.index_tickers.distinct('tickers', {'index_name': {'$in': ['spx', 'iwd', 'iwf', 'iwm']}}))
+
+
 def survey(col, first: str) -> dict:
-    """Print the state of the window; returns {indicator: tickers with a bar that should have it and does not}."""
+    """Print the state of the window; returns {indicator: maintained tickers with a bar that lacks it}."""
+    maintained = maintained_tickers(col.database)
     indicators = MarketDataShovel.INDICATORS
     bars = priceless = outside = 0
     missing = {name: set() for name in indicators}
@@ -49,7 +55,7 @@ def survey(col, first: str) -> dict:
             continue
         outside += not bar['low'] * .9999 <= min(bar['open'], bar['close']) <= max(bar['open'], bar['close']) <= bar['high'] * 1.0001
         for name in indicators:
-            if absent(bar.get(name)):
+            if bar['ticker'] in maintained and absent(bar.get(name)):
                 missing[name].add(bar['ticker'])
     print(f'{bars} bars since {first}: {outside} with open/close outside high/low, {priceless} without prices; '
           f'tickers with missing averages: { {k: len(v) for k, v in missing.items()} }', flush=True)
@@ -68,13 +74,10 @@ def back_up(col, first: str, refresh: list[str], path: Path) -> None:
     print(f'backed up {count} bars to {path} ({path.stat().st_size / 1e6:.0f} MB)', flush=True)
 
 
-def fill_averages(col, missing: dict) -> None:
-    """Only for tickers the evening chain maintains: others (^HSI, ...) never had that average and it would go stale."""
+def fill_averages(missing: dict) -> None:
     failed = []
     for name, tickers in missing.items():
         for ticker in sorted(tickers):
-            if not col.find_one({'ticker': ticker, 'interval': '1d', name: {'$gt': 0}}, {'_id': 1}):
-                continue
             try:
                 _calculate_indicator(ticker, indicator=name[:3], period=int(name[3:]))
             except ValueError as error:
@@ -101,8 +104,9 @@ def main(first: str, refresh: list[str], backup: Path, apply: bool) -> None:
     settled: SettledBars = shovel.settle_us_daily_bars(sessions=sessions, before=today)
     print(f'settled {sessions} sessions: {settled.corrected} bars corrected, {len(settled.reclosed)} tickers with a '
           f'changed close, not checked: {settled.unresolved}', flush=True)
-    fill_averages(col, survey(col, first))
-    survey(col, first)
+    fill_averages(survey(col, first))
+    left = survey(col, first)
+    print('still without an average somewhere in the window:', sorted(set().union(*left.values())))
 
 
 if __name__ == '__main__':

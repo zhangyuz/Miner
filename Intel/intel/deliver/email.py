@@ -53,7 +53,7 @@ from intel.contracts import (Alert, AlertKind, AlertUpdate, Brief, Call, Directi
                              RoundResult, Story, Theme, ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo,
                              alert_id, utcnow)
 from intel.deliver import templates as tpl
-from intel.health import mail_each, mail_receivers
+from intel.health import mail_each, mail_receivers, receiver_mark
 from intel.llm.base import LLMClient, Outcome
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
@@ -926,20 +926,23 @@ def send_breaking(db: Database, settings: IntelSettings, payload: BreakingPayloa
 
     The caller (WP3.2) owns the once-per-event claim and retries. Guard: an 'alert' payload whose
     ``payload.alert_id`` already lists ``email`` in its channels is not sent again (WP3.2 retries the
-    channels that failed; after a merge the alert id stays the founder's while story_id moves).
+    channels that failed; after a merge the alert id stays the founder's while story_id moves). An update
+    goes only to the receivers who have the alert.
     """
     receivers = mail_receivers() if receivers is None else receivers
     rendered = render_breaking(payload, settings)
-    if payload.kind != 'update':
-        alert = get(db, Alert, alert_id=payload.alert_id)
-        if alert is not None and EMAIL_CHANNEL in alert.channels:
-            log.info('breaking %s already sent by email; not resending', payload.alert_id)
-            return Delivery(True, rendered.subject, note='already sent')
+    alert = get(db, Alert, alert_id=payload.alert_id)
+    everyone_has_it = alert is not None and EMAIL_CHANNEL in alert.channels
+    if payload.kind != 'update' and everyone_has_it:
+        log.info('breaking %s already sent by email; not resending', payload.alert_id)
+        return Delivery(True, rendered.subject, note='already sent')
     if not receivers:
         log.warning('no INTEL_MAIL_RECEIVERS; breaking alert logged only:\n%s', rendered.text)
         return Delivery(True, rendered.subject, note='no receivers')
     if payload.kind == 'update':
-        ok = all([_send(sender, rendered, [receiver]) for receiver in receivers])
+        informed = [r for r in receivers
+                    if alert is None or everyone_has_it or receiver_mark(r) in alert.mailed_to]
+        ok = all([_send(sender, rendered, [receiver]) for receiver in informed])
     else:
         ok = mail_each(db, payload.alert_id, receivers, lambda to: _send(sender, rendered, to))
     return Delivery(ok, rendered.subject, sent=ok, note='' if ok else 'send failed')

@@ -861,10 +861,13 @@ class SendBreakingTest(IntelDbTestCase):
             return receivers != ['b@x.com'] or mailed.count('b@x.com') > 1
         self.assertFalse(em.send_breaking(self.db, S, payload, sender, receivers=both).ok)
         self.assertEqual(get(self.db, Alert, alert_id=payload.alert_id).reached(), ['email'])
+        early = fed_cut_payload(alert_id=payload.alert_id, kind='update', update_text='进展')
+        self.assertTrue(em.send_breaking(self.db, S, early, sender, receivers=both).ok)
+        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'a@x.com'])           # b has no alert to update yet
+        del mailed[2:]
         self.assertTrue(em.send_breaking(self.db, S, payload, sender, receivers=both).ok)
         self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
-        update = fed_cut_payload(alert_id=payload.alert_id, kind='update', update_text='进展')
-        self.assertTrue(em.send_breaking(self.db, S, update, sender, receivers=both).sent)
+        self.assertTrue(em.send_breaking(self.db, S, early, sender, receivers=both).sent)
         self.assertEqual(mailed[3:], both)
 
     def test_accepts_any_payload_of_the_agreed_shape(self):

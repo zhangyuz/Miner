@@ -150,6 +150,23 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.check(minutes(14 * 60 + 40)), [])
         self.assertEqual([a.ref_id for a in self.check(minutes(14 * 60 + 50))], ['after_close:down', 'grade_calls:down'])
 
+    def test_a_recovery_is_mailed_when_only_one_receiver_got_the_alert(self):
+        record_ok(self.db, 'x', now=T0)
+        both, mailed = ['a@x.com', 'b@x.com'], []
+
+        def send(subject, _body, receivers):
+            mailed.append((subject, *receivers))
+            return receivers == ['a@x.com']
+        check_stale(self.db, DEFAULTS, minutes(31), send=send, receivers=both)
+        record_ok(self.db, 'x', now=minutes(32))
+        check_stale(self.db, DEFAULTS, minutes(33), send=send, receivers=both)
+        self.assertIn(('Intel: x recovered', 'a@x.com'), mailed)
+
+    def test_an_address_listed_twice_gets_one_mail(self):
+        record_ok(self.db, 'x', now=T0)
+        self.check(minutes(31), receivers=['a@x.com', 'a@x.com'])
+        self.assertEqual(len(self.send.calls), 1)
+
     def test_a_worker_that_stops_after_the_first_evening_run_is_alerted(self):
         record_ok(self.db, 'after_close', now=minutes(7 * 60 + 16))
         self.assertEqual([a.ref_id for a in self.check(minutes(14 * 60 + 50))], ['after_close:down'])

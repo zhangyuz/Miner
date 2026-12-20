@@ -7,7 +7,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import BasketMember, Call, Period, Theme, ThemeMetric
-from intel.scoring.daily import (THEME_FAILED, NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
+from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, THEME_FAILED, NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
                                  PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, lagged_diffusion,
                                  mark_scored, market_time, recent_peak, run_after_close_round, scored_dates, trade_date_of)
 from intel.store import find, get, insert_new, upsert
@@ -296,6 +296,18 @@ class EveningTest(IntelDbTestCase):
         self.assertEqual((final.scored, final.skipped, final.waiting), ([], [], [NOT_IN_YET_NOTE]))
         last = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
         self.assertEqual((last.scored, last.skipped, last.waiting), ([], [NOT_TRADING_NOTE], []))
+
+    def test_a_missing_benchmark_bar_on_a_day_the_exchange_was_open_is_a_failure_at_the_last_run(self):
+        for is_open, errors, skipped in ((True, [NO_BAR_ON_OPEN_DAY], []), (False, [], [NOT_TRADING_NOTE])):
+            with self.subTest(is_open=is_open):
+                self.db.trade_calendar.delete_many({})
+                self.db.trade_calendar.insert_many([
+                    {'country': 'us', 'exchange': 'XNYS', 'cal_date': TRADE, 'is_open': is_open},
+                    {'country': 'hk', 'exchange': 'XHKG', 'cal_date': TRADE, 'is_open': not is_open}])
+                earlier = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
+                self.assertEqual((earlier.errors, earlier.waiting), ([], [NOT_IN_YET_NOTE]))
+                last = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
+                self.assertEqual((last.errors, last.skipped), (errors, skipped))
 
     def test_a_benchmark_bar_landing_after_the_final_time_is_scored_without_a_holiday_note(self):
         self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45)).skipped, [])

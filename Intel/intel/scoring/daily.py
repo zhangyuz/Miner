@@ -40,7 +40,7 @@ from intel.scoring.attention import (RoundContext, age_days, attention_fields, a
                                      is_reactivated, trend_rows, trend_start, update_hourly)
 from intel.scoring.calls import decide_calls, trade_date_of
 from intel.scoring.lifecycle import StageInputs, stage_for
-from intel.scoring.price import METRIC_FIELDS, load_bars, load_bars_after, price_confirmation
+from intel.scoring.price import METRIC_FIELDS, exchange_was_open, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
 from intel.store import find, get, insert_new, set_fields, upsert
 
@@ -53,6 +53,7 @@ TOO_EARLY_NOTE = "after_close: run before today's after-close time; today not sc
 NOT_IN_YET_NOTE = 'after_close: no benchmark bar for the trade date yet; retried next run'
 NOT_TRADING_NOTE = ('after_close: no benchmark bar for the trade date by the last evening run '
                     '(holiday, or bars very late: the next evening catches it up); not scored')
+NO_BAR_ON_OPEN_DAY = 'after_close: no benchmark bar by the last evening run although the exchange was open'
 NOT_READY_NOTE = 'after_close: basket bars below the ready coverage; retried next run'
 PARTIAL_BARS_NOTE = 'after_close: scored at the final time with basket bars below the ready coverage'
 NO_BASKET_NOTE = 'after_close: a theme qualified for a call but has no basket; no call'
@@ -277,11 +278,15 @@ def _wait(result: AfterCloseResult, note: str) -> None:
 def _no_benchmark_bar(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
                       result: AfterCloseResult) -> None:
     """A date without a benchmark bar is a holiday once a later session proves it or the last evening run
-    has come (``after_close.last_run_time``); before that the bar may still land (a wait)."""
+    has come (``after_close.last_run_time``); before that the bar may still land (a wait). On a date the
+    exchange calendar lists as open the missing bar is a failure instead."""
     benchmark = settings.price.benchmark
     proven = bool(load_bars_after(db, [benchmark], trade_date, 1).get(benchmark))
     if proven or now >= market_time(trade_date, settings.after_close.last_run_time, settings):
-        result.skip(NOT_TRADING_NOTE)
+        if exchange_was_open(db, trade_date):
+            result.fail(NO_BAR_ON_OPEN_DAY)
+        else:
+            result.skip(NOT_TRADING_NOTE)
     else:
         _wait(result, NOT_IN_YET_NOTE)
 

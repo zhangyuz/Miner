@@ -31,6 +31,9 @@ For the owner to decide:
   lists are mostly the previous session's (the headings name the date). The new lists arrive in the 08:30 brief.
 
 Postponed (minor):
+- A skip note that a stage reports once is lost if the mail server is down at that moment; errors are not (health
+  repeats them). If the whole daily chain is down, the calendar has no row for the day either, and the mail can only
+  say "holiday, or bars very late".
 - An item whose vector is lost again and again is embedded again each time; there is no limit on the attempts.
 - `rs_turn` text: "刚转正" is derived from two measures that can cover different basket members.
 - `story_detail` of a merged story shows the old story without its items instead of following `merged_into`.

@@ -78,6 +78,7 @@ def basket_weights(mention_counts: Mapping[str, float], *, max_weight: float,
 
 
 DAILY_COLLECTION = 'ticker_daily_info'
+CALENDAR_COLLECTION = 'trade_calendar'
 
 
 @dataclass(frozen=True)
@@ -157,6 +158,13 @@ def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: b
         if bars:
             out[sym] = sorted(bars.values(), key=lambda b: b.date)
     return out
+
+
+def exchange_was_open(db: Database, trade_date: str) -> bool:
+    """Whether DataMiner's calendar lists ``trade_date`` as a New York session. False also when the date is not
+    listed yet: a holiday gets its row only with the next session."""
+    return db[CALENDAR_COLLECTION].find_one({'country': 'us', 'exchange': 'XNYS', 'cal_date': trade_date,
+                                             'is_open': True}) is not None
 
 
 def load_bars(db: Database, symbols: Iterable[str], as_of: str, count: int) -> dict[str, list[Bar]]:

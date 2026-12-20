@@ -70,6 +70,11 @@ def record_error(db: Database, name: str, err: BaseException | str, now: datetim
     set_fields(db, StageState, _key(name), last_error=text[:limit], last_error_at=now)
 
 
+def receiver_mark(receiver: str) -> str:
+    """How ``Alert.mailed_to`` names a receiver: a hash, no address."""
+    return hashlib.sha256(receiver.encode()).hexdigest()[:16]
+
+
 def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[list[str]], bool]) -> bool:
     """Send alert ``aid`` to each receiver who does not have it yet, one message each, and record who got it
     (``Alert.mailed_to``: hashes, no addresses). True once all have it, so a retry reaches only the others."""
@@ -77,11 +82,12 @@ def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[l
     mailed = set(alert.mailed_to) if alert else set()
     outstanding = 0
     for receiver in receivers:
-        mark = hashlib.sha256(receiver.encode()).hexdigest()[:16]
+        mark = receiver_mark(receiver)
         if mark in mailed:
             continue
         if send_to([receiver]):
             add_to_set(db, Alert, {'alert_id': aid}, mailed_to=[mark])
+            mailed.add(mark)
         else:
             outstanding += 1
     return outstanding == 0
@@ -220,7 +226,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
             settled, alert = _deliver(db, aid, f'{name}:down',
                                       *_down_message(state, threshold.text, now),
                                       now, receivers, send, stale_after)
-            if settled and not state.alerted:
+            someone_knows = settled or (alert is not None and bool(alert.mailed_to))
+            if someone_knows and not state.alerted:
                 set_fields(db, StageState, _key(name), alerted=True)
         elif not down and state.alerted:
             latest = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{name}:down'},

@@ -38,8 +38,9 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
 - A long line split inside a URL can show the rest of that URL unescaped in the next message.
 - Chinese text written directly after a URL becomes part of the link.
 - `/search` has no time limit and no cap on the number of words.
-- A network outage that begins just as a post is accepted and lasts longer than Discord's nonce window (a few
-  minutes) can show that post twice. Chosen over losing it.
+- A post that Discord accepted while both immediate tries lost the answer can appear twice: a later round renders
+  breaking alerts anew (new nonce), and other posts come back after 5 minutes, the edge of Discord's window. Chosen
+  over losing the post; a nonce from the alert id and part number would narrow it.
 - After Discord is switched off, the `discord_bot` stage in `intel_state` stays and is reported stale once.
 
 ## Minors: pipeline

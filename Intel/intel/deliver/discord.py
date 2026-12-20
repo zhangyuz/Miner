@@ -9,8 +9,8 @@ Breaking alerts go out at once through ``DiscordSender`` (the ``Sender`` protoco
 which owns the claim and the retries). The rest is a round over what appeared in the last
 ``discord.lookback_hours``: each thing is claimed as ``Alert('discord:…')`` before it is posted, so it is posted
 once; an unsent claim is tried again by the next rounds (the stage lease keeps two rounds apart, so a pending
-claim is one a crash lost). A post whose answer was lost is sent again under the same nonce, which Discord
-recognises for a few minutes; only a longer outage at that moment can show a post twice.
+claim is one a crash lost). A post whose answer was lost is sent again at once under the same
+nonce, which Discord recognises; if that answer is lost too, a later round can show the post twice.
 
 Posts use the REST API. Text from the web or a model is escaped (``plain``): it cannot format, disguise a link or
 mention anyone.

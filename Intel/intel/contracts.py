@@ -387,7 +387,8 @@ class Theme(Contract):
 
 class ThemeMetric(Contract):
     """One row per theme per hour (``ts`` = start of the UTC hour) or per trading day
-    (``ts`` = 00:00 of the US/Eastern trade date, e.g. 2026-12-11 00:00 for that session)."""
+    (``ts`` = 00:00 of the US/Eastern trade date, e.g. 2026-12-11 00:00 for that session).
+    ``basket``: the members a daily row was scored with (the theme's own basket changes later)."""
     theme_id: ThemeId
     period: Period
     ts: UtcDatetime
@@ -416,6 +417,7 @@ class ThemeMetric(Contract):
     rise_score: float | None = None
     fade_score: float | None = None
     contributions: dict[str, float] = {}
+    basket: list[BasketMember] = []
 
     @model_validator(mode='after')
     def _aligned(self) -> ThemeMetric:

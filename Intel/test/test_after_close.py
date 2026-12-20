@@ -7,7 +7,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import BasketMember, Call, Period, Theme, ThemeMetric
-from intel.scoring.daily import (NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
+from intel.scoring.daily import (THEME_FAILED, NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
                                  PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, lagged_diffusion,
                                  mark_scored, recent_peak, run_after_close_round, scored_dates, trade_date_of)
 from intel.store import find, get, insert_new, upsert
@@ -93,6 +93,7 @@ class AfterCloseTest(IntelDbTestCase):
         self.assertTrue(result.ok, result.errors)
         row = day_rows(self.db)[datetime(2026, 12, 10)]
         self.assertEqual((row.stage, row.mentions_w, row.authors, row.diffusion), ('emerging', 40.0, 20.0, 1.0))
+        self.assertEqual(row.basket, get(self.db, Theme, theme_id=T1).basket)
         self.assertGreater(row.attn_ratio, DEFAULTS.lifecycle.emerging_min_ratio)
         self.assertGreater(row.rs_spy_5d, 0)
         self.assertGreater(row.rs_change, 0)
@@ -404,6 +405,7 @@ class CompletionTest(IntelDbTestCase):
         with patch.object(DayScorer, 'score', side_effect=RuntimeError('boom')):
             result = run_after_close_round(self.db, DEFAULTS, now=NOW)
         self.assertFalse(result.ok)
+        self.assertEqual(result.skipped, [THEME_FAILED])              # mailed: a later run is a success again
         self.assertEqual(scored_dates(self.db), [TRADE])
 
     def test_a_soft_time_limit_stops_the_round_and_leaves_the_date_due(self):

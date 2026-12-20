@@ -186,7 +186,7 @@ class DayScorer:
             peak_mentions=peak), self.settings.scores)
         row = ThemeMetric(theme_id=theme.theme_id, period=Period.DAY, ts=self.ts, stage=stage, **fields,
                           rise_score=rise.value, fade_score=fade.value,
-                          contributions=metric_contributions(rise, fade))
+                          contributions=metric_contributions(rise, fade), basket=theme.basket)
         upsert(self.db, row)
         self.result.saved += 1
         self.call(theme, row, previous_stage)
@@ -256,6 +256,7 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
             log.exception('after-close scoring failed for %s', theme.theme_id)
             if THEME_FAILED not in result.errors:
                 result.fail(THEME_FAILED)
+                result.skip(THEME_FAILED)
     mark_scored(db, trade_date, settings)
     result.scored.append(trade_date)
 

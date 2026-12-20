@@ -25,6 +25,7 @@ from intel.deliver.email import (BriefInput, CallLine, ItemLine,
                                  ReasonTerm, StoryLine, ThemeLine, VideoLine)
 from intel.llm.base import Outcome
 from intel.llm.fake import FakeLLM
+from intel.scoring.daily import mark_scored
 from intel.store import find, get, insert_new, save_items
 
 from _intel_testdb import IntelDbTestCase
@@ -594,6 +595,7 @@ class CollectTest(IntelDbTestCase):
         insert_new(self.db, [Call(theme_id=called, trade_date='20261209', as_of=CLOSE_NOW, created_at=CLOSE_NOW,
                                   direction='fade', score=low, stage='fading', reasons=['阶段变为降温'], contributions={},
                                   basket=[{'symbol': 'LLY', 'weight': 0.25}])])
+        mark_scored(self.db, '20261209')
         brief = em.collect_close(self.db, S, CLOSE_NOW)
         self.assertEqual([t.theme_id for t in brief.fading], [called])
         self.assertEqual(brief.rising, ())
@@ -866,6 +868,7 @@ class MimeTest(unittest.TestCase):
     @patch('detonator._mail.smtplib.SMTP_SSL')
     def test_rendered_brief_through_send_html_email(self, ssl_cls):
         from detonator import send_html_email
+        ssl_cls.return_value.__enter__.return_value.sendmail.return_value = {}
         out = em.render_brief(close_report_input(), S)
         self.assertTrue(send_html_email(out.subject, out.text, out.html, RECEIVERS))
         _, receivers, raw = ssl_cls.return_value.__enter__.return_value.sendmail.call_args.args

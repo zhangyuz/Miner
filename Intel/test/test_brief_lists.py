@@ -5,8 +5,9 @@ from datetime import datetime, timedelta
 from intel.config import DEFAULTS
 from intel.contracts import BasketMember, Call, ThemeMetric
 from intel.deliver import email as em
+from intel.scoring.daily import mark_scored
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
-from intel.store import insert_new, upsert
+from intel.store import find, insert_new, upsert
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, store, theme
@@ -44,6 +45,7 @@ class BriefListsTest(IntelDbTestCase):
         first = datetime(2026, 10, 1)
         store(self.db, themes=[theme(1, first, name_zh='核电', basket=(('CEG', 0.25), ('OKLO', 0.25))),
                                theme(2, first, name_zh='减肥药'), theme(3, first, name_zh='安静')])
+        mark_scored(self.db, '20261210')
 
     def rows(self):
         for row in (metric_row(1, RISING, 'emerging'), metric_row(2, FADING, 'fading'),
@@ -53,6 +55,31 @@ class BriefListsTest(IntelDbTestCase):
     def test_no_daily_rows_leaves_the_sections_unavailable(self):
         brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
         self.assertEqual((brief.themes, brief.rising, brief.fading, brief.calls), (None, None, None, None))
+
+    def test_a_session_scored_only_partway_is_not_shown(self):
+        self.rows()
+        upsert(self.db, metric_row(2, RISING, 'emerging', ts=DAY + timedelta(days=1)))
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW + timedelta(days=1))
+        self.assertEqual((brief.scored_date, [t.name_zh for t in brief.rising]), (DAY.date(), ['核电']))
+        mark_scored(self.db, '20261211')
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW + timedelta(days=1))
+        self.assertEqual([t.name_zh for t in brief.rising], ['减肥药'])
+
+    def test_the_scored_basket_is_shown_after_the_theme_changed_its_members(self):
+        row = metric_row(1, RISING, 'emerging').model_copy(update={'basket': [BasketMember(symbol='VST', weight=0.25)]})
+        upsert(self.db, row)
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
+        self.assertEqual(brief.rising[0].tickers, ('VST',))
+
+    def test_a_catch_up_call_says_when_it_was_made_and_graded_from(self):
+        self.rows()
+        insert_new(self.db, [a_call(1, 'rise', datetime(2026, 12, 10, 22)).model_copy(update={'trade_date': '20261208'}),
+                             a_call(2, 'fade', datetime(2026, 12, 10, 22))])
+        calls = find(self.db, Call, {}, sort=[('theme_id', 1)])
+        late, same_day = (em.call_line(c, DEFAULTS) for c in em.describe_calls(self.db, calls, DEFAULTS))
+        self.assertIn('20261208', late)
+        self.assertIn('补算：12月10日生成，自该日收盘起评', late)
+        self.assertNotIn('补算', same_day)
 
     def test_rise_and_fade_lists_with_stage_score_and_top_three_reasons(self):
         self.rows()
@@ -137,6 +164,7 @@ class BriefOrderTest(IntelDbTestCase):
         super().setUp()
         first = datetime(2026, 10, 1)
         store(self.db, themes=[theme(n, first, name_zh=f'主题{n}') for n in (1, 2, 3)])
+        mark_scored(self.db, '20261210')
 
     def plain_row(self, n, rise=0.0, mentions_w=None):
         upsert(self.db, ThemeMetric(theme_id=hexid('th', n), period='day', ts=DAY, stage='emerging',

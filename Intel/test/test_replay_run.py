@@ -16,7 +16,7 @@ from intel.contracts import BasketMember, Period, ThemeMetric
 from intel.evaluate import replay, replay_report
 from intel.evaluate.replay_data import ReplayTheme, read_points, theme_id
 from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoint, monthly_norm, period_of,
-                                          run_replay, suggest, weekday_profile, with_thresholds, write_outputs)
+                                          run_replay, suggest, weekday_profile, with_thresholds, write_outputs, _jsonable)
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
                                        forward_on, level_neutral, prepare_days, replay_calls, rescaled, scored_row,
                                        stage_of, streak_starts)
@@ -468,8 +468,13 @@ class ReportPartsTest(unittest.TestCase):
         got = suggest(points, DEFAULTS)
         self.assertEqual((got['rise'].ratio, got['fade'].ratio), (2.5, 0.8))
         self.assertEqual(suggest(points[1:2], DEFAULTS), {'rise': None, 'fade': None})
+        self.assertIsNone(suggest([point('rise', 1.5, enough, -math.inf)], DEFAULTS)['rise'])
         tie = [point('rise', 1.5, enough, 0.02), point('rise', 2.0, enough, 0.02)]
         self.assertEqual(suggest(tie, DEFAULTS)['rise'].ratio, 1.5)
+
+    def test_an_unbounded_interval_is_written_as_null(self):
+        written = json.dumps(_jsonable({'lift_ci': Interval(-math.inf, math.inf), 'n': 3, 'mean': 0.5}), allow_nan=False)
+        self.assertEqual(json.loads(written), {'lift_ci': {'low': None, 'high': None}, 'n': 3, 'mean': 0.5})
 
     def test_windows_split_by_horizon(self):
         plan = plan_with([a_theme()])
@@ -547,7 +552,9 @@ class RunReplayTest(unittest.TestCase):
         self.assertEqual(got.calls[PRODUCTION], [c for c in got.calls[PRODUCTION] if c.direction == 'fade'])
         self.assertEqual(len(got.sweep), 3)
         self.assertEqual(got.grid_points, {'rise': 2, 'fade': 1})
-        self.assertIsNotNone(got.suggested['rise'])
+        rises = [p.windows[SELECT][5] for p in got.sweep if p.direction == 'rise' and p.windows[SELECT][5]]
+        self.assertEqual({r.blocks for r in rises}, {1})
+        self.assertIsNone(got.suggested['rise'])              # one surge is one observation: nothing to suggest
         self.assertEqual(set(got.norm_by_month), {f'2023-{m:02d}' for m in range(9, 13)} |
                          {f'2024-{m:02d}' for m in range(1, 10)})
 

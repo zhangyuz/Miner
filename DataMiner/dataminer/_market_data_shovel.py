@@ -455,6 +455,9 @@ class MarketDataShovel(SingletonParent):
                 if his.empty or his['trade_date'].min()[:10] > min(stored)[:10]:   # Yahoo cut the history short
                     _logger.error('Refresh of %s refused: fetched history starts after the stored one', ticker)
                     return False
+                if his['trade_date'].max()[:10] < max(stored)[:10]:   # the bars after it would keep the old scale
+                    _logger.error('Refresh of %s refused: fetched history ends before the stored one', ticker)
+                    return False
                 inside = his[(his['trade_date'] >= min(stored)) & (his['trade_date'] <= max(stored))]['trade_date']
                 if inside.isin(stored).mean() < 0.9:     # keys would not line up: upserts duplicate
                     _logger.error('Refresh of %s refused: fetched dates do not match the stored ones', ticker)

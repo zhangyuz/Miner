@@ -9,6 +9,11 @@ Status: stored history fixed on 2026-12-20, evening signals still open.
   three evenings with Yahoo's final values and recomputes the averages of changed closes.
 - Still open: the scans that run in the evening chain read that evening's preliminary bars, and a
   `wedge_status` computed from them is not recomputed.
+- Still open: SPX breadth already stored for a session is not recomputed when a close changes.
+- Follow-ups for the settling task: recompute averages per batch, so a crash does not leave them
+  missing until the evening chain (and test that they are cleared before the closes are written);
+  report failed recomputes; detect rescales under 5% (a 1.05 stock dividend is written a day before
+  the evening refresh rescales the rest).
 
 **Problem (before the settling task)**
 

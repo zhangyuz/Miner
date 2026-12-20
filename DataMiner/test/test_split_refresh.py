@@ -139,6 +139,14 @@ class SplitRefreshTest(unittest.TestCase):
         self.assertFalse(self.shovel.refresh_daily_history(self.yticker(NEW, FULL.iloc[1:])))
         self.assertEqual(self.closes(), [1154.2, 1112.2])
 
+    def test_refresh_that_misses_the_latest_stored_bar_is_refused(self):
+        pending = FULL.iloc[:2].copy()
+        pending.loc[pending.index[-1], ['Open', 'High', 'Low', 'Close']] = float('nan')
+        with self.assertLogs('MarketDataShovel', 'ERROR') as logs:
+            self.assertFalse(self.shovel.refresh_daily_history(self.yticker(NEW, pending)))
+        self.assertIn('ends before the stored one', logs.output[-1])
+        self.assertEqual(self.closes(), [1154.2, 1112.2])
+
     def test_refresh_stores_only_bars_before_the_given_day(self):
         self.assertTrue(self.shovel.refresh_daily_history(self.yticker(NEW, FULL), before='20251117'))
         self.assertEqual(self.closes(), [115.42, 111.22])

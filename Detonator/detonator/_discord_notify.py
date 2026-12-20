@@ -8,6 +8,7 @@ See https://discord.com/developers/docs/resources/channel#create-message
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from dataclasses import dataclass, field
@@ -22,6 +23,8 @@ _logger = get_logger('Detonator.DiscordNotify')
 DEFAULT_DISCORD_API_BASE = 'https://discord.com/api/v10'
 DISCORD_CONTENT_MAX_LEN = 2000
 _DEFAULT_TIMEOUT = 15.0
+_NONCE_MAX_LEN = 25
+_LOST_ANSWER_PAUSE = 2.0
 _MAX_429_RETRIES = 5
 
 
@@ -63,6 +66,23 @@ def _auth_headers(bot_token: str) -> dict[str, str]:
     }
 
 
+def _once_fields(channel_id: str, content: str) -> dict[str, Any]:
+    """Discord returns the first message instead of a second one for a nonce it saw in the past few minutes."""
+    digest = hashlib.sha256(f'{channel_id}\n{content}'.encode()).hexdigest()
+    return {'nonce': digest[:_NONCE_MAX_LEN], 'enforce_nonce': True}
+
+
+def _post_reaching(url: str, *, once: bool, **request: Any) -> requests.Response:
+    """POST; with ``once`` a lost answer is asked for again, which the nonce makes safe."""
+    try:
+        return requests.post(url, **request)
+    except requests.RequestException:
+        if not once:
+            raise
+    time.sleep(_LOST_ANSWER_PAUSE)
+    return requests.post(url, **request)
+
+
 def _post_message(
     api_base: str,
     bot_token: str,
@@ -70,16 +90,13 @@ def _post_message(
     content: str,
     timeout: float,
     message_fields: Optional[dict[str, Any]] = None,
+    once: bool = False,
 ) -> Optional[str]:
+    body = {**(message_fields or {}), **(_once_fields(channel_id, content) if once else {}), 'content': content}
     url = f'{api_base.rstrip("/")}/channels/{channel_id}/messages'
     for attempt in range(_MAX_429_RETRIES + 1):
         try:
-            resp = requests.post(
-                url,
-                headers=_auth_headers(bot_token),
-                json={**(message_fields or {}), 'content': content},
-                timeout=timeout,
-            )
+            resp = _post_reaching(url, once=once, headers=_auth_headers(bot_token), json=body, timeout=timeout)
         except requests.RequestException as exc:
             return f'{channel_id}: {type(exc).__name__}'
         if resp.status_code == 429 and attempt < _MAX_429_RETRIES:
@@ -140,11 +157,13 @@ def send_discord_bot_messages(
     api_base: str = DEFAULT_DISCORD_API_BASE,
     timeout_seconds: float = _DEFAULT_TIMEOUT,
     message_fields: Optional[dict[str, Any]] = None,
+    once: bool = False,
 ) -> DiscordSendResult:
     """
     Send the same message (chunked) to each channel and each user's DM.
 
     ``message_fields``: more create-message fields, e.g. ``allowed_mentions`` or ``flags``.
+    ``once``: the same text to the same channel again within a few minutes is not a second message.
     Never raises; returns DiscordSendResult with aggregated error strings.
     Opens each DM channel once per call, then posts all chunks.
 
@@ -175,12 +194,12 @@ def send_discord_bot_messages(
 
     for chunk in chunks:
         for cid in chans:
-            err = _post_message(base, token, cid, chunk, timeout_seconds, message_fields)
+            err = _post_message(base, token, cid, chunk, timeout_seconds, message_fields, once)
             if err:
                 errors.append(err)
                 _logger.error('Discord channel send failed: %s', err)
         for _uid, dm_id in dm_targets:
-            err = _post_message(base, token, dm_id, chunk, timeout_seconds, message_fields)
+            err = _post_message(base, token, dm_id, chunk, timeout_seconds, message_fields, once)
             if err:
                 errors.append(err)
                 _logger.error('Discord DM send failed: %s', err)

@@ -9,7 +9,8 @@ Breaking alerts go out at once through ``DiscordSender`` (the ``Sender`` protoco
 which owns the claim and the retries). The rest is a round over what appeared in the last
 ``discord.lookback_hours``: each thing is claimed as ``Alert('discord:…')`` before it is posted, so it is posted
 once; an unsent claim is tried again by the next rounds (the stage lease keeps two rounds apart, so a pending
-claim is one a crash lost).
+claim is one a crash lost). A post whose answer was lost is sent again under the same nonce, which Discord
+recognises for a few minutes; only a longer outage at that moment can show a post twice.
 
 Posts use the REST API. Text from the web or a model is escaped (``plain``): it cannot format, disguise a link or
 mention anyone.
@@ -94,7 +95,7 @@ def poster(config: DiscordConfig) -> Post:
             return True
         return send_discord_bot_messages(
             text, bot_token=config.token, channel_ids=[config.channels[channel]],
-            message_fields={'allowed_mentions': {'parse': []}, 'flags': SUPPRESS_EMBEDS}).ok
+            message_fields={'allowed_mentions': {'parse': []}, 'flags': SUPPRESS_EMBEDS}, once=True).ok
     return post
 
 
@@ -138,8 +139,8 @@ def _videos(db: Database, settings: IntelSettings, since: datetime, now: datetim
 
 
 def _theme_changes(db: Database, since: datetime) -> Iterator[Message]:
-    for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('first_seen', 1)]):
-        if theme.first_seen >= since:
+    for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('created_at', 1)]):
+        if theme.created_at and theme.created_at >= since:
             yield Message('themes', AlertKind.NEW_THEME, theme.theme_id,
                           f'新主题：{theme.name_zh}（{theme.name_en}）\n{theme.description}\n篮子 {_tickers(theme.basket)}')
         days = find(db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value},

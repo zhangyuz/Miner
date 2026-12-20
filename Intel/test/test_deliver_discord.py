@@ -92,6 +92,7 @@ class SenderTest(unittest.TestCase):
         self.assertEqual(send.call_args.kwargs['bot_token'], 'secret-token')
         self.assertEqual(send.call_args.kwargs['message_fields'],
                          {'allowed_mentions': {'parse': []}, 'flags': dc.SUPPRESS_EMBEDS})
+        self.assertTrue(send.call_args.kwargs['once'])
 
     def test_a_channel_that_is_not_configured_is_settled_without_a_post(self):
         config = dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_CHANNELS': 'brief=12'})
@@ -112,9 +113,9 @@ class RoundTest(IntelDbTestCase):
         insert_new(self.db, [Brief(kind='close', day='2026-12-09', created_at=created, subject='收盘日报 2026-12-09',
                                    text=text)])
 
-    def add_theme(self, first_seen=NOW - timedelta(days=9), stages=('nascent', 'emerging')):
+    def add_theme(self, created=NOW - timedelta(days=9), stages=('nascent', 'emerging')):
         insert_new(self.db, [Theme(theme_id=THEME, name_zh='核电', name_en='Nuclear', description='数据中心用电',
-                                   first_seen=first_seen, last_active=NOW,
+                                   first_seen=NOW - timedelta(days=10), last_active=NOW, created_at=created,
                                    basket=[{'symbol': 'OKLO', 'weight': 0.25}])])
         insert_new(self.db, [ThemeMetric(theme_id=THEME, period='day', stage=stage,
                                          ts=datetime(2026, 12, 9 - back))
@@ -160,7 +161,7 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(len(self.out.posts), 4)
 
     def test_a_new_theme_is_announced_once_as_new(self):
-        self.add_theme(first_seen=NOW - timedelta(hours=2), stages=('nascent',))
+        self.add_theme(created=NOW - timedelta(hours=2), stages=('nascent',))
         self.round()
         self.round(now=NOW + timedelta(minutes=5))
         text, = self.out.to('themes')

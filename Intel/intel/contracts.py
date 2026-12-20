@@ -353,6 +353,7 @@ def _check_basket(basket: list[BasketMember]) -> None:
 class Theme(Contract):
     """A market narrative that groups stories.
 
+    ``first_seen``: its earliest story, which can be days before ``created_at``, when discovery made it.
     ``reactivated_at``: last return from dormancy (novelty signal).
     ``split_candidate``: centroid drifted far from the seed (§9.3).
     """
@@ -366,6 +367,7 @@ class Theme(Contract):
     status: ThemeStatus = ThemeStatus.ACTIVE
     first_seen: UtcDatetime
     last_active: UtcDatetime
+    created_at: UtcDatetime | None = None
     merged_into: ThemeId | None = None
     reactivated_at: UtcDatetime | None = None
     split_candidate: bool = False

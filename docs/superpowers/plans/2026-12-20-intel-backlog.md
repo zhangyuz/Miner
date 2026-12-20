@@ -30,6 +30,16 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
 - `/search` matches words; search by meaning needs the embedding model, and the container has room for only one.
 - A breaking story can merge into an older, more general one; its "首次" time is then the older story's.
 - Breaking emails show an X source twice (`x:name · name`).
+- When only Discord refuses a breaking alert, the email having gone out, the enrich stage still records an error and
+  the health mail calls the alert abandoned.
+- The video query reads all of `intel_youtube` (with transcripts) on every Discord round; it needs a `published_at`
+  index or a projection.
+- The bot's heartbeat stays ok while discord.py is reconnecting; a long gateway outage is not reported.
+- A long line split inside a URL can show the rest of that URL unescaped in the next message.
+- Chinese text written directly after a URL becomes part of the link.
+- `/search` has no time limit and no cap on the number of words.
+- A network outage that begins just as a post is accepted and lasts longer than Discord's nonce window (a few
+  minutes) can show that post twice. Chosen over losing it.
 - After Discord is switched off, the `discord_bot` stage in `intel_state` stays and is reported stale once.
 
 ## Minors: pipeline

@@ -163,6 +163,19 @@ class SettleDailyBarsTest(unittest.TestCase):
         self.assertEqual((result.corrected, result.unresolved), (1, ['GONE', 'HALF']))
         self.assertEqual(self.ohlcv('HALF'), (1.0, 1.0, 1.0, 1.0, 1))
 
+    def test_zeros_from_yahoo_never_replace_real_values(self):
+        # seen for BLFS and SLP on 2026-10-05 (open and volume 0) and LBRDK on 2026-08-19 (volume 0)
+        good = (20.0, 21.0, 19.0, 20.5, 1000.0)
+        for t in ('BLFS', 'LBRDK', 'CALM'):
+            self.store(t, '20261218', good)
+        self.store('^SPX', '20261218', (20.0, 21.0, 19.0, 20.5, 0.0))
+        result = self.settle(yahoo(BLFS={'20261218': (0.0, 21.0, 19.0, 20.5, 0)},
+                                   LBRDK={'20261218': (20.0, 21.5, 19.0, 20.5, 0)},
+                                   CALM={'20261218': (20.0, 21.5, 19.0, 20.5, 1100)},
+                                   IDXSPX={'20261218': (20.0, 21.5, 19.0, 20.5, 0)}))
+        self.assertEqual((self.ohlcv('BLFS'), self.ohlcv('LBRDK')), (good, good))
+        self.assertEqual((result.corrected, result.unresolved), (2, ['BLFS', 'LBRDK']))
+
     def test_stops_asking_when_yahoo_answers_nothing_for_a_whole_batch(self):
         for i in range(120):
             self.store(f'T{i:03}', '20261218', (1.0, 1.0, 1.0, 1.0, 1))

@@ -544,6 +544,7 @@ class MarketDataShovel(SingletonParent):
             return DataFrame()
         frames = {symbols[s]: raw[s].rename(columns=str.lower) for s in raw.columns.get_level_values(0).unique()}
         final = pd.concat(frames)[list(MarketDataShovel.OHLCV)].dropna()
+        final = final[(final[['open', 'high', 'low', 'close']] > 0).all(axis=1)]
         final.index = [(t, d.strftime('%Y,%m,%d,%H,%M,%S,%f')) for t, d in final.index]
         return final
 
@@ -556,6 +557,9 @@ class MarketDataShovel(SingletonParent):
                 continue
             values = {k: float(v) for k, v in final.loc[[key]].iloc[0].items()}
             stored = {k: float('nan') if bar.get(k) is None else bar[k] for k in self.OHLCV}
+            if values['volume'] == 0 and stored['volume'] > 0:
+                checked = False
+                continue
             if abs(values['close'] / stored['close'] - 1) > self.SETTLE_MAX_CLOSE_MOVE:
                 _logger.warning('Close of %s on %s moved from %s to %s: not settled', *key, stored['close'], values['close'])
                 checked = False

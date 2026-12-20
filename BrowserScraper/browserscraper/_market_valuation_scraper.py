@@ -1,14 +1,13 @@
 # File: scrape_final_robust_fixed.py
 
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Iterator, Literal
 
 import pandas as pd
 from dataminer import MarketDataShovel, TradeCalendarShovel
 from dataminer.models import MarketPe
-from detonator import (SingletonParent, df_2_mongo, ensure_db_connection,
-                       get_logger)
+from detonator import SingletonParent, ensure_db_connection, get_logger
 from pandas import DataFrame
 from selenium import webdriver
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
@@ -42,6 +41,9 @@ class MarketValuationScraper(SingletonParent):
         'ndx': ('us', 'XNYS'),
         'hsi': ('hk', 'XHKG')
     }
+
+    # Gurufocus corrects a value for some days after first publishing it
+    REVISION_WINDOW = timedelta(days=14)
 
     def __init__(self):
         super().__init__()
@@ -162,8 +164,8 @@ class MarketValuationScraper(SingletonParent):
 
     def _to_db(self, idx: Literal['spx', 'qqq', 'ndx', 'hsi'] = 'spx', df: DataFrame = None, start_date: str = '', end_date: str = '') -> bool:
         """
-        Scrapes the PE ratio for a given index and saves it to the database.
-        This is a private method intended for internal use.
+        Stores the rows of one Gurufocus page dated within [start_date, end_date] that are new or revised.
+        Returns whether the whole page was in range, i.e. whether the next (older) page may be too.
         """
         _logger.info("Saving to database for index: %s:%s %s->%s",
                      idx, df.shape, start_date, end_date)
@@ -171,25 +173,32 @@ class MarketValuationScraper(SingletonParent):
             _logger.error("DataFrame is empty or None. Exiting.")
             return False
         try:
-            df['idx'] = idx
-            df['trade_date'] = pd.to_datetime(
-                df['Date'], format='%Y-%m-%d').dt.strftime('%Y,%m,%d,%H,%M,%S,%f')
-            df['yoy_change'] = df['YOY (%)'].str.replace('-', '0', regex=False).str.rstrip(
-                '%').astype(float)  # Placeholder for YOY change
-            df['pe'] = df['Value'].astype(float)
-            df = df[['idx', 'trade_date', 'pe', 'yoy_change']]
-            to_save = df[(df['trade_date'] >= start_date)
-                         & (df['trade_date'] <= end_date)]
+            rows = parse_pe_table(df)
+            rows['trade_date'] = pd.to_datetime(rows['day'], format='%Y%m%d')
+            keys = rows['trade_date'].dt.strftime('%Y,%m,%d,%H,%M,%S,%f')
+            to_save = rows[(keys >= start_date) & (keys <= end_date)]
             if to_save.empty:
                 _logger.warning(
                     "No data to save for the specified date range.")
                 return False
-            df_2_mongo(to_save, MarketPe)
+            for row in to_save.itertuples():
+                self._store_pe(idx, row.trade_date.to_pydatetime(), float(row.pe), float(row.yoy_change))
             return len(to_save) == len(df)
         except Exception as e:
             _logger.error(
                 "An error occurred while saving to the database: %s", exc_info=e)
             return False
+
+    @staticmethod
+    def _store_pe(idx: str, trade_date: datetime, pe: float, yoy_change: float) -> None:
+        query = MarketPe.objects(idx=idx, trade_date=trade_date)
+        stored = query.first()
+        if stored and (stored.pe, stored.yoy_change) == (pe, yoy_change):
+            return
+        if stored:
+            _logger.info('PE of %s on %s revised: %s -> %s', idx, trade_date.date(), stored.pe, pe)
+        query.update_one(upsert=True, set__pe=pe, set__yoy_change=yoy_change,
+                         set__source='gurufocus', set__in_series=True)
 
     @ensure_db_connection
     def update_idx_pe_to_db(self, idx: Literal['spx', 'qqq', 'ndx', 'hsi'] = 'spx', start_date: str = '0000,00,00', end_date: str = '9999,12,31') -> bool:
@@ -261,9 +270,7 @@ class MarketValuationScraper(SingletonParent):
             dates = self._tcs.trade_dates_since(country=c, exchange=e,
                                                 start_date=latest_pe.trade_date)
             if dates:
-                start_date = datetime.strptime(
-                    dates[-1], '%Y%m%d')
-                start_date = start_date.strftime('%Y,%m,%d,%H,%M,%S,%f')
+                start_date = (latest_pe.trade_date - self.REVISION_WINDOW).strftime('%Y,%m,%d,%H,%M,%S,%f')
             else:
                 _logger.info('Already up to date for index: %s @ %s',
                              idx, latest_pe.trade_date)

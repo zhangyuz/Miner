@@ -126,6 +126,18 @@ class RoundTest(IntelDbTestCase):
                                   reasons=['阶段变为升温', '关注度加速 5.0 倍'],
                                   basket=[{'symbol': 'OKLO', 'weight': 0.25}])])
 
+    def add_videos(self, count):
+        save_items(self.db, [Item(item_id=f'yt:vid{n}', kind='video', source_key='yt:c', author='频道',
+                                  title='核电解析', text='字幕', published_at=NOW, fetched_at=NOW,
+                                  url=f'https://www.youtube.com/watch?v=vid{n}',
+                                  ann=_ann_of('视频摘要内容').model_copy(update={'annotated_at': NOW}))
+                             for n in range(count)])
+
+    def test_a_batch_of_videos_larger_than_the_emails_list_is_posted_whole(self):
+        count = DEFAULTS.email.max_videos + 3
+        self.add_videos(count)
+        self.assertEqual(self.round(now=NOW + timedelta(minutes=1)).saved, count)
+
     def test_nothing_is_posted_when_discord_is_not_configured(self):
         self.add_brief()
         with patch.dict(os.environ, {}, clear=True):
@@ -137,9 +149,7 @@ class RoundTest(IntelDbTestCase):
         self.add_brief()
         self.add_theme()
         self.add_call()
-        save_items(self.db, [Item(item_id='yt:vid1', kind='video', source_key='yt:c', author='频道', title='核电解析',
-                                  text='字幕', published_at=NOW, fetched_at=NOW, url='https://www.youtube.com/watch?v=vid1',
-                                  ann=_ann_of('视频摘要内容').model_copy(update={'annotated_at': NOW}))])
+        self.add_videos(1)
         self.assertEqual(self.round(now=NOW + timedelta(minutes=1)).saved, 4)
         self.assertIn('今天的要点', self.out.to('brief')[0])
         self.assertIn('视频摘要内容', self.out.to('youtube')[0])

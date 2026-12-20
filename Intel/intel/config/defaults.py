@@ -690,12 +690,14 @@ class DiscordCfg(Section):
     """WP7.2 Discord posts and slash commands.
 
     ``lookback_hours``: things older than this are never posted (switching Discord on, a long outage).
+    ``videos_scan``: newest videos looked at per round; more than that in one lookback are not posted.
     ``max_messages``: a command answer is cut after this many Discord messages.
     ``search_days``: how far back /search and /ticker read.
     """
     post_minutes: Minutes = 5
     lookback_hours: Count = 24
     max_posts_per_round: Count = 20
+    videos_scan: Count = 200
     max_messages: Count = 5
     search_days: Count = 7
     list_limit: Count = 10

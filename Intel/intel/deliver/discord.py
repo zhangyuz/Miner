@@ -133,7 +133,7 @@ def _briefs(db: Database, since: datetime) -> Iterator[Message]:
 
 
 def _videos(db: Database, settings: IntelSettings, since: datetime, now: datetime) -> Iterator[Message]:
-    for video in recent_videos(db, settings, since, now):
+    for video in recent_videos(db, settings, since, now, settings.discord.videos_scan):
         yield Message('youtube', AlertKind.VIDEO, video.video_id, f'{video_line(video, settings)}\n{video.url}')
 
 

@@ -23,8 +23,8 @@ stories and videos; the rise / fade / active-theme lists from the newest after-c
 (``intel_theme_metric``, at or before the window end; reasons rebuilt from each row by
 ``intel.scoring.scores.reasons``) and the calls created or graded in the window (``intel_call``). Until the
 after-close round has written a daily row the theme sections are ``None`` (not available). Videos are listed when
-their zh summary became available (annotation time), not when published. A short zh narrative comes from the ``brief`` LLM purpose, with a deterministic fallback
-whenever the LLM does not answer (any non-OK outcome or an exception).
+their zh summary became available (annotation time), not when published. A short zh narrative comes from the
+``brief`` LLM purpose, with a deterministic fallback whenever the LLM does not answer (any non-OK outcome or an exception).
 
 Every user or LLM string is HTML-escaped and stripped of control/invisible/bidi characters; links are
 rendered only for printable http(s) URLs; fields, lists and the whole HTML are size-capped. Runs on
@@ -683,7 +683,8 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime,
     return sorted(newest, key=lambda pair: pair[0])
 
 
-def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[VideoLine]:
+def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: datetime,
+                  limit: int) -> list[VideoLine]:
     """Videos whose zh summary became available in the window, newest first (two bounded reads).
 
     Annotated video items are selected by ``ann.annotated_at`` (a video published at 16:00 ET and
@@ -697,7 +698,7 @@ def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: d
     out: dict[str, tuple[datetime, VideoLine]] = {}
     for video in find(db, YoutubeVideo, {'summary_zh': {'$ne': ''},
                                          'published_at': {'$gte': oldest, '$lt': end}},
-                      sort=[('published_at', -1)], limit=cfg.max_videos):
+                      sort=[('published_at', -1)], limit=limit):
         item = get(db, Item, item_id=f'yt:{video.video_id}')
         out[video.video_id] = (video.published_at, VideoLine(
             title=cut(video.title, cfg.title_chars), channel=cut(item.author, 40) if item else '',
@@ -706,14 +707,14 @@ def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: d
     for item in find(db, Item, {'kind': ItemKind.VIDEO.value,
                                 'published_at': {'$gte': oldest, '$lt': end},
                                 'ann.annotated_at': {'$gte': start, '$lt': end}},
-                     sort=[('ann.annotated_at', -1)], limit=cfg.max_videos):
+                     sort=[('ann.annotated_at', -1)], limit=limit):
         video_id = item.item_id.split(':', 1)[1]
         out.setdefault(video_id, (item.ann.annotated_at, VideoLine(
             title=cut(item.title, cfg.title_chars), channel=cut(item.author, 40),
             summary=cut(item.ann.summary_zh, cfg.text_chars), published_at=item.published_at,
             url=safe_url(item.url), video_id=video_id)))
     ranked = sorted(out.values(), key=lambda pair: pair[0], reverse=True)
-    return [line for _, line in ranked[:cfg.max_videos]]
+    return [line for _, line in ranked[:limit]]
 
 
 class _Themes:
@@ -827,7 +828,7 @@ def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: dateti
     return BriefInput(kind=kind, day=day, start=start, end=end,
                       breaking=tuple(story_line(db, settings, s, at - burst) for at, s in breaking),
                       top_stories=tuple(story_line(db, settings, s, start) for s in top),
-                      videos=tuple(recent_videos(db, settings, start, end)),
+                      videos=tuple(recent_videos(db, settings, start, end, cfg.max_videos)),
                       **theme_sections(db, settings, start, end))
 
 

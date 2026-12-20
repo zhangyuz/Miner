@@ -153,7 +153,7 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(self.round(now=NOW + timedelta(minutes=1)).saved, 4)
         self.assertIn('今天的要点', self.out.to('brief')[0])
         self.assertIn('视频摘要内容', self.out.to('youtube')[0])
-        self.assertIn('萌芽 → 升温', self.out.to('themes')[0])
+        self.assertEqual(self.out.to('themes'), ['核电：萌芽 → 升温（12-09 收盘）'])
         for part in ('核电', '即将上涨', '阶段变为升温', '$OKLO'):
             self.assertIn(part, self.out.to('calls')[0])
         self.assertEqual(self.round(now=NOW + timedelta(minutes=6)).saved, 0)
@@ -188,6 +188,17 @@ class RoundTest(IntelDbTestCase):
         again = self.round(now=NOW + timedelta(minutes=5))
         self.assertTrue(again.ok)
         self.assertEqual([c for c, _ in self.out.posts], ['brief'])
+
+    def test_a_channel_added_later_still_gets_the_last_day(self):
+        self.add_brief()
+        only_calls = dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_CHANNELS': 'calls=15'})
+        result = dc.run_discord_round(self.db, DEFAULTS, config=only_calls, post=self.out, now=NOW)
+        self.assertEqual((result.ok, result.saved), (True, 0))
+        self.assertEqual(self.round().saved, 1)
+
+    def test_an_old_stage_change_is_not_posted(self):
+        self.add_theme()
+        self.assertEqual(self.round(now=NOW + timedelta(days=3)).saved, 0)
 
     def test_a_claim_lost_in_a_crash_is_posted(self):
         self.add_brief()

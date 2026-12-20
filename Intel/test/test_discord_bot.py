@@ -13,7 +13,7 @@ import discord
 from intel.config import DEFAULTS
 from intel.contracts import Brief, Call, Item, Source, StageState, Story, Theme, ThemeMetric
 from intel.deliver import discord_answers as answers
-from intel.deliver.discord_bot import IntelBot, main, record_heartbeat
+from intel.deliver.discord_bot import IntelBot, main, messages, record_heartbeat
 from intel.store import find, get, insert_new, save_items
 
 from _intel_testdb import IntelDbTestCase
@@ -92,6 +92,38 @@ class AnswerTest(IntelDbTestCase):
         self.assertIn('没有', answers.theme(self.db, DEFAULTS, '不存在的主题'))
         self.assertIn('没有', answers.theme(self.db, DEFAULTS, '.*'))
 
+    def test_lists_are_newest_first(self):
+        later = NOW + timedelta(hours=1)
+        insert_new(self.db, [
+            Theme(theme_id='th_0000000000a3', name_zh='核聚变', name_en='Fusion', first_seen=NOW, last_active=later,
+                  basket=[{'symbol': 'OKLO', 'weight': 0.25}]),
+            ThemeMetric(theme_id=NUCLEAR, period='day', ts=datetime(2026, 12, 8), stage='nascent'),
+            self.call(NUCLEAR, '20261208', 'rise', None),
+            Story(story_id='st_0000000000a3', title_zh='更新的事件', first_seen=NOW, last_seen=later, item_count=1,
+                  author_count=1, source_kinds=['rss'], tickers=['OKLO'], primary_theme_id=NUCLEAR)])
+        save_items(self.db, [Item(item_id='x:3', kind='tweet', source_key='xlist:1', published_at=later,
+                                  fetched_at=later, text='Oklo raw text')])
+        insert_new(self.db, [Brief(kind='close', day=d, created_at=at, subject='s', text=d)
+                             for d, at in (('2026-12-09', later), ('2026-12-08', NOW))])
+        detail = answers.theme(self.db, DEFAULTS, NUCLEAR)
+        found = answers.search(self.db, DEFAULTS, 'oklo', later)
+        for text, first, second in ((answers.theme(self.db, DEFAULTS, '核'), '核聚变', 'AI 数据中心核电'),
+                                    (answers.ticker(self.db, DEFAULTS, 'OKLO', later), '核聚变', 'AI 数据中心核电'),
+                                    (answers.ticker(self.db, DEFAULTS, 'OKLO', later), 'Oklo 签购电协议', '更新的事件'),
+                                    (detail, '更新的事件', 'Oklo 签购电协议'), (detail, '20261209', '20261208'),
+                                    (found, 'xlist:1 · 12-10 00:00 UTC：Oklo raw text', 'alice')):
+            with self.subTest(first=first):
+                self.assertLess(text.index(first), text.index(second))
+        self.assertIn('基于 2026-12-09 收盘', detail)
+        self.assertEqual(detail.count('AI 数据中心核电（'), 1)
+        self.assertEqual(answers.brief(self.db, DEFAULTS), '2026-12-09')
+
+    def test_ticker_known_only_from_a_theme_or_only_from_an_event(self):
+        self.assertIn('GLP-1', answers.ticker(self.db, DEFAULTS, 'LLY', NOW))
+        insert_new(self.db, [Story(story_id='st_0000000000a4', title_zh='波音停产', first_seen=NOW, last_seen=NOW,
+                                   item_count=1, author_count=1, source_kinds=['rss'], tickers=['BA'])])
+        self.assertIn('波音停产', answers.ticker(self.db, DEFAULTS, 'BA', NOW))
+
     def test_ticker_shows_themes_and_stories(self):
         text = answers.ticker(self.db, DEFAULTS, '$oklo', NOW)
         self.assertIn('AI 数据中心核电', text)
@@ -109,7 +141,7 @@ class AnswerTest(IntelDbTestCase):
         text = answers.calls(self.db, DEFAULTS)
         self.assertLess(text.index('20261209'), text.index('20261201'))
         self.assertIn('-3.0%', text)
-        self.assertIn('1/1', text)
+        self.assertIn('命中 1/1，平均超额 -3.0%', text)
 
     def test_source_add_flag_and_disable(self):
         self.assertIn('x:deitaone', answers.source(self.db, DEFAULTS, 'add', 'x', '@DeItaone'))
@@ -129,6 +161,20 @@ def interaction(guild_id=99, manage=True):
     return SimpleNamespace(guild_id=guild_id, permissions=discord.Permissions(manage_guild=manage),
                            response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
                            followup=SimpleNamespace(send=AsyncMock()))
+
+
+class MessagesTest(unittest.TestCase):
+    def test_an_answer_that_just_fits_is_not_marked_as_cut(self):
+        pages = [c * 1990 for c in 'abc']
+        self.assertEqual(messages('\n'.join(pages), 3), pages)
+
+    def test_a_cut_answer_keeps_its_first_pages(self):
+        pages = [c * 1990 for c in 'abcd']
+        kept = messages('\n'.join(pages), 3)
+        self.assertEqual(kept[:2], pages[:2])
+        self.assertTrue(kept[2].startswith('c' * 1900))
+        self.assertTrue(kept[2].endswith('已截短）'))
+        self.assertEqual(len(kept[2]), 2000)
 
 
 class BotTest(unittest.TestCase):
@@ -170,10 +216,21 @@ class BotTest(unittest.TestCase):
         inter.followup.send.assert_not_awaited()
         inter.response.send_message.assert_awaited_once()
 
-    def test_changing_sources_needs_manage_server(self):
-        inter = interaction(manage=False)
-        self.reply(inter, lambda db, settings: self.fail('must not run'), manager=True)
-        inter.followup.send.assert_not_awaited()
+    def use(self, command, inter, *args):
+        """The command as a server member runs it; True when its answer was looked up."""
+        callback = self.bot.tree.get_command(command, guild=discord.Object(id=99)).callback
+        with patch.object(self.bot, '_answer', return_value=['ok']) as looked_up:
+            asyncio.run(callback(inter, *args))
+        return looked_up.called
+
+    def test_only_changing_sources_needs_manage_server(self):
+        member = interaction(manage=False)
+        self.assertFalse(self.use('source', member, 'add', 'x', 'deitaone'))
+        self.assertTrue(member.response.send_message.await_args.kwargs['ephemeral'])
+        self.assertTrue(self.use('source', interaction(), 'add', 'x', 'deitaone'))
+        for command, args in (('brief', ()), ('themes', ()), ('theme', ('a',)), ('ticker', ('A',)), ('search', ('a',)),
+                              ('calls', ())):
+            self.assertTrue(self.use(command, interaction(manage=False), *args), command)
 
     def test_a_failing_answer_says_so_without_details(self):
         inter = interaction()

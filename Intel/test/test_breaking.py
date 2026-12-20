@@ -14,7 +14,7 @@ from intel.process.breaking import (ABANDONED, BREAKING_SYSTEM, NOTE_CAP, NOTE_O
                                     NOTE_UNAVAILABLE, NOTE_UNCONFIRMED_CAP, NOTE_BUDGET, BreakingMemory, BreakingPayload, BreakingVerdict,
                                     RecentAlert, Sender, build_prompt, run_breaking_round)
 from intel.process.stories import ClusterResult, member, story_id_for, write_story
-from intel.store import find, get, insert_new, save_items, set_fields
+from intel.store import add_to_set, find, get, insert_new, save_items, set_fields
 
 from _intel_testdb import IntelDbTestCase
 
@@ -566,6 +566,49 @@ class TestDelivery(_Base):
         [alert] = self.alerts()
         self.assertEqual((alert.status, sorted(alert.channels)), ('sent', ['discord', 'email']))
         self.assertEqual((len(self.sender.sent), len(discord.sent)), (1, 1))
+
+    def test_an_update_reaches_the_channel_that_has_the_alert_when_another_is_down(self):
+        discord = FakeSender('discord', ok=False)
+        sid = self.burst(3)
+        self.go(fake(('', YES)), senders=[self.sender, discord])
+        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)      # 7 authors
+        self.go(fake(('', YES)), minute=12, senders=[self.sender, discord])
+        self.assertEqual([p.kind for p in self.sender.sent], ['alert', 'update'])
+        self.assertEqual(discord.sent, [])
+
+    def test_updates_are_tried_by_mail_once_one_receiver_has_the_alert(self):
+        tried = []
+
+        class OneReceiverRefused:
+            channel = 'email'
+
+            def send(self, payload):
+                tried.append(payload.kind)
+                return False
+        for related in (False, True):
+            with self.subTest(related=related):
+                self.db.intel_alert.delete_many({})
+                self.db.intel_story.delete_many({})
+                tried.clear()
+                first = self.burst(3)
+                self.go(fake(('', YES)), senders=[OneReceiverRefused()])
+                [alert] = self.alerts()
+                add_to_set(self.db, Alert, {'alert_id': alert.alert_id}, mailed_to=['a1'])
+                if related:
+                    self.story([self.item(f'z{k}', 5 + k, text='Powell explains the cut') for k in range(3)])
+                else:
+                    self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=first)
+                self.go(fake(('', dict(NO, market_relevant=True, duplicate_of=first))), minute=12,
+                        senders=[OneReceiverRefused()])
+                self.assertEqual(tried.count('update'), 1)
+
+    def test_no_update_before_the_alert_reached_any_channel(self):
+        self.sender.ok = False
+        sid = self.burst(3)
+        self.go(fake(('', YES)))
+        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)
+        self.go(fake(('', YES)), minute=12)
+        self.assertEqual(self.alerts()[0].updates, [])
 
     def test_retry_window_bounds(self):
         self.burst(3)

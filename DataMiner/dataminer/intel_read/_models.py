@@ -171,6 +171,7 @@ class ThemeMetricView(View):
     rise_score: float | None = None
     fade_score: float | None = None
     contributions: dict[str, float] = {}
+    basket: list[BasketMemberView] = Field(default=[], description='members a daily row was scored with')
 
 
 class CallView(View):

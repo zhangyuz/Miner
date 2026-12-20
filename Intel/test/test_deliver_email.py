@@ -25,7 +25,8 @@ from intel.deliver.email import (BriefInput, CallLine, ItemLine,
                                  ReasonTerm, StoryLine, ThemeLine, VideoLine)
 from intel.llm.base import Outcome
 from intel.llm.fake import FakeLLM
-from intel.store import find, get, insert_new, save_items
+from intel.scoring.daily import mark_scored
+from intel.store import find, get, insert_new, save_items, set_fields
 
 from _intel_testdb import IntelDbTestCase
 
@@ -594,6 +595,7 @@ class CollectTest(IntelDbTestCase):
         insert_new(self.db, [Call(theme_id=called, trade_date='20261209', as_of=CLOSE_NOW, created_at=CLOSE_NOW,
                                   direction='fade', score=low, stage='fading', reasons=['阶段变为降温'], contributions={},
                                   basket=[{'symbol': 'LLY', 'weight': 0.25}])])
+        mark_scored(self.db, '20261209')
         brief = em.collect_close(self.db, S, CLOSE_NOW)
         self.assertEqual([t.theme_id for t in brief.fading], [called])
         self.assertEqual(brief.rising, ())
@@ -683,8 +685,8 @@ class SendBriefTest(IntelDbTestCase):
             result = em.run_close_report(self.db, S, llm, sender, now=CLOSE_NOW)
         self.assertTrue(result.ok)
         self.assertEqual((result.saved, result.skipped), (1, []))
-        (subject, text, html, receivers), = sender.calls
-        self.assertEqual(receivers, ['me@example.com', 'second@example.com'])
+        self.assertEqual([c[3] for c in sender.calls], [['me@example.com'], ['second@example.com']])
+        subject, text, html, _ = sender.calls[0]
         self.assertEqual(subject, '收盘日报 2026-12-09')
         self.assertIn('收盘要点：', text)
         self.assertIn('核电&lt;b&gt;升温&lt;/b&gt;', html)
@@ -698,7 +700,7 @@ class SendBriefTest(IntelDbTestCase):
         again = em.run_close_report(self.db, S, llm, sender, now=CLOSE_NOW + timedelta(minutes=5),
                                     receivers=RECEIVERS)
         self.assertEqual((again.ok, again.saved), (True, 0))
-        self.assertEqual(len(sender.calls), 1)
+        self.assertEqual(len(sender.calls), 2)
         self.assertEqual(len(llm.requests), 1)                   # no LLM call once sent
 
     def test_catch_up_run_outside_the_slot_neither_sends_nor_claims(self):
@@ -848,6 +850,29 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertTrue(update.sent)                             # updates: the caller deduplicates
         self.assertTrue(sender.calls[0][0].startswith('【突发·更新】'))
 
+    def test_a_refused_receiver_is_retried_alone_and_the_first_one_still_gets_updates(self):
+        payload = fed_cut_payload(alert_id='breaking:st_00000000cafe')
+        insert_new(self.db, [Alert(alert_id=payload.alert_id, kind=AlertKind.BREAKING, ref_id='st_00000000cafe',
+                                   created_at=_at('2026-12-09T13:36:00'))])
+        both, mailed = ['a@x.com', 'b@x.com'], []
+
+        def sender(_subject, _text, _html, receivers):
+            mailed.extend(receivers)
+            return receivers != ['b@x.com'] or mailed.count('b@x.com') > 1
+        self.assertFalse(em.send_breaking(self.db, S, payload, sender, receivers=both).ok)
+        self.assertEqual(get(self.db, Alert, alert_id=payload.alert_id).reached(), ['email'])
+        early = fed_cut_payload(alert_id=payload.alert_id, kind='update', update_text='进展')
+        self.assertTrue(em.send_breaking(self.db, S, early, sender, receivers=both).ok)
+        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'a@x.com'])           # b has no alert to update yet
+        del mailed[2:]
+        self.assertTrue(em.send_breaking(self.db, S, payload, sender, receivers=both).ok)
+        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
+        self.assertTrue(em.send_breaking(self.db, S, early, sender, receivers=both).sent)
+        self.assertEqual(mailed[3:], both)
+        set_fields(self.db, Alert, {'alert_id': payload.alert_id}, channels=['email'])
+        em.send_breaking(self.db, S, early, sender, receivers=[*both, 'new@x.com'])
+        self.assertEqual(mailed[5:], both)                     # added later: has no alert to update
+
     def test_accepts_any_payload_of_the_agreed_shape(self):
         from types import SimpleNamespace
         base = fed_cut_payload()
@@ -866,6 +891,7 @@ class MimeTest(unittest.TestCase):
     @patch('detonator._mail.smtplib.SMTP_SSL')
     def test_rendered_brief_through_send_html_email(self, ssl_cls):
         from detonator import send_html_email
+        ssl_cls.return_value.__enter__.return_value.sendmail.return_value = {}
         out = em.render_brief(close_report_input(), S)
         self.assertTrue(send_html_email(out.subject, out.text, out.html, RECEIVERS))
         _, receivers, raw = ssl_cls.return_value.__enter__.return_value.sendmail.call_args.args

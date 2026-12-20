@@ -387,7 +387,8 @@ class Theme(Contract):
 
 class ThemeMetric(Contract):
     """One row per theme per hour (``ts`` = start of the UTC hour) or per trading day
-    (``ts`` = 00:00 of the US/Eastern trade date, e.g. 2026-12-11 00:00 for that session)."""
+    (``ts`` = 00:00 of the US/Eastern trade date, e.g. 2026-12-11 00:00 for that session).
+    ``basket``: the members a daily row was scored with (the theme's own basket changes later)."""
     theme_id: ThemeId
     period: Period
     ts: UtcDatetime
@@ -416,6 +417,7 @@ class ThemeMetric(Contract):
     rise_score: float | None = None
     fade_score: float | None = None
     contributions: dict[str, float] = {}
+    basket: list[BasketMember] = []
 
     @model_validator(mode='after')
     def _aligned(self) -> ThemeMetric:
@@ -466,7 +468,8 @@ class AlertUpdate(Contract):
 
 
 class Alert(Contract):
-    """Claimed (``insert_new``, status pending) before sending; marked sent afterwards."""
+    """Claimed (``insert_new``, status pending) before sending; marked sent afterwards.
+    ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes)."""
     alert_id: str
     kind: AlertKind
     ref_id: str
@@ -474,8 +477,14 @@ class Alert(Contract):
     status: Literal['pending', 'sent', 'failed'] = 'pending'
     sent_at: UtcDatetime | None = None
     channels: list[str] = []
+    mailed_to: list[str] = []
     updates: list[AlertUpdate] = []
     last_error: str = ''
+
+    def reached(self) -> list[str]:
+        """The channels on which anyone has the alert, so that its updates make sense there."""
+        mail = ['email'] if self.mailed_to and 'email' not in self.channels else []
+        return [*self.channels, *mail]
 
     @model_validator(mode='after')
     def _consistent(self) -> Alert:
@@ -495,7 +504,6 @@ class StageState(Contract):
     last_ok_at: UtcDatetime | None = None
     last_error: str = ''
     last_error_at: UtcDatetime | None = None
-    alerted: bool = False
     watermark: UtcDatetime | None = None
     data: dict[str, Any] = {}
 

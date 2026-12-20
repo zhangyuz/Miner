@@ -53,9 +53,10 @@ from intel.contracts import (Alert, AlertKind, AlertUpdate, Brief, Call, Directi
                              RoundResult, Story, Theme, ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo,
                              alert_id, utcnow)
 from intel.deliver import templates as tpl
-from intel.health import mail_receivers
+from intel.health import mail_each, mail_receivers, receiver_mark
 from intel.llm.base import LLMClient, Outcome
-from intel.scoring.calls import STAGE_ZH
+from intel.scoring.calls import STAGE_ZH, late_reason
+from intel.scoring.daily import day_ts, scored_dates
 from intel.scoring.scores import reasons as score_reasons
 from intel.store import add_to_set, find, get, insert_new, set_fields, upsert
 
@@ -207,6 +208,7 @@ class CallLine:
     trade_date: str
     excess_5d: float | None = None
     excess_20d: float | None = None
+    late: str = ''
 
 
 @dataclass(frozen=True)
@@ -412,7 +414,8 @@ def theme_text(t: ThemeLine, settings: IntelSettings) -> list[str]:
 def call_line(c: CallLine, settings: IntelSettings) -> str:
     return (f'{cut(c.name_zh, settings.email.title_chars) or c.theme_id} · '
             f'{DIRECTION_ZH.get(c.direction, cut(c.direction, 20))} · 分数 {_num(c.score)} · {cut(c.trade_date, 20)} · '
-            f'5日超额 {_pct(c.excess_5d)} · 20日超额 {_pct(c.excess_20d)}')
+            f'5日超额 {_pct(c.excess_5d)} · 20日超额 {_pct(c.excess_20d)}'
+            + (f' · {c.late}' if c.late else ''))
 
 
 def video_line(v: VideoLine, settings: IntelSettings) -> str:
@@ -736,17 +739,16 @@ class _Themes:
 
 
 def _latest_day_rows(db: Database, end: datetime) -> list[tuple[Theme, ThemeMetric]]:
-    """The live themes' daily rows of the newest trade date at or before ``end`` (one indexed read per
-    live theme: the metric collection is keyed by theme, period, ts)."""
+    """The live themes' daily rows of the newest trade date at or before ``end`` whose round went through
+    every theme (one indexed read per live theme: the metric collection is keyed by theme, period, ts)."""
+    newest = max((ts for d in scored_dates(db) if (ts := day_ts(d)) <= end), default=None)
+    if newest is None:
+        return []
     live = find(db, Theme, {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]}},
                 sort=[('theme_id', 1)])
-    latest = []
-    for theme in live:
-        rows = find(db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value,
-                                      'ts': {'$lte': end}}, sort=[('ts', -1)], limit=1)
-        latest += [(theme, row) for row in rows]
-    newest = max((row.ts for _, row in latest), default=None)
-    return [(theme, row) for theme, row in latest if row.ts == newest]
+    rows = ((theme, get(db, ThemeMetric, theme_id=theme.theme_id, period=Period.DAY.value, ts=newest))
+            for theme in live)
+    return [(theme, row) for theme, row in rows if row is not None]
 
 
 def theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, direction: str | None) -> ThemeLine:
@@ -755,7 +757,7 @@ def theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, directio
         ReasonTerm(term=r.term, text=r.text, contribution=r.contribution)
         for r in score_reasons(row, direction, settings.scores))
     return ThemeLine(theme_id=theme.theme_id, name_zh=theme.name_zh, name_en=theme.name_en, stage=row.stage,
-                     score=score, reasons=terms, tickers=tuple(m.symbol for m in theme.basket))
+                     score=score, reasons=terms, tickers=tuple(m.symbol for m in row.basket))
 
 
 def _score_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings,
@@ -775,14 +777,15 @@ def _active_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings)
     return tuple(theme_line(theme, row, settings, None) for theme, row in active)
 
 
-def describe_calls(db: Database, calls: Sequence[Call]) -> tuple[CallLine, ...]:
+def describe_calls(db: Database, calls: Sequence[Call], settings: IntelSettings) -> tuple[CallLine, ...]:
     themes = _Themes(db)
     out = []
     for call in calls:
         theme = themes.live(call.theme_id)
         out.append(CallLine(theme_id=call.theme_id, name_zh=theme.name_zh if theme else '', direction=call.direction,
                             score=call.score, trade_date=call.trade_date, excess_5d=call.excess_5d,
-                            excess_20d=call.excess_20d))
+                            excess_20d=call.excess_20d,
+                            late=late_reason(call.trade_date, call.created_at, settings) or ''))
     return tuple(out)
 
 
@@ -795,7 +798,7 @@ def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime,
     calls = find(db, Call, {'trade_date': {'$gte': oldest},
                             '$or': [{'trade_date': scored}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
                  sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
-    return describe_calls(db, calls)
+    return describe_calls(db, calls, settings)
 
 
 def theme_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> dict:
@@ -923,19 +926,24 @@ def send_breaking(db: Database, settings: IntelSettings, payload: BreakingPayloa
 
     The caller (WP3.2) owns the once-per-event claim and retries. Guard: an 'alert' payload whose
     ``payload.alert_id`` already lists ``email`` in its channels is not sent again (WP3.2 retries the
-    channels that failed; after a merge the alert id stays the founder's while story_id moves).
+    channels that failed; after a merge the alert id stays the founder's while story_id moves). An update
+    goes only to the receivers who have the alert.
     """
     receivers = mail_receivers() if receivers is None else receivers
     rendered = render_breaking(payload, settings)
-    if payload.kind != 'update':
-        alert = get(db, Alert, alert_id=payload.alert_id)
-        if alert is not None and EMAIL_CHANNEL in alert.channels:
-            log.info('breaking %s already sent by email; not resending', payload.alert_id)
-            return Delivery(True, rendered.subject, note='already sent')
+    alert = get(db, Alert, alert_id=payload.alert_id)
+    if payload.kind != 'update' and alert is not None and EMAIL_CHANNEL in alert.channels:
+        log.info('breaking %s already sent by email; not resending', payload.alert_id)
+        return Delivery(True, rendered.subject, note='already sent')
     if not receivers:
         log.warning('no INTEL_MAIL_RECEIVERS; breaking alert logged only:\n%s', rendered.text)
         return Delivery(True, rendered.subject, note='no receivers')
-    ok = _send(sender, rendered, receivers)
+    if payload.kind == 'update':
+        informed = [r for r in receivers
+                    if alert is None or receiver_mark(r) in alert.mailed_to]
+        ok = all([_send(sender, rendered, [receiver]) for receiver in informed])
+    else:
+        ok = mail_each(db, payload.alert_id, receivers, lambda to: _send(sender, rendered, to))
     return Delivery(ok, rendered.subject, sent=ok, note='' if ok else 'send failed')
 
 
@@ -1011,7 +1019,7 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
     key = {'alert_id': aid}
     add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=f'attempt via {channel}')])
     if receivers:
-        ok = _send(sender, rendered, receivers)
+        ok = mail_each(db, aid, receivers, lambda to: _send(sender, rendered, to))
     else:
         log.warning('no INTEL_MAIL_RECEIVERS; %s logged only:\n%s', aid, rendered.text)
         result.skip(NO_RECEIVERS_NOTE)

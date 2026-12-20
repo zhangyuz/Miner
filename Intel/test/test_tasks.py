@@ -14,8 +14,8 @@ from minerworkers import app
 
 from intel.config import DEFAULTS
 from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES
-from intel.contracts import RoundResult, StageState
-from intel.store import get
+from intel.contracts import Alert, RoundResult, StageState
+from intel.store import find, get
 from intel.tasks import UtcCrontab, build_schedules, ingest, process, register_schedules
 from intel.tasks._stage import NotWired, run_stage
 
@@ -334,7 +334,7 @@ class StageRunnerTest(IntelDbTestCase):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \
                 patch('intel.tasks.process.mail_receivers', return_value=[]):
             process.check_health()
-        self.assertTrue(get(self.db, StageState, name='news').alerted)
+        self.assertEqual(len(find(self.db, Alert, {'ref_id': 'news:down'})), 1)
         self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
 
     def store_bad_override(self, overrides=None):

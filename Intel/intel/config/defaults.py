@@ -167,6 +167,7 @@ class StaleMinutes(Section):
     ``assign_themes``: five cadence.assign intervals.
     ``discover_themes``: four cadence.discover intervals (discovery + maintenance).
     ``discord_bot``: six heartbeats; the stage exists only once the bot has connected.
+    ``gdelt``: one daily run and half a day. ``theme_metrics``: four hourly runs.
     """
     x: Minutes = 30
     news: Minutes = 30
@@ -177,6 +178,8 @@ class StaleMinutes(Section):
     discover_themes: Minutes = 480
     discord_posts: Minutes = 60
     discord_bot: Minutes = 30
+    gdelt: Minutes = 2160
+    theme_metrics: Minutes = 240
 
 
 class Health(Section):
@@ -187,7 +190,8 @@ class Health(Section):
     round fail. ``max_skip_notes_per_round``: new notes announced per stage round, at most; the
     rest get one summary per stage per UTC day.
 
-    ``daily_stale_minutes``: brief/report slot + last retry 60 + expiry 60 + limit 15.
+    ``daily_stale_minutes``: brief/report slot + last retry 60 + expiry 60 + limit 15; also counted from the
+    last after-close and grading run of the evening.
     """
     stale_minutes: StaleMinutes = StaleMinutes()
     notify_skipped: bool = True
@@ -494,7 +498,8 @@ class Runtime(Section):
     32 x 500 Chinese chars) measured steady RSS 1617 MB vs 1766 MB on, with the same vectors.
 
     ``theme_metrics_minutes``: spec §3.3: hourly theme metrics.
-    ``health_check_minutes``: P1 plan: health check every 10 min.
+    ``health_check_minutes``: P1 plan: health check every 10 min. ``health_mail_budget_s``: no new mail of one
+    check after this long (the task is killed at 5 min); the next check sends the rest.
     ``daily_expires_minutes``: time-of-day runs (after close, briefs).
     ``chain_expires_minutes``: enrich/annotate enqueued after a round.
     ``error_chars``: stored error text per stage.
@@ -502,6 +507,7 @@ class Runtime(Section):
     gdelt_time_utc: HHMM = '06:00'
     theme_metrics_minutes: Minutes = 60
     health_check_minutes: Minutes = 10
+    health_mail_budget_s: Annotated[float, Field(gt=0, le=150)] = 120.0
     expires_fraction: Annotated[float, Field(gt=0, le=1)] = 0.8
     daily_expires_minutes: Minutes = 60
     brief_retry_minutes: tuple[Minutes, ...] = (30, 60)
@@ -1207,6 +1213,13 @@ class IntelSettings(Section):
     after_close: AfterCloseCfg = AfterCloseCfg()
     replay: ReplayCfg = ReplayCfg()
 
+    def evening_runs(self) -> list[str]:
+        """The HH:MM times (ET) of the after-close and grading runs of one evening."""
+        first, last = self.cadence.after_close_time, self.after_close.last_run_time
+        start, end = (int(t[:2]) * 60 + int(t[3:]) for t in (first, last))
+        if end < start:
+            raise ValueError(f'evening runs end at {last}, before they start at {first}')
+        return [f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end + 1, self.after_close.retry_minutes)]
 
     @model_validator(mode='after')
     def _item_vectors_outlive_their_readers(self) -> IntelSettings:

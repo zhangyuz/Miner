@@ -14,6 +14,7 @@ from intel.config import DEFAULTS
 from intel.contracts import Brief, Call, Item, Source, StageState, Story, Theme, ThemeMetric
 from intel.deliver import discord_answers as answers
 from intel.deliver.discord_bot import IntelBot, main, messages, record_heartbeat
+from intel.scoring.daily import mark_scored
 from intel.store import find, get, insert_new, save_items
 
 from _intel_testdb import IntelDbTestCase
@@ -36,8 +37,10 @@ class AnswerTest(IntelDbTestCase):
                   basket=[{'symbol': 'LLY', 'weight': 0.25}])])
         day = datetime(2026, 12, 9)
         insert_new(self.db, [
-            ThemeMetric(theme_id=NUCLEAR, period='day', ts=day, stage='emerging', rise_score=0.56, mentions_w=34),
+            ThemeMetric(theme_id=NUCLEAR, period='day', ts=day, stage='emerging', rise_score=0.56, mentions_w=34,
+                        basket=[{'symbol': 'OKLO', 'weight': 0.25}]),
             ThemeMetric(theme_id=GLP1, period='day', ts=day, stage='fading', fade_score=0.4, mentions_w=6)])
+        mark_scored(self.db, '20261209')
         insert_new(self.db, [
             self.call(NUCLEAR, '20261209', 'rise', None), self.call(GLP1, '20261201', 'fade', -0.03)])
         insert_new(self.db, [Story(story_id='st_0000000000a1', title_zh='Oklo 签购电协议', first_seen=NOW, last_seen=NOW,

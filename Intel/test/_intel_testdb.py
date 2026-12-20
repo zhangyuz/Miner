@@ -2,6 +2,11 @@
 
 Start the test server once:
     docker run -d --name miner-mcp-test-mongo -p 127.0.0.1:27028:27017 mongo:8.0.5
+The whole suite in parallel creates and drops thousands of databases; give it a server of its own that lets go of
+them (``INTEL_TEST_MONGO_URI=mongodb://127.0.0.1:27029``), or it grows until the kernel kills it:
+    docker run -d --name miner-intel-test-mongo --memory 2560m --memory-swap 2560m --tmpfs /data/db:size=1500m \\
+        -p 127.0.0.1:27029:27017 mongo:8.0.5 mongod --bind_ip_all --wiredTigerCacheSizeGB 0.5 \\
+        --wiredTigerEngineConfigString "file_manager=(close_idle_time=5,close_scan_interval=2,close_handle_minimum=50)"
 """
 from __future__ import annotations
 

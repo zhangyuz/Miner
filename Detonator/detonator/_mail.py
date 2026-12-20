@@ -31,8 +31,10 @@ def _send(subject: str, fill: Callable[[EmailMessage], None], receivers: list[st
         with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context(),
                               timeout=SMTP_TIMEOUT_S) as server:
             server.login(sender, password)
-            server.sendmail(sender, receivers, msg.as_string())
+            refused = server.sendmail(sender, receivers, msg.as_string())
             accepted = True
+            if refused:
+                _resend_to_refused(server, sender, list(refused), msg.as_string(), len(receivers))
     except Exception as exc:  # pylint: disable=broad-exception-caught
         if not accepted:
             _logger.error('Failed to send email %r: %s', subject, type(exc).__name__)
@@ -41,6 +43,17 @@ def _send(subject: str, fill: Callable[[EmailMessage], None], receivers: list[st
                         type(exc).__name__)
     _logger.info('Email sent to %d receiver(s): %s', len(receivers), subject)
     return True
+
+
+def _resend_to_refused(server: smtplib.SMTP, sender: str, refused: list[str], message: str, total: int) -> None:
+    """Once more, alone, to receivers the server refused while it accepted others. A second refusal is only
+    logged: reporting the mail as unsent would make callers send it to the others again."""
+    try:
+        still_refused = len(server.sendmail(sender, refused, message))
+    except smtplib.SMTPException:
+        still_refused = len(refused)
+    if still_refused:
+        _logger.error('Email refused for %d of %d receivers', still_refused, total)
 
 
 def send_plain_email(subject: str, body: str, receivers: list[str]) -> bool:

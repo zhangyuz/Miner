@@ -399,6 +399,10 @@ class ClusterPendingTest(StoryDbTest):
             res = self.run_round()
         self.assertTrue(res.ok)
         self.assertEqual((res.saved, self.pending()), (0, []))
+        self.assertIsNotNone(get(self.db, Item, item_id='x:1').embedded_at)
+        for n in (2, 3):                                                  # embedded again, then clustered
+            lost = get(self.db, Item, item_id=f'x:{n}')
+            self.assertEqual((lost.embedded_at, lost.clustered_at), (None, None))
         for n in (1, 2, 3):
             self.assertIsNone(self.story_of(f'x:{n}'))
         # one stable note per round (health mails each distinct note once); ids go to the log

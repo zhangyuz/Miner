@@ -77,7 +77,7 @@ def _theme_detail(db: Database, settings: IntelSettings, found: Theme) -> str:
 
 
 def _call_lines(db: Database, settings: IntelSettings, calls_: list[Call]) -> list[str]:
-    return [f'- {call_line(c, settings)}' for c in describe_calls(db, calls_)]
+    return [f'- {call_line(c, settings)}' for c in describe_calls(db, calls_, settings)]
 
 
 def ticker(db: Database, settings: IntelSettings, symbol: str, now: datetime | None = None) -> str:

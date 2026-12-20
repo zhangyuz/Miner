@@ -16,6 +16,7 @@ class SendPlainEmailTest(TestCase):
     @patch('detonator._mail.smtplib.SMTP_SSL')
     def test_sends_plain_text_to_receivers(self, ssl_cls):
         server = ssl_cls.return_value.__enter__.return_value
+        server.sendmail.return_value = {}
 
         ok = send_plain_email('Intel: x down', 'last ok 10:00', ['a@example.com', ' ', 'b@example.com'])
 
@@ -51,6 +52,29 @@ class SendPlainEmailTest(TestCase):
         self.assertFalse(send_plain_email('s', 'b', ['a@example.com']))
 
 
+class RefusedReceiverTest(TestCase):
+    """The server takes a message when at least one receiver is accepted; the others must not be forgotten."""
+
+    def send(self, *refusals):
+        with patch.dict(os.environ, CREDS, clear=True), patch('detonator._mail.smtplib.SMTP_SSL') as ssl_cls:
+            server = ssl_cls.return_value.__enter__.return_value
+            server.sendmail.side_effect = refusals
+            return send_plain_email('s', 'b', ['a@example.com', 'b@example.com']), server.sendmail.call_args_list
+
+    def test_a_refused_receiver_is_tried_once_more_alone(self):
+        ok, calls = self.send({'b@example.com': (450, b'later')}, {})
+        self.assertTrue(ok)
+        self.assertEqual([c.args[1] for c in calls], [['a@example.com', 'b@example.com'], ['b@example.com']])
+
+    def test_a_receiver_refused_twice_is_logged_without_the_address(self):
+        refused = smtplib.SMTPRecipientsRefused({'b@example.com': (550, b'no')})
+        with self.assertLogs('mail', 'ERROR') as logs:
+            ok, _ = self.send({'b@example.com': (450, b'later')}, refused)
+        self.assertTrue(ok)
+        self.assertIn('1 of 2 receivers', logs.output[0])
+        self.assertNotIn('b@example.com', ''.join(logs.output))
+
+
 class AcceptedThenQuitFailsTest(TestCase):
     """Gmail accepted the message; only closing the session failed. Reporting False would make the
     caller send the same mail again (review_C M3)."""
@@ -68,6 +92,7 @@ class AcceptedThenQuitFailsTest(TestCase):
     @patch('detonator._mail.smtplib.SMTP_SSL')
     def test_sendmail_failure_is_not_sent(self, ssl_cls):
         server = ssl_cls.return_value.__enter__.return_value
+        server.sendmail.return_value = {}
         server.sendmail.side_effect = smtplib.SMTPRecipientsRefused({'a@example.com': (550, b'no')})
         ssl_cls.return_value.__exit__.side_effect = smtplib.SMTPServerDisconnected('gone')
         self.assertFalse(send_plain_email('s', 'b', ['a@example.com']))
@@ -79,6 +104,7 @@ class SendHtmlEmailTest(TestCase):
     def test_sends_multipart_alternative(self, ssl_cls):
         from detonator import send_html_email
         server = ssl_cls.return_value.__enter__.return_value
+        server.sendmail.return_value = {}
 
         ok = send_html_email('【突发】美联储降息', '纯文本 正文', '<p>网页 正文</p>',
                              ['a@example.com', ' ', 'b@example.com'])

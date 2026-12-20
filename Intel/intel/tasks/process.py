@@ -23,7 +23,7 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, utcnow
-from intel.health import check_settings, check_stale, mail_receivers
+from intel.health import check_settings, check_stale, expect_stages, mail_receivers
 from intel.tasks import _resources
 from intel.tasks._stage import NotWired, outcome, run_stage, time_limits
 
@@ -234,6 +234,7 @@ def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
 def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
     now, receivers = utcnow(), mail_receivers()
     alerts = check_settings(db, settings, now, receivers=receivers)
+    expect_stages(db, settings, now)
     alerts += check_stale(db, settings, now, receivers=receivers)
     return RoundResult(saved=len(alerts))
 

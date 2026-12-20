@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -149,14 +150,15 @@ def sweep(plan: ReplayPlan, days: Mapping[str, Sequence[Day]], table: ExcessTabl
 
 def suggest(points: Sequence[SweepPoint], settings: IntelSettings) -> dict[str, SweepPoint | None]:
     """Per direction, the grid point with the highest lower bound of selection-window lift at
-    ``replay.suggest_horizon`` among those with at least ``replay.min_suggest_calls`` selection calls. The pick
+    ``replay.suggest_horizon`` among those with at least ``replay.min_suggest_calls`` selection calls and a
+    bounded interval (calls in two blocks or more). The pick
     is the best of ``grid_points`` tries (a multiple comparison): read its check-window result, not its own
     bound."""
     cfg = settings.replay
     out: dict[str, SweepPoint | None] = {RISE: None, FADE: None}
     for point in points:
         got = point.windows[SELECT][cfg.suggest_horizon]
-        if got is None or got.n < cfg.min_suggest_calls:
+        if got is None or got.n < cfg.min_suggest_calls or not math.isfinite(got.lift_ci.low):
             continue
         best = out[point.direction]
         if best is None or got.lift_ci.low > best.windows[SELECT][cfg.suggest_horizon].lift_ci.low:
@@ -270,6 +272,8 @@ def _jsonable(value):
         return [_jsonable(v) for v in value]
     if hasattr(value, '__dataclass_fields__'):
         return _jsonable(asdict(value))
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     return value
 
 
@@ -277,7 +281,7 @@ def write_outputs(out_dir: Path | str, result: ReplayResult) -> None:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     summary = {k: v for k, v in asdict(result).items() if k != 'calls'}
-    (out / 'summary.json').write_text(json.dumps(_jsonable(summary)))
+    (out / 'summary.json').write_text(json.dumps(_jsonable(summary), allow_nan=False))
     with (out / 'calls.csv').open('w', newline='') as fh:
         writer = csv.writer(fh)
         writer.writerow(['rules', 'key', 'trade_date', 'direction', 'stage', 'score', 'trigger'])

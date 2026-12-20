@@ -10,6 +10,8 @@ from intel.llm.fake import FakeLLM
 from intel.process.breaking import BreakingPayload, PayloadItem
 from intel.tasks import process
 
+from _intel_testdb import IntelDbTestCase
+
 DB = object()
 T = datetime(2026, 12, 14, 18, 31)
 
@@ -59,13 +61,12 @@ class BreakingStageTest(unittest.TestCase):
         self.assertEqual(ran.call_args.kwargs['senders'][0].channel, LOG_CHANNEL)
 
 
-class RealPayloadRenderTest(unittest.TestCase):
+class RealPayloadRenderTest(IntelDbTestCase):
 
     def send(self, confirmed):
         mail = Capture()
-        sender = EmailSender(None, DEFAULTS, sender=mail, receivers=['me@example.com'])
-        with patch('intel.deliver.email.get', return_value=None):      # no earlier alert record
-            self.assertTrue(sender.send(payload(confirmed)))
+        sender = EmailSender(self.db, DEFAULTS, sender=mail, receivers=['me@example.com'])
+        self.assertTrue(sender.send(payload(confirmed)))
         (subject, text, html, receivers), = mail.calls
         return subject, text, html, receivers
 

@@ -5,7 +5,9 @@ The day's bars land over the evening (MinerService chain from 17:00 ET), so the 
 the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed and that come
 after the newest scored date (with nothing scored yet: the newest session only), oldest first. A date is
 scored once its round went through every live theme (``intel_state`` row ``after_close_scored``): a run
-killed partway leaves it due, and the rerun rewrites the rows and adds no call twice. A date is ready
+killed partway, or with a theme that failed, leaves it due, and the rerun rewrites the rows and adds no call
+twice. From the date's last evening run on it counts as scored without the failed themes (with a note), so
+one broken theme cannot block every later date. A date is ready
 when, of the live baskets' symbols that had a bar on the previous session, ``after_close.min_bar_coverage``
 have one for it; before ``after_close.final_time`` an un-ready date is left for the next run (a logged wait,
 not a skip note), from then on it is scored with the bars that exist (with a note). A date without a
@@ -38,7 +40,7 @@ from intel.scoring.attention import (RoundContext, age_days, attention_fields, a
                                      is_reactivated, trend_rows, trend_start, update_hourly)
 from intel.scoring.calls import decide_calls, trade_date_of
 from intel.scoring.lifecycle import StageInputs, stage_for
-from intel.scoring.price import METRIC_FIELDS, load_bars, load_bars_after, price_confirmation
+from intel.scoring.price import METRIC_FIELDS, exchange_was_open, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
 from intel.store import find, get, insert_new, set_fields, upsert
 
@@ -51,6 +53,7 @@ TOO_EARLY_NOTE = "after_close: run before today's after-close time; today not sc
 NOT_IN_YET_NOTE = 'after_close: no benchmark bar for the trade date yet; retried next run'
 NOT_TRADING_NOTE = ('after_close: no benchmark bar for the trade date by the last evening run '
                     '(holiday, or bars very late: the next evening catches it up); not scored')
+NO_BAR_ON_OPEN_DAY = 'after_close: no benchmark bar by the last evening run although the exchange was open'
 NOT_READY_NOTE = 'after_close: basket bars below the ready coverage; retried next run'
 PARTIAL_BARS_NOTE = 'after_close: scored at the final time with basket bars below the ready coverage'
 NO_BASKET_NOTE = 'after_close: a theme qualified for a call but has no basket; no call'
@@ -90,7 +93,7 @@ def sessions(db: Database, until: str, count: int, settings: IntelSettings) -> l
 
 
 def scored_dates(db: Database) -> list[str]:
-    """Trade dates whose round finished (every live theme went through), oldest first."""
+    """Trade dates whose round finished (module docstring), oldest first."""
     state = get(db, StageState, name=SCORED_STATE)
     return list(state.data.get(DATES_KEY, [])) if state else []
 
@@ -186,7 +189,7 @@ class DayScorer:
             peak_mentions=peak), self.settings.scores)
         row = ThemeMetric(theme_id=theme.theme_id, period=Period.DAY, ts=self.ts, stage=stage, **fields,
                           rise_score=rise.value, fade_score=fade.value,
-                          contributions=metric_contributions(rise, fade))
+                          contributions=metric_contributions(rise, fade), basket=theme.basket)
         upsert(self.db, row)
         self.result.saved += 1
         self.call(theme, row, previous_stage)
@@ -244,6 +247,7 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
     day = DayScorer(db, settings, trade_date, as_of, now, result)
     live = {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]},
             'first_seen': {'$lt': as_of}}
+    failed = False
     for theme in find(db, Theme, live, sort=[('theme_id', 1)]):
         try:
             if theme.status == ThemeStatus.DORMANT.value:
@@ -254,8 +258,14 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
             raise
         except Exception:  # pylint: disable=broad-exception-caught
             log.exception('after-close scoring failed for %s', theme.theme_id)
-            if THEME_FAILED not in result.errors:
-                result.fail(THEME_FAILED)
+            failed = True
+    if failed:
+        if THEME_FAILED not in result.errors:
+            result.fail(THEME_FAILED)
+        if now < market_time(trade_date, settings.after_close.last_run_time, settings):
+            return
+        if THEME_FAILED not in result.skipped:
+            result.skip(THEME_FAILED)
     mark_scored(db, trade_date, settings)
     result.scored.append(trade_date)
 
@@ -268,11 +278,15 @@ def _wait(result: AfterCloseResult, note: str) -> None:
 def _no_benchmark_bar(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
                       result: AfterCloseResult) -> None:
     """A date without a benchmark bar is a holiday once a later session proves it or the last evening run
-    has come (``after_close.last_run_time``); before that the bar may still land (a wait)."""
+    has come (``after_close.last_run_time``); before that the bar may still land (a wait). On a date the
+    exchange calendar lists as open the missing bar is a failure instead."""
     benchmark = settings.price.benchmark
     proven = bool(load_bars_after(db, [benchmark], trade_date, 1).get(benchmark))
     if proven or now >= market_time(trade_date, settings.after_close.last_run_time, settings):
-        result.skip(NOT_TRADING_NOTE)
+        if exchange_was_open(db, trade_date):
+            result.fail(NO_BAR_ON_OPEN_DAY)
+        else:
+            result.skip(NOT_TRADING_NOTE)
     else:
         _wait(result, NOT_IN_YET_NOTE)
 

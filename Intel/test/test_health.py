@@ -2,13 +2,13 @@
 import os
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import requests
 
 from intel.config import DEFAULTS
-from intel.contracts import Alert, StageState
-from intel.health import check_stale, mail_receivers, record_error, record_ok
+from intel.contracts import Alert, AlertUpdate, StageState
+from intel.health import check_stale, expect_stages, mail_receivers, record_error, record_ok
 from intel.store import find, get, insert_new, set_fields
 
 from _intel_testdb import IntelDbTestCase
@@ -60,12 +60,12 @@ class HealthTest(IntelDbTestCase):
 
     def test_record_ok_and_error_keep_other_fields(self):
         record_ok(self.db, 'x', now=T0)
-        set_fields(self.db, StageState, {'name': 'x'}, alerted=True, watermark=T0)
+        set_fields(self.db, StageState, {'name': 'x'}, watermark=T0)
         record_error(self.db, 'x', 'e' * 2000, now=minutes(1))
         record_ok(self.db, 'x', now=minutes(2))
         s = self.state()
-        self.assertEqual((s.last_ok_at, s.last_error_at, s.alerted, s.watermark),
-                         (minutes(2), minutes(1), True, T0))
+        self.assertEqual((s.last_ok_at, s.last_error_at, s.watermark),
+                         (minutes(2), minutes(1), T0))
         self.assertEqual(len(s.last_error), DEFAULTS.runtime.error_chars)
 
     def test_stored_and_mailed_errors_carry_no_url_secrets(self):
@@ -97,7 +97,6 @@ class HealthTest(IntelDbTestCase):
         self.assertIn('x', subject)
         self.assertIn('timeline empty', body)
         self.assertEqual(receivers, RECEIVERS)
-        self.assertTrue(self.state().alerted)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
         # still down: further checks send nothing
         self.assertEqual(self.check(minutes(60)), [])
@@ -113,7 +112,6 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual([a.alert_id for a in recovered],
                          [f'health:x:{T0.isoformat()}:recovered'])
         self.assertIn('recovered', self.send.calls[1][0])
-        self.assertFalse(self.state().alerted)
 
     def test_not_alerted_at_exactly_the_threshold(self):
         self.stop_x_for(30)
@@ -129,6 +127,150 @@ class HealthTest(IntelDbTestCase):
     def test_never_ran_stage_is_not_alerted(self):
         self.check(minutes(500))
         self.assertEqual(self.send.calls, [])
+
+    def test_an_expected_stage_that_never_starts_is_alerted_after_its_threshold(self):
+        expect_stages(self.db, DEFAULTS, T0)
+        expect_stages(self.db, DEFAULTS, minutes(25))
+        self.assertEqual(self.check(minutes(29)), [])
+        self.assertEqual([a.alert_id for a in self.check(minutes(31))], ['health:x:never', 'health:news:never'])
+
+    def test_every_scheduled_stage_is_expected_but_not_the_optional_bot(self):
+        expect_stages(self.db, DEFAULTS, T0)
+        names = {s.name for s in find(self.db, StageState, {})}
+        self.assertEqual(names, {'x', 'news', 'youtube', 'enrich', 'annotate', 'assign_themes', 'discover_themes',
+                                 'discord_posts', 'gdelt', 'theme_metrics', 'after_close', 'grade_calls',
+                                 'premarket_brief', 'close_report'})
+
+    def test_scoring_that_fails_all_evening_is_alerted(self):
+        for name in ('after_close', 'grade_calls'):                       # T0 is a Monday, 10:00 ET
+            record_ok(self.db, name, now=T0)
+            record_error(self.db, name, 'mongo', now=minutes(8 * 60))
+        self.assertEqual(self.check(minutes(14 * 60 + 40)), [])
+        self.assertEqual([a.ref_id for a in self.check(minutes(14 * 60 + 50))], ['after_close:down', 'grade_calls:down'])
+
+    def test_a_recovery_is_mailed_when_only_one_receiver_got_the_alert(self):
+        record_ok(self.db, 'x', now=T0)
+        both, mailed = ['a@x.com', 'b@x.com'], []
+
+        def send(subject, _body, receivers):
+            mailed.append((subject, *receivers))
+            return receivers == ['a@x.com']
+        check_stale(self.db, DEFAULTS, minutes(31), send=send, receivers=both)
+        record_ok(self.db, 'x', now=minutes(32))
+        check_stale(self.db, DEFAULTS, minutes(33), send=send, receivers=both)
+        self.assertIn(('Intel: x recovered', 'a@x.com'), mailed)
+
+    def test_an_outage_whose_mail_never_left_is_told_with_the_recovery(self):
+        record_ok(self.db, 'x', now=T0)
+        record_error(self.db, 'x', 'bars missing', now=minutes(20))
+        self.send.result = False
+        self.check(minutes(31))
+        record_ok(self.db, 'x', now=minutes(40))
+        self.send.result = True
+        self.check(minutes(41))
+        subject, body, _ = self.send.calls[-1]
+        self.assertEqual(subject, 'Intel: x recovered')
+        for part in (f'Reported down: {minutes(31):%Y-%m-%d %H:%M} UTC', 'bars missing'):
+            self.assertIn(part, body)
+        self.check(minutes(50))
+        self.assertEqual(len(self.send.calls), 2)
+
+    def test_each_outage_is_told_after_a_mail_server_was_down_through_all_of_them(self):
+        self.send.result = False
+        for ok_at in range(0, 280, 40):
+            record_ok(self.db, 'x', now=minutes(ok_at))
+            self.check(minutes(ok_at))
+            self.check(minutes(ok_at + 31))
+        self.send.calls.clear()
+        self.send.result = True
+        record_ok(self.db, 'x', now=minutes(280))
+        self.check(minutes(280))
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: x recovered'] * 7)
+        for (_, body, _), reported in zip(self.send.calls, range(31, 311, 40)):
+            self.assertIn(f'Reported down: {minutes(reported):%Y-%m-%d %H:%M} UTC', body)
+        self.check(minutes(285))
+        self.assertEqual(len(self.send.calls), 7)
+
+    def test_one_failure_a_round_per_receiver_and_every_outage_is_still_recorded(self):
+        for name in ('x', 'news', 'enrich'):
+            record_ok(self.db, name, now=T0)
+        tried = []
+
+        def send(subject, _body, receivers):
+            tried.append((subject, *receivers))
+            return receivers == ['a@x.com']
+        check_stale(self.db, DEFAULTS, minutes(100), send=send, receivers=['b@x.com', 'a@x.com'])
+        self.assertEqual([t for t in tried if t[1] == 'b@x.com'], [('Intel: x down', 'b@x.com')])
+        self.assertEqual(len([t for t in tried if t[1] == 'a@x.com']), 3)
+        self.assertEqual({a.ref_id for a in self.health_alerts()}, {'x:down', 'news:down', 'enrich:down'})
+
+    def test_every_outage_is_recorded_before_any_mail_goes_out(self):
+        for name in ('x', 'news'):
+            record_ok(self.db, name, now=T0)
+        with self.assertRaises(KeyboardInterrupt):
+            check_stale(self.db, DEFAULTS, minutes(31), send=Mock(side_effect=KeyboardInterrupt),
+                        receivers=RECEIVERS)
+        self.assertEqual({a.ref_id for a in self.health_alerts()}, {'x:down', 'news:down'})
+        self.check(minutes(36))
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: news down'])     # x may still be in flight
+
+    def test_mail_stops_at_the_time_budget_and_goes_on_in_the_next_round(self):
+        for name in ('x', 'news', 'enrich'):
+            record_ok(self.db, name, now=T0)
+        budget = DEFAULTS.runtime.health_mail_budget_s
+        with patch('intel.health.monotonic', side_effect=[0.0, 1.0, budget, budget]):
+            self.check(minutes(100))
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: x down'])
+        self.check(minutes(105))
+        self.assertEqual([c[0] for c in self.send.calls[1:]], ['Intel: news down', 'Intel: enrich down'])
+
+    def test_the_end_of_an_outage_of_many_weeks_is_told(self):
+        record_ok(self.db, 'x', now=T0)
+        self.check(minutes(31))
+        weeks = minutes(60 * 24 * 45)
+        record_ok(self.db, 'x', now=weeks)
+        self.check(weeks)
+        self.assertEqual(self.send.calls[-1][0], 'Intel: x recovered')
+
+    def test_a_crash_while_the_outage_is_mailed_does_not_lose_the_recovery(self):
+        record_ok(self.db, 'x', now=T0)
+        with self.assertRaises(KeyboardInterrupt):
+            check_stale(self.db, DEFAULTS, minutes(31), send=Mock(side_effect=KeyboardInterrupt),
+                        receivers=RECEIVERS)
+        record_ok(self.db, 'x', now=minutes(32))
+        self.check(minutes(33))
+        self.assertEqual(self.send.calls[-1][0], 'Intel: x recovered')
+
+
+    def test_a_worker_that_stops_after_the_first_evening_run_is_alerted(self):
+        record_ok(self.db, 'after_close', now=minutes(7 * 60 + 16))
+        self.assertEqual([a.ref_id for a in self.check(minutes(14 * 60 + 50))], ['after_close:down'])
+
+    def test_the_last_evening_run_counts_when_the_window_is_no_multiple_of_the_interval(self):
+        settings = DEFAULTS.model_copy(update={
+            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '22:05'})})
+        record_ok(self.db, 'after_close', now=minutes(11 * 60 + 46))      # 21:45 ET, the last run that exists
+        self.assertEqual(self.check(minutes(16 * 60), settings), [])
+
+    def test_a_refused_receiver_is_retried_without_mailing_the_others_again(self):
+        record_ok(self.db, 'x', now=T0)
+        mailed = []
+
+        def send(_subject, _body, receivers):
+            mailed.extend(receivers)
+            return receivers != ['b@x.com'] or mailed.count('b@x.com') > 1
+        for now in (minutes(31), minutes(36)):
+            check_stale(self.db, DEFAULTS, now, send=send, receivers=['a@x.com', 'b@x.com'])
+        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
+        [alert] = self.health_alerts()
+        self.assertEqual(alert.status, 'sent')
+        self.assertNotIn('a@x.com', str(alert))
+
+    def test_gdelt_and_theme_metrics_are_watched(self):
+        for name in ('gdelt', 'theme_metrics'):
+            record_ok(self.db, name, now=T0)
+        self.assertEqual([a.ref_id for a in self.check(minutes(241))], ['theme_metrics:down'])
+        self.assertEqual([a.ref_id for a in self.check(minutes(36 * 60 + 1))], ['gdelt:down'])
 
     def test_never_succeeded_stage_alerts_after_threshold_from_first_record(self):
         record_error(self.db, 'youtube', 'blocked', now=T0)
@@ -170,36 +312,32 @@ class HealthTest(IntelDbTestCase):
             alerts = self.check(minutes(31), receivers=[])
         self.assertEqual(self.send.calls, [])
         self.assertEqual((alerts[0].status, alerts[0].channels), ('sent', ['log']))
-        self.assertTrue(self.state().alerted)
 
     def test_failed_send_is_retried_then_settles(self):
         record_ok(self.db, 'x', now=T0)
         self.send.result = False
         self.check(minutes(31))
         self.assertEqual(self.health_alerts()[0].status, 'failed')
-        self.assertFalse(self.state().alerted)
         self.send.result = True
         self.check(minutes(41))
         self.check(minutes(51))
         self.assertEqual(len(self.send.calls), 2)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
-        self.assertTrue(self.state().alerted)
 
     def test_fresh_pending_claim_not_resent_stale_one_is(self):
         """A crash between claim and send leaves a pending alert. While it may still be in flight
         it is not resent; older than 2 health-check intervals it counts as failed (at least once)."""
         record_ok(self.db, 'x', now=T0)
         insert_new(self.db, [Alert(alert_id=f'health:x:{T0.isoformat()}', kind='health',
-                                   ref_id='x:down', created_at=minutes(31))])
+                                   ref_id='x:down', created_at=minutes(31),
+                                   updates=[AlertUpdate(at=minutes(31), text='attempt via email')])])
         self.check(minutes(34))
         self.check(minutes(51))                    # 20 min after the claim: still in flight
         self.assertEqual(self.send.calls, [])
-        self.assertFalse(self.state().alerted)
         self.check(minutes(52))                    # 21 min: stale -> resend
         self.check(minutes(55))
         self.assertEqual(len(self.send.calls), 1)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
-        self.assertTrue(self.state().alerted)
 
     def test_retry_claim_ages_from_the_retry(self):
         """A failed send re-claimed later is in flight from that retry, not from its creation."""
@@ -228,20 +366,21 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(len(self.send.calls), 3)
 
     def test_new_outage_alerts_even_if_the_recovery_mail_failed(self):
-        """``alerted`` left set by an unsent recovery must not hide the next outage."""
         self.stop_x_for(33)
         record_ok(self.db, 'x', now=minutes(40))
         self.send.result = False
-        self.check(minutes(40))                    # recovery mail fails: still alerted
-        self.assertTrue(self.state().alerted)
+        self.check(minutes(40))                    # recovery mail fails
         self.send.result = True
         record_error(self.db, 'x', RuntimeError('all lists failing'), now=minutes(75))
         alerts = self.check(minutes(75))
-        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{minutes(40).isoformat()}'])
+        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{T0.isoformat()}:recovered',
+                                                        f'health:x:{minutes(40).isoformat()}'])
         self.assertIn('all lists failing', self.send.calls[-1][1])
 
     def test_mail_receivers_from_env(self):
         with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ' a@example.com, ,b@example.com '}):
+            self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'a@example.com,b@example.com,a@example.com'}):
             self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(mail_receivers(), [])

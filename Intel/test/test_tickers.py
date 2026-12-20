@@ -6,6 +6,7 @@ from pathlib import Path
 from intel.config import DEFAULTS, load_settings, save_overrides
 from datetime import datetime
 
+from celery.exceptions import SoftTimeLimitExceeded
 from intel.contracts import Item
 from intel.process import ticker_data, tickers
 from intel.process.tickers import audit, build_dictionary, link_items, name_forms
@@ -446,6 +447,14 @@ class LinkItemsTest(IntelDbTestCase):
         self.assertEqual(get(self.db, Item, item_id='x:3').tickers, ['AAPL'])
         again = link_items(self.db, SMALL)
         self.assertEqual((again.ok, again.saved), (True, 0))
+
+    def test_a_time_limit_stops_the_round_and_leaves_the_item_pending(self):
+        save_items(self.db, [item(1, '$NVDA')])
+        linker = build_dictionary(self.db, SMALL.tickers)
+        with mock.patch.object(linker, 'link', side_effect=SoftTimeLimitExceeded()):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                link_items(self.db, SMALL, linker)
+        self.assertIsNone(get(self.db, Item, item_id='x:1').linked_at)
 
     def test_write_failure_leaves_item_for_retry(self):
         save_items(self.db, [item(1, '$NVDA')])

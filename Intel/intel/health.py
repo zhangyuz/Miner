@@ -28,6 +28,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, time as dtime, timedelta, timezone
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 from detonator import get_logger, send_plain_email
@@ -46,7 +47,8 @@ _logger = get_logger('Intel.health')
 
 
 def mail_receivers() -> list[str]:
-    return [r.strip() for r in os.environ.get(RECEIVERS_ENV, '').split(',') if r.strip()]
+    given = (r.strip() for r in os.environ.get(RECEIVERS_ENV, '').split(','))
+    return list(dict.fromkeys(r for r in given if r))
 
 
 def _key(name: str) -> dict:
@@ -70,13 +72,35 @@ def record_error(db: Database, name: str, err: BaseException | str, now: datetim
     set_fields(db, StageState, _key(name), last_error=text[:limit], last_error_at=now)
 
 
+def receiver_mark(receiver: str) -> str:
+    """How ``Alert.mailed_to`` names a receiver: a hash, no address."""
+    return hashlib.sha256(receiver.encode()).hexdigest()[:16]
+
+
+def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[list[str]], bool]) -> bool:
+    """Send alert ``aid`` to each receiver who does not have it yet, one message each, and record who got it
+    (``Alert.mailed_to``: hashes, no addresses). True once all have it, so a retry reaches only the others."""
+    alert = get(db, Alert, alert_id=aid)
+    mailed = set(alert.mailed_to) if alert else set()
+    outstanding = 0
+    for receiver in receivers:
+        mark = receiver_mark(receiver)
+        if mark in mailed:
+            continue
+        if send_to([receiver]):
+            add_to_set(db, Alert, {'alert_id': aid}, mailed_to=[mark])
+        else:
+            outstanding += 1
+    return outstanding == 0
+
+
 def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: datetime,
              receivers: list[str], send: Send, stale_after: timedelta) -> tuple[bool, Alert | None]:
     """Claim and send one alert. Returns (settled, alert sent or attempted in this call).
 
-    Every attempt is appended to ``updates`` first; a claim still pending ``stale_after`` past its
-    last attempt was lost in a crash and is sent again (at least once; SMTP has a timeout). A failed
-    or lost claim is re-claimed as pending before the resend.
+    Every attempt is appended to ``updates`` first, so a claim without one was never tried and is sent now. A
+    claim still pending ``stale_after`` past its last attempt was lost in a crash and is sent again (at least
+    once; SMTP has a timeout). A failed or lost claim is re-claimed as pending before the resend.
     """
     key = {'alert_id': aid}
     claimed = insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id,
@@ -85,8 +109,8 @@ def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: 
         existing = get(db, Alert, alert_id=aid)
         if existing.status == 'sent':
             return True, None
-        if existing.status == 'pending':
-            attempted = existing.updates[-1].at if existing.updates else existing.created_at
+        if existing.status == 'pending' and existing.updates:
+            attempted = existing.updates[-1].at
             if now - attempted <= stale_after:
                 _logger.info('%s is being sent (claimed %s); not resending yet', aid, attempted)
                 return False, None
@@ -95,7 +119,7 @@ def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: 
     channels = ['email'] if receivers else ['log']
     add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=f'attempt via {channels[0]}')])
     _logger.warning('%s\n%s', subject, body)
-    ok = send(subject, body, receivers) if receivers else True
+    ok = mail_each(db, aid, receivers, lambda to: send(subject, body, to))
     if ok:
         set_fields(db, Alert, key, status='sent', sent_at=now, channels=channels, last_error='')
     else:
@@ -115,10 +139,11 @@ def _down_message(state: StageState, threshold: str, now: datetime) -> tuple[str
     return subject, body
 
 
-def _up_message(state: StageState, now: datetime) -> tuple[str, str]:
+def _up_message(state: StageState, reported: datetime, now: datetime) -> tuple[str, str]:
     subject = f'Intel: {state.name} recovered'
-    body = (f'Stage {state.name} is running again.\nChecked: {_fmt(now)}\n'
-            f'Last success: {_fmt(state.last_ok_at)}\n')
+    body = (f'An outage of stage {state.name} is over.\nChecked: {_fmt(now)}\n'
+            f'Reported down: {_fmt(reported)}\nLast success: {_fmt(state.last_ok_at)}\n'
+            f'Last error: {_fmt(state.last_error_at)} {state.last_error}\n')
     return subject, body
 
 
@@ -138,8 +163,12 @@ def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta)
 
 
 def daily_slots(settings: IntelSettings) -> dict[str, str]:
-    """The once-a-weekday stages and their scheduled time (``email.tz``)."""
-    return {'premarket_brief': settings.cadence.brief_time,
+    """The weekday stages and the time (``email.tz``) a success is due: the evening stages' last run, since an
+    earlier one may only have waited for the day's bars."""
+    last_evening_run = settings.evening_runs()[-1]
+    return {'after_close': last_evening_run,
+            'grade_calls': last_evening_run,
+            'premarket_brief': settings.cadence.brief_time,
             'close_report': settings.cadence.close_report_time}
 
 
@@ -162,48 +191,81 @@ def _thresholds(settings: IntelSettings, now: datetime) -> dict[str, _Threshold]
     return out
 
 
+_OPTIONAL_STAGES = ('discord_bot',)
+
+
+def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:
+    """Give every scheduled stage a row, so that one which never starts (its worker is down since the
+    deployment) counts as down after its threshold. The Discord bot exists only once it has connected."""
+    insert_new(db, [StageState(name=name, since=now) for name in _thresholds(settings, now)
+                    if name not in _OPTIONAL_STAGES])
+
+
+def _bounded(send: Send, budget_s: float) -> Send:
+    """``send`` for one round: it stops trying a receiver after one failure, and everyone once ``budget_s``
+    has passed, so a round with many alerts ends within its time limit. The next round sends the rest."""
+    failed: set[str] = set()
+    deadline = monotonic() + budget_s
+
+    def guarded(subject: str, body: str, receivers: list[str]) -> bool:
+        if failed.intersection(receivers) or monotonic() >= deadline:
+            return False
+        ok = send(subject, body, receivers)
+        if not ok:
+            failed.update(receivers)
+        return ok
+    return guarded
+
+
+def _recoveries(db: Database, state: StageState, current: str | None, now: datetime, receivers: list[str],
+                send: Send, stale_after: timedelta) -> list[Alert]:
+    """Mail the end of each of the stage's outages but the ``current`` one, oldest first, once: also of an
+    outage whose own mail never left. The outage's alert row says one is due."""
+    kind = AlertKind.HEALTH.value
+    told = {a.alert_id for a in find(db, Alert, {'kind': kind, 'ref_id': f'{state.name}:up', 'status': 'sent'})}
+    outages = find(db, Alert, {'kind': kind, 'ref_id': f'{state.name}:down'}, sort=[('created_at', 1)])
+    sent = []
+    for outage in outages:
+        if outage.alert_id != current and f'{outage.alert_id}:recovered' not in told:
+            _, alert = _deliver(db, f'{outage.alert_id}:recovered', f'{state.name}:up',
+                                *_up_message(state, outage.created_at, now), now, receivers, send, stale_after)
+            sent += [alert] if alert is not None else []
+    return sent
+
+
 def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                 receivers: list[str] | None = None) -> list[Alert]:
     """Alert stages down past their threshold (once per outage) and recovered ones (once).
 
     Interval stages (``health.stale_minutes``) are down after that many minutes without a
-    successful round; the daily weekday stages (``daily_slots``) when their last weekday slot
+    successful round; the daily and evening weekday stages (``daily_slots``) when their last weekday slot
     is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
-    The down alert is keyed by the outage (``last_ok_at``), so ``alerted`` left set by an
-    unsent recovery never hides a later outage.
+    The down alert is keyed by the outage (``last_ok_at``). Every outage is recorded before any mail goes out.
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
     runtime = settings.runtime
+    send = _bounded(send, runtime.health_mail_budget_s)
     stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
-    out: list[Alert] = []
+    checked: list[tuple[StageState, str, bool, str]] = []
     for name, threshold in _thresholds(settings, now).items():
         state = get(db, StageState, name=name)
         if state is None:
             continue
         reference = state.last_ok_at or state.since
         down = reference is None or reference < threshold.deadline
+        aid = alert_id(AlertKind.HEALTH, f"{name}:{state.last_ok_at.isoformat() if state.last_ok_at else 'never'}")
         if down:
-            since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
-            aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')
-            settled, alert = _deliver(db, aid, f'{name}:down',
-                                      *_down_message(state, threshold.text, now),
-                                      now, receivers, send, stale_after)
-            if settled and not state.alerted:
-                set_fields(db, StageState, _key(name), alerted=True)
-        elif not down and state.alerted:
-            latest = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{name}:down'},
-                          sort=[('created_at', -1)], limit=1)
-            base = latest[0].alert_id if latest else alert_id(AlertKind.HEALTH, f'{name}:unknown')
-            settled, alert = _deliver(db, f'{base}:recovered', f'{name}:up',
-                                      *_up_message(state, now), now, receivers, send,
-                                      stale_after)
-            if settled:
-                set_fields(db, StageState, _key(name), alerted=False)
-        else:
-            continue
-        if alert is not None:
-            out.append(alert)
+            insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=f'{name}:down', created_at=now)])
+        checked.append((state, aid, down, threshold.text))
+    out: list[Alert] = []
+    for state, aid, down, text in checked:
+        out += _recoveries(db, state, aid if down else None, now, receivers, send, stale_after)
+        if down:
+            _, alert = _deliver(db, aid, f'{state.name}:down', *_down_message(state, text, now),
+                                now, receivers, send, stale_after)
+            if alert is not None:
+                out.append(alert)
     return out
 
 

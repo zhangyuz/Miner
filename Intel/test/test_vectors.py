@@ -316,6 +316,9 @@ class VectorStoreTest(IntelQdrantTestCase):
         staging.upsert_items([point('x:new', unit(1, 0, 0, 0))])
         staging.upsert_theme('th_aaaaaaaaaaaa', centroid=unit(1, 0, 0, 0), seed=unit(1, 0, 0, 0),
                              status='active', last_active=T0)
+        for live, other in ((self.store, self.store), (staging, staging)):
+            with self.assertRaises(ValueError):
+                live.swap_in(other)
         # live readers still see the old index until the swap
         self.assertEqual([h.key for h in self.store.search_items(unit(1, 0, 0, 0), limit=9)],
                          ['x:old'])

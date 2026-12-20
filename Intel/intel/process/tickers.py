@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 import ahocorasick
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.collection import Collection
 from pymongo.database import Database
 
@@ -518,6 +519,8 @@ def link_items(db: Database, settings: IntelSettings | None = None,
             key = {'item_id': it.item_id}
             try:
                 mentions = linker.link(f'{it.title}\n{it.text}' if it.title else it.text)
+            except SoftTimeLimitExceeded:
+                raise
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 failed.append(it.item_id)
                 result.fail(f'{it.item_id}: link: {type(exc).__name__}: {exc}; stamped unlinked')
@@ -530,6 +533,8 @@ def link_items(db: Database, settings: IntelSettings | None = None,
                 if mentions:
                     add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
                 set_fields(db, Item, key, linked_at=utcnow())
+            except SoftTimeLimitExceeded:
+                raise
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 failed.append(it.item_id)
                 result.fail(f'{it.item_id}: write: {type(exc).__name__}: {exc}')

@@ -14,8 +14,8 @@ import requests
 
 from intel.config import DEFAULTS
 from intel.evaluate import replay
-from intel.evaluate.replay_nodes import (Node, NodePool, NodeUnreachable, PoolBusy, Reply, check_node, load_nodes,
-                                         send_from)
+from intel.evaluate.replay_nodes import (ANSWER_GRACE_S, MARK, Node, NodePool, NodeUnreachable, PoolBusy, Reply,
+                                         ReplyLost, check_node, load_nodes, send_from)
 from intel.ingest.gdelt import GdeltBlocked, GdeltClient, GdeltDeadlineExceeded, RateLimiter, build_query
 from test_replay import FakeTimeline, a_theme, plan_with
 
@@ -42,10 +42,13 @@ class WorkDirTest(unittest.TestCase):
         shutil.rmtree(WORK, ignore_errors=True)
         WORK.mkdir()
         self.addCleanup(shutil.rmtree, WORK, ignore_errors=True)
-        self.clock, self.sent, self.replies = Clock(), [], {}
+        self.clock, self.sent, self.replies, self.takes = Clock(), [], {}, {}
 
     def send(self, node, url, params, headers, timeout):
+        connecting, answering = self.takes.get(node.name, (0, 0))
+        self.clock.now += timedelta(seconds=connecting)
         self.sent.append((node.name, self.clock.now))
+        self.clock.now += timedelta(seconds=answering)
         reply = self.replies.get(node.name, OK)
         reply = reply.pop(0) if isinstance(reply, list) else reply
         if isinstance(reply, Exception):
@@ -137,6 +140,24 @@ class PaceTest(WorkDirTest):
         self.assertGreater(highest, lowest)
         self.assertEqual(self.sent[1][1] - START, timedelta(seconds=highest))
 
+    def test_a_slow_connection_or_a_lost_reply_never_shortens_the_spacing(self):
+        self.takes = {'a': (12, 60)}
+        self.replies = {'a': requests.ConnectionError('no answer')}
+        pool = self.pool(('a', 'b'))
+        with self.assertRaises(requests.ConnectionError):
+            self.get(pool)
+        finished = self.clock.now
+        self.get(pool)
+        self.assertEqual(self.sent[1][1] - finished, timedelta(seconds=DEFAULTS.gdelt.min_interval_s))
+
+    def test_a_crash_while_sending_still_keeps_the_spacing(self):
+        saved = []
+        pool = self.pool(('a',))
+        pool._send = lambda *args: saved.append(json.loads((WORK / 'state.json').read_text())) or OK
+        self.get(pool)
+        self.assertEqual(datetime.fromisoformat(saved[0]['next_request_at']) - START,
+                         timedelta(seconds=DEFAULTS.gdelt.min_interval_s))
+
     def test_the_state_directory_is_created(self):
         pool = NodePool([Node(name='a')], WORK / 'new' / 'cache' / 'state.json', DEFAULTS, send=self.send,
                         clock=self.clock, sleep=self.clock.sleep)
@@ -162,6 +183,16 @@ class FailureTest(WorkDirTest):
         self.replies = {'a': NodeUnreachable('a')}
         with self.assertRaises(GdeltBlocked):
             self.get(self.pool(('a',)))
+
+    def test_an_unreadable_reply_stops_every_node_even_after_a_restart(self):
+        self.replies = {'a': ReplyLost('a: no reply in its output')}
+        pool = self.pool()
+        with self.assertRaises(GdeltBlocked):
+            self.get(pool)
+        pool.close()
+        with self.assertRaises(GdeltBlocked):
+            self.get(self.pool())
+        self.assertEqual(self.names(), ['a'])
 
     def test_a_block_is_never_retried_from_another_node_even_after_a_restart(self):
         self.replies = {'a': Reply(403, 'Forbidden')}
@@ -190,6 +221,22 @@ class FetchTest(WorkDirTest):
                             error=GdeltBlocked('403'))
         got = replay.fetch_all(fake, plan_with(self.themes), DEFAULTS, pause=self.fail)
         self.assertEqual((got.missing, len(fake.asked)), (['alpha', 'beta', 'gamma'], 1))
+
+    def test_weekly_buckets_end_the_fetch_whatever_their_label(self):
+        for label in ('week', 'day', None):
+            with self.subTest(label=label):
+                shutil.rmtree(WORK / 'cache', ignore_errors=True)
+                self.sent.clear()
+                rows = [{'date': f'{START - timedelta(days=d):%Y%m%d}T000000Z', 'value': 1, 'norm': 9}
+                        for d in (1130, 1123, 1116, 1109)]
+                body = {'query_details': {'date_resolution': label}, 'timeline': [{'data': rows}]}
+                self.replies = {'a': Reply(200, json.dumps(body))}
+                settings = replay.settings_with_cache(str(WORK / 'cache'), window_days=1200)
+                pool = self.pool(('a',))
+                client = GdeltClient(settings, session=pool, limiter=RateLimiter(sleep=lambda s: None))
+                got = replay.fetch_all(client, plan_with(self.themes), settings, pause=self.fail)
+                pool.close()
+                self.assertEqual((len(got.missing), len(self.sent)), (3, 1))
 
     def test_too_many_rate_limits_in_a_row_end_the_fetch(self):
         most = DEFAULTS.replay.max_rate_limits_in_a_row
@@ -232,11 +279,45 @@ class SendTest(WorkDirTest):
                      return_value=subprocess.CompletedProcess([], code, stdout, 'boom'))
 
     def test_a_remote_node_is_reached_by_ssh_without_prompts(self):
-        with self.ssh(0, json.dumps({'status': 200, 'text': 'x'})) as run:
+        banner = 'Welcome {to} the VPS\n'
+        with self.ssh(0, banner + MARK + json.dumps({'status': 200, 'text': 'x'}) + '\nbye\n') as run:
             self.assertEqual(send_from(Node(name='v', ssh='me@vps'), 'http://x', {}, {}, 5), Reply(200, 'x'))
         command = run.call_args.args[0]
+        self.assertIn(f'{5 + ANSWER_GRACE_S}]', run.call_args.kwargs['input'])
+        self.assertGreater(run.call_args.kwargs['timeout'], 5 + ANSWER_GRACE_S)
         self.assertEqual((command[0], command[-3:]), ('ssh', ['--', 'me@vps', 'python3 -I -']))
         self.assertIn('BatchMode=yes', command)
+
+    def test_output_without_a_reply_is_reported_as_lost(self):
+        for stdout in ('', 'Welcome\n', MARK + '{"status": 4', MARK + '{}'):
+            with self.subTest(stdout=stdout), self.ssh(0, stdout), self.assertRaises(ReplyLost):
+                send_from(Node(name='v', ssh='vps'), 'http://x', {}, {}, 5)
+
+    def test_a_request_ends_itself_before_the_coordinator_stops_waiting(self):
+        release = threading.Event()
+
+        class Drip(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                while not release.wait(0.2):
+                    try:
+                        self.wfile.write(b'x')
+                        self.wfile.flush()
+                    except OSError:
+                        return
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(('127.0.0.1', 0), Drip)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(release.set)
+        with patch('intel.evaluate.replay_nodes.ANSWER_GRACE_S', 0), \
+                self.assertRaisesRegex(requests.ConnectionError, 'exit'):
+            send_from(Node(name='here'), f'http://127.0.0.1:{server.server_port}/', {}, {}, 1)
 
     def test_ssh_failure_or_no_python_means_unreachable(self):
         for code in (255, 127):
@@ -251,7 +332,7 @@ class SendTest(WorkDirTest):
             send_from(Node(name='v', ssh='vps'), 'http://x', {}, {}, 5)
 
     def test_checking_a_node_opens_a_connection_only(self):
-        with self.ssh(0, 'ok\n'):
+        with self.ssh(0, f'Welcome\n{MARK}"ok"\n'):
             self.assertEqual(check_node(Node(name='v', ssh='vps'), 'https://example.org/api'), 'ok')
         with self.ssh(255):
             self.assertIn('boom', check_node(Node(name='v', ssh='vps'), 'https://example.org/api'))
@@ -269,7 +350,7 @@ class NodesFileTest(WorkDirTest):
 
     def test_empty_repeated_or_option_like_nodes_are_refused(self):
         for rows in ([], [{'name': 'a'}, {'name': 'a'}], [{'name': 'a', 'ssh': '-oProxyCommand=x'}],
-                     [{'name': 'a', 'ssh': 'host; rm'}]):
+                     [{'name': 'a', 'ssh': 'host; rm'}], [{'name': 'a', 'ssh': 'v'}, {'name': 'b', 'ssh': 'v'}]):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 load_nodes(self.write(rows))
 
@@ -283,6 +364,18 @@ class NodesFileTest(WorkDirTest):
         self.assertEqual(code, 0)
         self.assertIsInstance(client.call_args.kwargs['session'], NodePool)
         self.assertEqual(client.call_args.args[0].gdelt.max_timespan_days, 1200)
+
+    def test_a_fetch_without_nodes_obeys_a_saved_block(self):
+        themes = WORK / 'themes.json'
+        themes.write_text(plan_with([a_theme()]).model_dump_json())
+        (WORK / 'nodes-state.json').write_text('{"blocked": "HTTP 403"}')
+        with patch('intel.evaluate.replay_nodes.subprocess.run', side_effect=AssertionError('sent')), \
+                patch('requests.Session.get', side_effect=AssertionError('sent')):
+            self.assertEqual(replay.main(['fetch', '--themes', str(themes), '--cache', str(WORK)]), 1)
+
+    def test_a_zero_day_window_is_refused(self):
+        with self.assertRaises(ValueError):
+            replay.settings_with_cache(str(WORK), window_days=0)
 
     def test_the_cli_checks_every_node(self):
         nodes = self.write([{'name': 'v1', 'ssh': 'vps'}, {'name': 'v2', 'ssh': 'vps2'}])

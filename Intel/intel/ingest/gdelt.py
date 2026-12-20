@@ -427,7 +427,14 @@ def _parse(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
             log.warning('unknown GDELT date_resolution %r; timestamps suggest %s', label, got)
         if _STEP[got] > _STEP[wanted]:
             raise GdeltCoarseResolution(f'GDELT returned {got} buckets, {wanted} requested')
+        if _longer_than_daily([r[0] for r in rows]):
+            raise GdeltCoarseResolution(f'GDELT returned buckets longer than a day (labelled {label!r})')
     return rows
+
+
+def _longer_than_daily(stamps: list[datetime]) -> bool:
+    """No two neighbours within a day: single missing days cannot explain that over several rows."""
+    return len(stamps) > 2 and min(b - a for a, b in zip(stamps, stamps[1:])) > _STEP[Resolution.DAY]
 
 
 def _infer_resolution(stamps: list[datetime]) -> Resolution:

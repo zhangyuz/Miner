@@ -25,7 +25,7 @@ from intel.config.defaults import IntelSettings
 from intel.evaluate.replay_data import (REPLAY_THEMES, Fetched, ReplayPlan, ReplayTheme, fetch_all, fetch_points,
                                         fetch_windows, load_plan, read_points, settings_with_cache, theme_id,
                                         write_points)
-from intel.evaluate.replay_nodes import NodePool, check_node, load_nodes
+from intel.evaluate.replay_nodes import Node, NodePool, check_node, load_nodes
 from intel.evaluate.replay_report import run_replay, write_outputs
 from intel.evaluate.replay_run import BarIndex
 from intel.ingest.gdelt import GdeltClient
@@ -42,8 +42,8 @@ __all__ = ['Fetched', 'ReplayPlan', 'ReplayTheme', 'fetch_all', 'fetch_points', 
 def _fetch(args: argparse.Namespace) -> int:
     plan = load_plan(args.themes)
     settings = settings_with_cache(args.cache, min_interval_s=args.min_interval, window_days=args.window_days)
-    pool = NodePool(load_nodes(args.nodes), Path(args.cache) / NODE_STATE, settings, until=args.until) \
-        if args.nodes else None
+    nodes = load_nodes(args.nodes) if args.nodes else [Node(name='here')]
+    pool = NodePool(nodes, Path(args.cache) / NODE_STATE, settings, until=args.until)
     got = fetch_all(GdeltClient(settings, session=pool), plan, settings, until=args.until)
     log.info('fetched %d themes; missing %s', len(got.points), got.missing)
     if args.out:

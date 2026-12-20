@@ -165,7 +165,7 @@ def settings_with_cache(cache_dir: str, base: IntelSettings = DEFAULTS,
     raw = base.model_dump()
     raw['gdelt_client']['cache_dir'] = cache_dir
     raw['gdelt_client']['max_attempts'] = base.replay.client_attempts
-    window = window_days or base.replay.gdelt_window_days
+    window = base.replay.gdelt_window_days if window_days is None else window_days
     raw['replay']['gdelt_window_days'] = window
     if window > base.gdelt.max_timespan_days:
         raw['gdelt']['max_timespan_days'] = window

@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import json
 import logging
+import math
 import os
 import random
 import subprocess
@@ -19,6 +20,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import NoReturn
 
 import requests
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -32,28 +34,35 @@ log = logging.getLogger(__name__)
 SSH = ('ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15')
 SSH_FAILED, COMMAND_NOT_FOUND = 255, 127
 SSH_GRACE_S = 30
+ANSWER_GRACE_S = 10
+MARK = 'miner-reply:'
 MAX_SPACING_STRETCH = 1.5
 
 _GET = '''
-import json, sys, urllib.error, urllib.parse, urllib.request
-url, params, headers, timeout = json.loads({payload!r})
+import json, signal, urllib.error, urllib.parse, urllib.request
+url, params, headers, timeout, lifetime = json.loads({payload!r})
+signal.alarm(lifetime)
 request = urllib.request.Request(url + '?' + urllib.parse.urlencode(params), headers=headers)
 try:
     answer = urllib.request.urlopen(request, timeout=timeout)
 except urllib.error.HTTPError as error:
     answer = error
-print(json.dumps(dict(status=answer.getcode(), text=answer.read().decode('utf-8', 'replace'))))
+print('\\n' + {mark!r} + json.dumps(dict(status=answer.getcode(), text=answer.read().decode('utf-8', 'replace'))))
 '''
 _CONNECT = '''
 import json, socket, urllib.parse
 url = urllib.parse.urlsplit(json.loads({payload!r}))
 socket.create_connection((url.hostname, url.port or 443), 15).close()
-print('ok')
+print('\\n' + {mark!r} + json.dumps('ok'))
 '''
 
 
 class NodeUnreachable(RuntimeError):
     """The node could not start the request, so GDELT never saw it."""
+
+
+class ReplyLost(RuntimeError):
+    """The request ran but its answer cannot be read, so it may have been a block."""
 
 
 class PoolBusy(RuntimeError):
@@ -69,8 +78,8 @@ class Node(BaseModel):
 
 def load_nodes(path: Path | str) -> list[Node]:
     nodes = TypeAdapter(list[Node]).validate_json(Path(path).read_text())
-    if not nodes or len({n.name for n in nodes}) != len(nodes):
-        raise ValueError('the nodes file needs at least one node and distinct names')
+    if not nodes or len({n.name for n in nodes}) != len(nodes) or len({n.ssh for n in nodes}) != len(nodes):
+        raise ValueError('the nodes file needs at least one node, with distinct names and machines')
     return nodes
 
 
@@ -81,31 +90,40 @@ class Reply:
     text: str
 
 
-def _run_on(node: Node, script: str, timeout: float) -> str:
+def _run_on(node: Node, script: str, payload: object, timeout: float) -> object:
+    """What ``script`` prints behind ``MARK``; a login banner around it is ignored."""
     command = [sys.executable, '-I', '-'] if node.ssh is None else [*SSH, '--', node.ssh, 'python3 -I -']
     try:
-        done = subprocess.run(command, input=script, capture_output=True, text=True, encoding='utf-8',
-                              timeout=timeout + SSH_GRACE_S, check=False)
+        done = subprocess.run(command, input=script.format(payload=json.dumps(payload), mark=MARK), text=True,
+                              capture_output=True, encoding='utf-8', timeout=timeout + SSH_GRACE_S, check=False)
     except subprocess.TimeoutExpired as exc:
         raise requests.ConnectionError(f'{node.name}: no answer in {exc.timeout} s') from exc
     if done.returncode in (SSH_FAILED, COMMAND_NOT_FOUND):
         raise NodeUnreachable(f'{node.name}: {done.stderr.strip()[-200:]}')
     if done.returncode:
-        raise requests.ConnectionError(f'{node.name}: {done.stderr.strip()[-200:]}')
-    return done.stdout
+        raise requests.ConnectionError(f'{node.name}: exit {done.returncode}: {done.stderr.strip()[-200:]}')
+    marked = [line[len(MARK):] for line in done.stdout.splitlines() if line.startswith(MARK)]
+    try:
+        return json.loads(marked[-1])
+    except (IndexError, ValueError) as exc:
+        raise ReplyLost(f'{node.name}: no readable reply in its output') from exc
 
 
 def send_from(node: Node, url: str, params: dict, headers: dict, timeout: float) -> Reply:
-    """One GET sent by ``node``."""
-    body = json.loads(_run_on(node, _GET.format(payload=json.dumps([url, params, headers, timeout])), timeout))
-    return Reply(body['status'], body['text'])
+    """One GET sent by ``node``, which ends itself before this side stops waiting."""
+    lifetime = math.ceil(timeout) + ANSWER_GRACE_S
+    body = _run_on(node, _GET, [url, params, headers, timeout, lifetime], lifetime)
+    try:
+        return Reply(body['status'], body['text'])
+    except (KeyError, TypeError) as exc:
+        raise ReplyLost(f'{node.name}: incomplete reply') from exc
 
 
 def check_node(node: Node, url: str) -> str:
     """``ok`` when the node runs python3 and can open a connection to ``url``'s host; sends no HTTP request."""
     try:
-        return _run_on(node, _CONNECT.format(payload=json.dumps(url)), 15).strip()
-    except (NodeUnreachable, requests.ConnectionError) as exc:
+        return str(_run_on(node, _CONNECT, url, 15))
+    except (NodeUnreachable, ReplyLost, requests.ConnectionError) as exc:
         return str(exc)
 
 
@@ -116,11 +134,12 @@ class NodeState(BaseModel):
 
 
 class PoolState(BaseModel):
-    """Saved before and after every request, so a restart never shortens a wait. ``blocked``: GDELT answered
-    401/403; a person has to look at it and delete the state file before anything is sent again."""
+    """Saved before and after every request, so a restart never shortens a wait. ``blocked``: why
+    everything stopped (a 401/403, or an answer nobody could read); a person has to look at it and delete the
+    state file before anything is sent again."""
     next_request_at: datetime = datetime.min
     rate_limits: int = 0
-    blocked: bool = False
+    blocked: str = ''
     nodes: dict[str, NodeState] = {}
 
 
@@ -154,16 +173,21 @@ class NodePool:
 
     def get(self, url: str, *, params: dict, headers: dict, timeout: float) -> Reply:
         if self._state.blocked:
-            raise GdeltBlocked(f'GDELT blocked an earlier request; see {self._path}')
+            raise GdeltBlocked(f'stopped earlier: {self._state.blocked}; see {self._path}')
         while self._nodes:
             node = self._next_node()
             self._reserve(node)
             try:
                 reply = self._send(node, url, params, headers, timeout)
+            except ReplyLost as exc:
+                self._block(str(exc))
             except NodeUnreachable as exc:
                 log.warning('node left out of this run: %s', exc)
                 del self._nodes[node.name]
                 continue
+            finally:
+                self._pause_all(self._spacing())
+                self._save()
             self._record(node, reply)
             return reply
         raise GdeltBlocked('no node can be reached')
@@ -185,10 +209,17 @@ class NodePool:
         return node
 
     def _reserve(self, node: Node) -> None:
-        now = self._clock()
-        self._of(node).last_used = now
-        self._pause_all(timedelta(seconds=self._spread(self._spacing_s, self._spacing_s * MAX_SPACING_STRETCH)))
+        self._of(node).last_used = self._clock()
+        self._pause_all(self._spacing())
         self._save()
+
+    def _spacing(self) -> timedelta:
+        return timedelta(seconds=self._spread(self._spacing_s, self._spacing_s * MAX_SPACING_STRETCH))
+
+    def _block(self, reason: str) -> NoReturn:
+        self._state.blocked = reason
+        self._save()
+        raise GdeltBlocked(reason)
 
     def _pause_all(self, pause: timedelta) -> None:
         self._state.next_request_at = max(self._state.next_request_at, self._clock() + pause)
@@ -196,9 +227,7 @@ class NodePool:
     def _record(self, node: Node, reply: Reply) -> None:
         mine = self._of(node)
         if reply.status_code in BLOCKED_STATUSES:
-            self._state.blocked = True
-            self._save()
-            raise GdeltBlocked(f'GDELT answered HTTP {reply.status_code} to {node.name}')
+            self._block(f'GDELT answered HTTP {reply.status_code} to {node.name}')
         if is_rate_limited(reply.status_code, reply.text):
             mine.rate_limits += 1
             self._state.rate_limits += 1

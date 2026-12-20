@@ -5,7 +5,7 @@ from minerworkers import app
 
 from ._market_valuation_scraper import MarketValuationScraper
 from ._version import __version__
-from .tasks import update_market_pe_task
+from .tasks import resync_us_market_pe_task, update_market_pe_task
 
 _logger = get_logger('BrowserScraper')
 
@@ -36,4 +36,10 @@ def setup_periodic_tasks(sender: Celery, **kwargs):
         update_market_pe_task.s(),
         name='update-market-pe-daily',
         expires=600,
+    )
+    sender.add_periodic_task(
+        crontab(day_of_week='sun', hour='6', minute='20'),
+        resync_us_market_pe_task.s(),
+        name='resync-us-market-pe-sunday-0620',
+        expires=3600,
     )

@@ -70,3 +70,9 @@ Status: open, parked on 2026-12-12 at the user's request (not to be implemented 
 - Put the market-intelligence page and `/api/v1/intel/*` behind Cloudflare Access (email
   one-time code, free tier); everything else stays public.
 - See `docs/superpowers/specs/2026-12-12-market-intel-and-site-upgrade-design.md` §2.9.
+
+## US index P/E history follows Gurufocus
+
+Gurufocus recalculates many months at once (seen 2026-12-20: S&P 500 back to 2025-04-30, Nasdaq 100 for years).
+- `update_market_pe_task` (hourly) corrects the last 14 days; `resync_us_market_pe_task` (Sunday 06:20 ET) corrects older rows.
+- Open: values before 2026-08-03 are still the old ones until the first weekly run or a run by hand.

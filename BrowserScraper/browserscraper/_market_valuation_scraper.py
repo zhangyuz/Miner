@@ -45,6 +45,10 @@ class MarketValuationScraper(SingletonParent):
     # Gurufocus corrects a value for some days after first publishing it
     REVISION_WINDOW = timedelta(days=14)
 
+    # It also recalculates many months at once, sometimes years back: see resync_us_pe (14 days a page)
+    RESYNC_MIN_PAGES = 40
+    RESYNC_QUIET_PAGES = 6
+
     def __init__(self):
         super().__init__()
         self._tcs = TradeCalendarShovel.get_instance()
@@ -153,10 +157,6 @@ class MarketValuationScraper(SingletonParent):
                     _logger.info(
                         "No more 'Next' button found. Assuming end of pages.")
                     break
-                except Exception as e:
-                    _logger.error(
-                        "An unexpected error occurred while trying to navigate to the next page: %s", e)
-                    break
         finally:
             if driver:
                 _logger.info("Closing the browser session.")
@@ -213,6 +213,46 @@ class MarketValuationScraper(SingletonParent):
         except Exception as e:
             _logger.exception("An unexpected error occurred during the scraping process:%s.", e)
             return False
+
+    @ensure_db_connection
+    def resync_us_pe(self, *idxs: Literal['spx', 'qqq', 'ndx']) -> bool:
+        """
+        Corrects old rows of indexes that share one Gurufocus page. Reads RESYNC_MIN_PAGES pages and then on until
+        RESYNC_QUIET_PAGES in a row agree with the database. Nothing is written unless the reading completes, and
+        the oldest day is written first, so an interrupted run leaves its gap where the next run looks first.
+        A yearly change that is not shown does not replace a stored one.
+        """
+        stored = {(d.idx, d.trade_date): (d.pe, d.yoy_change) for d in MarketPe.objects(idx__in=idxs)}
+        revised, pages, quiet, reached = [], 0, 0, datetime.max
+        try:
+            for raw in self._iter_pe_pages(idxs[0]):
+                rows = [(datetime.strptime(row.day, '%Y%m%d'), float(row.pe), float(row.yoy_change), row.yoy_shown)
+                        for row in parse_pe_table(raw).itertuples()]
+                if not rows or rows[-1][0] >= reached:
+                    raise ValueError(f'the page after {reached:%Y-%m-%d} is empty or not older')
+                reached = rows[0][0]
+                changes = []
+                for idx in idxs:
+                    for day, pe, yoy_change, shown in rows:
+                        old = stored.get((idx, day), (None, 0.0))
+                        new = (pe, yoy_change if shown else old[1])
+                        if new != old:
+                            changes.append((idx, day, *new))
+                revised += changes
+                pages += 1
+                quiet = 0 if changes else quiet + 1
+                if pages >= self.RESYNC_MIN_PAGES and quiet >= self.RESYNC_QUIET_PAGES:
+                    break
+            else:
+                if stored and reached > min(day for _, day in stored):
+                    raise ValueError(f'the table ended at {reached:%Y-%m-%d}, before the oldest stored day')
+        except Exception as e:
+            _logger.exception('PE check of %s failed after %s pages, nothing written: %s', idxs, pages, e)
+            return False
+        for change in sorted(revised, key=lambda c: c[1]):
+            self._store_pe(*change)
+        _logger.info('PE check of %s: %s pages read, %s rows corrected', idxs, pages, len(revised))
+        return pages > 0
 
     def scrape_hsi_anchors(self) -> list[str]:
         """

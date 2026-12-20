@@ -294,7 +294,7 @@ class RenderTest(unittest.TestCase):
         visible = _visible(out.html)
         for heading in ('要点', '突发', '热门事件', '即将上涨', '即将向下', '活跃主题', '视频摘要', '判断记录'):
             self.assertIn(heading, visible)
-        self.assertIn('attn_accel（+0.31）：关注度加速', out.text)         # per-term reasons
+        self.assertIn('（+0.31）', out.text)         # per-term reasons
         self.assertIn('Hims &amp; Hers', out.html)
         _snapshot(self, 'close.html', out.html)
         _snapshot(self, 'close.txt', out.text)

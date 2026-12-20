@@ -59,15 +59,31 @@ def stories_stage(db: Database, settings: IntelSettings) -> RoundResult:
     return cluster_pending(db, settings, _resources.vector_store(settings.embed))
 
 
-def breaking_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP3.2: breaking rule + LLM confirm over recently active stories; alerts by email (WP7.1).
-    The sender is built per round so ``INTEL_MAIL_RECEIVERS`` is read then (none: log channel)."""
+def breaking_senders(db: Database, settings: IntelSettings) -> list:
+    """Email, and Discord when a breaking channel is configured. A wrong Discord setting leaves the email alone:
+    the ``discord_posts`` round is the one that reports it."""
     # pylint: disable=import-outside-toplevel
+    from intel.deliver.discord import DiscordConfig, DiscordSender
     from intel.deliver.email import EmailSender
+    senders = [EmailSender(db, settings)]
+    try:
+        config = DiscordConfig.from_env()
+    except ValueError as exc:
+        _logger.error('breaking alerts go by email only: %s', exc)
+        return senders
+    if config is not None and 'breaking' in config.channels:
+        senders.append(DiscordSender(settings, config))
+    return senders
+
+
+def breaking_stage(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP3.2: breaking rule + LLM confirm over recently active stories; alerts by email (WP7.1) and
+    Discord (WP7.2). The senders are built per round, so their environment is read then."""
+    # pylint: disable=import-outside-toplevel
     from intel.llm import make_client
     from intel.process import breaking
     return breaking.run_breaking_round(db, settings, make_client(db, settings),
-                                       senders=[EmailSender(db, settings)])
+                                       senders=breaking_senders(db, settings))
 
 
 ENRICH_STAGES: list[tuple[str, Stage]] = [
@@ -222,6 +238,12 @@ def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
     return RoundResult(saved=len(alerts))
 
 
+def run_discord_posts(db: Database, settings: IntelSettings) -> RoundResult:
+    """WP7.2 ``intel.deliver.discord``: briefs, videos, themes and calls to their channels."""
+    from intel.deliver import discord  # pylint: disable=import-outside-toplevel
+    return discord.run_discord_round(db, settings)
+
+
 def _chain_annotate(db: Database, settings: IntelSettings, result: RoundResult) -> None:
     """Spec §3.3: annotate every 15 minutes, or at once when the backlog reaches the batch size."""
     if count_annotation_backlog(db, settings) >= settings.cadence.annotate_backlog:
@@ -271,6 +293,12 @@ def premarket_brief() -> bool | None:
 @app.task(ignore_result=True, **time_limits('close_report'))
 def close_report() -> bool | None:
     return outcome(run_stage('close_report', run_close_report))
+
+
+@app.task(ignore_result=True, **time_limits('discord_posts'))
+def discord_posts() -> bool | None:
+    """Routed to ``intel_ingest``: short, and not held up by a long scoring round."""
+    return outcome(run_stage('discord_posts', run_discord_posts))
 
 
 @app.task(ignore_result=True, **time_limits('health'))

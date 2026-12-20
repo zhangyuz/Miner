@@ -6,7 +6,8 @@ State: `intel` @ 73a2319243, strict suite 1304 OK (skipped=1). Not deployed.
 1. Codex review of the whole branch; fix Critical and Important findings.
 2. GDELT download, replay run, report `docs/superpowers/reports/2026-12-intel-replay.md` (Chinese).
 3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
-4. Last Epic: WP7.2 Discord bot, WP8.2 offline end-to-end test, minors below.
+4. Last Epic: WP8.2 offline end-to-end test and WP7.2 Discord bot are built (branch `intel-final`); minors below
+   are open.
 5. Final Codex review, then R2 deploy (owner approval).
 
 ## Replay
@@ -22,6 +23,14 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
 - t quantile at df 1 is short (11.30, exact 12.71).
 - Fade level factor depends on level on days without a share.
 - `fetch_all` without `--until` retries forever; replay and production do not share a rate limiter.
+
+## Minors: delivery
+- A Discord post longer than 2000 characters goes out as several messages. If a later one fails, the whole post is
+  sent again.
+- `/search` matches words; search by meaning needs the embedding model, and the container has room for only one.
+- A breaking story can merge into an older, more general one; its "首次" time is then the older story's.
+- Breaking emails show an X source twice (`x:name · name`).
+- After Discord is switched off, the `discord_bot` stage in `intel_state` stays and is reported stale once.
 
 ## Minors: pipeline
 - `record_family` can lose an update when rounds overlap; a catch-up rebuild can leave pre-merge rows.

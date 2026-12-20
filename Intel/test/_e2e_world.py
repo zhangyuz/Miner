@@ -24,6 +24,7 @@ from qdrant_client import QdrantClient
 
 import intel
 import test_corpus as corpus
+from detonator import DiscordSendResult
 from intel.config import DEFAULTS
 from intel.contracts import Item, Period, Source, Theme, ThemeMetric
 from intel.ingest.youtube import SubtitlesNotFound
@@ -40,7 +41,9 @@ from _intel_testdb import test_mongo_uri
 from _intel_testqdrant import test_qdrant_url
 
 RECEIVER = 'owner@example.com'
-ENV = {'INTEL_MAIL_RECEIVERS': RECEIVER, 'MAIL_SENDER': 'sender@example.com', 'MAIL_SENDER_PWD': 'not-a-secret',
+ENV = {'INTEL_DISCORD_BOT_TOKEN': 'not-a-token', 'INTEL_DISCORD_GUILD_ID': '99',
+       'INTEL_DISCORD_CHANNELS': 'breaking=11,brief=12,youtube=13,themes=14,calls=15',
+       'INTEL_MAIL_RECEIVERS': RECEIVER, 'MAIL_SENDER': 'sender@example.com', 'MAIL_SENDER_PWD': 'not-a-secret',
        'INTEL_X_ACCOUNTS': json.dumps([{'username': 'syn_burner', 'cookies': {'auth_token': 'x', 'ct0': 'y'}}])}
 CELERY_APP_MODULES = ('intel.app', 'intel.runtime')
 GLP1 = 'th_b151cb1bfcb7'
@@ -186,6 +189,7 @@ class World:
         self.round = corpus.manifest()['rounds'][0]
         self.x_down = False
         self.mails: list[SimpleNamespace] = []
+        self.posts: list[SimpleNamespace] = []
         self.chained: deque = deque()
         self.llm = ReadingLLM(llm_fixtures())
         self.embedder = CorpusVectors()
@@ -244,6 +248,7 @@ class World:
             *(patch.object(m, 'utcnow', self.clock) for m in modules),
             patch.dict(os.environ, {**ENV, 'HF_HUB_OFFLINE': '1'}),
             patch('detonator._mail.smtplib.SMTP_SSL', Smtp(self.mails, self.clock)),
+            patch('intel.deliver.discord.send_discord_bot_messages', self._discord),
             patch('intel.llm.make_client', lambda db, settings: self.llm),
             patch.object(_stage, 'stage_db', lambda: self.db),
             patch.object(_stage, 'default_leases', lambda: self.leases),
@@ -341,6 +346,14 @@ class World:
             self.run(ingest.collect_youtube)
         self.everything_but_x()
 
+    def _discord(self, content: str, *, channel_ids, **_options) -> DiscordSendResult:
+        self.posts += [SimpleNamespace(at=self.clock(), channel=c, text=content) for c in channel_ids]
+        return DiscordSendResult(ok=True)
+
+    def discord_posts(self) -> None:
+        from intel.tasks import process
+        self.run(process.discord_posts)
+
     def health_check(self) -> None:
         from intel.tasks import process
         self.run(process.check_health)
@@ -357,7 +370,8 @@ class World:
         """What a repeated round must leave alone."""
         counted = {name: self.db[name].count_documents({}) for name in
                    ('intel_item', 'intel_story', 'intel_theme', 'intel_call', 'intel_alert')}
-        return {**counted, 'mails': len(self.mails), 'cursors': {s.key: s.cursor for s in self.x_sources()}}
+        return {**counted, 'mails': len(self.mails), 'posts': len(self.posts),
+                'cursors': {s.key: s.cursor for s in self.x_sources()}}
 
     def evening(self, day: date, previous: str) -> str:
         """The after-close hours of ``day``: its bars land, then scoring, grading and the report."""
@@ -368,12 +382,14 @@ class World:
         for minutes, task in ((0, process.after_close), (5, process.grade_calls), (15, process.close_report)):
             self.at(close + timedelta(minutes=minutes))
             self.run(task)
+        self.discord_posts()
         return today
 
     def morning(self, day: date) -> None:
         from intel.tasks import process
         self.at(datetime.combine(day, time(13, 30)))
         self.run(process.premarket_brief)
+        self.discord_posts()
 
     def two_days(self) -> None:
         """Every corpus round in order with the briefs and the evening scoring at their times."""

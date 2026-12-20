@@ -69,15 +69,19 @@ def _post_message(
     channel_id: str,
     content: str,
     timeout: float,
+    message_fields: Optional[dict[str, Any]] = None,
 ) -> Optional[str]:
     url = f'{api_base.rstrip("/")}/channels/{channel_id}/messages'
     for attempt in range(_MAX_429_RETRIES + 1):
-        resp = requests.post(
-            url,
-            headers=_auth_headers(bot_token),
-            json={'content': content},
-            timeout=timeout,
-        )
+        try:
+            resp = requests.post(
+                url,
+                headers=_auth_headers(bot_token),
+                json={**(message_fields or {}), 'content': content},
+                timeout=timeout,
+            )
+        except requests.RequestException as exc:
+            return f'{channel_id}: {type(exc).__name__}'
         if resp.status_code == 429 and attempt < _MAX_429_RETRIES:
             data: Any = {}
             try:
@@ -102,12 +106,15 @@ def _post_message(
 
 def _open_dm_channel(api_base: str, bot_token: str, user_id: str, timeout: float) -> tuple[Optional[str], Optional[str]]:
     url = f'{api_base.rstrip("/")}/users/@me/channels'
-    resp = requests.post(
-        url,
-        headers=_auth_headers(bot_token),
-        json={'recipient_id': user_id},
-        timeout=timeout,
-    )
+    try:
+        resp = requests.post(
+            url,
+            headers=_auth_headers(bot_token),
+            json={'recipient_id': user_id},
+            timeout=timeout,
+        )
+    except requests.RequestException as exc:
+        return None, f'dm_open {user_id}: {type(exc).__name__}'
     if resp.status_code >= 400:
         try:
             detail = resp.json()
@@ -132,10 +139,12 @@ def send_discord_bot_messages(
     user_ids: Sequence[str] = (),
     api_base: str = DEFAULT_DISCORD_API_BASE,
     timeout_seconds: float = _DEFAULT_TIMEOUT,
+    message_fields: Optional[dict[str, Any]] = None,
 ) -> DiscordSendResult:
     """
     Send the same message (chunked) to each channel and each user's DM.
 
+    ``message_fields``: more create-message fields, e.g. ``allowed_mentions`` or ``flags``.
     Never raises; returns DiscordSendResult with aggregated error strings.
     Opens each DM channel once per call, then posts all chunks.
 
@@ -166,12 +175,12 @@ def send_discord_bot_messages(
 
     for chunk in chunks:
         for cid in chans:
-            err = _post_message(base, token, cid, chunk, timeout_seconds)
+            err = _post_message(base, token, cid, chunk, timeout_seconds, message_fields)
             if err:
                 errors.append(err)
                 _logger.error('Discord channel send failed: %s', err)
         for _uid, dm_id in dm_targets:
-            err = _post_message(base, token, dm_id, chunk, timeout_seconds)
+            err = _post_message(base, token, dm_id, chunk, timeout_seconds, message_fields)
             if err:
                 errors.append(err)
                 _logger.error('Discord DM send failed: %s', err)

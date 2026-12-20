@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from pymongo.errors import DuplicateKeyError
 
 import intel.contracts as contracts
-from intel.contracts import (Alert, Annotation, BasketMember, Call, Item, LlmBatch, LlmUsage, Source,
+from intel.contracts import (Alert, Annotation, BasketMember, Brief, Call, Item, LlmBatch, LlmUsage, Source,
                              StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo,
                              new_story_id, new_theme_id)
 from intel.store import (SPECS, add_to_set, find, get, increment, insert_new, save_items,
@@ -37,6 +37,7 @@ SAMPLES = {
     Call: Call(theme_id=TH, trade_date='20261211', as_of=T0, created_at=T0, direction='rise', score=0.7, stage='emerging',
                reasons=['r'], contributions={'attn': 0.3},
                basket=[BasketMember(symbol='OKLO', weight=0.25)]),
+    Brief: Brief(kind='close', day='2026-12-09', created_at=T0, subject='s', text='t'),
     Alert: Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0,
                  status='sent', sent_at=T0, channels=['email']),
     LlmBatch: LlmBatch(batch_id='msgbatch_01', purpose='annotate', model='claude-haiku-5-5',
@@ -67,7 +68,7 @@ class StoreTest(IntelDbTestCase):
 
     def test_every_contract_is_registered(self):
         stored = {Source, Item, YoutubeVideo, Story, Theme, ThemeMetric, Call, Alert, StageState,
-                  LlmUsage, XAuthor, LlmBatch}
+                  LlmUsage, XAuthor, LlmBatch, Brief}
         self.assertEqual(set(SPECS), stored)
         self.assertEqual(set(SAMPLES), stored)
         nested = {'Contract', 'Annotation', 'TickerMention', 'BasketMember', 'LineageEvent',

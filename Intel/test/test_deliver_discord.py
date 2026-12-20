@@ -1,0 +1,223 @@
+"""WP7.2 posts: what reaches which Discord channel, once, and what happens when it cannot."""
+from __future__ import annotations
+
+import os
+import unittest
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
+from detonator import DiscordSendResult
+
+from intel.config import DEFAULTS, IntelSettings
+from intel.contracts import Alert, Brief, Call, Item, Theme, ThemeMetric
+from intel.deliver import discord as dc
+from intel.deliver.email import EmailSender
+from intel.store import find, insert_new, save_items, set_fields
+from intel.tasks import process
+
+from _intel_testdb import IntelDbTestCase
+from test_deliver_email import _ann_of, fed_cut_payload
+
+NOW = datetime(2026, 12, 9, 22, 35)
+CHANNELS = 'breaking=11,brief=12,youtube=13,themes=14,calls=15'
+ENV = {'INTEL_DISCORD_BOT_TOKEN': 'secret-token', 'INTEL_DISCORD_GUILD_ID': '99', 'INTEL_DISCORD_CHANNELS': CHANNELS}
+CONFIG = dc.DiscordConfig.from_env(ENV)
+THEME = 'th_0000000000a1'
+
+
+class ConfigTest(unittest.TestCase):
+    def test_off_without_a_token(self):
+        self.assertIsNone(dc.DiscordConfig.from_env({}))
+        self.assertIsNone(dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_BOT_TOKEN': ' '}))
+
+    def test_reads_server_and_channels(self):
+        self.assertEqual((CONFIG.guild_id, CONFIG.channels['calls']), (99, '15'))
+
+    def test_the_token_is_not_in_its_repr(self):
+        self.assertNotIn('secret-token', repr(CONFIG))
+
+    def test_bad_values_name_the_variable(self):
+        for name, value in (('INTEL_DISCORD_GUILD_ID', ''), ('INTEL_DISCORD_GUILD_ID', 'my server'),
+                            ('INTEL_DISCORD_CHANNELS', 'breaking'), ('INTEL_DISCORD_CHANNELS', 'breaking=abc'),
+                            ('INTEL_DISCORD_CHANNELS', 'news=12')):
+            with self.subTest(name=name, value=value), self.assertRaisesRegex(ValueError, name):
+                dc.DiscordConfig.from_env({**ENV, name: value})
+
+
+class MarkdownTest(unittest.TestCase):
+    def test_web_text_cannot_format_link_or_mention(self):
+        self.assertEqual(dc.plain('**x** [y](z) <@1> `c` ||s|| # h'),
+                         r'\*\*x\*\* \[y\](z) \<@1\> \`c\` \|\|s\|\| \# h')
+
+    def test_urls_stay_intact_and_show_no_preview(self):
+        self.assertEqual(dc.plain('看 https://x.com/a_b/status/1 吧'), '看 <https://x.com/a_b/status/1> 吧')
+
+    def test_a_masked_link_is_unmasked(self):
+        self.assertTrue(dc.plain('[bank.com](https://evil.example/x)').startswith(r'\[bank.com\]('))
+
+
+class Outbox:
+    """A poster that records posts; ``down`` channels refuse."""
+
+    def __init__(self, down=()):
+        self.down, self.posts = set(down), []
+
+    def __call__(self, channel: str, text: str) -> bool:
+        if channel in self.down:
+            return False
+        self.posts.append((channel, text))
+        return True
+
+    def to(self, channel: str) -> list[str]:
+        return [t for c, t in self.posts if c == channel]
+
+
+class SenderTest(unittest.TestCase):
+    def test_breaking_goes_to_its_channel(self):
+        out = Outbox()
+        sender = dc.DiscordSender(DEFAULTS, CONFIG, post=out)
+        self.assertEqual(sender.channel, 'discord')
+        self.assertTrue(sender.send(fed_cut_payload()))
+        text, = out.to('breaking')
+        self.assertTrue(text.startswith('【突发】'))
+        self.assertEqual(text.count('【突发】'), 1)
+
+    def test_a_refused_post_is_reported(self):
+        self.assertFalse(dc.DiscordSender(DEFAULTS, CONFIG, post=Outbox(['breaking'])).send(fed_cut_payload()))
+
+    def test_posting_uses_the_bot_token_pings_nobody_and_hides_previews(self):
+        with patch.object(dc, 'send_discord_bot_messages', return_value=DiscordSendResult(ok=True)) as send:
+            self.assertTrue(dc.poster(CONFIG)('calls', 'hi'))
+        self.assertEqual(send.call_args.kwargs['channel_ids'], ['15'])
+        self.assertEqual(send.call_args.kwargs['bot_token'], 'secret-token')
+        self.assertEqual(send.call_args.kwargs['message_fields'],
+                         {'allowed_mentions': {'parse': []}, 'flags': dc.SUPPRESS_EMBEDS})
+
+    def test_a_channel_that_is_not_configured_is_settled_without_a_post(self):
+        config = dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_CHANNELS': 'brief=12'})
+        with patch.object(dc, 'send_discord_bot_messages') as send:
+            self.assertTrue(dc.poster(config)('calls', 'hi'))
+        send.assert_not_called()
+
+
+class RoundTest(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        self.out = Outbox()
+
+    def round(self, now=NOW, settings=DEFAULTS, out=None):
+        return dc.run_discord_round(self.db, settings, config=CONFIG, post=out or self.out, now=now)
+
+    def add_brief(self, created=NOW, text='今天的要点'):
+        insert_new(self.db, [Brief(kind='close', day='2026-12-09', created_at=created, subject='收盘日报 2026-12-09',
+                                   text=text)])
+
+    def add_theme(self, first_seen=NOW - timedelta(days=9), stages=('nascent', 'emerging')):
+        insert_new(self.db, [Theme(theme_id=THEME, name_zh='核电', name_en='Nuclear', description='数据中心用电',
+                                   first_seen=first_seen, last_active=NOW,
+                                   basket=[{'symbol': 'OKLO', 'weight': 0.25}])])
+        insert_new(self.db, [ThemeMetric(theme_id=THEME, period='day', stage=stage,
+                                         ts=datetime(2026, 12, 9 - back))
+                             for back, stage in enumerate(reversed(stages))])
+
+    def add_call(self, created=NOW):
+        insert_new(self.db, [Call(theme_id=THEME, trade_date='20261209', as_of=created, created_at=created,
+                                  direction='rise', score=0.56, stage='emerging', contributions={},
+                                  reasons=['阶段变为升温', '关注度加速 5.0 倍'],
+                                  basket=[{'symbol': 'OKLO', 'weight': 0.25}])])
+
+    def test_nothing_is_posted_when_discord_is_not_configured(self):
+        self.add_brief()
+        with patch.dict(os.environ, {}, clear=True):
+            result = dc.run_discord_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, []))
+        self.assertEqual(find(self.db, Alert, {}), [])
+
+    def test_each_thing_goes_to_its_channel_once(self):
+        self.add_brief()
+        self.add_theme()
+        self.add_call()
+        save_items(self.db, [Item(item_id='yt:vid1', kind='video', source_key='yt:c', author='频道', title='核电解析',
+                                  text='字幕', published_at=NOW, fetched_at=NOW, url='https://www.youtube.com/watch?v=vid1',
+                                  ann=_ann_of('视频摘要内容').model_copy(update={'annotated_at': NOW}))])
+        self.assertEqual(self.round(now=NOW + timedelta(minutes=1)).saved, 4)
+        self.assertIn('今天的要点', self.out.to('brief')[0])
+        self.assertIn('视频摘要内容', self.out.to('youtube')[0])
+        self.assertIn('萌芽 → 升温', self.out.to('themes')[0])
+        for part in ('核电', '即将上涨', '阶段变为升温', '$OKLO'):
+            self.assertIn(part, self.out.to('calls')[0])
+        self.assertEqual(self.round(now=NOW + timedelta(minutes=6)).saved, 0)
+        self.assertEqual(len(self.out.posts), 4)
+
+    def test_a_new_theme_is_announced_once_as_new(self):
+        self.add_theme(first_seen=NOW - timedelta(hours=2), stages=('nascent',))
+        self.round()
+        self.round(now=NOW + timedelta(minutes=5))
+        text, = self.out.to('themes')
+        self.assertIn('新主题', text)
+        self.assertIn('数据中心用电', text)
+
+    def test_a_theme_whose_stage_stayed_is_quiet(self):
+        self.add_theme(stages=('emerging', 'emerging'))
+        self.assertEqual(self.round().saved, 0)
+
+    def test_switching_it_on_does_not_post_the_past(self):
+        old = NOW - timedelta(hours=DEFAULTS.discord.lookback_hours + 1)
+        self.add_brief(created=old)
+        self.add_call(created=old)
+        self.assertEqual(self.round().saved, 0)
+
+    def test_a_refusing_channel_fails_the_round_alone_and_is_retried(self):
+        self.add_brief()
+        self.add_theme()
+        self.add_call()
+        down = Outbox(['brief'])
+        result = self.round(out=down)
+        self.assertFalse(result.ok)
+        self.assertEqual((len(down.to('themes')), len(down.to('calls'))), (1, 1))
+        again = self.round(now=NOW + timedelta(minutes=5))
+        self.assertTrue(again.ok)
+        self.assertEqual([c for c, _ in self.out.posts], ['brief'])
+
+    def test_a_claim_lost_in_a_crash_is_posted(self):
+        self.add_brief()
+
+        def crash(channel, text):
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.round(out=crash)
+        self.assertEqual(self.round(now=NOW + timedelta(minutes=5)).saved, 1)
+
+    def test_a_round_posts_a_bounded_number(self):
+        settings = IntelSettings.model_validate({'discord': {'max_posts_per_round': 1}})
+        self.add_brief()
+        self.add_call()
+        self.add_theme(stages=('nascent',))
+        self.assertEqual([self.round(settings=settings).saved for _ in range(3)], [1, 1, 0])
+
+    def test_a_bad_configuration_fails_the_round_and_names_the_variable(self):
+        with patch.dict(os.environ, {**ENV, 'INTEL_DISCORD_GUILD_ID': 'x'}):
+            result = dc.run_discord_round(self.db, DEFAULTS, now=NOW)
+        self.assertFalse(result.ok)
+        self.assertIn('INTEL_DISCORD_GUILD_ID', result.errors[0])
+
+
+class BreakingSendersTest(IntelDbTestCase):
+    def senders(self, env):
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'a@example.com', **env}, clear=True):
+            return [type(s) for s in process.breaking_senders(self.db, DEFAULTS)]
+
+    def test_discord_joins_email_when_configured(self):
+        self.assertEqual(self.senders({}), [EmailSender])
+        self.assertEqual(self.senders(ENV), [EmailSender, dc.DiscordSender])
+
+    def test_a_bad_discord_setting_never_stops_the_email(self):
+        self.assertEqual(self.senders({**ENV, 'INTEL_DISCORD_CHANNELS': '???'}), [EmailSender])
+
+    def test_without_a_breaking_channel_only_email_is_used(self):
+        self.assertEqual(self.senders({**ENV, 'INTEL_DISCORD_CHANNELS': 'brief=12'}), [EmailSender])
+
+
+if __name__ == '__main__':
+    unittest.main()

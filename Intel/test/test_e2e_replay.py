@@ -61,6 +61,16 @@ class TwoDaysTest(TestCase):
     def calls(self, theme_id: str, trade_date: str) -> list[Call]:
         return find(self.db, Call, {'theme_id': theme_id, 'trade_date': trade_date})
 
+    def posts(self, channel: str) -> list:
+        return [p for p in self.world.posts if p.channel == channel]
+
+    def test_discord_gets_every_brief_and_call_once(self):
+        self.assertEqual(len(self.posts('12')), 4)
+        self.assertEqual(len(self.posts('15')), len(find(self.db, Call, {})))
+        self.assertTrue(self.posts('13') and self.posts('14'))
+        texts = [(p.channel, p.text) for p in self.world.posts]
+        self.assertEqual(len(texts), len(set(texts)))
+
     def mails(self, start: str) -> list:
         return [m for m in self.world.mails if m.subject.startswith(start)]
 
@@ -90,10 +100,13 @@ class TwoDaysTest(TestCase):
         stories = find(self.db, Story, {'breaking': True})
         self.assertEqual([s.title_zh for s in stories], [FED_TITLE])
         alerts = find(self.db, Alert, {'kind': 'breaking'})
-        self.assertEqual([(a.status, a.channels) for a in alerts], [('sent', ['email'])])
+        self.assertEqual([(a.status, a.channels) for a in alerts], [('sent', ['email', 'discord'])])
         first = self.mails('【突发】')
         self.assertEqual([m.at for m in first], [datetime(2026, 12, 9, 13, 35)])
         self.assertIn(FED_TITLE, first[0].subject)
+        told = [m for m in self.world.mails if m.subject.startswith('【突发')]
+        self.assertEqual([p.at for p in self.posts('11')], [m.at for m in told])
+        self.assertTrue(all(FED_TITLE in p.text for p in self.posts('11')))
 
     def test_the_rising_theme(self):
         theme = self.theme(NUCLEAR_ZH)

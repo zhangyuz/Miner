@@ -281,6 +281,9 @@ services:
       - MAIL_SENDER_PWD=${MAIL_SENDER_PWD}
       - INTEL_MAIL_RECEIVERS=${INTEL_MAIL_RECEIVERS:-}
       - INTEL_X_ACCOUNTS=${INTEL_X_ACCOUNTS:-}
+      - INTEL_DISCORD_BOT_TOKEN=${INTEL_DISCORD_BOT_TOKEN:-}
+      - INTEL_DISCORD_GUILD_ID=${INTEL_DISCORD_GUILD_ID:-}
+      - INTEL_DISCORD_CHANNELS=${INTEL_DISCORD_CHANNELS:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - INTEL_QDRANT_URL=http://miner-qdrant:6333
       # Persistent paths on the volumes below (intel.tasks._env / intel.ingest.x read them).

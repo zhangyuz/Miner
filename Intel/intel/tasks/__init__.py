@@ -149,6 +149,7 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         every('intel-discover-themes', process.discover_themes, c.discover_minutes),
         every('intel-theme-metrics', process.theme_metrics, r.theme_metrics_minutes),
         every('intel-health', process.check_health, r.health_check_minutes),
+        every('intel-discord-posts', process.discord_posts, settings.discord.post_minutes),
         *evening('intel-after-close', process.after_close),
         *evening('intel-grade-calls', process.grade_calls),
         at('intel-premarket-brief', process.premarket_brief, c.brief_time),

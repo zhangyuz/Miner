@@ -22,8 +22,8 @@ Their content is a ``BriefInput`` read from Mongo (``collect_premarket`` / ``col
 stories and videos; the rise / fade / active-theme lists from the newest after-close daily rows
 (``intel_theme_metric``, at or before the window end; reasons rebuilt from each row by
 ``intel.scoring.scores.reasons``) and the calls created or graded in the window (``intel_call``). Until the
-after-close round has written a daily row the theme sections are ``None`` (not available). Videos are listed when their zh summary became available (annotation time), not when
-published. A short zh narrative comes from the ``brief`` LLM purpose, with a deterministic fallback
+after-close round has written a daily row the theme sections are ``None`` (not available). Videos are listed when
+their zh summary became available (annotation time), not when published. A short zh narrative comes from the ``brief`` LLM purpose, with a deterministic fallback
 whenever the LLM does not answer (any non-OK outcome or an exception).
 
 Every user or LLM string is HTML-escaped and stripped of control/invisible/bidi characters; links are
@@ -49,14 +49,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.database import Database
 
 from intel.config import IntelSettings
-from intel.contracts import (Alert, AlertKind, AlertUpdate, Call, Direction, Item, ItemKind, Period,
+from intel.contracts import (Alert, AlertKind, AlertUpdate, Brief, Call, Direction, Item, ItemKind, Period,
                              RoundResult, Story, Theme, ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo,
                              alert_id, utcnow)
 from intel.deliver import templates as tpl
 from intel.health import mail_receivers
 from intel.llm.base import LLMClient, Outcome
+from intel.scoring.calls import STAGE_ZH
 from intel.scoring.scores import reasons as score_reasons
-from intel.store import add_to_set, find, get, insert_new, set_fields
+from intel.store import add_to_set, find, get, insert_new, set_fields, upsert
 
 log = logging.getLogger(__name__)
 
@@ -73,9 +74,7 @@ OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claim
 
 _LABEL = {'premarket': '盘前简报', 'close': '收盘日报'}
 _KIND_ZH = {'x': 'X', 'x_list': 'X', 'x_account': 'X', 'youtube': 'YouTube', 'rss': '新闻', 'gdelt': 'GDELT'}
-_STAGE_ZH = {'nascent': '萌芽', 'emerging': '升温', 'mainstream': '主流', 'crowded': '拥挤见顶',
-             'fading': '降温', 'dormant': '沉寂'}
-_DIRECTION_ZH = {'rise': '即将上涨', 'fade': '即将向下'}
+DIRECTION_ZH = {'rise': '即将上涨', 'fade': '即将向下'}
 _MAX_URL = 2000
 _ITEM_KIND_SOURCE = {'tweet': 'x_account', 'news': 'rss', 'video': 'youtube'}
 _TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
@@ -177,6 +176,7 @@ class VideoLine:
     summary: str
     published_at: datetime
     url: str = ''
+    video_id: str = ''
 
 
 @dataclass(frozen=True)
@@ -378,7 +378,7 @@ def _story_text(s: StoryLine, settings: IntelSettings) -> list[str]:
 def _theme_meta(t: ThemeLine) -> str:
     parts = []
     if t.stage:
-        parts.append(f'阶段 {_STAGE_ZH.get(t.stage, cut(t.stage, 20))}')
+        parts.append(f'阶段 {STAGE_ZH.get(t.stage, cut(t.stage, 20))}')
     if t.score is not None:
         parts.append(f'分数 {_num(t.score)}')
     if t.tickers:
@@ -394,7 +394,7 @@ def _theme_title(t: ThemeLine, settings: IntelSettings) -> str:
 
 def _reason(r: ReasonTerm, settings: IntelSettings) -> str:
     contribution = '' if r.contribution is None else f'（{r.contribution:+.2f}）'
-    return f'{cut(r.term, 40)}{contribution}：{cut(r.text, settings.email.text_chars)}'
+    return cut(r.text, settings.email.text_chars) + contribution
 
 
 def _theme_html(t: ThemeLine, settings: IntelSettings) -> str:
@@ -404,18 +404,18 @@ def _theme_html(t: ThemeLine, settings: IntelSettings) -> str:
                                 reasons=tpl.LIST.substitute(rows=rows) if rows else '')
 
 
-def _theme_text(t: ThemeLine, settings: IntelSettings) -> list[str]:
+def theme_text(t: ThemeLine, settings: IntelSettings) -> list[str]:
     return [f'- {_theme_title(t, settings)}', f'  {_theme_meta(t)}',
             *(f'    · {_reason(r, settings)}' for r in t.reasons[:settings.email.max_reasons])]
 
 
-def _call_line(c: CallLine, settings: IntelSettings) -> str:
+def call_line(c: CallLine, settings: IntelSettings) -> str:
     return (f'{cut(c.name_zh, settings.email.title_chars) or c.theme_id} · '
-            f'{_DIRECTION_ZH.get(c.direction, cut(c.direction, 20))} · 分数 {_num(c.score)} · {cut(c.trade_date, 20)} · '
+            f'{DIRECTION_ZH.get(c.direction, cut(c.direction, 20))} · 分数 {_num(c.score)} · {cut(c.trade_date, 20)} · '
             f'5日超额 {_pct(c.excess_5d)} · 20日超额 {_pct(c.excess_20d)}')
 
 
-def _video_line(v: VideoLine, settings: IntelSettings) -> str:
+def video_line(v: VideoLine, settings: IntelSettings) -> str:
     return (f'{cut(v.channel, 40) or "—"}《{cut(v.title, settings.email.title_chars)}》'
             f'（{_fmt(v.published_at, settings)}）：{cut(v.summary, settings.email.text_chars)}')
 
@@ -490,16 +490,16 @@ def _sections(brief: BriefInput, settings: IntelSettings) -> list[tuple[str, lis
     add('突发', brief.breaking, lambda s: _story_html(s, settings), lambda s: _story_text(s, settings))
     add('热门事件（按作者数）', brief.top_stories, lambda s: _story_html(s, settings),
         lambda s: _story_text(s, settings))
-    add(f'即将上涨{scored}', brief.rising, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
-    add(f'即将向下{scored}', brief.fading, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
-    add(f'活跃主题{scored}', brief.themes, lambda t: _theme_html(t, settings), lambda t: _theme_text(t, settings))
+    add(f'即将上涨{scored}', brief.rising, lambda t: _theme_html(t, settings), lambda t: theme_text(t, settings))
+    add(f'即将向下{scored}', brief.fading, lambda t: _theme_html(t, settings), lambda t: theme_text(t, settings))
+    add(f'活跃主题{scored}', brief.themes, lambda t: _theme_html(t, settings), lambda t: theme_text(t, settings))
     add('视频摘要', brief.videos,
-        lambda v: tpl.ROW.substitute(content=_esc(_video_line(v, settings)) + _link(v.url)),
-        lambda v: [f'- {_video_line(v, settings)}' + (f' {safe_url(v.url)}' if safe_url(v.url) else '')],
+        lambda v: tpl.ROW.substitute(content=_esc(video_line(v, settings)) + _link(v.url)),
+        lambda v: [f'- {video_line(v, settings)}' + (f' {safe_url(v.url)}' if safe_url(v.url) else '')],
         rows=True)
     add(f'判断记录{scored}', brief.calls,
-        lambda c: tpl.ROW.substitute(content=_esc(_call_line(c, settings))),
-        lambda c: [f'- {_call_line(c, settings)}'], rows=True)
+        lambda c: tpl.ROW.substitute(content=_esc(call_line(c, settings))),
+        lambda c: [f'- {call_line(c, settings)}'], rows=True)
     return out
 
 
@@ -615,7 +615,7 @@ def _members_from(db: Database, story: Story, since: datetime, limit: int) -> li
     return out
 
 
-def _story_line(db: Database, settings: IntelSettings, story: Story, since: datetime) -> StoryLine:
+def story_line(db: Database, settings: IntelSettings, story: Story, since: datetime) -> StoryLine:
     """``since``: the story's evidence starts here (a story can have run for days before the brief)."""
     cfg = settings.email
     members = _members_from(db, story, since, cfg.items_scan)
@@ -658,8 +658,8 @@ def _live(db: Database, story_id: str) -> Story | None:
 
 def _breaking(db: Database, settings: IntelSettings, start: datetime,
               end: datetime) -> list[tuple[datetime, Story]]:
-    """(when it broke, story) of the window's breaking stories: confirmed in it, or alerted in it (unconfirmed alerts too),
-    merged ones followed to the survivor; the newest ``email.max_breaking``, in time order.
+    """(when it broke, story) of the window's breaking stories: confirmed in it, or alerted in it (unconfirmed
+    alerts too), merged ones followed to the survivor; the newest ``email.max_breaking``, in time order.
 
     Both reads are bounded and use an index: stories by ``last_seen`` (a story is confirmed within
     ``story.window_hours`` of its first item, so its last_seen is at least start minus that), alerts by
@@ -683,7 +683,7 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime,
     return sorted(newest, key=lambda pair: pair[0])
 
 
-def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[VideoLine]:
+def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[VideoLine]:
     """Videos whose zh summary became available in the window, newest first (two bounded reads).
 
     Annotated video items are selected by ``ann.annotated_at`` (a video published at 16:00 ET and
@@ -702,15 +702,16 @@ def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetim
         out[video.video_id] = (video.published_at, VideoLine(
             title=cut(video.title, cfg.title_chars), channel=cut(item.author, 40) if item else '',
             summary=cut(video.summary_zh, cfg.text_chars), published_at=video.published_at,
-            url=safe_url(video.url)))
+            url=safe_url(video.url), video_id=video.video_id))
     for item in find(db, Item, {'kind': ItemKind.VIDEO.value,
                                 'published_at': {'$gte': oldest, '$lt': end},
                                 'ann.annotated_at': {'$gte': start, '$lt': end}},
                      sort=[('ann.annotated_at', -1)], limit=cfg.max_videos):
-        out.setdefault(item.item_id.split(':', 1)[1], (item.ann.annotated_at, VideoLine(
+        video_id = item.item_id.split(':', 1)[1]
+        out.setdefault(video_id, (item.ann.annotated_at, VideoLine(
             title=cut(item.title, cfg.title_chars), channel=cut(item.author, 40),
             summary=cut(item.ann.summary_zh, cfg.text_chars), published_at=item.published_at,
-            url=safe_url(item.url))))
+            url=safe_url(item.url), video_id=video_id)))
     ranked = sorted(out.values(), key=lambda pair: pair[0], reverse=True)
     return [line for _, line in ranked[:cfg.max_videos]]
 
@@ -747,7 +748,7 @@ def _latest_day_rows(db: Database, end: datetime) -> list[tuple[Theme, ThemeMetr
     return [(theme, row) for theme, row in latest if row.ts == newest]
 
 
-def _theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, direction: str | None) -> ThemeLine:
+def theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, direction: str | None) -> ThemeLine:
     score = None if direction is None else (row.rise_score if direction == Direction.RISE.value else row.fade_score)
     terms = () if direction is None else tuple(
         ReasonTerm(term=r.term, text=r.text, contribution=r.contribution)
@@ -764,24 +765,17 @@ def _score_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings,
               if (score := getattr(row, field) or 0.0) >= settings.scores.list_min_score
               or theme.theme_id in called]
     scored.sort(key=lambda t: (-t[0], t[1].theme_id))
-    return tuple(_theme_line(theme, row, settings, direction) for _, theme, row in scored)
+    return tuple(theme_line(theme, row, settings, direction) for _, theme, row in scored)
 
 
 def _active_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings) -> tuple[ThemeLine, ...]:
     active = [(theme, row) for theme, row in rows if row.stage != ThemeStage.DORMANT.value]
     active.sort(key=lambda pair: (-(pair[1].mentions_w or 0.0), pair[0].theme_id))
-    return tuple(_theme_line(theme, row, settings, None) for theme, row in active)
+    return tuple(theme_line(theme, row, settings, None) for theme, row in active)
 
 
-def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime, end: datetime,
-           themes: _Themes) -> tuple[CallLine, ...]:
-    """Calls of the scored trade date and calls graded in the window, newest call first (bounded by the
-    grading age)."""
-    window = {'$gte': start, '$lt': end}
-    oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
-    calls = find(db, Call, {'trade_date': {'$gte': oldest},
-                            '$or': [{'trade_date': scored}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
-                 sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
+def describe_calls(db: Database, calls: Sequence[Call]) -> tuple[CallLine, ...]:
+    themes = _Themes(db)
     out = []
     for call in calls:
         theme = themes.live(call.theme_id)
@@ -791,7 +785,19 @@ def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime, 
     return tuple(out)
 
 
-def _theme_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> dict:
+def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime,
+           end: datetime) -> tuple[CallLine, ...]:
+    """Calls of the scored trade date and calls graded in the window, newest call first (bounded by the
+    grading age)."""
+    window = {'$gte': start, '$lt': end}
+    oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
+    calls = find(db, Call, {'trade_date': {'$gte': oldest},
+                            '$or': [{'trade_date': scored}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
+                 sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
+    return describe_calls(db, calls)
+
+
+def theme_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> dict:
     """``themes``/``rising``/``fading``/``calls`` and ``scored_date`` of a brief: the newest scored trade date
     at or before the window end; all None before any daily row exists."""
     rows = _latest_day_rows(db, end)
@@ -803,7 +809,7 @@ def _theme_sections(db: Database, settings: IntelSettings, start: datetime, end:
         called[call.direction].add(call.theme_id)
     rising, fading = (_score_list(rows, settings, d.value, called[d.value]) for d in (Direction.RISE, Direction.FADE))
     return {'themes': _active_list(rows, settings), 'rising': rising, 'fading': fading,
-            'calls': _calls(db, settings, scored.strftime('%Y%m%d'), start, end, _Themes(db)),
+            'calls': _calls(db, settings, scored.strftime('%Y%m%d'), start, end),
             'scored_date': scored.date()}
 
 
@@ -819,10 +825,10 @@ def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: dateti
                            limit=cfg.max_top_stories + len(skip))
            if s.story_id not in skip][:cfg.max_top_stories]
     return BriefInput(kind=kind, day=day, start=start, end=end,
-                      breaking=tuple(_story_line(db, settings, s, at - burst) for at, s in breaking),
-                      top_stories=tuple(_story_line(db, settings, s, start) for s in top),
-                      videos=tuple(_videos(db, settings, start, end)),
-                      **_theme_sections(db, settings, start, end))
+                      breaking=tuple(story_line(db, settings, s, at - burst) for at, s in breaking),
+                      top_stories=tuple(story_line(db, settings, s, start) for s in top),
+                      videos=tuple(recent_videos(db, settings, start, end)),
+                      **theme_sections(db, settings, start, end))
 
 
 def collect_premarket(db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
@@ -857,7 +863,7 @@ def _facts(brief: BriefInput, settings: IntelSettings) -> str:
     if brief.videos:
         lines += ['视频：', *(f'- {v.title}：{cut(v.summary, 120)}' for v in brief.videos)]
     if brief.calls:
-        lines += ['判断：', *(f'- {_call_line(c, settings)}' for c in brief.calls)]
+        lines += ['判断：', *(f'- {call_line(c, settings)}' for c in brief.calls)]
     return cut_lines('\n'.join(lines), settings.email.prompt_chars)
 
 
@@ -996,6 +1002,7 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
     if outcome not in (None, Outcome.OK):
         result.skip(NARRATIVE_NOTE)
     rendered = render_brief(replace(brief, narrative=text), settings)
+    upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text))
     if not _claim(db, aid, ref_id, now, settings):
         log.info('%s was claimed by another run; not sending', aid)
         return result

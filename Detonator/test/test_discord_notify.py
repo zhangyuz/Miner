@@ -1,6 +1,8 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from detonator import chunk_discord_content, send_discord_bot_messages
 
 
@@ -81,6 +83,24 @@ class DiscordNotifyTestCase(TestCase):
         )
         self.assertTrue(r.ok)
         self.assertGreaterEqual(mock_post.call_count, 2)
+
+    @patch('detonator._discord_notify.requests.post')
+    def test_extra_message_fields_are_sent_with_the_content(self, mock_post):
+        mock_post.return_value = MagicMock(status_code=200)
+        send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'],
+                                  message_fields={'allowed_mentions': {'parse': []}})
+        self.assertEqual(mock_post.call_args.kwargs['json'], {'content': 'hi', 'allowed_mentions': {'parse': []}})
+
+    @patch('detonator._discord_notify.requests.post', side_effect=requests.ConnectionError('unreachable'))
+    def test_a_network_failure_is_reported_not_raised(self, _mock_post):
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'])
+        self.assertEqual((r.ok, r.errors), (False, ['1: ConnectionError']))
+
+    @patch('detonator._discord_notify.requests.post', side_effect=requests.ConnectionError('unreachable'))
+    def test_a_network_failure_opening_a_dm_is_reported_not_raised(self, _mock_post):
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=[], user_ids=['1'])
+        self.assertFalse(r.ok)
+        self.assertIn('ConnectionError', r.errors[0])
 
     def test_send_no_token(self):
         r = send_discord_bot_messages('x', bot_token='', channel_ids=['1'])

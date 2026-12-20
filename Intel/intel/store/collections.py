@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pymongo.database import Database
 
-from intel.contracts import (Alert, Call, Item, LlmBatch, LlmUsage, Source, StageState, Story, Theme,
+from intel.contracts import (Alert, Brief, Call, Item, LlmBatch, LlmUsage, Source, StageState, Story, Theme,
                              ThemeMetric, XAuthor, YoutubeVideo)
 
 SETTINGS_COLLECTION = 'intel_setting'
@@ -60,6 +60,7 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
     Spec('intel_call', Call, ('theme_id', 'trade_date', 'direction'), (_ix('trade_date'),)),
     Spec('intel_alert', Alert, ('alert_id',), (_ix('kind', 'status', 'created_at'),
                                                _ix('kind', 'created_at'))),
+    Spec('intel_brief', Brief, ('kind', 'day'), (_ix('-created_at'),)),
     Spec('intel_state', StageState, ('name',)),
     Spec('intel_llm_usage', LlmUsage, ('date', 'model', 'purpose')),
     Spec('intel_llm_batch', LlmBatch, ('batch_id',), (_ix('status', 'submitted_at'),)),

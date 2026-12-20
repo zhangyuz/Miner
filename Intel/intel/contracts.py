@@ -92,7 +92,8 @@ class Period(StrEnum):
 class AlertKind(StrEnum):
     """What an ``Alert`` announces.
 
-    ``BRIEF``: daily pre-market brief / close report (one claim per ET day).
+    ``BRIEF``: daily pre-market brief / close report (one claim per ET day). ``NEW_THEME`` and ``VIDEO``: Discord
+    posts.
     """
     BREAKING = 'breaking'
     STAGE_CHANGE = 'stage_change'
@@ -100,6 +101,8 @@ class AlertKind(StrEnum):
     FADE = 'fade'
     HEALTH = 'health'
     BRIEF = 'brief'
+    NEW_THEME = 'new_theme'
+    VIDEO = 'video'
 
 
 class YoutubeStatus(StrEnum):
@@ -350,6 +353,7 @@ def _check_basket(basket: list[BasketMember]) -> None:
 class Theme(Contract):
     """A market narrative that groups stories.
 
+    ``first_seen``: its earliest story, which can be days before ``created_at``, when discovery made it.
     ``reactivated_at``: last return from dormancy (novelty signal).
     ``split_candidate``: centroid drifted far from the seed (§9.3).
     """
@@ -363,6 +367,7 @@ class Theme(Contract):
     status: ThemeStatus = ThemeStatus.ACTIVE
     first_seen: UtcDatetime
     last_active: UtcDatetime
+    created_at: UtcDatetime | None = None
     merged_into: ThemeId | None = None
     reactivated_at: UtcDatetime | None = None
     split_candidate: bool = False
@@ -444,6 +449,15 @@ class Call(Contract):
     def _consistent(self) -> Call:
         _check_basket(self.basket)
         return self
+
+
+class Brief(Contract):
+    """The rendered text of one pre-market brief or close report; ``day``: its ET date."""
+    kind: Literal['premarket', 'close']
+    day: Annotated[str, Field(pattern=r'^\d{4}-\d{2}-\d{2}$')]
+    created_at: UtcDatetime
+    subject: str
+    text: str
 
 
 class AlertUpdate(Contract):

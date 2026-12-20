@@ -213,6 +213,7 @@ class DiscoverRoundTest(DiscoverDbTest):
                          ('nascent', 'active', None, None, False, []))
         stories = [get(self.db, Story, story_id=s) for s in a]
         self.assertEqual(theme.first_seen, min(s.first_seen for s in stories))
+        self.assertEqual(theme.created_at, NOW)
         self.assertEqual(theme.last_active, max(s.last_seen for s in stories))
         self.assertEqual({m.symbol: m.weight for m in theme.basket}, {'OKLO': 0.25, 'CEG': 0.25})
         self.assertIn('reactor', theme.keywords)

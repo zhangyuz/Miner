@@ -31,6 +31,25 @@ container's 3.5 GB limit. There is room for **one** model per container.
    docker system df
    ```
 
+## Discord (optional)
+
+Without `INTEL_DISCORD_BOT_TOKEN` everything below is off. Use a **new** application, not the Kell bot: two
+programs must not share one bot's slash commands.
+
+1. In the Discord developer portal create an application, add a bot, copy its token to
+   `INTEL_DISCORD_BOT_TOKEN`. No privileged intents are needed. Turn **Public Bot** off.
+2. Invite it to a private server with the scopes `bot` and `applications.commands` and the permissions View
+   Channels and Send Messages.
+3. Make the channels (突发, 简报, youtube, 主题, 预警), turn on Developer Mode in Discord and copy the ids:
+   the server's to `INTEL_DISCORD_GUILD_ID`, the channels' to
+   `INTEL_DISCORD_CHANNELS=breaking=<id>,brief=<id>,youtube=<id>,themes=<id>,calls=<id>`.
+4. Recreate the container. The log says `Discord bot is off (exit 2)` when a value or the token is wrong; the
+   `discord_posts` stage then also reports an error through the health mail.
+
+Every member of the server can read with `/brief /themes /theme /ticker /search /calls`; `/source` needs the
+Manage Server permission. A wrong token stops the bot until the container is recreated; any other failure is
+retried every two minutes. Collection and email never depend on Discord.
+
 ## Running intel CLIs
 
 Never `docker exec` a CLI that loads the embedding model (for example

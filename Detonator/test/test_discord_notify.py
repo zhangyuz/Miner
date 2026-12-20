@@ -1,6 +1,8 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from detonator import chunk_discord_content, send_discord_bot_messages
 
 
@@ -81,6 +83,48 @@ class DiscordNotifyTestCase(TestCase):
         )
         self.assertTrue(r.ok)
         self.assertGreaterEqual(mock_post.call_count, 2)
+
+    @patch('detonator._discord_notify.requests.post')
+    def test_extra_message_fields_are_sent_with_the_content(self, mock_post):
+        mock_post.return_value = MagicMock(status_code=200)
+        send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'],
+                                  message_fields={'allowed_mentions': {'parse': []}})
+        self.assertEqual(mock_post.call_args.kwargs['json'], {'content': 'hi', 'allowed_mentions': {'parse': []}})
+
+    @patch('detonator._discord_notify.requests.post', side_effect=requests.ConnectionError('unreachable'))
+    def test_a_network_failure_is_reported_not_raised(self, _mock_post):
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'])
+        self.assertEqual((r.ok, r.errors), (False, ['1: ConnectionError']))
+
+    @patch('detonator._discord_notify.requests.post', side_effect=requests.ConnectionError('unreachable'))
+    def test_a_network_failure_opening_a_dm_is_reported_not_raised(self, _mock_post):
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=[], user_ids=['1'])
+        self.assertFalse(r.ok)
+        self.assertIn('ConnectionError', r.errors[0])
+
+    @patch('detonator._discord_notify.time.sleep')
+    @patch('detonator._discord_notify.requests.post')
+    def test_a_lost_answer_is_retried_under_the_same_nonce(self, mock_post, _sleep):
+        mock_post.side_effect = [requests.ReadTimeout(), MagicMock(status_code=200)]
+        self.assertTrue(send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'], once=True).ok)
+        first, second = (c.kwargs['json'] for c in mock_post.call_args_list)
+        self.assertEqual(first, second)
+        self.assertTrue(first['enforce_nonce'])
+        self.assertLessEqual(len(first['nonce']), 25)
+
+    @patch('detonator._discord_notify.requests.post', return_value=MagicMock(status_code=200))
+    def test_a_later_resend_has_the_same_nonces_and_other_messages_differ(self, mock_post):
+        for text, channel in (('a' * 2500, '1'), ('a' * 2500, '1'), ('b', '1'), ('b', '2')):
+            send_discord_bot_messages(text, bot_token='t', channel_ids=[channel], once=True)
+        nonces = [c.kwargs['json']['nonce'] for c in mock_post.call_args_list]
+        self.assertEqual(nonces[:2], nonces[2:4])
+        self.assertEqual(len(set(nonces)), 4)
+
+    @patch('detonator._discord_notify.time.sleep')
+    @patch('detonator._discord_notify.requests.post', side_effect=requests.ConnectionError())
+    def test_an_unreachable_discord_is_given_up_after_a_second_try(self, mock_post, _sleep):
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'], once=True)
+        self.assertEqual((r.ok, mock_post.call_count), (False, 2))
 
     def test_send_no_token(self):
         r = send_discord_bot_messages('x', bot_token='', channel_ids=['1'])

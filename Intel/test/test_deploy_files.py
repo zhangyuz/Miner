@@ -31,7 +31,8 @@ class QdrantExposureTest(unittest.TestCase):
 
 
 ENV_EXAMPLE = DEPLOY / '.env.example'
-INTEL_ENV = ('ANTHROPIC_API_KEY', 'INTEL_X_ACCOUNTS', 'INTEL_MAIL_RECEIVERS', 'INTEL_ALLOWED_HOSTS')
+INTEL_ENV = ('ANTHROPIC_API_KEY', 'INTEL_X_ACCOUNTS', 'INTEL_MAIL_RECEIVERS', 'INTEL_ALLOWED_HOSTS',
+             'INTEL_DISCORD_BOT_TOKEN', 'INTEL_DISCORD_GUILD_ID', 'INTEL_DISCORD_CHANNELS')
 SHELL_BUILTINS = {'PWD'}
 
 
@@ -49,6 +50,39 @@ def sourced(line: str) -> str:
                                '-', env_file.name], capture_output=True, text=True, check=True).stdout
     finally:
         Path(env_file.name).unlink()
+
+
+class DiscordDeployTest(unittest.TestCase):
+
+    def test_the_container_gets_the_discord_settings(self):
+        env = compose()['services']['intel']['environment']
+        for name in INTEL_ENV[-3:]:
+            self.assertIn(f'{name}=${{{name}:-}}', env)
+
+    def bot_loop(self, exits: str) -> str:
+        """Output of the entry script's bot loop with a fake bot ending with each of ``exits`` in turn."""
+        entry = (DEPLOY / 'intel' / 'docker_entry.sh').read_text(encoding='utf-8')
+        loop = re.search(r'^run_discord_bot\(\) \{.*?^\}', entry, re.S | re.M).group(0)
+        fake = 'python() { read -r code < codes; sed 1d codes > rest; mv rest codes; return "$code"; }'
+        with tempfile.TemporaryDirectory() as work:
+            (Path(work) / 'codes').write_text(exits)
+            return subprocess.run(['bash', '-c', f'set -u; BOT_RETRY_S=0\n{fake}\n{loop}\nrun_discord_bot'],
+                                  cwd=work, capture_output=True, text=True, timeout=60, check=True).stdout
+
+    def test_a_crashed_bot_starts_again_until_it_is_off_for_good(self):
+        for final in ('0', '2'):
+            out = self.bot_loop(f'1\n137\n{final}\n')
+            self.assertEqual((out.count('starting it again'), f'off (exit {final})' in out), (2, True))
+
+    def test_restarting_all_day_stays_below_discords_1000_logins(self):
+        entry = (DEPLOY / 'intel' / 'docker_entry.sh').read_text(encoding='utf-8')
+        pause = int(re.search(r'^BOT_RETRY_S=\$\{BOT_RETRY_S:-(\d+)\}', entry, re.M).group(1))
+        self.assertLess(24 * 3600 / pause, 1000)
+
+    def test_a_dead_bot_does_not_end_the_container(self):
+        entry = (DEPLOY / 'intel' / 'docker_entry.sh').read_text(encoding='utf-8')
+        self.assertIn('run_discord_bot &\nBOT_PID=$!', entry)
+        self.assertIn('wait -n "${PIDS[@]}"', entry)
 
 
 class EnvTemplateTest(unittest.TestCase):

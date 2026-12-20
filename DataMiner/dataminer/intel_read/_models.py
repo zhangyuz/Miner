@@ -126,7 +126,7 @@ _SERVED_BY_THEME_DETAIL = frozenset({'lineage'})
 
 
 class ThemeView(View):
-    OMITTED: ClassVar[frozenset[str]] = _SERVED_BY_THEME_DETAIL
+    OMITTED: ClassVar[frozenset[str]] = _SERVED_BY_THEME_DETAIL | {'created_at'}
     theme_id: str
     name_zh: str
     name_en: str

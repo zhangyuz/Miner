@@ -428,7 +428,7 @@ class _Round:
                       description=out.description.strip()[:cfg.description_max_chars],
                       keywords=cand.keywords, basket=basket, stage=ThemeStage.NASCENT,
                       status=ThemeStatus.ACTIVE, first_seen=cand.first_seen,
-                      last_active=cand.last_seen)
+                      last_active=cand.last_seen, created_at=self.now)
         self._claim(cand, theme.theme_id)
         centroid = cand.centroid.tolist()
         self.vectors.upsert_theme(theme.theme_id, centroid=centroid, seed=centroid,

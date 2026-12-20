@@ -166,6 +166,7 @@ class StaleMinutes(Section):
     ``annotate``: scheduled every cadence.annotate interval; failures alert.
     ``assign_themes``: five cadence.assign intervals.
     ``discover_themes``: four cadence.discover intervals (discovery + maintenance).
+    ``discord_bot``: six heartbeats; the stage exists only once the bot has connected.
     """
     x: Minutes = 30
     news: Minutes = 30
@@ -174,6 +175,8 @@ class StaleMinutes(Section):
     annotate: Minutes = 120
     assign_themes: Minutes = 150
     discover_themes: Minutes = 480
+    discord_posts: Minutes = 60
+    discord_bot: Minutes = 30
 
 
 class Health(Section):
@@ -515,6 +518,7 @@ STAGE_TIME_LIMIT_MINUTES: dict[str, int] = {
     'enrich': 20, 'annotate': 30, 'assign_themes': 20, 'discover_themes': 30,
     'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30,
     'premarket_brief': 15, 'close_report': 15, 'health': 5,
+    'discord_posts': 10,
 }
 DEFAULT_STAGE_TIME_LIMIT_MINUTES = 15
 SOFT_TIME_LIMIT_MARGIN_S = 60
@@ -680,6 +684,24 @@ class EmailCfg(Section):
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError(f'unknown email.tz {self.tz!r}') from exc
         return self
+
+
+class DiscordCfg(Section):
+    """WP7.2 Discord posts and slash commands.
+
+    ``lookback_hours``: things older than this are never posted (switching Discord on, a long outage).
+    ``videos_scan``: newest videos looked at per round; more than that in one lookback are not posted.
+    ``max_messages``: a command answer is cut after this many Discord messages.
+    ``search_days``: how far back /search and /ticker read.
+    """
+    post_minutes: Minutes = 5
+    lookback_hours: Count = 24
+    max_posts_per_round: Count = 20
+    videos_scan: Count = 200
+    max_messages: Count = 5
+    search_days: Count = 7
+    list_limit: Count = 10
+    heartbeat_minutes: Minutes = 5
 
 
 class BreakingCfg(Section):
@@ -1174,6 +1196,7 @@ class IntelSettings(Section):
     annotate: AnnotateCfg = AnnotateCfg()
     stories: StoryClusterCfg = StoryClusterCfg()
     email: EmailCfg = EmailCfg()
+    discord: DiscordCfg = DiscordCfg()
     breaking: BreakingCfg = BreakingCfg()
     theme_assign: ThemeAssignCfg = ThemeAssignCfg()
     discover: ThemeDiscoverCfg = ThemeDiscoverCfg()

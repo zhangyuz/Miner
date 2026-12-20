@@ -6,7 +6,8 @@ State: `intel` @ 73a2319243, strict suite 1304 OK (skipped=1). Not deployed.
 1. Codex review of the whole branch; fix Critical and Important findings.
 2. GDELT download, replay run, report `docs/superpowers/reports/2026-12-intel-replay.md` (Chinese).
 3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
-4. Last Epic: WP7.2 Discord bot, WP8.2 offline end-to-end test, minors below.
+4. Last Epic: WP8.2 offline end-to-end test and WP7.2 Discord bot are built (branch `intel-final`); minors below
+   are open.
 5. Final Codex review, then R2 deploy (owner approval).
 
 ## Replay
@@ -22,6 +23,25 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
 - t quantile at df 1 is short (11.30, exact 12.71).
 - Fade level factor depends on level on days without a share.
 - `fetch_all` without `--until` retries forever; replay and production do not share a rate limiter.
+
+## Minors: delivery
+- A Discord post longer than 2000 characters goes out as several messages. If a later one fails, the whole post is
+  sent again.
+- `/search` matches words; search by meaning needs the embedding model, and the container has room for only one.
+- A breaking story can merge into an older, more general one; its "首次" time is then the older story's.
+- Breaking emails show an X source twice (`x:name · name`).
+- When only Discord refuses a breaking alert, the email having gone out, the enrich stage still records an error and
+  the health mail calls the alert abandoned.
+- The video query reads all of `intel_youtube` (with transcripts) on every Discord round; it needs a `published_at`
+  index or a projection.
+- The bot's heartbeat stays ok while discord.py is reconnecting; a long gateway outage is not reported.
+- A long line split inside a URL can show the rest of that URL unescaped in the next message.
+- Chinese text written directly after a URL becomes part of the link.
+- `/search` has no time limit and no cap on the number of words.
+- A post that Discord accepted while both immediate tries lost the answer can appear twice: a later round renders
+  breaking alerts anew (new nonce), and other posts come back after 5 minutes, the edge of Discord's window. Chosen
+  over losing the post; a nonce from the alert id and part number would narrow it.
+- After Discord is switched off, the `discord_bot` stage in `intel_state` stays and is reported stale once.
 
 ## Minors: pipeline
 - `record_family` can lose an update when rounds overlap; a catch-up rebuild can leave pre-merge rows.

@@ -35,6 +35,7 @@ task_routes = {
     'browserscraper.tasks.*': {'queue': 'browserscraper'},
     'maintainer.tasks.*': {'queue': 'maintainer'},
     'intel.tasks.process.check_health': {'queue': 'intel_ingest'},
+    'intel.tasks.process.discord_posts': {'queue': 'intel_ingest'},
     'intel.tasks.ingest.*': {'queue': 'intel_ingest'},
     'intel.tasks.process.*': {'queue': 'intel_process'},
     'intel.*': {'queue': 'intel_process'},

@@ -5,7 +5,9 @@ The day's bars land over the evening (MinerService chain from 17:00 ET), so the 
 the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed and that come
 after the newest scored date (with nothing scored yet: the newest session only), oldest first. A date is
 scored once its round went through every live theme (``intel_state`` row ``after_close_scored``): a run
-killed partway leaves it due, and the rerun rewrites the rows and adds no call twice. A date is ready
+killed partway, or with a theme that failed, leaves it due, and the rerun rewrites the rows and adds no call
+twice. From the date's last evening run on it counts as scored without the failed themes (with a note), so
+one broken theme cannot block every later date. A date is ready
 when, of the live baskets' symbols that had a bar on the previous session, ``after_close.min_bar_coverage``
 have one for it; before ``after_close.final_time`` an un-ready date is left for the next run (a logged wait,
 not a skip note), from then on it is scored with the bars that exist (with a note). A date without a
@@ -90,7 +92,7 @@ def sessions(db: Database, until: str, count: int, settings: IntelSettings) -> l
 
 
 def scored_dates(db: Database) -> list[str]:
-    """Trade dates whose round finished (every live theme went through), oldest first."""
+    """Trade dates whose round finished (module docstring), oldest first."""
     state = get(db, StageState, name=SCORED_STATE)
     return list(state.data.get(DATES_KEY, [])) if state else []
 
@@ -244,6 +246,7 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
     day = DayScorer(db, settings, trade_date, as_of, now, result)
     live = {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]},
             'first_seen': {'$lt': as_of}}
+    failed = False
     for theme in find(db, Theme, live, sort=[('theme_id', 1)]):
         try:
             if theme.status == ThemeStatus.DORMANT.value:
@@ -254,9 +257,14 @@ def _score_date(db: Database, settings: IntelSettings, trade_date: str, now: dat
             raise
         except Exception:  # pylint: disable=broad-exception-caught
             log.exception('after-close scoring failed for %s', theme.theme_id)
-            if THEME_FAILED not in result.errors:
-                result.fail(THEME_FAILED)
-                result.skip(THEME_FAILED)
+            failed = True
+    if failed:
+        if THEME_FAILED not in result.errors:
+            result.fail(THEME_FAILED)
+        if now < market_time(trade_date, settings.after_close.last_run_time, settings):
+            return
+        if THEME_FAILED not in result.skipped:
+            result.skip(THEME_FAILED)
     mark_scored(db, trade_date, settings)
     result.scored.append(trade_date)
 

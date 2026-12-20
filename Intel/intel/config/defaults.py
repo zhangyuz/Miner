@@ -191,7 +191,7 @@ class Health(Section):
     rest get one summary per stage per UTC day.
 
     ``daily_stale_minutes``: brief/report slot + last retry 60 + expiry 60 + limit 15; also counted from the
-    first after-close and grading run of the evening.
+    last after-close and grading run of the evening.
     """
     stale_minutes: StaleMinutes = StaleMinutes()
     notify_skipped: bool = True
@@ -1211,6 +1211,13 @@ class IntelSettings(Section):
     after_close: AfterCloseCfg = AfterCloseCfg()
     replay: ReplayCfg = ReplayCfg()
 
+    def evening_runs(self) -> list[str]:
+        """The HH:MM times (ET) of the after-close and grading runs of one evening."""
+        first, last = self.cadence.after_close_time, self.after_close.last_run_time
+        start, end = (int(t[:2]) * 60 + int(t[3:]) for t in (first, last))
+        if end < start:
+            raise ValueError(f'evening runs end at {last}, before they start at {first}')
+        return [f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end + 1, self.after_close.retry_minutes)]
 
     @model_validator(mode='after')
     def _item_vectors_outlive_their_readers(self) -> IntelSettings:

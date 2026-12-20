@@ -96,7 +96,7 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         save_items(self.db, [tweet(1, 'a'), tweet(2, 'b')])
         before = self.physical()
         res = self.rebuild(FakeEmbedder(DIM, fail=RuntimeError('oom')))
-        self.assertFalse(res.ok)
+        self.assertEqual((res.ok, res.saved), (False, 0))
         self.assertIn('live index unchanged', res.errors[0])
         self.assertEqual(self.live_ids(), ['x:stale'])
         self.assertEqual(self.physical(), before)                               # staging dropped

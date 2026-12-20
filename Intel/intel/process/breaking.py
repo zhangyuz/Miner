@@ -510,7 +510,7 @@ class _Round:
                     continue
                 if root_id != alert.ref_id:
                     root = self.move_flag(alert.ref_id, root)
-                if not alert.channels or \
+                if not alert.reached() or \
                         self.now - alert.created_at > timedelta(hours=cfg.update_hours):
                     continue
                 items = self.items_of([root_id])[root_id]
@@ -530,7 +530,7 @@ class _Round:
                            updates=[AlertUpdate(at=self.now, text=text)])
                 self.result.updated.append(alert.alert_id)
                 self.send_update(self.payload(alert, root, items, kind='update', update_text=text),
-                                 current.channels)
+                                 current.reached())
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'follow {alert.alert_id}: {type(exc).__name__}: {exc}')
 
@@ -776,10 +776,10 @@ class _Round:
         text = f'{tag} 相关报道：{self.fallback_title(cand.story, cand.items)}'
         add_to_set(self.db, Alert, {'alert_id': alert.alert_id}, updates=[AlertUpdate(at=self.now, text=text)])
         self.result.updated.append(alert.alert_id)
-        if current.channels:
+        if current.reached():
             root = get(self.db, Story, story_id=self.root(story_id))
             self.send_update(self.payload(current, root, self.items_of([root.story_id])[root.story_id],
-                                          kind='update', update_text=text), current.channels)
+                                          kind='update', update_text=text), current.reached())
 
     def alert(self, cand: _Candidate, verdict: BreakingVerdict | None) -> None:
         """Flag the story (the verdict's commit point), then claim and deliver its one alert."""

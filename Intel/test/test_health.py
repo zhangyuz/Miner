@@ -147,8 +147,32 @@ class HealthTest(IntelDbTestCase):
         for name in ('after_close', 'grade_calls'):                       # T0 is a Monday, 10:00 ET
             record_ok(self.db, name, now=T0)
             record_error(self.db, name, 'mongo', now=minutes(8 * 60))
-        self.assertEqual(self.check(minutes(9 * 60 + 40)), [])
-        self.assertEqual([a.ref_id for a in self.check(minutes(9 * 60 + 50))], ['after_close:down', 'grade_calls:down'])
+        self.assertEqual(self.check(minutes(14 * 60 + 40)), [])
+        self.assertEqual([a.ref_id for a in self.check(minutes(14 * 60 + 50))], ['after_close:down', 'grade_calls:down'])
+
+    def test_a_worker_that_stops_after_the_first_evening_run_is_alerted(self):
+        record_ok(self.db, 'after_close', now=minutes(7 * 60 + 16))
+        self.assertEqual([a.ref_id for a in self.check(minutes(14 * 60 + 50))], ['after_close:down'])
+
+    def test_the_last_evening_run_counts_when_the_window_is_no_multiple_of_the_interval(self):
+        settings = DEFAULTS.model_copy(update={
+            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '22:05'})})
+        record_ok(self.db, 'after_close', now=minutes(11 * 60 + 46))      # 21:45 ET, the last run that exists
+        self.assertEqual(self.check(minutes(16 * 60), settings), [])
+
+    def test_a_refused_receiver_is_retried_without_mailing_the_others_again(self):
+        record_ok(self.db, 'x', now=T0)
+        mailed = []
+
+        def send(_subject, _body, receivers):
+            mailed.extend(receivers)
+            return receivers != ['b@x.com'] or mailed.count('b@x.com') > 1
+        for now in (minutes(31), minutes(36)):
+            check_stale(self.db, DEFAULTS, now, send=send, receivers=['a@x.com', 'b@x.com'])
+        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
+        [alert] = self.health_alerts()
+        self.assertEqual(alert.status, 'sent')
+        self.assertNotIn('a@x.com', str(alert))
 
     def test_gdelt_and_theme_metrics_are_watched(self):
         for name in ('gdelt', 'theme_metrics'):

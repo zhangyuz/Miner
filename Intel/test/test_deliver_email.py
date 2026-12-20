@@ -685,8 +685,8 @@ class SendBriefTest(IntelDbTestCase):
             result = em.run_close_report(self.db, S, llm, sender, now=CLOSE_NOW)
         self.assertTrue(result.ok)
         self.assertEqual((result.saved, result.skipped), (1, []))
-        (subject, text, html, receivers), = sender.calls
-        self.assertEqual(receivers, ['me@example.com', 'second@example.com'])
+        self.assertEqual([c[3] for c in sender.calls], [['me@example.com'], ['second@example.com']])
+        subject, text, html, _ = sender.calls[0]
         self.assertEqual(subject, '收盘日报 2026-12-09')
         self.assertIn('收盘要点：', text)
         self.assertIn('核电&lt;b&gt;升温&lt;/b&gt;', html)
@@ -700,7 +700,7 @@ class SendBriefTest(IntelDbTestCase):
         again = em.run_close_report(self.db, S, llm, sender, now=CLOSE_NOW + timedelta(minutes=5),
                                     receivers=RECEIVERS)
         self.assertEqual((again.ok, again.saved), (True, 0))
-        self.assertEqual(len(sender.calls), 1)
+        self.assertEqual(len(sender.calls), 2)
         self.assertEqual(len(llm.requests), 1)                   # no LLM call once sent
 
     def test_catch_up_run_outside_the_slot_neither_sends_nor_claims(self):
@@ -849,6 +849,23 @@ class SendBreakingTest(IntelDbTestCase):
                                   sender, receivers=RECEIVERS)
         self.assertTrue(update.sent)                             # updates: the caller deduplicates
         self.assertTrue(sender.calls[0][0].startswith('【突发·更新】'))
+
+    def test_a_refused_receiver_is_retried_alone_and_the_first_one_still_gets_updates(self):
+        payload = fed_cut_payload(alert_id='breaking:st_00000000cafe')
+        insert_new(self.db, [Alert(alert_id=payload.alert_id, kind=AlertKind.BREAKING, ref_id='st_00000000cafe',
+                                   created_at=_at('2026-12-09T13:36:00'))])
+        both, mailed = ['a@x.com', 'b@x.com'], []
+
+        def sender(_subject, _text, _html, receivers):
+            mailed.extend(receivers)
+            return receivers != ['b@x.com'] or mailed.count('b@x.com') > 1
+        self.assertFalse(em.send_breaking(self.db, S, payload, sender, receivers=both).ok)
+        self.assertEqual(get(self.db, Alert, alert_id=payload.alert_id).reached(), ['email'])
+        self.assertTrue(em.send_breaking(self.db, S, payload, sender, receivers=both).ok)
+        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
+        update = fed_cut_payload(alert_id=payload.alert_id, kind='update', update_text='进展')
+        self.assertTrue(em.send_breaking(self.db, S, update, sender, receivers=both).sent)
+        self.assertEqual(mailed[3:], both)
 
     def test_accepts_any_payload_of_the_agreed_shape(self):
         from types import SimpleNamespace

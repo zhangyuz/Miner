@@ -70,6 +70,23 @@ def record_error(db: Database, name: str, err: BaseException | str, now: datetim
     set_fields(db, StageState, _key(name), last_error=text[:limit], last_error_at=now)
 
 
+def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[list[str]], bool]) -> bool:
+    """Send alert ``aid`` to each receiver who does not have it yet, one message each, and record who got it
+    (``Alert.mailed_to``: hashes, no addresses). True once all have it, so a retry reaches only the others."""
+    alert = get(db, Alert, alert_id=aid)
+    mailed = set(alert.mailed_to) if alert else set()
+    outstanding = 0
+    for receiver in receivers:
+        mark = hashlib.sha256(receiver.encode()).hexdigest()[:16]
+        if mark in mailed:
+            continue
+        if send_to([receiver]):
+            add_to_set(db, Alert, {'alert_id': aid}, mailed_to=[mark])
+        else:
+            outstanding += 1
+    return outstanding == 0
+
+
 def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: datetime,
              receivers: list[str], send: Send, stale_after: timedelta) -> tuple[bool, Alert | None]:
     """Claim and send one alert. Returns (settled, alert sent or attempted in this call).
@@ -95,7 +112,7 @@ def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: 
     channels = ['email'] if receivers else ['log']
     add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=f'attempt via {channels[0]}')])
     _logger.warning('%s\n%s', subject, body)
-    ok = send(subject, body, receivers) if receivers else True
+    ok = mail_each(db, aid, receivers, lambda to: send(subject, body, to))
     if ok:
         set_fields(db, Alert, key, status='sent', sent_at=now, channels=channels, last_error='')
     else:
@@ -138,9 +155,11 @@ def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta)
 
 
 def daily_slots(settings: IntelSettings) -> dict[str, str]:
-    """The once-a-weekday stages and their scheduled time (``email.tz``)."""
-    return {'after_close': settings.cadence.after_close_time,
-            'grade_calls': settings.cadence.after_close_time,
+    """The weekday stages and the time (``email.tz``) a success is due: the evening stages' last run, since an
+    earlier one may only have waited for the day's bars."""
+    last_evening_run = settings.evening_runs()[-1]
+    return {'after_close': last_evening_run,
+            'grade_calls': last_evening_run,
             'premarket_brief': settings.cadence.brief_time,
             'close_report': settings.cadence.close_report_time}
 

@@ -30,7 +30,8 @@ def metric_row(n: int, x: ScoreInputs, stage: str, ts=DAY) -> ThemeMetric:
     values = {f.name: getattr(x, f.name) for f in fields(ScoreInputs)
               if f.name not in ('diffusion_before', 'peak_mentions')}
     return ThemeMetric(theme_id=hexid('th', n), period='day', ts=ts, stage=stage, **values,
-                       rise_score=rise.value, fade_score=fade.value, contributions=metric_contributions(rise, fade))
+                       rise_score=rise.value, fade_score=fade.value, contributions=metric_contributions(rise, fade),
+                       basket=[BasketMember(symbol=s, weight=0.25) for s in ('CEG', 'OKLO')] if n == 1 else [])
 
 
 def a_call(n: int, direction: str, created: datetime, **grades) -> Call:
@@ -70,6 +71,10 @@ class BriefListsTest(IntelDbTestCase):
         upsert(self.db, row)
         brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
         self.assertEqual(brief.rising[0].tickers, ('VST',))
+
+    def test_members_added_after_scoring_are_not_shown_beside_the_old_score(self):
+        upsert(self.db, metric_row(1, RISING, 'emerging').model_copy(update={'basket': []}))
+        self.assertEqual(em.collect_close(self.db, DEFAULTS, CLOSE_NOW).rising[0].tickers, ())
 
     def test_a_catch_up_call_says_when_it_was_made_and_graded_from(self):
         self.rows()

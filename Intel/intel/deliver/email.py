@@ -53,7 +53,7 @@ from intel.contracts import (Alert, AlertKind, AlertUpdate, Brief, Call, Directi
                              RoundResult, Story, Theme, ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo,
                              alert_id, utcnow)
 from intel.deliver import templates as tpl
-from intel.health import mail_receivers
+from intel.health import mail_each, mail_receivers
 from intel.llm.base import LLMClient, Outcome
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
@@ -757,7 +757,7 @@ def theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, directio
         ReasonTerm(term=r.term, text=r.text, contribution=r.contribution)
         for r in score_reasons(row, direction, settings.scores))
     return ThemeLine(theme_id=theme.theme_id, name_zh=theme.name_zh, name_en=theme.name_en, stage=row.stage,
-                     score=score, reasons=terms, tickers=tuple(m.symbol for m in row.basket or theme.basket))
+                     score=score, reasons=terms, tickers=tuple(m.symbol for m in row.basket))
 
 
 def _score_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings,
@@ -938,7 +938,10 @@ def send_breaking(db: Database, settings: IntelSettings, payload: BreakingPayloa
     if not receivers:
         log.warning('no INTEL_MAIL_RECEIVERS; breaking alert logged only:\n%s', rendered.text)
         return Delivery(True, rendered.subject, note='no receivers')
-    ok = _send(sender, rendered, receivers)
+    if payload.kind == 'update':
+        ok = all([_send(sender, rendered, [receiver]) for receiver in receivers])
+    else:
+        ok = mail_each(db, payload.alert_id, receivers, lambda to: _send(sender, rendered, to))
     return Delivery(ok, rendered.subject, sent=ok, note='' if ok else 'send failed')
 
 
@@ -1014,7 +1017,7 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
     key = {'alert_id': aid}
     add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=f'attempt via {channel}')])
     if receivers:
-        ok = _send(sender, rendered, receivers)
+        ok = mail_each(db, aid, receivers, lambda to: _send(sender, rendered, to))
     else:
         log.warning('no INTEL_MAIL_RECEIVERS; %s logged only:\n%s', aid, rendered.text)
         result.skip(NO_RECEIVERS_NOTE)

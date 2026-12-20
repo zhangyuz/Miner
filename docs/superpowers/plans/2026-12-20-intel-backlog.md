@@ -21,11 +21,17 @@ Accepted, with the reason:
 - X: after a long outage a list reads the newest `x.page_limit` (400) tweets and skips older ones. The skip is
   mailed; old tweets are of little use for breaking news, and reading further costs account rate limits.
 - LLM caps: spend of a running annotation batch is booked when it is collected, and one synchronous call may pass a
-  cap. `annotate.max_in_flight_items` (300) bounds the overshoot to about 0.2 USD. The Console limit is the hard stop.
-- A batch that Anthropic accepted just before MongoDB failed is sent again (at most about 0.06 USD). Its id is logged.
+  cap. `annotate.max_in_flight_items` (300) bounds the overshoot: the code's own upper-bound estimate is
+  0.0017 USD an item, so at most about 0.51 USD. The Console limit is the hard stop.
+- A batch that Anthropic accepted just before MongoDB failed is sent again (100 items, at most about 0.17 USD). Its id is logged.
 - A crash between the mail server's acceptance and the stored "sent" sends that mail twice. Chosen over losing it.
 
+For the owner to decide:
+- The close report goes out at 17:30 ET (spec), but the day's bars are usually complete only near 20:31, so its theme
+  lists are mostly the previous session's (the headings name the date). The new lists arrive in the 08:30 brief.
+
 Postponed (minor):
+- An item whose vector is lost again and again is embedded again each time; there is no limit on the attempts.
 - `rs_turn` text: "刚转正" is derived from two measures that can cover different basket members.
 - `story_detail` of a merged story shows the old story without its items instead of following `merged_into`.
 

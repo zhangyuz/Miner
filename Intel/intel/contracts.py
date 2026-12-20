@@ -468,7 +468,8 @@ class AlertUpdate(Contract):
 
 
 class Alert(Contract):
-    """Claimed (``insert_new``, status pending) before sending; marked sent afterwards."""
+    """Claimed (``insert_new``, status pending) before sending; marked sent afterwards.
+    ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes)."""
     alert_id: str
     kind: AlertKind
     ref_id: str
@@ -476,8 +477,14 @@ class Alert(Contract):
     status: Literal['pending', 'sent', 'failed'] = 'pending'
     sent_at: UtcDatetime | None = None
     channels: list[str] = []
+    mailed_to: list[str] = []
     updates: list[AlertUpdate] = []
     last_error: str = ''
+
+    def reached(self) -> list[str]:
+        """The channels on which anyone has the alert, so that its updates make sense there."""
+        mail = ['email'] if self.mailed_to and 'email' not in self.channels else []
+        return [*self.channels, *mail]
 
     @model_validator(mode='after')
     def _consistent(self) -> Alert:

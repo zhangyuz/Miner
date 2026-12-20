@@ -9,7 +9,7 @@ from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import BasketMember, Call, Period, Theme, ThemeMetric
 from intel.scoring.daily import (THEME_FAILED, NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
                                  PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, lagged_diffusion,
-                                 mark_scored, recent_peak, run_after_close_round, scored_dates, trade_date_of)
+                                 mark_scored, market_time, recent_peak, run_after_close_round, scored_dates, trade_date_of)
 from intel.store import find, get, insert_new, upsert
 
 from _intel_testdb import IntelDbTestCase
@@ -401,11 +401,28 @@ class CompletionTest(IntelDbTestCase):
         self.assertEqual(scored_dates(self.db), [TRADE])
         self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(hours=1)).scored, [])
 
-    def test_a_failed_theme_still_completes_the_date(self):
-        with patch.object(DayScorer, 'score', side_effect=RuntimeError('boom')):
-            result = run_after_close_round(self.db, DEFAULTS, now=NOW)
-        self.assertFalse(result.ok)
-        self.assertEqual(result.skipped, [THEME_FAILED])              # mailed: a later run is a success again
+    def fail_on_the_second(self, now):
+        score = DayScorer.score
+
+        def scorer(day, theme_):
+            if theme_.theme_id == T2:
+                raise RuntimeError('boom')
+            score(day, theme_)
+        with patch.object(DayScorer, 'score', scorer):
+            return run_after_close_round(self.db, DEFAULTS, now=now)
+
+    def test_a_failed_theme_leaves_the_date_due_for_the_next_run(self):
+        result = self.fail_on_the_second(NOW)
+        self.assertEqual((result.errors, result.skipped, result.scored), ([THEME_FAILED], [], []))
+        self.assertEqual(scored_dates(self.db), [])
+        again = run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(minutes=30))
+        self.assertEqual((again.ok, again.scored, again.calls), (True, [TRADE], [f'{T2}:rise']))
+
+    def test_a_theme_that_fails_every_run_does_not_block_the_date_after_the_last_run(self):
+        last = market_time(TRADE, DEFAULTS.after_close.last_run_time, DEFAULTS)
+        self.assertEqual(self.fail_on_the_second(last - timedelta(seconds=1)).scored, [])
+        result = self.fail_on_the_second(last)
+        self.assertEqual((result.ok, result.skipped, result.scored), (False, [THEME_FAILED], [TRADE]))
         self.assertEqual(scored_dates(self.db), [TRADE])
 
     def test_a_soft_time_limit_stops_the_round_and_leaves_the_date_due(self):

@@ -8,7 +8,7 @@ import requests
 
 from intel.config import DEFAULTS
 from intel.contracts import Alert, StageState
-from intel.health import check_stale, mail_receivers, record_error, record_ok
+from intel.health import check_stale, expect_stages, mail_receivers, record_error, record_ok
 from intel.store import find, get, insert_new, set_fields
 
 from _intel_testdb import IntelDbTestCase
@@ -129,6 +129,32 @@ class HealthTest(IntelDbTestCase):
     def test_never_ran_stage_is_not_alerted(self):
         self.check(minutes(500))
         self.assertEqual(self.send.calls, [])
+
+    def test_an_expected_stage_that_never_starts_is_alerted_after_its_threshold(self):
+        expect_stages(self.db, DEFAULTS, T0)
+        expect_stages(self.db, DEFAULTS, minutes(25))
+        self.assertEqual(self.check(minutes(29)), [])
+        self.assertEqual([a.alert_id for a in self.check(minutes(31))], ['health:x:never', 'health:news:never'])
+
+    def test_every_scheduled_stage_is_expected_but_not_the_optional_bot(self):
+        expect_stages(self.db, DEFAULTS, T0)
+        names = {s.name for s in find(self.db, StageState, {})}
+        self.assertEqual(names, {'x', 'news', 'youtube', 'enrich', 'annotate', 'assign_themes', 'discover_themes',
+                                 'discord_posts', 'gdelt', 'theme_metrics', 'after_close', 'grade_calls',
+                                 'premarket_brief', 'close_report'})
+
+    def test_scoring_that_fails_all_evening_is_alerted(self):
+        for name in ('after_close', 'grade_calls'):                       # T0 is a Monday, 10:00 ET
+            record_ok(self.db, name, now=T0)
+            record_error(self.db, name, 'mongo', now=minutes(8 * 60))
+        self.assertEqual(self.check(minutes(9 * 60 + 40)), [])
+        self.assertEqual([a.ref_id for a in self.check(minutes(9 * 60 + 50))], ['after_close:down', 'grade_calls:down'])
+
+    def test_gdelt_and_theme_metrics_are_watched(self):
+        for name in ('gdelt', 'theme_metrics'):
+            record_ok(self.db, name, now=T0)
+        self.assertEqual([a.ref_id for a in self.check(minutes(241))], ['theme_metrics:down'])
+        self.assertEqual([a.ref_id for a in self.check(minutes(36 * 60 + 1))], ['gdelt:down'])
 
     def test_never_succeeded_stage_alerts_after_threshold_from_first_record(self):
         record_error(self.db, 'youtube', 'blocked', now=T0)

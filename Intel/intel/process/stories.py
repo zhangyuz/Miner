@@ -59,7 +59,7 @@ _KIND_BY_ITEM = {ItemKind.TWEET: SourceKind.X_ACCOUNT, ItemKind.VIDEO: SourceKin
                  ItemKind.NEWS: SourceKind.RSS}
 _KIND_ORDER = list(SourceKind)
 
-NO_VECTOR_NOTE = 'stories: embedded items without a vector (no story)'
+NO_VECTOR_NOTE = 'stories: embedded items without a vector; embedding them again'
 REBUILD_NOTE = 'stories: vector rebuild in progress; clustering skipped'
 
 
@@ -359,6 +359,8 @@ class _Round:
         if story_id is None:
             if item_text(item, self.settings.embed):
                 self.embedded_without_qdrant_point.append(item.item_id)
+                set_fields(self.db, Item, key, embedded_at=None)
+                return
             set_fields(self.db, Item, key, clustered_at=utcnow())
             return
         for loser in losers:
@@ -413,7 +415,7 @@ def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore)
             break
     missing = rnd.embedded_without_qdrant_point
     if missing:
-        log.warning('%d embedded items have no vector in Qdrant; clustered without a story: %s',
+        log.warning('%d embedded items have no vector in Qdrant; back to the embedding queue: %s',
                     len(missing), ', '.join(missing))
         result.skip(NO_VECTOR_NOTE)
     return result

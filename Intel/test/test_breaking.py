@@ -567,6 +567,23 @@ class TestDelivery(_Base):
         self.assertEqual((alert.status, sorted(alert.channels)), ('sent', ['discord', 'email']))
         self.assertEqual((len(self.sender.sent), len(discord.sent)), (1, 1))
 
+    def test_an_update_reaches_the_channel_that_has_the_alert_when_another_is_down(self):
+        discord = FakeSender('discord', ok=False)
+        sid = self.burst(3)
+        self.go(fake(('', YES)), senders=[self.sender, discord])
+        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)      # 7 authors
+        self.go(fake(('', YES)), minute=12, senders=[self.sender, discord])
+        self.assertEqual([p.kind for p in self.sender.sent], ['alert', 'update'])
+        self.assertEqual(discord.sent, [])
+
+    def test_no_update_before_the_alert_reached_any_channel(self):
+        self.sender.ok = False
+        sid = self.burst(3)
+        self.go(fake(('', YES)))
+        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)
+        self.go(fake(('', YES)), minute=12)
+        self.assertEqual(self.alerts()[0].updates, [])
+
     def test_retry_window_bounds(self):
         self.burst(3)
         self.sender.ok = False

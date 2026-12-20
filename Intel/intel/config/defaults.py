@@ -167,6 +167,7 @@ class StaleMinutes(Section):
     ``assign_themes``: five cadence.assign intervals.
     ``discover_themes``: four cadence.discover intervals (discovery + maintenance).
     ``discord_bot``: six heartbeats; the stage exists only once the bot has connected.
+    ``gdelt``: one daily run and half a day. ``theme_metrics``: four hourly runs.
     """
     x: Minutes = 30
     news: Minutes = 30
@@ -177,6 +178,8 @@ class StaleMinutes(Section):
     discover_themes: Minutes = 480
     discord_posts: Minutes = 60
     discord_bot: Minutes = 30
+    gdelt: Minutes = 2160
+    theme_metrics: Minutes = 240
 
 
 class Health(Section):
@@ -187,7 +190,8 @@ class Health(Section):
     round fail. ``max_skip_notes_per_round``: new notes announced per stage round, at most; the
     rest get one summary per stage per UTC day.
 
-    ``daily_stale_minutes``: brief/report slot + last retry 60 + expiry 60 + limit 15.
+    ``daily_stale_minutes``: brief/report slot + last retry 60 + expiry 60 + limit 15; also counted from the
+    first after-close and grading run of the evening.
     """
     stale_minutes: StaleMinutes = StaleMinutes()
     notify_skipped: bool = True

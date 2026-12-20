@@ -16,6 +16,7 @@ than ``embed.item_retention_days`` are pruned (``prune_items``), so the index st
 """
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
@@ -27,6 +28,8 @@ from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
 
 from intel.contracts import utcnow
+
+log = logging.getLogger(__name__)
 
 ITEMS = 'intel_items'
 THEMES = 'intel_themes'
@@ -202,7 +205,8 @@ class VectorStore:
 
     def swap_in(self, staging: VectorStore) -> None:
         """Point both live aliases at ``staging``'s collections in one atomic alias update, then
-        delete the collections they pointed at before. A live name that is still a plain
+        delete the collections they pointed at before (a failure there is only logged: the new index is
+        live by then). A live name that is still a plain
         collection (created before aliases) is deleted first: only that one-off switch has a gap."""
         if self.version or not staging.version or staging.prefix != self.prefix:
             raise ValueError('swap_in(staging) is called on the live store with its staging()')
@@ -218,7 +222,14 @@ class VectorStore:
         self.client.update_collection_aliases(change_aliases_operations=ops)
         for target in old.values():
             if target not in (staging.items, staging.themes):
-                self.client.delete_collection(target)
+                try:
+                    self.client.delete_collection(target)
+                except Exception:  # pylint: disable=broad-exception-caught
+                    log.exception('the replaced collection %s could not be deleted; delete it by hand', target)
+
+    def is_served_by(self, staging: VectorStore) -> bool:
+        """Whether a live alias points at ``staging``'s collections (they must not be dropped then)."""
+        return bool({staging.items, staging.themes} & set(self._alias_targets().values()))
 
     def drop_collections(self) -> None:
         """Delete this store's collections (for the live store: the ones behind its aliases)."""

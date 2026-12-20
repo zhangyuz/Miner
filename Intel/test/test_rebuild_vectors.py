@@ -103,6 +103,25 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertFalse(rebuild_running(self.db, DEFAULTS))
         self.assertEqual(get(self.db, Item, item_id='x:1').embedded_at, T0)
 
+    def test_a_failed_deletion_of_the_old_index_keeps_the_new_one_live(self):
+        save_items(self.db, [tweet(1, 'a'), tweet(2, 'b')])
+        with mock.patch.object(self.qdrant, 'delete_collection', side_effect=TimeoutError('qdrant slow')):
+            res = self.rebuild()
+        self.assertTrue(res.ok, res.errors)
+        self.assertEqual(self.live_ids(), ['x:1', 'x:2'])
+
+    def test_an_alias_switch_that_only_seemed_to_fail_keeps_the_new_index(self):
+        save_items(self.db, [tweet(1, 'a'), tweet(2, 'b')])
+        switch = self.qdrant.update_collection_aliases
+
+        def lost_reply(**kwargs):
+            switch(**kwargs)
+            raise TimeoutError('no reply')
+        with mock.patch.object(self.qdrant, 'update_collection_aliases', side_effect=lost_reply):
+            res = self.rebuild()
+        self.assertFalse(res.ok)
+        self.assertEqual(self.live_ids(), ['x:1', 'x:2'])
+
     def test_lease_blocks_embed_pending_and_a_second_rebuild(self):
         save_items(self.db, [tweet(1, 'pending', embedded_at=None)])
         self.assertTrue(claim_rebuild_lease(self.db, DEFAULTS))

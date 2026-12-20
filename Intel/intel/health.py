@@ -139,7 +139,9 @@ def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta)
 
 def daily_slots(settings: IntelSettings) -> dict[str, str]:
     """The once-a-weekday stages and their scheduled time (``email.tz``)."""
-    return {'premarket_brief': settings.cadence.brief_time,
+    return {'after_close': settings.cadence.after_close_time,
+            'grade_calls': settings.cadence.after_close_time,
+            'premarket_brief': settings.cadence.brief_time,
             'close_report': settings.cadence.close_report_time}
 
 
@@ -162,12 +164,22 @@ def _thresholds(settings: IntelSettings, now: datetime) -> dict[str, _Threshold]
     return out
 
 
+_OPTIONAL_STAGES = ('discord_bot',)
+
+
+def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:
+    """Give every scheduled stage a row, so that one which never starts (its worker is down since the
+    deployment) counts as down after its threshold. The Discord bot exists only once it has connected."""
+    insert_new(db, [StageState(name=name, since=now) for name in _thresholds(settings, now)
+                    if name not in _OPTIONAL_STAGES])
+
+
 def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                 receivers: list[str] | None = None) -> list[Alert]:
     """Alert stages down past their threshold (once per outage) and recovered ones (once).
 
     Interval stages (``health.stale_minutes``) are down after that many minutes without a
-    successful round; the daily weekday stages (``daily_slots``) when their last weekday slot
+    successful round; the daily and evening weekday stages (``daily_slots``) when their last weekday slot
     is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
     The down alert is keyed by the outage (``last_ok_at``), so ``alerted`` left set by an
     unsent recovery never hides a later outage.

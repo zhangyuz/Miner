@@ -167,11 +167,15 @@ def rebuild(db: Database, settings: IntelSettings, embedder: Embedder,
                  staging.themes, result.saved, themes)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         result.saved = 0
-        result.fail(f'rebuild failed, live index unchanged: {type(exc).__name__}: {exc}')
+        error = f'{type(exc).__name__}: {exc}'
         try:
-            staging.drop_collections()
+            if vectors.is_served_by(staging):
+                result.fail(f'the switch reported an error but the new index is live: {error}')
+            else:
+                result.fail(f'rebuild failed, live index unchanged: {error}')
+                staging.drop_collections()
         except Exception as drop_exc:  # pylint: disable=broad-exception-caught
-            result.fail(f'could not drop {staging.items}/{staging.themes}: {drop_exc}')
+            result.fail(f'{error}; could not check or drop {staging.items}/{staging.themes}: {drop_exc}')
     finally:
         release_rebuild_lease(db)
     return result

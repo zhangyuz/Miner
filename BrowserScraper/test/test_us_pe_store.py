@@ -6,7 +6,7 @@ from datetime import datetime
 from unittest.mock import Mock, patch
 from urllib.parse import urlparse
 
-from browserscraper import MarketValuationScraper
+from browserscraper import MarketValuationScraper, setup_periodic_tasks, tasks
 from dataminer.models import MarketPe
 from detonator import make_db_connection
 from mongoengine import disconnect
@@ -105,6 +105,87 @@ class UsPeStoreTest(unittest.TestCase):
         MarketPe(idx='ndx', trade_date=datetime(2026, 12, 18), pe=26.43, yoy_change=-22.0).save()
         self.update(page(('2026-12-18', '24.707', '-14.07%')))
         self.assertEqual(MarketPe.objects(idx='ndx').first().pe, 26.43)
+
+
+    def resync(self, *pages, idxs=('spx',), min_pages=1):
+        self.pages_read = 0
+
+        def read(_idx):
+            for p in pages:
+                self.pages_read += 1
+                if isinstance(p, Exception):
+                    raise p
+                yield p
+        with patch.object(self.scraper, '_iter_pe_pages', side_effect=read), \
+                patch.object(MarketValuationScraper, 'RESYNC_MIN_PAGES', min_pages):
+            return self.scraper.resync_us_pe(*idxs)
+
+    def test_resync_corrects_old_rows_whatever_their_age(self):
+        MarketPe(idx='spx', trade_date=datetime(2025, 5, 1), pe=25.0, yoy_change=1.0).save()
+        self.assertTrue(self.resync(page(('2026-12-18', '24.707', '-14.07%')), page(('2025-05-01', '26.0', '-1.0%'))))
+        self.assertEqual(self.stored(), [('0501', 26.0, -1.0), ('1218', 24.707, -14.07)])
+
+    def test_resync_stops_after_enough_unchanged_pages_but_not_before_the_minimum(self):
+        pages = [page((f'2026-{m:02d}-01', '24.0', '1.0%')) for m in range(12, 2, -1)]
+        self.assertTrue(self.resync(*pages))
+        self.assertEqual(self.pages_read, 10)
+        self.assertTrue(self.resync(*pages))
+        self.assertEqual(self.pages_read, MarketValuationScraper.RESYNC_QUIET_PAGES)
+        self.assertTrue(self.resync(*pages, min_pages=8))
+        self.assertEqual(self.pages_read, 8)
+
+    def test_a_changed_page_restarts_the_count_of_unchanged_pages(self):
+        pages = [page((f'2026-{m:02d}-01', '24.0', '1.0%')) for m in range(12, 0, -1)]
+        self.resync(*pages)
+        MarketPe.objects(trade_date=datetime(2026, 8, 1)).update(pe=20.0)
+        self.resync(*pages)
+        self.assertEqual(self.pages_read, 5 + MarketValuationScraper.RESYNC_QUIET_PAGES)
+
+    def test_resync_writes_nothing_when_a_page_fails(self):
+        MarketPe(idx='spx', trade_date=datetime(2026, 12, 18), pe=20.0, yoy_change=1.0).save()
+        self.assertFalse(self.resync(page(('2026-12-18', '24.707', '-14.07%')), RuntimeError('browser died')))
+        self.assertEqual(self.stored(), [('1218', 20.0, 1.0)])
+
+    def test_resync_writes_the_oldest_day_first(self):
+        with patch.object(MarketValuationScraper, '_store_pe') as store:
+            self.resync(page(('2026-12-18', '24.7', '1%'), ('2026-12-17', '24.3', '1%')), page(('2026-12-16', '23.0', '1%')))
+        self.assertEqual([c.args[1].day for c in store.call_args_list], [16, 17, 18])
+
+    def test_one_reading_serves_both_nasdaq_names(self):
+        MarketPe(idx='qqq', trade_date=datetime(2026, 12, 18), pe=26.43, yoy_change=-23.5).save()
+        self.assertTrue(self.resync(page(('2026-12-18', '26.43', '-23.5%')), idxs=('qqq', 'ndx')))
+        self.assertEqual({d.idx: d.pe for d in MarketPe.objects}, {'qqq': 26.43, 'ndx': 26.43})
+
+    def test_resync_fails_when_nothing_was_read(self):
+        self.assertFalse(self.resync())
+
+
+class PageReadingTest(unittest.TestCase):
+    def test_an_error_while_turning_the_page_is_not_the_end_of_the_table(self):
+        driver = Mock(**{'find_elements.return_value': [], 'execute_script.side_effect': RuntimeError('tab crashed')})
+        waiting = Mock(**{'return_value.until.return_value.find_elements.return_value': []})
+        with patch.multiple('browserscraper._market_valuation_scraper', ChromeDriverManager=Mock(), ChromeService=Mock(),
+                            WebDriverWait=waiting), \
+                patch('browserscraper._market_valuation_scraper.webdriver.Chrome', return_value=driver):
+            pages = object.__new__(MarketValuationScraper)._iter_pe_pages('spx')
+            next(pages)
+            with self.assertRaisesRegex(RuntimeError, 'tab crashed'):
+                next(pages)
+        driver.quit.assert_called_once_with()
+
+
+class ScheduleTest(unittest.TestCase):
+    def test_the_weekly_check_runs_on_sunday_morning_over_every_us_index(self):
+        sender = Mock()
+        with patch('browserscraper.is_prod', return_value=True):
+            setup_periodic_tasks(sender)
+        when = {c.kwargs['name']: c.args[0] for c in sender.add_periodic_task.call_args_list}
+        sunday = when['resync-us-market-pe-sunday-0620']
+        self.assertEqual((sunday.day_of_week, sunday.hour, sunday.minute), ({0}, {6}, {20}))
+        with patch.object(MarketValuationScraper, 'get_instance') as scraper:
+            scraper.return_value.resync_us_pe.side_effect = [False, True]
+            self.assertFalse(tasks.resync_us_market_pe_task())
+        self.assertEqual([c.args for c in scraper.return_value.resync_us_pe.call_args_list], [('spx',), ('qqq', 'ndx')])
 
 
 if __name__ == '__main__':

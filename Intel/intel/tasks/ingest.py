@@ -36,8 +36,8 @@ def run_youtube_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 def run_gdelt_round(db: Database, settings: IntelSettings) -> RoundResult:
     """WP5.1: daily D-1 GDELT breadth per active theme (``intel.scoring.gdelt_breadth``) through one
-    ``intel.ingest.gdelt.GdeltClient`` built from the settings; ``GdeltRateLimited``/``GdeltDeadlineExceeded``
-    stop the run and a rerun continues with the themes not yet done."""
+    ``intel.ingest.gdelt.GdeltClient`` built from the settings; ``GdeltBlocked``,
+    ``GdeltRateLimited`` and ``GdeltDeadlineExceeded`` stop the run and a rerun continues with the themes not yet done."""
     from intel.ingest.gdelt import GdeltClient
     from intel.scoring.gdelt_breadth import run_gdelt_breadth_round
     return run_gdelt_breadth_round(db, settings, GdeltClient(settings))

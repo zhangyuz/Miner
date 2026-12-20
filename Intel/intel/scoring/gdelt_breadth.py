@@ -19,7 +19,7 @@ from pymongo.database import Database
 
 from intel.config.defaults import AttentionCfg, IntelSettings
 from intel.contracts import Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStatus, utcnow
-from intel.ingest.gdelt import (GdeltDeadlineExceeded, GdeltError, GdeltRateLimited, Resolution,
+from intel.ingest.gdelt import (GdeltBlocked, GdeltDeadlineExceeded, GdeltError, GdeltRateLimited, Resolution,
                                 VolumePoint, build_query)
 from intel.store import find, get, set_fields, upsert
 
@@ -34,6 +34,8 @@ QUERY_FAILED_NOTE = 'gdelt_breadth: a theme query failed; see the log'
 class Timeline(Protocol):
     def timeline(self, query: str, start: datetime, end: datetime, resolution: Resolution | str = ...,
                  *, deadline: datetime | None = ...) -> list[VolumePoint]: ...
+
+STOPS_THE_RUN = (GdeltBlocked, GdeltRateLimited, GdeltDeadlineExceeded)
 
 
 def day_key(day: datetime) -> str:
@@ -87,14 +89,14 @@ def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[dat
 def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
                   result: RoundResult) -> list[VolumePoint] | None:
     """The theme's daily points, or None without a usable keyword or after a query error (skip note). A rate
-    limit or deadline propagates."""
+    limit, block or deadline propagates."""
     try:
         query = build_query(theme.keywords, settings.gdelt_client)
     except ValueError:
         return None
     try:
         points = client.timeline(query, start, end, Resolution.DAY.value)
-    except (GdeltRateLimited, GdeltDeadlineExceeded):
+    except STOPS_THE_RUN:
         raise
     except GdeltError:
         log.exception('gdelt breadth query failed for %s', theme.theme_id)
@@ -120,7 +122,7 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timel
     §3.3 GDELT row: once a day, D-1; a stopped run's days are caught up the next run), with one request per
     theme covering all of them; themes without a usable English keyword get None. Each share is also copied
     into the metric rows that read its day and still hold None. Progress is saved after each theme; a rate
-    limit or deadline stops the run (``ok`` False)."""
+    limit, block or deadline stops the run (``ok`` False)."""
     cfg = settings.attention
     today = (now or utcnow()).replace(hour=0, minute=0, second=0, microsecond=0)
     wanted = [today - timedelta(days=n) for n in range(cfg.gdelt_catch_up_days, 0, -1)]
@@ -134,7 +136,7 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timel
         try:
             points = _theme_points(client, theme, missing[0] - timedelta(days=cfg.gdelt_baseline_days), today,
                                    settings, result)
-        except (GdeltRateLimited, GdeltDeadlineExceeded) as exc:
+        except STOPS_THE_RUN as exc:
             log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
             break

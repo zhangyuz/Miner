@@ -31,3 +31,26 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.
 - News feed with no entries counts as a failure.
+
+## Replay fetch from several machines
+
+`replay fetch --nodes nodes.json` sends GDELT requests from the listed machines over ssh, one at a time, at one
+pace shared by all of them. This machine coordinates; a node needs only `python3` and passwordless ssh.
+
+`nodes.json` (kept outside git): `[{"name": "mac"}, {"name": "v1", "ssh": "user@host"}]`
+
+1. `python -m intel.evaluate.replay check-nodes --nodes nodes.json` tests ssh, python3 and the route to GDELT
+   without sending a GDELT request.
+2. `python -m intel.evaluate.replay fetch --nodes nodes.json --cache <dir> --out <dir>/points.json
+   --min-interval 600 --window-days 1200`
+
+A 429 pauses every node and rests the limited one for 1, 2, then 4 hours. Eight refusals in a row end the fetch.
+A 401/403 ends it at once and it stays stopped until someone deletes `nodes-state.json`. Finished themes are cached.
+
+Open minors:
+- A node request that ends itself by SIGALRM may look like an unreachable node (ssh exit 255); use a handler that
+  exits 1.
+- The longer-than-daily check uses the smallest gap; the median gap of sorted rows is sturdier. It should apply to
+  DAY requests only.
+- A `nodes-state.json` written before 7a3c5e12c6 fails to load with an unclear message.
+- A node with ssh but no route to GDELT stays in rotation; run `check-nodes` before each fetch.

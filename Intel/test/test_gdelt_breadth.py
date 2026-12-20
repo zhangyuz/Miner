@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import StageState, ThemeMetric
-from intel.ingest.gdelt import GdeltError, GdeltRateLimited, VolumePoint
+from intel.ingest.gdelt import GdeltBlocked, GdeltError, GdeltRateLimited, VolumePoint
 from intel.scoring.gdelt_breadth import STATE_NAME, gated_share, run_gdelt_breadth_round
 from intel.store import find, get, upsert
 
@@ -105,12 +105,14 @@ class GdeltRoundTest(IntelDbTestCase):
         run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
         self.assertEqual(client.queries, [])
 
-    def test_rate_limit_stops_the_run_and_keeps_nothing_for_the_rest(self):
-        client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltRateLimited('429')})
-        result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
-        self.assertFalse(result.ok)
-        self.assertEqual(stored(self.db), {})
-        self.assertEqual(len(client.queries), 1)
+    def test_a_rate_limit_or_block_stops_the_run_and_keeps_nothing_for_the_rest(self):
+        for error in (GdeltRateLimited('429'), GdeltBlocked('403')):
+            with self.subTest(error=error):
+                client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': error})
+                result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
+                self.assertFalse(result.ok)
+                self.assertEqual(stored(self.db), {})
+                self.assertEqual(len(client.queries), 1)
 
     def test_days_a_stopped_run_missed_are_caught_up_with_one_request_per_theme(self):
         upsert(self.db, StageState(name=STATE_NAME, data={'days': {

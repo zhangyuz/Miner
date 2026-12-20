@@ -16,8 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
 from intel.contracts import Symbol, utcnow
-from intel.ingest.gdelt import (GdeltDeadlineExceeded, GdeltError, GdeltRateLimited, Resolution, VolumePoint,
-                                build_query)
+from intel.ingest.gdelt import (GdeltBlocked, GdeltCoarseResolution, GdeltDeadlineExceeded, GdeltError,
+                                GdeltRateLimited, Resolution, VolumePoint, build_query)
 from intel.scoring.gdelt_breadth import Timeline
 
 log = logging.getLogger(__name__)
@@ -119,7 +119,8 @@ def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings, *,
               until: datetime | None = None) -> Fetched:
     """Every theme in plan order, one request at a time. A rate limit or deadline pauses the whole fetch for
     the next ``replay.cool_off_minutes`` and retries the theme; a cool-off that would end after ``until`` stops
-    the fetch with the rest missing. A query error leaves the theme missing."""
+    the fetch with the rest missing, and so do ``replay.max_rate_limits_in_a_row`` refusals, a block and a window
+    GDELT will not serve by day. Another error leaves only its theme missing."""
     out = Fetched()
     cool_offs = settings.replay.cool_off_minutes
     strikes = 0
@@ -138,8 +139,16 @@ def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings, *,
                     log.info('stopping at %s: the next request (%s) would be after %s', theme.key, resume, until)
                     return out
                 strikes += 1
+                if strikes >= settings.replay.max_rate_limits_in_a_row:
+                    out.missing.extend(t.key for t in themes[index:])
+                    log.warning('stopping at %s: %d refusals in a row', theme.key, strikes)
+                    return out
                 log.info('GDELT rate limited at %s (%r); next request at %s', theme.key, exc, resume)
                 pause(minutes * 60)
+            except (GdeltBlocked, GdeltCoarseResolution) as exc:
+                out.missing.extend(t.key for t in themes[index:])
+                log.error('stopping at %s: %r', theme.key, exc)
+                return out
             except GdeltError as exc:
                 log.warning('GDELT gave no answer for %s: %r', theme.key, exc)
                 out.missing.append(theme.key)
@@ -149,14 +158,15 @@ def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings, *,
 
 
 def settings_with_cache(cache_dir: str, base: IntelSettings = DEFAULTS,
-                        min_interval_s: float | None = None) -> IntelSettings:
+                        min_interval_s: float | None = None, window_days: int | None = None) -> IntelSettings:
     """``base`` for the replay fetch: the GDELT disk cache at ``cache_dir``, ``replay.client_attempts`` tries per
-    request, the span cap raised to ``replay.gdelt_window_days`` and, when given, another request spacing (the
-    CLI accepts only a slower one)."""
+    request, the span cap raised to ``window_days`` (default ``replay.gdelt_window_days``) and, when given, another
+    request spacing (the CLI accepts only a slower one)."""
     raw = base.model_dump()
     raw['gdelt_client']['cache_dir'] = cache_dir
     raw['gdelt_client']['max_attempts'] = base.replay.client_attempts
-    window = base.replay.gdelt_window_days
+    window = base.replay.gdelt_window_days if window_days is None else window_days
+    raw['replay']['gdelt_window_days'] = window
     if window > base.gdelt.max_timespan_days:
         raw['gdelt']['max_timespan_days'] = window
         raw['gdelt_client']['chunk_hours']['day'] = window * 24

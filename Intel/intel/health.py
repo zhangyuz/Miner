@@ -190,7 +190,7 @@ def _thresholds(settings: IntelSettings, now: datetime) -> dict[str, _Threshold]
     return out
 
 
-_RECOVERIES_KEPT = 5
+_RECOVERY_WINDOW = timedelta(days=30)
 _OPTIONAL_STAGES = ('discord_bot',)
 
 
@@ -201,14 +201,29 @@ def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:
                     if name not in _OPTIONAL_STAGES])
 
 
+def _one_failure_per_receiver(send: Send) -> Send:
+    """``send`` that stops trying a receiver after one failure: with the mail server down, a round with many
+    alerts still ends within its time limit, every outage recorded and left for the next round."""
+    failed: set[str] = set()
+
+    def guarded(subject: str, body: str, receivers: list[str]) -> bool:
+        if failed.intersection(receivers):
+            return False
+        ok = send(subject, body, receivers)
+        if not ok:
+            failed.update(receivers)
+        return ok
+    return guarded
+
+
 def _recoveries(db: Database, state: StageState, current: str | None, now: datetime, receivers: list[str],
                 send: Send, stale_after: timedelta) -> list[Alert]:
-    """Mail the end of each of the stage's newest ``_RECOVERIES_KEPT`` outages but the ``current`` one, oldest
+    """Mail the end of each of the stage's outages within ``_RECOVERY_WINDOW`` but the ``current`` one, oldest
     first, once: also of an outage whose own mail never left. The outage's alert row says one is due."""
-    outages = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{state.name}:down'},
-                   sort=[('created_at', -1)], limit=_RECOVERIES_KEPT)
+    outages = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{state.name}:down',
+                               'created_at': {'$gte': now - _RECOVERY_WINDOW}}, sort=[('created_at', 1)])
     sent = []
-    for outage in reversed(outages):
+    for outage in outages:
         if outage.alert_id != current:
             _, alert = _deliver(db, f'{outage.alert_id}:recovered', f'{state.name}:up',
                                 *_up_message(state, outage.created_at, now), now, receivers, send, stale_after)
@@ -227,6 +242,7 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
+    send = _one_failure_per_receiver(send)
     runtime = settings.runtime
     stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
     out: list[Alert] = []

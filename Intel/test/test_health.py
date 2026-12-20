@@ -175,21 +175,34 @@ class HealthTest(IntelDbTestCase):
         self.check(minutes(50))
         self.assertEqual(len(self.send.calls), 2)
 
-    def test_each_outage_is_told_after_a_mail_server_was_down_through_two_of_them(self):
+    def test_each_outage_is_told_after_a_mail_server_was_down_through_all_of_them(self):
         self.send.result = False
-        for ok_at in (0, 40, 80):
+        for ok_at in range(0, 280, 40):
             record_ok(self.db, 'x', now=minutes(ok_at))
             self.check(minutes(ok_at))
             self.check(minutes(ok_at + 31))
         self.send.calls.clear()
         self.send.result = True
-        record_ok(self.db, 'x', now=minutes(120))
-        self.check(minutes(120))
-        self.assertEqual([c[0] for c in self.send.calls], ['Intel: x recovered'] * 3)
-        for (_, body, _), reported in zip(self.send.calls, (31, 71, 111)):
+        record_ok(self.db, 'x', now=minutes(280))
+        self.check(minutes(280))
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: x recovered'] * 7)
+        for (_, body, _), reported in zip(self.send.calls, range(31, 311, 40)):
             self.assertIn(f'Reported down: {minutes(reported):%Y-%m-%d %H:%M} UTC', body)
-        self.check(minutes(125))
-        self.assertEqual(len(self.send.calls), 3)
+        self.check(minutes(285))
+        self.assertEqual(len(self.send.calls), 7)
+
+    def test_one_failure_a_round_per_receiver_and_every_outage_is_still_recorded(self):
+        for name in ('x', 'news', 'enrich'):
+            record_ok(self.db, name, now=T0)
+        tried = []
+
+        def send(subject, _body, receivers):
+            tried.append((subject, *receivers))
+            return receivers == ['a@x.com']
+        check_stale(self.db, DEFAULTS, minutes(100), send=send, receivers=['b@x.com', 'a@x.com'])
+        self.assertEqual([t for t in tried if t[1] == 'b@x.com'], [('Intel: x down', 'b@x.com')])
+        self.assertEqual(len([t for t in tried if t[1] == 'a@x.com']), 3)
+        self.assertEqual({a.ref_id for a in self.health_alerts()}, {'x:down', 'news:down', 'enrich:down'})
 
     def test_a_crash_while_the_outage_is_mailed_does_not_lose_the_recovery(self):
         record_ok(self.db, 'x', now=T0)

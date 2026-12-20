@@ -4,7 +4,9 @@
 Without --apply it only counts. With --apply it first writes every bar it may change to --backup (concatenated BSON,
 gzip), then refreshes the full history of --refresh tickers (splits too small for the settling guard to notice),
 settles the last --sessions sessions and fills every missing moving average in that window. Safe to run again: each
-step only touches what is still wrong. Keep away from the 07:00 and 17:00 ET tasks.
+step only touches what is still wrong. A second run needs a new --backup name; keep the first file, only it holds the
+original bars. To restore: replace_one({'_id': d['_id']}, d) for every d in bson.decode_file_iter(gzip.open(FILE)).
+Keep away from the 07:00 and 17:00 ET tasks.
 
     RUNTIME_ENV=PROD MONGO_HOST=127.0.0.1 MONGO_PORT=27017 MONGO_DB=mongogo \\
         python Misc/repair_daily_bars.py --since 20260803 --refresh SCCO --backup FILE.bson.gz [--apply]
@@ -13,10 +15,12 @@ import argparse
 import gzip
 import logging
 import math
+from datetime import datetime
 from pathlib import Path
 
 import bson
-from dataminer import MarketDataShovel, TradeCalendarShovel
+import pytz
+from dataminer import MarketDataShovel, SettledBars, TradeCalendarShovel
 from dataminer._indicators import _calculate_indicator
 from dataminer.models import TickerDailyInfo
 from detonator import make_db_connection
@@ -64,10 +68,13 @@ def back_up(col, first: str, refresh: list[str], path: Path) -> None:
     print(f'backed up {count} bars to {path} ({path.stat().st_size / 1e6:.0f} MB)', flush=True)
 
 
-def fill_averages(missing: dict) -> None:
+def fill_averages(col, missing: dict) -> None:
+    """Only for tickers the evening chain maintains: others (^HSI, ...) never had that average and it would go stale."""
     failed = []
     for name, tickers in missing.items():
         for ticker in sorted(tickers):
+            if not col.find_one({'ticker': ticker, 'interval': '1d', name: {'$gt': 0}}, {'_id': 1}):
+                continue
             try:
                 _calculate_indicator(ticker, indicator=name[:3], period=int(name[3:]))
             except ValueError as error:
@@ -85,12 +92,16 @@ def main(first: str, refresh: list[str], backup: Path, apply: bool) -> None:
     back_up(col, first, refresh, backup)
     shovel = MarketDataShovel.get_instance()
     for ticker in refresh:
-        print(f'{ticker}: refreshed={shovel.refresh_daily_history(YTicker(ticker.replace(".", "-")))}')
-    sessions = len(TradeCalendarShovel.get_instance().us_trade_dates_since(str(int(first) - 1)))
-    settled = shovel.settle_us_daily_bars(sessions=sessions)
+        if not shovel.refresh_daily_history(YTicker(ticker.replace('.', '-'))):
+            raise SystemExit(f'{ticker}: refresh failed, nothing settled; run again later')
+        print(f'{ticker}: refreshed')
+    today = datetime.now(pytz.timezone('America/New_York')).strftime('%Y%m%d')
+    days = TradeCalendarShovel.get_instance().us_trade_dates_since(str(int(first) - 1))
+    sessions = sum(day < today for day in days)
+    settled: SettledBars = shovel.settle_us_daily_bars(sessions=sessions, before=today)
     print(f'settled {sessions} sessions: {settled.corrected} bars corrected, {len(settled.reclosed)} tickers with a '
           f'changed close, not checked: {settled.unresolved}', flush=True)
-    fill_averages(survey(col, first))
+    fill_averages(col, survey(col, first))
     survey(col, first)
 
 

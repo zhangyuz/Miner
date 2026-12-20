@@ -137,6 +137,13 @@ class PaceTest(WorkDirTest):
         self.assertGreater(highest, lowest)
         self.assertEqual(self.sent[1][1] - START, timedelta(seconds=highest))
 
+    def test_the_state_directory_is_created(self):
+        pool = NodePool([Node(name='a')], WORK / 'new' / 'cache' / 'state.json', DEFAULTS, send=self.send,
+                        clock=self.clock, sleep=self.clock.sleep)
+        self.addCleanup(pool.close)
+        self.get(pool)
+        self.assertTrue((WORK / 'new' / 'cache' / 'state.json').exists())
+
     def test_two_pools_cannot_run_at_once(self):
         self.pool()
         with self.assertRaises(PoolBusy):

@@ -68,8 +68,8 @@ def _entry(item_id, result):
         {'custom_id': encode_custom_id(item_id), 'result': result})
 
 
-def _batch(status, batch_id='msgbatch_1'):
-    now = '2026-12-13T15:00:00Z'
+def _batch(status, batch_id='msgbatch_1', ended_at=datetime(2026, 12, 13, 15, 0)):
+    now = f'{ended_at.isoformat()}Z'
     return MessageBatch.model_validate({
         'id': batch_id, 'type': 'message_batch', 'processing_status': status, 'created_at': now,
         'expires_at': '2026-12-14T15:00:00Z', 'ended_at': now if status == 'ended' else None,
@@ -681,11 +681,12 @@ class CollectTest(ClaudeTestCase):
 
     def test_just_ended_but_results_fail_stays_ended(self):
         self._open(['x:a'], age=timedelta(hours=40))          # long queue, ended just now
-        self.sdk.retrieve_replies.append(_batch('ended'))
+        just_now = utcnow().replace(microsecond=0)
+        self.sdk.retrieve_replies.append(_batch('ended', ended_at=just_now))
         self.sdk.results_replies.append(_http_error(anthropic.InternalServerError, 500, 'api_error'))
         self.assertEqual(self.client.collect_annotations(), [])
         rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
-        self.assertEqual((rec.status, rec.ended_at), ('ended', datetime(2026, 12, 13, 15, 0)))
+        self.assertEqual((rec.status, rec.ended_at), ('ended', just_now))
 
 
     def test_transient_item_errors_are_retryable(self):

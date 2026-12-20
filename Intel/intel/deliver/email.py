@@ -932,8 +932,7 @@ def send_breaking(db: Database, settings: IntelSettings, payload: BreakingPayloa
     receivers = mail_receivers() if receivers is None else receivers
     rendered = render_breaking(payload, settings)
     alert = get(db, Alert, alert_id=payload.alert_id)
-    everyone_has_it = alert is not None and EMAIL_CHANNEL in alert.channels
-    if payload.kind != 'update' and everyone_has_it:
+    if payload.kind != 'update' and alert is not None and EMAIL_CHANNEL in alert.channels:
         log.info('breaking %s already sent by email; not resending', payload.alert_id)
         return Delivery(True, rendered.subject, note='already sent')
     if not receivers:
@@ -941,7 +940,7 @@ def send_breaking(db: Database, settings: IntelSettings, payload: BreakingPayloa
         return Delivery(True, rendered.subject, note='no receivers')
     if payload.kind == 'update':
         informed = [r for r in receivers
-                    if alert is None or everyone_has_it or receiver_mark(r) in alert.mailed_to]
+                    if alert is None or receiver_mark(r) in alert.mailed_to]
         ok = all([_send(sender, rendered, [receiver]) for receiver in informed])
     else:
         ok = mail_each(db, payload.alert_id, receivers, lambda to: _send(sender, rendered, to))

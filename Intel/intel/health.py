@@ -46,7 +46,8 @@ _logger = get_logger('Intel.health')
 
 
 def mail_receivers() -> list[str]:
-    return [r.strip() for r in os.environ.get(RECEIVERS_ENV, '').split(',') if r.strip()]
+    given = (r.strip() for r in os.environ.get(RECEIVERS_ENV, '').split(','))
+    return list(dict.fromkeys(r for r in given if r))
 
 
 def _key(name: str) -> dict:
@@ -87,7 +88,6 @@ def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[l
             continue
         if send_to([receiver]):
             add_to_set(db, Alert, {'alert_id': aid}, mailed_to=[mark])
-            mailed.add(mark)
         else:
             outstanding += 1
     return outstanding == 0
@@ -138,10 +138,11 @@ def _down_message(state: StageState, threshold: str, now: datetime) -> tuple[str
     return subject, body
 
 
-def _up_message(state: StageState, now: datetime) -> tuple[str, str]:
+def _up_message(state: StageState, reported: datetime | None, now: datetime) -> tuple[str, str]:
     subject = f'Intel: {state.name} recovered'
     body = (f'Stage {state.name} is running again.\nChecked: {_fmt(now)}\n'
-            f'Last success: {_fmt(state.last_ok_at)}\n')
+            f'Reported down: {_fmt(reported)}\nLast success: {_fmt(state.last_ok_at)}\n'
+            f'Last error: {_fmt(state.last_error_at)} {state.last_error}\n')
     return subject, body
 
 
@@ -207,7 +208,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     successful round; the daily and evening weekday stages (``daily_slots``) when their last weekday slot
     is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
     The down alert is keyed by the outage (``last_ok_at``), so ``alerted`` left set by an
-    unsent recovery never hides a later outage.
+    unsent recovery never hides a later outage. ``alerted`` is set before the mail goes out: a recovery is
+    due after every outage found, and tells of one whose own mail never left.
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
@@ -221,21 +223,19 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
         reference = state.last_ok_at or state.since
         down = reference is None or reference < threshold.deadline
         if down:
+            if not state.alerted:
+                set_fields(db, StageState, _key(name), alerted=True)
             since = state.last_ok_at.isoformat() if state.last_ok_at else 'never'
             aid = alert_id(AlertKind.HEALTH, f'{name}:{since}')
-            settled, alert = _deliver(db, aid, f'{name}:down',
-                                      *_down_message(state, threshold.text, now),
-                                      now, receivers, send, stale_after)
-            someone_knows = settled or (alert is not None and bool(alert.mailed_to))
-            if someone_knows and not state.alerted:
-                set_fields(db, StageState, _key(name), alerted=True)
+            _, alert = _deliver(db, aid, f'{name}:down', *_down_message(state, threshold.text, now),
+                                now, receivers, send, stale_after)
         elif not down and state.alerted:
             latest = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': f'{name}:down'},
                           sort=[('created_at', -1)], limit=1)
             base = latest[0].alert_id if latest else alert_id(AlertKind.HEALTH, f'{name}:unknown')
-            settled, alert = _deliver(db, f'{base}:recovered', f'{name}:up',
-                                      *_up_message(state, now), now, receivers, send,
-                                      stale_after)
+            reported = latest[0].created_at if latest else None
+            settled, alert = _deliver(db, f'{base}:recovered', f'{name}:up', *_up_message(state, reported, now),
+                                      now, receivers, send, stale_after)
             if settled:
                 set_fields(db, StageState, _key(name), alerted=False)
         else:

@@ -2,7 +2,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import requests
 
@@ -162,10 +162,30 @@ class HealthTest(IntelDbTestCase):
         check_stale(self.db, DEFAULTS, minutes(33), send=send, receivers=both)
         self.assertIn(('Intel: x recovered', 'a@x.com'), mailed)
 
-    def test_an_address_listed_twice_gets_one_mail(self):
+    def test_an_outage_whose_mail_never_left_is_told_with_the_recovery(self):
         record_ok(self.db, 'x', now=T0)
-        self.check(minutes(31), receivers=['a@x.com', 'a@x.com'])
-        self.assertEqual(len(self.send.calls), 1)
+        record_error(self.db, 'x', 'bars missing', now=minutes(20))
+        self.send.result = False
+        self.check(minutes(31))
+        record_ok(self.db, 'x', now=minutes(40))
+        self.send.result = True
+        self.check(minutes(41))
+        subject, body, _ = self.send.calls[-1]
+        self.assertEqual(subject, 'Intel: x recovered')
+        for part in (f'Reported down: {minutes(31):%Y-%m-%d %H:%M} UTC', 'bars missing'):
+            self.assertIn(part, body)
+        self.check(minutes(50))
+        self.assertEqual(len(self.send.calls), 2)
+
+    def test_a_crash_while_the_outage_is_mailed_does_not_lose_the_recovery(self):
+        record_ok(self.db, 'x', now=T0)
+        with self.assertRaises(KeyboardInterrupt):
+            check_stale(self.db, DEFAULTS, minutes(31), send=Mock(side_effect=KeyboardInterrupt),
+                        receivers=RECEIVERS)
+        record_ok(self.db, 'x', now=minutes(32))
+        self.check(minutes(33))
+        self.assertEqual(self.send.calls[-1][0], 'Intel: x recovered')
+
 
     def test_a_worker_that_stops_after_the_first_evening_run_is_alerted(self):
         record_ok(self.db, 'after_close', now=minutes(7 * 60 + 16))
@@ -244,7 +264,6 @@ class HealthTest(IntelDbTestCase):
         self.send.result = False
         self.check(minutes(31))
         self.assertEqual(self.health_alerts()[0].status, 'failed')
-        self.assertFalse(self.state().alerted)
         self.send.result = True
         self.check(minutes(41))
         self.check(minutes(51))
@@ -261,7 +280,6 @@ class HealthTest(IntelDbTestCase):
         self.check(minutes(34))
         self.check(minutes(51))                    # 20 min after the claim: still in flight
         self.assertEqual(self.send.calls, [])
-        self.assertFalse(self.state().alerted)
         self.check(minutes(52))                    # 21 min: stale -> resend
         self.check(minutes(55))
         self.assertEqual(len(self.send.calls), 1)
@@ -309,6 +327,8 @@ class HealthTest(IntelDbTestCase):
 
     def test_mail_receivers_from_env(self):
         with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ' a@example.com, ,b@example.com '}):
+            self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])
+        with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'a@example.com,b@example.com,a@example.com'}):
             self.assertEqual(mail_receivers(), ['a@example.com', 'b@example.com'])
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(mail_receivers(), [])

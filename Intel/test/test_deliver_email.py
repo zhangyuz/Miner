@@ -26,7 +26,7 @@ from intel.deliver.email import (BriefInput, CallLine, ItemLine,
 from intel.llm.base import Outcome
 from intel.llm.fake import FakeLLM
 from intel.scoring.daily import mark_scored
-from intel.store import find, get, insert_new, save_items
+from intel.store import find, get, insert_new, save_items, set_fields
 
 from _intel_testdb import IntelDbTestCase
 
@@ -869,6 +869,9 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
         self.assertTrue(em.send_breaking(self.db, S, early, sender, receivers=both).sent)
         self.assertEqual(mailed[3:], both)
+        set_fields(self.db, Alert, {'alert_id': payload.alert_id}, channels=['email'])
+        em.send_breaking(self.db, S, early, sender, receivers=[*both, 'new@x.com'])
+        self.assertEqual(mailed[5:], both)                     # added later: has no alert to update
 
     def test_accepts_any_payload_of_the_agreed_shape(self):
         from types import SimpleNamespace

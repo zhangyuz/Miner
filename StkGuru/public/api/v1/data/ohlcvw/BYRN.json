@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,21,00,00,00,000000",
-    "ticker": "BYRN",
-    "open": 6.8299999237,
-    "high": 7.25,
-    "low": 6.8099999428,
-    "close": 7.0,
-    "volume": 134300.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,22,00,00,00,000000",
     "ticker": "BYRN",
     "open": 7.0,

@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,21,00,00,00,000000",
-    "ticker": "FFAI",
-    "open": 4608.0,
-    "high": 6894.0,
-    "low": 4608.0,
-    "close": 6552.0,
-    "volume": 1851.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,22,00,00,00,000000",
     "ticker": "FFAI",
     "open": 6444.0,

@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,21,00,00,00,000000",
-    "ticker": "ADV",
-    "open": 96.75,
-    "high": 99.625,
-    "low": 96.5,
-    "close": 99.0,
-    "volume": 16928.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,22,00,00,00,000000",
     "ticker": "ADV",
     "open": 99.25,

@@ -36,9 +36,9 @@ class HsiPeDeriveTest(unittest.TestCase):
         raw = DataFrame({'Date': ['2026-12-01', '2026-11-01', '2026-10-01'], 'Value': ['13.0', '12.0', '11.5'],
                          'YOY (%)': ['5.2%', '-', '-3.1%']})
         self.assertEqual(parse_pe_table(raw).to_dict('records'),
-                         [{'day': '20261001', 'pe': 11.5, 'yoy_change': -3.1},
-                          {'day': '20261101', 'pe': 12.0, 'yoy_change': 0.0},
-                          {'day': '20261201', 'pe': 13.0, 'yoy_change': 5.2}])
+                         [{'day': '20261001', 'pe': 11.5, 'yoy_change': -3.1, 'yoy_shown': True},
+                          {'day': '20261101', 'pe': 12.0, 'yoy_change': 0.0, 'yoy_shown': False},
+                          {'day': '20261201', 'pe': 13.0, 'yoy_change': 5.2, 'yoy_shown': True}])
 
     def test_calendar_failure_stops_the_anchor_store(self):
         # the shovel returns None when its query fails; treating that as "no trading days" would

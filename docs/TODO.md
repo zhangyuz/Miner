@@ -14,6 +14,8 @@ Status: stored history fixed on 2026-12-20, evening signals still open.
   missing until the evening chain (and test that they are cleared before the closes are written);
   report failed recomputes; detect rescales under 5% (a 1.05 stock dividend is written a day before
   the evening refresh rescales the rest).
+- Follow-up for the split refresh: if Yahoo permanently lacks the session just before a split, the
+  refresh is refused every evening and the ticker gets no new bars (ERROR in the log).
 
 **Problem (before the settling task)**
 

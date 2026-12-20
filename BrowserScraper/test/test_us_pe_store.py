@@ -156,6 +156,26 @@ class UsPeStoreTest(unittest.TestCase):
         self.assertTrue(self.resync(page(('2026-12-18', '26.43', '-23.5%')), idxs=('qqq', 'ndx')))
         self.assertEqual({d.idx: d.pe for d in MarketPe.objects}, {'qqq': 26.43, 'ndx': 26.43})
 
+    def test_an_incomplete_reading_fails_and_writes_nothing(self):
+        months = [page((f'2026-{m:02d}-01', '24.0', '1.0%')) for m in (12, 11, 10)]
+        MarketPe(idx='spx', trade_date=datetime(2026, 9, 1), pe=20.0, yoy_change=1.0).save()
+        for name, pages in {'ends before the oldest stored day': months,
+                            'shows a page twice': [*months, months[-1], page(('2026-09-01', '21.0', '1.0%'))],
+                            'shows a page that overlaps the last one': [
+                                *months, page(('2026-10-01', '24.0', '1.0%'), ('2026-09-01', '21.0', '1.0%'))],
+                            'shows a page without rows': [*months, page(), page(('2026-09-01', '21.0', '1.0%'))]}.items():
+            with self.subTest(name):
+                self.assertFalse(self.resync(*pages))
+                self.assertEqual(self.stored(), [('0901', 20.0, 1.0)])
+
+    def test_a_yearly_change_that_is_not_shown_keeps_the_stored_one(self):
+        MarketPe(idx='spx', trade_date=datetime(2026, 12, 18), pe=24.0, yoy_change=-14.07).save()
+        self.resync(page(('2026-12-18', '24.707', '-')))
+        self.assertEqual(self.stored(), [('1218', 24.707, -14.07)])
+
+    def test_the_minimum_covers_about_two_years(self):
+        self.assertGreaterEqual(MarketValuationScraper.RESYNC_MIN_PAGES * 14, 500)
+
     def test_resync_fails_when_nothing_was_read(self):
         self.assertFalse(self.resync())
 

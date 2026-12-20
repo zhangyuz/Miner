@@ -220,19 +220,32 @@ class MarketValuationScraper(SingletonParent):
         Corrects old rows of indexes that share one Gurufocus page. Reads RESYNC_MIN_PAGES pages and then on until
         RESYNC_QUIET_PAGES in a row agree with the database. Nothing is written unless the reading completes, and
         the oldest day is written first, so an interrupted run leaves its gap where the next run looks first.
+        A yearly change that is not shown is read as 0 and does not replace a stored one.
         """
         stored = {(d.idx, d.trade_date): (d.pe, d.yoy_change) for d in MarketPe.objects(idx__in=idxs)}
-        revised, pages, quiet = [], 0, 0
+        revised, pages, quiet, reached = [], 0, 0, datetime.max
         try:
             for raw in self._iter_pe_pages(idxs[0]):
-                changes = [(idx, datetime.strptime(row.day, '%Y%m%d'), float(row.pe), float(row.yoy_change))
-                           for row in parse_pe_table(raw).itertuples() for idx in idxs]
-                changes = [c for c in changes if stored.get(c[:2]) != c[2:]]
+                rows = [(datetime.strptime(row.day, '%Y%m%d'), float(row.pe), float(row.yoy_change))
+                        for row in parse_pe_table(raw).itertuples()]
+                if not rows or rows[-1][0] >= reached:
+                    raise ValueError(f'the page after {reached:%Y-%m-%d} is empty or not older')
+                reached = rows[0][0]
+                changes = []
+                for idx in idxs:
+                    for day, pe, yoy_change in rows:
+                        old = stored.get((idx, day), (None, 0.0))
+                        new = (pe, yoy_change or old[1])
+                        if new != old:
+                            changes.append((idx, day, *new))
                 revised += changes
                 pages += 1
                 quiet = 0 if changes else quiet + 1
                 if pages >= self.RESYNC_MIN_PAGES and quiet >= self.RESYNC_QUIET_PAGES:
                     break
+            else:
+                if stored and reached > min(day for _, day in stored):
+                    raise ValueError(f'the table ended at {reached:%Y-%m-%d}, before the oldest stored day')
         except Exception as e:
             _logger.exception('PE check of %s failed after %s pages, nothing written: %s', idxs, pages, e)
             return False

@@ -173,6 +173,11 @@ class UsPeStoreTest(unittest.TestCase):
         self.resync(page(('2026-12-18', '24.707', '-')))
         self.assertEqual(self.stored(), [('1218', 24.707, -14.07)])
 
+    def test_a_published_yearly_change_of_zero_replaces_the_stored_one(self):
+        MarketPe(idx='spx', trade_date=datetime(2026, 12, 18), pe=24.707, yoy_change=8.09).save()
+        self.resync(page(('2026-12-18', '24.707', '0%')))
+        self.assertEqual(self.stored(), [('1218', 24.707, 0.0)])
+
     def test_the_minimum_covers_about_two_years(self):
         self.assertGreaterEqual(MarketValuationScraper.RESYNC_MIN_PAGES * 14, 500)
 

@@ -38,12 +38,13 @@ def _hk_trade_days(after: str, until: str = '') -> list[str]:
 
 
 def parse_pe_table(raw: DataFrame) -> DataFrame:
-    '''One Gurufocus page (Date, Value, YOY (%)) -> day 'YYYYmmdd', pe, yoy_change, sorted by day.'''
-    yoy = raw['YOY (%)'].astype(str).str.strip().str.rstrip('%')
+    '''One Gurufocus page (Date, Value, YOY (%)) -> day 'YYYYmmdd', pe, yoy_change (0 unless yoy_shown), sorted by day.'''
+    yoy = pd.to_numeric(raw['YOY (%)'].astype(str).str.strip().str.rstrip('%'), errors='coerce')
     out = DataFrame({
         'day': pd.to_datetime(raw['Date'], format='%Y-%m-%d').dt.strftime('%Y%m%d'),
         'pe': raw['Value'].astype(float),
-        'yoy_change': pd.to_numeric(yoy.where(yoy != '-', '0'), errors='coerce').fillna(0.0),
+        'yoy_change': yoy.fillna(0.0),
+        'yoy_shown': yoy.notna(),
     })
     return out.sort_values('day').reset_index(drop=True)
 

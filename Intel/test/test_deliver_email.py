@@ -18,14 +18,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 from intel.config import DEFAULTS, IntelSettings
-from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Item, Story, YoutubeVideo,
-                             alert_id)
+from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Call, Item, Story, Theme, ThemeMetric,
+                             YoutubeVideo, alert_id)
 from intel.deliver import email as em
 from intel.deliver.email import (BriefInput, CallLine, ItemLine,
                                  ReasonTerm, StoryLine, ThemeLine, VideoLine)
 from intel.llm.base import Outcome
 from intel.llm.fake import FakeLLM
-from intel.store import find, get, insert_new
+from intel.store import find, get, insert_new, save_items
 
 from _intel_testdb import IntelDbTestCase
 
@@ -468,7 +468,6 @@ class CollectTest(IntelDbTestCase):
         insert_new(self.db, [Alert(alert_id=alert_id(AlertKind.BREAKING, 'st_000000000010'),
                                    kind=AlertKind.BREAKING, ref_id='st_000000000010', created_at=t,
                                    status='sent', sent_at=t)])
-        from intel.store import save_items
         save_items(self.db, [
             _item('x:1', t, 'st_00000000000a', 'alice', summary='甲摘要', url='https://x.com/alice/status/1'),
             _item('x:2', t + timedelta(minutes=1), 'st_00000000000a', 'alice', summary='同作者'),
@@ -508,7 +507,6 @@ class CollectTest(IntelDbTestCase):
         item = _item('yt:late1', published, None, '频道', kind='video', title='晚到的视频')
         item = item.model_copy(update={'ann': _ann_of('晚到摘要').model_copy(
             update={'annotated_at': _at('2026-12-10T00:00:00')})})  # summarized 19:00 ET
-        from intel.store import save_items
         save_items(self.db, [item])
         close = em.collect_close(self.db, S, CLOSE_NOW)              # Dec 9 report: not yet summarized
         self.assertNotIn('晚到的视频', [v.title for v in close.videos])
@@ -563,6 +561,42 @@ class CollectTest(IntelDbTestCase):
         brief = em.collect_close(self.db, S, CLOSE_NOW)
         self.assertIn('st_00000000000a', [s.story_id for s in brief.breaking])
         self.assertNotIn('st_00000000000a', [s.story_id for s in brief.top_stories])
+
+    def test_story_evidence_starts_with_the_posts_of_the_brief_window(self):
+        before, inside = _at('2026-12-08T15:00:00'), _at('2026-12-09T15:30:00')
+        insert_new(self.db, [_story('st_0000000000aa', before, inside, 9, title_zh='长事件')])
+        save_items(self.db, [
+            _item(f'x:9{n}', at + timedelta(minutes=n), 'st_0000000000aa', who, text=who)
+            for n, (at, who) in enumerate([(before, 'old1'), (before, 'old2'), (before, 'old3'),
+                                           (inside, 'new1'), (inside, 'new2')])])
+        story = next(s for s in em.collect_close(self.db, S, CLOSE_NOW).top_stories if s.title == '长事件')
+        self.assertEqual([i.author for i in story.items], ['new1', 'new2', 'old1'])
+
+    def test_breaking_evidence_starts_with_the_burst_not_the_chatter_before_it(self):
+        burst = _at('2026-12-09T18:00:00')
+        insert_new(self.db, [_story('st_0000000000ab', burst - timedelta(hours=3), burst, 4, breaking=True,
+                                    breaking_confirmed_at=burst + timedelta(minutes=4), title_zh='降息')])
+        save_items(self.db, [
+            _item(f'x:8{n}', at, 'st_0000000000ab', who, text=who)
+            for n, (at, who) in enumerate([(burst - timedelta(hours=3), 'chat1'), (burst - timedelta(hours=2), 'chat2'),
+                                           (burst, 'flash'), (burst + timedelta(minutes=1), 'wire')])])
+        story = next(s for s in em.collect_close(self.db, S, CLOSE_NOW).breaking if s.title == '降息')
+        self.assertEqual([i.author for i in story.items], ['flash', 'wire', 'chat1'])
+
+    def test_a_theme_called_on_its_stage_change_is_listed_below_the_list_score(self):
+        day = _at('2026-12-09T00:00:00')
+        low = S.scores.list_min_score - 0.05
+        called, quiet = 'th_0000000000c1', 'th_0000000000c2'
+        insert_new(self.db, [Theme(theme_id=t, name_zh=t, name_en=t, status='active', first_seen=day, last_active=day)
+                             for t in (called, quiet)])
+        insert_new(self.db, [ThemeMetric(theme_id=t, period='day', ts=day, stage='fading', fade_score=low)
+                             for t in (called, quiet)])
+        insert_new(self.db, [Call(theme_id=called, trade_date='20261209', as_of=CLOSE_NOW, created_at=CLOSE_NOW,
+                                  direction='fade', score=low, stage='fading', reasons=['阶段变为降温'], contributions={},
+                                  basket=[{'symbol': 'LLY', 'weight': 0.25}])])
+        brief = em.collect_close(self.db, S, CLOSE_NOW)
+        self.assertEqual([t.theme_id for t in brief.fading], [called])
+        self.assertEqual(brief.rising, ())
 
 
 # ---------------------------------------------------------------- narrative

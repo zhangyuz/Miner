@@ -36,7 +36,8 @@ from __future__ import annotations
 import html
 import logging
 import re
-from collections.abc import Callable, Sequence
+from collections import defaultdict
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal, Protocol
@@ -604,10 +605,20 @@ def _item_text(item: Item) -> str:
     return item.title or item.text
 
 
-def _story_line(db: Database, settings: IntelSettings, story: Story) -> StoryLine:
+def _members_from(db: Database, story: Story, since: datetime, limit: int) -> list[Item]:
+    """The story's items published from ``since`` on, then its earlier ones; each part oldest first."""
+    out: list[Item] = []
+    for published in ({'$gte': since}, {'$lt': since}):
+        if len(out) < limit:
+            out += find(db, Item, {'story_id': story.story_id, 'published_at': published},
+                        sort=[('published_at', 1), ('item_id', 1)], limit=limit - len(out))
+    return out
+
+
+def _story_line(db: Database, settings: IntelSettings, story: Story, since: datetime) -> StoryLine:
+    """``since``: the story's evidence starts here (a story can have run for days before the brief)."""
     cfg = settings.email
-    members = find(db, Item, {'story_id': story.story_id}, sort=[('published_at', 1), ('item_id', 1)],
-                   limit=cfg.items_scan)
+    members = _members_from(db, story, since, cfg.items_scan)
     picked: list[ItemLine] = []
     authors: set[str] = set()
     for item in members:
@@ -645,8 +656,9 @@ def _live(db: Database, story_id: str) -> Story | None:
     return None if story is None or story.merged_into else story
 
 
-def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Story]:
-    """Breaking stories of the window: confirmed in it, or alerted in it (unconfirmed alerts too),
+def _breaking(db: Database, settings: IntelSettings, start: datetime,
+              end: datetime) -> list[tuple[datetime, Story]]:
+    """(when it broke, story) of the window's breaking stories: confirmed in it, or alerted in it (unconfirmed alerts too),
     merged ones followed to the survivor; the newest ``email.max_breaking``, in time order.
 
     Both reads are bounded and use an index: stories by ``last_seen`` (a story is confirmed within
@@ -668,7 +680,7 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datet
         if live is not None and (live.story_id not in out or at < out[live.story_id][0]):
             out[live.story_id] = (at, live)
     newest = sorted(out.values(), key=lambda pair: pair[0], reverse=True)[:limit]
-    return [story for _, story in sorted(newest, key=lambda pair: pair[0])]
+    return sorted(newest, key=lambda pair: pair[0])
 
 
 def _videos(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[VideoLine]:
@@ -745,10 +757,12 @@ def _theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, directi
 
 
 def _score_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings,
-                direction: str) -> tuple[ThemeLine, ...]:
+                direction: str, called: Collection[str]) -> tuple[ThemeLine, ...]:
+    """Themes at the list score, and ``called`` ones below it (a stage change calls without the score)."""
     field = 'rise_score' if direction == Direction.RISE.value else 'fade_score'
-    scored = [(getattr(row, field), theme, row) for theme, row in rows
-              if (getattr(row, field) or 0.0) >= settings.scores.list_min_score]
+    scored = [(score, theme, row) for theme, row in rows
+              if (score := getattr(row, field) or 0.0) >= settings.scores.list_min_score
+              or theme.theme_id in called]
     scored.sort(key=lambda t: (-t[0], t[1].theme_id))
     return tuple(_theme_line(theme, row, settings, direction) for _, theme, row in scored)
 
@@ -784,8 +798,11 @@ def _theme_sections(db: Database, settings: IntelSettings, start: datetime, end:
     if not rows:
         return dict.fromkeys(('themes', 'rising', 'fading', 'calls', 'scored_date'))
     scored = rows[0][1].ts
-    return {'themes': _active_list(rows, settings), 'rising': _score_list(rows, settings, Direction.RISE.value),
-            'fading': _score_list(rows, settings, Direction.FADE.value),
+    called = defaultdict(set)
+    for call in find(db, Call, {'trade_date': scored.strftime('%Y%m%d')}):
+        called[call.direction].add(call.theme_id)
+    rising, fading = (_score_list(rows, settings, d.value, called[d.value]) for d in (Direction.RISE, Direction.FADE))
+    return {'themes': _active_list(rows, settings), 'rising': rising, 'fading': fading,
             'calls': _calls(db, settings, scored.strftime('%Y%m%d'), start, end, _Themes(db)),
             'scored_date': scored.date()}
 
@@ -794,15 +811,16 @@ def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: dateti
     cfg = settings.email
     day, start, end = brief_window(kind, settings, now)
     breaking = _breaking(db, settings, start, end)
-    skip = {s.story_id for s in breaking}
+    skip = {s.story_id for _, s in breaking}
+    burst = timedelta(minutes=settings.breaking.window_minutes + settings.breaking.burst_lag_minutes)
     top = [s for s in find(db, Story, {'merged_into': None, 'last_seen': {'$gte': start, '$lt': end},
                                        'author_count': {'$gte': cfg.min_story_authors}},
                            sort=[('author_count', -1), ('item_count', -1), ('last_seen', -1)],
                            limit=cfg.max_top_stories + len(skip))
            if s.story_id not in skip][:cfg.max_top_stories]
     return BriefInput(kind=kind, day=day, start=start, end=end,
-                      breaking=tuple(_story_line(db, settings, s) for s in breaking),
-                      top_stories=tuple(_story_line(db, settings, s) for s in top),
+                      breaking=tuple(_story_line(db, settings, s, at - burst) for at, s in breaking),
+                      top_stories=tuple(_story_line(db, settings, s, start) for s in top),
                       videos=tuple(_videos(db, settings, start, end)),
                       **_theme_sections(db, settings, start, end))
 

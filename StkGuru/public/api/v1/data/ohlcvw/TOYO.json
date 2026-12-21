@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,22,00,00,00,000000",
-    "ticker": "TOYO",
-    "open": 11.0500001907,
-    "high": 11.0500001907,
-    "low": 11.0,
-    "close": 11.0,
-    "volume": 200.0,
-    "wedge_status": "drop"
-  },
-  {
     "trade_date": "2023,12,26,00,00,00,000000",
     "ticker": "TOYO",
     "open": 11.0,

@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,22,00,00,00,000000",
-    "ticker": "ELTX",
-    "open": 5.75,
-    "high": 6.5399999619,
-    "low": 5.75,
-    "close": 6.4499998093,
-    "volume": 52500.0,
-    "wedge_status": "pop"
-  },
-  {
     "trade_date": "2023,12,26,00,00,00,000000",
     "ticker": "ELTX",
     "open": 6.75,

@@ -7488,5 +7488,15 @@
     "close": 2.9700000286102295,
     "volume": 1082200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "HUCK",
+    "open": 3.0,
+    "high": 3.0450000763,
+    "low": 2.9449999332,
+    "close": 3.0199999809,
+    "volume": 634100.0,
+    "wedge_status": "none"
   }
 ]

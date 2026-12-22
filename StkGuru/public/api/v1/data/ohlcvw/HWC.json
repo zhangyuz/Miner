@@ -7488,5 +7488,15 @@
     "close": 50.72999954223633,
     "volume": 2254300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "HWC",
+    "open": 50.875,
+    "high": 50.875,
+    "low": 49.9300003052,
+    "close": 50.6399993896,
+    "volume": 1182095.0,
+    "wedge_status": "none"
   }
 ]

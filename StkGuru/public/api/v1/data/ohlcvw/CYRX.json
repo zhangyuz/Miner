@@ -7488,5 +7488,15 @@
     "close": 19.110000610351562,
     "volume": 724500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "CYRX",
+    "open": 19.1550006866,
+    "high": 19.5,
+    "low": 18.7800006866,
+    "close": 19.0799999237,
+    "volume": 431828.0,
+    "wedge_status": "none"
   }
 ]

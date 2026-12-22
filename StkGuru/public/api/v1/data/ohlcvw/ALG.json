@@ -7488,5 +7488,15 @@
     "close": 140.8300018310547,
     "volume": 346200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "ALG",
+    "open": 141.5500030518,
+    "high": 144.5,
+    "low": 142.0,
+    "close": 144.1499938965,
+    "volume": 151549.0,
+    "wedge_status": "none"
   }
 ]

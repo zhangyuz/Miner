@@ -7488,5 +7488,15 @@
     "close": 1.5399999618530273,
     "volume": 16392700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "ANNX",
+    "open": 1.5499999523,
+    "high": 1.8200000525,
+    "low": 1.5,
+    "close": 1.7549999952,
+    "volume": 10488384.0,
+    "wedge_status": "none"
   }
 ]

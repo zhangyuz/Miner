@@ -3318,5 +3318,15 @@
     "close": 4.75,
     "volume": 953200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "FAC",
+    "open": 4.7399997711,
+    "high": 4.75,
+    "low": 4.4200000763,
+    "close": 4.5100002289,
+    "volume": 634962.0,
+    "wedge_status": "none"
   }
 ]

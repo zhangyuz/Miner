@@ -2728,5 +2728,15 @@
     "close": 4.53000020980835,
     "volume": 9450000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "STUB",
+    "open": 4.5399999619,
+    "high": 4.6750001907,
+    "low": 4.5,
+    "close": 4.5100002289,
+    "volume": 5020222.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 9.770000457763672,
     "volume": 3368300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "DEI",
+    "open": 9.779999733,
+    "high": 10.0,
+    "low": 9.7600002289,
+    "close": 9.9399995804,
+    "volume": 1925463.0,
+    "wedge_status": "none"
   }
 ]

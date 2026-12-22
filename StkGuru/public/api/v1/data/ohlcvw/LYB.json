@@ -7488,5 +7488,15 @@
     "close": 46.9900016784668,
     "volume": 12573200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "LYB",
+    "open": 46.75,
+    "high": 47.4199981689,
+    "low": 46.5,
+    "close": 47.2999992371,
+    "volume": 4977480.0,
+    "wedge_status": "none"
   }
 ]

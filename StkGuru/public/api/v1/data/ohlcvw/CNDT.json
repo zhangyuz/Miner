@@ -7488,5 +7488,15 @@
     "close": 0.7480000257492065,
     "volume": 5067800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "CNDT",
+    "open": 0.75,
+    "high": 0.7797999978,
+    "low": 0.7352499962,
+    "close": 0.7684999704,
+    "volume": 2007660.0,
+    "wedge_status": "none"
   }
 ]

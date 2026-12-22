@@ -7488,5 +7488,15 @@
     "close": 23.860000610351562,
     "volume": 213500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "IIIN",
+    "open": 24.0,
+    "high": 24.2900009155,
+    "low": 23.7500991821,
+    "close": 24.2199993134,
+    "volume": 134632.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 63.040000915527344,
     "volume": 1929300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "VCEL",
+    "open": 63.4599990845,
+    "high": 64.5,
+    "low": 61.0,
+    "close": 61.5900001526,
+    "volume": 725615.0,
+    "wedge_status": "none"
   }
 ]

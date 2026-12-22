@@ -7488,5 +7488,15 @@
     "close": 103.5,
     "volume": 828000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "BDC",
+    "open": 104.0,
+    "high": 105.5879974365,
+    "low": 101.5049972534,
+    "close": 105.5599975586,
+    "volume": 535232.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 43.4900016784668,
     "volume": 38000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "TCI",
+    "open": 43.5099983215,
+    "high": 44.3300018311,
+    "low": 43.0,
+    "close": 44.0499992371,
+    "volume": 35236.0,
+    "wedge_status": "none"
   }
 ]

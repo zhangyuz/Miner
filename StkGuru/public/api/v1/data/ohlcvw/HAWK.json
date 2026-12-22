@@ -1128,5 +1128,15 @@
     "close": 20.40999984741211,
     "volume": 2468600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "HAWK",
+    "open": 20.9500007629,
+    "high": 23.2649993896,
+    "low": 21.135099411,
+    "close": 23.0,
+    "volume": 4558876.0,
+    "wedge_status": "none"
   }
 ]

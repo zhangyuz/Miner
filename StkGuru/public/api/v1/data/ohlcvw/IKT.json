@@ -7488,5 +7488,15 @@
     "close": 1.5,
     "volume": 1309200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "IKT",
+    "open": 1.5099999905,
+    "high": 1.5850000381,
+    "low": 1.5049999952,
+    "close": 1.5750000477,
+    "volume": 394827.0,
+    "wedge_status": "pop"
   }
 ]

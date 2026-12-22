@@ -7488,5 +7488,15 @@
     "close": 79.98999786376953,
     "volume": 419800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "FET",
+    "open": 80.5,
+    "high": 83.5,
+    "low": 79.9499969482,
+    "close": 83.0299987793,
+    "volume": 160507.0,
+    "wedge_status": "none"
   }
 ]

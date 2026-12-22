@@ -7488,5 +7488,15 @@
     "close": 24.899999618530273,
     "volume": 114800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "WTBA",
+    "open": 24.9265003204,
+    "high": 25.0,
+    "low": 24.5100002289,
+    "close": 24.9200000763,
+    "volume": 51505.0,
+    "wedge_status": "none"
   }
 ]

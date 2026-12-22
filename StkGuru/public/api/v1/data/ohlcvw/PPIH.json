@@ -7488,5 +7488,15 @@
     "close": 31.280000686645508,
     "volume": 104500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "PPIH",
+    "open": 31.25,
+    "high": 32.297000885,
+    "low": 30.8700008392,
+    "close": 31.4200000763,
+    "volume": 63160.0,
+    "wedge_status": "none"
   }
 ]

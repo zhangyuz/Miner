@@ -7488,5 +7488,15 @@
     "close": 47.75,
     "volume": 3699800.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "OHI",
+    "open": 47.5999984741,
+    "high": 48.2099990845,
+    "low": 47.5,
+    "close": 48.0,
+    "volume": 2128311.0,
+    "wedge_status": "none"
   }
 ]

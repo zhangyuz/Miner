@@ -7488,5 +7488,15 @@
     "close": 9.619999885559082,
     "volume": 180500.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "FORR",
+    "open": 9.6450004578,
+    "high": 9.9799995422,
+    "low": 9.470000267,
+    "close": 9.75,
+    "volume": 182892.0,
+    "wedge_status": "none"
   }
 ]

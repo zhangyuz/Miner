@@ -1,0 +1,7502 @@
+[
+  {
+    "trade_date": "2023,12,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 19.9500007629,
+    "high": 19.9500007629,
+    "low": 18.1000003815,
+    "close": 18.5,
+    "volume": 57120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 18.75,
+    "high": 19.75,
+    "low": 18.6499996185,
+    "close": 19.5,
+    "volume": 42840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 18.9500007629,
+    "high": 19.5949993134,
+    "low": 18.9500007629,
+    "close": 19.3999996185,
+    "volume": 35220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2023,12,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 19.25,
+    "high": 19.4500007629,
+    "low": 18.4500007629,
+    "close": 18.8999996185,
+    "volume": 38740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 18.6000003815,
+    "high": 18.8500003815,
+    "low": 18.0499992371,
+    "close": 18.8500003815,
+    "volume": 19400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 18.75,
+    "high": 18.75,
+    "low": 18.2000007629,
+    "close": 18.7000007629,
+    "volume": 18340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 18.8500003815,
+    "high": 18.8500003815,
+    "low": 18.1000003815,
+    "close": 18.2999992371,
+    "volume": 17580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 18.2000007629,
+    "high": 18.3500003815,
+    "low": 17.6000003815,
+    "close": 17.8500003815,
+    "volume": 15440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.5499992371,
+    "high": 18.0,
+    "low": 17.25,
+    "close": 17.6000003815,
+    "volume": 17640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.6499996185,
+    "high": 17.7999992371,
+    "low": 17.1499996185,
+    "close": 17.5,
+    "volume": 13400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.6000003815,
+    "high": 17.6000003815,
+    "low": 16.6000003815,
+    "close": 16.9500007629,
+    "volume": 23500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.1000003815,
+    "high": 17.1000003815,
+    "low": 16.0,
+    "close": 16.25,
+    "volume": 16720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.4249992371,
+    "high": 16.75,
+    "low": 16.0,
+    "close": 16.0499992371,
+    "volume": 12860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.0499992371,
+    "high": 16.3999996185,
+    "low": 15.8999996185,
+    "close": 16.1000003815,
+    "volume": 17640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.6499996185,
+    "high": 15.875,
+    "low": 13.3999996185,
+    "close": 13.9499998093,
+    "volume": 49820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.1999998093,
+    "high": 14.2399997711,
+    "low": 13.75,
+    "close": 14.0,
+    "volume": 8320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.0500001907,
+    "high": 15.2299995422,
+    "low": 13.1999998093,
+    "close": 14.4499998093,
+    "volume": 27980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.1000003815,
+    "high": 15.5,
+    "low": 13.1499996185,
+    "close": 15.25,
+    "volume": 25440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.25,
+    "high": 15.25,
+    "low": 14.6800003052,
+    "close": 15.0,
+    "volume": 9500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.9499998093,
+    "high": 17.8999996185,
+    "low": 14.8500003815,
+    "close": 17.2999992371,
+    "volume": 72520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.2000007629,
+    "high": 17.7999992371,
+    "low": 16.2999992371,
+    "close": 17.5,
+    "volume": 31900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.2999992371,
+    "high": 18.3500003815,
+    "low": 16.5,
+    "close": 16.5499992371,
+    "volume": 18100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.5499992371,
+    "high": 17.0,
+    "low": 15.5,
+    "close": 16.25,
+    "volume": 10380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.5550003052,
+    "high": 16.5550003052,
+    "low": 15.8000001907,
+    "close": 16.25,
+    "volume": 4480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,01,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.9500007629,
+    "high": 16.9500007629,
+    "low": 15.5,
+    "close": 15.5500001907,
+    "volume": 25280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.5,
+    "high": 16.3999996185,
+    "low": 14.1499996185,
+    "close": 14.6999998093,
+    "volume": 19280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.6999998093,
+    "high": 14.8699998856,
+    "low": 13.3500003815,
+    "close": 13.6999998093,
+    "volume": 23860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.0,
+    "high": 14.4449996948,
+    "low": 13.6999998093,
+    "close": 14.1499996185,
+    "volume": 24540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.5,
+    "high": 14.8950004578,
+    "low": 14.0,
+    "close": 14.6999998093,
+    "volume": 11940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.6999998093,
+    "high": 15.0799999237,
+    "low": 14.3500003815,
+    "close": 15.0500001907,
+    "volume": 8560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0500001907,
+    "high": 17.25,
+    "low": 15.0,
+    "close": 16.3500003815,
+    "volume": 37380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 34.75,
+    "high": 38.8499984741,
+    "low": 26.0499992371,
+    "close": 26.9500007629,
+    "volume": 14525880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 22.5499992371,
+    "high": 22.5499992371,
+    "low": 15.5500001907,
+    "close": 16.0,
+    "volume": 1297500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.5,
+    "high": 15.5500001907,
+    "low": 13.25,
+    "close": 13.75,
+    "volume": 458720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.8500003815,
+    "high": 14.8500003815,
+    "low": 13.8000001907,
+    "close": 14.4499998093,
+    "volume": 189820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0,
+    "high": 15.1000003815,
+    "low": 14.1000003815,
+    "close": 14.8500003815,
+    "volume": 201300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.6000003815,
+    "high": 17.1499996185,
+    "low": 14.3950004578,
+    "close": 15.8000001907,
+    "volume": 406540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.5,
+    "high": 15.6499996185,
+    "low": 14.0,
+    "close": 14.25,
+    "volume": 160620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.1000003815,
+    "high": 14.3500003815,
+    "low": 13.6999998093,
+    "close": 14.1000003815,
+    "volume": 87300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.3999996185,
+    "high": 14.3999996185,
+    "low": 13.6999998093,
+    "close": 14.0500001907,
+    "volume": 70980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.8500003815,
+    "high": 14.0500001907,
+    "low": 13.3000001907,
+    "close": 13.8999996185,
+    "volume": 82900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.5500001907,
+    "high": 14.5500001907,
+    "low": 13.5500001907,
+    "close": 13.8000001907,
+    "volume": 59940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.0,
+    "high": 14.3500003815,
+    "low": 13.5,
+    "close": 14.1999998093,
+    "volume": 68540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.1499996185,
+    "high": 14.1499996185,
+    "low": 13.6000003815,
+    "close": 14.0,
+    "volume": 42220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,02,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.8500003815,
+    "high": 14.0,
+    "low": 13.3500003815,
+    "close": 13.5500001907,
+    "volume": 66800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.8000001907,
+    "high": 13.8000001907,
+    "low": 13.1999998093,
+    "close": 13.5,
+    "volume": 76880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.3000001907,
+    "high": 13.5,
+    "low": 13.0,
+    "close": 13.1999998093,
+    "volume": 62260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.25,
+    "high": 13.8000001907,
+    "low": 12.9750003815,
+    "close": 13.5,
+    "volume": 85320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.8000001907,
+    "high": 13.8999996185,
+    "low": 13.3000001907,
+    "close": 13.8999996185,
+    "volume": 56440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.75,
+    "high": 13.75,
+    "low": 13.25,
+    "close": 13.5,
+    "volume": 32880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.6999998093,
+    "high": 13.8500003815,
+    "low": 13.0,
+    "close": 13.4499998093,
+    "volume": 52180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.5,
+    "high": 14.5,
+    "low": 13.3500003815,
+    "close": 13.6000003815,
+    "volume": 49820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.4499998093,
+    "high": 13.6949996948,
+    "low": 12.75,
+    "close": 13.0,
+    "volume": 71260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.0,
+    "high": 13.3999996185,
+    "low": 12.8500003815,
+    "close": 13.1000003815,
+    "volume": 46200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.9499998093,
+    "high": 13.1499996185,
+    "low": 12.5500001907,
+    "close": 12.6499996185,
+    "volume": 37180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6499996185,
+    "high": 13.1999998093,
+    "low": 12.5,
+    "close": 13.1999998093,
+    "volume": 46540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.75,
+    "high": 13.8999996185,
+    "low": 12.75,
+    "close": 13.4499998093,
+    "volume": 58860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1999998093,
+    "high": 13.3000001907,
+    "low": 12.6999998093,
+    "close": 12.8000001907,
+    "volume": 33080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.75,
+    "high": 13.5,
+    "low": 12.75,
+    "close": 13.25,
+    "volume": 48800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1000003815,
+    "high": 13.4499998093,
+    "low": 13.0500001907,
+    "close": 13.3999996185,
+    "volume": 20860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.3000001907,
+    "high": 13.3000001907,
+    "low": 12.8999996185,
+    "close": 13.1000003815,
+    "volume": 20800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1499996185,
+    "high": 14.3500003815,
+    "low": 13.1499996185,
+    "close": 14.0,
+    "volume": 86660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5500001907,
+    "high": 13.8249998093,
+    "low": 13.1499996185,
+    "close": 13.5500001907,
+    "volume": 30960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,03,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.6000003815,
+    "high": 13.8999996185,
+    "low": 13.25,
+    "close": 13.8999996185,
+    "volume": 28660.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,03,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.8999996185,
+    "high": 14.1000003815,
+    "low": 13.1499996185,
+    "close": 13.3500003815,
+    "volume": 42980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5500001907,
+    "high": 14.0,
+    "low": 13.0,
+    "close": 14.0,
+    "volume": 36220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.9499998093,
+    "high": 13.9499998093,
+    "low": 13.1000003815,
+    "close": 13.5,
+    "volume": 29300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1999998093,
+    "high": 13.5,
+    "low": 13.0,
+    "close": 13.1499996185,
+    "volume": 20820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.3000001907,
+    "high": 13.3000001907,
+    "low": 12.9499998093,
+    "close": 13.0500001907,
+    "volume": 20320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5,
+    "high": 13.5,
+    "low": 13.1000003815,
+    "close": 13.3999996185,
+    "volume": 13920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.25,
+    "high": 14.4499998093,
+    "low": 13.1499996185,
+    "close": 13.5500001907,
+    "volume": 44020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5500001907,
+    "high": 13.5500001907,
+    "low": 13.1000003815,
+    "close": 13.1999998093,
+    "volume": 34880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1999998093,
+    "high": 14.0,
+    "low": 13.0500001907,
+    "close": 13.3999996185,
+    "volume": 34780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.4499998093,
+    "high": 13.6499996185,
+    "low": 13.0500001907,
+    "close": 13.6499996185,
+    "volume": 45260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.3000001907,
+    "high": 13.75,
+    "low": 12.8500003815,
+    "close": 12.8999996185,
+    "volume": 55140.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,04,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.8999996185,
+    "high": 13.1700000763,
+    "low": 11.5,
+    "close": 11.8000001907,
+    "volume": 71640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.8500003815,
+    "high": 12.0,
+    "low": 11.5500001907,
+    "close": 11.6000003815,
+    "volume": 31160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.6499996185,
+    "high": 11.8500003815,
+    "low": 10.9499998093,
+    "close": 11.1499996185,
+    "volume": 29620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.0,
+    "high": 13.0,
+    "low": 11.0500001907,
+    "close": 11.9499998093,
+    "volume": 101840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.3999996185,
+    "high": 11.9499998093,
+    "low": 11.3999996185,
+    "close": 11.75,
+    "volume": 15240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.75,
+    "high": 12.3999996185,
+    "low": 11.7250003815,
+    "close": 11.9499998093,
+    "volume": 22060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1999998093,
+    "high": 13.3000001907,
+    "low": 12.0500001907,
+    "close": 12.5,
+    "volume": 28880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5500001907,
+    "high": 13.25,
+    "low": 12.3999996185,
+    "close": 13.1499996185,
+    "volume": 35740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.75,
+    "high": 13.3999996185,
+    "low": 12.6499996185,
+    "close": 13.3999996185,
+    "volume": 21100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1999998093,
+    "high": 13.75,
+    "low": 12.9499998093,
+    "close": 13.3500003815,
+    "volume": 41640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.9499998093,
+    "high": 13.3500003815,
+    "low": 12.1000003815,
+    "close": 12.8000001907,
+    "volume": 35660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,04,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.8000001907,
+    "high": 13.1149997711,
+    "low": 12.6999998093,
+    "close": 12.6999998093,
+    "volume": 11340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.9499998093,
+    "high": 13.5,
+    "low": 12.6999998093,
+    "close": 12.8500003815,
+    "volume": 25180.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,05,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.0,
+    "high": 13.1000003815,
+    "low": 12.6000003815,
+    "close": 12.8500003815,
+    "volume": 13360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.0500001907,
+    "high": 13.1999998093,
+    "low": 12.3500003815,
+    "close": 12.6999998093,
+    "volume": 19220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6999998093,
+    "high": 13.1499996185,
+    "low": 12.6999998093,
+    "close": 13.0,
+    "volume": 16800.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,05,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1499996185,
+    "high": 14.3000001907,
+    "low": 12.8500003815,
+    "close": 13.9499998093,
+    "volume": 61560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5500001907,
+    "high": 13.8500003815,
+    "low": 13.0,
+    "close": 13.0,
+    "volume": 17380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5,
+    "high": 13.8000001907,
+    "low": 13.0,
+    "close": 13.6999998093,
+    "volume": 14720.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,05,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5749998093,
+    "high": 14.1000003815,
+    "low": 13.25,
+    "close": 13.75,
+    "volume": 30360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.5500001907,
+    "high": 14.0,
+    "low": 13.3500003815,
+    "close": 13.8500003815,
+    "volume": 23780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.5500001907,
+    "high": 16.5,
+    "low": 13.6999998093,
+    "close": 14.5500001907,
+    "volume": 188340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.25,
+    "high": 14.8999996185,
+    "low": 12.8999996185,
+    "close": 13.1999998093,
+    "volume": 119080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.9499998093,
+    "high": 13.9499998093,
+    "low": 13.0749998093,
+    "close": 13.1999998093,
+    "volume": 28300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1000003815,
+    "high": 14.25,
+    "low": 13.0450000763,
+    "close": 13.5,
+    "volume": 58320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1999998093,
+    "high": 13.4499998093,
+    "low": 12.8000001907,
+    "close": 12.8000001907,
+    "volume": 56420.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,05,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.25,
+    "high": 13.3000001907,
+    "low": 12.6400003433,
+    "close": 12.8000001907,
+    "volume": 28460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.9250001907,
+    "high": 13.0,
+    "low": 12.5500001907,
+    "close": 12.8500003815,
+    "volume": 17240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.8000001907,
+    "high": 13.0,
+    "low": 12.3999996185,
+    "close": 12.4499998093,
+    "volume": 26740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6499996185,
+    "high": 12.6999998093,
+    "low": 12.5500001907,
+    "close": 12.6499996185,
+    "volume": 6400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6499996185,
+    "high": 12.8500003815,
+    "low": 12.5,
+    "close": 12.6999998093,
+    "volume": 9660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5500001907,
+    "high": 12.5500001907,
+    "low": 11.9499998093,
+    "close": 11.9549999237,
+    "volume": 28160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.4499998093,
+    "high": 12.4499998093,
+    "low": 12.0500001907,
+    "close": 12.3999996185,
+    "volume": 12400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,05,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.25,
+    "high": 12.6000003815,
+    "low": 12.25,
+    "close": 12.4499998093,
+    "volume": 10380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5500001907,
+    "high": 12.9499998093,
+    "low": 12.25,
+    "close": 12.9499998093,
+    "volume": 29500.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2024,06,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6000003815,
+    "high": 13.25,
+    "low": 12.6000003815,
+    "close": 12.75,
+    "volume": 21300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.4499998093,
+    "high": 13.1000003815,
+    "low": 12.3249998093,
+    "close": 13.1000003815,
+    "volume": 17040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.7950000763,
+    "high": 12.8999996185,
+    "low": 12.3999996185,
+    "close": 12.5,
+    "volume": 15460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5,
+    "high": 12.5500001907,
+    "low": 11.8000001907,
+    "close": 11.8999996185,
+    "volume": 25580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1999998093,
+    "high": 12.1999998093,
+    "low": 11.6499996185,
+    "close": 11.8999996185,
+    "volume": 11700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.75,
+    "high": 11.8500003815,
+    "low": 11.5,
+    "close": 11.6999998093,
+    "volume": 8060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.6999998093,
+    "high": 12.1199998856,
+    "low": 11.6999998093,
+    "close": 11.8000001907,
+    "volume": 9500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.75,
+    "high": 12.4499998093,
+    "low": 11.6999998093,
+    "close": 12.1499996185,
+    "volume": 11380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1499996185,
+    "high": 13.25,
+    "low": 12.1499996185,
+    "close": 12.9499998093,
+    "volume": 48900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5,
+    "high": 13.6000003815,
+    "low": 12.5,
+    "close": 13.3999996185,
+    "volume": 23080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.8999996185,
+    "high": 12.9949998856,
+    "low": 12.375,
+    "close": 12.5,
+    "volume": 18440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.8500003815,
+    "high": 12.8500003815,
+    "low": 12.25,
+    "close": 12.5,
+    "volume": 16820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6499996185,
+    "high": 12.6499996185,
+    "low": 12.1999998093,
+    "close": 12.3000001907,
+    "volume": 8800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.0,
+    "high": 12.3000001907,
+    "low": 11.8000001907,
+    "close": 12.1499996185,
+    "volume": 15540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1999998093,
+    "high": 12.25,
+    "low": 11.8999996185,
+    "close": 12.1000003815,
+    "volume": 7800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.25,
+    "high": 12.25,
+    "low": 11.9499998093,
+    "close": 12.1000003815,
+    "volume": 3940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.0,
+    "high": 12.25,
+    "low": 12.0,
+    "close": 12.1999998093,
+    "volume": 7660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,06,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.0,
+    "high": 13.0,
+    "low": 12.0,
+    "close": 13.0,
+    "volume": 19760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.4499998093,
+    "high": 12.6999998093,
+    "low": 12.3500003815,
+    "close": 12.5500001907,
+    "volume": 7700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5500001907,
+    "high": 12.75,
+    "low": 12.25,
+    "close": 12.75,
+    "volume": 9580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5,
+    "high": 13.0500001907,
+    "low": 12.3950004578,
+    "close": 12.8999996185,
+    "volume": 7660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5500001907,
+    "high": 13.1999998093,
+    "low": 12.5500001907,
+    "close": 13.1499996185,
+    "volume": 20880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.0,
+    "high": 13.1999998093,
+    "low": 12.75,
+    "close": 13.1499996185,
+    "volume": 15900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.0249996185,
+    "high": 13.1000003815,
+    "low": 12.3000001907,
+    "close": 12.8999996185,
+    "volume": 16240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.8999996185,
+    "high": 13.1499996185,
+    "low": 12.5500001907,
+    "close": 13.1499996185,
+    "volume": 6980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.75,
+    "high": 13.1499996185,
+    "low": 12.6000003815,
+    "close": 12.9499998093,
+    "volume": 10280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.7749996185,
+    "high": 13.0850000381,
+    "low": 12.5,
+    "close": 12.5,
+    "volume": 17700.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,07,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5500001907,
+    "high": 12.8999996185,
+    "low": 12.3249998093,
+    "close": 12.8999996185,
+    "volume": 13280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.8199996948,
+    "high": 12.8500003815,
+    "low": 12.5500001907,
+    "close": 12.6999998093,
+    "volume": 9780.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,07,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.5,
+    "high": 12.6499996185,
+    "low": 12.25,
+    "close": 12.3999996185,
+    "volume": 9940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.4499998093,
+    "high": 12.5,
+    "low": 12.1999998093,
+    "close": 12.1999998093,
+    "volume": 5100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.0500001907,
+    "high": 12.3000001907,
+    "low": 12.0500001907,
+    "close": 12.1000003815,
+    "volume": 5900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.3000001907,
+    "high": 12.3000001907,
+    "low": 12.0,
+    "close": 12.25,
+    "volume": 10360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.3000001907,
+    "high": 12.8000001907,
+    "low": 12.1000003815,
+    "close": 12.3500003815,
+    "volume": 16640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.3500003815,
+    "high": 12.3500003815,
+    "low": 11.8999996185,
+    "close": 12.0,
+    "volume": 10120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1000003815,
+    "high": 12.1999998093,
+    "low": 11.9549999237,
+    "close": 12.0500001907,
+    "volume": 6240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1999998093,
+    "high": 12.5,
+    "low": 12.0500001907,
+    "close": 12.3850002289,
+    "volume": 6660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.3500003815,
+    "high": 12.4499998093,
+    "low": 12.0500001907,
+    "close": 12.1000003815,
+    "volume": 5840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.3000001907,
+    "high": 12.3500003815,
+    "low": 12.0,
+    "close": 12.1499996185,
+    "volume": 13340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,07,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1499996185,
+    "high": 12.25,
+    "low": 12.0,
+    "close": 12.0,
+    "volume": 4440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.0500001907,
+    "high": 12.1499996185,
+    "low": 11.6999998093,
+    "close": 11.75,
+    "volume": 13600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.7749996185,
+    "high": 11.7749996185,
+    "low": 11.5749998093,
+    "close": 11.6000003815,
+    "volume": 18940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.5,
+    "high": 11.6000003815,
+    "low": 10.5500001907,
+    "close": 10.8999996185,
+    "volume": 25180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.8999996185,
+    "high": 11.6000003815,
+    "low": 10.8999996185,
+    "close": 11.0,
+    "volume": 8440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.3000001907,
+    "high": 11.3000001907,
+    "low": 10.5749998093,
+    "close": 10.6000003815,
+    "volume": 7140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.6499996185,
+    "high": 10.75,
+    "low": 10.0799999237,
+    "close": 10.6999998093,
+    "volume": 12600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.5500001907,
+    "high": 10.6400003433,
+    "low": 10.5,
+    "close": 10.5500001907,
+    "volume": 5340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.6000003815,
+    "high": 11.0,
+    "low": 10.5500001907,
+    "close": 10.6000003815,
+    "volume": 11620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.5799999237,
+    "high": 10.8500003815,
+    "low": 10.5150003433,
+    "close": 10.6499996185,
+    "volume": 5580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.8000001907,
+    "high": 10.8000001907,
+    "low": 10.3999996185,
+    "close": 10.3999996185,
+    "volume": 5140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.6999998093,
+    "high": 10.8000001907,
+    "low": 10.5150003433,
+    "close": 10.5500001907,
+    "volume": 6200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.625,
+    "high": 11.25,
+    "low": 10.625,
+    "close": 10.8000001907,
+    "volume": 11460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.8000001907,
+    "high": 10.8000001907,
+    "low": 10.5,
+    "close": 10.6000003815,
+    "volume": 8980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.75,
+    "high": 10.75,
+    "low": 10.3999996185,
+    "close": 10.5,
+    "volume": 9920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.3999996185,
+    "high": 10.8500003815,
+    "low": 10.3999996185,
+    "close": 10.7550001144,
+    "volume": 7700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.25,
+    "high": 12.3999996185,
+    "low": 11.1000003815,
+    "close": 12.3500003815,
+    "volume": 119880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.25,
+    "high": 12.3000001907,
+    "low": 11.25,
+    "close": 11.4499998093,
+    "volume": 42820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.3999996185,
+    "high": 11.4499998093,
+    "low": 11.1000003815,
+    "close": 11.1000003815,
+    "volume": 14720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.3500003815,
+    "high": 11.3500003815,
+    "low": 10.9499998093,
+    "close": 11.1499996185,
+    "volume": 12240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.1499996185,
+    "high": 11.1499996185,
+    "low": 10.6999998093,
+    "close": 10.6999998093,
+    "volume": 10160.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,08,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.6750001907,
+    "high": 10.7449998856,
+    "low": 10.5249996185,
+    "close": 10.6999998093,
+    "volume": 13600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,08,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.7250003815,
+    "high": 10.7250003815,
+    "low": 10.3999996185,
+    "close": 10.5,
+    "volume": 11440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.5500001907,
+    "high": 10.6499996185,
+    "low": 10.3500003815,
+    "close": 10.5,
+    "volume": 9780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.4499998093,
+    "high": 10.4499998093,
+    "low": 10.1999998093,
+    "close": 10.3000001907,
+    "volume": 13400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.4200000763,
+    "high": 10.4200000763,
+    "low": 10.1499996185,
+    "close": 10.25,
+    "volume": 6180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.25,
+    "high": 10.25,
+    "low": 8.8999996185,
+    "close": 9.1000003815,
+    "volume": 52020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.3000001907,
+    "high": 9.3000001907,
+    "low": 8.1000003815,
+    "close": 8.3999996185,
+    "volume": 47360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.6000003815,
+    "high": 8.6000003815,
+    "low": 7.8000001907,
+    "close": 8.1000003815,
+    "volume": 32960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1499996185,
+    "high": 8.6999998093,
+    "low": 7.6500000954,
+    "close": 8.5500001907,
+    "volume": 41820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.5500001907,
+    "high": 8.6499996185,
+    "low": 8.125,
+    "close": 8.3000001907,
+    "volume": 18420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1499996185,
+    "high": 8.3500003815,
+    "low": 8.1000003815,
+    "close": 8.1999998093,
+    "volume": 11540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.3500003815,
+    "high": 8.3500003815,
+    "low": 7.5,
+    "close": 7.5,
+    "volume": 17360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.7750000954,
+    "high": 7.8000001907,
+    "low": 7.5500001907,
+    "close": 7.5999999046,
+    "volume": 20920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6999998093,
+    "high": 7.6999998093,
+    "low": 7.0999999046,
+    "close": 7.4000000954,
+    "volume": 35260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.25,
+    "high": 7.6500000954,
+    "low": 7.25,
+    "close": 7.5500001907,
+    "volume": 22380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.5500001907,
+    "high": 7.8000001907,
+    "low": 7.4499998093,
+    "close": 7.5,
+    "volume": 10140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6500000954,
+    "high": 7.8249998093,
+    "low": 7.4000000954,
+    "close": 7.6999998093,
+    "volume": 24840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.8499999046,
+    "high": 7.9949998856,
+    "low": 7.1500000954,
+    "close": 7.1999998093,
+    "volume": 53240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.3499999046,
+    "high": 7.75,
+    "low": 6.9499998093,
+    "close": 7.1500000954,
+    "volume": 29280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6999998093,
+    "high": 9.4499998093,
+    "low": 7.3600001335,
+    "close": 8.3999996185,
+    "volume": 164560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.1499996185,
+    "high": 9.3999996185,
+    "low": 8.25,
+    "close": 8.4499998093,
+    "volume": 87200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,09,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.6499996185,
+    "high": 10.6450004578,
+    "low": 8.5,
+    "close": 9.6499996185,
+    "volume": 188860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.3500003815,
+    "high": 9.5,
+    "low": 8.3000001907,
+    "close": 8.8500003815,
+    "volume": 64920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.0,
+    "high": 16.1000003815,
+    "low": 10.1499996185,
+    "close": 14.3000001907,
+    "volume": 7967420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.75,
+    "high": 14.6499996185,
+    "low": 12.0450000763,
+    "close": 12.5,
+    "volume": 815300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1999998093,
+    "high": 13.1999998093,
+    "low": 9.1999998093,
+    "close": 10.6499996185,
+    "volume": 420560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.6000003815,
+    "high": 11.6499996185,
+    "low": 10.5,
+    "close": 11.4499998093,
+    "volume": 250900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.3500003815,
+    "high": 11.1999998093,
+    "low": 10.25,
+    "close": 10.75,
+    "volume": 124180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.6000003815,
+    "high": 10.6000003815,
+    "low": 9.8500003815,
+    "close": 10.4499998093,
+    "volume": 81520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.25,
+    "high": 10.5500001907,
+    "low": 9.5500001907,
+    "close": 9.8999996185,
+    "volume": 95440.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,10,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.8999996185,
+    "high": 10.3500003815,
+    "low": 9.5,
+    "close": 10.3500003815,
+    "volume": 45400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.9499998093,
+    "high": 11.1000003815,
+    "low": 9.9499998093,
+    "close": 10.3500003815,
+    "volume": 75880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.25,
+    "high": 10.25,
+    "low": 9.25,
+    "close": 9.3500003815,
+    "volume": 67560.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,10,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.3999996185,
+    "high": 9.7700004578,
+    "low": 9.3000001907,
+    "close": 9.6499996185,
+    "volume": 39540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.5,
+    "high": 9.75,
+    "low": 9.3500003815,
+    "close": 9.5500001907,
+    "volume": 32860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.8999996185,
+    "high": 10.6000003815,
+    "low": 9.6499996185,
+    "close": 10.3999996185,
+    "volume": 84100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.8999996185,
+    "high": 10.1750001907,
+    "low": 9.6999998093,
+    "close": 9.75,
+    "volume": 28120.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2024,10,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.6999998093,
+    "high": 9.6999998093,
+    "low": 9.25,
+    "close": 9.3000001907,
+    "volume": 44820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.25,
+    "high": 9.4499998093,
+    "low": 8.904999733,
+    "close": 9.0500001907,
+    "volume": 29460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.9499998093,
+    "high": 9.0500001907,
+    "low": 8.8000001907,
+    "close": 8.8999996185,
+    "volume": 21620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.0500001907,
+    "high": 9.1999998093,
+    "low": 8.6499996185,
+    "close": 8.8999996185,
+    "volume": 31060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.8000001907,
+    "high": 9.3000001907,
+    "low": 8.8000001907,
+    "close": 9.1499996185,
+    "volume": 36440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.25,
+    "high": 9.3699998856,
+    "low": 8.75,
+    "close": 8.8500003815,
+    "volume": 25280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.75,
+    "high": 8.9499998093,
+    "low": 8.5,
+    "close": 8.75,
+    "volume": 23340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,10,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.5500001907,
+    "high": 9.0500001907,
+    "low": 8.1499996185,
+    "close": 8.5,
+    "volume": 49480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.6000003815,
+    "high": 8.6499996185,
+    "low": 8.3000001907,
+    "close": 8.3000001907,
+    "volume": 15540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.3500003815,
+    "high": 8.5500001907,
+    "low": 8.1800003052,
+    "close": 8.3999996185,
+    "volume": 14400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.4499998093,
+    "high": 8.75,
+    "low": 8.4499998093,
+    "close": 8.6999998093,
+    "volume": 21140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.6000003815,
+    "high": 8.6000003815,
+    "low": 8.1000003815,
+    "close": 8.3000001907,
+    "volume": 27640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.4499998093,
+    "high": 8.6499996185,
+    "low": 8.3000001907,
+    "close": 8.3500003815,
+    "volume": 17640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.25,
+    "high": 8.6000003815,
+    "low": 8.25,
+    "close": 8.3999996185,
+    "volume": 21940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.5,
+    "high": 9.1999998093,
+    "low": 8.25,
+    "close": 8.6000003815,
+    "volume": 44320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.4499998093,
+    "high": 9.0,
+    "low": 8.3000001907,
+    "close": 8.9499998093,
+    "volume": 42620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.8000001907,
+    "high": 8.8999996185,
+    "low": 8.3500003815,
+    "close": 8.3999996185,
+    "volume": 35800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.5,
+    "high": 8.5,
+    "low": 8.1999998093,
+    "close": 8.3500003815,
+    "volume": 19560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.25,
+    "high": 8.3500003815,
+    "low": 7.9000000954,
+    "close": 8.0500001907,
+    "volume": 20480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.0,
+    "high": 8.1000003815,
+    "low": 7.8499999046,
+    "close": 7.9499998093,
+    "volume": 13440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.25,
+    "high": 8.3500003815,
+    "low": 7.9000000954,
+    "close": 8.1499996185,
+    "volume": 20420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.0,
+    "high": 8.0500001907,
+    "low": 7.8499999046,
+    "close": 7.9499998093,
+    "volume": 23960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.0,
+    "high": 8.6000003815,
+    "low": 7.6999998093,
+    "close": 8.3000001907,
+    "volume": 46460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1999998093,
+    "high": 8.3000001907,
+    "low": 8.0500001907,
+    "close": 8.1499996185,
+    "volume": 10240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1000003815,
+    "high": 8.3999996185,
+    "low": 8.0500001907,
+    "close": 8.1999998093,
+    "volume": 17900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.25,
+    "high": 8.3000001907,
+    "low": 8.0500001907,
+    "close": 8.1000003815,
+    "volume": 9620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1499996185,
+    "high": 8.4499998093,
+    "low": 8.0,
+    "close": 8.1999998093,
+    "volume": 24120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,11,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.3000001907,
+    "high": 8.5,
+    "low": 8.1000003815,
+    "close": 8.3500003815,
+    "volume": 8680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.3000001907,
+    "high": 8.5,
+    "low": 8.1000003815,
+    "close": 8.1999998093,
+    "volume": 15120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1999998093,
+    "high": 8.5,
+    "low": 7.8649997711,
+    "close": 8.0500001907,
+    "volume": 13520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.0,
+    "high": 8.1499996185,
+    "low": 7.8499999046,
+    "close": 7.9000000954,
+    "volume": 16540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.9000000954,
+    "high": 7.9499998093,
+    "low": 7.5999999046,
+    "close": 7.6999998093,
+    "volume": 18760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6999998093,
+    "high": 7.8499999046,
+    "low": 7.6500000954,
+    "close": 7.75,
+    "volume": 13880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.25,
+    "high": 8.9499998093,
+    "low": 7.9000000954,
+    "close": 8.4499998093,
+    "volume": 74260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.3999996185,
+    "high": 8.3999996185,
+    "low": 7.9499998093,
+    "close": 8.3000001907,
+    "volume": 22760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1999998093,
+    "high": 8.25,
+    "low": 8.0,
+    "close": 8.1000003815,
+    "volume": 8480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.0500001907,
+    "high": 8.1700000763,
+    "low": 7.8000001907,
+    "close": 7.8499999046,
+    "volume": 15940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.75,
+    "high": 7.9000000954,
+    "low": 7.5,
+    "close": 7.5999999046,
+    "volume": 26000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6999998093,
+    "high": 7.6999998093,
+    "low": 7.25,
+    "close": 7.3499999046,
+    "volume": 26260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.3000001907,
+    "high": 7.3499999046,
+    "low": 7.0999999046,
+    "close": 7.1999998093,
+    "volume": 12520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.3000001907,
+    "high": 7.3000001907,
+    "low": 6.6999998093,
+    "close": 6.75,
+    "volume": 51600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9000000954,
+    "high": 6.9299998283,
+    "low": 6.3000001907,
+    "close": 6.4000000954,
+    "volume": 41940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5,
+    "high": 6.75,
+    "low": 6.3499999046,
+    "close": 6.5999999046,
+    "volume": 34960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9000000954,
+    "high": 6.9000000954,
+    "low": 6.25,
+    "close": 6.5,
+    "volume": 31600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5500001907,
+    "high": 7.0999999046,
+    "low": 6.5500001907,
+    "close": 6.9499998093,
+    "volume": 39080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9299998283,
+    "high": 6.9499998093,
+    "low": 6.6999998093,
+    "close": 6.9000000954,
+    "volume": 26040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.1050000191,
+    "low": 6.5,
+    "close": 6.8499999046,
+    "volume": 34080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.8499999046,
+    "high": 7.5,
+    "low": 6.5,
+    "close": 7.3000001907,
+    "volume": 65920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2024,12,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.5,
+    "high": 8.4499998093,
+    "low": 6.9499998093,
+    "close": 7.6500000954,
+    "volume": 128500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.5,
+    "high": 7.9499998093,
+    "low": 7.4499998093,
+    "close": 7.4499998093,
+    "volume": 38080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6500000954,
+    "high": 8.0550003052,
+    "low": 7.5,
+    "close": 7.8499999046,
+    "volume": 38940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.1999998093,
+    "high": 8.5,
+    "low": 7.8499999046,
+    "close": 8.25,
+    "volume": 81660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.3500003815,
+    "high": 8.3500003815,
+    "low": 7.7849998474,
+    "close": 8.0500001907,
+    "volume": 18100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.9499998093,
+    "high": 8.0,
+    "low": 7.4499998093,
+    "close": 7.5999999046,
+    "volume": 10540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6999998093,
+    "high": 7.6999998093,
+    "low": 7.1500000954,
+    "close": 7.3499999046,
+    "volume": 12080.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,01,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1500000954,
+    "high": 7.3000001907,
+    "low": 6.75,
+    "close": 7.0999999046,
+    "volume": 43020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0500001907,
+    "high": 7.1500000954,
+    "low": 6.8000001907,
+    "close": 7.0500001907,
+    "volume": 12780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0999999046,
+    "high": 7.4050002098,
+    "low": 7.0500001907,
+    "close": 7.3499999046,
+    "volume": 23420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.4499998093,
+    "high": 7.5,
+    "low": 7.0500001907,
+    "close": 7.1999998093,
+    "volume": 31440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1999998093,
+    "high": 7.4000000954,
+    "low": 7.0700001717,
+    "close": 7.3499999046,
+    "volume": 14640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.25,
+    "high": 7.6500000954,
+    "low": 7.2199997902,
+    "close": 7.4000000954,
+    "volume": 17580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.4000000954,
+    "high": 7.6500000954,
+    "low": 7.1999998093,
+    "close": 7.1999998093,
+    "volume": 33980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1999998093,
+    "high": 7.4650001526,
+    "low": 7.1500000954,
+    "close": 7.4000000954,
+    "volume": 16040.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,01,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.4000000954,
+    "high": 7.9499998093,
+    "low": 7.3499999046,
+    "close": 7.8000001907,
+    "volume": 16140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.8000001907,
+    "high": 8.1499996185,
+    "low": 7.5999999046,
+    "close": 7.75,
+    "volume": 30800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.6500000954,
+    "high": 7.8449997902,
+    "low": 7.3000001907,
+    "close": 7.3499999046,
+    "volume": 19520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.4250001907,
+    "high": 7.6999998093,
+    "low": 7.1500000954,
+    "close": 7.25,
+    "volume": 16320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.4000000954,
+    "high": 7.4000000954,
+    "low": 7.0999999046,
+    "close": 7.1500000954,
+    "volume": 12000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,01,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.3299999237,
+    "low": 7.0,
+    "close": 7.0500001907,
+    "volume": 10520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9000000954,
+    "high": 7.1500000954,
+    "low": 6.5,
+    "close": 6.9000000954,
+    "volume": 15860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9499998093,
+    "high": 7.1500000954,
+    "low": 6.8000001907,
+    "close": 7.0500001907,
+    "volume": 6520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9000000954,
+    "high": 7.25,
+    "low": 6.9000000954,
+    "close": 7.0,
+    "volume": 11580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.3000001907,
+    "low": 7.0,
+    "close": 7.0999999046,
+    "volume": 12280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0999999046,
+    "high": 7.25,
+    "low": 7.0,
+    "close": 7.0500001907,
+    "volume": 10460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.25,
+    "high": 7.25,
+    "low": 7.0,
+    "close": 7.0999999046,
+    "volume": 8360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.0999999046,
+    "low": 6.9000000954,
+    "close": 7.0,
+    "volume": 6160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1100001335,
+    "high": 7.1500000954,
+    "low": 7.0500001907,
+    "close": 7.0500001907,
+    "volume": 3900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.25,
+    "low": 7.0,
+    "close": 7.0999999046,
+    "volume": 5580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.3249998093,
+    "low": 7.0,
+    "close": 7.1500000954,
+    "volume": 10820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0999999046,
+    "high": 7.1500000954,
+    "low": 7.0500001907,
+    "close": 7.0999999046,
+    "volume": 6400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1500000954,
+    "high": 7.1999998093,
+    "low": 7.0500001907,
+    "close": 7.0599999428,
+    "volume": 3860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1500000954,
+    "high": 7.1500000954,
+    "low": 6.9499998093,
+    "close": 7.0,
+    "volume": 6280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0549998283,
+    "high": 7.1500000954,
+    "low": 6.9499998093,
+    "close": 7.0,
+    "volume": 12220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.1300001144,
+    "low": 6.8000001907,
+    "close": 6.9899997711,
+    "volume": 10000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.8499999046,
+    "high": 6.8499999046,
+    "low": 6.5500001907,
+    "close": 6.6999998093,
+    "volume": 12180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9000000954,
+    "high": 6.9000000954,
+    "low": 6.5500001907,
+    "close": 6.75,
+    "volume": 14740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9499998093,
+    "high": 6.9499998093,
+    "low": 6.6500000954,
+    "close": 6.6750001907,
+    "volume": 7880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,02,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5999999046,
+    "high": 6.6999998093,
+    "low": 6.4499998093,
+    "close": 6.4499998093,
+    "volume": 16780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5,
+    "high": 6.5999999046,
+    "low": 6.0999999046,
+    "close": 6.1500000954,
+    "volume": 10560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0500001907,
+    "high": 6.1750001907,
+    "low": 5.8249998093,
+    "close": 6.0999999046,
+    "volume": 20040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.3499999046,
+    "low": 6.1750001907,
+    "close": 6.3499999046,
+    "volume": 4580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.2550001144,
+    "low": 6.1149997711,
+    "close": 6.1750001907,
+    "volume": 5500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.3000001907,
+    "low": 6.0999999046,
+    "close": 6.1750001907,
+    "volume": 6960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.2150001526,
+    "high": 6.25,
+    "low": 5.8000001907,
+    "close": 5.8499999046,
+    "volume": 11780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9000000954,
+    "high": 6.0450000763,
+    "low": 5.6449999809,
+    "close": 5.75,
+    "volume": 31720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9250001907,
+    "high": 5.9250001907,
+    "low": 5.75,
+    "close": 5.7899999619,
+    "volume": 7540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 5.9000000954,
+    "low": 5.8000001907,
+    "close": 5.8499999046,
+    "volume": 8640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.875,
+    "high": 6.0149998665,
+    "low": 5.8000001907,
+    "close": 5.9600000381,
+    "volume": 12080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0999999046,
+    "high": 6.1999998093,
+    "low": 5.9749999046,
+    "close": 6.0749998093,
+    "volume": 10020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0500001907,
+    "high": 6.6999998093,
+    "low": 6.0,
+    "close": 6.5900001526,
+    "volume": 21600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5,
+    "high": 6.6500000954,
+    "low": 6.125,
+    "close": 6.5,
+    "volume": 12720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5,
+    "high": 6.5,
+    "low": 6.0999999046,
+    "close": 6.25,
+    "volume": 6620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0999999046,
+    "high": 6.3499999046,
+    "low": 6.0949997902,
+    "close": 6.3499999046,
+    "volume": 8240.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,03,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.5999999046,
+    "low": 6.25,
+    "close": 6.4000000954,
+    "volume": 10880.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,03,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5500001907,
+    "high": 6.5999999046,
+    "low": 6.4149999619,
+    "close": 6.5949997902,
+    "volume": 7980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5999999046,
+    "high": 6.6500000954,
+    "low": 6.5,
+    "close": 6.6500000954,
+    "volume": 6880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.75,
+    "high": 6.75,
+    "low": 6.4000000954,
+    "close": 6.5,
+    "volume": 6760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3499999046,
+    "high": 6.6500000954,
+    "low": 6.3499999046,
+    "close": 6.4499998093,
+    "volume": 7640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,03,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4250001907,
+    "high": 6.4250001907,
+    "low": 6.0500001907,
+    "close": 6.1999998093,
+    "volume": 6780.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,04,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.4499998093,
+    "low": 6.1999998093,
+    "close": 6.25,
+    "volume": 5400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.6500000954,
+    "low": 6.1500000954,
+    "close": 6.4000000954,
+    "volume": 16300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0999999046,
+    "high": 6.3000001907,
+    "low": 6.0,
+    "close": 6.0500001907,
+    "volume": 11260.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,04,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9000000954,
+    "high": 5.9600000381,
+    "low": 5.5500001907,
+    "close": 5.6500000954,
+    "volume": 21080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5,
+    "high": 5.5999999046,
+    "low": 5.25,
+    "close": 5.4000000954,
+    "volume": 25720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5,
+    "high": 5.6999998093,
+    "low": 5.1999998093,
+    "close": 5.1999998093,
+    "volume": 20400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.6500000954,
+    "low": 5.0,
+    "close": 5.5,
+    "volume": 12920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4499998093,
+    "high": 6.0,
+    "low": 5.4499998093,
+    "close": 5.5749998093,
+    "volume": 23280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5999999046,
+    "high": 5.8000001907,
+    "low": 5.3000001907,
+    "close": 5.5500001907,
+    "volume": 12480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5549998283,
+    "high": 5.75,
+    "low": 5.0,
+    "close": 5.7449998856,
+    "volume": 28680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6999998093,
+    "high": 6.1999998093,
+    "low": 5.5999999046,
+    "close": 6.0500001907,
+    "volume": 26620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9499998093,
+    "high": 6.1500000954,
+    "low": 5.8000001907,
+    "close": 5.8449997902,
+    "volume": 10520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8249998093,
+    "high": 6.0,
+    "low": 5.75,
+    "close": 5.8499999046,
+    "volume": 10660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6999998093,
+    "high": 5.9000000954,
+    "low": 5.5999999046,
+    "close": 5.6500000954,
+    "volume": 5300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5,
+    "high": 5.6999998093,
+    "low": 5.5,
+    "close": 5.5500001907,
+    "volume": 5180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8000001907,
+    "high": 5.9000000954,
+    "low": 5.5999999046,
+    "close": 5.75,
+    "volume": 9120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 6.25,
+    "low": 5.7899999619,
+    "close": 6.0999999046,
+    "volume": 10160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 6.0500001907,
+    "low": 5.8499999046,
+    "close": 5.9949998856,
+    "volume": 1540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9000000954,
+    "high": 6.1449999809,
+    "low": 5.9000000954,
+    "close": 5.9499998093,
+    "volume": 4760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0500001907,
+    "high": 6.0500001907,
+    "low": 5.75,
+    "close": 5.8000001907,
+    "volume": 3040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,04,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9749999046,
+    "high": 5.9749999046,
+    "low": 5.6649999619,
+    "close": 5.7750000954,
+    "volume": 3360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9000000954,
+    "high": 5.9450001717,
+    "low": 5.6999998093,
+    "close": 5.7750000954,
+    "volume": 6620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 5.9499998093,
+    "low": 5.8000001907,
+    "close": 5.8449997902,
+    "volume": 5380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8000001907,
+    "high": 5.9050002098,
+    "low": 5.5999999046,
+    "close": 5.5999999046,
+    "volume": 5180.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,05,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5999999046,
+    "high": 5.75,
+    "low": 5.5500001907,
+    "close": 5.6500000954,
+    "volume": 8480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 5.9000000954,
+    "low": 5.6500000954,
+    "close": 5.6999998093,
+    "volume": 12120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6500000954,
+    "high": 5.9499998093,
+    "low": 5.5,
+    "close": 5.8499999046,
+    "volume": 7280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8800001144,
+    "high": 6.1500000954,
+    "low": 5.75,
+    "close": 6.0500001907,
+    "volume": 10860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5,
+    "high": 6.75,
+    "low": 6.25,
+    "close": 6.6399998665,
+    "volume": 36720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.6999998093,
+    "high": 6.7600002289,
+    "low": 6.4000000954,
+    "close": 6.75,
+    "volume": 28520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5999999046,
+    "high": 6.9499998093,
+    "low": 6.5999999046,
+    "close": 6.875,
+    "volume": 10840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9499998093,
+    "high": 6.9499998093,
+    "low": 6.5,
+    "close": 6.5,
+    "volume": 13060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.8000001907,
+    "high": 6.8949999809,
+    "low": 6.5,
+    "close": 6.6999998093,
+    "volume": 13940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.6999998093,
+    "high": 6.8150000572,
+    "low": 6.5500001907,
+    "close": 6.6999998093,
+    "volume": 5240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9000000954,
+    "high": 6.9000000954,
+    "low": 6.5500001907,
+    "close": 6.6500000954,
+    "volume": 5480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5,
+    "high": 6.7649998665,
+    "low": 6.2550001144,
+    "close": 6.3249998093,
+    "volume": 12000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3499999046,
+    "high": 6.4000000954,
+    "low": 6.3000001907,
+    "close": 6.4000000954,
+    "volume": 3320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4000000954,
+    "high": 6.4499998093,
+    "low": 6.0500001907,
+    "close": 6.3499999046,
+    "volume": 6020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5,
+    "high": 6.5,
+    "low": 6.1999998093,
+    "close": 6.375,
+    "volume": 6320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3000001907,
+    "high": 6.3150000572,
+    "low": 5.9000000954,
+    "close": 6.25,
+    "volume": 8580.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,05,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.3499999046,
+    "low": 6.1500000954,
+    "close": 6.1900000572,
+    "volume": 10560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,05,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0749998093,
+    "high": 6.25,
+    "low": 6.0500001907,
+    "close": 6.25,
+    "volume": 10960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.25,
+    "low": 6.0,
+    "close": 6.0949997902,
+    "volume": 7660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0999999046,
+    "high": 6.1999998093,
+    "low": 6.0500001907,
+    "close": 6.1900000572,
+    "volume": 11000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 7.3499999046,
+    "low": 6.1999998093,
+    "close": 6.8200001717,
+    "volume": 59860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.1999998093,
+    "low": 6.0999999046,
+    "close": 6.25,
+    "volume": 33540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.4000000954,
+    "low": 6.0500001907,
+    "close": 6.1999998093,
+    "volume": 11420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.3000001907,
+    "low": 6.1599998474,
+    "close": 6.25,
+    "volume": 10680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.6999998093,
+    "low": 6.1500000954,
+    "close": 6.6500000954,
+    "volume": 22880.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,06,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5999999046,
+    "high": 6.7150001526,
+    "low": 6.5500001907,
+    "close": 6.5749998093,
+    "volume": 6980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.5999999046,
+    "high": 6.5999999046,
+    "low": 6.3499999046,
+    "close": 6.4000000954,
+    "volume": 8320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4749999046,
+    "high": 6.4749999046,
+    "low": 6.25,
+    "close": 6.25,
+    "volume": 3020.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,06,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.3499999046,
+    "low": 6.1550002098,
+    "close": 6.25,
+    "volume": 3900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.4499998093,
+    "low": 6.1999998093,
+    "close": 6.25,
+    "volume": 2640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.3499999046,
+    "low": 6.1500000954,
+    "close": 6.1999998093,
+    "volume": 4740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.25,
+    "low": 6.0500001907,
+    "close": 6.0999999046,
+    "volume": 6460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0,
+    "high": 6.0,
+    "low": 5.8499999046,
+    "close": 5.8499999046,
+    "volume": 6920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6999998093,
+    "high": 6.1500000954,
+    "low": 5.6999998093,
+    "close": 5.9499998093,
+    "volume": 5460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0500001907,
+    "high": 6.5999999046,
+    "low": 6.0500001907,
+    "close": 6.4250001907,
+    "volume": 16200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 6.2449998856,
+    "low": 5.8499999046,
+    "close": 6.1500000954,
+    "volume": 10060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.5999999046,
+    "low": 6.1500000954,
+    "close": 6.1999998093,
+    "volume": 9800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,06,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.3049998283,
+    "low": 5.9600000381,
+    "close": 6.125,
+    "volume": 10220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.3499999046,
+    "low": 6.0999999046,
+    "close": 6.1999998093,
+    "volume": 11260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1399998665,
+    "high": 6.3499999046,
+    "low": 6.0999999046,
+    "close": 6.2449998856,
+    "volume": 5620.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,07,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3000001907,
+    "high": 6.4499998093,
+    "low": 6.0,
+    "close": 6.25,
+    "volume": 11680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4000000954,
+    "high": 6.4499998093,
+    "low": 6.1500000954,
+    "close": 6.1999998093,
+    "volume": 8960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.4499998093,
+    "low": 6.1999998093,
+    "close": 6.3499999046,
+    "volume": 17140.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,07,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4499998093,
+    "high": 6.4650001526,
+    "low": 6.3000001907,
+    "close": 6.4000000954,
+    "volume": 9040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3499999046,
+    "high": 6.4949998856,
+    "low": 6.25,
+    "close": 6.4000000954,
+    "volume": 5160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4000000954,
+    "high": 6.4000000954,
+    "low": 6.0,
+    "close": 6.25,
+    "volume": 16400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4499998093,
+    "high": 6.4499998093,
+    "low": 6.0,
+    "close": 6.1750001907,
+    "volume": 5280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.1999998093,
+    "low": 6.0500001907,
+    "close": 6.0500001907,
+    "volume": 8600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.25,
+    "low": 6.0,
+    "close": 6.1500000954,
+    "volume": 12020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.2449998856,
+    "low": 6.0500001907,
+    "close": 6.0999999046,
+    "volume": 18580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0999999046,
+    "high": 6.1500000954,
+    "low": 5.9000000954,
+    "close": 6.0949997902,
+    "volume": 11840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0500001907,
+    "high": 6.1999998093,
+    "low": 6.0,
+    "close": 6.0999999046,
+    "volume": 10560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0999999046,
+    "high": 6.1999998093,
+    "low": 6.0199999809,
+    "close": 6.1950001717,
+    "volume": 5760.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,07,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.3000001907,
+    "low": 6.0999999046,
+    "close": 6.2950000763,
+    "volume": 7560.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,07,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.2950000763,
+    "high": 6.3000001907,
+    "low": 6.0999999046,
+    "close": 6.1500000954,
+    "volume": 8020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1149997711,
+    "high": 6.3000001907,
+    "low": 6.0500001907,
+    "close": 6.125,
+    "volume": 2500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0999999046,
+    "high": 6.0999999046,
+    "low": 5.9600000381,
+    "close": 6.0500001907,
+    "volume": 3400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9499998093,
+    "high": 6.0,
+    "low": 5.75,
+    "close": 5.75,
+    "volume": 8440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5999999046,
+    "high": 5.7350001335,
+    "low": 5.5500001907,
+    "close": 5.5949997902,
+    "volume": 3560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,07,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5500001907,
+    "high": 5.8000001907,
+    "low": 5.5250000954,
+    "close": 5.75,
+    "volume": 5960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.75,
+    "high": 5.75,
+    "low": 5.3499999046,
+    "close": 5.5999999046,
+    "volume": 13280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5999999046,
+    "high": 5.8000001907,
+    "low": 5.4699997902,
+    "close": 5.5999999046,
+    "volume": 11220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6050000191,
+    "high": 5.8499999046,
+    "low": 5.6050000191,
+    "close": 5.6950001717,
+    "volume": 6500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.7049999237,
+    "high": 5.8499999046,
+    "low": 5.4499998093,
+    "close": 5.7950000763,
+    "volume": 8460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6999998093,
+    "high": 5.8499999046,
+    "low": 5.6500000954,
+    "close": 5.6999998093,
+    "volume": 6600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6500000954,
+    "high": 5.6999998093,
+    "low": 5.5399999619,
+    "close": 5.6799998283,
+    "volume": 5020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5,
+    "high": 5.75,
+    "low": 5.5,
+    "close": 5.6999998093,
+    "volume": 6840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6500000954,
+    "high": 5.8000001907,
+    "low": 5.6500000954,
+    "close": 5.7249999046,
+    "volume": 5640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.7049999237,
+    "high": 5.75,
+    "low": 5.6500000954,
+    "close": 5.75,
+    "volume": 2980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6500000954,
+    "high": 5.9949998856,
+    "low": 5.6500000954,
+    "close": 5.8550000191,
+    "volume": 5140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.7049999237,
+    "high": 5.9000000954,
+    "low": 5.6999998093,
+    "close": 5.9000000954,
+    "volume": 3400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.75,
+    "high": 5.9499998093,
+    "low": 5.75,
+    "close": 5.8000001907,
+    "volume": 4800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9000000954,
+    "high": 5.9450001717,
+    "low": 5.8499999046,
+    "close": 5.8499999046,
+    "volume": 4600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8449997902,
+    "high": 5.8499999046,
+    "low": 5.75,
+    "close": 5.8000001907,
+    "volume": 3480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8000001907,
+    "high": 5.8499999046,
+    "low": 5.6999998093,
+    "close": 5.8499999046,
+    "volume": 2980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.875,
+    "high": 5.9250001907,
+    "low": 5.8049998283,
+    "close": 5.9000000954,
+    "volume": 2980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 5.875,
+    "low": 5.6500000954,
+    "close": 5.75,
+    "volume": 3520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3000001907,
+    "high": 6.3000001907,
+    "low": 5.75,
+    "close": 5.875,
+    "volume": 12260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0,
+    "high": 6.0,
+    "low": 5.8000001907,
+    "close": 5.8499999046,
+    "volume": 2540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9800000191,
+    "high": 6.0,
+    "low": 5.75,
+    "close": 5.9000000954,
+    "volume": 8100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,08,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.75,
+    "high": 5.8499999046,
+    "low": 5.75,
+    "close": 5.8000001907,
+    "volume": 4060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6500000954,
+    "high": 5.8499999046,
+    "low": 5.6500000954,
+    "close": 5.8499999046,
+    "volume": 3040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 5.8499999046,
+    "low": 5.8000001907,
+    "close": 5.8499999046,
+    "volume": 3040.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,09,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8049998283,
+    "high": 5.8499999046,
+    "low": 5.7550001144,
+    "close": 5.8000001907,
+    "volume": 2020.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,09,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.75,
+    "high": 5.9000000954,
+    "low": 5.75,
+    "close": 5.75,
+    "volume": 3600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8000001907,
+    "high": 5.8499999046,
+    "low": 5.6999998093,
+    "close": 5.8000001907,
+    "volume": 5580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.4000000954,
+    "low": 5.8499999046,
+    "close": 6.1999998093,
+    "volume": 59720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.6500000954,
+    "high": 16.6499996185,
+    "low": 6.6500000954,
+    "close": 9.25,
+    "volume": 9302060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.8000001907,
+    "high": 7.8000001907,
+    "low": 6.75,
+    "close": 7.25,
+    "volume": 360220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0500001907,
+    "high": 7.1999998093,
+    "low": 6.5500001907,
+    "close": 6.75,
+    "volume": 101900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.6500000954,
+    "high": 6.7550001144,
+    "low": 6.4499998093,
+    "close": 6.4499998093,
+    "volume": 64080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3000001907,
+    "high": 7.3499999046,
+    "low": 6.3000001907,
+    "close": 6.75,
+    "volume": 135500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.75,
+    "high": 7.1999998093,
+    "low": 6.5999999046,
+    "close": 6.8249998093,
+    "volume": 42780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.75,
+    "high": 7.1500000954,
+    "low": 6.75,
+    "close": 7.0500001907,
+    "volume": 31900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.8000001907,
+    "high": 7.6999998093,
+    "low": 6.8000001907,
+    "close": 7.4000000954,
+    "volume": 100620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.5,
+    "high": 7.6300001144,
+    "low": 7.25,
+    "close": 7.25,
+    "volume": 22280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1999998093,
+    "high": 7.3000001907,
+    "low": 6.5500001907,
+    "close": 6.5999999046,
+    "volume": 51080.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,09,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.75,
+    "high": 6.9499998093,
+    "low": 6.6500000954,
+    "close": 6.6999998093,
+    "volume": 19140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.75,
+    "high": 6.8499999046,
+    "low": 6.3499999046,
+    "close": 6.4499998093,
+    "volume": 21720.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,09,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.6399998665,
+    "high": 6.6399998665,
+    "low": 6.25,
+    "close": 6.4000000954,
+    "volume": 9620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3000001907,
+    "high": 6.8000001907,
+    "low": 6.3000001907,
+    "close": 6.5999999046,
+    "volume": 19340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,09,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.6999998093,
+    "high": 6.6999998093,
+    "low": 6.3499999046,
+    "close": 6.4499998093,
+    "volume": 11440.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,10,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4499998093,
+    "high": 6.5949997902,
+    "low": 6.3000001907,
+    "close": 6.4499998093,
+    "volume": 20280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3499999046,
+    "high": 6.5500001907,
+    "low": 6.3499999046,
+    "close": 6.4000000954,
+    "volume": 8660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4050002098,
+    "high": 6.5050001144,
+    "low": 6.3049998283,
+    "close": 6.5,
+    "volume": 17260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4499998093,
+    "high": 6.6500000954,
+    "low": 6.0999999046,
+    "close": 6.3249998093,
+    "volume": 52280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4149999619,
+    "high": 6.5999999046,
+    "low": 6.3499999046,
+    "close": 6.4000000954,
+    "volume": 16880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.5,
+    "low": 6.1999998093,
+    "close": 6.3499999046,
+    "volume": 14580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3200001717,
+    "high": 7.4000000954,
+    "low": 6.3200001717,
+    "close": 6.8249998093,
+    "volume": 65120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9450001717,
+    "high": 7.4000000954,
+    "low": 6.1999998093,
+    "close": 6.4499998093,
+    "volume": 49020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4000000954,
+    "high": 6.4749999046,
+    "low": 6.0999999046,
+    "close": 6.3000001907,
+    "volume": 19040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.4000000954,
+    "high": 6.5999999046,
+    "low": 6.1999998093,
+    "close": 6.25,
+    "volume": 17940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.8150000572,
+    "low": 6.1999998093,
+    "close": 6.4000000954,
+    "volume": 19500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.5300002098,
+    "low": 6.25,
+    "close": 6.25,
+    "volume": 9120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.25,
+    "high": 6.25,
+    "low": 6.0,
+    "close": 6.0500001907,
+    "volume": 14860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1500000954,
+    "high": 6.1999998093,
+    "low": 5.9250001907,
+    "close": 6.0999999046,
+    "volume": 15780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0500001907,
+    "high": 6.1500000954,
+    "low": 5.75,
+    "close": 5.9000000954,
+    "volume": 14920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9000000954,
+    "high": 6.1149997711,
+    "low": 5.9000000954,
+    "close": 5.9499998093,
+    "volume": 8540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0,
+    "high": 6.1500000954,
+    "low": 5.9499998093,
+    "close": 6.0500001907,
+    "volume": 7240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.3899998665,
+    "low": 6.0500001907,
+    "close": 6.1999998093,
+    "volume": 21420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3499999046,
+    "high": 6.3499999046,
+    "low": 5.9499998093,
+    "close": 6.0500001907,
+    "volume": 23920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9000000954,
+    "high": 6.0999999046,
+    "low": 5.9000000954,
+    "close": 6.0,
+    "volume": 3960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1100001335,
+    "high": 6.1100001335,
+    "low": 5.9000000954,
+    "close": 6.0,
+    "volume": 17700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0,
+    "high": 6.0500001907,
+    "low": 5.8499999046,
+    "close": 5.9499998093,
+    "volume": 3860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,10,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.1999998093,
+    "high": 6.1999998093,
+    "low": 5.5,
+    "close": 6.0,
+    "volume": 27760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0,
+    "high": 6.0,
+    "low": 5.5,
+    "close": 5.75,
+    "volume": 20560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8000001907,
+    "high": 5.8000001907,
+    "low": 5.5999999046,
+    "close": 5.6500000954,
+    "volume": 6580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8499999046,
+    "high": 5.8600001335,
+    "low": 5.6999998093,
+    "close": 5.6999998093,
+    "volume": 13640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8000001907,
+    "high": 5.8000001907,
+    "low": 5.5,
+    "close": 5.5500001907,
+    "volume": 6620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5,
+    "high": 5.5999999046,
+    "low": 5.4000000954,
+    "close": 5.5,
+    "volume": 11840.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4499998093,
+    "high": 5.75,
+    "low": 5.4499998093,
+    "close": 5.5500001907,
+    "volume": 3740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5500001907,
+    "high": 5.5500001907,
+    "low": 5.0,
+    "close": 5.3000001907,
+    "volume": 16080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.5500001907,
+    "low": 5.1999998093,
+    "close": 5.4250001907,
+    "volume": 7640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4499998093,
+    "high": 5.4499998093,
+    "low": 5.25,
+    "close": 5.3000001907,
+    "volume": 5260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.3499999046,
+    "low": 5.1500000954,
+    "close": 5.25,
+    "volume": 13160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.4499998093,
+    "low": 5.1999998093,
+    "close": 5.3000001907,
+    "volume": 11500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.4000000954,
+    "low": 5.25,
+    "close": 5.3000001907,
+    "volume": 9060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.3000001907,
+    "low": 5.1500000954,
+    "close": 5.1999998093,
+    "volume": 6600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.3499999046,
+    "low": 5.1500000954,
+    "close": 5.25,
+    "volume": 12460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.3499999046,
+    "low": 5.0999999046,
+    "close": 5.3499999046,
+    "volume": 20440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.3499999046,
+    "low": 5.1999998093,
+    "close": 5.2750000954,
+    "volume": 7780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.4499998093,
+    "low": 5.2899999619,
+    "close": 5.3499999046,
+    "volume": 13100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1999998093,
+    "high": 5.4499998093,
+    "low": 5.1999998093,
+    "close": 5.4250001907,
+    "volume": 8000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,11,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5399999619,
+    "high": 5.5999999046,
+    "low": 5.4000000954,
+    "close": 5.5500001907,
+    "volume": 6680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.5500001907,
+    "low": 5.0999999046,
+    "close": 5.5500001907,
+    "volume": 3220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5500001907,
+    "high": 5.5500001907,
+    "low": 5.4000000954,
+    "close": 5.4000000954,
+    "volume": 4500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5,
+    "high": 5.5,
+    "low": 5.3000001907,
+    "close": 5.5,
+    "volume": 5820.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,12,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.4949998856,
+    "low": 5.3499999046,
+    "close": 5.4000000954,
+    "volume": 5300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4499998093,
+    "high": 5.5,
+    "low": 5.4000000954,
+    "close": 5.5,
+    "volume": 7640.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2025,12,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5999999046,
+    "high": 5.6999998093,
+    "low": 5.5,
+    "close": 5.6750001907,
+    "volume": 6360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5999999046,
+    "high": 5.75,
+    "low": 5.5999999046,
+    "close": 5.6500000954,
+    "volume": 3200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.6500000954,
+    "high": 6.1999998093,
+    "low": 5.6500000954,
+    "close": 6.0,
+    "volume": 21400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.9499998093,
+    "high": 6.0500001907,
+    "low": 5.5,
+    "close": 5.9000000954,
+    "volume": 18220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.75,
+    "high": 5.8850002289,
+    "low": 5.5999999046,
+    "close": 5.75,
+    "volume": 5480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5500001907,
+    "high": 5.8200001717,
+    "low": 5.5,
+    "close": 5.5500001907,
+    "volume": 6520.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2025,12,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5999999046,
+    "high": 5.8499999046,
+    "low": 5.4000000954,
+    "close": 5.5,
+    "volume": 7240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4749999046,
+    "high": 5.5250000954,
+    "low": 5.3249998093,
+    "close": 5.3249998093,
+    "volume": 9800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3350000381,
+    "high": 5.4499998093,
+    "low": 5.3249998093,
+    "close": 5.4250001907,
+    "volume": 2640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5149998665,
+    "high": 5.5149998665,
+    "low": 4.7049999237,
+    "close": 5.3000001907,
+    "volume": 33200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.3499999046,
+    "low": 5.25,
+    "close": 5.3499999046,
+    "volume": 7580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.3000001907,
+    "low": 5.25,
+    "close": 5.2750000954,
+    "volume": 5160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.3000001907,
+    "low": 5.1999998093,
+    "close": 5.1999998093,
+    "volume": 2100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1999998093,
+    "high": 5.3499999046,
+    "low": 5.1500000954,
+    "close": 5.25,
+    "volume": 5200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.3150000572,
+    "low": 5.1500000954,
+    "close": 5.1750001907,
+    "volume": 14320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.1500000954,
+    "low": 5.0999999046,
+    "close": 5.1500000954,
+    "volume": 6400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2025,12,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.1300001144,
+    "low": 5.0,
+    "close": 5.0250000954,
+    "volume": 14180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0500001907,
+    "high": 5.0999999046,
+    "low": 5.0,
+    "close": 5.0500001907,
+    "volume": 4960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0500001907,
+    "high": 5.1500000954,
+    "low": 5.0,
+    "close": 5.0999999046,
+    "volume": 3980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.25,
+    "low": 5.1500000954,
+    "close": 5.1750001907,
+    "volume": 2480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.25,
+    "low": 5.1500000954,
+    "close": 5.1500000954,
+    "volume": 2100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.3000001907,
+    "low": 5.1500000954,
+    "close": 5.25,
+    "volume": 3260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.3000001907,
+    "low": 5.1500000954,
+    "close": 5.25,
+    "volume": 2780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.3499999046,
+    "low": 5.0999999046,
+    "close": 5.1500000954,
+    "volume": 13720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.1350002289,
+    "low": 5.0500001907,
+    "close": 5.0500001907,
+    "volume": 5300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.25,
+    "low": 5.1500000954,
+    "close": 5.1500000954,
+    "volume": 3340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1999998093,
+    "high": 5.1999998093,
+    "low": 5.0,
+    "close": 5.0500001907,
+    "volume": 6940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.3000001907,
+    "low": 5.0500001907,
+    "close": 5.1500000954,
+    "volume": 22340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.25,
+    "low": 5.0500001907,
+    "close": 5.0999999046,
+    "volume": 9760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.75,
+    "low": 5.25,
+    "close": 5.3499999046,
+    "volume": 33000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.3000001907,
+    "low": 5.1649999619,
+    "close": 5.25,
+    "volume": 4320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.375,
+    "low": 5.0500001907,
+    "close": 5.1500000954,
+    "volume": 6120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.3000001907,
+    "low": 5.0,
+    "close": 5.0,
+    "volume": 23080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0500001907,
+    "high": 5.1500000954,
+    "low": 5.0,
+    "close": 5.0,
+    "volume": 14400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0500001907,
+    "high": 5.1500000954,
+    "low": 5.0,
+    "close": 5.0,
+    "volume": 8340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.4000000954,
+    "low": 4.75,
+    "close": 5.3499999046,
+    "volume": 29560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,01,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1999998093,
+    "high": 5.3249998093,
+    "low": 5.1999998093,
+    "close": 5.1999998093,
+    "volume": 10980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4000000954,
+    "high": 5.4000000954,
+    "low": 5.0999999046,
+    "close": 5.1999998093,
+    "volume": 14680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.125,
+    "high": 5.1999998093,
+    "low": 5.0999999046,
+    "close": 5.0999999046,
+    "volume": 5460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.3000001907,
+    "low": 5.0,
+    "close": 5.0999999046,
+    "volume": 6820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.25,
+    "low": 5.0749998093,
+    "close": 5.1500000954,
+    "volume": 22540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.5500001907,
+    "low": 5.0999999046,
+    "close": 5.3000001907,
+    "volume": 44180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3000001907,
+    "high": 5.4499998093,
+    "low": 5.2249999046,
+    "close": 5.3000001907,
+    "volume": 9800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4000000954,
+    "high": 5.625,
+    "low": 5.25,
+    "close": 5.4000000954,
+    "volume": 25360.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.3499999046,
+    "low": 5.0999999046,
+    "close": 5.0999999046,
+    "volume": 12180.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.3000001907,
+    "low": 5.0749998093,
+    "close": 5.1500000954,
+    "volume": 13260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1750001907,
+    "high": 5.1750001907,
+    "low": 5.0999999046,
+    "close": 5.1500000954,
+    "volume": 8760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4000000954,
+    "high": 5.4000000954,
+    "low": 5.125,
+    "close": 5.1500000954,
+    "volume": 6580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1999998093,
+    "high": 5.1999998093,
+    "low": 5.1500000954,
+    "close": 5.1999998093,
+    "volume": 2120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.1500000954,
+    "low": 5.0999999046,
+    "close": 5.0999999046,
+    "volume": 3600.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,02,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.1500000954,
+    "low": 5.0999999046,
+    "close": 5.0999999046,
+    "volume": 2820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.1350002289,
+    "low": 5.0500001907,
+    "close": 5.0500001907,
+    "volume": 11420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0500001907,
+    "high": 5.1500000954,
+    "low": 5.0500001907,
+    "close": 5.0500001907,
+    "volume": 4420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.1500000954,
+    "low": 5.0500001907,
+    "close": 5.0500001907,
+    "volume": 8460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.1500000954,
+    "low": 5.0,
+    "close": 5.0500001907,
+    "volume": 11800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,02,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.0999999046,
+    "low": 5.0,
+    "close": 5.0500001907,
+    "volume": 4060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0500001907,
+    "high": 5.0999999046,
+    "low": 4.9899997711,
+    "close": 5.0,
+    "volume": 9820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0500001907,
+    "high": 5.0500001907,
+    "low": 4.9499998093,
+    "close": 4.9499998093,
+    "volume": 5640.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.9800000191,
+    "high": 5.0999999046,
+    "low": 4.9800000191,
+    "close": 5.0,
+    "volume": 7140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0749998093,
+    "high": 5.0999999046,
+    "low": 5.0,
+    "close": 5.0500001907,
+    "volume": 12100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.0999999046,
+    "low": 5.0,
+    "close": 5.0,
+    "volume": 1920.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0,
+    "high": 5.0500001907,
+    "low": 5.0,
+    "close": 5.0,
+    "volume": 3760.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0250000954,
+    "high": 5.0500001907,
+    "low": 5.0,
+    "close": 5.0,
+    "volume": 2060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.9499998093,
+    "high": 5.0500001907,
+    "low": 4.9499998093,
+    "close": 5.0,
+    "volume": 1540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0,
+    "high": 5.0999999046,
+    "low": 4.8000001907,
+    "close": 4.9050002098,
+    "volume": 22520.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0,
+    "high": 5.0500001907,
+    "low": 4.9499998093,
+    "close": 5.0,
+    "volume": 3120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0,
+    "high": 5.0,
+    "low": 4.8499999046,
+    "close": 5.0,
+    "volume": 5320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.9499998093,
+    "high": 4.9699997902,
+    "low": 4.4499998093,
+    "close": 4.4499998093,
+    "volume": 30460.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,03,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.6449999809,
+    "high": 4.6449999809,
+    "low": 4.25,
+    "close": 4.25,
+    "volume": 11940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.25,
+    "high": 4.3249998093,
+    "low": 3.9700000286,
+    "close": 4.0,
+    "volume": 45440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.2600002289,
+    "high": 4.2600002289,
+    "low": 4.0100002289,
+    "close": 4.1500000954,
+    "volume": 9120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.1399998665,
+    "high": 4.2600002289,
+    "low": 3.6800000668,
+    "close": 3.875,
+    "volume": 14780.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9949998856,
+    "high": 4.0749998093,
+    "low": 3.0599999428,
+    "close": 3.1099998951,
+    "volume": 19560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.2999999523,
+    "high": 4.9850001335,
+    "low": 3.2999999523,
+    "close": 4.2150001526,
+    "volume": 7525800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9700000286,
+    "high": 4.6799998283,
+    "low": 3.75,
+    "close": 4.4000000954,
+    "volume": 217540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.1050000191,
+    "high": 4.2699999809,
+    "low": 3.75,
+    "close": 3.75,
+    "volume": 93900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.75,
+    "high": 4.2899999619,
+    "low": 3.6199998856,
+    "close": 4.2899999619,
+    "volume": 41600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,03,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0,
+    "high": 4.2849998474,
+    "low": 3.8499999046,
+    "close": 4.1399998665,
+    "volume": 20160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0500001907,
+    "high": 4.1599998474,
+    "low": 3.9600000381,
+    "close": 4.1100001335,
+    "volume": 23860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9549999237,
+    "high": 4.2449998856,
+    "low": 3.6600000858,
+    "close": 4.0,
+    "volume": 12720.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.8099999428,
+    "high": 4.1050000191,
+    "low": 3.8050000668,
+    "close": 4.0650000572,
+    "volume": 6260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0799999237,
+    "high": 4.0999999046,
+    "low": 3.75,
+    "close": 3.9400000572,
+    "volume": 10900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0399999619,
+    "high": 4.0399999619,
+    "low": 3.8800001144,
+    "close": 3.9349999428,
+    "volume": 6900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.8250000477,
+    "high": 4.0100002289,
+    "low": 3.7999999523,
+    "close": 3.8499999046,
+    "volume": 4140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.8499999046,
+    "high": 4.0,
+    "low": 3.75,
+    "close": 3.7650001049,
+    "volume": 10860.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.7650001049,
+    "high": 4.0199999809,
+    "low": 3.75,
+    "close": 3.9900000095,
+    "volume": 11000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0050001144,
+    "high": 4.0500001907,
+    "low": 3.8699998856,
+    "close": 3.9600000381,
+    "volume": 9880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9549999237,
+    "high": 4.2100000381,
+    "low": 3.9549999237,
+    "close": 4.1849999428,
+    "volume": 6280.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,04,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.1449999809,
+    "high": 4.1999998093,
+    "low": 4.0300002098,
+    "close": 4.0300002098,
+    "volume": 3340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.3000001907,
+    "high": 4.3800001144,
+    "low": 4.0300002098,
+    "close": 4.3800001144,
+    "volume": 15480.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,04,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.3000001907,
+    "high": 4.4400000572,
+    "low": 4.1999998093,
+    "close": 4.4400000572,
+    "volume": 14140.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.4499998093,
+    "high": 4.4499998093,
+    "low": 4.0250000954,
+    "close": 4.2199997902,
+    "volume": 26540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.3049998283,
+    "high": 4.3049998283,
+    "low": 4.0500001907,
+    "close": 4.1750001907,
+    "volume": 2660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.1750001907,
+    "high": 4.1999998093,
+    "low": 4.0399999619,
+    "close": 4.0650000572,
+    "volume": 5060.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,04,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0650000572,
+    "high": 4.1849999428,
+    "low": 3.7750000954,
+    "close": 4.0,
+    "volume": 5560.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0199999809,
+    "high": 4.1599998474,
+    "low": 3.9249999523,
+    "close": 3.9249999523,
+    "volume": 10460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0799999237,
+    "high": 4.0799999237,
+    "low": 3.9500000477,
+    "close": 4.0500001907,
+    "volume": 15660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9549999237,
+    "high": 4.0,
+    "low": 3.9549999237,
+    "close": 4.0,
+    "volume": 2280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,04,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9749999046,
+    "high": 4.0,
+    "low": 3.9100000858,
+    "close": 4.0,
+    "volume": 3320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0999999046,
+    "high": 4.0999999046,
+    "low": 3.9000000954,
+    "close": 3.9100000858,
+    "volume": 3420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9500000477,
+    "high": 4.0,
+    "low": 3.8550000191,
+    "close": 4.0,
+    "volume": 3440.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.0749998093,
+    "high": 4.1500000954,
+    "low": 3.9149999619,
+    "close": 4.0199999809,
+    "volume": 1400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.9849998951,
+    "high": 3.9849998951,
+    "low": 3.8499999046,
+    "close": 3.9349999428,
+    "volume": 5980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.7449998856,
+    "high": 3.875,
+    "low": 3.6749999523,
+    "close": 3.875,
+    "volume": 10240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.8699998856,
+    "high": 3.8699998856,
+    "low": 3.6549999714,
+    "close": 3.8099999428,
+    "volume": 4300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.8250000477,
+    "high": 3.9249999523,
+    "low": 3.6749999523,
+    "close": 3.875,
+    "volume": 5940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.7750000954,
+    "high": 3.875,
+    "low": 3.5,
+    "close": 3.7950000763,
+    "volume": 22340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.7950000763,
+    "high": 4.1750001907,
+    "low": 3.7000000477,
+    "close": 4.1750001907,
+    "volume": 9260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.7550001144,
+    "high": 4.0100002289,
+    "low": 3.75,
+    "close": 4.0100002289,
+    "volume": 16020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.5250000954,
+    "high": 4.0999999046,
+    "low": 3.5250000954,
+    "close": 4.0949997902,
+    "volume": 10940.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 3.7550001144,
+    "high": 6.0,
+    "low": 3.7550001144,
+    "close": 5.3499999046,
+    "volume": 200280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.0999999046,
+    "high": 5.1999998093,
+    "low": 4.3400001526,
+    "close": 4.8000001907,
+    "volume": 42020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.6050000191,
+    "high": 4.8499999046,
+    "low": 4.4000000954,
+    "close": 4.6100001335,
+    "volume": 16040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.75,
+    "high": 4.9099998474,
+    "low": 4.3000001907,
+    "close": 4.5949997902,
+    "volume": 6020.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.5349998474,
+    "high": 5.0999999046,
+    "low": 4.4050002098,
+    "close": 4.9200000763,
+    "volume": 13080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.75,
+    "high": 4.9000000954,
+    "low": 4.5,
+    "close": 4.6750001907,
+    "volume": 21660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.5500001907,
+    "high": 4.9499998093,
+    "low": 4.5,
+    "close": 4.75,
+    "volume": 9160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.5,
+    "high": 4.75,
+    "low": 4.5,
+    "close": 4.6500000954,
+    "volume": 2220.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,05,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.5,
+    "high": 4.8499999046,
+    "low": 4.1100001335,
+    "close": 4.7550001144,
+    "volume": 10880.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.6799998283,
+    "high": 4.8000001907,
+    "low": 4.5,
+    "close": 4.5749998093,
+    "volume": 7460.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 4.5250000954,
+    "high": 5.3000001907,
+    "low": 4.5250000954,
+    "close": 5.0500001907,
+    "volume": 25820.0,
+    "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,06,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.1500000954,
+    "high": 5.5999999046,
+    "low": 4.8499999046,
+    "close": 5.4499998093,
+    "volume": 37120.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.4000000954,
+    "high": 5.5500001907,
+    "low": 5.1500000954,
+    "close": 5.4000000954,
+    "volume": 28200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5,
+    "high": 6.0500001907,
+    "low": 4.6950001717,
+    "close": 5.0,
+    "volume": 71060.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.3499999046,
+    "low": 4.8499999046,
+    "close": 5.25,
+    "volume": 24320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.25,
+    "high": 5.9499998093,
+    "low": 5.0999999046,
+    "close": 5.4000000954,
+    "volume": 38500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.3499999046,
+    "high": 5.8000001907,
+    "low": 5.25,
+    "close": 5.5500001907,
+    "volume": 32040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5500001907,
+    "high": 5.75,
+    "low": 5.4499998093,
+    "close": 5.5999999046,
+    "volume": 29260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.5500001907,
+    "high": 5.9000000954,
+    "low": 5.4000000954,
+    "close": 5.75,
+    "volume": 19080.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 5.8000001907,
+    "high": 6.3000001907,
+    "low": 5.5999999046,
+    "close": 6.3000001907,
+    "volume": 33660.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.3000001907,
+    "high": 6.5,
+    "low": 5.8000001907,
+    "close": 6.3000001907,
+    "volume": 69700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.0500001907,
+    "high": 6.6999998093,
+    "low": 6.0500001907,
+    "close": 6.4499998093,
+    "volume": 39040.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.6500000954,
+    "high": 6.9499998093,
+    "low": 5.9000000954,
+    "close": 6.8499999046,
+    "volume": 69620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.0,
+    "high": 7.4000000954,
+    "low": 6.25,
+    "close": 6.9499998093,
+    "volume": 39280.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.9000000954,
+    "high": 7.5050001144,
+    "low": 6.5,
+    "close": 7.3000001907,
+    "volume": 59980.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 6.75,
+    "high": 7.5,
+    "low": 6.5050001144,
+    "close": 7.3499999046,
+    "volume": 59960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.25,
+    "high": 7.4499998093,
+    "low": 6.8499999046,
+    "close": 7.125,
+    "volume": 34100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.1500000954,
+    "high": 8.1000003815,
+    "low": 7.0500001907,
+    "close": 7.75,
+    "volume": 43300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 7.9000000954,
+    "high": 8.4499998093,
+    "low": 7.0500001907,
+    "close": 8.3500003815,
+    "volume": 53680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,06,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.3000001907,
+    "high": 9.3999996185,
+    "low": 8.1499996185,
+    "close": 9.1499996185,
+    "volume": 56740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.0500001907,
+    "high": 9.5,
+    "low": 8.8500003815,
+    "close": 9.3999996185,
+    "volume": 44680.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.3000001907,
+    "high": 9.4499998093,
+    "low": 8.8500003815,
+    "close": 8.8500003815,
+    "volume": 15320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 8.8500003815,
+    "high": 10.3500003815,
+    "low": 8.6000003815,
+    "close": 10.1999998093,
+    "volume": 142620.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.1000003815,
+    "high": 10.4899997711,
+    "low": 9.25,
+    "close": 9.8500003815,
+    "volume": 68340.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.8500003815,
+    "high": 10.4799995422,
+    "low": 9.8000001907,
+    "close": 10.1499996185,
+    "volume": 52380.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.0500001907,
+    "high": 10.4499998093,
+    "low": 9.5500001907,
+    "close": 10.3999996185,
+    "volume": 64800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.25,
+    "high": 10.9650001526,
+    "low": 10.095000267,
+    "close": 10.5500001907,
+    "volume": 129240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.1499996185,
+    "high": 10.1499996185,
+    "low": 8.0500001907,
+    "close": 9.1999998093,
+    "volume": 175420.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.1999998093,
+    "high": 9.6999998093,
+    "low": 8.8000001907,
+    "close": 9.3500003815,
+    "volume": 43260.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 9.25,
+    "high": 10.5,
+    "low": 9.25,
+    "close": 10.5,
+    "volume": 63480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.25,
+    "high": 13.220000267,
+    "low": 10.25,
+    "close": 12.6000003815,
+    "volume": 458580.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6999998093,
+    "high": 14.3999996185,
+    "low": 12.3999996185,
+    "close": 14.0500001907,
+    "volume": 156740.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.0500001907,
+    "high": 14.0500001907,
+    "low": 10.0,
+    "close": 11.1999998093,
+    "volume": 139240.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.75,
+    "high": 12.4499998093,
+    "low": 10.5,
+    "close": 11.1499996185,
+    "volume": 75800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.6499996185,
+    "high": 12.0,
+    "low": 9.8999996185,
+    "close": 11.3500003815,
+    "volume": 176320.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.3999996185,
+    "high": 12.125,
+    "low": 10.6000003815,
+    "close": 10.8999996185,
+    "volume": 47160.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.5500001907,
+    "high": 11.25,
+    "low": 10.1000003815,
+    "close": 10.9499998093,
+    "volume": 101960.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.6499996185,
+    "high": 11.25,
+    "low": 9.8500003815,
+    "close": 10.6999998093,
+    "volume": 81800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.75,
+    "high": 11.5249996185,
+    "low": 10.3500003815,
+    "close": 11.3000001907,
+    "volume": 48820.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.3999996185,
+    "high": 12.0,
+    "low": 10.5500001907,
+    "close": 10.5500001907,
+    "volume": 84540.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.8999996185,
+    "high": 11.0749998093,
+    "low": 8.3999996185,
+    "close": 10.4250001907,
+    "volume": 131480.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,07,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.3500003815,
+    "high": 10.75,
+    "low": 9.25,
+    "close": 10.3000001907,
+    "volume": 86920.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,08,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.0100002289,
+    "high": 11.9099998474,
+    "low": 10.0,
+    "close": 10.5200004578,
+    "volume": 140400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.3699998856,
+    "high": 12.4060001373,
+    "low": 10.3699998856,
+    "close": 11.0200004578,
+    "volume": 102200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.1199998856,
+    "high": 11.4090003967,
+    "low": 9.3299999237,
+    "close": 10.4499998093,
+    "volume": 207900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.4799995422,
+    "high": 10.9280004501,
+    "low": 9.8699998856,
+    "close": 10.6649999619,
+    "volume": 107000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.8599996567,
+    "high": 11.7049999237,
+    "low": 10.1999998093,
+    "close": 11.2899999619,
+    "volume": 82500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.1999998093,
+    "high": 11.8999996185,
+    "low": 10.9650001526,
+    "close": 11.6199998856,
+    "volume": 125700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.5600004196,
+    "high": 12.279999733,
+    "low": 11.4399995804,
+    "close": 12.0450000763,
+    "volume": 102200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1099996567,
+    "high": 12.281999588,
+    "low": 10.8000001907,
+    "close": 10.8400001526,
+    "volume": 88000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.2100000381,
+    "high": 11.5550003052,
+    "low": 10.7299995422,
+    "close": 10.9399995804,
+    "volume": 77300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.0100002289,
+    "high": 11.3400001526,
+    "low": 10.8400001526,
+    "close": 11.1300001144,
+    "volume": 81300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.0,
+    "high": 11.8000001907,
+    "low": 10.8000001907,
+    "close": 11.3699998856,
+    "volume": 78900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.4099998474,
+    "high": 12.8350000381,
+    "low": 11.3900003433,
+    "close": 12.4600000381,
+    "volume": 93900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.1199998856,
+    "high": 13.0799999237,
+    "low": 12.1199998856,
+    "close": 12.6599998474,
+    "volume": 79200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.6499996185,
+    "high": 13.6099996567,
+    "low": 12.6499996185,
+    "close": 13.279999733,
+    "volume": 114400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.279999733,
+    "high": 14.7299995422,
+    "low": 13.1899995804,
+    "close": 14.1300001144,
+    "volume": 137500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.25,
+    "high": 16.3449993134,
+    "low": 14.0200004578,
+    "close": 16.2399997711,
+    "volume": 161300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.1000003815,
+    "high": 16.2000007629,
+    "low": 14.5799999237,
+    "close": 15.3699998856,
+    "volume": 144700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.3599996567,
+    "high": 15.4899997711,
+    "low": 14.4099998474,
+    "close": 14.875,
+    "volume": 98900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.8800001144,
+    "high": 15.8000001907,
+    "low": 14.5900001526,
+    "close": 15.4200000763,
+    "volume": 78000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.5799999237,
+    "high": 17.4190006256,
+    "low": 14.5600004196,
+    "close": 16.7299995422,
+    "volume": 247200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,08,31,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.5900001526,
+    "high": 17.3999996185,
+    "low": 15.4600000381,
+    "close": 16.6299991608,
+    "volume": 150700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.7399997711,
+    "high": 16.9400005341,
+    "low": 14.9119997025,
+    "close": 15.5100002289,
+    "volume": 221000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.7600002289,
+    "high": 16.1599998474,
+    "low": 15.1300001144,
+    "close": 15.1999998093,
+    "volume": 87600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.3599996567,
+    "high": 15.4899997711,
+    "low": 14.8800001144,
+    "close": 15.1899995804,
+    "volume": 84600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.2899999619,
+    "high": 15.5500001907,
+    "low": 14.3350000381,
+    "close": 14.9899997711,
+    "volume": 97100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0,
+    "high": 15.9899997711,
+    "low": 14.8999996185,
+    "close": 15.2600002289,
+    "volume": 130300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.1099996567,
+    "high": 15.3999996185,
+    "low": 14.5200004578,
+    "close": 14.6099996567,
+    "volume": 118600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.5,
+    "high": 15.595000267,
+    "low": 14.5,
+    "close": 14.9399995804,
+    "volume": 83100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.9799995422,
+    "high": 15.4200000763,
+    "low": 14.6199998856,
+    "close": 14.6300001144,
+    "volume": 75800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.6300001144,
+    "high": 15.2399997711,
+    "low": 14.6300001144,
+    "close": 14.8800001144,
+    "volume": 103200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.9499998093,
+    "high": 15.5,
+    "low": 14.8000001907,
+    "close": 15.279999733,
+    "volume": 77600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.2299995422,
+    "high": 15.5,
+    "low": 14.5909996033,
+    "close": 15.0,
+    "volume": 76700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.1000003815,
+    "high": 15.529999733,
+    "low": 15.0100002289,
+    "close": 15.1999998093,
+    "volume": 82500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.1000003815,
+    "high": 16.2000007629,
+    "low": 15.0410003662,
+    "close": 15.2100000381,
+    "volume": 109000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.4799995422,
+    "high": 15.9200000763,
+    "low": 15.029999733,
+    "close": 15.1400003433,
+    "volume": 94300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0399999619,
+    "high": 15.6400003433,
+    "low": 14.8599996567,
+    "close": 15.3999996185,
+    "volume": 79100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.4099998474,
+    "high": 15.4600000381,
+    "low": 15.0,
+    "close": 15.0,
+    "volume": 89500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0,
+    "high": 15.6400003433,
+    "low": 14.8000001907,
+    "close": 14.9899997711,
+    "volume": 92300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.1300001144,
+    "high": 15.5699996948,
+    "low": 14.8500003815,
+    "close": 15.470000267,
+    "volume": 80100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.3000001907,
+    "high": 15.470000267,
+    "low": 15.0,
+    "close": 15.1300001144,
+    "volume": 77700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.029999733,
+    "high": 15.3500003815,
+    "low": 14.5500001907,
+    "close": 14.9300003052,
+    "volume": 93100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,09,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0,
+    "high": 15.7690000534,
+    "low": 14.7550001144,
+    "close": 14.9899997711,
+    "volume": 79000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.9899997711,
+    "high": 15.3819999695,
+    "low": 14.7299995422,
+    "close": 14.9300003052,
+    "volume": 138600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0,
+    "high": 15.595000267,
+    "low": 14.9399995804,
+    "close": 15.3699998856,
+    "volume": 84500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.3299999237,
+    "high": 15.8500003815,
+    "low": 14.920999527,
+    "close": 15.5699996948,
+    "volume": 85500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.6199998856,
+    "high": 16.1900005341,
+    "low": 15.0749998093,
+    "close": 15.1599998474,
+    "volume": 115400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.1599998474,
+    "high": 15.9300003052,
+    "low": 15.0050001144,
+    "close": 15.5,
+    "volume": 74600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.529999733,
+    "high": 16.0,
+    "low": 15.279999733,
+    "close": 15.6599998474,
+    "volume": 76700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.6599998474,
+    "high": 15.8999996185,
+    "low": 14.8999996185,
+    "close": 14.9200000763,
+    "volume": 108500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0699996948,
+    "high": 15.7899999619,
+    "low": 14.7600002289,
+    "close": 15.1400003433,
+    "volume": 238700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.25,
+    "high": 15.6499996185,
+    "low": 14.8400001526,
+    "close": 15.1099996567,
+    "volume": 83700.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0900001526,
+    "high": 15.3999996185,
+    "low": 14.3199996948,
+    "close": 14.970000267,
+    "volume": 253500.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.9600000381,
+    "high": 15.1599998474,
+    "low": 13.0850000381,
+    "close": 13.2899999619,
+    "volume": 435100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1400003433,
+    "high": 14.0399999619,
+    "low": 13.1400003433,
+    "close": 13.4200000763,
+    "volume": 111600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.3199996948,
+    "high": 14.845000267,
+    "low": 13.0,
+    "close": 14.6700000763,
+    "volume": 300400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.6000003815,
+    "high": 15.0799999237,
+    "low": 13.6960000992,
+    "close": 14.9099998474,
+    "volume": 105000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0600004196,
+    "high": 16.4200000763,
+    "low": 14.779999733,
+    "close": 15.6300001144,
+    "volume": 93800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,22,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.4499998093,
+    "high": 16.7000007629,
+    "low": 15.1700000763,
+    "close": 16.1200008392,
+    "volume": 121500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.9499998093,
+    "high": 16.3099994659,
+    "low": 15.0209999084,
+    "close": 15.2899999619,
+    "volume": 286800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,26,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.25,
+    "high": 15.9300003052,
+    "low": 15.0,
+    "close": 15.25,
+    "volume": 93100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.2299995422,
+    "high": 15.6800003052,
+    "low": 15.0200004578,
+    "close": 15.4399995804,
+    "volume": 153400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,28,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.5600004196,
+    "high": 15.9799995422,
+    "low": 15.1700000763,
+    "close": 15.6300001144,
+    "volume": 110600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,10,29,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.6300001144,
+    "high": 15.8999996185,
+    "low": 14.0100002289,
+    "close": 14.3199996948,
+    "volume": 299000.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,10,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.1800003052,
+    "high": 14.3319997787,
+    "low": 11.1000003815,
+    "close": 11.1099996567,
+    "volume": 274000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.4099998474,
+    "high": 11.6400003433,
+    "low": 6.3400001526,
+    "close": 10.8599996567,
+    "volume": 591900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.5600004196,
+    "high": 11.1999998093,
+    "low": 10.2449998856,
+    "close": 10.9099998474,
+    "volume": 209500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 10.8000001907,
+    "high": 11.5,
+    "low": 10.6000003815,
+    "close": 10.8299999237,
+    "volume": 104300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,05,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 11.2749996185,
+    "high": 11.9899997711,
+    "low": 10.9449996948,
+    "close": 11.8299999237,
+    "volume": 80200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,06,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.9899997711,
+    "high": 13.6700000763,
+    "low": 11.1700000763,
+    "close": 13.25,
+    "volume": 139400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.970000267,
+    "high": 16.2000007629,
+    "low": 13.470000267,
+    "close": 15.8000001907,
+    "volume": 417100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.3149995804,
+    "high": 16.0310001373,
+    "low": 14.0,
+    "close": 14.6899995804,
+    "volume": 299200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.6300001144,
+    "high": 15.5399999619,
+    "low": 14.1199998856,
+    "close": 14.6099996567,
+    "volume": 94300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,12,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 14.6700000763,
+    "high": 16.3099994659,
+    "low": 14.1499996185,
+    "close": 15.4300003052,
+    "volume": 276600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,13,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.0699996948,
+    "high": 17.0,
+    "low": 14.25,
+    "close": 17.0,
+    "volume": 397600.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.3099994659,
+    "high": 17.9899997711,
+    "low": 16.0550003052,
+    "close": 16.5699996948,
+    "volume": 426000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.2800006866,
+    "high": 17.7199993134,
+    "low": 16.1499996185,
+    "close": 16.9200000763,
+    "volume": 333800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.6499996185,
+    "high": 17.4899997711,
+    "low": 16.0,
+    "close": 17.0599994659,
+    "volume": 301100.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,19,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.5,
+    "high": 17.5699996948,
+    "low": 16.2600002289,
+    "close": 16.9899997711,
+    "volume": 244200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,20,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.5900001526,
+    "high": 17.3400001526,
+    "low": 15.5500001907,
+    "close": 15.7100000381,
+    "volume": 161500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,23,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.6899995804,
+    "high": 17.3600006104,
+    "low": 14.7299995422,
+    "close": 17.2999992371,
+    "volume": 205200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,24,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.0,
+    "high": 17.5200004578,
+    "low": 16.6749992371,
+    "close": 17.4500007629,
+    "volume": 239400.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,25,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.1700000763,
+    "high": 17.5900001526,
+    "low": 16.2420005798,
+    "close": 17.2900009155,
+    "volume": 197000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,27,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.7000007629,
+    "high": 17.7000007629,
+    "low": 16.8199996948,
+    "close": 17.2999992371,
+    "volume": 312800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,11,30,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.2399997711,
+    "high": 17.4799995422,
+    "low": 16.75,
+    "close": 17.3999996185,
+    "volume": 231300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,01,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.3899993896,
+    "high": 17.9699993134,
+    "low": 17.3099994659,
+    "close": 17.5799999237,
+    "volume": 633500.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,02,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.3799991608,
+    "high": 17.7600002289,
+    "low": 16.0,
+    "close": 17.7000007629,
+    "volume": 454200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,03,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.3500003815,
+    "high": 18.0,
+    "low": 17.1000003815,
+    "close": 17.5,
+    "volume": 496000.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,04,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.4200000763,
+    "high": 17.6450004578,
+    "low": 16.2199993134,
+    "close": 16.9400005341,
+    "volume": 435300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,07,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 16.3799991608,
+    "high": 17.3700008392,
+    "low": 15.8000001907,
+    "close": 17.0,
+    "volume": 348800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,08,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.0799999237,
+    "high": 17.6350002289,
+    "low": 16.4449996948,
+    "close": 17.2999992371,
+    "volume": 360800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,09,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.1900005341,
+    "high": 17.3999996185,
+    "low": 17.1800003052,
+    "close": 17.3199996948,
+    "volume": 430300.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,10,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.3500003815,
+    "high": 17.5,
+    "low": 16.6210002899,
+    "close": 16.9799995422,
+    "volume": 404800.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,11,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.3199996948,
+    "high": 17.6599998474,
+    "low": 16.5,
+    "close": 17.5599994659,
+    "volume": 8112700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,14,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.8299999237,
+    "high": 17.9799995422,
+    "low": 17.1450004578,
+    "close": 17.3099994659,
+    "volume": 448200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,15,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 17.3099994659,
+    "high": 17.4200000763,
+    "low": 13.8299999237,
+    "close": 15.0900001526,
+    "volume": 956600.0,
+    "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,16,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 15.1999998093,
+    "high": 15.388999939,
+    "low": 12.1750001907,
+    "close": 13.2399997711,
+    "volume": 911200.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,17,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.1599998474,
+    "high": 14.3199996948,
+    "low": 12.9200000763,
+    "close": 13.5200004578,
+    "volume": 398700.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,18,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 13.3299999237,
+    "high": 14.1099996567,
+    "low": 11.2600002289,
+    "close": 12.1199998856,
+    "volume": 777900.0,
+    "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "TOP",
+    "open": 12.0100002289,
+    "high": 12.1199998856,
+    "low": 11.1000003815,
+    "close": 11.1300001144,
+    "volume": 536465.0,
+    "wedge_status": "none"
+  }
+]

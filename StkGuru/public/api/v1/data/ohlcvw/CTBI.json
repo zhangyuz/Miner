@@ -7488,5 +7488,15 @@
     "close": 59.93000030517578,
     "volume": 168100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "CTBI",
+    "open": 60.0,
+    "high": 60.1898994446,
+    "low": 59.4650001526,
+    "close": 60.0200004578,
+    "volume": 90835.0,
+    "wedge_status": "none"
   }
 ]

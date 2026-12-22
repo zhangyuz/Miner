@@ -1808,5 +1808,15 @@
     "close": 4.119999885559082,
     "volume": 10701400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "YSS",
+    "open": 4.0,
+    "high": 4.5100002289,
+    "low": 4.0,
+    "close": 4.4499998093,
+    "volume": 4820637.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 345.82000732421875,
     "volume": 720700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "LII",
+    "open": 346.4599914551,
+    "high": 348.75,
+    "low": 343.5400085449,
+    "close": 348.0,
+    "volume": 505482.0,
+    "wedge_status": "none"
   }
 ]

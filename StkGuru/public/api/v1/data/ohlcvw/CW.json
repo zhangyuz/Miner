@@ -7488,5 +7488,15 @@
     "close": 492.8900146484375,
     "volume": 614200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "CW",
+    "open": 499.0,
+    "high": 513.2199707031,
+    "low": 495.0,
+    "close": 509.75,
+    "volume": 335782.0,
+    "wedge_status": "none"
   }
 ]

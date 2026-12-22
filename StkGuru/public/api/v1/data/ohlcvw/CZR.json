@@ -7488,5 +7488,15 @@
     "close": 29.5900001526,
     "volume": 4565302.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "CZR",
+    "open": 29.5499992371,
+    "high": 29.6499996185,
+    "low": 29.5,
+    "close": 29.5,
+    "volume": 1814838.0,
+    "wedge_status": "none"
   }
 ]

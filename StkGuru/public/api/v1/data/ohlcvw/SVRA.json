@@ -7488,5 +7488,15 @@
     "close": 4.0,
     "volume": 8117400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,21,00,00,00,000000",
+    "ticker": "SVRA",
+    "open": 4.0900001526,
+    "high": 4.1199998856,
+    "low": 3.9900000095,
+    "close": 4.0500001907,
+    "volume": 1467767.0,
+    "wedge_status": "none"
   }
 ]

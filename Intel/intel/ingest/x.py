@@ -313,7 +313,6 @@ class _QueryId:
         self.db, self.settings, self.fetch = db, settings, fetch
         self.id = x_query.query_id_in_use(db)
         self.looked_up = False
-        self.published: str | None = None
         self.failure = ''
         self.note = ''
 
@@ -328,7 +327,7 @@ class _QueryId:
                                                  f'{self.id}') from exc
         self.looked_up = True
         old = self.id
-        self.failure = await self._replace()
+        self.failure = self._replace()
         if self.failure:
             raise _ListError(self.failure)
         try:
@@ -341,15 +340,15 @@ class _QueryId:
             self.id, self.note = old, ''
             raise _ListError(self.failure) from exc
 
-    async def _replace(self) -> str:
+    def _replace(self) -> str:
         """Look up X's current id and switch to it. Returns why the round cannot read, or ''."""
         old = self.id
         try:
-            current = await asyncio.to_thread(x_query.published_query_id, self.settings, self.fetch)
+            current = x_query.published_query_id(self.settings, self.fetch)
         except x_query.QueryTableError as exc:
             return (f"X answered 'not found' to the list request: query id {old} is probably retired, "
                     f'and the current one could not be read ({exc})')
-        self.published = current
+        x_query.record_check(self.db, current, utcnow())
         if current == old:
             return (f"X answered 'not found' to the list request although {old} is X's current query id; "
                     'the request signing (x-client-transaction-id) may be broken')
@@ -358,18 +357,21 @@ class _QueryId:
                      f'{x_query.PINNED}; a newer twscrape settles it)')
         return ''
 
-    async def weekly_check(self) -> None:
-        """Every ``x.query_check_days``: keep X's current id for the health round (a lookup of this round
-        counts)."""
+    def weekly_check(self) -> None:
+        """Every ``x.query_check_days``: keep X's current id for the health round. A lookup after a refusal
+        is kept at once, so the health round never compares with an id older than the one in use.
+
+        The table is read in the round's own thread, where Celery's soft time limit can stop a slow download.
+        """
         now = utcnow()
         if not x_query.check_due(self.db, self.settings, now):
             return
-        if self.published is None:
-            try:
-                self.published = await asyncio.to_thread(x_query.published_query_id, self.settings, self.fetch)
-            except x_query.QueryTableError as exc:
-                log.warning('x round: weekly query id check: %s', exc)
-        x_query.record_check(self.db, self.published, now)
+        published = None
+        try:
+            published = x_query.published_query_id(self.settings, self.fetch)
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            log.warning('x round: weekly query id check: %s', exc)
+        x_query.record_check(self.db, published, now)
 
     def accepted(self) -> None:
         """A list was read under ``id``: keep it if it is a newly found one."""
@@ -458,7 +460,7 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             tally.failure(f'{source.key}: {type(exc).__name__}: {exc}'[:cfg.max_error_chars])
-    await query.weekly_check()
+    query.weekly_check()
     if query.note and x_query.query_id_in_use(db) == query.id:
         result.skip(query.note)
     tally.settle(result)

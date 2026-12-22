@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 from contextlib import aclosing
@@ -704,6 +705,31 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=table(NEW_ID))
         self.fetch.assert_called_once()
         self.assertEqual(x_query.last_published(self.db), NEW_ID)
+
+    def test_a_switch_replaces_the_id_the_weekly_check_saw(self):
+        self.add_list(LIST_KEY)
+        x_query.record_check(self.db, 'EarlierSynthQueryId_1', utcnow())
+        self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=table(NEW_ID))
+        self.assertEqual(x_query.last_published(self.db), NEW_ID)
+        self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
+
+    def test_the_table_is_read_where_the_soft_time_limit_can_stop_it(self):
+        self.add_list(LIST_KEY)
+        threads = []
+
+        def fetch(url, cfg):
+            threads.append(threading.current_thread())
+            return table(NEW_ID)
+        self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=fetch)
+        self.assertEqual(threads, [threading.main_thread()])
+
+    def test_any_failure_of_the_weekly_check_does_not_fail_the_round(self):
+        self.add_list(LIST_KEY)
+        x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
+        with mock.patch.object(x_query, 'published_query_id', side_effect=TypeError('unhashable')), \
+                self.assertLogs(x_module.log, level='WARNING'):
+            result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
+        self.assertEqual((result.ok, result.saved), (True, 1))
 
     def test_an_unreadable_table_in_the_weekly_check_does_not_fail_the_round(self):
         self.add_list(LIST_KEY)

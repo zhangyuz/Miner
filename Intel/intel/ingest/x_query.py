@@ -47,15 +47,15 @@ def published_query_id(settings: IntelSettings, fetch: Fetch = fetch_feed) -> st
     if not isinstance(entries, list):
         raise QueryTableError('query table: not a list of operations')
     exports = [e.get('exports') for e in entries if isinstance(e, dict)]
-    ids = {e.get('queryId') for e in exports if isinstance(e, dict) and e.get('operationName') == OPERATION}
-    if not ids:
+    found = [e.get('queryId') for e in exports if isinstance(e, dict) and e.get('operationName') == OPERATION]
+    if not found:
         raise QueryTableError(f'query table: no {OPERATION}')
-    if len(ids) > 1:
-        raise QueryTableError(f'query table: {OPERATION} is ambiguous ({len(ids)} ids)')
-    [query_id] = ids
-    if not isinstance(query_id, str) or not _QUERY_ID.fullmatch(query_id):
-        raise QueryTableError(f'query table: {OPERATION} has {str(query_id)[:50]!r}, not a query id')
-    return query_id
+    for query_id in found:
+        if not isinstance(query_id, str) or not _QUERY_ID.fullmatch(query_id):
+            raise QueryTableError(f'query table: {OPERATION} has {str(query_id)[:50]!r}, not a query id')
+    if len(set(found)) > 1:
+        raise QueryTableError(f'query table: {OPERATION} is ambiguous ({len(set(found))} ids)')
+    return found[0]
 
 
 def query_id_in_use(db: Database) -> str:

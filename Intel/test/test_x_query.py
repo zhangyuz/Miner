@@ -64,7 +64,7 @@ class PublishedTest(unittest.TestCase):
             self.published(table(op(), op(query_id='SecondSynthQueryId_77')))
 
     def test_an_id_that_is_not_one_is_refused(self):
-        for bad in ('short', 'has/slash/inside_long', 'x' * 41, 12345678901234567):
+        for bad in ('short', 'has/slash/inside_long', 'x' * 41, 12345678901234567, [], {'a': 1}, None):
             with self.subTest(bad=bad), self.assertRaisesRegex(QueryTableError, 'not a query id'):
                 self.published(table(op(query_id=bad)))
 

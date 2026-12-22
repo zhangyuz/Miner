@@ -32,6 +32,11 @@ For the owner to decide:
   lists are mostly the previous session's (the headings name the date). The new lists arrive in the 08:30 brief.
 
 Postponed (minor):
+- X query id: when X's current id fails with another error than 404, the round keeps it for the next lists.
+- X query id: a failed lookup after a refusal and a due weekly check download the table twice in one round.
+- X query id: its health mail is not under `runtime.health_mail_budget_s` (like the settings mail).
+- `news.fetch_feed` checks its total deadline only between 64 KiB chunks, so a server that trickles bytes can
+  hold a download until the stage's soft time limit.
 - Health mail put off by the time budget is stored as a failed attempt although nothing was sent.
 - `health._deliver` still returns a "settled" flag that no caller reads.
 - Missing boundary tests in `breaking.py`: the update limit and the update window (seven surviving mutants).

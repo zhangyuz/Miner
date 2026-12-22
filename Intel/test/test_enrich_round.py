@@ -8,7 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from qdrant_client import QdrantClient
 
 from intel.config import DEFAULTS
 from intel.contracts import Item, RoundResult, StageState
@@ -18,7 +17,7 @@ from intel.tasks import _resources, ingest, process
 from intel.tasks._stage import NotWired
 
 from _intel_testdb import IntelDbTestCase
-from _intel_testqdrant import IntelQdrantTestCase, test_qdrant_url
+from _intel_testqdrant import IntelQdrantTestCase, qdrant_test_client
 from fake_embedder import FakeEmbedder
 
 T0 = datetime(2026, 12, 13, 15, 0)
@@ -92,8 +91,7 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
     def connect(self, url, dim, timeout):
         """A store with its own client (a dropped store closes it), on the test collections."""
         self.connects.append((url, dim))
-        return VectorStore(QdrantClient(url=test_qdrant_url(), timeout=60,
-                                        check_compatibility=False), DIM, prefix=self.qprefix)
+        return VectorStore(qdrant_test_client(), DIM, prefix=self.qprefix)
 
     def run_round(self):
         with patch.object(_resources, '_fast_embedder', return_value=self.embedder) as made, \

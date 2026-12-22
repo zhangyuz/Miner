@@ -325,12 +325,18 @@ class XCfg(Section):
     ``list_jitter_s``: sleep between lists.
     ``pool_db``: twscrape pool; env INTEL_X_POOL_DB wins.
     ``max_error_chars``: one RoundResult error entry, at most.
+    ``query_table_url``: public table of X's current GraphQL query ids, extracted daily from x.com's bundles
+    (fa0311/TwitterInternalAPIDocument, MIT); read when X refuses the list query id, and every
+    ``query_check_days`` by the health round, which mails when X's id is not the one in use.
     """
     page_limit: Count = 400
     start_jitter_s: SecondsRange = (0.0, 20.0)
     list_jitter_s: SecondsRange = (2.0, 6.0)
     pool_db: str = '~/intel/x_accounts.db'
     max_error_chars: Count = 300
+    query_table_url: str = ('https://raw.githubusercontent.com/fa0311/TwitterInternalAPIDocument/develop/'
+                            'docs/json/GraphQL.json')
+    query_check_days: Count = 7
 
 
 Seconds = Annotated[float, Field(gt=0)]

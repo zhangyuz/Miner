@@ -39,7 +39,7 @@ class PingTimeoutTest(unittest.TestCase):
 
     def test_available_uses_the_timeout(self):
         with mock.patch.object(_intel_testqdrant, 'QdrantClient') as client:
-            self.assertTrue(_intel_testqdrant._available('http://127.0.0.1:6343'))
+            self.assertTrue(_intel_testqdrant._available())
         self.assertEqual(client.call_args.kwargs['timeout'], _intel_testqdrant.PING_TIMEOUT_S)
 
 

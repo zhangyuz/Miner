@@ -15,6 +15,7 @@ import unittest
 import uuid
 from urllib.parse import urlparse
 
+import httpx
 from qdrant_client import QdrantClient
 
 DEFAULT_URL = 'http://127.0.0.1:6343'
@@ -35,9 +36,17 @@ def test_qdrant_url() -> str:
     return url
 
 
-def _available(url: str) -> bool:
+def qdrant_test_client(timeout: int = 60) -> QdrantClient:
+    """A client on the test server that keeps its connection. For 127.0.0.1 qdrant_client opens a connection per
+    request, and the whole suite's connections then use up the host's ports until Docker's port forward drops
+    them ("Server disconnected without sending a response")."""
+    return QdrantClient(url=test_qdrant_url(), timeout=timeout, check_compatibility=False,
+                        limits=httpx.Limits(max_keepalive_connections=4))
+
+
+def _available() -> bool:
     try:
-        client = QdrantClient(url=url, timeout=PING_TIMEOUT_S, check_compatibility=False)
+        client = qdrant_test_client(PING_TIMEOUT_S)
         try:
             client.get_collections()
             return True
@@ -53,9 +62,8 @@ class IntelQdrantTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        url = test_qdrant_url()
-        if not _available(url):
-            message = 'test Qdrant not reachable on ' + url
+        if not _available():
+            message = 'test Qdrant not reachable on ' + test_qdrant_url()
             # Integration runs set INTEL_TEST_REQUIRE_QDRANT=1: a missing server is a failure.
             if os.environ.get('INTEL_TEST_REQUIRE_QDRANT') == '1':
                 raise RuntimeError(message)
@@ -63,7 +71,7 @@ class IntelQdrantTestCase(unittest.TestCase):
 
     def setUp(self):
         super().setUp()
-        self.qdrant = QdrantClient(url=test_qdrant_url(), timeout=60, check_compatibility=False)
+        self.qdrant = qdrant_test_client()
         self.qprefix = f'test_{uuid.uuid4().hex}_'
         self.addCleanup(self._drop_prefixed)
 

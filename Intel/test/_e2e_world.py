@@ -20,7 +20,6 @@ from unittest.mock import patch
 
 import numpy as np
 from pymongo import MongoClient
-from qdrant_client import QdrantClient
 
 import intel
 import test_corpus as corpus
@@ -38,7 +37,7 @@ from intel.tasks._lease import LocalLeases
 import _intel_testdb
 import _intel_testqdrant
 from _intel_testdb import test_mongo_uri
-from _intel_testqdrant import test_qdrant_url
+from _intel_testqdrant import qdrant_test_client
 
 RECEIVER = 'owner@example.com'
 ENV = {'INTEL_DISCORD_BOT_TOKEN': 'not-a-token', 'INTEL_DISCORD_GUILD_ID': '99',
@@ -54,9 +53,9 @@ COLLECTION_STARTED = timedelta(days=40)
 
 def require_services() -> None:
     """Skip without the test servers or the model; a server an integration run requires is a failure."""
-    mongo, qdrant = test_mongo_uri(), test_qdrant_url()
+    mongo, qdrant = test_mongo_uri(), _intel_testqdrant.test_qdrant_url()
     needs = (('INTEL_TEST_REQUIRE_MONGO', mongo, _intel_testdb._available()),
-             ('INTEL_TEST_REQUIRE_QDRANT', qdrant, _intel_testqdrant._available(qdrant)),
+             ('INTEL_TEST_REQUIRE_QDRANT', qdrant, _intel_testqdrant._available()),
              ('', 'embedding model', any(corpus.MODELS.glob('models--*'))))
     for env, what, ready in needs:
         if not ready and env and os.environ.get(env) == '1':
@@ -206,7 +205,7 @@ class World:
         self._cleanups.callback(client.close)
         self._cleanups.callback(client.drop_database, name)
         ensure_indexes(self.db)
-        self.qdrant = QdrantClient(url=test_qdrant_url(), timeout=60, check_compatibility=False)
+        self.qdrant = qdrant_test_client()
         self.vectors = VectorStore(self.qdrant, DEFAULTS.embed.dim, prefix=f'test_{uuid.uuid4().hex}_')
         self._cleanups.callback(self.qdrant.close)
         self._cleanups.callback(self._drop_collections)
@@ -225,7 +224,7 @@ class World:
                 self.qdrant.delete_collection(col.name)
 
     def _patches(self) -> list:
-        from intel.ingest import news, x, youtube
+        from intel.ingest import news, x, x_query, youtube
         from intel.tasks import _resources, _stage, ingest, process
         transcripts = corpus._Transcripts(corpus._json(corpus.manifest()['transcripts']))
 
@@ -239,6 +238,9 @@ class World:
 
         async def no_wait(seconds):
             return None
+
+        def query_table(url, cfg):
+            return json.dumps([{'exports': {'queryId': x_query.PINNED, 'operationName': x_query.OPERATION}}]).encode()
 
         def feed(url, cfg=None):
             return (corpus.CORPUS / self._feeds()[url]).read_bytes()
@@ -256,7 +258,7 @@ class World:
             patch.object(_resources, 'vector_store', lambda *a, **k: self.vectors),
             patch.object(_resources, 'drop_vector_store', lambda: None),
             patch.object(ingest, 'run_x_round', lambda db, settings: x.run_x_round(
-                db, settings, api_factory=lambda path: FakeX(self), sleep=no_wait)),
+                db, settings, api_factory=lambda path: FakeX(self), sleep=no_wait, fetch=query_table)),
             patch.object(news, 'fetch_feed', feed),
             patch.object(youtube, '_http_fetch', lambda cfg: feed),
             patch.object(youtube, 'transcript_client', lambda cfg: Transcripts()),

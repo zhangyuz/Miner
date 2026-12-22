@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
+import httpcore
 from qdrant_client.http import models as qm
 
 from intel.store.vectors import (ITEMS, THEMES, ItemPoint, VectorStore, item_point_id, prune_items,
@@ -42,6 +43,23 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(test_qdrant_url(), 'http://127.0.0.1:6343')
 
 
+class HarnessConnectionTest(IntelQdrantTestCase):
+
+    def test_the_test_client_keeps_its_connection(self):
+        """qdrant_client opens a connection per request to 127.0.0.1; the whole suite then uses up the
+        host's ports and Docker's port forward drops connections."""
+        opened = []
+        real = httpcore.HTTPConnection.__init__
+
+        def counting(conn, *args, **kwargs):
+            opened.append(1)
+            real(conn, *args, **kwargs)
+        with mock.patch.object(httpcore.HTTPConnection, '__init__', counting):
+            for _ in range(5):
+                self.qdrant.get_collections()
+        self.assertLessEqual(len(opened), 1)
+
+
 class HarnessCleanupTest(IntelQdrantTestCase):
 
     def test_prefix_collections_are_dropped(self):
@@ -51,7 +69,7 @@ class HarnessCleanupTest(IntelQdrantTestCase):
         aliases = {a.alias_name for a in self.qdrant.get_aliases().aliases}
         self.assertTrue({self.qprefix + ITEMS, self.qprefix + THEMES} <= aliases)
         self.doCleanups()          # runs the harness cleanup now
-        client = _intel_testqdrant.QdrantClient(url=test_qdrant_url(), check_compatibility=False)
+        client = _intel_testqdrant.qdrant_test_client()
         try:
             left = [c.name for c in client.get_collections().collections
                     if c.name.startswith(self.qprefix)]

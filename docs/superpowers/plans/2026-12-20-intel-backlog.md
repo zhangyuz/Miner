@@ -1,9 +1,10 @@
 # Intel: remaining work (2026-12-20)
 
-State: `intel` @ 73a2319243, strict suite 1304 OK (skipped=1). Not deployed.
+State: the Codex review (eight rounds) is approved and merged into `intel`; suite 1439 run, 1438 OK, 1 skipped. Not
+deployed.
 
 ## Order
-1. Codex review of the whole branch; fix Critical and Important findings.
+1. Done: Codex review of the whole branch, Critical and Important findings fixed.
 2. GDELT download, replay run, report `docs/superpowers/reports/2026-12-intel-replay.md` (Chinese).
 3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
 4. Last Epic: WP8.2 offline end-to-end test and WP7.2 Discord bot are built (branch `intel-final`); minors below
@@ -31,6 +32,16 @@ For the owner to decide:
   lists are mostly the previous session's (the headings name the date). The new lists arrive in the 08:30 brief.
 
 Postponed (minor):
+- X query id: when X's current id fails with another error than 404, the round keeps it for the next lists.
+- X query id: a failed lookup after a refusal and a due weekly check download the table twice in one round.
+- X query id: after a switch to B and a twscrape release pinning C, one mail can name B for up to a week.
+- X query id: a table that stays unreadable (moved, over 5 MB) is only logged until a retirement fails a round.
+- X query id: its health mail is not under `runtime.health_mail_budget_s` (like the settings mail).
+- `news.fetch_feed` checks its total deadline only between 64 KiB chunks, so a server that trickles bytes can
+  hold a download until the stage's soft time limit.
+- Health mail put off by the time budget is stored as a failed attempt although nothing was sent.
+- `health._deliver` still returns a "settled" flag that no caller reads.
+- Missing boundary tests in `breaking.py`: the update limit and the update window (seven surviving mutants).
 - A skip note that a stage reports once is lost if the mail server is down at that moment; errors are not (health
   repeats them). If the whole daily chain is down, the calendar has no row for the day either, and the mail can only
   say "holiday, or bars very late".

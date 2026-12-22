@@ -34,6 +34,8 @@ For the owner to decide:
 Postponed (minor):
 - X query id: when X's current id fails with another error than 404, the round keeps it for the next lists.
 - X query id: a failed lookup after a refusal and a due weekly check download the table twice in one round.
+- X query id: after a switch to B and a twscrape release pinning C, one mail can name B for up to a week.
+- X query id: a table that stays unreadable (moved, over 5 MB) is only logged until a retirement fails a round.
 - X query id: its health mail is not under `runtime.health_mail_budget_s` (like the settings mail).
 - `news.fetch_feed` checks its total deadline only between 64 KiB chunks, so a server that trickles bytes can
   hold a download until the stage's soft time limit.

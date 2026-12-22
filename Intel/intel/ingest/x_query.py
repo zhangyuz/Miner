@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 from twscrape import api as twscrape_api
 from twscrape.queue_client import AbortReqError
@@ -42,6 +43,8 @@ def published_query_id(settings: IntelSettings, fetch: Fetch = fetch_feed) -> st
     """X's current id of ``OPERATION``, from the public table (downloaded within ``news`` limits)."""
     try:
         entries = json.loads(fetch(settings.x.query_table_url, settings.news))
+    except SoftTimeLimitExceeded:
+        raise
     except Exception as exc:
         raise QueryTableError(f'query table: {type(exc).__name__}: {exc}') from exc
     if not isinstance(entries, list):

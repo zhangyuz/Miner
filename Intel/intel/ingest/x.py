@@ -369,13 +369,15 @@ class _QueryId:
         published = None
         try:
             published = x_query.published_query_id(self.settings, self.fetch)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log.warning('x round: weekly query id check: %s', exc)
         x_query.record_check(self.db, published, now)
 
     def accepted(self) -> None:
         """A list was read under ``id``: keep it if it is a newly found one."""
-        if self.note and x_query.query_id_in_use(self.db) != self.id:
+        if self.note:
             x_query.remember_query_id(self.db, self.id, utcnow())
 
 

@@ -15,6 +15,7 @@ from contextlib import aclosing
 from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
+from celery.exceptions import SoftTimeLimitExceeded
 from twscrape.queue_client import AbortReqError
 from twscrape import AccountsPool, Media, NoAccountError, MediaPhoto, MediaVideo, TextLink, Tweet, User
 
@@ -740,6 +741,26 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertIn('weekly query id check: query table: TimeoutError: slow', '\n'.join(logs.output))
         self.assertIsNone(x_query.last_published(self.db))
         self.assertFalse(x_query.check_due(self.db, DEFAULTS, utcnow()))
+
+    def test_a_refusal_after_the_switch_names_the_new_id(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: [12], LIST2_ID: AbortReqError(RETIRED)}, refused={PINNED})
+        with self.assertLogs(x_module.log, level='WARNING') as logs:
+            result = self.run_round(api, fetch=table(NEW_ID))
+        self.assertIn(x_module.LIST_FAILED_NOTE, result.skipped)
+        self.assertIn(f"{LIST2_KEY}: X answered 'not found' to the list request under query id {NEW_ID}",
+                      '\n'.join(logs.output))
+        self.fetch.assert_called_once()
+
+    def test_the_soft_time_limit_is_not_taken_for_an_unreadable_table(self):
+        for refused in ({PINNED}, set()):
+            with self.subTest(refused=refused):
+                self.add_list(LIST_KEY)
+                x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
+                with self.assertRaises(SoftTimeLimitExceeded):
+                    self.run_round(self.fake_api({LIST_ID: [12]}, refused=refused),
+                                   fetch=SoftTimeLimitExceeded())
 
     def test_other_aborts_do_not_look_up_the_id(self):
         self.add_list(LIST_KEY)

@@ -15,7 +15,7 @@ from twscrape import API
 
 from intel import store
 from intel.config import DEFAULTS
-from intel.contracts import Alert, StageState
+from intel.contracts import Alert, AlertKind, AlertUpdate, StageState, alert_id
 from intel.health import check_x_query
 from intel.ingest import x_query
 from intel.ingest.x_query import (OPERATION, PINNED, QueryTableError, check_due, list_pages, published_query_id,
@@ -182,6 +182,16 @@ class HealthMailTest(IntelDbTestCase):
         self.check(NOW + timedelta(minutes=10))
         self.assertEqual(len(self.mail.calls), 1)
         self.assertEqual(store.find(self.db, Alert, {'ref_id': 'x:query'})[0].status, 'sent')
+
+    def test_a_mail_lost_in_a_crash_is_sent_again_after_two_checks(self):
+        record_check(self.db, NEW_ID, NOW)
+        aid = alert_id(AlertKind.HEALTH, f'x:query:{NEW_ID}')
+        store.insert_new(self.db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id='x:query', created_at=NOW,
+                                         updates=[AlertUpdate(at=NOW, text='attempt via email')])])
+        self.check(NOW + timedelta(minutes=10))
+        self.assertEqual(self.mail.calls, [])
+        self.check(NOW + timedelta(minutes=21))
+        self.assertEqual(len(self.mail.calls), 1)
 
     def test_nothing_is_mailed_when_the_collector_already_sends_xs_id(self):
         record_check(self.db, NEW_ID, NOW)

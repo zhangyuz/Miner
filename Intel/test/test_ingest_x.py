@@ -10,22 +10,34 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from contextlib import aclosing
 from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
+from twscrape.queue_client import AbortReqError
 from twscrape import AccountsPool, Media, NoAccountError, MediaPhoto, MediaVideo, TextLink, Tweet, User
 
 from intel.config import DEFAULTS
 from intel.config.defaults import XCfg
 from intel import store
 from intel.ingest import x as x_module
-from intel.contracts import Item, Source, XAuthor
+from intel.contracts import Item, Source, XAuthor, utcnow
 from intel.ingest.x import (DISABLED, collect_list, make_api, parse_accounts, pool_db_path,
                             run_x_round, sync_accounts, tweet_authors, tweet_to_items)
+
+from intel.ingest import x_query
+from intel.ingest.x_query import OPERATION, PINNED
 
 import _x_graphql as gql
 from _intel_testdb import IntelDbTestCase
 
+def table(query_id: str) -> bytes:
+    return json.dumps([{'n': '1', 'exports': {'queryId': query_id, 'operationName': OPERATION,
+                                              'operationType': 'query'}}]).encode()
+
+
+RETIRED = 'Failed to get XClIdGen. See: https://github.com/vladkens/twscrape/issues/248'
+NEW_ID = 'NewSynthQueryId_0123ab'
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'wp1.1')
 
 LIST_ID = '1000000000000000001'
@@ -93,13 +105,17 @@ class FakeApi:
     ``timelines`` maps list id -> list of page dicts, a list of tweet ids (one page of plain
     tweets in that order), or an exception raised after yielding ``fail_after`` pages.
     ``pool`` is set by tests that need account syncing.
+    ``refused`` holds query ids X answers 'not found' (twscrape's pin among them: ``PINNED``); ``ops`` records
+    the operation of every read past the pin.
     """
 
-    def __init__(self, timelines=None, pool=None, fail_after=0):
+    def __init__(self, timelines=None, pool=None, fail_after=0, refused=()):
         self.timelines = timelines or {}
         self.pool = pool
         self.fail_after = fail_after
+        self.refused = set(refused)
         self.calls: list[int] = []
+        self.ops: list[str] = []
         self.pages_yielded: dict[int, int] = {}
         self.closed: dict[int, bool] = {}
 
@@ -110,6 +126,19 @@ class FakeApi:
         return script
 
     async def list_timeline_raw(self, list_id: int, limit=-1, kv=None):
+        async with aclosing(self._read(list_id, PINNED)) as pages:
+            async for page in pages:
+                yield page
+
+    async def _gql_items(self, op, kv, ft=None, limit=-1, cursor_type='Bottom', toggles=None):
+        self.ops.append(op)
+        async with aclosing(self._read(int(kv['listId']), op.split('/')[0])) as pages:
+            async for page in pages:
+                yield page
+
+    async def _read(self, list_id: int, query_id: str):
+        if query_id in self.refused:
+            raise AbortReqError(RETIRED)
         self.calls.append(list_id)
         self.pages_yielded[list_id] = 0
         self.closed[list_id] = False
@@ -380,6 +409,10 @@ async def no_sleep(_seconds):
 
 
 class RoundTest(TempPoolMixin, IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        x_query.record_check(self.db, None, utcnow())
+
     def add_list(self, key, cursor=None, enabled=True, minutes=0):
         store.upsert(self.db, Source(key=key, kind='x_list', name='synthetic list', cursor=cursor,
                                      enabled=enabled, added_at=T0 + timedelta(minutes=minutes)))
@@ -387,14 +420,16 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
     def fake_api(self, timelines, **kw):
         return FakeApi(timelines, pool=AccountsPool(self.pool_db), **kw)
 
-    def run_round(self, api, settings=DEFAULTS, environ=ENV, sleep=no_sleep):
+    def run_round(self, api, settings=DEFAULTS, environ=ENV, sleep=no_sleep, fetch=None):
         self.factory_paths = []
 
         def factory(path):
             self.factory_paths.append(path)
             return api
 
-        return run_x_round(self.db, settings, factory, environ=environ, sleep=sleep)
+        self.fetch = mock.Mock(side_effect=fetch if callable(fetch) or isinstance(fetch, Exception)
+                               else None, return_value=fetch)
+        return run_x_round(self.db, settings, factory, environ=environ, sleep=sleep, fetch=self.fetch)
 
     def cursor(self, key):
         return store.get(self.db, Source, key=key).cursor
@@ -604,6 +639,89 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         with self.assertRaises(SoftTimeLimitExceeded):
             self.run_round(api)
         self.assertEqual(api.calls, [int(LIST_ID)])
+
+    def test_a_retired_query_id_is_replaced_by_xs_current_one(self):
+        self.add_list(LIST_KEY, cursor='10')
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: [12, 11], LIST2_ID: [40]}, refused={PINNED})
+        result = self.run_round(api, fetch=table(NEW_ID))
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(result.saved, 3)
+        self.assertEqual((self.cursor(LIST_KEY), self.cursor(LIST2_KEY)), ('12', '40'))
+        self.assertEqual(api.ops, [f'{NEW_ID}/{OPERATION}'] * 2)
+        self.fetch.assert_called_once()
+        [note] = result.skipped
+        self.assertIn(f'X retired the list query id {PINNED}; now {NEW_ID}', note)
+        self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
+        self.run_round(api, fetch=table(NEW_ID))
+        self.fetch.assert_not_called()
+
+    def test_a_refusal_of_xs_current_id_names_request_signing(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: [12], LIST2_ID: [40]}, refused={PINNED})
+        result = self.run_round(api, fetch=table(PINNED))
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.errors), 2)
+        self.assertIn(f"X answered 'not found' to the list request although {PINNED} is X's current "
+                      'query id', result.errors[0])
+        self.assertIn('x-client-transaction-id', result.errors[0])
+        self.assertNotIn('XClIdGen', ' '.join(result.errors))
+        self.fetch.assert_called_once()
+        self.assertEqual(x_query.query_id_in_use(self.db), PINNED)
+
+    def test_an_unreadable_table_says_the_id_is_probably_retired(self):
+        self.add_list(LIST_KEY)
+        api = self.fake_api({LIST_ID: [12]}, refused={PINNED})
+        result = self.run_round(api, fetch=TimeoutError('response not complete within 60 s'))
+        self.assertFalse(result.ok)
+        [error] = result.errors
+        self.assertIn(f'query id {PINNED} is probably retired', error)
+        self.assertIn('TimeoutError', error)
+
+    def test_a_current_id_that_is_refused_too_is_not_kept(self):
+        self.add_list(LIST_KEY, cursor='10')
+        api = self.fake_api({LIST_ID: [12]}, refused={PINNED, NEW_ID})
+        result = self.run_round(api, fetch=table(NEW_ID))
+        self.assertFalse(result.ok)
+        self.assertIn(f'refused {NEW_ID} as well', result.errors[0])
+        self.assertEqual((x_query.query_id_in_use(self.db), self.cursor(LIST_KEY)), (PINNED, '10'))
+
+    def test_the_round_looks_up_xs_current_id_once_a_week(self):
+        self.add_list(LIST_KEY)
+        x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
+        result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
+        self.assertTrue(result.ok, result.errors)
+        self.fetch.assert_called_once()
+        self.assertEqual(x_query.last_published(self.db), NEW_ID)
+        self.assertEqual(x_query.query_id_in_use(self.db), PINNED)
+        self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
+        self.fetch.assert_not_called()
+
+    def test_a_lookup_after_a_refusal_is_the_weekly_check_too(self):
+        self.add_list(LIST_KEY)
+        x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
+        self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=table(NEW_ID))
+        self.fetch.assert_called_once()
+        self.assertEqual(x_query.last_published(self.db), NEW_ID)
+
+    def test_an_unreadable_table_in_the_weekly_check_does_not_fail_the_round(self):
+        self.add_list(LIST_KEY)
+        x_query.record_check(self.db, NEW_ID, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
+        with self.assertLogs(x_module.log, level='WARNING') as logs:
+            result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=TimeoutError('slow'))
+        self.assertEqual((result.ok, result.saved), (True, 1))
+        self.assertIn('weekly query id check: query table: TimeoutError: slow', '\n'.join(logs.output))
+        self.assertIsNone(x_query.last_published(self.db))
+        self.assertFalse(x_query.check_due(self.db, DEFAULTS, utcnow()))
+
+    def test_other_aborts_do_not_look_up_the_id(self):
+        self.add_list(LIST_KEY)
+        api = self.fake_api({LIST_ID: AbortReqError('Blocked by Cloudflare: 403 - x')})
+        result = self.run_round(api, fetch=table(NEW_ID))
+        self.assertFalse(result.ok)
+        self.assertIn('Blocked by Cloudflare', result.errors[0])
+        self.fetch.assert_not_called()
 
     def test_long_error_truncated(self):
         self.add_list(LIST_KEY)

@@ -337,6 +337,15 @@ class StageRunnerTest(IntelDbTestCase):
         self.assertEqual(len(find(self.db, Alert, {'ref_id': 'news:down'})), 1)
         self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
 
+    def test_health_task_mails_a_changed_x_list_query_id(self):
+        from intel.contracts import utcnow
+        from intel.ingest import x_query
+        x_query.record_check(self.db, 'NewSynthQueryId_0123ab', utcnow())
+        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                patch('intel.tasks.process.mail_receivers', return_value=[]):
+            process.check_health()
+        self.assertEqual(len(find(self.db, Alert, {'ref_id': 'x:query'})), 1)
+
     def store_bad_override(self, overrides=None):
         self.db['intel_setting'].replace_one(
             {'_id': 'global'},

@@ -36,6 +36,7 @@ from pymongo.database import Database
 
 from intel.config import DEFAULTS, IntelSettings, InvalidOverrides, load_settings, stored_overrides
 from intel.contracts import Alert, AlertKind, AlertUpdate, StageState, alert_id, utcnow
+from intel.ingest import x_query
 from intel.redact import redact_urls
 from intel.store import add_to_set, find, get, insert_new, set_fields
 
@@ -294,6 +295,33 @@ def check_settings(db: Database, settings: IntelSettings, now: datetime,
     aid = alert_id(AlertKind.HEALTH, f'settings:invalid:{hashlib.sha1(content.encode()).hexdigest()}')
     _, alert = _deliver(db, aid, 'settings:invalid', *_settings_message(error, now), now,
                         receivers, send, stale_after)
+    return [alert] if alert is not None else []
+
+
+def _x_query_message(published: str, in_use: str, now: datetime) -> tuple[str, str]:
+    subject = 'Intel: X changed its list query id'
+    body = (f'X\'s web client reads list timelines under query id {published}; the X collector sends {in_use} '
+            f'(twscrape pins {x_query.PINNED}).\n'
+            'Lists are still read while X accepts the old id. When X refuses it, the collector switches to '
+            'X\'s current id by itself and says so in a skipped note. A twscrape release with the new id '
+            'settles it for good.\n'
+            f'Checked: {_fmt(now)}\nThis is mailed once per id.\n')
+    return subject, body
+
+
+def check_x_query(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
+                  receivers: list[str] | None = None) -> list[Alert]:
+    """Mail once per X list query id, found by the X round's weekly check, that the collector does not send.
+    No network here: a failed mail is sent again in the next rounds. Returns the alert sent or attempted."""
+    seen = x_query.last_published(db)
+    in_use = x_query.query_id_in_use(db)
+    if seen is None or seen == in_use:
+        return []
+    receivers = mail_receivers() if receivers is None else receivers
+    runtime = settings.runtime
+    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
+    _, alert = _deliver(db, alert_id(AlertKind.HEALTH, f'x:query:{seen}'), 'x:query',
+                        *_x_query_message(seen, in_use, now), now, receivers, send, stale_after)
     return [alert] if alert is not None else []
 
 

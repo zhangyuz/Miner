@@ -225,7 +225,7 @@ class World:
                 self.qdrant.delete_collection(col.name)
 
     def _patches(self) -> list:
-        from intel.ingest import news, x, youtube
+        from intel.ingest import news, x, x_query, youtube
         from intel.tasks import _resources, _stage, ingest, process
         transcripts = corpus._Transcripts(corpus._json(corpus.manifest()['transcripts']))
 
@@ -239,6 +239,9 @@ class World:
 
         async def no_wait(seconds):
             return None
+
+        def query_table(url, cfg):
+            return json.dumps([{'exports': {'queryId': x_query.PINNED, 'operationName': x_query.OPERATION}}]).encode()
 
         def feed(url, cfg=None):
             return (corpus.CORPUS / self._feeds()[url]).read_bytes()
@@ -256,7 +259,7 @@ class World:
             patch.object(_resources, 'vector_store', lambda *a, **k: self.vectors),
             patch.object(_resources, 'drop_vector_store', lambda: None),
             patch.object(ingest, 'run_x_round', lambda db, settings: x.run_x_round(
-                db, settings, api_factory=lambda path: FakeX(self), sleep=no_wait)),
+                db, settings, api_factory=lambda path: FakeX(self), sleep=no_wait, fetch=query_table)),
             patch.object(news, 'fetch_feed', feed),
             patch.object(youtube, '_http_fetch', lambda cfg: feed),
             patch.object(youtube, 'transcript_client', lambda cfg: Transcripts()),

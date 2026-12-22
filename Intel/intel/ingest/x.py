@@ -4,7 +4,8 @@ Burner cookies come only from env ``INTEL_X_ACCOUNTS`` (a JSON list of {"usernam
 "cookies": ...}) and go only into twscrape's SQLite account pool (env ``INTEL_X_POOL_DB`` overrides
 ``settings.x.pool_db``); they are never logged, stored in Mongo or put into error texts. Without a
 burner account the round only notes ``DISABLED`` as skipped and stays ok (the master plan's "X collector disabled, others
-run"), so health does not alert on a deliberate setup.
+run"), so health does not alert on a deliberate setup. When X refuses twscrape's list query id, the round
+switches to X's current one (``x_query``).
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ import re
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import aclosing
 from datetime import datetime
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
@@ -29,9 +30,13 @@ from twscrape.utils import get_by_path, parse_cookies
 from intel import store
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, XAuthor, utcnow
+from intel.ingest import x_query
 from intel.ingest._tally import SourceTally
+from intel.ingest.news import fetch_feed
 
 log = logging.getLogger(__name__)
+
+T = TypeVar('T')
 
 _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 
@@ -137,7 +142,8 @@ class Collected(NamedTuple):
     overflow: bool
 
 
-async def collect_list(api, list_id: str, cursor: str | None, page_limit: int) -> Collected:
+async def collect_list(api, list_id: str, cursor: str | None, page_limit: int,
+                       query_id: str = x_query.PINNED) -> Collected:
     """Read the list timeline page by page until the page that reaches ``cursor`` (ints).
 
     Within a page twscrape does not yield newest first (a quoted older list tweet or a
@@ -151,7 +157,7 @@ async def collect_list(api, list_id: str, cursor: str | None, page_limit: int) -
     kept: dict[int, Tweet] = {}
     parsed: set[int] = set()
     overflow = False
-    async with aclosing(api.list_timeline_raw(int(list_id))) as pages:
+    async with aclosing(x_query.list_pages(api, int(list_id), query_id)) as pages:
         async for page in pages:
             page_new = 0
             for tweet in parse_tweets(page):
@@ -255,8 +261,8 @@ class _ListError(Exception):
     """A list-level failure whose message is complete as it is."""
 
 
-async def _collect_and_save(db: Database, settings: IntelSettings, api,
-                            source: Source) -> tuple[int, list[str], str]:
+async def _collect_and_save(db: Database, settings: IntelSettings, api, source: Source,
+                            query_id: str) -> tuple[int, list[str], str]:
     """One list: read to the cursor, save items and authors, then advance the cursor.
 
     Returns (items inserted, one note per tweet that could not be mapped, overflow note or
@@ -267,7 +273,7 @@ async def _collect_and_save(db: Database, settings: IntelSettings, api,
     if not _LIST_ID.fullmatch(list_id):
         raise _ListError('list id is not numeric')
     tweets, seen, newest, overflow = await collect_list(api, list_id, source.cursor,
-                                                        settings.x.page_limit)
+                                                        settings.x.page_limit, query_id)
     if seen == 0:
         raise _ListError('empty timeline (list private or deleted, or the burner session '
                          'is broken)')
@@ -299,6 +305,78 @@ async def _collect_and_save(db: Database, settings: IntelSettings, api,
     return saved, skipped, note
 
 
+class _QueryId:
+    """The list query id of one round. When X refuses it, X's current id is looked up once per round and,
+    once X accepts it, remembered; ``note`` then tells the switch."""
+
+    def __init__(self, db: Database, settings: IntelSettings, fetch: x_query.Fetch):
+        self.db, self.settings, self.fetch = db, settings, fetch
+        self.id = x_query.query_id_in_use(db)
+        self.looked_up = False
+        self.published: str | None = None
+        self.failure = ''
+        self.note = ''
+
+    async def read(self, collect: Callable[[str], Awaitable[T]]) -> T:
+        try:
+            return await collect(self.id)
+        except Exception as exc:
+            if not x_query.is_refused(exc):
+                raise
+            if self.looked_up:
+                raise _ListError(self.failure or f"X answered 'not found' to the list request under query id "
+                                                 f'{self.id}') from exc
+        self.looked_up = True
+        old = self.id
+        self.failure = await self._replace()
+        if self.failure:
+            raise _ListError(self.failure)
+        try:
+            return await collect(self.id)
+        except Exception as exc:
+            if not x_query.is_refused(exc):
+                raise
+            self.failure = (f"X answered 'not found' to the list request under query id {old} and refused "
+                            f"{self.id} as well, X's current one")
+            self.id, self.note = old, ''
+            raise _ListError(self.failure) from exc
+
+    async def _replace(self) -> str:
+        """Look up X's current id and switch to it. Returns why the round cannot read, or ''."""
+        old = self.id
+        try:
+            current = await asyncio.to_thread(x_query.published_query_id, self.settings, self.fetch)
+        except x_query.QueryTableError as exc:
+            return (f"X answered 'not found' to the list request: query id {old} is probably retired, "
+                    f'and the current one could not be read ({exc})')
+        self.published = current
+        if current == old:
+            return (f"X answered 'not found' to the list request although {old} is X's current query id; "
+                    'the request signing (x-client-transaction-id) may be broken')
+        self.id = current
+        self.note = (f'x: X retired the list query id {old}; now {current} (twscrape pins '
+                     f'{x_query.PINNED}; a newer twscrape settles it)')
+        return ''
+
+    async def weekly_check(self) -> None:
+        """Every ``x.query_check_days``: keep X's current id for the health round (a lookup of this round
+        counts)."""
+        now = utcnow()
+        if not x_query.check_due(self.db, self.settings, now):
+            return
+        if self.published is None:
+            try:
+                self.published = await asyncio.to_thread(x_query.published_query_id, self.settings, self.fetch)
+            except x_query.QueryTableError as exc:
+                log.warning('x round: weekly query id check: %s', exc)
+        x_query.record_check(self.db, self.published, now)
+
+    def accepted(self) -> None:
+        """A list was read under ``id``: keep it if it is a newly found one."""
+        if self.note and x_query.query_id_in_use(self.db) != self.id:
+            x_query.remember_query_id(self.db, self.id, utcnow())
+
+
 async def _no_account_message(pool: AccountsPool) -> str:
     """Why twscrape had no account, from the pool's per-account state (usernames, never
     cookies): all inactive -> the user must paste fresh cookies; else they are rate-limited."""
@@ -320,7 +398,8 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
                             api_factory: Callable[[str], API] = make_api, *,
                             environ: Mapping[str, str] = os.environ,
                             sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
-                            rng: random.Random | None = None) -> RoundResult:
+                            rng: random.Random | None = None,
+                            fetch: x_query.Fetch = fetch_feed) -> RoundResult:
     """Collect every enabled X list once. See ``run_x_round``."""
     cfg = settings.x
     rng = rng or random.Random()
@@ -353,10 +432,13 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
         return result
 
     tally = SourceTally(LIST_FAILED_NOTE, log)
+    query = _QueryId(db, settings, fetch)
     for n, source in enumerate(sources):
         await sleep(rng.uniform(*(cfg.start_jitter_s if n == 0 else cfg.list_jitter_s)))
         try:
-            saved, skipped, skip_note = await _collect_and_save(db, settings, api, source)
+            saved, skipped, skip_note = await query.read(
+                lambda query_id, source=source: _collect_and_save(db, settings, api, source, query_id))
+            query.accepted()
             result.saved += saved
             tally.success()
             if skipped:
@@ -376,6 +458,9 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             tally.failure(f'{source.key}: {type(exc).__name__}: {exc}'[:cfg.max_error_chars])
+    await query.weekly_check()
+    if query.note and x_query.query_id_in_use(db) == query.id:
+        result.skip(query.note)
     tally.settle(result)
     return result
 

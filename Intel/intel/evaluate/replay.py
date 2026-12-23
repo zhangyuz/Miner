@@ -6,7 +6,8 @@ replayed day by day: GDELT's daily news share is the only attention input, price
 excess come from daily bars, and stages, scores and calls come from the WP5.1-5.3 functions. Research only:
 nothing here writes to Mongo.
 
-``fetch`` caches every theme's GDELT points and writes them to a file; ``run`` replays from that file and bars
+``fetch`` caches every theme's GDELT points and writes them to a file; ``urls`` and ``import`` do the same by hand
+when GDELT refuses our requests (``replay_manual``); ``run`` replays from that file and bars
 read from a Mongo ``ticker_daily_info`` collection (read-only) and writes its results to a directory.
 """
 from __future__ import annotations
@@ -25,6 +26,7 @@ from intel.config.defaults import IntelSettings
 from intel.evaluate.replay_data import (REPLAY_THEMES, Fetched, ReplayPlan, ReplayTheme, fetch_all, fetch_points,
                                         fetch_windows, load_plan, read_points, settings_with_cache, theme_id,
                                         write_points)
+from intel.evaluate.replay_manual import import_manual, manual_urls
 from intel.evaluate.replay_nodes import Node, NodePool, check_node, load_nodes
 from intel.evaluate.replay_report import run_replay, write_outputs
 from intel.evaluate.replay_run import BarIndex
@@ -56,6 +58,22 @@ def _check_nodes(args: argparse.Namespace) -> int:
     for name, answer in answers.items():
         log.info('%s: %s', name, answer)
     return 0 if set(answers.values()) == {'ok'} else 1
+
+
+def _urls(args: argparse.Namespace) -> int:
+    urls = manual_urls(load_plan(args.themes), args.cache)
+    Path(args.out).write_text(''.join(f'{key}\t{url}\n' for key, url in urls.items()))
+    log.info('%d themes to save by hand; their URLs are in %s', len(urls), args.out)
+    return 0
+
+
+def _import(args: argparse.Namespace) -> int:
+    got = import_manual(load_plan(args.themes), args.saved, args.cache)
+    for name, reason in got.refused.items():
+        log.warning('%s.json not imported: %s', name, reason)
+    log.info('%d themes ready; missing %s', len(got.fetched.points), got.fetched.missing)
+    write_points(args.out, got.fetched)
+    return 1 if got.fetched.missing or got.refused else 0
 
 
 BAR_LEAD_DAYS = 120
@@ -111,6 +129,17 @@ def _parser() -> argparse.ArgumentParser:
     check = sub.add_parser('check-nodes', help='test ssh, python3 and the route to GDELT; sends no GDELT request')
     check.add_argument('--nodes', required=True)
     check.set_defaults(run=_check_nodes)
+    urls = sub.add_parser('urls', help='list the URL to open by hand for each theme the cache lacks; sends nothing')
+    urls.add_argument('--themes', default=str(REPLAY_THEMES))
+    urls.add_argument('--cache', required=True, help='GDELT disk cache directory')
+    urls.add_argument('--out', required=True, help='write lines of theme<TAB>URL to this file')
+    urls.set_defaults(run=_urls)
+    saved = sub.add_parser('import', help='put answers saved by hand into the cache and write the points')
+    saved.add_argument('--themes', default=str(REPLAY_THEMES))
+    saved.add_argument('--saved', required=True, help='directory of the saved <theme>.json files')
+    saved.add_argument('--cache', required=True, help='GDELT disk cache directory')
+    saved.add_argument('--out', required=True, help='write the points of every cached theme to this JSON file')
+    saved.set_defaults(run=_import)
     run = sub.add_parser('run', help='replay from fetched points and daily bars; write the results')
     run.add_argument('--themes', default=str(REPLAY_THEMES))
     run.add_argument('--points', required=True, help='JSON file written by fetch --out')

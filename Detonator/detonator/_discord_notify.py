@@ -40,7 +40,7 @@ def _whole_atoms(text: str, start: int, end: int) -> int:
     """The last place up to ``end`` that is not inside an atom, reading atoms from ``start``."""
     for atom in _ATOM.finditer(text, start):
         if atom.end() > end:
-            return atom.start() if start < atom.start() < end else end
+            return min(atom.start(), end) if atom.start() > start else end
     return end
 
 
@@ -66,10 +66,8 @@ def chunk_discord_content(text: str, max_len: int = DISCORD_CONTENT_MAX_LEN) -> 
                 piece = piece[: _whole_atoms(text, start, end) - start]
             end = start + len(piece)
         chunks.append(piece.rstrip('\n') if piece.endswith('\n') and len(piece) > 1 else piece)
-        if end <= start:
-            end = start + 1
         start = end
-    return chunks or ['']
+    return chunks
 
 
 def _auth_headers(bot_token: str) -> dict[str, str]:

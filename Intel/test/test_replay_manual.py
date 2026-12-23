@@ -1,4 +1,5 @@
 """Replay themes saved by hand from a browser: the URLs to open and the import into the GDELT cache (no network)."""
+import io
 import json
 import os
 import tempfile
@@ -180,6 +181,16 @@ class CliTest(_Case):
         self.save('beta', body(('beta rally', 'gamma')))
         self.save('gamma', body())
         self.assertEqual(self.cli('import', '--saved', str(self.saved), '--out', str(self.out)), 1)
+
+    def test_a_command_without_one_of_its_paths_is_a_usage_error(self):
+        for command, options in {'urls': ('--cache', '--out'), 'import': ('--saved', '--cache', '--out')}.items():
+            for missing in options:
+                given = [word for name in options if name != missing for word in (name, str(self.cache))]
+                with self.subTest(command=command, missing=missing), \
+                        patch('sys.stderr', new_callable=io.StringIO) as err:
+                    with self.assertRaises(SystemExit):
+                        replay.main([command, *given])
+                    self.assertIn(f'required: {missing}', err.getvalue())
 
     def test_urls_writes_one_line_per_missing_theme(self):
         self.assertEqual(self.cli('urls', '--out', str(self.out)), 0)

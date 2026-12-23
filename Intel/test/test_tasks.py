@@ -408,6 +408,11 @@ class StageRunnerTest(IntelDbTestCase):
         self.store_bad_override({'news': {'no_such_field': 2}})
         check()
         self.assertEqual(len(announced()), 2)
+        self.store_bad_override({'news': {'no_such_field': 2, 'nor_this': 3}})
+        check()
+        self.store_bad_override({'news': {'nor_this': 3, 'no_such_field': 2}})
+        check()
+        self.assertEqual(len(announced()), 3)
 
     def test_ingest_saved_items_chain_enrich(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \

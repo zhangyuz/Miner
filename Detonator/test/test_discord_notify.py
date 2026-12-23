@@ -19,6 +19,21 @@ class DiscordNotifyTestCase(TestCase):
         self.assertTrue(all(len(p) <= 2000 for p in parts))
         self.assertEqual(''.join(parts).replace('\n', ''), text)
 
+    def test_a_text_of_exactly_the_limit_is_left_as_it_is(self):
+        self.assertEqual(chunk_discord_content('aaaaaaa\n', max_len=8), ['aaaaaaa\n'])
+
+    def test_a_split_prefers_a_line_end_after_the_first_quarter(self):
+        self.assertEqual(chunk_discord_content('aaa\nbbbbbbbb', max_len=8), ['aaa', 'bbbbbbbb'])
+        self.assertEqual(chunk_discord_content('aa\nbbbbbbbb', max_len=8), ['aa\nbbbbb', 'bbb'])
+
+    def test_the_last_piece_keeps_its_lines_together(self):
+        self.assertEqual(chunk_discord_content('a' * 8 + 'bbbb\nb', max_len=8), ['a' * 8, 'bbbb\nb'])
+
+    def test_the_smallest_limit_is_one_character(self):
+        self.assertEqual(chunk_discord_content('a\nb', max_len=1), ['a', '\n', 'b'])
+        with self.assertRaises(ValueError):
+            chunk_discord_content('ab', max_len=0)
+
     def test_a_split_keeps_a_link_whole(self):
         link = '<https://x.com/a_b/status/1>'
         for before in range(1, len(link)):
@@ -27,6 +42,11 @@ class DiscordNotifyTestCase(TestCase):
                 parts = chunk_discord_content(text, max_len=100)
                 self.assertEqual(parts[0], 'a' * (100 - before))
                 self.assertEqual(''.join(parts), text)
+
+    def test_every_later_split_keeps_a_link_whole_too(self):
+        text = 'a' * 100 + 'b' * 90 + '<https://x.com/a_b/status/1>' + 'c' * 60
+        self.assertEqual(chunk_discord_content(text, max_len=100),
+                         ['a' * 100, 'b' * 90, '<https://x.com/a_b/status/1>' + 'c' * 60])
 
     def test_a_link_that_just_fits_stays(self):
         link = '<https://x.com/a_b/status/1>'

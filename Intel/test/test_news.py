@@ -180,6 +180,8 @@ class MappingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'stale'):
             items_of('rss_basic.xml', now=datetime(2026, 12, 17, 14, 0))   # 96 h 19 min later
         self.assertEqual(len(items_of('rss_basic.xml', now=datetime(2026, 12, 17, 13, 0))), 3)
+        newest = max(i.published_at for i in items_of('rss_basic.xml'))
+        self.assertEqual(len(items_of('rss_basic.xml', now=newest + timedelta(hours=CFG.stale_feed_hours))), 3)
 
     def _get(self, chunks):
         resp = mock.Mock()

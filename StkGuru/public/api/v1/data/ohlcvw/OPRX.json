@@ -7498,5 +7498,15 @@
     "close": 7.769999980926514,
     "volume": 346700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "OPRX",
+    "open": 7.7699999809,
+    "high": 8.0,
+    "low": 7.7100000381,
+    "close": 7.9899997711,
+    "volume": 179248.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 44.25,
     "volume": 325700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "NBTB",
+    "open": 44.3499984741,
+    "high": 44.4900016785,
+    "low": 43.9000015259,
+    "close": 44.2150001526,
+    "volume": 260024.0,
+    "wedge_status": "none"
   }
 ]

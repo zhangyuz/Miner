@@ -7498,5 +7498,15 @@
     "close": 48.08000183105469,
     "volume": 7047800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "BKR",
+    "open": 48.25,
+    "high": 48.4150009155,
+    "low": 47.5299987793,
+    "close": 47.75,
+    "volume": 7330684.0,
+    "wedge_status": "none"
   }
 ]

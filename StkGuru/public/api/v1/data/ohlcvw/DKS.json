@@ -7498,5 +7498,15 @@
     "close": 129.5,
     "volume": 2312300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "DKS",
+    "open": 129.4900054932,
+    "high": 129.8999938965,
+    "low": 127.75,
+    "close": 129.1600036621,
+    "volume": 1476975.0,
+    "wedge_status": "none"
   }
 ]

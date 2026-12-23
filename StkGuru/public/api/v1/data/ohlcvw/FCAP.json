@@ -7498,5 +7498,15 @@
     "close": 64.23999786376953,
     "volume": 58500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "FCAP",
+    "open": 64.0,
+    "high": 64.6949996948,
+    "low": 63.5,
+    "close": 64.1399993896,
+    "volume": 198833.0,
+    "wedge_status": "none"
   }
 ]

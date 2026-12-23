@@ -908,5 +908,15 @@
     "close": 38.72999954223633,
     "volume": 1704600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "PBLS",
+    "open": 39.0,
+    "high": 39.2200012207,
+    "low": 37.6100006104,
+    "close": 38.5900001526,
+    "volume": 785706.0,
+    "wedge_status": "none"
   }
 ]

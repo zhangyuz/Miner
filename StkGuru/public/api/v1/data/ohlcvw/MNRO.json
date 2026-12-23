@@ -7498,5 +7498,15 @@
     "close": 7.28000020980835,
     "volume": 1968900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "MNRO",
+    "open": 7.2399997711,
+    "high": 7.3299999237,
+    "low": 6.9400000572,
+    "close": 7.0,
+    "volume": 977596.0,
+    "wedge_status": "none"
   }
 ]

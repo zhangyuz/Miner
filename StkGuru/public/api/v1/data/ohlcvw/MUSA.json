@@ -7498,5 +7498,15 @@
     "close": 480.5,
     "volume": 314400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "MUSA",
+    "open": 491.0400085449,
+    "high": 494.7399902344,
+    "low": 487.6099853516,
+    "close": 488.1099853516,
+    "volume": 256668.0,
+    "wedge_status": "none"
   }
 ]

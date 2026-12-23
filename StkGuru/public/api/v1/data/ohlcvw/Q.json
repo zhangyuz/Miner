@@ -2458,5 +2458,15 @@
     "close": 114.5,
     "volume": 1238800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "Q",
+    "open": 110.0,
+    "high": 110.8699035645,
+    "low": 108.0,
+    "close": 109.3499984741,
+    "volume": 1240614.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 1.0399999618530273,
     "volume": 1244600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "FATE",
+    "open": 1.0199999809,
+    "high": 1.0299999714,
+    "low": 0.9375,
+    "close": 0.950699985,
+    "volume": 4485815.0,
+    "wedge_status": "none"
   }
 ]

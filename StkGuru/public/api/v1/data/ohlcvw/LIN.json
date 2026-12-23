@@ -7498,5 +7498,15 @@
     "close": 500.5,
     "volume": 1890800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "LIN",
+    "open": 503.0,
+    "high": 506.3550109863,
+    "low": 501.030090332,
+    "close": 502.5599975586,
+    "volume": 1584823.0,
+    "wedge_status": "none"
   }
 ]

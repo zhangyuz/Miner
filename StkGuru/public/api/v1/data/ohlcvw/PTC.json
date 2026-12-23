@@ -7498,5 +7498,15 @@
     "close": 196.57000732421875,
     "volume": 1136300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "PTC",
+    "open": 196.6900024414,
+    "high": 197.0,
+    "low": 196.25,
+    "close": 196.2599945068,
+    "volume": 802249.0,
+    "wedge_status": "drop"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 9.930000305175781,
     "volume": 262300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "INNV",
+    "open": 10.029999733,
+    "high": 10.029999733,
+    "low": 9.7100000381,
+    "close": 9.75,
+    "volume": 229542.0,
+    "wedge_status": "none"
   }
 ]

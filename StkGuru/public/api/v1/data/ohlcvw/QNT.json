@@ -948,5 +948,15 @@
     "close": 67.0,
     "volume": 4143300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "QNT",
+    "open": 65.5999984741,
+    "high": 68.2403030396,
+    "low": 61.1899986267,
+    "close": 62.9599990845,
+    "volume": 3446179.0,
+    "wedge_status": "none"
   }
 ]

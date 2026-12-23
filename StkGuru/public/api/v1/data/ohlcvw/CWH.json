@@ -7498,5 +7498,15 @@
     "close": 4.539999961853027,
     "volume": 1333900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "CWH",
+    "open": 4.5,
+    "high": 4.7100000381,
+    "low": 4.4699997902,
+    "close": 4.5999999046,
+    "volume": 1149490.0,
+    "wedge_status": "none"
   }
 ]

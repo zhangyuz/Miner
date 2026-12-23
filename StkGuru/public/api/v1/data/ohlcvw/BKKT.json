@@ -7498,5 +7498,15 @@
     "close": 1.899999976158142,
     "volume": 2311400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "BKKT",
+    "open": 1.9099999666,
+    "high": 2.2699999809,
+    "low": 1.9099999666,
+    "close": 2.25,
+    "volume": 2257903.0,
+    "wedge_status": "none"
   }
 ]

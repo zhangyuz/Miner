@@ -7498,5 +7498,15 @@
     "close": 9.5,
     "volume": 485600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "CTOS",
+    "open": 9.3400001526,
+    "high": 9.5150003433,
+    "low": 9.3299999237,
+    "close": 9.5,
+    "volume": 599819.0,
+    "wedge_status": "none"
   }
 ]

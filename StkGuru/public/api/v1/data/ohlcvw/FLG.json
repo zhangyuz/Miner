@@ -7498,5 +7498,15 @@
     "close": 9.3100004196167,
     "volume": 7528000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "FLG",
+    "open": 9.3199996948,
+    "high": 9.3350000381,
+    "low": 9.1850004196,
+    "close": 9.25,
+    "volume": 7880245.0,
+    "wedge_status": "none"
   }
 ]

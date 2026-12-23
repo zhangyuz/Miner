@@ -7498,5 +7498,15 @@
     "close": 82.75,
     "volume": 952500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "FLS",
+    "open": 81.5,
+    "high": 82.9800033569,
+    "low": 81.4250030518,
+    "close": 82.6299972534,
+    "volume": 827282.0,
+    "wedge_status": "none"
   }
 ]

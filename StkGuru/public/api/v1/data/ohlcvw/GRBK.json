@@ -7498,5 +7498,15 @@
     "close": 47.52000045776367,
     "volume": 411300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "GRBK",
+    "open": 47.4900016785,
+    "high": 48.25,
+    "low": 47.1100006104,
+    "close": 48.0900001526,
+    "volume": 343969.0,
+    "wedge_status": "none"
   }
 ]

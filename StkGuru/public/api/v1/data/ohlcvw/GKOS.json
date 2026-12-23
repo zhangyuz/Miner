@@ -7498,5 +7498,15 @@
     "close": 275.0,
     "volume": 968700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "GKOS",
+    "open": 277.4800109863,
+    "high": 278.0549926758,
+    "low": 273.1799926758,
+    "close": 274.9599914551,
+    "volume": 678454.0,
+    "wedge_status": "none"
   }
 ]

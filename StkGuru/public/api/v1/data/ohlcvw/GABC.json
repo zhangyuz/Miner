@@ -7498,5 +7498,15 @@
     "close": 41.75,
     "volume": 253600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "GABC",
+    "open": 41.7799987793,
+    "high": 41.7799987793,
+    "low": 41.3900985718,
+    "close": 41.5499992371,
+    "volume": 152789.0,
+    "wedge_status": "none"
   }
 ]

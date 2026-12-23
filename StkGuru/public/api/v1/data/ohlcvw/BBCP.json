@@ -7498,5 +7498,15 @@
     "close": 9.270000457763672,
     "volume": 111500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "BBCP",
+    "open": 9.25,
+    "high": 9.5200004578,
+    "low": 9.0600004196,
+    "close": 9.3500003815,
+    "volume": 99819.0,
+    "wedge_status": "none"
   }
 ]

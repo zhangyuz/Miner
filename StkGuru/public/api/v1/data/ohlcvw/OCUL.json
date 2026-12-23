@@ -7498,5 +7498,15 @@
     "close": 5.769999980926514,
     "volume": 2410700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "OCUL",
+    "open": 5.7199997902,
+    "high": 5.75,
+    "low": 5.5199999809,
+    "close": 5.5900001526,
+    "volume": 1855376.0,
+    "wedge_status": "none"
   }
 ]

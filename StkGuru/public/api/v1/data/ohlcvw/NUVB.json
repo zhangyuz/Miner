@@ -7498,5 +7498,15 @@
     "close": 5.570000171661377,
     "volume": 6900800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "NUVB",
+    "open": 5.5599999428,
+    "high": 5.5999999046,
+    "low": 5.25,
+    "close": 5.4699997902,
+    "volume": 7209277.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 4.150000095367432,
     "volume": 932500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "MITT",
+    "open": 4.0999999046,
+    "high": 4.2249999046,
+    "low": 3.9800000191,
+    "close": 4.0,
+    "volume": 925281.0,
+    "wedge_status": "none"
   }
 ]

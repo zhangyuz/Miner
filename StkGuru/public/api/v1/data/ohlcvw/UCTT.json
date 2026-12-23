@@ -7498,5 +7498,15 @@
     "close": 39.15999984741211,
     "volume": 706200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "UCTT",
+    "open": 36.5,
+    "high": 37.2400016785,
+    "low": 35.6319999695,
+    "close": 37.0699996948,
+    "volume": 867658.0,
+    "wedge_status": "none"
   }
 ]

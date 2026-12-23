@@ -7498,5 +7498,15 @@
     "close": 33.900001525878906,
     "volume": 241800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "HELE",
+    "open": 34.25,
+    "high": 34.25,
+    "low": 33.0999984741,
+    "close": 33.7200012207,
+    "volume": 162547.0,
+    "wedge_status": "none"
   }
 ]

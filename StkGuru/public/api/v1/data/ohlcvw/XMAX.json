@@ -7498,5 +7498,15 @@
     "close": 6.340000152587891,
     "volume": 1157900.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "XMAX",
+    "open": 6.2800002098,
+    "high": 6.3499999046,
+    "low": 6.0,
+    "close": 6.1199998856,
+    "volume": 1464711.0,
+    "wedge_status": "none"
   }
 ]

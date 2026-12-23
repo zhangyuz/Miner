@@ -7498,5 +7498,15 @@
     "close": 8.585000038146973,
     "volume": 633900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "CRNC",
+    "open": 8.4600000381,
+    "high": 8.6450004578,
+    "low": 8.25,
+    "close": 8.4799995422,
+    "volume": 497263.0,
+    "wedge_status": "none"
   }
 ]

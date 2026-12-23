@@ -7498,5 +7498,15 @@
     "close": 61.060001373291016,
     "volume": 842400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "RLI",
+    "open": 62.0,
+    "high": 62.375,
+    "low": 61.3300018311,
+    "close": 61.5099983215,
+    "volume": 651519.0,
+    "wedge_status": "none"
   }
 ]

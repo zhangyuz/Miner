@@ -7498,5 +7498,15 @@
     "close": 1.090000033378601,
     "volume": 2895500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "ALXO",
+    "open": 1.0900000334,
+    "high": 1.125,
+    "low": 1.0549999475,
+    "close": 1.0800000429,
+    "volume": 390763.0,
+    "wedge_status": "none"
   }
 ]

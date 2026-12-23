@@ -3888,5 +3888,15 @@
     "close": 38.70000076293945,
     "volume": 329900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "SMA",
+    "open": 38.7999992371,
+    "high": 39.25,
+    "low": 38.6349983215,
+    "close": 39.25,
+    "volume": 433967.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 7.760000228881836,
     "volume": 18412700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "CTVA",
+    "open": 7.6900000572,
+    "high": 7.75,
+    "low": 7.5100002289,
+    "close": 7.6100001335,
+    "volume": 14163626.0,
+    "wedge_status": "none"
   }
 ]

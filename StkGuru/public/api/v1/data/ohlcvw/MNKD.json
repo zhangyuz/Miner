@@ -7498,5 +7498,15 @@
     "close": 4.269999980926514,
     "volume": 2889100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "MNKD",
+    "open": 4.25,
+    "high": 4.3099999428,
+    "low": 4.2115001678,
+    "close": 4.2800002098,
+    "volume": 1643997.0,
+    "wedge_status": "none"
   }
 ]

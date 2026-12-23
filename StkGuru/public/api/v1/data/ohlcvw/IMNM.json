@@ -7498,5 +7498,15 @@
     "close": 14.0,
     "volume": 838200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "IMNM",
+    "open": 13.8599996567,
+    "high": 14.2849998474,
+    "low": 13.3199996948,
+    "close": 13.5399999619,
+    "volume": 1175276.0,
+    "wedge_status": "none"
   }
 ]

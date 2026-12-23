@@ -7498,5 +7498,15 @@
     "close": 207.0399932861328,
     "volume": 21190900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "PLTR",
+    "open": 203.9600067139,
+    "high": 206.2400054932,
+    "low": 202.0,
+    "close": 205.75,
+    "volume": 17981165.0,
+    "wedge_status": "none"
   }
 ]

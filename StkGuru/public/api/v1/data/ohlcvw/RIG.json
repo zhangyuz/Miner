@@ -7498,5 +7498,15 @@
     "close": 4.929999828338623,
     "volume": 39820900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "RIG",
+    "open": 5.0,
+    "high": 5.0,
+    "low": 4.8499999046,
+    "close": 4.8699998856,
+    "volume": 40493802.0,
+    "wedge_status": "none"
   }
 ]

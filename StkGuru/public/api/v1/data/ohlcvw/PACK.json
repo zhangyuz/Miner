@@ -7498,5 +7498,15 @@
     "close": 3.049999952316284,
     "volume": 463500.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "PACK",
+    "open": 3.0199999809,
+    "high": 3.0199999809,
+    "low": 2.875,
+    "close": 2.9400000572,
+    "volume": 397647.0,
+    "wedge_status": "none"
   }
 ]

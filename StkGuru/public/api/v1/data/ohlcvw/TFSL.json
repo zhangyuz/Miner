@@ -7498,5 +7498,15 @@
     "close": 13.970000267028809,
     "volume": 1129000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "TFSL",
+    "open": 14.0,
+    "high": 14.0,
+    "low": 13.845000267,
+    "close": 13.8800001144,
+    "volume": 777643.0,
+    "wedge_status": "none"
   }
 ]

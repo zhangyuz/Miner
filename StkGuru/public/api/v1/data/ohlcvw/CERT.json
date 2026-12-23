@@ -7498,5 +7498,15 @@
     "close": 11.0,
     "volume": 2691200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "CERT",
+    "open": 11.0,
+    "high": 11.0399999619,
+    "low": 10.720000267,
+    "close": 10.7600002289,
+    "volume": 1964875.0,
+    "wedge_status": "none"
   }
 ]

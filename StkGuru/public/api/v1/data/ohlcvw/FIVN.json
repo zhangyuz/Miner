@@ -7498,5 +7498,15 @@
     "close": 27.0,
     "volume": 1559000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "FIVN",
+    "open": 27.0,
+    "high": 27.7099990845,
+    "low": 26.5,
+    "close": 27.5799999237,
+    "volume": 1118330.0,
+    "wedge_status": "none"
   }
 ]

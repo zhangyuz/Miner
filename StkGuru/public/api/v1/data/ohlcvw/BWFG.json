@@ -7498,5 +7498,15 @@
     "close": 63.7400016784668,
     "volume": 80000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "BWFG",
+    "open": 63.75,
+    "high": 63.7999992371,
+    "low": 62.0349998474,
+    "close": 62.9300003052,
+    "volume": 130806.0,
+    "wedge_status": "none"
   }
 ]

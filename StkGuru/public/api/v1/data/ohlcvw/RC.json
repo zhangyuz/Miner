@@ -7498,5 +7498,15 @@
     "close": 4.25,
     "volume": 416700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "RC",
+    "open": 4.2199997902,
+    "high": 4.3499999046,
+    "low": 4.0850000381,
+    "close": 4.1700000763,
+    "volume": 298594.0,
+    "wedge_status": "none"
   }
 ]

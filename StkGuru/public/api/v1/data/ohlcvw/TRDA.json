@@ -7498,5 +7498,15 @@
     "close": 4.260000228881836,
     "volume": 342200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "TRDA",
+    "open": 4.1599998474,
+    "high": 4.1599998474,
+    "low": 3.375,
+    "close": 3.3900001049,
+    "volume": 601361.0,
+    "wedge_status": "none"
   }
 ]

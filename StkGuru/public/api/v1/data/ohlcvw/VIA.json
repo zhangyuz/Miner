@@ -2768,5 +2768,15 @@
     "close": 42.0,
     "volume": 950400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "VIA",
+    "open": 41.9799995422,
+    "high": 42.8499984741,
+    "low": 41.0,
+    "close": 42.2000007629,
+    "volume": 648553.0,
+    "wedge_status": "pop"
   }
 ]

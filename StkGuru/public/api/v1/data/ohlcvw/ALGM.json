@@ -7498,5 +7498,15 @@
     "close": 34.9900016784668,
     "volume": 2019700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "ALGM",
+    "open": 33.0,
+    "high": 33.570098877,
+    "low": 32.1300010681,
+    "close": 33.4300003052,
+    "volume": 2144332.0,
+    "wedge_status": "none"
   }
 ]

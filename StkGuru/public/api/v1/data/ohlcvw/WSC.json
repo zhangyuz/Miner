@@ -7498,5 +7498,15 @@
     "close": 17.110000610351562,
     "volume": 1719600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "WSC",
+    "open": 17.0,
+    "high": 17.558599472,
+    "low": 16.75,
+    "close": 17.2099990845,
+    "volume": 1518681.0,
+    "wedge_status": "none"
   }
 ]

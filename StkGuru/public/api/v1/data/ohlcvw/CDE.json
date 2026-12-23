@@ -7498,5 +7498,15 @@
     "close": 12.5,
     "volume": 28792800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "CDE",
+    "open": 12.3500003815,
+    "high": 12.470000267,
+    "low": 12.0050001144,
+    "close": 12.220000267,
+    "volume": 24051443.0,
+    "wedge_status": "none"
   }
 ]

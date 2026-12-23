@@ -7498,5 +7498,15 @@
     "close": 1.0399999618530273,
     "volume": 9449100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "UWMC",
+    "open": 1.0199999809,
+    "high": 1.0499999523,
+    "low": 1.0,
+    "close": 1.0399999619,
+    "volume": 7530860.0,
+    "wedge_status": "none"
   }
 ]

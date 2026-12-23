@@ -7498,5 +7498,15 @@
     "close": 22.8799991607666,
     "volume": 52700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "ADV",
+    "open": 23.5799999237,
+    "high": 23.8600006104,
+    "low": 22.0,
+    "close": 23.0300006866,
+    "volume": 147468.0,
+    "wedge_status": "none"
   }
 ]

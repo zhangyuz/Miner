@@ -7498,5 +7498,15 @@
     "close": 1.5399999618530273,
     "volume": 6206700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "PACB",
+    "open": 1.5199999809,
+    "high": 1.6299999952,
+    "low": 1.5,
+    "close": 1.6100000143,
+    "volume": 9302037.0,
+    "wedge_status": "none"
   }
 ]

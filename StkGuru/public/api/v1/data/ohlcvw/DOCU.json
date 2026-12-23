@@ -7498,5 +7498,15 @@
     "close": 79.5999984741211,
     "volume": 3232300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "DOCU",
+    "open": 80.0,
+    "high": 80.9899978638,
+    "low": 79.6650009155,
+    "close": 80.6900024414,
+    "volume": 2200309.0,
+    "wedge_status": "none"
   }
 ]

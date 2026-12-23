@@ -7498,5 +7498,15 @@
     "close": 37.66999816894531,
     "volume": 391100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "GOLD",
+    "open": 37.4500007629,
+    "high": 38.0699996948,
+    "low": 37.2500991821,
+    "close": 37.5,
+    "volume": 400050.0,
+    "wedge_status": "none"
   }
 ]

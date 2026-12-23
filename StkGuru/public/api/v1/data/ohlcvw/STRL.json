@@ -7498,5 +7498,15 @@
     "close": 310.1000061035156,
     "volume": 673700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "STRL",
+    "open": 295.5,
+    "high": 298.8811950684,
+    "low": 290.0,
+    "close": 295.2200012207,
+    "volume": 550190.0,
+    "wedge_status": "none"
   }
 ]

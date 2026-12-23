@@ -7498,5 +7498,15 @@
     "close": 96.76000213623047,
     "volume": 518600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "AGCO",
+    "open": 96.7900009155,
+    "high": 97.4899978638,
+    "low": 96.5,
+    "close": 97.25,
+    "volume": 581790.0,
+    "wedge_status": "none"
   }
 ]

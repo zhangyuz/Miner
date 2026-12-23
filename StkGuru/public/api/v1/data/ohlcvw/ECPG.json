@@ -7498,5 +7498,15 @@
     "close": 97.27999877929688,
     "volume": 215300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,22,00,00,00,000000",
+    "ticker": "ECPG",
+    "open": 98.0,
+    "high": 99.7399978638,
+    "low": 96.0101013184,
+    "close": 99.0899963379,
+    "volume": 166779.0,
+    "wedge_status": "none"
   }
 ]

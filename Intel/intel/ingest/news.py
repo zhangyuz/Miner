@@ -57,10 +57,12 @@ def fetch_feed(url: str, cfg: NewsCfg) -> bytes:
 
 
 def parse_feed(body: bytes, url: str = '') -> feedparser.FeedParserDict:
-    """Parse a feed body. A BytesIO, so feedparser never treats the body as a URL or path."""
+    """Parse a feed body. A BytesIO, so feedparser never treats the body as a URL or path. It also calls a body
+    without its HTTP content type broken (``NonXMLContentType``), which says nothing about the feed."""
     headers = {'content-location': url} if url else None
     parsed = feedparser.parse(io.BytesIO(body), response_headers=headers)
-    if parsed.bozo and not parsed.entries:
+    broken = parsed.bozo and not isinstance(parsed.get('bozo_exception'), feedparser.NonXMLContentType)
+    if not parsed.entries and (broken or not parsed.version):
         raise ValueError(f'not a feed: {parsed.get("bozo_exception")!r}')
     return parsed
 
@@ -127,9 +129,7 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
 
 
 def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> list[Item]:
-    """Map a parsed feed to items, newest first. ValueError for an empty or stale feed."""
-    if not parsed.entries:
-        raise ValueError('feed has no entries')
+    """Map a parsed feed to items, newest first. ValueError for a stale feed."""
     newest = max(filter(None, map(_entry_time, parsed.entries)), default=None)
     if newest is not None and now - newest > timedelta(hours=cfg.stale_feed_hours):
         raise ValueError(f'stale feed: newest entry {newest:%Y-%m-%d %H:%M} UTC')
@@ -151,7 +151,8 @@ def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> lis
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
     """Fetch every enabled RSS source once; ``saved`` counts items new to ``intel_item``.
-    Failed feeds are ``FEED_FAILED_NOTE`` while any feed works; all failing fails the round. The
+    Failed feeds are ``FEED_FAILED_NOTE`` while any feed works; all failing fails the round. A feed without
+    entries counts as neither. The
     Celery task's soft time limit ends the whole round."""
     cfg = settings.news
     if fetch is None:
@@ -168,6 +169,9 @@ def run_news_round(db: Database, settings: IntelSettings,
         except Exception as exc:  # pylint: disable=broad-exception-caught
             tally.failure(f'{source.key}: {exc!r}')
         else:
-            tally.success()
+            if parsed.entries:
+                tally.success()
+            else:
+                _log.info('%s: the feed has no entries', source.key)
     tally.settle(result)
     return result

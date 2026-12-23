@@ -216,6 +216,7 @@ class Item(Contract):
 
     ``ann_attempts``: failed/refused annotation tries; capped by config.
     ``embedded_at``: vector written to Qdrant (backlog marker).
+    ``vector_losses``: times that vector was gone again; capped by config.
     ``linked_at``: ticker linker ran (backlog marker).
     ``clustered_at``: story clustering ran (backlog marker; blank items too).
     ``date_estimated``: published_at is fetch time (feed gave no usable date).
@@ -242,6 +243,7 @@ class Item(Contract):
     ann_attempts: int = 0
     ann_error: str = ''
     embedded_at: UtcDatetime | None = None
+    vector_losses: int = 0
     linked_at: UtcDatetime | None = None
     clustered_at: UtcDatetime | None = None
     date_estimated: bool = False

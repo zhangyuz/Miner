@@ -391,6 +391,22 @@ class ClusterPendingTest(StoryDbTest):
         centroid = rnd.state(sid).centroid()
         self.assertAlmostEqual(float(centroid[0]), (1 + 0.7) / math.sqrt(3.4), places=5)
 
+    def test_an_item_whose_vector_is_lost_again_and_again_is_given_up(self):
+        most = self.settings.embed.max_vector_losses
+        self.add(tweet(1, text='real words here'))
+        for _ in range(most):
+            self.assertEqual(self.run_round().skipped, [stories_mod.NO_VECTOR_NOTE])
+            self.assertIsNone(get(self.db, Item, item_id='x:1').embedded_at)
+            set_fields(self.db, Item, {'item_id': 'x:1'}, embedded_at=T0)
+        with self.assertLogs(stories_mod.log, 'ERROR') as logs:
+            last = self.run_round()
+        self.assertEqual((last.ok, last.skipped), (True, [stories_mod.VECTOR_LOST_NOTE]))
+        self.assertIn('x:1', logs.output[0])
+        given_up = get(self.db, Item, item_id='x:1')
+        self.assertEqual((given_up.embedded_at, given_up.vector_losses, given_up.story_id), (T0, most, None))
+        self.assertIsNotNone(given_up.clustered_at)
+        self.assertEqual(self.run_round().skipped, [])
+
     def test_blank_item_marked_no_story(self):
         self.add(tweet(1, text='https://t.co/x'))                         # blank: no point
         self.add(tweet(2, text='real words here'))                        # point lost

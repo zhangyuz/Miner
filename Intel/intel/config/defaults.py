@@ -594,6 +594,7 @@ class EmbedCfg(Section):
     ``centroid_days``: rebuild: story window for centroid and seed.
     ``rebuild_lease_hours``: a rebuild lease not renewed for this long is stale.
     ``item_retention_days``: older item points leave Qdrant (Mongo keeps the items).
+    ``max_vector_losses``: an item whose vector is gone more often than this gets no story.
     """
     model: str = 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2'
     dim: Count = 768
@@ -610,6 +611,7 @@ class EmbedCfg(Section):
     centroid_days: Count = 14
     rebuild_lease_hours: Count = 12
     item_retention_days: Count = 60
+    max_vector_losses: Count = 3
 
 
 class AnnotateCfg(Section):

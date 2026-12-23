@@ -361,6 +361,19 @@ class TestConfirm(_Base):
         self.go(client, minute=13)
         self.assertEqual(len(get(self.db, Alert, alert_id=alert.alert_id).updates), 1)
 
+    def test_related_updates_stop_at_the_limit(self):
+        settings = DEFAULTS.model_copy(update={'breaking': DEFAULTS.breaking.model_copy(
+            update={'max_updates_per_alert': 2})})
+        first = self.burst(3)
+        self.go(fake(('', YES)), settings=settings)
+        related = [self.story([self.item(f'z{n}{k}', 5 + k, text=f'reaction {n}') for k in range(3)]) for n in range(3)]
+        for minute in (12, 13, 14):
+            self.go(fake(('', dict(NO, market_relevant=True, duplicate_of=first))), minute=minute, settings=settings)
+        [alert] = self.alerts()
+        self.assertEqual(len(alert.updates), 2)
+        self.assertEqual(len({u.text.split(']')[0] for u in alert.updates}), 2)
+        self.assertTrue(all(any(sid in u.text for sid in related) for u in alert.updates))
+
     def test_round_time_budget(self):
         for k in range(3):
             self.burst(3, start=k * 3, text=f'event {k}')
@@ -837,6 +850,36 @@ class TestFollow(_Base):
         self.go(fake(('', YES)), minute=14)
         tags = [u.text.split(']')[0] for u in get(self.db, Alert, alert_id=alert.alert_id).updates]
         self.assertEqual(tags, ['[authors>=6', '[authors>=24'])
+
+    def limited(self, **cfg):
+        return DEFAULTS.model_copy(update={'breaking': DEFAULTS.breaking.model_copy(update=cfg)})
+
+    def test_milestone_updates_stop_at_the_limit(self):
+        for limit, tags in ((1, ['[authors>=6']), (2, ['[authors>=6', '[authors>=12'])):
+            with self.subTest(limit=limit):
+                self.db['intel_alert'].delete_many({})
+                self.db['intel_story'].delete_many({})
+                self.db['intel_item'].delete_many({})
+                settings = self.limited(max_updates_per_alert=limit)
+                sid = self.burst(3)
+                self.go(fake(('', YES)), settings=settings)
+                for minute, more in ((12, 4), (13, 6), (14, 12)):
+                    self.story([self.item(f'm{minute}_{k}', 9) for k in range(more)], sid=sid)
+                    self.go(fake(('', YES)), minute=minute, settings=settings)
+                self.assertEqual([u.text.split(']')[0] for u in self.alerts()[0].updates], tags)
+
+    def test_an_alert_is_followed_until_its_window_ends(self):
+        end = 10 + DEFAULTS.breaking.update_hours * 60
+        for minute, updates in ((end, 1), (end + 1, 0)):
+            with self.subTest(minute=minute):
+                self.db['intel_alert'].delete_many({})
+                self.db['intel_story'].delete_many({})
+                self.db['intel_item'].delete_many({})
+                sid = self.burst(3)
+                self.go(fake(('', YES)))
+                self.story([self.item(f'm{k}', 9) for k in range(4)], sid=sid)
+                self.go(fake(('', YES)), minute=minute)
+                self.assertEqual(len(self.alerts()[0].updates), updates)
 
     def test_milestones_count_independent_authors_only(self):
         sid = self.burst(3)

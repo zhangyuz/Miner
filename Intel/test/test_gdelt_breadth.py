@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import StageState, ThemeMetric
-from intel.ingest.gdelt import GdeltBlocked, GdeltError, GdeltRateLimited, VolumePoint
+from intel.ingest.gdelt import (GdeltBlocked, GdeltCoarseResolution, GdeltError, GdeltQueryError, GdeltRateLimited,
+                                VolumePoint)
 from intel.scoring.gdelt_breadth import STATE_NAME, gated_share, run_gdelt_breadth_round
 from intel.store import find, get, upsert
 
@@ -128,8 +129,21 @@ class GdeltRoundTest(IntelDbTestCase):
         run_gdelt_breadth_round(self.db, DEFAULTS, again, now=NOW)
         self.assertEqual(again.queries, [])
 
-    def test_query_error_is_none_and_the_run_goes_on(self):
-        client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltError('bad')})
+    def test_a_failure_that_may_pass_is_asked_again_and_the_run_goes_on(self):
+        down = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltError('HTTP 503 after 4 attempts')})
+        result = run_gdelt_breadth_round(self.db, DEFAULTS, down, now=NOW)
+        self.assertEqual((result.ok, result.skipped), (True, ['gdelt_breadth: a theme query failed; see the log']))
+        self.assertEqual(stored(self.db)['20261209'], {hexid('th', 2): None})
+        run_gdelt_breadth_round(self.db, DEFAULTS, FakeGdelt(), now=NOW)
+        self.assertEqual(stored(self.db)['20261209'], {hexid('th', 1): 0.01, hexid('th', 2): None})
+
+    def test_an_answer_too_coarse_is_none_for_good(self):
+        client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltCoarseResolution('weekly')})
+        run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
+        self.assertIsNone(stored(self.db)['20261209'][hexid('th', 1)])
+
+    def test_a_rejected_query_is_none_for_good_and_the_run_goes_on(self):
+        client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltQueryError('bad')})
         result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
         self.assertTrue(result.ok)
         self.assertEqual(result.skipped, ['gdelt_breadth: a theme query failed; see the log'])

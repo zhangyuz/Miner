@@ -5,7 +5,7 @@ Burner cookies come only from env ``INTEL_X_ACCOUNTS`` (a JSON list of {"usernam
 ``settings.x.pool_db``); they are never logged, stored in Mongo or put into error texts. Without a
 burner account the round only notes ``DISABLED`` as skipped and stays ok (the master plan's "X collector disabled, others
 run"), so health does not alert on a deliberate setup. When X refuses twscrape's list query id, the round
-switches to X's current one (``x_query``).
+switches to X's current one (``x_query``) and stays there: the refused one cannot read the other lists either.
 """
 from __future__ import annotations
 
@@ -346,6 +346,7 @@ class _QueryId:
         try:
             current = x_query.published_query_id(self.settings, self.fetch)
         except x_query.QueryTableError as exc:
+            x_query.record_check(self.db, None, utcnow())
             return (f"X answered 'not found' to the list request: query id {old} is probably retired, "
                     f'and the current one could not be read ({exc})')
         x_query.record_check(self.db, current, utcnow())
@@ -359,7 +360,8 @@ class _QueryId:
 
     def weekly_check(self) -> None:
         """Every ``x.query_check_days``: keep X's current id for the health round. A lookup after a refusal
-        is kept at once, so the health round never compares with an id older than the one in use.
+        is kept at once, found or not, so the table is read once a round and the health round never compares with
+        an id older than the one in use.
 
         The table is read in the round's own thread, where Celery's soft time limit can stop a slow download.
         """

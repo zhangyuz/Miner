@@ -327,7 +327,8 @@ class XCfg(Section):
     ``max_error_chars``: one RoundResult error entry, at most.
     ``query_table_url``: public table of X's current GraphQL query ids, extracted daily from x.com's bundles
     (fa0311/TwitterInternalAPIDocument, MIT); read when X refuses the list query id, and every
-    ``query_check_days`` by the health round, which mails when X's id is not the one in use.
+    ``query_check_days``; the health round mails when X's id is not the one in use, and when the table could not be
+    read for that long.
     """
     page_limit: Count = 400
     start_jitter_s: SecondsRange = (0.0, 20.0)
@@ -593,6 +594,7 @@ class EmbedCfg(Section):
     ``centroid_days``: rebuild: story window for centroid and seed.
     ``rebuild_lease_hours``: a rebuild lease not renewed for this long is stale.
     ``item_retention_days``: older item points leave Qdrant (Mongo keeps the items).
+    ``max_vector_losses``: an item whose vector is gone more often than this gets no story.
     """
     model: str = 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2'
     dim: Count = 768
@@ -609,6 +611,7 @@ class EmbedCfg(Section):
     centroid_days: Count = 14
     rebuild_lease_hours: Count = 12
     item_retention_days: Count = 60
+    max_vector_losses: Count = 3
 
 
 class AnnotateCfg(Section):
@@ -705,6 +708,7 @@ class DiscordCfg(Section):
     ``videos_scan``: newest videos looked at per round; more than that in one lookback are not posted.
     ``max_messages``: a command answer is cut after this many Discord messages.
     ``search_days``: how far back /search and /ticker read.
+    ``search_max_words``, ``search_timeout_s``: a /search with more words is refused, a slower one is stopped.
     """
     post_minutes: Minutes = 5
     lookback_hours: Count = 24
@@ -712,6 +716,8 @@ class DiscordCfg(Section):
     videos_scan: Count = 200
     max_messages: Count = 5
     search_days: Count = 7
+    search_max_words: Count = 8
+    search_timeout_s: Count = 10
     list_limit: Count = 10
     heartbeat_minutes: Minutes = 5
 

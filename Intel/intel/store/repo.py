@@ -171,6 +171,8 @@ def get(db: Database, model: type[M], /, **key) -> M | None:
     return None if raw is None else _load(model, raw)
 
 
-def find(db: Database, model: type[M], filter: dict, sort=None, limit: int = 0) -> list[M]:
-    cursor = db[SPECS[model].name].find(filter, sort=sort, limit=limit)
+def find(db: Database, model: type[M], filter: dict, sort=None, limit: int = 0,
+         max_time_ms: int | None = None) -> list[M]:
+    """Past ``max_time_ms`` the server stops and pymongo raises ``ExecutionTimeout``."""
+    cursor = db[SPECS[model].name].find(filter, sort=sort, limit=limit, max_time_ms=max_time_ms)
     return [_load(model, raw) for raw in cursor]

@@ -175,7 +175,7 @@ _STEP = {Resolution.DAY: timedelta(days=1), Resolution.HOUR: timedelta(hours=1),
          Resolution.MIN15: timedelta(minutes=15)}
 _GDELT_LABELS = {'day': Resolution.DAY, 'hour': Resolution.HOUR, '15m': Resolution.MIN15}
 CACHE_SCHEMA = 1
-_GDELT_TIME = '%Y%m%d%H%M%S'
+GDELT_TIME = '%Y%m%d%H%M%S'
 _GDELT_ROW_TIME = '%Y%m%dT%H%M%SZ'
 _EMAIL = re.compile(r'\S+@\S+')
 
@@ -238,6 +238,11 @@ def _scrub(text: str, limit: int = 200) -> str:
 
 def _naive_utc(value: datetime) -> datetime:
     return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
+def gdelt_time(text: str) -> datetime:
+    """A ``startdatetime`` / ``enddatetime`` request parameter as naive UTC."""
+    return datetime.strptime(text, GDELT_TIME)
 
 
 def _floor(value: datetime, step: timedelta) -> datetime:
@@ -322,8 +327,8 @@ class GdeltClient:
                deadline: datetime | None) -> list[tuple[datetime, int, int]]:
         gdelt_inclusive_end = hi - timedelta(seconds=1)
         params = {'query': query, 'mode': self.MODE, 'format': 'json',
-                  'startdatetime': lo.strftime(_GDELT_TIME),
-                  'enddatetime': gdelt_inclusive_end.strftime(_GDELT_TIME)}
+                  'startdatetime': lo.strftime(GDELT_TIME),
+                  'enddatetime': gdelt_inclusive_end.strftime(GDELT_TIME)}
         final_after = hi + timedelta(hours=self._cfg.settle_hours)
         key = {'schema': CACHE_SCHEMA, 'base_url': self._cfg.base_url, **params}
         body = self._cache.get(key, self._cfg.recent_ttl_s, final_after=final_after)
@@ -331,13 +336,13 @@ class GdeltClient:
             body = self._recent_get(key)
         if body is None:
             body = self._fetch(params, deadline)
-            rows = _parse(body, resolution)
+            rows = parse_timeline(body, resolution)
             if self._now() >= final_after:
                 self._cache.put(key, body)
             else:
                 self._recent_put(key, body)
         else:
-            rows = _parse(body, resolution)
+            rows = parse_timeline(body, resolution)
         return [r for r in rows if lo <= r[0] < hi]
 
     def _recent_get(self, cache_key: dict) -> dict | None:
@@ -407,7 +412,7 @@ class GdeltClient:
         return body
 
 
-def _parse(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
+def parse_timeline(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
     """Rows of a ``TimelineVolRaw`` JSON body; ``GdeltError`` on any unexpected shape or a resolution
     coarser than ``wanted`` (finer rows are summed up by the caller). ``_GDELT_LABELS`` holds the
     ``query_details.date_resolution`` labels seen live 2026-12-13; other resolutions are inferred from

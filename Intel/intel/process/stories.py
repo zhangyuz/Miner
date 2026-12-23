@@ -60,6 +60,7 @@ _KIND_BY_ITEM = {ItemKind.TWEET: SourceKind.X_ACCOUNT, ItemKind.VIDEO: SourceKin
 _KIND_ORDER = list(SourceKind)
 
 NO_VECTOR_NOTE = 'stories: embedded items without a vector; embedding them again'
+VECTOR_LOST_NOTE = 'stories: items lost their vector again and again and get no story; see the log'
 REBUILD_NOTE = 'stories: vector rebuild in progress; clustering skipped'
 
 
@@ -221,6 +222,7 @@ class _Round:
         self.states: dict[str, _StoryState] = {}
         self.merged_into_of: dict[str, str | None] = {}
         self.embedded_without_qdrant_point: list[str] = []
+        self.given_up: list[str] = []
 
     def state(self, story_id: str) -> _StoryState:
         if story_id not in self.states:
@@ -358,9 +360,11 @@ class _Round:
             story_id, losers = self.decide(item, vec)
         if story_id is None:
             if item_text(item, self.settings.embed):
-                self.embedded_without_qdrant_point.append(item.item_id)
-                set_fields(self.db, Item, key, embedded_at=None)
-                return
+                if item.vector_losses < self.settings.embed.max_vector_losses:
+                    self.embedded_without_qdrant_point.append(item.item_id)
+                    set_fields(self.db, Item, key, embedded_at=None, vector_losses=item.vector_losses + 1)
+                    return
+                self.given_up.append(item.item_id)
             set_fields(self.db, Item, key, clustered_at=utcnow())
             return
         for loser in losers:
@@ -418,4 +422,8 @@ def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore)
         log.warning('%d embedded items have no vector in Qdrant; back to the embedding queue: %s',
                     len(missing), ', '.join(missing))
         result.skip(NO_VECTOR_NOTE)
+    if rnd.given_up:
+        log.error('%d items lost their vector more than %d times; no story: %s', len(rnd.given_up),
+                  settings.embed.max_vector_losses, ', '.join(rnd.given_up))
+        result.skip(VECTOR_LOST_NOTE)
     return result

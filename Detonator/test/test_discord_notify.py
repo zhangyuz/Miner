@@ -19,6 +19,51 @@ class DiscordNotifyTestCase(TestCase):
         self.assertTrue(all(len(p) <= 2000 for p in parts))
         self.assertEqual(''.join(parts).replace('\n', ''), text)
 
+    def test_a_text_of_exactly_the_limit_is_left_as_it_is(self):
+        self.assertEqual(chunk_discord_content('aaaaaaa\n', max_len=8), ['aaaaaaa\n'])
+
+    def test_a_split_prefers_a_line_end_after_the_first_quarter(self):
+        self.assertEqual(chunk_discord_content('aaa\nbbbbbbbb', max_len=8), ['aaa', 'bbbbbbbb'])
+        self.assertEqual(chunk_discord_content('aa\nbbbbbbbb', max_len=8), ['aa\nbbbbb', 'bbb'])
+
+    def test_the_last_piece_keeps_its_lines_together(self):
+        self.assertEqual(chunk_discord_content('a' * 8 + 'bbbb\nb', max_len=8), ['a' * 8, 'bbbb\nb'])
+
+    def test_the_smallest_limit_is_one_character(self):
+        self.assertEqual(chunk_discord_content('a\nb', max_len=1), ['a', '\n', 'b'])
+        with self.assertRaises(ValueError):
+            chunk_discord_content('ab', max_len=0)
+
+    def test_a_split_keeps_a_link_whole(self):
+        link = '<https://x.com/a_b/status/1>'
+        for before in range(1, len(link)):
+            with self.subTest(before=before):
+                text = 'a' * (100 - before) + link + 'c' * 90
+                parts = chunk_discord_content(text, max_len=100)
+                self.assertEqual(parts[0], 'a' * (100 - before))
+                self.assertEqual(''.join(parts), text)
+
+    def test_every_later_split_keeps_a_link_whole_too(self):
+        text = 'a' * 100 + 'b' * 90 + '<https://x.com/a_b/status/1>' + 'c' * 60
+        self.assertEqual(chunk_discord_content(text, max_len=100),
+                         ['a' * 100, 'b' * 90, '<https://x.com/a_b/status/1>' + 'c' * 60])
+
+    def test_a_link_that_just_fits_stays(self):
+        link = '<https://x.com/a_b/status/1>'
+        self.assertEqual(chunk_discord_content('a' * (100 - len(link)) + link + 'c', max_len=100)[1], 'c')
+
+    def test_a_split_keeps_an_escape_with_its_character(self):
+        text = 'a' * 99 + r'\*bold\*' + 'b' * 50
+        self.assertEqual(chunk_discord_content(text, max_len=100), ['a' * 99, r'\*bold\*' + 'b' * 50])
+        even = 'a' * 98 + r'\\' + 'b' * 50
+        self.assertEqual(chunk_discord_content(even, max_len=100), ['a' * 98 + r'\\', 'b' * 50])
+
+    def test_a_link_longer_than_a_message_is_still_split(self):
+        text = '<https://x.com/' + 'a' * 300 + '>'
+        parts = chunk_discord_content(text, max_len=100)
+        self.assertTrue(all(len(p) <= 100 for p in parts))
+        self.assertEqual(''.join(parts), text)
+
     @patch('detonator._discord_notify.time.sleep', autospec=True)
     @patch('detonator._discord_notify.requests.post')
     def test_post_retries_on_429_then_succeeds(self, mock_post, _mock_sleep):

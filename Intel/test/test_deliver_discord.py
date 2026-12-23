@@ -52,6 +52,19 @@ class MarkdownTest(unittest.TestCase):
     def test_urls_stay_intact_and_show_no_preview(self):
         self.assertEqual(dc.plain('看 https://x.com/a_b/status/1 吧'), '看 <https://x.com/a_b/status/1> 吧')
 
+    def test_chinese_text_right_after_a_url_is_not_part_of_the_link(self):
+        for after in ('，*详见*公告', '详见_公告_', '。', '（见图）', '”', '…', '한국'):
+            with self.subTest(after=after):
+                self.assertEqual(dc.plain(f'https://x.com/a_b{after}'), f'<https://x.com/a_b>{dc.plain(after)}')
+
+    def test_an_accented_url_stays_whole(self):
+        self.assertEqual(dc.plain('https://lemonde.fr/été_1'), '<https://lemonde.fr/été_1>')
+
+    def test_a_url_too_long_for_a_link_is_escaped_text(self):
+        fits = 'https://a.example/' + '_' * (dc.MAX_LINK_CHARS - 18)
+        self.assertEqual(dc.plain(fits), f'<{fits}>')
+        self.assertEqual(dc.plain(fits + '_'), 'https://a.example/' + r'\_' * (dc.MAX_LINK_CHARS - 17))
+
     def test_a_masked_link_is_unmasked(self):
         self.assertTrue(dc.plain('[bank.com](https://evil.example/x)').startswith(r'\[bank.com\]('))
 

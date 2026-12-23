@@ -205,6 +205,44 @@ class HealthMailTest(IntelDbTestCase):
         self.assertEqual(self.check(), [])
         self.assertEqual(self.mail.calls, [])
 
+    def unreadable_until(self, *days):
+        for day in days:
+            record_check(self.db, None, NOW + timedelta(days=day))
+
+    def test_a_table_unreadable_for_a_whole_check_interval_is_mailed_once(self):
+        week = DEFAULTS.x.query_check_days
+        self.unreadable_until(0, week)
+        self.assertEqual(len(self.check(NOW + timedelta(days=week))), 1)
+        [(subject, body)] = self.mail.calls
+        self.assertEqual(subject, 'Intel: the X query id table cannot be read')
+        for part in ('2026-12-21 15:00 UTC', DEFAULTS.x.query_table_url, 'x.query_table_url'):
+            self.assertIn(part, body)
+        self.unreadable_until(2 * week)
+        self.assertEqual(self.check(NOW + timedelta(days=2 * week)), [])
+        self.assertEqual(len(self.mail.calls), 1)
+
+    def test_a_table_unreadable_for_less_is_not_mailed(self):
+        self.unreadable_until(0, DEFAULTS.x.query_check_days - 1)
+        self.assertEqual(self.check(NOW + timedelta(days=30)), [])
+
+    def test_a_readable_table_ends_the_outage_and_the_next_one_is_mailed_again(self):
+        week = DEFAULTS.x.query_check_days
+        self.unreadable_until(0)
+        record_check(self.db, PINNED, NOW + timedelta(days=1))
+        self.unreadable_until(week)
+        self.assertEqual(self.check(NOW + timedelta(days=week)), [])
+        self.unreadable_until(2 * week)
+        self.assertEqual(len(self.check(NOW + timedelta(days=2 * week))), 1)
+
+    def test_the_tables_address_is_mailed_without_its_query(self):
+        week = DEFAULTS.x.query_check_days
+        self.unreadable_until(0, week)
+        private = DEFAULTS.model_copy(update={
+            'x': DEFAULTS.x.model_copy(update={'query_table_url': 'https://mirror.example/t.json?key=s3cret'})})
+        check_x_query(self.db, private, NOW + timedelta(days=week), send=self.mail, receivers=['owner@example.com'])
+        self.assertIn('https://mirror.example/t.json', self.mail.calls[0][1])
+        self.assertNotIn('s3cret', self.mail.calls[0][1])
+
     def test_the_twscrape_pin_itself_is_not_mailed(self):
         record_check(self.db, PINNED, NOW)
         self.assertEqual(self.check(), [])

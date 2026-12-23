@@ -216,6 +216,7 @@ class Item(Contract):
 
     ``ann_attempts``: failed/refused annotation tries; capped by config.
     ``embedded_at``: vector written to Qdrant (backlog marker).
+    ``vector_losses``: times that vector was gone again; capped by config.
     ``linked_at``: ticker linker ran (backlog marker).
     ``clustered_at``: story clustering ran (backlog marker; blank items too).
     ``date_estimated``: published_at is fetch time (feed gave no usable date).
@@ -242,6 +243,7 @@ class Item(Contract):
     ann_attempts: int = 0
     ann_error: str = ''
     embedded_at: UtcDatetime | None = None
+    vector_losses: int = 0
     linked_at: UtcDatetime | None = None
     clustered_at: UtcDatetime | None = None
     date_estimated: bool = False
@@ -469,7 +471,8 @@ class AlertUpdate(Contract):
 
 class Alert(Contract):
     """Claimed (``insert_new``, status pending) before sending; marked sent afterwards.
-    ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes)."""
+    ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes). ``subject`` and
+    ``body``: a health mail as it was written, so that it can be sent again."""
     alert_id: str
     kind: AlertKind
     ref_id: str
@@ -478,6 +481,8 @@ class Alert(Contract):
     sent_at: UtcDatetime | None = None
     channels: list[str] = []
     mailed_to: list[str] = []
+    subject: str = ''
+    body: str = ''
     updates: list[AlertUpdate] = []
     last_error: str = ''
 

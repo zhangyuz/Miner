@@ -165,14 +165,23 @@ class MappingTest(unittest.TestCase):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
 
-    def test_empty_feed_raises(self):
-        with self.assertRaisesRegex(ValueError, 'no entries'):
-            news.entries_to_items(news.parse_feed(feed()), source(), CFG, NOW)
+    def test_a_feed_without_entries_gives_no_items(self):
+        self.assertEqual(news.entries_to_items(news.parse_feed(feed()), source(), CFG, NOW), [])
+
+    def test_a_feed_cut_off_before_its_first_entry_raises(self):
+        with self.assertRaisesRegex(ValueError, 'not a feed'):
+            news.parse_feed(feed()[:-20], 'https://feeds.example.com/cut.xml')
+
+    def test_a_well_formed_page_that_is_no_feed_raises(self):
+        with self.assertRaisesRegex(ValueError, 'not a feed'):
+            news.parse_feed(b'<html><body><p>Access denied</p></body></html>', 'https://feeds.example.com/wall.xml')
 
     def test_stale_feed_fails_source(self):
         with self.assertRaisesRegex(ValueError, 'stale'):
             items_of('rss_basic.xml', now=datetime(2026, 12, 17, 14, 0))   # 96 h 19 min later
         self.assertEqual(len(items_of('rss_basic.xml', now=datetime(2026, 12, 17, 13, 0))), 3)
+        newest = max(i.published_at for i in items_of('rss_basic.xml'))
+        self.assertEqual(len(items_of('rss_basic.xml', now=newest + timedelta(hours=CFG.stale_feed_hours))), 3)
 
     def _get(self, chunks):
         resp = mock.Mock()
@@ -276,6 +285,18 @@ class RoundTest(IntelDbTestCase):
         for text in (*result.errors, *logs.output):
             self.assertNotIn('SECRET', text)
         self.assertIn('https://paid.example.com/rss', result.errors[0])
+
+    def test_a_feed_without_entries_is_no_failure(self):
+        self.add('quiet', feed())
+        result = self.run_round()
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, []))
+
+    def test_a_feed_without_entries_does_not_hide_that_every_other_one_fails(self):
+        self.add('quiet', feed())
+        self.add('down', requests.ConnectionError('connection refused'))
+        with self.assertLogs(news.__name__, level='WARNING'):
+            result = self.run_round()
+        self.assertEqual((result.ok, len(result.errors)), (False, 1))
 
     def test_every_feed_failing_fails_the_round(self):
         self.add('down', requests.ConnectionError('connection refused'))

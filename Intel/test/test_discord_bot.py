@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import discord
+from pymongo.errors import ExecutionTimeout
 
 from intel.config import DEFAULTS
 from intel.contracts import Brief, Call, Item, Source, StageState, Story, Theme, ThemeMetric
@@ -140,6 +141,17 @@ class AnswerTest(IntelDbTestCase):
         self.assertIn('没有', answers.search(self.db, DEFAULTS, '.*', NOW))
         self.assertIn('没有', answers.search(self.db, DEFAULTS, '  ', NOW))
 
+    def test_search_takes_a_bounded_number_of_words(self):
+        most = DEFAULTS.discord.search_max_words
+        self.assertIn('alice', answers.search(self.db, DEFAULTS, ' '.join(['oklo'] * most), NOW))
+        self.assertEqual(answers.search(self.db, DEFAULTS, ' '.join(['oklo'] * (most + 1)), NOW),
+                         f'最多用 {most} 个词搜索。')
+
+    def test_a_search_that_takes_too_long_says_so(self):
+        with patch.object(answers, 'find', side_effect=ExecutionTimeout('operation exceeded time limit')) as find:
+            self.assertEqual(answers.search(self.db, DEFAULTS, 'oklo', NOW), '搜索超时，请换更具体的词。')
+        self.assertEqual(find.call_args.kwargs['max_time_ms'], DEFAULTS.discord.search_timeout_s * 1000)
+
     def test_calls_show_results_and_the_hit_rate(self):
         text = answers.calls(self.db, DEFAULTS)
         self.assertLess(text.index('20261209'), text.index('20261201'))
@@ -178,6 +190,15 @@ class MessagesTest(unittest.TestCase):
         self.assertTrue(kept[2].startswith('c' * 1900))
         self.assertTrue(kept[2].endswith('已截短）'))
         self.assertEqual(len(kept[2]), 2000)
+
+
+    def test_a_cut_answer_shows_no_half_link_or_escape(self):
+        for tail in ('https://x.com/' + 'a_' * 200, '*' * 400):
+            with self.subTest(tail=tail[:5]):
+                [kept] = messages('b' * 1800 + tail + '\n' + 'c' * 500, 1)
+                body = kept.removesuffix('\n…（内容过长，已截短）')
+                self.assertNotIn('<', body)
+                self.assertEqual(body.count('\\'), body.count('*'))
 
 
 class BotTest(unittest.TestCase):

@@ -752,6 +752,33 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertIn(f"{LIST2_KEY}: X answered 'not found' to the list request under query id {NEW_ID}",
                       '\n'.join(logs.output))
         self.fetch.assert_called_once()
+        self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
+        self.assertIn(f'now {NEW_ID}', ' '.join(result.skipped))
+
+    def test_another_error_under_the_new_id_costs_only_that_list(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        api = self.fake_api({LIST_ID: TimeoutError('slow'), LIST2_ID: [40]}, refused={PINNED})
+        with self.assertLogs(x_module.log, level='WARNING'):
+            result = self.run_round(api, fetch=table(NEW_ID))
+        self.assertEqual((result.ok, result.saved), (True, 1))
+        self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
+
+    def test_an_id_that_never_read_a_list_is_not_kept(self):
+        self.add_list(LIST_KEY)
+        api = self.fake_api({LIST_ID: TimeoutError('slow')}, refused={PINNED})
+        result = self.run_round(api, fetch=table(NEW_ID))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.skipped, [])
+        self.assertEqual(x_query.query_id_in_use(self.db), PINNED)
+
+    def test_an_unreadable_table_is_downloaded_once_a_round(self):
+        self.add_list(LIST_KEY)
+        self.add_list(LIST2_KEY, minutes=1)
+        x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
+        self.run_round(self.fake_api({LIST_ID: [12], LIST2_ID: [40]}, refused={PINNED}), fetch=TimeoutError('slow'))
+        self.fetch.assert_called_once()
+        self.assertFalse(x_query.check_due(self.db, DEFAULTS, utcnow()))
 
     def test_the_soft_time_limit_is_not_taken_for_an_unreadable_table(self):
         for refused in ({PINNED}, set()):

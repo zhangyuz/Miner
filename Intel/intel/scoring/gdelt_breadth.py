@@ -19,8 +19,8 @@ from pymongo.database import Database
 
 from intel.config.defaults import AttentionCfg, IntelSettings
 from intel.contracts import Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStatus, utcnow
-from intel.ingest.gdelt import (GdeltBlocked, GdeltDeadlineExceeded, GdeltError, GdeltRateLimited, Resolution,
-                                VolumePoint, build_query)
+from intel.ingest.gdelt import (GdeltBlocked, GdeltCoarseResolution, GdeltDeadlineExceeded, GdeltError,
+                                GdeltQueryError, GdeltRateLimited, Resolution, VolumePoint, build_query)
 from intel.store import find, get, set_fields, upsert
 
 log = logging.getLogger(__name__)
@@ -36,6 +36,7 @@ class Timeline(Protocol):
                  *, deadline: datetime | None = ...) -> list[VolumePoint]: ...
 
 STOPS_THE_RUN = (GdeltBlocked, GdeltRateLimited, GdeltDeadlineExceeded)
+NEVER_ANSWERED = (GdeltQueryError, GdeltCoarseResolution)
 
 
 def day_key(day: datetime) -> str:
@@ -88,29 +89,29 @@ def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[dat
 
 def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
                   result: RoundResult) -> list[VolumePoint] | None:
-    """The theme's daily points, or None without a usable keyword or after a query error (skip note). A rate
-    limit, block or deadline propagates."""
+    """The theme's daily points: none without a usable keyword or when GDELT will never answer the query. None after
+    a failure that may pass, so that the next run asks again. A rate limit, block or deadline propagates."""
     try:
         query = build_query(theme.keywords, settings.gdelt_client)
     except ValueError:
-        return None
+        return []
     try:
         points = client.timeline(query, start, end, Resolution.DAY.value)
     except STOPS_THE_RUN:
         raise
-    except GdeltError:
+    except GdeltError as exc:
         log.exception('gdelt breadth query failed for %s', theme.theme_id)
         if QUERY_FAILED_NOTE not in result.skipped:
             result.skip(QUERY_FAILED_NOTE)
-        return None
+        return [] if isinstance(exc, NEVER_ANSWERED) else None
     result.saved += 1
     return points
 
 
 def _store_days(db: Database, days: dict, theme_id: str, missing: Sequence[datetime],
-                points: Sequence[VolumePoint] | None, cfg: AttentionCfg) -> None:
+                points: Sequence[VolumePoint], cfg: AttentionCfg) -> None:
     for day in missing:
-        share = gated_share(points, day, cfg) if points is not None else None
+        share = gated_share(points, day, cfg)
         days.setdefault(day_key(day), {})[theme_id] = share
         if share is not None:
             fill_rows(db, theme_id, day, share)
@@ -140,6 +141,8 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timel
             log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
             break
+        if points is None:
+            continue
         _store_days(db, days, theme.theme_id, missing, points, cfg)
         _save(db, days, cfg.gdelt_keep_days)
     return result

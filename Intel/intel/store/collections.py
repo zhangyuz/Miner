@@ -56,7 +56,7 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
                                                _ix('secondary_theme_ids'), _ix('tickers'),
                                                _ix('assigned_at'))),
     Spec('intel_theme', Theme, ('theme_id',), (_ix('status', '-last_active'),)),
-    Spec('intel_theme_metric', ThemeMetric, ('theme_id', 'period', 'ts')),
+    Spec('intel_theme_metric', ThemeMetric, ('theme_id', 'period', 'ts'), (_ix('period', 'ts'),)),
     Spec('intel_call', Call, ('theme_id', 'trade_date', 'direction'), (_ix('trade_date'),)),
     Spec('intel_alert', Alert, ('alert_id',), (_ix('kind', 'status', 'created_at'),
                                                _ix('kind', 'created_at'))),

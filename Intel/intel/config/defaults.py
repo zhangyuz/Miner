@@ -327,7 +327,8 @@ class XCfg(Section):
     ``max_error_chars``: one RoundResult error entry, at most.
     ``query_table_url``: public table of X's current GraphQL query ids, extracted daily from x.com's bundles
     (fa0311/TwitterInternalAPIDocument, MIT); read when X refuses the list query id, and every
-    ``query_check_days`` by the health round, which mails when X's id is not the one in use.
+    ``query_check_days``; the health round mails when X's id is not the one in use, and when the table could not be
+    read for that long.
     """
     page_limit: Count = 400
     start_jitter_s: SecondsRange = (0.0, 20.0)

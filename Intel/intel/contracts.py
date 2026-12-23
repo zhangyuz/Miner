@@ -469,7 +469,8 @@ class AlertUpdate(Contract):
 
 class Alert(Contract):
     """Claimed (``insert_new``, status pending) before sending; marked sent afterwards.
-    ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes)."""
+    ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes). ``subject`` and
+    ``body``: a health mail as it was written, so that it can be sent again."""
     alert_id: str
     kind: AlertKind
     ref_id: str
@@ -478,6 +479,8 @@ class Alert(Contract):
     sent_at: UtcDatetime | None = None
     channels: list[str] = []
     mailed_to: list[str] = []
+    subject: str = ''
+    body: str = ''
     updates: list[AlertUpdate] = []
     last_error: str = ''
 

@@ -346,6 +346,26 @@ class StageRunnerTest(IntelDbTestCase):
             process.check_health()
         self.assertEqual(len(find(self.db, Alert, {'ref_id': 'x:query'})), 1)
 
+    def test_the_whole_health_round_tries_a_dead_mail_server_once(self):
+        from intel.contracts import utcnow
+        from intel.health import note_skipped, record_ok
+        from intel.ingest import x_query
+        long_ago = utcnow() - timedelta(hours=2)
+        record_ok(self.db, 'news', now=long_ago)
+        x_query.record_check(self.db, 'NewSynthQueryId_0123ab', utcnow())
+        self.store_bad_override()
+        note_skipped(self.db, DEFAULTS, 'x', ['told once'], long_ago, send=lambda *_: False, receivers=['me@x.com'])
+
+        def health(answer):
+            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                    patch('intel.tasks.process.mail_receivers', return_value=['me@x.com']), \
+                    patch('intel.tasks.process.send_plain_email', return_value=answer) as mail:
+                self.assertTrue(process.check_health())
+            return [call.args[0] for call in mail.call_args_list]
+        self.assertEqual(health(False), ['Intel: news down'])
+        self.assertEqual(health(True), ['Intel: news down', 'Intel: invalid intel settings override',
+                                        'Intel: X changed its list query id', 'Intel: x skipped'])
+
     def store_bad_override(self, overrides=None):
         self.db['intel_setting'].replace_one(
             {'_id': 'global'},

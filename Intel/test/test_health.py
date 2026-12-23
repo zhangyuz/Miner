@@ -8,7 +8,7 @@ import requests
 
 from intel.config import DEFAULTS
 from intel.contracts import Alert, AlertUpdate, StageState
-from intel.health import check_stale, expect_stages, mail_receivers, record_error, record_ok
+from intel.health import RoundMail, check_stale, expect_stages, mail_receivers, record_error, record_ok
 from intel.store import find, get, insert_new, set_fields
 
 from _intel_testdb import IntelDbTestCase
@@ -29,6 +29,22 @@ class FakeSend:
         return self.result
 
 
+class Clock:
+    """``monotonic`` that moves only when a mail is sent through ``slow``."""
+
+    def __init__(self):
+        self.seconds = 0.0
+
+    def __call__(self):
+        return self.seconds
+
+    def slow(self, send, seconds):
+        def sending(*args):
+            self.seconds += seconds
+            return send(*args)
+        return sending
+
+
 def minutes(n):
     return T0 + timedelta(minutes=n)
 
@@ -38,8 +54,8 @@ class HealthTest(IntelDbTestCase):
         super().setUp()
         self.send = FakeSend()
 
-    def check(self, now, settings=DEFAULTS, receivers=RECEIVERS):
-        return check_stale(self.db, settings, now, send=self.send, receivers=receivers)
+    def check(self, now, settings=DEFAULTS, receivers=RECEIVERS, send=None):
+        return check_stale(self.db, settings, now, send=send or self.send, receivers=receivers)
 
     def state(self, name='x'):
         return get(self.db, StageState, name=name)
@@ -217,12 +233,50 @@ class HealthTest(IntelDbTestCase):
     def test_mail_stops_at_the_time_budget_and_goes_on_in_the_next_round(self):
         for name in ('x', 'news', 'enrich'):
             record_ok(self.db, name, now=T0)
-        budget = DEFAULTS.runtime.health_mail_budget_s
-        with patch('intel.health.monotonic', side_effect=[0.0, 1.0, budget, budget]):
-            self.check(minutes(100))
+        clock = Clock()
+        with patch('intel.health.monotonic', clock):
+            self.check(minutes(100), send=clock.slow(self.send, DEFAULTS.runtime.health_mail_budget_s))
         self.assertEqual([c[0] for c in self.send.calls], ['Intel: x down'])
         self.check(minutes(105))
         self.assertEqual([c[0] for c in self.send.calls[1:]], ['Intel: news down', 'Intel: enrich down'])
+
+    def test_a_mail_put_off_by_the_budget_is_not_an_attempt(self):
+        for name in ('x', 'news'):
+            record_ok(self.db, name, now=T0)
+        clock = Clock()
+        with patch('intel.health.monotonic', clock):
+            told = self.check(minutes(100), send=clock.slow(self.send, DEFAULTS.runtime.health_mail_budget_s))
+        self.assertEqual([a.ref_id for a in told], ['x:down'])
+        waiting = next(a for a in self.health_alerts() if a.ref_id == 'news:down')
+        self.assertEqual((waiting.status, waiting.updates, waiting.last_error), ('pending', [], ''))
+
+    def test_a_mail_put_off_because_its_receiver_just_failed_is_not_an_attempt(self):
+        for name in ('x', 'news'):
+            record_ok(self.db, name, now=T0)
+        self.send.result = False
+        self.check(minutes(100))
+        rows = {a.ref_id: (a.status, len(a.updates)) for a in self.health_alerts()}
+        self.assertEqual(rows, {'x:down': ('failed', 1), 'news:down': ('pending', 0)})
+
+    def test_a_failed_mail_put_off_later_keeps_its_record(self):
+        record_ok(self.db, 'x', now=T0)
+        self.send.result = False
+        self.check(minutes(100))
+        [before] = self.health_alerts()
+        out_of_time = RoundMail(self.send, budget_s=0)
+        self.assertEqual(self.check(minutes(110), send=out_of_time), [])
+        self.assertEqual(self.health_alerts(), [before])
+
+    def test_a_mail_that_ran_out_of_time_between_receivers_says_so(self):
+        record_ok(self.db, 'x', now=T0)
+        clock = Clock()
+        with patch('intel.health.monotonic', clock):
+            self.check(minutes(100), receivers=['a@x.com', 'b@x.com'],
+                       send=clock.slow(self.send, DEFAULTS.runtime.health_mail_budget_s))
+        [alert] = self.health_alerts()
+        self.assertEqual((alert.status, alert.last_error), ('failed', 'no time left for every receiver'))
+        self.check(minutes(110), receivers=['a@x.com', 'b@x.com'])
+        self.assertEqual([c[2] for c in self.send.calls], [['a@x.com'], ['b@x.com']])
 
     def test_the_end_of_an_outage_of_many_weeks_is_told(self):
         record_ok(self.db, 'x', now=T0)

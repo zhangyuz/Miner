@@ -12,11 +12,13 @@ marked sent/failed afterwards, so a crash or a second check never sends one even
 - recovery ``<down alert id>:recovered``                  ref_id ``<stage>:up``
 - skipped ``health:<stage>:skip:<UTC date>:<note>``       ref_id ``<stage>:skipped``
 A failed send is retried by the next check; a claim left pending by a crash mid-send is resent once
-it is older than ``runtime.pending_resend_after_checks`` check intervals.
+it is older than ``runtime.pending_resend_after_checks`` check intervals. All mail of one health round shares one
+``RoundMail``: what it puts off (a receiver that just failed, no time left) is no attempt.
 
 Skipped notes (``RoundResult.skipped``: X disabled, page overflow) leave the round ok, so they never
 make a stage stale; each distinct note of a stage is announced at most once per UTC day
-(``note_skipped``), so a recurring condition (LLM over budget, unavailable) is announced again.
+(``note_skipped``), so a recurring condition (LLM over budget, unavailable) is announced again. The health round
+sends a failed announcement again (``resend_skip_notes``): the stage may never report the note a second time.
 Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, alerts are logged only.
 """
 from __future__ import annotations
@@ -94,28 +96,65 @@ def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[l
     return outstanding == 0
 
 
+class RoundMail:
+    """``send`` for one round: it stops trying a receiver after one failure, and everyone once ``budget_s``
+    has passed, so a round with many alerts ends within its time limit. The next round sends the rest."""
+
+    def __init__(self, send: Send, budget_s: float):
+        self._send = send
+        self._failed: set[str] = set()
+        self._deadline = monotonic() + budget_s
+
+    @classmethod
+    def of(cls, send: Send, settings: IntelSettings) -> RoundMail:
+        return send if isinstance(send, cls) else cls(send, settings.runtime.health_mail_budget_s)
+
+    def failed(self, receivers: list[str]) -> bool:
+        return not self._failed.isdisjoint(receivers)
+
+    def puts_off(self, receivers: list[str]) -> bool:
+        """Nobody of ``receivers`` would be tried now."""
+        return monotonic() >= self._deadline or self._failed.issuperset(receivers)
+
+    def __call__(self, subject: str, body: str, receivers: list[str]) -> bool:
+        if self.puts_off(receivers):
+            return False
+        ok = self._send(subject, body, receivers)
+        if not ok:
+            self._failed.update(receivers)
+        return ok
+
+
+def _resend_after(settings: IntelSettings) -> timedelta:
+    runtime = settings.runtime
+    return timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
+
+
 def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: datetime,
-             receivers: list[str], send: Send, stale_after: timedelta) -> tuple[bool, Alert | None]:
-    """Claim and send one alert. Returns (settled, alert sent or attempted in this call).
+             receivers: list[str], send: RoundMail, stale_after: timedelta) -> Alert | None:
+    """Claim and send one alert. Returns the alert when it was sent or attempted in this call.
 
     Every attempt is appended to ``updates`` first, so a claim without one was never tried and is sent now. A
     claim still pending ``stale_after`` past its last attempt was lost in a crash and is sent again (at least
     once; SMTP has a timeout). A failed or lost claim is re-claimed as pending before the resend.
     """
     key = {'alert_id': aid}
-    claimed = insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id,
-                                    created_at=now)]) == 1
-    if not claimed:
-        existing = get(db, Alert, alert_id=aid)
-        if existing.status == 'sent':
-            return True, None
-        if existing.status == 'pending' and existing.updates:
-            attempted = existing.updates[-1].at
-            if now - attempted <= stale_after:
-                _logger.info('%s is being sent (claimed %s); not resending yet', aid, attempted)
-                return False, None
-            _logger.warning('%s claimed at %s was never confirmed; resending', aid, attempted)
-        set_fields(db, Alert, key, status='pending')
+    insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id, created_at=now,
+                          subject=subject, body=body)])
+    existing = get(db, Alert, alert_id=aid)
+    if existing.status == 'sent':
+        return None
+    lost_in_a_crash = existing.status == 'pending' and existing.updates
+    if lost_in_a_crash and now - _last_attempt(existing) <= stale_after:
+        _logger.info('%s is being sent (claimed %s); not resending yet', aid, _last_attempt(existing))
+        return None
+    waiting = [r for r in receivers if receiver_mark(r) not in existing.mailed_to]
+    if waiting and send.puts_off(waiting):
+        _logger.warning('%s put off to the next health round', aid)
+        return None
+    if lost_in_a_crash:
+        _logger.warning('%s claimed at %s was never confirmed; resending', aid, _last_attempt(existing))
+    set_fields(db, Alert, key, status='pending')
     channels = ['email'] if receivers else ['log']
     add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=f'attempt via {channels[0]}')])
     _logger.warning('%s\n%s', subject, body)
@@ -123,8 +162,13 @@ def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: 
     if ok:
         set_fields(db, Alert, key, status='sent', sent_at=now, channels=channels, last_error='')
     else:
-        set_fields(db, Alert, key, status='failed', channels=channels, last_error='send failed')
-    return ok, get(db, Alert, alert_id=aid)
+        error = 'send failed' if send.failed(receivers) else 'no time left for every receiver'
+        set_fields(db, Alert, key, status='failed', channels=channels, last_error=error)
+    return get(db, Alert, alert_id=aid)
+
+
+def _last_attempt(alert: Alert) -> datetime:
+    return alert.updates[-1].at if alert.updates else alert.created_at
 
 
 def _fmt(value: datetime | None) -> str:
@@ -201,24 +245,8 @@ def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:
                     if name not in _OPTIONAL_STAGES])
 
 
-def _bounded(send: Send, budget_s: float) -> Send:
-    """``send`` for one round: it stops trying a receiver after one failure, and everyone once ``budget_s``
-    has passed, so a round with many alerts ends within its time limit. The next round sends the rest."""
-    failed: set[str] = set()
-    deadline = monotonic() + budget_s
-
-    def guarded(subject: str, body: str, receivers: list[str]) -> bool:
-        if failed.intersection(receivers) or monotonic() >= deadline:
-            return False
-        ok = send(subject, body, receivers)
-        if not ok:
-            failed.update(receivers)
-        return ok
-    return guarded
-
-
 def _recoveries(db: Database, state: StageState, current: str | None, now: datetime, receivers: list[str],
-                send: Send, stale_after: timedelta) -> list[Alert]:
+                send: RoundMail, stale_after: timedelta) -> list[Alert]:
     """Mail the end of each of the stage's outages but the ``current`` one, oldest first, once: also of an
     outage whose own mail never left. The outage's alert row says one is due."""
     kind = AlertKind.HEALTH.value
@@ -227,8 +255,8 @@ def _recoveries(db: Database, state: StageState, current: str | None, now: datet
     sent = []
     for outage in outages:
         if outage.alert_id != current and f'{outage.alert_id}:recovered' not in told:
-            _, alert = _deliver(db, f'{outage.alert_id}:recovered', f'{state.name}:up',
-                                *_up_message(state, outage.created_at, now), now, receivers, send, stale_after)
+            alert = _deliver(db, f'{outage.alert_id}:recovered', f'{state.name}:up',
+                             *_up_message(state, outage.created_at, now), now, receivers, send, stale_after)
             sent += [alert] if alert is not None else []
     return sent
 
@@ -244,9 +272,7 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     Returns the alerts sent or attempted by this call.
     """
     receivers = mail_receivers() if receivers is None else receivers
-    runtime = settings.runtime
-    send = _bounded(send, runtime.health_mail_budget_s)
-    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
+    send, stale_after = RoundMail.of(send, settings), _resend_after(settings)
     checked: list[tuple[StageState, str, bool, str]] = []
     for name, threshold in _thresholds(settings, now).items():
         state = get(db, StageState, name=name)
@@ -262,8 +288,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     for state, aid, down, text in checked:
         out += _recoveries(db, state, aid if down else None, now, receivers, send, stale_after)
         if down:
-            _, alert = _deliver(db, aid, f'{state.name}:down', *_down_message(state, text, now),
-                                now, receivers, send, stale_after)
+            alert = _deliver(db, aid, f'{state.name}:down', *_down_message(state, text, now),
+                             now, receivers, send, stale_after)
             if alert is not None:
                 out.append(alert)
     return out
@@ -288,12 +314,10 @@ def check_settings(db: Database, settings: IntelSettings, now: datetime,
     except InvalidOverrides as exc:
         error = str(exc)[:settings.runtime.error_chars]
     receivers = mail_receivers() if receivers is None else receivers
-    runtime = settings.runtime
-    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
     content = json.dumps(stored_overrides(db), sort_keys=True, default=str)
     aid = alert_id(AlertKind.HEALTH, f'settings:invalid:{hashlib.sha1(content.encode()).hexdigest()}')
-    _, alert = _deliver(db, aid, 'settings:invalid', *_settings_message(error, now), now,
-                        receivers, send, stale_after)
+    alert = _deliver(db, aid, 'settings:invalid', *_settings_message(error, now), now, receivers,
+                     RoundMail.of(send, settings), _resend_after(settings))
     return [alert] if alert is not None else []
 
 
@@ -308,26 +332,42 @@ def _x_query_message(published: str, in_use: str, pinned: str, now: datetime) ->
     return subject, body
 
 
+def _x_table_message(since: datetime, table_url: str, now: datetime) -> tuple[str, str]:
+    subject = 'Intel: the X query id table cannot be read'
+    body = (f'The public table of X\'s query ids has not been readable since {_fmt(since)}.\n'
+            'Lists are still read under the current id. When X retires it, the collector cannot find the new one by '
+            'itself: point the setting x.query_table_url at another copy, or update twscrape.\n'
+            f'Table: {redact_urls(table_url)}\nThe cause is in the log of the X rounds.\n'
+            f'Checked: {_fmt(now)}\nThis is mailed once per outage.\n')
+    return subject, body
+
+
 def check_x_query(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                   receivers: list[str] | None = None) -> list[Alert]:
-    """Mail once per X list query id, found by the X round's weekly check, that the collector does not send.
-    No network here: a failed mail is sent again in the next rounds. Returns the alert sent or attempted."""
+    """Mail once per X list query id, found by the X round's weekly check, that the collector does not send, and
+    once per time the table of ids cannot be read for a whole check interval. No network here: a failed mail is
+    sent again in the next rounds. Returns the alert sent or attempted."""
     from intel.ingest import x_query  # pylint: disable=import-outside-toplevel
-    seen = x_query.last_published(db)
-    in_use = x_query.query_id_in_use(db)
-    if seen is None or seen == in_use:
+    seen, in_use = x_query.last_published(db), x_query.query_id_in_use(db)
+    unreadable_since = x_query.table_unreadable_since(db, settings)
+    if unreadable_since is not None:
+        event = f'x:query-table:{unreadable_since.isoformat()}'
+        message = _x_table_message(unreadable_since, settings.x.query_table_url, now)
+    elif seen is not None and seen != in_use:
+        event, message = f'x:query:{seen}', _x_query_message(seen, in_use, x_query.PINNED, now)
+    else:
         return []
     receivers = mail_receivers() if receivers is None else receivers
-    runtime = settings.runtime
-    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
-    _, alert = _deliver(db, alert_id(AlertKind.HEALTH, f'x:query:{seen}'), 'x:query',
-                        *_x_query_message(seen, in_use, x_query.PINNED, now), now, receivers, send, stale_after)
+    alert = _deliver(db, alert_id(AlertKind.HEALTH, event), 'x:query', *message, now, receivers,
+                     RoundMail.of(send, settings), _resend_after(settings))
     return [alert] if alert is not None else []
 
 
 _PREFIXED_ID = re.compile(r'\b[\w.-]+:[\w.-]+')
 _DIGITS = re.compile(r'\d+')
 _KEY_CHARS = 200
+_SKIPPED = ':skipped'
+_SKIP_NOTE_RESEND_FOR = timedelta(days=7)
 
 
 def skip_note_key(note: str) -> str:
@@ -357,10 +397,6 @@ def _summary_message(name: str, notes: list[str], now: datetime) -> tuple[str, s
     return subject, body
 
 
-def _last_attempt(alert: Alert) -> datetime:
-    return alert.updates[-1].at if alert.updates else alert.created_at
-
-
 def _claim_silently(db: Database, aid: str, ref_id: str, now: datetime) -> None:
     insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id, created_at=now,
                           status='sent', sent_at=now, channels=['summary'])])
@@ -376,17 +412,15 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
     variable text (error messages) would announce each variant. At most
     ``health.max_skip_notes_per_round`` new notes are mailed per call; further new notes are
     recorded without a mail and summarised in one message per stage and UTC day.
-    A failed mail is retried once ``pending_resend_after_checks`` check intervals have passed.
+    A mail that does not get out is sent again by ``resend_skip_notes``, not here.
     Returns the alerts sent or attempted by this call.
     """
     if not settings.health.notify_skipped:
         return []
     now = now or utcnow()
-    send = send or send_plain_email
+    send, stale_after = RoundMail.of(send or send_plain_email, settings), _resend_after(settings)
     receivers = mail_receivers() if receivers is None else receivers
-    runtime = settings.runtime
-    stale_after = timedelta(minutes=runtime.health_check_minutes * runtime.pending_resend_after_checks)
-    ref_id = f'{name}:skipped'
+    ref_id = f'{name}{_SKIPPED}'
     out: list[Alert] = []
     announced = 0
     overflow: list[str] = []
@@ -395,29 +429,39 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
         distinct.setdefault(skip_note_key(note), note)
     for note in distinct.values():
         aid = _skip_alert_id(name, note, now)
-        existing = get(db, Alert, alert_id=aid)
-        if existing is None and announced >= settings.health.max_skip_notes_per_round:
+        if get(db, Alert, alert_id=aid) is not None:
+            continue
+        if announced >= settings.health.max_skip_notes_per_round:
             overflow.append(note)
             continue
-        if existing is not None and existing.status == 'sent':
-            continue
-        backing_off_a_failing_mail_server = (existing is not None and existing.status == 'failed'
-                                             and now - _last_attempt(existing) <= stale_after)
-        if backing_off_a_failing_mail_server:
-            continue
-        announced += existing is None
-        _, alert = _deliver(db, aid, ref_id, *_skip_message(name, note, now), now, receivers,
-                            send, stale_after)
+        announced += 1
+        alert = _deliver(db, aid, ref_id, *_skip_message(name, note, now), now, receivers, send, stale_after)
         if alert is not None:
             out.append(alert)
     if overflow:
         _logger.warning('stage %s: %d more new skipped notes: %s', name, len(overflow), overflow)
         summary = alert_id(AlertKind.HEALTH, f'{name}:skip-summary:{now:%Y-%m-%d}')
         if get(db, Alert, alert_id=summary) is None:
-            _, alert = _deliver(db, summary, ref_id, *_summary_message(name, overflow, now), now,
-                                receivers, send, stale_after)
+            alert = _deliver(db, summary, ref_id, *_summary_message(name, overflow, now), now, receivers, send,
+                             stale_after)
             if alert is not None:
                 out.append(alert)
         for note in overflow:
             _claim_silently(db, _skip_alert_id(name, note, now), ref_id, now)
     return out
+
+
+def resend_skip_notes(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
+                      receivers: list[str] | None = None) -> list[Alert]:
+    """Send every announcement of the last week that did not get out again, oldest first, each at most once per
+    ``pending_resend_after_checks`` check intervals. Returns the alerts sent or attempted by this call."""
+    if not settings.health.notify_skipped:
+        return []
+    receivers = mail_receivers() if receivers is None else receivers
+    send, stale_after = RoundMail.of(send, settings), _resend_after(settings)
+    unsent = find(db, Alert, {'kind': AlertKind.HEALTH.value, 'ref_id': {'$regex': f'{_SKIPPED}$'},
+                              'status': {'$ne': 'sent'}, 'created_at': {'$gte': now - _SKIP_NOTE_RESEND_FOR}},
+                  sort=[('created_at', 1)])
+    tried = (_deliver(db, a.alert_id, a.ref_id, a.subject, a.body, now, receivers, send, stale_after)
+             for a in unsent if now - _last_attempt(a) > stale_after)
+    return [alert for alert in tried if alert is not None]

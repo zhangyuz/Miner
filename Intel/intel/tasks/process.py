@@ -17,13 +17,14 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from celery.exceptions import SoftTimeLimitExceeded
-from detonator import get_logger
+from detonator import get_logger, send_plain_email
 from minerworkers import app
 from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, utcnow
-from intel.health import check_settings, check_stale, check_x_query, expect_stages, mail_receivers
+from intel.health import (RoundMail, check_settings, check_stale, check_x_query, expect_stages, mail_receivers,
+                          resend_skip_notes)
 from intel.tasks import _resources
 from intel.tasks._stage import NotWired, outcome, run_stage, time_limits
 
@@ -232,11 +233,11 @@ def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
-    now, receivers = utcnow(), mail_receivers()
-    alerts = check_settings(db, settings, now, receivers=receivers)
+    """Every health mail of one round under one time budget, outages first."""
+    now, receivers, send = utcnow(), mail_receivers(), RoundMail.of(send_plain_email, settings)
     expect_stages(db, settings, now)
-    alerts += check_stale(db, settings, now, receivers=receivers)
-    alerts += check_x_query(db, settings, now, receivers=receivers)
+    alerts = [alert for check in (check_stale, check_settings, check_x_query, resend_skip_notes)
+              for alert in check(db, settings, now, send=send, receivers=receivers)]
     return RoundResult(saved=len(alerts))
 
 

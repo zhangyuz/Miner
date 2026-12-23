@@ -4,7 +4,8 @@ twscrape pins the id of ``ListLatestTweetsTimeline``. X retires ids when it ship
 retired one with 404, which twscrape reports as a failure to get its XClIdGen. X's current id comes from a public
 table extracted daily from x.com's own bundles (``x.query_table_url``). An id found there and accepted by X is
 remembered until twscrape pins another (``StageState`` ``STATE_NAME``). The X round also reads the table every
-``x.query_check_days`` and keeps what it found (``CHECK_STATE``) for the health round to mail.
+``x.query_check_days`` and keeps what it found (``CHECK_STATE``), or since when the table cannot be read, for the
+health round to mail.
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ OPERATION = 'ListLatestTweetsTimeline'
 PINNED = twscrape_api.OP_ListLatestTweetsTimeline.split('/')[0]
 STATE_NAME = 'x_query_id'
 CHECK_STATE = 'x_query_check'
+UNREADABLE_SINCE = 'unreadable_since'
 
 _QUERY_ID = re.compile(r'[A-Za-z0-9_-]{16,40}')
 _TOGGLES = {'withArticleRichContentState': False}
@@ -82,12 +84,25 @@ def check_due(db: Database, settings: IntelSettings, now: datetime) -> bool:
 
 def record_check(db: Database, published: str | None, now: datetime) -> None:
     """Keep X's current id (None: the table could not be read) and when it was looked up."""
-    upsert(db, StageState(name=CHECK_STATE, watermark=now, data={'published': published}))
+    data = {'published': published}
+    if published is None:
+        state = get(db, StageState, name=CHECK_STATE)
+        data[UNREADABLE_SINCE] = (state.data.get(UNREADABLE_SINCE) if state else None) or now.isoformat()
+    upsert(db, StageState(name=CHECK_STATE, watermark=now, data=data))
 
 
 def last_published(db: Database) -> str | None:
     state = get(db, StageState, name=CHECK_STATE)
     return state.data.get('published') if state else None
+
+
+def table_unreadable_since(db: Database, settings: IntelSettings) -> datetime | None:
+    """The first of the failed lookups in a row, once they span ``x.query_check_days``; else None."""
+    state = get(db, StageState, name=CHECK_STATE)
+    if state is None or UNREADABLE_SINCE not in state.data:
+        return None
+    since = datetime.fromisoformat(state.data[UNREADABLE_SINCE])
+    return since if state.watermark - since >= timedelta(days=settings.x.query_check_days) else None
 
 
 def is_refused(exc: BaseException) -> bool:

@@ -43,6 +43,13 @@ Postponed (minor):
   to the refused id cannot read them; the new id is remembered only once it has read a list.
 - The skip note of a day on which the whole daily chain is down can only say "holiday, or bars very late": the
   calendar has no row for that day either.
+- GDELT: a theme whose query always times out or gets a 5xx is asked again on every daily run, and the note goes out
+  each day. Count the tries per theme and day, and store None after a few.
+- News: a feed that answers for weeks without an entry is only in the info log, so a publisher that stopped goes
+  unnoticed. Keep the time each source last had entries and add a note after some days.
+- Discord: a URL whose host name is in Chinese is shown as text, not as a link.
+- `resend_skip_notes` sends the stored subject and body; a skip-note row written before these fields existed would
+  give an empty mail. There are none: the module was never deployed.
 - `news.fetch_feed` checks its total deadline only between 64 KiB chunks, so a server that trickles bytes can
   hold a download until the stage's soft time limit.
 - `rs_turn` text: "刚转正" is derived from two measures that can cover different basket members.

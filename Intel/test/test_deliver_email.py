@@ -291,7 +291,8 @@ class RenderTest(unittest.TestCase):
 
     def test_an_unnamed_source_that_is_the_author_is_shown_once(self):
         tweet = _payload_item('x:1', 'syn_fedwatcher', '2026-12-09T14:00:00', 'cut')
-        for source_name, shown in (('x:syn_fedwatcher', 'syn_fedwatcher · X'), ('x:Syn_Fedwatcher', 'syn_fedwatcher · X'),
+        for source_name, shown in (('x:syn_fedwatcher', 'syn_fedwatcher · X'),
+                                   ('x:Syn_Fedwatcher', 'syn_fedwatcher · X'),
                                    ('Fed watcher', 'Fed watcher · syn_fedwatcher · X'),
                                    ('x:other', 'x:other · syn_fedwatcher · X')):
             with self.subTest(source_name=source_name):

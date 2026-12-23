@@ -7,13 +7,19 @@ deployed.
 1. Done: Codex review of the whole branch, Critical and Important findings fixed.
 2. GDELT download, replay run, report `docs/superpowers/reports/2026-12-intel-replay.md` (Chinese).
 3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
-4. Last Epic: WP8.2 offline end-to-end test and WP7.2 Discord bot are built (branch `intel-final`); minors below
-   are open.
+4. Done: last Epic (WP8.2, WP7.2), the X query id batch, and the first batch of minors (branch `intel-tail`). The
+   minors below are open.
 5. Final Codex review, then R2 deploy (owner approval).
 
 ## Replay
 Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the worktree. Data lives in `~/miner-data/intel-replay/`.
-1. `~/miner-data/intel-replay/gentle_fetch.py` writes `points.json`; it resumes from `gdelt-cache/`.
+1. GDELT refuses our requests (429 even for the first one from a new address, 2026-12-23), so the owner saves the
+   answers by hand: `python -m intel.evaluate.replay urls --cache ~/miner-data/intel-replay/gdelt-cache --out
+   ~/miner-data/intel-replay/manual/urls.tsv` lists one URL per missing theme; open them at least a minute apart and
+   save each answer as `~/miner-data/intel-replay/manual/<theme>.json`. Then `python -m intel.evaluate.replay import
+   --saved ~/miner-data/intel-replay/manual --cache ~/miner-data/intel-replay/gdelt-cache --out
+   ~/miner-data/intel-replay/points.json` checks the files and writes the points of every theme it has; run it again
+   after saving more.
 2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
 3. Report: mark it "初步结果 (N/30 主题)" if themes are missing. State n, intervals, grid points tried, level caps, and that the per-rule-set fit tables have no embargo. Propose a config diff only if the check half supports it; the owner decides.
 
@@ -32,20 +38,13 @@ For the owner to decide:
   lists are mostly the previous session's (the headings name the date). The new lists arrive in the 08:30 brief.
 
 Postponed (minor):
-- X query id: when X's current id fails with another error than 404, the round keeps it for the next lists.
-- X query id: a failed lookup after a refusal and a due weekly check download the table twice in one round.
 - X query id: after a switch to B and a twscrape release pinning C, one mail can name B for up to a week.
-- X query id: a table that stays unreadable (moved, over 5 MB) is only logged until a retirement fails a round.
-- X query id: its health mail is not under `runtime.health_mail_budget_s` (like the settings mail).
+- X query id: after X's current id is found, an error other than 404 keeps it for the round's other lists. Going back
+  to the refused id cannot read them; the new id is remembered only once it has read a list.
+- The skip note of a day on which the whole daily chain is down can only say "holiday, or bars very late": the
+  calendar has no row for that day either.
 - `news.fetch_feed` checks its total deadline only between 64 KiB chunks, so a server that trickles bytes can
   hold a download until the stage's soft time limit.
-- Health mail put off by the time budget is stored as a failed attempt although nothing was sent.
-- `health._deliver` still returns a "settled" flag that no caller reads.
-- Missing boundary tests in `breaking.py`: the update limit and the update window (seven surviving mutants).
-- A skip note that a stage reports once is lost if the mail server is down at that moment; errors are not (health
-  repeats them). If the whole daily chain is down, the calendar has no row for the day either, and the mail can only
-  say "holiday, or bars very late".
-- An item whose vector is lost again and again is embedded again each time; there is no limit on the attempts.
 - `rs_turn` text: "刚转正" is derived from two measures that can cover different basket members.
 - `story_detail` of a merged story shows the old story without its items instead of following `merged_into`.
 
@@ -64,15 +63,11 @@ Postponed (minor):
   sent again.
 - `/search` matches words; search by meaning needs the embedding model, and the container has room for only one.
 - A breaking story can merge into an older, more general one; its "首次" time is then the older story's.
-- Breaking emails show an X source twice (`x:name · name`).
 - When only Discord refuses a breaking alert, the email having gone out (updates still reach the mail), the enrich stage still records an error and
   the health mail calls the alert abandoned.
 - The video query reads all of `intel_youtube` (with transcripts) on every Discord round; it needs a `published_at`
   index or a projection.
 - The bot's heartbeat stays ok while discord.py is reconnecting; a long gateway outage is not reported.
-- A long line split inside a URL can show the rest of that URL unescaped in the next message.
-- Chinese text written directly after a URL becomes part of the link.
-- `/search` has no time limit and no cap on the number of words.
 - A post that Discord accepted while both immediate tries lost the answer can appear twice: a later round renders
   breaking alerts anew (new nonce), and other posts come back after 5 minutes, the edge of Discord's window. Chosen
   over losing the post; a nonce from the alert id and part number would narrow it.
@@ -80,12 +75,9 @@ Postponed (minor):
 
 ## Minors: pipeline
 - `record_family` can lose an update when rounds overlap; a catch-up rebuild can leave pre-merge rows.
-- Hourly prune needs a `(period, ts)` index.
-- A transient GDELT error stores None and is never retried.
 - The scoring plan says `hourly_keep_days` 45; the code has 63.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.
-- News feed with no entries counts as a failure.
 
 ## Replay fetch from several machines
 

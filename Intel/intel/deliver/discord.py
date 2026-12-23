@@ -44,7 +44,9 @@ CHANNEL = 'discord'
 SUPPRESS_EMBEDS = 1 << 2
 POST_FAILED = 'discord_posts: a channel refused a post; see the log'
 
-_URL = re.compile(r'https?://[^\s<>]+')
+_CJK_AND_TYPOGRAPHIC_MARKS = r'\u2018-\u201f\u2026\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef'
+_URL = re.compile(rf'https?://[^\s<>{_CJK_AND_TYPOGRAPHIC_MARKS}]+')
+MAX_LINK_CHARS = 1500
 _MARKDOWN = re.compile(r'([\\*_~`|<>\[\]#])')
 
 Post = Callable[[str, str], bool]
@@ -80,9 +82,13 @@ def _parse_channels(raw: str) -> dict[str, str]:
 
 
 def plain(text: str) -> str:
-    """``text`` shown literally by Discord: markdown escaped, URLs kept and without a preview."""
+    """``text`` shown literally by Discord: markdown escaped, URLs kept and without a preview. A URL ends where
+    Chinese text begins; one longer than ``MAX_LINK_CHARS`` could be cut in two by a message's limit, so it is
+    escaped like any text."""
     out, end = [], 0
     for url in _URL.finditer(text):
+        if len(url.group()) > MAX_LINK_CHARS:
+            continue
         out += [_MARKDOWN.sub(r'\\\1', text[end:url.start()]), f'<{url.group()}>']
         end = url.end()
     return ''.join([*out, _MARKDOWN.sub(r'\\\1', text[end:])])

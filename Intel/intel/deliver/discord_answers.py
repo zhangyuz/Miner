@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from pymongo.database import Database
+from pymongo.errors import ExecutionTimeout
 
 from intel import sources
 from intel.config import IntelSettings
@@ -95,13 +96,19 @@ def ticker(db: Database, settings: IntelSettings, symbol: str, now: datetime | N
 
 def search(db: Database, settings: IntelSettings, query: str, now: datetime | None = None) -> str:
     """Items of the last ``discord.search_days`` containing every word of ``query``."""
-    words = query.split()
-    since = (now or utcnow()) - timedelta(days=settings.discord.search_days)
-    items = words and find(db, Item, {'published_at': {'$gte': since},
-                                      '$and': [_contains(w, 'title', 'text', 'ann.summary_zh') for w in words]},
-                           sort=[('published_at', -1)], limit=settings.discord.list_limit)
+    cfg, words = settings.discord, query.split()
+    if len(words) > cfg.search_max_words:
+        return f'最多用 {cfg.search_max_words} 个词搜索。'
+    since = (now or utcnow()) - timedelta(days=cfg.search_days)
+    try:
+        items = words and find(db, Item, {'published_at': {'$gte': since},
+                                          '$and': [_contains(w, 'title', 'text', 'ann.summary_zh') for w in words]},
+                               sort=[('published_at', -1)], limit=cfg.list_limit,
+                               max_time_ms=cfg.search_timeout_s * 1000)
+    except ExecutionTimeout:
+        return '搜索超时，请换更具体的词。'
     if not items:
-        return f'最近 {settings.discord.search_days} 天没有包含“{query.strip()}”的内容。'
+        return f'最近 {cfg.search_days} 天没有包含“{query.strip()}”的内容。'
     return '\n'.join(f'- {i.author or i.source_key} · {i.published_at:%m-%d %H:%M} UTC：'
                      f'{cut(i.ann.summary_zh if i.ann else i.title or i.text, settings.email.text_chars)} '
                      f'{safe_url(i.url)}' for i in items)

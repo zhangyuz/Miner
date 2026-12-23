@@ -325,7 +325,9 @@ def _link(url: str) -> str:
 
 
 def _who(i: ItemLine, settings: IntelSettings) -> str:
-    names = list(dict.fromkeys(n for n in (cut(i.source_name, 40), cut(i.author, 40)) if n))
+    unnamed_source_is_the_author = i.source_name.lower() == f'x:{i.author.lower()}'
+    named = (i.author,) if unnamed_source_is_the_author else (i.source_name, i.author)
+    names = list(dict.fromkeys(n for n in (cut(name, 40) for name in named) if n))
     return ' · '.join([*(names or ['—']), _kinds([i.source_kind]), _fmt(i.published_at, settings)])
 
 

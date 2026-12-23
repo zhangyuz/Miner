@@ -706,6 +706,7 @@ class DiscordCfg(Section):
     ``videos_scan``: newest videos looked at per round; more than that in one lookback are not posted.
     ``max_messages``: a command answer is cut after this many Discord messages.
     ``search_days``: how far back /search and /ticker read.
+    ``search_max_words``, ``search_timeout_s``: a /search with more words is refused, a slower one is stopped.
     """
     post_minutes: Minutes = 5
     lookback_hours: Count = 24
@@ -713,6 +714,8 @@ class DiscordCfg(Section):
     videos_scan: Count = 200
     max_messages: Count = 5
     search_days: Count = 7
+    search_max_words: Count = 8
+    search_timeout_s: Count = 10
     list_limit: Count = 10
     heartbeat_minutes: Minutes = 5
 

@@ -47,8 +47,8 @@ def messages(text: str, limit: int) -> list[str]:
     if len(chunks) <= limit:
         return chunks
     note = '\n…（内容过长，已截短）'
-    last = chunks[limit - 1]
-    return [*chunks[:limit - 1], last[:DISCORD_CONTENT_MAX_LEN - len(note)] + note]
+    last = chunk_discord_content(chunks[limit - 1], DISCORD_CONTENT_MAX_LEN - len(note))[0]
+    return [*chunks[:limit - 1], last + note]
 
 
 class IntelBot(discord.Client):

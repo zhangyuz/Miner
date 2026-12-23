@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, List, Optional, Sequence
@@ -26,6 +27,7 @@ _DEFAULT_TIMEOUT = 15.0
 _NONCE_MAX_LEN = 25
 _LOST_ANSWER_PAUSE = 2.0
 _MAX_429_RETRIES = 5
+_ATOM = re.compile(r'<https?://[^\s<>]*>|\\.')
 
 
 @dataclass
@@ -34,8 +36,17 @@ class DiscordSendResult:
     errors: List[str] = field(default_factory=list)
 
 
+def _whole_atoms(text: str, start: int, end: int) -> int:
+    """The last place up to ``end`` that is not inside an atom, reading atoms from ``start``."""
+    for atom in _ATOM.finditer(text, start):
+        if atom.end() > end:
+            return atom.start() if start < atom.start() < end else end
+    return end
+
+
 def chunk_discord_content(text: str, max_len: int = DISCORD_CONTENT_MAX_LEN) -> List[str]:
-    """Split text into chunks each at most max_len (Discord message content limit)."""
+    """Split text into chunks each at most max_len (Discord message content limit). A <link> or an escaped character
+    is not cut in two unless it is longer than max_len."""
     if not text:
         return ['']
     if max_len < 1:
@@ -51,7 +62,9 @@ def chunk_discord_content(text: str, max_len: int = DISCORD_CONTENT_MAX_LEN) -> 
             nl = piece.rfind('\n')
             if nl > max_len // 4:
                 piece = piece[: nl + 1]
-                end = start + len(piece)
+            else:
+                piece = piece[: _whole_atoms(text, start, end) - start]
+            end = start + len(piece)
         chunks.append(piece.rstrip('\n') if piece.endswith('\n') and len(piece) > 1 else piece)
         if end <= start:
             end = start + 1

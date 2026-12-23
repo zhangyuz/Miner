@@ -289,6 +289,15 @@ class RenderTest(unittest.TestCase):
         self.assertIn('合成频道 · chan · YouTube', out)
         self.assertNotIn('x' * (S.email.text_chars + 1), out)
 
+    def test_an_unnamed_source_that_is_the_author_is_shown_once(self):
+        tweet = _payload_item('x:1', 'syn_fedwatcher', '2026-12-09T14:00:00', 'cut')
+        for source_name, shown in (('x:syn_fedwatcher', 'syn_fedwatcher · X'), ('x:Syn_Fedwatcher', 'syn_fedwatcher · X'),
+                                   ('Fed watcher', 'Fed watcher · syn_fedwatcher · X'),
+                                   ('x:other', 'x:other · syn_fedwatcher · X')):
+            with self.subTest(source_name=source_name):
+                item = PayloadItem(**{**tweet.__dict__, 'source_name': source_name})
+                self.assertIn(f'- {shown} · ', em.render_breaking(fed_cut_payload(items=(item,)), S).text)
+
     def test_close_report_snapshot(self):
         out = em.render_brief(close_report_input(), S)
         self.assertEqual(out.subject, '收盘日报 2026-12-09')

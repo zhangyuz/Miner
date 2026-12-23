@@ -8,7 +8,7 @@ from datetime import datetime
 from unittest import mock
 
 from pydantic import BaseModel
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, ExecutionTimeout
 
 import intel.contracts as contracts
 from intel.contracts import (Alert, Annotation, BasketMember, Brief, Call, Item, LlmBatch, LlmUsage, Source,
@@ -55,6 +55,12 @@ def key_of(obj: BaseModel) -> dict:
 
 
 class StoreTest(IntelDbTestCase):
+    def test_a_read_past_its_time_limit_is_stopped(self):
+        insert_new(self.db, [SAMPLES[Item]])
+        with self.assertRaises(ExecutionTimeout):
+            find(self.db, Item, {'$where': 'sleep(2000) || true'}, max_time_ms=50)
+        self.assertEqual(find(self.db, Item, {}, max_time_ms=10_000), [SAMPLES[Item]])
+
     def test_every_contract_round_trips(self):
         for model, sample in SAMPLES.items():
             with self.subTest(model=model.__name__):

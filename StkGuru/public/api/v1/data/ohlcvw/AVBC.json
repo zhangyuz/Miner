@@ -3068,5 +3068,15 @@
     "close": 19.6599998474,
     "volume": 89932.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "AVBC",
+    "open": 19.6100006104,
+    "high": 19.75,
+    "low": 19.5200004578,
+    "close": 19.7099990845,
+    "volume": 69998.0,
+    "wedge_status": "none"
   }
 ]

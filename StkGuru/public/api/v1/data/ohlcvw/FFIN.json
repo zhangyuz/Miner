@@ -7508,5 +7508,15 @@
     "close": 24.9799995422,
     "volume": 1214935.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "FFIN",
+    "open": 24.9099998474,
+    "high": 25.2800006866,
+    "low": 24.9099998474,
+    "close": 25.25,
+    "volume": 898233.0,
+    "wedge_status": "none"
   }
 ]

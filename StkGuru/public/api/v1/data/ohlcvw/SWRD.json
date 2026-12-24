@@ -288,5 +288,15 @@
     "close": 2.4000000954,
     "volume": 1353780.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "SWRD",
+    "open": 2.3900001049,
+    "high": 2.5899999142,
+    "low": 2.2799999714,
+    "close": 2.4800000191,
+    "volume": 1401491.0,
+    "wedge_status": "none"
   }
 ]

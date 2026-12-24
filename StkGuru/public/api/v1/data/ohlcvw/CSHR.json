@@ -1398,5 +1398,15 @@
     "close": 3.1400001049,
     "volume": 784022.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CSHR",
+    "open": 3.1400001049,
+    "high": 3.2899999619,
+    "low": 3.1300001144,
+    "close": 3.1900000572,
+    "volume": 520716.0,
+    "wedge_status": "none"
   }
 ]

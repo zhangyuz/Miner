@@ -7508,5 +7508,15 @@
     "close": 19.0799999237,
     "volume": 681786.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PFS",
+    "open": 19.1399993896,
+    "high": 19.1949996948,
+    "low": 19.0,
+    "close": 19.1700000763,
+    "volume": 732655.0,
+    "wedge_status": "none"
   }
 ]

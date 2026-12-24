@@ -7508,5 +7508,15 @@
     "close": 18.4400005341,
     "volume": 1495616.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "GRND",
+    "open": 18.2800006866,
+    "high": 18.5,
+    "low": 17.7000007629,
+    "close": 17.8700008392,
+    "volume": 1590922.0,
+    "wedge_status": "none"
   }
 ]

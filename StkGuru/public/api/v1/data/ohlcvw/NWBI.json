@@ -7508,5 +7508,15 @@
     "close": 12.6599998474,
     "volume": 970519.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "NWBI",
+    "open": 12.6899995804,
+    "high": 12.75,
+    "low": 12.6499996185,
+    "close": 12.6999998093,
+    "volume": 972207.0,
+    "wedge_status": "none"
   }
 ]

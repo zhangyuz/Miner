@@ -7508,5 +7508,15 @@
     "close": 1.0099999905,
     "volume": 865002.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PALI",
+    "open": 1.0,
+    "high": 1.0599999428,
+    "low": 1.0,
+    "close": 1.0399999619,
+    "volume": 516273.0,
+    "wedge_status": "none"
   }
 ]

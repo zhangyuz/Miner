@@ -7508,5 +7508,15 @@
     "close": 14.4949998856,
     "volume": 12526.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "NODK",
+    "open": 14.3900003433,
+    "high": 14.5,
+    "low": 14.2399997711,
+    "close": 14.5,
+    "volume": 14492.0,
+    "wedge_status": "none"
   }
 ]

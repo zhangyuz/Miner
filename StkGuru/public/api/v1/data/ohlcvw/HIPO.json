@@ -7508,5 +7508,15 @@
     "close": 34.0,
     "volume": 86086.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "HIPO",
+    "open": 34.0,
+    "high": 34.4099998474,
+    "low": 33.5999984741,
+    "close": 33.7000007629,
+    "volume": 140338.0,
+    "wedge_status": "none"
   }
 ]

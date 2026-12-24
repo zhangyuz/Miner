@@ -7508,5 +7508,15 @@
     "close": 58.0800018311,
     "volume": 7924.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "FDBC",
+    "open": 57.9900016785,
+    "high": 58.7599983215,
+    "low": 57.9900016785,
+    "close": 58.3800010681,
+    "volume": 6108.0,
+    "wedge_status": "none"
   }
 ]

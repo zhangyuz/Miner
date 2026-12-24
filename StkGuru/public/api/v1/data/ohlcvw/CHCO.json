@@ -7508,5 +7508,15 @@
     "close": 123.4400024414,
     "volume": 117181.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CHCO",
+    "open": 123.3649978638,
+    "high": 123.9049987793,
+    "low": 123.0,
+    "close": 123.2799987793,
+    "volume": 50699.0,
+    "wedge_status": "none"
   }
 ]

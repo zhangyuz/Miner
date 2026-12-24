@@ -7508,5 +7508,15 @@
     "close": 6.3899998665,
     "volume": 292615.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "RRGB",
+    "open": 6.3000001907,
+    "high": 6.5100002289,
+    "low": 6.2800002098,
+    "close": 6.3099999428,
+    "volume": 372517.0,
+    "wedge_status": "none"
   }
 ]

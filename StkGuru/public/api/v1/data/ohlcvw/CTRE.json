@@ -7508,5 +7508,15 @@
     "close": 39.25,
     "volume": 5912247.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CTRE",
+    "open": 39.2999992371,
+    "high": 39.6749992371,
+    "low": 39.0200004578,
+    "close": 39.6300010681,
+    "volume": 2133032.0,
+    "wedge_status": "none"
   }
 ]

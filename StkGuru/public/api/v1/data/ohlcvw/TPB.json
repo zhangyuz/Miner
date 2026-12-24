@@ -7508,5 +7508,15 @@
     "close": 55.5400009155,
     "volume": 282432.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "TPB",
+    "open": 55.5999984741,
+    "high": 56.375,
+    "low": 53.5499992371,
+    "close": 53.9399986267,
+    "volume": 287568.0,
+    "wedge_status": "none"
   }
 ]

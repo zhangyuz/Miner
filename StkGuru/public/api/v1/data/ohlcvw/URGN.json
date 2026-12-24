@@ -7508,5 +7508,15 @@
     "close": 29.75,
     "volume": 798908.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "URGN",
+    "open": 29.8700008392,
+    "high": 30.0,
+    "low": 28.7399997711,
+    "close": 29.5100002289,
+    "volume": 988735.0,
+    "wedge_status": "none"
   }
 ]

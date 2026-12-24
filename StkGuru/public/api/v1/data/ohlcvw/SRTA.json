@@ -7508,5 +7508,15 @@
     "close": 4.5799999237,
     "volume": 480554.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "SRTA",
+    "open": 4.5599999428,
+    "high": 4.5599999428,
+    "low": 4.4549999237,
+    "close": 4.5399999619,
+    "volume": 447511.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 5.7100000381,
     "volume": 5912968.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PTON",
+    "open": 5.75,
+    "high": 5.7750000954,
+    "low": 5.6100001335,
+    "close": 5.7600002289,
+    "volume": 7549593.0,
+    "wedge_status": "none"
   }
 ]

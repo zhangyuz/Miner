@@ -1628,5 +1628,15 @@
     "close": 12.25,
     "volume": 412797.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "GENB",
+    "open": 12.1700000763,
+    "high": 12.8199996948,
+    "low": 11.9600000381,
+    "close": 12.8100004196,
+    "volume": 675615.0,
+    "wedge_status": "none"
   }
 ]

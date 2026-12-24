@@ -7508,5 +7508,15 @@
     "close": 9.8100004196,
     "volume": 499916.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "JANX",
+    "open": 9.8500003815,
+    "high": 9.9600000381,
+    "low": 9.6400003433,
+    "close": 9.8500003815,
+    "volume": 616917.0,
+    "wedge_status": "none"
   }
 ]

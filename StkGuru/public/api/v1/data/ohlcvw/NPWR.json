@@ -7508,5 +7508,15 @@
     "close": 0.7342000008,
     "volume": 834500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "NPWR",
+    "open": 0.7312999964,
+    "high": 0.756099999,
+    "low": 0.6638000011,
+    "close": 0.6650000215,
+    "volume": 643141.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 23.75,
     "volume": 7641006.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "VICI",
+    "open": 23.8299999237,
+    "high": 23.8549995422,
+    "low": 23.6700000763,
+    "close": 23.7700004578,
+    "volume": 5379391.0,
+    "wedge_status": "none"
   }
 ]

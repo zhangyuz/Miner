@@ -7508,5 +7508,15 @@
     "close": 440.4100036621,
     "volume": 253066.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "MDGL",
+    "open": 442.0,
+    "high": 459.1600036621,
+    "low": 434.7699890137,
+    "close": 456.3900146484,
+    "volume": 233683.0,
+    "wedge_status": "none"
   }
 ]

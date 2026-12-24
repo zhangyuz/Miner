@@ -7508,5 +7508,15 @@
     "close": 25.0300006866,
     "volume": 72010.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CWCO",
+    "open": 25.0,
+    "high": 25.1550006866,
+    "low": 24.6779003143,
+    "close": 24.9300003052,
+    "volume": 54503.0,
+    "wedge_status": "none"
   }
 ]

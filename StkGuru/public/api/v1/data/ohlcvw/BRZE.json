@@ -7508,5 +7508,15 @@
     "close": 46.75,
     "volume": 1596581.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "BRZE",
+    "open": 46.7099990845,
+    "high": 46.7799987793,
+    "low": 46.5999984741,
+    "close": 46.5999984741,
+    "volume": 2589461.0,
+    "wedge_status": "none"
   }
 ]

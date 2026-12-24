@@ -7508,5 +7508,15 @@
     "close": 12.9399995804,
     "volume": 2132932.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "ADMA",
+    "open": 13.0,
+    "high": 13.5850000381,
+    "low": 12.9399995804,
+    "close": 13.5900001526,
+    "volume": 1953281.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 102.1200027466,
     "volume": 97121.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "USLM",
+    "open": 102.6299972534,
+    "high": 103.0,
+    "low": 101.6999969482,
+    "close": 102.3700027466,
+    "volume": 101092.0,
+    "wedge_status": "none"
   }
 ]

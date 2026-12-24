@@ -7508,5 +7508,15 @@
     "close": 34.5200004578,
     "volume": 152364.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PSIX",
+    "open": 34.2299995422,
+    "high": 39.5,
+    "low": 34.2299995422,
+    "close": 39.1100006104,
+    "volume": 597986.0,
+    "wedge_status": "none"
   }
 ]

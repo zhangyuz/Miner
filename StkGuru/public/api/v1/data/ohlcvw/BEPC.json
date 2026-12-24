@@ -7508,5 +7508,15 @@
     "close": 36.4799995422,
     "volume": 2078159.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "BEPC",
+    "open": 36.4000015259,
+    "high": 37.0,
+    "low": 35.5999984741,
+    "close": 35.8800010681,
+    "volume": 4998463.0,
+    "wedge_status": "none"
   }
 ]

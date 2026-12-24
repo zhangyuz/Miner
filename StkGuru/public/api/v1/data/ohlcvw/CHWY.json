@@ -7508,5 +7508,15 @@
     "close": 27.1800003052,
     "volume": 8653956.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CHWY",
+    "open": 27.2000007629,
+    "high": 27.3899993896,
+    "low": 26.625,
+    "close": 26.8899993896,
+    "volume": 5721540.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 35.5200004578,
     "volume": 167173.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "SENEA",
+    "open": 35.5900001526,
+    "high": 36.0,
+    "low": 35.1800003052,
+    "close": 35.6599998474,
+    "volume": 112470.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 18.3500003815,
     "volume": 2351071.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "DYN",
+    "open": 18.3899993896,
+    "high": 18.5400009155,
+    "low": 17.7800006866,
+    "close": 18.5,
+    "volume": 2474120.0,
+    "wedge_status": "none"
   }
 ]

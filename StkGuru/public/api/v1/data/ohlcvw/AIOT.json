@@ -7508,5 +7508,15 @@
     "close": 1.5800000429,
     "volume": 19969213.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "AIOT",
+    "open": 1.5700000525,
+    "high": 1.5900000334,
+    "low": 1.4620000124,
+    "close": 1.5,
+    "volume": 5401999.0,
+    "wedge_status": "none"
   }
 ]

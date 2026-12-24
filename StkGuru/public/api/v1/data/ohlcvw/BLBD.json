@@ -7508,5 +7508,15 @@
     "close": 36.8899993896,
     "volume": 568465.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "BLBD",
+    "open": 37.0,
+    "high": 38.1100006104,
+    "low": 36.9500007629,
+    "close": 38.0099983215,
+    "volume": 421480.0,
+    "wedge_status": "none"
   }
 ]

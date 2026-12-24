@@ -7508,5 +7508,15 @@
     "close": 42.1899986267,
     "volume": 7796641.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "TFC",
+    "open": 42.3199996948,
+    "high": 42.4551010132,
+    "low": 42.0,
+    "close": 42.4399986267,
+    "volume": 5411584.0,
+    "wedge_status": "none"
   }
 ]

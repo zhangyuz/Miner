@@ -7508,5 +7508,15 @@
     "close": 28.25,
     "volume": 269355.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "BBSI",
+    "open": 28.2399997711,
+    "high": 28.25,
+    "low": 26.9099998474,
+    "close": 26.9799995422,
+    "volume": 122725.0,
+    "wedge_status": "none"
   }
 ]

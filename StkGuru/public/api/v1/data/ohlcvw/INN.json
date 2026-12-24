@@ -7508,5 +7508,15 @@
     "close": 6.9899997711,
     "volume": 1421887.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "INN",
+    "open": 7.0100002289,
+    "high": 7.0700001717,
+    "low": 6.875,
+    "close": 6.9000000954,
+    "volume": 1223726.0,
+    "wedge_status": "none"
   }
 ]

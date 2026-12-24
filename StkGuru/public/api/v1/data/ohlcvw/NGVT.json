@@ -7508,5 +7508,15 @@
     "close": 55.5,
     "volume": 276644.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "NGVT",
+    "open": 55.8600006104,
+    "high": 57.2849998474,
+    "low": 55.4150009155,
+    "close": 57.0400009155,
+    "volume": 304498.0,
+    "wedge_status": "pop"
   }
 ]

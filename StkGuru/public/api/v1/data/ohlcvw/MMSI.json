@@ -7508,5 +7508,15 @@
     "close": 87.0999984741,
     "volume": 348275.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "MMSI",
+    "open": 87.0,
+    "high": 87.2350006104,
+    "low": 86.0507965088,
+    "close": 86.8499984741,
+    "volume": 478655.0,
+    "wedge_status": "drop"
   }
 ]

@@ -318,5 +318,15 @@
     "close": 2.8800001144,
     "volume": 6460848.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "XTND",
+    "open": 2.8499999046,
+    "high": 2.9270999432,
+    "low": 2.6099998951,
+    "close": 2.5999999046,
+    "volume": 2702644.0,
+    "wedge_status": "none"
   }
 ]

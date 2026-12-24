@@ -7508,5 +7508,15 @@
     "close": 11.75,
     "volume": 186279.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "KELYA",
+    "open": 11.7299995422,
+    "high": 11.8649997711,
+    "low": 11.3950004578,
+    "close": 11.4600000381,
+    "volume": 172758.0,
+    "wedge_status": "none"
   }
 ]

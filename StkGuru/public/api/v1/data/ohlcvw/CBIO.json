@@ -7508,5 +7508,15 @@
     "close": 23.5499992371,
     "volume": 374847.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CBIO",
+    "open": 23.5,
+    "high": 23.7800006866,
+    "low": 21.3299999237,
+    "close": 21.6900005341,
+    "volume": 888903.0,
+    "wedge_status": "none"
   }
 ]

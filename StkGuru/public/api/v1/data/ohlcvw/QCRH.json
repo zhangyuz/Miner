@@ -7508,5 +7508,15 @@
     "close": 84.8799972534,
     "volume": 100779.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "QCRH",
+    "open": 84.8799972534,
+    "high": 85.5149993896,
+    "low": 84.6300964355,
+    "close": 85.0,
+    "volume": 154660.0,
+    "wedge_status": "none"
   }
 ]

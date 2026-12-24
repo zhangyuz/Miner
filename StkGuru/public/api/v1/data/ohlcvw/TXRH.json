@@ -7508,5 +7508,15 @@
     "close": 179.1900024414,
     "volume": 761858.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "TXRH",
+    "open": 180.1499938965,
+    "high": 181.8999938965,
+    "low": 175.0,
+    "close": 176.9299926758,
+    "volume": 960316.0,
+    "wedge_status": "none"
   }
 ]

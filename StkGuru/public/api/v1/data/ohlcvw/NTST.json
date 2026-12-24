@@ -7508,5 +7508,15 @@
     "close": 19.1100006104,
     "volume": 1244643.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "NTST",
+    "open": 19.1200008392,
+    "high": 19.2350006104,
+    "low": 19.0,
+    "close": 19.0799999237,
+    "volume": 1310485.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 62.1599998474,
     "volume": 199338.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "JOE",
+    "open": 62.5,
+    "high": 62.7700004578,
+    "low": 61.9000015259,
+    "close": 62.7200012207,
+    "volume": 107163.0,
+    "wedge_status": "none"
   }
 ]

@@ -6858,5 +6858,15 @@
     "close": 10.5799999237,
     "volume": 422821.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "AVBP",
+    "open": 10.5799999237,
+    "high": 10.8199996948,
+    "low": 10.375,
+    "close": 10.4799995422,
+    "volume": 757509.0,
+    "wedge_status": "none"
   }
 ]

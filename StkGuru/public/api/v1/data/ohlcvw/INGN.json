@@ -7508,5 +7508,15 @@
     "close": 6.3400001526,
     "volume": 244668.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "INGN",
+    "open": 6.3400001526,
+    "high": 6.5700001717,
+    "low": 6.3400001526,
+    "close": 6.5100002289,
+    "volume": 196335.0,
+    "wedge_status": "none"
   }
 ]

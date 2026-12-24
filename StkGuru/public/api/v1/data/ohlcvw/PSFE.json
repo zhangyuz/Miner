@@ -7508,5 +7508,15 @@
     "close": 2.7400000095,
     "volume": 1223360.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PSFE",
+    "open": 2.7300000191,
+    "high": 2.8599998951,
+    "low": 2.6545000076,
+    "close": 2.7300000191,
+    "volume": 547945.0,
+    "wedge_status": "none"
   }
 ]

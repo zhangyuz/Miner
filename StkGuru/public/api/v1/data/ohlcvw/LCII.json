@@ -7508,5 +7508,15 @@
     "close": 95.3399963379,
     "volume": 85408.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "LCII",
+    "open": 95.8700027466,
+    "high": 96.625,
+    "low": 94.7249984741,
+    "close": 96.25,
+    "volume": 55356.0,
+    "wedge_status": "none"
   }
 ]

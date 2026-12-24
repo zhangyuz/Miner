@@ -7508,5 +7508,15 @@
     "close": 12.1599998474,
     "volume": 1004734.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "LBTYK",
+    "open": 12.1599998474,
+    "high": 12.3050003052,
+    "low": 12.1049995422,
+    "close": 12.25,
+    "volume": 1135164.0,
+    "wedge_status": "none"
   }
 ]

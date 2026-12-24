@@ -7508,5 +7508,15 @@
     "close": 5.3899998665,
     "volume": 556329.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "OPFI",
+    "open": 5.3699998856,
+    "high": 5.5450000763,
+    "low": 5.3193001747,
+    "close": 5.5399999619,
+    "volume": 480640.0,
+    "wedge_status": "none"
   }
 ]

@@ -2778,5 +2778,15 @@
     "close": 40.125,
     "volume": 625433.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "LGN",
+    "open": 39.7200012207,
+    "high": 41.0349998474,
+    "low": 39.4306983948,
+    "close": 40.8899993896,
+    "volume": 531467.0,
+    "wedge_status": "none"
   }
 ]

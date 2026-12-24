@@ -7508,5 +7508,15 @@
     "close": 17.3500003815,
     "volume": 2680035.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PENN",
+    "open": 17.5,
+    "high": 17.6049995422,
+    "low": 17.1849994659,
+    "close": 17.5100002289,
+    "volume": 3076857.0,
+    "wedge_status": "none"
   }
 ]

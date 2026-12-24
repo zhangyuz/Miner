@@ -7508,5 +7508,15 @@
     "close": 89.75,
     "volume": 464335.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "MRCY",
+    "open": 90.0599975586,
+    "high": 91.2200012207,
+    "low": 87.6699981689,
+    "close": 87.7300033569,
+    "volume": 362765.0,
+    "wedge_status": "none"
   }
 ]

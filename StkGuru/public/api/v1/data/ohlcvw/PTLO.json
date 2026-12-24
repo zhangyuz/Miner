@@ -7508,5 +7508,15 @@
     "close": 5.1599998474,
     "volume": 1443080.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PTLO",
+    "open": 5.2100000381,
+    "high": 5.4250001907,
+    "low": 5.087100029,
+    "close": 5.4050002098,
+    "volume": 1639202.0,
+    "wedge_status": "none"
   }
 ]

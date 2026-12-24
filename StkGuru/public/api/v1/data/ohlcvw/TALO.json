@@ -7508,5 +7508,15 @@
     "close": 13.75,
     "volume": 3186578.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "TALO",
+    "open": 13.6000003815,
+    "high": 13.875,
+    "low": 13.5874996185,
+    "close": 13.8599996567,
+    "volume": 1869466.0,
+    "wedge_status": "none"
   }
 ]

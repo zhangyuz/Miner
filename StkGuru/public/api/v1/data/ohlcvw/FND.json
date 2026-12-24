@@ -7508,5 +7508,15 @@
     "close": 43.0699996948,
     "volume": 2200173.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "FND",
+    "open": 43.5,
+    "high": 43.6500015259,
+    "low": 42.6456985474,
+    "close": 43.4099998474,
+    "volume": 2983228.0,
+    "wedge_status": "none"
   }
 ]

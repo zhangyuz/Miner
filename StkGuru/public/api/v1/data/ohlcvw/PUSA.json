@@ -4238,5 +4238,15 @@
     "close": 2.1099998951,
     "volume": 887068.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PUSA",
+    "open": 2.0999999046,
+    "high": 2.1099998951,
+    "low": 1.9099999666,
+    "close": 2.0,
+    "volume": 1486493.0,
+    "wedge_status": "none"
   }
 ]

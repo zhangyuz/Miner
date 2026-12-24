@@ -7508,5 +7508,15 @@
     "close": 51.4700012207,
     "volume": 173538.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "UHAL",
+    "open": 51.75,
+    "high": 52.6300010681,
+    "low": 51.4000015259,
+    "close": 52.6300010681,
+    "volume": 203034.0,
+    "wedge_status": "none"
   }
 ]

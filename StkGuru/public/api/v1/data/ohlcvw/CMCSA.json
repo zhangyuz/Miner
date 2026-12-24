@@ -7508,5 +7508,15 @@
     "close": 26.9300003052,
     "volume": 24343571.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CMCSA",
+    "open": 27.0,
+    "high": 27.217300415,
+    "low": 26.9547996521,
+    "close": 27.1000003815,
+    "volume": 18654986.0,
+    "wedge_status": "none"
   }
 ]

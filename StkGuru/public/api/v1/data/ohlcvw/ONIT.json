@@ -7508,5 +7508,15 @@
     "close": 25.75,
     "volume": 35594.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "ONIT",
+    "open": 25.6149997711,
+    "high": 25.6149997711,
+    "low": 24.1299991608,
+    "close": 24.3700008392,
+    "volume": 68598.0,
+    "wedge_status": "drop"
   }
 ]

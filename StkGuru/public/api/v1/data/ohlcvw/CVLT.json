@@ -7508,5 +7508,15 @@
     "close": 180.0,
     "volume": 451306.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CVLT",
+    "open": 180.2799987793,
+    "high": 184.3699951172,
+    "low": 178.6950073242,
+    "close": 182.0599975586,
+    "volume": 503591.0,
+    "wedge_status": "none"
   }
 ]

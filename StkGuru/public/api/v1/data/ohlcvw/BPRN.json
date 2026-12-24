@@ -7508,5 +7508,15 @@
     "close": 38.9099998474,
     "volume": 30371.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "BPRN",
+    "open": 38.9099998474,
+    "high": 39.0800018311,
+    "low": 38.8100013733,
+    "close": 39.0,
+    "volume": 24308.0,
+    "wedge_status": "none"
   }
 ]

@@ -918,5 +918,15 @@
     "close": 7.9400000572,
     "volume": 1454085.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "EROC",
+    "open": 7.9299998283,
+    "high": 8.3900003433,
+    "low": 7.75,
+    "close": 8.220000267,
+    "volume": 3106978.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 3.2200000286,
     "volume": 3251220.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "ARDX",
+    "open": 3.2100000381,
+    "high": 3.25,
+    "low": 3.1900000572,
+    "close": 3.2200000286,
+    "volume": 2807664.0,
+    "wedge_status": "none"
   }
 ]

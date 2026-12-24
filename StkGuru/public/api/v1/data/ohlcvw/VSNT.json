@@ -2128,5 +2128,15 @@
     "close": 41.5200004578,
     "volume": 3796772.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "VSNT",
+    "open": 41.75,
+    "high": 42.9700012207,
+    "low": 40.7999992371,
+    "close": 41.2000007629,
+    "volume": 2050556.0,
+    "wedge_status": "none"
   }
 ]

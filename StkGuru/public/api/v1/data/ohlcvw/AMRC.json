@@ -7508,5 +7508,15 @@
     "close": 21.6900005341,
     "volume": 302147.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "AMRC",
+    "open": 21.75,
+    "high": 22.8302001953,
+    "low": 21.3201007843,
+    "close": 22.4400005341,
+    "volume": 250594.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 58.0600013733,
     "volume": 3017499.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "KNX",
+    "open": 58.0900001526,
+    "high": 59.0600013733,
+    "low": 57.9900016785,
+    "close": 59.0,
+    "volume": 1576552.0,
+    "wedge_status": "none"
   }
 ]

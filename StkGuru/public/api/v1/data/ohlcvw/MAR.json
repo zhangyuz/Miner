@@ -7508,5 +7508,15 @@
     "close": 400.4200134277,
     "volume": 1231574.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "MAR",
+    "open": 400.0,
+    "high": 401.8599853516,
+    "low": 398.5,
+    "close": 399.049987793,
+    "volume": 1134233.0,
+    "wedge_status": "none"
   }
 ]

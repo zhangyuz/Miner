@@ -2978,5 +2978,15 @@
     "close": 39.1399993896,
     "volume": 1762488.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "MIAX",
+    "open": 39.25,
+    "high": 39.7999992371,
+    "low": 39.0400009155,
+    "close": 39.6300010681,
+    "volume": 1305241.0,
+    "wedge_status": "none"
   }
 ]

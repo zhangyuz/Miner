@@ -7508,5 +7508,15 @@
     "close": 46.4700012207,
     "volume": 975660.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "DOX",
+    "open": 46.5,
+    "high": 46.7099990845,
+    "low": 46.2000007629,
+    "close": 46.6199989319,
+    "volume": 1296346.0,
+    "wedge_status": "none"
   }
 ]

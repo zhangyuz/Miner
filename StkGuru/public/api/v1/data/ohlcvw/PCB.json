@@ -7508,5 +7508,15 @@
     "close": 24.9400005341,
     "volume": 32826.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PCB",
+    "open": 25.0799999237,
+    "high": 25.1100006104,
+    "low": 24.75,
+    "close": 24.9599990845,
+    "volume": 23540.0,
+    "wedge_status": "none"
   }
 ]

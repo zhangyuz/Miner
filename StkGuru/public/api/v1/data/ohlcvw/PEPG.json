@@ -7508,5 +7508,15 @@
     "close": 4.7199997902,
     "volume": 3809934.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "PEPG",
+    "open": 4.6799998283,
+    "high": 4.7899999619,
+    "low": 4.5949997902,
+    "close": 4.6399998665,
+    "volume": 928033.0,
+    "wedge_status": "none"
   }
 ]

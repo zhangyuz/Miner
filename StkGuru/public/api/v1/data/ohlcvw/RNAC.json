@@ -7508,5 +7508,15 @@
     "close": 5.4200000763,
     "volume": 211499.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "RNAC",
+    "open": 5.4299998283,
+    "high": 5.5799999237,
+    "low": 5.1501002312,
+    "close": 5.5500001907,
+    "volume": 158678.0,
+    "wedge_status": "none"
   }
 ]

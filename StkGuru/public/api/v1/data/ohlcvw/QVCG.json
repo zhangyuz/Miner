@@ -508,5 +508,15 @@
     "close": 8.5600004196,
     "volume": 245206.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "QVCG",
+    "open": 8.5699996948,
+    "high": 8.9399995804,
+    "low": 8.4300003052,
+    "close": 8.4799995422,
+    "volume": 162564.0,
+    "wedge_status": "none"
   }
 ]

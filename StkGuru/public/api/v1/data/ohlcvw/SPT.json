@@ -7508,5 +7508,15 @@
     "close": 9.25,
     "volume": 520384.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "SPT",
+    "open": 9.1499996185,
+    "high": 9.1999998093,
+    "low": 8.8000001907,
+    "close": 8.8699998856,
+    "volume": 458163.0,
+    "wedge_status": "none"
   }
 ]

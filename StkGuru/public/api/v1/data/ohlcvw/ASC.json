@@ -7508,5 +7508,15 @@
     "close": 19.8999996185,
     "volume": 470679.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "ASC",
+    "open": 19.7399997711,
+    "high": 20.0,
+    "low": 19.6900005341,
+    "close": 19.9300003052,
+    "volume": 447661.0,
+    "wedge_status": "none"
   }
 ]

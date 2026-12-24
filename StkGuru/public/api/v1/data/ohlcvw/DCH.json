@@ -1848,5 +1848,15 @@
     "close": 4.1500000954,
     "volume": 3850291.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "DCH",
+    "open": 4.1399998665,
+    "high": 4.2699999809,
+    "low": 4.0949997902,
+    "close": 4.25,
+    "volume": 2698365.0,
+    "wedge_status": "none"
   }
 ]

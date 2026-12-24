@@ -7508,5 +7508,15 @@
     "close": 1.7599999905,
     "volume": 574723.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "STIM",
+    "open": 1.7599999905,
+    "high": 1.7799999714,
+    "low": 1.6699999571,
+    "close": 1.6799999475,
+    "volume": 497224.0,
+    "wedge_status": "none"
   }
 ]

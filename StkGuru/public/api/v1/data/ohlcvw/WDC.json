@@ -7508,5 +7508,15 @@
     "close": 351.5,
     "volume": 6583098.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "WDC",
+    "open": 351.2200012207,
+    "high": 364.1900024414,
+    "low": 350.0,
+    "close": 362.6199951172,
+    "volume": 4536048.0,
+    "wedge_status": "none"
   }
 ]

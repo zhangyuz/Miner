@@ -7508,5 +7508,15 @@
     "close": 28.5200004578,
     "volume": 867420.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "CLMT",
+    "open": 28.25,
+    "high": 28.9400005341,
+    "low": 28.25,
+    "close": 28.4099998474,
+    "volume": 597513.0,
+    "wedge_status": "none"
   }
 ]

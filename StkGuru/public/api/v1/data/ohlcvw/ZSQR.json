@@ -7508,5 +7508,15 @@
     "close": 2.2300000191,
     "volume": 327940.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "ZSQR",
+    "open": 2.1500000954,
+    "high": 2.3285000324,
+    "low": 2.0799999237,
+    "close": 2.2799999714,
+    "volume": 219975.0,
+    "wedge_status": "none"
   }
 ]

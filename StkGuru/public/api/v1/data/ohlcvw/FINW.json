@@ -7508,5 +7508,15 @@
     "close": 14.2399997711,
     "volume": 73088.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "FINW",
+    "open": 14.4099998474,
+    "high": 14.5,
+    "low": 14.0893001556,
+    "close": 14.2100000381,
+    "volume": 47317.0,
+    "wedge_status": "none"
   }
 ]

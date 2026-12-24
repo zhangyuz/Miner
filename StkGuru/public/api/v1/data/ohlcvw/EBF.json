@@ -7508,5 +7508,15 @@
     "close": 18.6399993896,
     "volume": 224704.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "EBF",
+    "open": 18.6499996185,
+    "high": 18.8600006104,
+    "low": 18.4699993134,
+    "close": 18.5,
+    "volume": 141386.0,
+    "wedge_status": "none"
   }
 ]

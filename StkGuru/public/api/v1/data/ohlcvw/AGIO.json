@@ -7508,5 +7508,15 @@
     "close": 30.3099994659,
     "volume": 594706.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "AGIO",
+    "open": 30.9500007629,
+    "high": 31.25,
+    "low": 29.7199993134,
+    "close": 30.0799999237,
+    "volume": 748889.0,
+    "wedge_status": "none"
   }
 ]

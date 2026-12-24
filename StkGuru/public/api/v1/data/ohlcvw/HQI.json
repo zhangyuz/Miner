@@ -7508,5 +7508,15 @@
     "close": 17.7900009155,
     "volume": 63191.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "HQI",
+    "open": 17.7042999268,
+    "high": 18.4500007629,
+    "low": 17.25,
+    "close": 17.6900005341,
+    "volume": 29857.0,
+    "wedge_status": "none"
   }
 ]

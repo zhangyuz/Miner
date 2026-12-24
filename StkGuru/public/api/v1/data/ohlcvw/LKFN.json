@@ -7508,5 +7508,15 @@
     "close": 51.5,
     "volume": 139111.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "LKFN",
+    "open": 51.4300003052,
+    "high": 51.6399993896,
+    "low": 51.2050018311,
+    "close": 51.5600013733,
+    "volume": 121948.0,
+    "wedge_status": "none"
   }
 ]

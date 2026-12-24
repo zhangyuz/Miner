@@ -7508,5 +7508,15 @@
     "close": 47.6199989319,
     "volume": 470838.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "WD",
+    "open": 47.9900016785,
+    "high": 48.2249984741,
+    "low": 47.5,
+    "close": 47.9799995422,
+    "volume": 305391.0,
+    "wedge_status": "none"
   }
 ]

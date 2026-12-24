@@ -7508,5 +7508,15 @@
     "close": 2.9700000286,
     "volume": 27909634.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "UAMY",
+    "open": 3.0199999809,
+    "high": 3.125,
+    "low": 2.6099998951,
+    "close": 2.7000000477,
+    "volume": 24524920.0,
+    "wedge_status": "none"
   }
 ]

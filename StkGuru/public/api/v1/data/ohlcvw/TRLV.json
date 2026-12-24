@@ -7508,5 +7508,15 @@
     "close": 8.1000003815,
     "volume": 5497027.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "TRLV",
+    "open": 8.0100002289,
+    "high": 8.25,
+    "low": 7.5900001526,
+    "close": 7.9499998093,
+    "volume": 5604131.0,
+    "wedge_status": "none"
   }
 ]

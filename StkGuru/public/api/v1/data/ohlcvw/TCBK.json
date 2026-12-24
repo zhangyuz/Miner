@@ -7508,5 +7508,15 @@
     "close": 44.5,
     "volume": 292523.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "TCBK",
+    "open": 44.7174987793,
+    "high": 44.7299995422,
+    "low": 44.2949981689,
+    "close": 44.6199989319,
+    "volume": 280503.0,
+    "wedge_status": "none"
   }
 ]

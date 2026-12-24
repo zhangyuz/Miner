@@ -7508,5 +7508,15 @@
     "close": 26.5300006866,
     "volume": 3643661.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,23,00,00,00,000000",
+    "ticker": "NWSA",
+    "open": 26.7099990845,
+    "high": 26.8400001526,
+    "low": 26.5,
+    "close": 26.6599998474,
+    "volume": 2230691.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 5.019999980926514,
     "volume": 883700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "GRNT",
+    "open": 5.0100002289,
+    "high": 5.125,
+    "low": 5.0100002289,
+    "close": 5.0999999046,
+    "volume": 945260.0,
+    "wedge_status": "none"
   }
 ]

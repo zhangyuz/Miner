@@ -7518,5 +7518,15 @@
     "close": 33.59000015258789,
     "volume": 1643100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "SUPN",
+    "open": 33.5400009155,
+    "high": 34.2099990845,
+    "low": 33.5,
+    "close": 33.9900016785,
+    "volume": 650874.0,
+    "wedge_status": "none"
   }
 ]

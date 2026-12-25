@@ -7518,5 +7518,15 @@
     "close": 5.269999980926514,
     "volume": 48900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "BAFN",
+    "open": 5.25,
+    "high": 5.5199999809,
+    "low": 5.25,
+    "close": 5.5100002289,
+    "volume": 18870.0,
+    "wedge_status": "none"
   }
 ]

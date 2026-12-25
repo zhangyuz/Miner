@@ -7518,5 +7518,15 @@
     "close": 57.0,
     "volume": 15900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "STRT",
+    "open": 57.7400016785,
+    "high": 58.1049995422,
+    "low": 57.4449996948,
+    "close": 57.4449996948,
+    "volume": 10722.0,
+    "wedge_status": "none"
   }
 ]

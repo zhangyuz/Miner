@@ -7518,5 +7518,15 @@
     "close": 38.880001068115234,
     "volume": 485400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "HROW",
+    "open": 38.9500007629,
+    "high": 39.1150016785,
+    "low": 37.9199981689,
+    "close": 38.0,
+    "volume": 139565.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 13.600000381469727,
     "volume": 1414500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "MLKN",
+    "open": 13.6999998093,
+    "high": 13.845700264,
+    "low": 13.5,
+    "close": 13.7100000381,
+    "volume": 407004.0,
+    "wedge_status": "none"
   }
 ]

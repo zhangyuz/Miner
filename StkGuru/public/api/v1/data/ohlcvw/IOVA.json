@@ -7518,5 +7518,15 @@
     "close": 6.260000228881836,
     "volume": 4614200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "IOVA",
+    "open": 6.2699999809,
+    "high": 6.2899999619,
+    "low": 6.1849999428,
+    "close": 6.25,
+    "volume": 2096616.0,
+    "wedge_status": "none"
   }
 ]

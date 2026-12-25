@@ -7518,5 +7518,15 @@
     "close": 33.630001068115234,
     "volume": 168600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "DCOM",
+    "open": 33.5999984741,
+    "high": 34.0,
+    "low": 33.5600013733,
+    "close": 33.9099998474,
+    "volume": 100444.0,
+    "wedge_status": "none"
   }
 ]

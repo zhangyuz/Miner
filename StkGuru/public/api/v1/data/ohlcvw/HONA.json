@@ -898,5 +898,15 @@
     "close": 173.2899932861328,
     "volume": 1855100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "HONA",
+    "open": 173.6300048828,
+    "high": 175.37159729,
+    "low": 171.9199981689,
+    "close": 174.0,
+    "volume": 985331.0,
+    "wedge_status": "none"
   }
 ]

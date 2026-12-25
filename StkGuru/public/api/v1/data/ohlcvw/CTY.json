@@ -38,5 +38,15 @@
     "close": 21.40999984741211,
     "volume": 436000.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "CTY",
+    "open": 21.4099998474,
+    "high": 22.7900009155,
+    "low": 20.25,
+    "close": 22.0799999237,
+    "volume": 133590.0,
+    "wedge_status": "none"
   }
 ]

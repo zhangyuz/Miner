@@ -7518,5 +7518,15 @@
     "close": 37.93000030517578,
     "volume": 149300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "XRN",
+    "open": 37.8300018311,
+    "high": 38.5,
+    "low": 37.7599983215,
+    "close": 38.25,
+    "volume": 70518.0,
+    "wedge_status": "none"
   }
 ]

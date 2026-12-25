@@ -2748,5 +2748,15 @@
     "close": 39.02000045776367,
     "volume": 6805100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "NTSK",
+    "open": 39.0,
+    "high": 40.5600013733,
+    "low": 38.75,
+    "close": 40.0099983215,
+    "volume": 5126293.0,
+    "wedge_status": "none"
   }
 ]

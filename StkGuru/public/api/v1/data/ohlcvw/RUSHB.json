@@ -7518,5 +7518,15 @@
     "close": 51.189998626708984,
     "volume": 108100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "RUSHB",
+    "open": 51.5,
+    "high": 51.7550010681,
+    "low": 50.9249992371,
+    "close": 51.4099998474,
+    "volume": 32669.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 55.400001525878906,
     "volume": 270100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "BCC",
+    "open": 55.75,
+    "high": 55.9500007629,
+    "low": 55.25,
+    "close": 55.5999984741,
+    "volume": 115647.0,
+    "wedge_status": "none"
   }
 ]

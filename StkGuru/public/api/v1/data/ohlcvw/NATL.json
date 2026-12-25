@@ -7518,5 +7518,15 @@
     "close": 50.27000045776367,
     "volume": 1109800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "NATL",
+    "open": 50.5,
+    "high": 50.6500015259,
+    "low": 49.8504981995,
+    "close": 50.5600013733,
+    "volume": 629259.0,
+    "wedge_status": "none"
   }
 ]

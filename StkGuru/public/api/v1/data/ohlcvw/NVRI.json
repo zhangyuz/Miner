@@ -7518,5 +7518,15 @@
     "close": 24.219999313354492,
     "volume": 158100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "NVRI",
+    "open": 24.3400001526,
+    "high": 24.3799991608,
+    "low": 24.0,
+    "close": 24.1399993896,
+    "volume": 59312.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 34.22999954223633,
     "volume": 212600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "SCHL",
+    "open": 34.25,
+    "high": 34.8199996948,
+    "low": 34.0800018311,
+    "close": 34.1100006104,
+    "volume": 75653.0,
+    "wedge_status": "none"
   }
 ]

@@ -4978,5 +4978,15 @@
     "close": 54.130001068115234,
     "volume": 192100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "SEPN",
+    "open": 54.5,
+    "high": 55.4799995422,
+    "low": 53.3950004578,
+    "close": 55.0,
+    "volume": 112852.0,
+    "wedge_status": "none"
   }
 ]

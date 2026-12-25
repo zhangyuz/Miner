@@ -7518,5 +7518,15 @@
     "close": 2.930000066757202,
     "volume": 20875400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "ACHR",
+    "open": 2.9200000763,
+    "high": 3.0,
+    "low": 2.8900001049,
+    "close": 2.9900000095,
+    "volume": 9670766.0,
+    "wedge_status": "none"
   }
 ]

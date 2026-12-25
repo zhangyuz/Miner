@@ -7518,5 +7518,15 @@
     "close": 436.0,
     "volume": 2127900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "ISRG",
+    "open": 438.799987793,
+    "high": 440.0,
+    "low": 436.0723876953,
+    "close": 438.2799987793,
+    "volume": 734039.0,
+    "wedge_status": "none"
   }
 ]

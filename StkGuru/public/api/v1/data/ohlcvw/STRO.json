@@ -7518,5 +7518,15 @@
     "close": 8.5,
     "volume": 315900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "STRO",
+    "open": 8.5699996948,
+    "high": 8.7950000763,
+    "low": 8.25,
+    "close": 8.3500003815,
+    "volume": 90300.0,
+    "wedge_status": "none"
   }
 ]

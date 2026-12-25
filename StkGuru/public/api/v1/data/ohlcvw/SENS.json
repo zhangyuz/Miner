@@ -7518,5 +7518,15 @@
     "close": 11.25,
     "volume": 359700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "SENS",
+    "open": 11.1800003052,
+    "high": 11.5500001907,
+    "low": 11.1386003494,
+    "close": 11.3199996948,
+    "volume": 445838.0,
+    "wedge_status": "none"
   }
 ]

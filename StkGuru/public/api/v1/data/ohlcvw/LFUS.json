@@ -7518,5 +7518,15 @@
     "close": 394.5,
     "volume": 131100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "LFUS",
+    "open": 394.0,
+    "high": 397.7300109863,
+    "low": 390.9400024414,
+    "close": 393.5599975586,
+    "volume": 63388.0,
+    "wedge_status": "none"
   }
 ]

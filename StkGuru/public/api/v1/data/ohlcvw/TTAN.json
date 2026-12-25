@@ -4648,5 +4648,15 @@
     "close": 67.5,
     "volume": 1110900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "TTAN",
+    "open": 67.5999984741,
+    "high": 69.7300033569,
+    "low": 67.5699996948,
+    "close": 69.4000015259,
+    "volume": 609797.0,
+    "wedge_status": "none"
   }
 ]

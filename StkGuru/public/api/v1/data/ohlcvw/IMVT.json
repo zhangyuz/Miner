@@ -7518,5 +7518,15 @@
     "close": 36.369998931884766,
     "volume": 1198500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "IMVT",
+    "open": 36.25,
+    "high": 36.8250007629,
+    "low": 35.2700004578,
+    "close": 36.0,
+    "volume": 358001.0,
+    "wedge_status": "none"
   }
 ]

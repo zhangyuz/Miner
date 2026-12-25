@@ -7518,5 +7518,15 @@
     "close": 37.220001220703125,
     "volume": 130700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "FSBC",
+    "open": 37.25,
+    "high": 37.5499992371,
+    "low": 37.1300010681,
+    "close": 37.4500007629,
+    "volume": 61261.0,
+    "wedge_status": "none"
   }
 ]

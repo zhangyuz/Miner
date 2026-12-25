@@ -7518,5 +7518,15 @@
     "close": 87.63999938964844,
     "volume": 529600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "GSAT",
+    "open": 87.6100006104,
+    "high": 88.0,
+    "low": 87.6100006104,
+    "close": 87.7699966431,
+    "volume": 228710.0,
+    "wedge_status": "none"
   }
 ]

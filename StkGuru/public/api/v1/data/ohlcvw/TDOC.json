@@ -7518,5 +7518,15 @@
     "close": 8.420000076293945,
     "volume": 2616100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "TDOC",
+    "open": 8.4200000763,
+    "high": 8.625,
+    "low": 8.4449996948,
+    "close": 8.529999733,
+    "volume": 1091328.0,
+    "wedge_status": "none"
   }
 ]

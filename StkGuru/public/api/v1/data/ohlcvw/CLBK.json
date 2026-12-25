@@ -7518,5 +7518,15 @@
     "close": 9.8000001907,
     "volume": 2175698.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "CLBK",
+    "open": 9.8299999237,
+    "high": 9.904999733,
+    "low": 9.7899999619,
+    "close": 9.8800001144,
+    "volume": 1291171.0,
+    "wedge_status": "none"
   }
 ]

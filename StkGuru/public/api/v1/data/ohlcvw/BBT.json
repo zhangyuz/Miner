@@ -7518,5 +7518,15 @@
     "close": 27.0,
     "volume": 700100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "BBT",
+    "open": 27.1299991608,
+    "high": 27.3999996185,
+    "low": 26.8500003815,
+    "close": 27.3099994659,
+    "volume": 328675.0,
+    "wedge_status": "none"
   }
 ]

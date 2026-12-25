@@ -788,5 +788,15 @@
     "close": 16.239999771118164,
     "volume": 711700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "LIME",
+    "open": 16.3299999237,
+    "high": 16.5,
+    "low": 15.8699998856,
+    "close": 16.1000003815,
+    "volume": 578604.0,
+    "wedge_status": "none"
   }
 ]

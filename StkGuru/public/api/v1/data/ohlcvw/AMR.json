@@ -7518,5 +7518,15 @@
     "close": 152.97999572753906,
     "volume": 237800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "AMR",
+    "open": 152.3200073242,
+    "high": 153.0,
+    "low": 148.0,
+    "close": 151.3200073242,
+    "volume": 68809.0,
+    "wedge_status": "none"
   }
 ]

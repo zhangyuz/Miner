@@ -7518,5 +7518,15 @@
     "close": 34.400001525878906,
     "volume": 146200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "LQDT",
+    "open": 34.4399986267,
+    "high": 34.75,
+    "low": 34.2400016785,
+    "close": 34.4700012207,
+    "volume": 43523.0,
+    "wedge_status": "none"
   }
 ]

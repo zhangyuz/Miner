@@ -7518,5 +7518,15 @@
     "close": 20.06999969482422,
     "volume": 67200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "KINS",
+    "open": 20.1000003815,
+    "high": 20.3899993896,
+    "low": 20.0900001526,
+    "close": 20.25,
+    "volume": 38887.0,
+    "wedge_status": "none"
   }
 ]

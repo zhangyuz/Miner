@@ -7518,5 +7518,15 @@
     "close": 42.20000076293945,
     "volume": 375700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "ANDE",
+    "open": 42.5099983215,
+    "high": 42.7599983215,
+    "low": 41.75,
+    "close": 41.8699989319,
+    "volume": 98827.0,
+    "wedge_status": "none"
   }
 ]

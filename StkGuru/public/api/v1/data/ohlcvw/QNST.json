@@ -7518,5 +7518,15 @@
     "close": 20.75,
     "volume": 739500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "QNST",
+    "open": 21.1800003052,
+    "high": 21.5599994659,
+    "low": 20.9850006104,
+    "close": 20.9899997711,
+    "volume": 218324.0,
+    "wedge_status": "none"
   }
 ]

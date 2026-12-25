@@ -7518,5 +7518,15 @@
     "close": 36.380001068115234,
     "volume": 66000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "ORRF",
+    "open": 36.5400009155,
+    "high": 36.8199996948,
+    "low": 36.4900016785,
+    "close": 36.75,
+    "volume": 35683.0,
+    "wedge_status": "none"
   }
 ]

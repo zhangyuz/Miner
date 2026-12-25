@@ -7518,5 +7518,15 @@
     "close": 55.310001373291016,
     "volume": 94600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "MSEX",
+    "open": 55.5299987793,
+    "high": 55.7999992371,
+    "low": 55.0699996948,
+    "close": 55.75,
+    "volume": 39513.0,
+    "wedge_status": "none"
   }
 ]

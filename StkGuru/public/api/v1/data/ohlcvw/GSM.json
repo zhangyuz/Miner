@@ -7518,5 +7518,15 @@
     "close": 2.509999990463257,
     "volume": 1819000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "GSM",
+    "open": 2.4800000191,
+    "high": 2.5299999714,
+    "low": 2.4649999142,
+    "close": 2.5,
+    "volume": 1328999.0,
+    "wedge_status": "none"
   }
 ]

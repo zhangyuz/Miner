@@ -7518,5 +7518,15 @@
     "close": 89.5199966430664,
     "volume": 1832500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "OMC",
+    "open": 90.0,
+    "high": 91.5299987793,
+    "low": 89.7750015259,
+    "close": 91.25,
+    "volume": 913953.0,
+    "wedge_status": "none"
   }
 ]

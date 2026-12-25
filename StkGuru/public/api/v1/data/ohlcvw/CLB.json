@@ -7518,5 +7518,15 @@
     "close": 7.980000019073486,
     "volume": 865600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "CLB",
+    "open": 8.0,
+    "high": 8.279999733,
+    "low": 7.9600000381,
+    "close": 8.1999998093,
+    "volume": 583427.0,
+    "wedge_status": "none"
   }
 ]

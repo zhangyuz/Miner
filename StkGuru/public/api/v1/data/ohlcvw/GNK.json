@@ -7518,5 +7518,15 @@
     "close": 24.75,
     "volume": 776000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "GNK",
+    "open": 24.6900005341,
+    "high": 25.0279998779,
+    "low": 24.6900005341,
+    "close": 24.7099990845,
+    "volume": 132934.0,
+    "wedge_status": "none"
   }
 ]

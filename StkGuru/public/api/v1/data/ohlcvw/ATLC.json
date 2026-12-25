@@ -7518,5 +7518,15 @@
     "close": 72.83000183105469,
     "volume": 59900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "ATLC",
+    "open": 73.4800033569,
+    "high": 74.7699966431,
+    "low": 73.2050018311,
+    "close": 74.125,
+    "volume": 25790.0,
+    "wedge_status": "none"
   }
 ]

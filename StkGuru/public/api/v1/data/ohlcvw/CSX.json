@@ -7518,5 +7518,15 @@
     "close": 49.09000015258789,
     "volume": 6565400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "CSX",
+    "open": 49.0,
+    "high": 49.5499992371,
+    "low": 49.0,
+    "close": 49.5099983215,
+    "volume": 3551545.0,
+    "wedge_status": "pop"
   }
 ]

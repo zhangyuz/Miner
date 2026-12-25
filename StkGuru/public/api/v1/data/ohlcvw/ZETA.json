@@ -7518,5 +7518,15 @@
     "close": 36.79999923706055,
     "volume": 10123100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "ZETA",
+    "open": 37.2400016785,
+    "high": 37.75,
+    "low": 36.6399993896,
+    "close": 37.25,
+    "volume": 1226323.0,
+    "wedge_status": "none"
   }
 ]

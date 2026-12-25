@@ -7518,5 +7518,15 @@
     "close": 6.760000228881836,
     "volume": 229400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "QUAD",
+    "open": 6.7399997711,
+    "high": 6.8299999237,
+    "low": 6.75,
+    "close": 6.7800002098,
+    "volume": 97753.0,
+    "wedge_status": "none"
   }
 ]

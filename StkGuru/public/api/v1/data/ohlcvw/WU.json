@@ -7518,5 +7518,15 @@
     "close": 5.980000019073486,
     "volume": 8800800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "WU",
+    "open": 6.0,
+    "high": 6.125,
+    "low": 5.9899997711,
+    "close": 6.1100001335,
+    "volume": 4529715.0,
+    "wedge_status": "pop"
   }
 ]

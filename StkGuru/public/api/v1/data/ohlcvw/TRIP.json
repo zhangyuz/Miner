@@ -7518,5 +7518,15 @@
     "close": 7.269999980926514,
     "volume": 3196500.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "TRIP",
+    "open": 7.2699999809,
+    "high": 7.5,
+    "low": 7.25,
+    "close": 7.3899998665,
+    "volume": 1149386.0,
+    "wedge_status": "none"
   }
 ]

@@ -578,5 +578,15 @@
     "close": 17.959999084472656,
     "volume": 281100.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "APMD",
+    "open": 18.0400009155,
+    "high": 19.3549995422,
+    "low": 18.0,
+    "close": 18.4799995422,
+    "volume": 146133.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 19.350000381469727,
     "volume": 329400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "RCEL",
+    "open": 19.5,
+    "high": 19.9699993134,
+    "low": 19.3999996185,
+    "close": 19.5699996948,
+    "volume": 204645.0,
+    "wedge_status": "none"
   }
 ]

@@ -5818,5 +5818,15 @@
     "close": 8.970000267028809,
     "volume": 183400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "WBTN",
+    "open": 8.970000267,
+    "high": 9.125,
+    "low": 8.9099998474,
+    "close": 9.0900001526,
+    "volume": 92565.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 2.880000114440918,
     "volume": 80799300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "CRML",
+    "open": 2.6600000858,
+    "high": 3.0,
+    "low": 2.5450000763,
+    "close": 2.9400000572,
+    "volume": 29308647.0,
+    "wedge_status": "none"
   }
 ]

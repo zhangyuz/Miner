@@ -7518,5 +7518,15 @@
     "close": 4.75,
     "volume": 947200.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "OABI",
+    "open": 4.8000001907,
+    "high": 4.9349999428,
+    "low": 4.5749998093,
+    "close": 4.6700000763,
+    "volume": 518899.0,
+    "wedge_status": "none"
   }
 ]

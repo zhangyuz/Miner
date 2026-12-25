@@ -7518,5 +7518,15 @@
     "close": 24.75,
     "volume": 179800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "AMTB",
+    "open": 24.9200000763,
+    "high": 25.2000007629,
+    "low": 24.7999992371,
+    "close": 25.1599998474,
+    "volume": 86423.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 45.0,
     "volume": 25100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "RCKY",
+    "open": 45.3079986572,
+    "high": 45.4150009155,
+    "low": 44.8899993896,
+    "close": 45.0299987793,
+    "volume": 10104.0,
+    "wedge_status": "none"
   }
 ]

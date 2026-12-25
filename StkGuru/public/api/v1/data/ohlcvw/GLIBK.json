@@ -3228,5 +3228,15 @@
     "close": 24.209999084472656,
     "volume": 286400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "GLIBK",
+    "open": 24.0,
+    "high": 24.2150001526,
+    "low": 23.6700000763,
+    "close": 23.8299999237,
+    "volume": 114660.0,
+    "wedge_status": "none"
   }
 ]

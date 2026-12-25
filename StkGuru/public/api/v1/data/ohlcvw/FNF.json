@@ -7518,5 +7518,15 @@
     "close": 42.619998931884766,
     "volume": 1884000.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "FNF",
+    "open": 42.5,
+    "high": 43.5,
+    "low": 42.5,
+    "close": 43.4399986267,
+    "volume": 1045779.0,
+    "wedge_status": "pop"
   }
 ]

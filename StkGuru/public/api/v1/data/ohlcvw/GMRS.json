@@ -1118,5 +1118,15 @@
     "close": 11.9399995803833,
     "volume": 1046800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "GMRS",
+    "open": 12.0,
+    "high": 13.0699996948,
+    "low": 11.9899997711,
+    "close": 12.8400001526,
+    "volume": 1288018.0,
+    "wedge_status": "none"
   }
 ]

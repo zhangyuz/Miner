@@ -7518,5 +7518,15 @@
     "close": 2.680000066757202,
     "volume": 84700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "ANNA",
+    "open": 2.6300001144,
+    "high": 2.7550001144,
+    "low": 2.6300001144,
+    "close": 2.75,
+    "volume": 37988.0,
+    "wedge_status": "none"
   }
 ]

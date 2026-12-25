@@ -7518,5 +7518,15 @@
     "close": 716.5,
     "volume": 177900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,24,00,00,00,000000",
+    "ticker": "CACI",
+    "open": 711.9899902344,
+    "high": 718.950012207,
+    "low": 704.8900146484,
+    "close": 705.5599975586,
+    "volume": 113222.0,
+    "wedge_status": "none"
   }
 ]

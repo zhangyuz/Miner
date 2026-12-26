@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,27,00,00,00,000000",
-    "ticker": "NERV",
-    "open": 6.5199999809,
-    "high": 6.7490000725,
-    "low": 6.25,
-    "close": 6.5,
-    "volume": 25700.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,28,00,00,00,000000",
     "ticker": "NERV",
     "open": 6.5,

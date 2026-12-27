@@ -1,7 +1,8 @@
 # Intel: remaining work (2026-12-20)
 
-State (2026-12-27): everything built is merged into the local branch `intel`; the reviews are approved. `miner-intel` and
-Qdrant run in production since 2026-12-27, from `b0a518502d`.
+State (2026-12-27): everything built is merged into the local branch `intel`; the reviews are approved. `miner-intel`
+and Qdrant run in production since 2026-12-27, from `b0a518502d`. With the next image: `intel.sources seed` (official
+feeds), then `fetch-every rss:reuters_markets 15` and `fetch-every rss:reuters_business 15`, which seeding leaves alone.
 
 ## Order
 1. Done: Codex review of the whole branch, Critical and Important findings fixed.
@@ -11,7 +12,8 @@ Qdrant run in production since 2026-12-27, from `b0a518502d`.
    minors (`intel-tail`, `intel-minors`). The minors below are open.
 5. Video summaries: nothing writes `YoutubeVideo.summary_zh`, so the purpose `video_summary` (its model, daily cap and
    the brief's preference for a long summary) is unused. A video gets only the annotation: one sentence from the first
-   `annotate.max_text_chars` (6000) characters of its transcript.
+   `annotate.max_text_chars` (6000) characters of its transcript. Some channels publish no subtitles at all (three of
+   the owner's first six), so there is no transcript to read.
 6. Final independent review (our own reviewer), then R2 deploy (owner approval).
 
 ## Replay

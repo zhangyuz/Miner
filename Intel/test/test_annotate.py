@@ -424,7 +424,8 @@ class RoundTest(IntelDbTestCase):
         for age, notes in ((limit - timedelta(minutes=1), 0), (limit + timedelta(minutes=1), 1)):
             with self.subTest(age=age), \
                     mock.patch.object(fake, 'in_flight_since', return_value=utcnow() - age):
-                self.assertEqual(len(self._run(fake, blocked).skipped), notes)
+                res = self._run(fake, blocked)
+                self.assertEqual((res.submitted, len(res.skipped)), (0, notes))
         with mock.patch.object(fake, 'in_flight_since', return_value=utcnow() - 2 * limit):
             self.assertEqual(self._run(fake, self._settings(llm={'batch_size': 1})).skipped, [])
 

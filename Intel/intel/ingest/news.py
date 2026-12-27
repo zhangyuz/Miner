@@ -26,8 +26,8 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.config.defaults import NewsCfg
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, StageState, utcnow
-from intel.ingest._tally import SourceTally
 from intel.ingest.halts import halt_item, is_halt
+from intel.redact import redact_urls
 from intel.sources import enabled_sources
 from intel.store import get, save_items, upsert
 
@@ -99,14 +99,14 @@ def _host(url: str) -> str:
 
 
 def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -> Item | None:
-    """The item of one feed entry, or None without an id or anything to read. A link that is not
+    """The item of one feed entry, or None without anything to read; ValueError without an id. A link that is not
     http(s) (e.g. a non-URL guid feedparser promoted to the link) is dropped. An aggregator entry
     (Google News) wraps the link, so its author is the publisher's host."""
     if is_halt(entry):
         return halt_item(entry, source, now)
     ident = entry.get('id') or entry.get('link')
     if not ident:
-        return None
+        raise ValueError('neither an id nor a link')
     link = entry.get('link', '')
     if not link.startswith(('http://', 'https://')):
         link = ''
@@ -138,43 +138,60 @@ def _stale_after(source: Source, cfg: NewsCfg) -> timedelta:
 
 
 def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> list[Item]:
-    """Map a parsed feed to items, newest first, without those over ``max_entry_age_days``. ValueError for a stale
-    feed."""
+    """Map a parsed feed to items, newest first, without those over ``max_entry_age_days``. ValueError for a stale feed,
+    and for one with malformed entries but no good one: its format may have changed."""
     newest = max(filter(None, map(_entry_time, parsed.entries)), default=None)
     if newest is not None and now - newest > _stale_after(source, cfg):
         raise ValueError(f'stale feed: newest entry {newest:%Y-%m-%d %H:%M} UTC')
     lang = (parsed.feed.get('language') or '').split('-')[0].strip().lower()
     excluded = [re.compile(p) for p in cfg.exclude_title_patterns]
     oldest = now - timedelta(days=cfg.max_entry_age_days)
-    items = []
+    items, malformed, good = [], 0, 0
     for entry in parsed.entries:
         try:
             item = _entry_item(entry, source, cfg, now, lang)
-        except (ValidationError, TypeError, ValueError) as exc:
+        except (ValidationError, TypeError, ValueError, KeyError) as exc:
             _log.warning('%s: skipped a malformed entry: %r', source.key, exc)
+            malformed += 1
             continue
-        if item is not None and item.published_at >= oldest and not any(p.search(item.title) for p in excluded):
+        if item is None:
+            continue
+        good += 1
+        if item.published_at >= oldest and not any(p.search(item.title) for p in excluded):
             items.append(item)
+    if malformed and not good:
+        raise ValueError(f'none of its {malformed} news entries can be read')
     items.sort(key=lambda i: i.published_at, reverse=True)
     return items[:cfg.max_entries_per_feed]
 
 
 class _FeedLog:
-    """Times of each enabled feed that outlive a round (``intel_state`` row ``FEEDS_STATE``)."""
-    ASKED_AT, EMPTY_SINCE, FAILING_SINCE = 'asked_at', 'empty_since', 'failing_since'
+    """What outlives a round (``intel_state`` row ``FEEDS_STATE``): times of each enabled feed, and ``down_since``, the
+    start of an outage of every feed.
+
+    ``BROKEN_SINCE``: the first failed answer in a row. ``FAILING_SINCE``/``FAILING_UNTIL``: the first and the last one
+    while other feeds worked; an outage of every feed erases them, as it says nothing about one feed.
+    """
+    ASKED_AT, EMPTY_SINCE, BROKEN_SINCE = 'asked_at', 'empty_since', 'broken_since'
+    FAILING_SINCE, FAILING_UNTIL = 'failing_since', 'failing_until'
+    _DOWN_SINCE = 'down_since'
 
     def __init__(self, db: Database, enabled: Collection[str]):
         self._db = db
         state = get(db, StageState, name=FEEDS_STATE)
         stored = state.data if state else {}
         self._times = {what: {key: at for key, at in stored.get(what, {}).items() if key in enabled}
-                       for what in (self.ASKED_AT, self.EMPTY_SINCE, self.FAILING_SINCE)}
+                       for what in (self.ASKED_AT, self.EMPTY_SINCE, self.BROKEN_SINCE, self.FAILING_SINCE,
+                                    self.FAILING_UNTIL)}
+        down_since = stored.get(self._DOWN_SINCE)
+        self.down_since = datetime.fromisoformat(down_since) if down_since else None
 
     def set(self, what: str, key: str, now: datetime) -> None:
         self._times[what][key] = now.isoformat()
 
-    def clear(self, what: str, key: str) -> None:
-        self._times[what].pop(key, None)
+    def clear(self, key: str, *whats: str) -> None:
+        for what in whats:
+            self._times[what].pop(key, None)
 
     def get(self, what: str, key: str) -> datetime | None:
         at = self._times[what].get(key)
@@ -186,12 +203,29 @@ class _FeedLog:
             self.set(what, key, now)
         return self.get(what, key)
 
-    def failing_since_before(self, limit: datetime) -> list[str]:
-        failing = self._times[self.FAILING_SINCE]
-        return sorted(key for key in failing if self.get(self.FAILING_SINCE, key) <= limit)
+    def settle(self, failed: Collection[str], others_work: bool, now: datetime) -> None:
+        """Take in a round's failed feeds. An outage starts when a feed that worked fails and none works in that round;
+        it ends when one works, or none is left that fails."""
+        newly_failed = any(self.get(self.BROKEN_SINCE, key) is None for key in failed)
+        for key in failed:
+            self.since(self.BROKEN_SINCE, key, now)
+            if others_work:
+                self.since(self.FAILING_SINCE, key, now)
+                self.set(self.FAILING_UNTIL, key, now)
+        if others_work or not self._times[self.BROKEN_SINCE]:
+            self.down_since = None
+        elif newly_failed:
+            self.down_since = self.down_since or now
+        if self.down_since:
+            self._times[self.FAILING_SINCE], self._times[self.FAILING_UNTIL] = {}, {}
+
+    def failing_for(self, limit: timedelta) -> list[str]:
+        return sorted(key for key in self._times[self.FAILING_SINCE]
+                      if self.get(self.FAILING_UNTIL, key) - self.get(self.FAILING_SINCE, key) >= limit)
 
     def save(self) -> None:
-        upsert(self._db, StageState(name=FEEDS_STATE, data=self._times))
+        down_since = self.down_since.isoformat() if self.down_since else None
+        upsert(self._db, StageState(name=FEEDS_STATE, data={**self._times, self._DOWN_SINCE: down_since}))
 
 
 def _due(source: Source, feeds: _FeedLog, now: datetime, round_every: timedelta) -> bool:
@@ -207,7 +241,7 @@ def _collect(db: Database, source: Source, body: bytes, cfg: NewsCfg, feeds: _Fe
     parsed, now = parse_feed(body, source.url), utcnow()
     saved = save_items(db, entries_to_items(parsed, source, cfg, now))
     if parsed.entries:
-        feeds.clear(feeds.EMPTY_SINCE, source.key)
+        feeds.clear(source.key, feeds.EMPTY_SINCE)
         return saved, True
     empty_since = feeds.since(feeds.EMPTY_SINCE, source.key, now)
     if now - empty_since > _stale_after(source, cfg):
@@ -216,47 +250,52 @@ def _collect(db: Database, source: Source, body: bytes, cfg: NewsCfg, feeds: _Fe
 
 
 def _ask(db: Database, source: Source, fetch: Callable[[str], bytes], cfg: NewsCfg, feeds: _FeedLog,
-         tally: SourceTally, now: datetime) -> int:
-    """New items of one feed; ``feeds`` and ``tally`` learn how it went."""
+         now: datetime) -> tuple[int, bool]:
+    """``_collect`` of one feed, which ``feeds`` learns to be asked and, if this returns, not broken."""
     feeds.set(feeds.ASKED_AT, source.key, now)
-    try:
-        saved, has_entries = _collect(db, source, fetch(source.url), cfg, feeds)
-    except SoftTimeLimitExceeded:
-        raise
-    except Exception as exc:  # pylint: disable=broad-exception-caught
-        tally.failure(f'{source.key}: {exc!r}')
-        feeds.since(feeds.FAILING_SINCE, source.key, now)
-        return 0
-    feeds.clear(feeds.FAILING_SINCE, source.key)
-    if has_entries:
-        tally.success()
-    else:
+    saved, has_entries = _collect(db, source, fetch(source.url), cfg, feeds)
+    feeds.clear(source.key, feeds.BROKEN_SINCE, feeds.FAILING_SINCE, feeds.FAILING_UNTIL)
+    if not has_entries:
         _log.info('%s: the feed has no entries', source.key)
-    return saved
+    return saved, has_entries
 
 
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
-    """Fetch every enabled RSS source that is due, once; ``saved`` counts items new to ``intel_item``. A round in which
-    every asked feed failed fails. A feed without entries, or not asked in this round, counts as neither. The
-    Celery task's soft time limit ends the whole round."""
+    """Fetch every enabled RSS source that is due, once; ``saved`` counts items new to ``intel_item``. The round fails
+    during an outage of every feed (``_FeedLog.settle``), also when none is due. A feed without entries counts neither
+    as working nor as failed. The Celery task's soft time limit ends the whole round."""
     cfg = settings.news
     if fetch is None:
         def fetch(url: str) -> bytes:
             return fetch_feed(url, cfg)
-    result, tally, started = RoundResult(), SourceTally(None, _log), utcnow()
+    result, started = RoundResult(), utcnow()
+    errors: dict[str, str] = {}
+    any_works = False
     round_every = timedelta(minutes=settings.cadence.news_minutes)
     enabled = enabled_sources(db, SourceKind.RSS)
     feeds = _FeedLog(db, {source.key for source in enabled})
     try:
         for source in enabled:
-            if _due(source, feeds, started, round_every):
-                result.saved += _ask(db, source, fetch, cfg, feeds, tally, started)
+            if not _due(source, feeds, started, round_every):
+                continue
+            try:
+                saved, has_entries = _ask(db, source, fetch, cfg, feeds, started)
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                errors[source.key] = redact_urls(f'{source.key}: {exc!r}')
+                _log.warning('source failed: %s', errors[source.key])
+                continue
+            result.saved += saved
+            any_works = any_works or has_entries
+        feeds.settle(errors, any_works, started)
     finally:
         feeds.save()
-    tally.settle(result)
-    failing = feeds.failing_since_before(started - timedelta(hours=cfg.failing_note_hours))
-    if tally.successes and failing:
-        result.skip(f'news: failing for more than {cfg.failing_note_hours} hours while others work: '
-                    f'{", ".join(failing)}')
+    if feeds.down_since:
+        for error in errors.values() or [f'no feed has worked since {feeds.down_since:%Y-%m-%d %H:%M} UTC']:
+            result.fail(error)
+    for key in feeds.failing_for(timedelta(hours=cfg.failing_note_hours)):
+        slug = key.removeprefix('rss:')
+        result.skip(f'news: the feed {slug} has failed for more than {cfg.failing_note_hours} hours while others work')
     return result

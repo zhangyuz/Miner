@@ -69,7 +69,8 @@ class QdrantTransport(httpx.HTTPTransport):
 
     Qdrant closes a connection that is idle for 5 s and loses a request sent at that moment, so one that is idle for
     2 s is not used again. After a stall of its machine for longer than 5 s it also drops the connections whose
-    requests waited meanwhile. Every request of this module may be repeated.
+    requests waited meanwhile. Every request of this module may be repeated; only a repeated ``create_collection`` is
+    refused (409) if the first one arrived.
     """
 
     def __init__(self):

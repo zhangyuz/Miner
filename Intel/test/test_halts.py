@@ -63,10 +63,21 @@ class HaltTest(unittest.TestCase):
         self.assertEqual(len({first, next_day, other}), 3)
 
     def test_a_broken_halt_does_not_hide_the_others(self):
-        with self.assertLogs(news.__name__, level='WARNING'):
-            got = halt_items(halt(time='soon'), halt(symbol='SMTI', name='Sanara MedTech Inc.'))
-        self.assertEqual(len(got), 1)
-        self.assertIn('$SMTI', got[0].title)
+        without_market = halt().replace('<ndaq:Market>NASDAQ</ndaq:Market>', '')
+        for broken in (halt(time='soon'), without_market):
+            with self.subTest(broken), self.assertLogs(news.__name__, level='WARNING'):
+                got = halt_items(broken, halt(symbol='SMTI', name='Sanara MedTech Inc.'))
+                self.assertEqual(len(got), 1)
+                self.assertIn('$SMTI', got[0].title)
+
+    def test_a_changed_format_fails_the_feed(self):
+        for changed in (halt(date='2026-12-24'), halt(time='4:50 PM'), halt().replace('ndaq:ReasonCode', 'ndaq:Code')):
+            with self.subTest(changed), self.assertLogs(news.__name__, level='WARNING'), \
+                    self.assertRaisesRegex(ValueError, 'can be read'):
+                halt_items(halt(code='LUDP'), changed)
+
+    def test_a_halt_from_a_clock_ahead_of_ours_is_published_now(self):
+        self.assertEqual([i.published_at for i in halt_items(halt(time='18:30:00'))], [NOW])
 
 
 if __name__ == '__main__':

@@ -31,7 +31,8 @@ def is_halt(entry) -> bool:
 
 
 def halt_item(entry, source: Source, now: datetime) -> Item | None:
-    """The item of one halt, or None when its reason is not about the company. ValueError without a readable time."""
+    """The item of one halt, or None when its reason is not about the company. KeyError or ValueError when a fact is
+    missing or its time cannot be read."""
     code = entry['ndaq_reasoncode'].strip()
     reason = _COMPANY_REASONS.get(code)
     if reason is None:

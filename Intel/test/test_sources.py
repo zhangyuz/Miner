@@ -252,10 +252,30 @@ class SourcesDbTest(IntelDbTestCase):
         code, out = self._cli('seed')
         self.assertEqual(code, 0)
         self.assertIn('seeded 21 feed(s)', out)
+        self.assertIn('seeded 0 feed(s): -', self._cli('seed')[1])
         self.assertEqual(self._cli('flash', 'rss:wsj_markets')[0], 0)
         self.assertTrue(get(self.db, Source, key='rss:wsj_markets').flash)
         self.assertEqual(self._cli('unflash', 'rss:wsj_markets')[0], 0)
         self.assertFalse(get(self.db, Source, key='rss:wsj_markets').flash)
+
+    def test_cli_enable_and_disable(self):
+        self._cli('add-rss', 'feed', 'https://example.com/rss')
+        for cmd, enabled in (('disable', False), ('enable', True)):
+            self.assertEqual(self._cli(cmd, 'rss:feed')[0], 0)
+            self.assertEqual(get(self.db, Source, key='rss:feed').enabled, enabled)
+
+    def test_cli_needs_a_command(self):
+        with self.assertRaises(SystemExit):
+            self._cli()
+
+    def test_cli_names_a_new_youtube_channel_after_its_handle(self):
+        with mock.patch.object(sources, 'resolve_youtube_channel', return_value=UC):
+            self._cli('add-youtube', '@macro', '--name', 'Macro Channel')
+            self._cli('add-youtube', '@macro')
+            self.assertEqual(get(self.db, Source, key=f'yt:{UC}').name, 'Macro Channel')
+            self.db.intel_source.delete_many({})
+            self._cli('add-youtube', '@macro')
+            self.assertEqual(get(self.db, Source, key=f'yt:{UC}').name, '@macro')
 
     def test_cli_errors_exit_1(self):
         self.assertEqual(self._cli('enable', 'rss:none')[0], 1)

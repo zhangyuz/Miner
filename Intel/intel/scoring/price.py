@@ -509,7 +509,7 @@ def forward_excess_from_bars(basket: Sequence[BasketMember], bars: Mapping[str, 
     _check_horizon(horizon_days)
     trade_date = _check_trade_date(trade_date)
     dates = [b.date for b in bars.get(cfg.benchmark, ())]
-    base = [d for d in dates if d <= trade_date][-1:]
+    base = [d for d in dates if d <= trade_date]
     after = [d for d in dates if d > trade_date][:horizon_days]
     if not base or len(after) < horizon_days:
         return ForwardExcess(value=None, members=len({m.symbol for m in basket}))

@@ -531,6 +531,8 @@ class LlmUsage(Contract):
 class LlmBatch(Contract):
     """A submitted Message Batches job; results are collected on a later run.
 
+    ``submitting``: written before the batch is sent, under an id of our own (``submit:...``); the record under
+    the batch's id replaces it once that id is known.
     ``ended``: results readable and delivered to the caller until it acks (``collected``).
     ``usage_booked_at``: the batch's usage is on the ledger; re-reads must not book it again.
     """
@@ -539,7 +541,7 @@ class LlmBatch(Contract):
     model: str
     custom_ids: Annotated[list[str], Field(min_length=1)]
     submitted_at: UtcDatetime
-    status: Literal['in_progress', 'ended', 'collected', 'failed'] = 'in_progress'
+    status: Literal['submitting', 'in_progress', 'ended', 'collected', 'failed'] = 'in_progress'
     ended_at: UtcDatetime | None = None
     collected_at: UtcDatetime | None = None
     usage_booked_at: UtcDatetime | None = None

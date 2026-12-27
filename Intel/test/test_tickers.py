@@ -96,6 +96,21 @@ class LinkerTest(unittest.TestCase):
         })
         self.assertEqual([m.source for m in self.linker.link('$TSLA')], ['cashtag'])
 
+    def test_a_cashtag_of_another_exchange_is_not_the_us_listing(self):
+        self.check({
+            '$SHOP.TO up 5%': [],
+            'long $shop.to': [],
+            '$SAP.DE beats': [],
+            '$AAPL-L and $TSLA': ['TSLA'],
+            '$SHOP.TO lags $SHOP': ['SHOP'],
+            '$AAPL.US and $tsla.us': ['AAPL', 'TSLA'],
+            '$AAPL.It rocks': ['AAPL'],
+        })
+        everything = build_dictionary(snapshot_rows(), CFG)
+        for text, expected in {'$GEF.A': ['GEF'], '$BF.A': ['BF.B'], '$GEF.L': []}.items():
+            with self.subTest(text=text):
+                self.assertEqual(symbols(everything, text), expected)
+
     def test_names_case_and_boundary(self):
         self.check({
             'Apple beats': ['AAPL'],

@@ -316,6 +316,14 @@ def _timeout():
     return anthropic.APITimeoutError(request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
 
 
+class _Listing(list):
+    """A ``batches.list`` reply: iterating walks every page, ``data`` is the first one."""
+
+    @property
+    def data(self):
+        return self[:20]
+
+
 def _listed(batch_id, *, created_at, processing):
     return MessageBatch.model_validate({
         'id': batch_id, 'type': 'message_batch', 'processing_status': 'in_progress',
@@ -400,11 +408,11 @@ class CostSafetyTest(ClaudeTestCase):
         insert_new(self.db, [LlmBatch(batch_id='known', purpose='annotate', model=HAIKU,
                                       custom_ids=[encode_custom_id('x:0')], submitted_at=now)])
         self.sdk.batch_replies.append(_timeout())
-        self.sdk.list_replies.append(SimpleNamespace(data=[
+        self.sdk.list_replies.append(_Listing([
             _listed('known', created_at=now, processing=2),
             _listed('other_size', created_at=now, processing=5),
-            _listed('too_old', created_at=now - timedelta(hours=2), processing=2),
-            _listed('msgbatch_9', created_at=now, processing=2)]))
+            _listed('msgbatch_9', created_at=now, processing=2),
+            _listed('too_old', created_at=now - timedelta(hours=2), processing=2)]))
         sub = self.client.submit_annotations([_item('x:1'), _item('x:2')])
         self.assertEqual((sub.outcome, sub.batch_id, sub.item_ids), (Outcome.OK, 'msgbatch_9',
                                                                      ('x:1', 'x:2')))
@@ -417,7 +425,7 @@ class CostSafetyTest(ClaudeTestCase):
 
     def test_batch_create_timeout_without_a_batch_releases_the_items(self):
         self.sdk.batch_replies.append(_timeout())
-        self.sdk.list_replies.append(SimpleNamespace(data=[]))
+        self.sdk.list_replies.append(_Listing([]))
         sub = self.client.submit_annotations([_item('x:1')])
         self.assertEqual(sub.outcome, Outcome.FAILED)
         self.assertIsNone(sub.batch_id)
@@ -425,12 +433,95 @@ class CostSafetyTest(ClaudeTestCase):
         self.assertEqual(self.usage_rows()[0].estimated_calls, 1)
         self.assertEqual(self.client.in_flight(), set())
 
-    def test_batch_create_timeout_with_an_unreadable_list_still_books(self):
+    def test_batch_create_timeout_with_an_unreadable_list_keeps_the_items_until_it_is_readable(self):
         self.sdk.batch_replies.append(_timeout())
         self.sdk.list_replies.append(_timeout())
         sub = self.client.submit_annotations([_item('x:1')])
-        self.assertEqual(sub.outcome, Outcome.FAILED)
+        self.assertEqual((sub.outcome, sub.batch_id, sub.in_flight), (Outcome.FAILED, None, ('x:1',)))
         self.assertEqual(self.usage_rows()[0].estimated_calls, 1)
+        self.assertEqual(self.client.in_flight(), {'x:1'})
+        self.sdk.list_replies.append(_timeout())
+        self.assertEqual(self.client.collect_annotations(), [])
+        self.assertEqual(self.client.in_flight(), {'x:1'})
+        self.sdk.list_replies.append(_Listing([_listed('msgbatch_9', created_at=utcnow(), processing=1)]))
+        self.assertEqual(self.client.collect_annotations(), [])
+        rec, = find(self.db, LlmBatch, {})
+        self.assertEqual((rec.batch_id, rec.status, rec.custom_ids),
+                         ('msgbatch_9', 'in_progress', [encode_custom_id('x:1')]))
+        self.assertIsNotNone(rec.usage_booked_at)
+
+    def test_a_batch_whose_record_was_lost_is_not_taken_for_a_later_one(self):
+        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_first'))
+        with mock.patch.object(claude, 'insert_new', side_effect=self.insert_only_submissions), \
+                self.assertRaises(RuntimeError):
+            self.client.submit_annotations([_item('x:1'), _item('x:2')])
+        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2'})
+        self.sdk.batch_replies.append(_timeout())
+        self.sdk.list_replies.append(_Listing([_listed('msgbatch_first', created_at=utcnow(),
+                                                                   processing=2)]))
+        sub = self.client.submit_annotations([_item('x:3'), _item('x:4')])
+        self.assertEqual((sub.outcome, sub.batch_id), (Outcome.FAILED, None))
+        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2', 'x:3', 'x:4'})
+        self.assertEqual({r.status for r in find(self.db, LlmBatch, {})}, {'submitting'})
+
+    @staticmethod
+    def insert_only_submissions(db, objs):
+        if objs[0].status != 'submitting':
+            raise RuntimeError('mongo down')
+        return insert_new(db, objs)
+
+    def test_a_batch_whose_record_was_lost_is_found_again(self):
+        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_first'))
+        with mock.patch.object(claude, 'insert_new', side_effect=self.insert_only_submissions), \
+                self.assertRaises(RuntimeError):
+            self.client.submit_annotations([_item('x:1'), _item('x:2')])
+        self.sdk.list_replies.append(_Listing([
+            _listed('much_later', created_at=utcnow() + timedelta(hours=1), processing=2),
+            _listed('msgbatch_first', created_at=utcnow(), processing=2)]))
+        self.assertEqual(self.client.collect_annotations(), [])
+        rec, = find(self.db, LlmBatch, {})
+        self.assertEqual((rec.batch_id, rec.usage_booked_at), ('msgbatch_first', None))
+        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2'})
+
+    def lost(self, *ids, age=timedelta(0), booked=None):
+        insert_new(self.db, [LlmBatch(batch_id=f'submit:{ids[0]}', purpose='annotate', model=HAIKU,
+                                      custom_ids=[encode_custom_id(i) for i in ids], status='submitting',
+                                      submitted_at=utcnow() - age, usage_booked_at=booked)])
+
+    def test_a_lost_submission_is_found_behind_many_newer_batches(self):
+        self.lost('x:1', age=timedelta(hours=5))
+        now = utcnow()
+        newer = [_listed(f'newer_{i}', created_at=now - timedelta(minutes=10 * i), processing=1) for i in range(25)]
+        self.sdk.list_replies.append(_Listing([
+            *newer, _listed('msgbatch_9', created_at=now - timedelta(hours=5), processing=1)]))
+        self.sdk.retrieve_replies.append(_batch('in_progress', 'msgbatch_9'))
+        self.assertEqual(self.client.collect_annotations(), [])
+        self.assertEqual([r.batch_id for r in find(self.db, LlmBatch, {})], ['msgbatch_9'])
+
+    def test_two_batches_that_fit_a_lost_submission_leave_it_unresolved(self):
+        self.lost('x:1')
+        self.sdk.list_replies.append(_Listing([_listed('a', created_at=utcnow(), processing=1),
+                                                           _listed('b', created_at=utcnow(), processing=1)]))
+        self.assertEqual(self.client.collect_annotations(), [])
+        self.assertEqual([r.status for r in find(self.db, LlmBatch, {})], ['submitting'])
+
+    def test_a_lost_submission_no_batch_fits_releases_its_items(self):
+        self.lost('x:1')
+        self.sdk.list_replies.append(_Listing([_listed('other', created_at=utcnow(), processing=3)]))
+        self.assertEqual(self.client.collect_annotations(), [])
+        self.assertEqual((find(self.db, LlmBatch, {}), self.client.in_flight()), ([], set()))
+
+    def test_a_submission_unresolved_for_too_long_is_given_up(self):
+        self.lost('x:1', age=timedelta(hours=DEFAULTS.llm_runtime.batch_give_up_hours, minutes=1))
+        self.sdk.list_replies.append(_timeout())
+        got, = self.client.collect_annotations()
+        self.assertEqual((got.status, [r.item_id for r in got.results]), ('failed', ['x:1']))
+        self.assertEqual(self.client.in_flight(), set())
+
+    def test_a_refused_batch_create_leaves_no_record(self):
+        self.sdk.batch_replies.append(_http_error(anthropic.BadRequestError, 400, 'invalid_request_error'))
+        self.assertEqual(self.client.submit_annotations([_item('x:1')]).outcome, Outcome.FAILED)
+        self.assertEqual(find(self.db, LlmBatch, {}), [])
 
 
 class SubmitTest(ClaudeTestCase):
@@ -507,14 +598,11 @@ class SubmitTest(ClaudeTestCase):
 
 
 class SubmitLogTest(ClaudeTestCase):
-    def test_batch_id_logged_before_record(self):
-        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_orphan'))
-        with self.assertLogs('intel.llm.claude', level='INFO') as logs, \
-                mock.patch.object(claude, 'insert_new', side_effect=RuntimeError('mongo down')):
-            with self.assertRaises(RuntimeError):
-                self.client.submit_annotations([_item('x:1')])
-        self.assertTrue(any('msgbatch_orphan' in line and '1 items' in line
-                            for line in logs.output))
+    def test_nothing_is_sent_when_the_submission_cannot_be_recorded(self):
+        with mock.patch.object(claude, 'insert_new', side_effect=RuntimeError('mongo down')), \
+                self.assertRaises(RuntimeError):
+            self.client.submit_annotations([_item('x:1')])
+        self.assertEqual(self.sdk.named('batch_create'), [])
 
 
 class CollectTest(ClaudeTestCase):

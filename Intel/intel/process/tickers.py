@@ -146,6 +146,18 @@ def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
     return True
 
 
+_US_QUALIFIERS = frozenset({'A', 'B', 'C', 'US'})
+
+
+def _us_root(token: str) -> str | None:
+    """The symbol before the qualifier of a cashtag that is not listed as written, when it still means the US
+    listing: a share class (``GEF.A``), ``AAPL.US``, or the next sentence run on (``AAPL.It``). None for another
+    exchange's listing (``SHOP.TO``, ``SAP.DE``)."""
+    root, qualifier = re.split(r'[.\-]', token, maxsplit=1)
+    next_sentence = len(qualifier) == 2 and qualifier.istitle()
+    return root if next_sentence or qualifier.upper() in _US_QUALIFIERS else None
+
+
 def _is_nasdaq_warrant_right_or_unit(symbol: str) -> bool:
     """Nasdaq's fifth letter W/R/U marks warrants, rights and units: they carry the company's name
     but are not a share class."""
@@ -385,8 +397,11 @@ class Linker:
                 continue
             symbol = self.canonical(token)
             if symbol is None and re.search(r'[.\-]', token):
-                token = re.split(r'[.\-]', token)[0]
-                symbol = self.canonical(token)
+                root = _us_root(token)
+                if root is None:
+                    out.append(Match(None, 'block', m.start(), m.end(1)))
+                    continue
+                token, symbol = root, self.canonical(root)
             if symbol:
                 out.append(Match(symbol, 'cashtag', m.start(), m.start(1) + len(token)))
         return out

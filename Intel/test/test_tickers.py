@@ -341,7 +341,12 @@ class SnapshotLinkerTest(unittest.TestCase):
     def test_cashtag_code_and_short_lowercase(self):
         self.check({'const $var = 5; echo $PATH; $HOME/bin; ${TOTAL}': [], 'see $PATH/to/file': [],
                     'export X=$PATH': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
-                    '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA']})
+                    '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA'], '$hd': [], '$HD': ['HD'],
+                    'export X=1; $TSLA': [], 'const price = 3; $TSLA': []})
+
+    def test_export_controls_are_news_not_code(self):
+        self.check({'New export controls hit $NVDA and $TSLA': ['NVDA', 'TSLA'],
+                    'US to export chips; $NVDA up': ['NVDA'], 'a const reminder: $TSLA': ['TSLA']})
 
     def test_curated_recall_aliases(self):
         self.check({

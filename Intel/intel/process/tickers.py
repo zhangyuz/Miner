@@ -83,7 +83,7 @@ _CRYPTO = re.compile(
     r'(?<![A-Za-z0-9])\$(?:' + '|'.join(sorted(ticker_data.CRYPTO_TAGS)) + r')(?![A-Za-z0-9])'
     r'|(?i:(?<![A-Za-z0-9])(?:' + '|'.join(re.escape(w) for w in sorted(ticker_data.CRYPTO_WORDS))
     + r')(?![A-Za-z0-9]))')
-_CODE = re.compile(r'\$\{|\$\(|\becho \$|\bexport \w|\bconst \w')
+_CODE = re.compile(r'\$\{|\$\(|\becho \$|\bexport \w+=|\bconst \w+ ?=')
 _FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
 
 
@@ -381,18 +381,17 @@ class Linker:
         return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in strongest_kind_by_symbol.items()]
 
     def _cashtags(self, text: str) -> list[Match]:
+        if _CODE.search(text):
+            return []
         out = []
         for m in _CASHTAG.finditer(text):
             token = m.group(1)
             looks_like_a_variable = len(token) <= 2 and not token.isupper()
             if looks_like_a_variable:
                 continue
-            line_start = text.rfind('\n', 0, m.start()) + 1
-            line_end = text.find('\n', m.end())
-            line = text[line_start:line_end if line_end >= 0 else len(text)]
             before = text[m.start() - 1] if m.start() else ''
             after = text[m.end()] if m.end() < len(text) else ''
-            in_shell_or_code = _CODE.search(line) or before == '=' or after in ('/', '=', '(', '{', '[')
+            in_shell_or_code = before == '=' or after in ('/', '=', '(', '{', '[')
             if in_shell_or_code:
                 continue
             symbol = self.canonical(token)

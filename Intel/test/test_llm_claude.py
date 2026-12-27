@@ -712,6 +712,33 @@ class CollectTest(ClaudeTestCase):
         failed, = self.client.collect_annotations()
         self.assertEqual(failed.status, 'failed')
 
+    def test_a_batch_that_is_not_ready_or_is_given_up_does_not_hold_up_the_later_ones(self):
+        limit = timedelta(hours=DEFAULTS.llm_runtime.batch_give_up_hours)
+        minute = timedelta(minutes=1)
+        down = _http_error(anthropic.InternalServerError, 500, 'api_error')
+        running = _batch('in_progress', 'first')
+        cases = {'lost': ({'status': 'submitting', 'age': limit - minute}, 'list', _timeout(), []),
+                 'lost for too long': ({'status': 'submitting', 'age': limit + minute}, 'list', _timeout(), ['first']),
+                 'young': ({'age': minute}, None, None, []),
+                 'running': ({'age': limit - minute}, 'retrieve', running, []),
+                 'running for too long': ({'age': limit + minute}, 'retrieve', running, ['first']),
+                 'unreadable': ({'age': limit - minute}, 'retrieve', down, []),
+                 'unreadable for too long': ({'age': limit + minute}, 'retrieve', down, ['first']),
+                 'unreadable results': ({'status': 'ended', 'ended_age': minute}, 'results', down, [])}
+        for name, (batch, call, reply, given_up) in cases.items():
+            with self.subTest(name):
+                self.db.intel_llm_batch.delete_many({})
+                self.sdk = StubSdk()
+                self.client = claude.ClaudeClient(self.db, DEFAULTS, sdk=self.sdk)
+                self._open(['x:1'], batch_id='first', **batch)
+                self._open(['x:2'], batch_id='last', status='ended', age=timedelta(seconds=30))
+                if call:
+                    getattr(self.sdk, f'{call}_replies').append(reply)
+                self.sdk.results_replies.append([])
+                got = self.client.collect_annotations()
+                self.assertEqual([(b.batch_id, b.status) for b in got],
+                                 [*((b, 'failed') for b in given_up), ('last', 'ended')])
+
     def test_collect_rate_limited_stops_run(self):
         self._open(['x:1'], batch_id='b1', age=timedelta(minutes=20))
         self._open(['x:2'], batch_id='b2')

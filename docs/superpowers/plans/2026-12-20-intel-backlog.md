@@ -97,9 +97,14 @@ Postponed (minor):
   retry, not at the first attempt.
 - A breaking alert claimed too late to send is dated when it was found: the next mail lists the old story as breaking,
   it takes one of the unconfirmed alerts allowed per hour, and the LLM sees it as a recent alert for 24 hours.
+- `email.max_calls` (10) can cut the day's own calls when a session scored late and the day are scored in one round
+  (more than 10 calls in one evening): sort by trade date first and say how many are left out.
 - After Discord is switched off, the `discord_bot` stage in `intel_state` stays and is reported stale once.
 
 ## Minors: pipeline
+- When both the batch create and the batch list fail for hours, 300 held items make every annotate round a skip, so
+  "annotate down" is not mailed (only the `max_in_flight_items` note). Fail the round while a submission older than
+  its window cannot be settled.
 - Cashtags: `$(` still marks a text as code, so "EPS $(1.08)" loses its cashtags. `$AMD.I think`, `$GME.WS`, `$BAC-PL`
   and `$AAPL.O` give nothing instead of the root; `$SHOP.TSX` and `$SHOP:CA` still link to the US listing.
 - `record_family` can lose an update when rounds overlap; a catch-up rebuild can leave pre-merge rows.

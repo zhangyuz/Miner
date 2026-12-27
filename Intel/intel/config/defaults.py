@@ -964,8 +964,9 @@ class AttentionCfg(Section):
     ``reactivated_days``: a theme reactivated this recently counts as reactivated.
     ``gdelt_*``: a GDELT day is valid when its monitored-article ``norm`` is at least
     ``gdelt_min_norm_ratio`` times the median norm of the days of its kind (weekday or weekend) among the
-    ``gdelt_baseline_days`` before it (with at least ``gdelt_min_baseline_days`` days in all); the ``intel_state`` row keeps ``gdelt_keep_days`` days; each run
-    fills the last ``gdelt_catch_up_days`` days a theme misses (a rate-limited run's days are caught up).
+    ``gdelt_baseline_days`` before it (with at least ``gdelt_min_baseline_days`` days in all); the ``intel_state``
+    row keeps ``gdelt_keep_days`` days; each run fills the last ``gdelt_catch_up_days`` days a theme misses (a
+    rate-limited run's days are caught up).
     """
     secondary_weight: Unit = 0.5
     big_account_followers: Annotated[int, Field(ge=0)] = 100_000
@@ -1116,7 +1117,8 @@ class CallCfg(Section):
     ``max_grade_age_days``: calls older than this (calendar days) are no longer graded.
     ``stage_call_cooldown_sessions``: a call triggered only by a stage change is not written when the theme has a
     same-direction call on any of this many benchmark sessions before the trade date (0: no cooldown), or on a later
-    date when the date is scored late; a theme oscillating across a stage threshold is called once, not on every re-entry. Score calls are never cooled.
+    date when the date is scored late; a theme oscillating across a stage threshold is called once, not on every
+    re-entry. Score calls are never cooled.
     """
     rise_min_score: Unit = 0.5
     fade_min_score: Unit = 0.5

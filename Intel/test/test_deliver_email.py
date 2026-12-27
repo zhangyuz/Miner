@@ -603,7 +603,7 @@ class CollectTest(IntelDbTestCase):
     def test_breaking_evidence_starts_with_the_burst_not_the_chatter_before_it(self):
         burst = _at('2026-12-09T18:00:00')
         insert_new(self.db, [_story('st_0000000000ab', burst - timedelta(hours=3), burst, 4, breaking=True,
-                                    breaking_confirmed_at=burst + timedelta(minutes=4), title_zh='降息')])
+                                    breaking_confirmed_at=burst + timedelta(minutes=24), title_zh='降息')])
         save_items(self.db, [
             _item(f'x:8{n}', at, 'st_0000000000ab', who, text=who)
             for n, (at, who) in enumerate([(burst - timedelta(hours=3), 'chat1'), (burst - timedelta(hours=2), 'chat2'),

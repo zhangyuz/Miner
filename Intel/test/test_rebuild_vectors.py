@@ -237,12 +237,21 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
             self.assertEqual(self.run_command(self.vectors), 1)
         self.assertIn('no space', logs.output[0])
 
-    def run_command(self, vectors) -> int:
+    def test_the_command_connects_to_the_given_qdrant(self):
+        given = 'http://other:6333'
+        for args, url in (((), DEFAULTS.embed.qdrant_url), (('--qdrant-url', given), given)):
+            with self.subTest(args), mock.patch.dict(os.environ, {'INTEL_QDRANT_URL': ''}):
+                self.run_command(self.vectors, *args)
+                self.assertEqual(self.connected_to, url)
+
+    def run_command(self, vectors, *args) -> int:
         with mock.patch.object(rebuild_vectors, '_mongo_target', return_value=('test', 'localhost', 27029)), \
                 mock.patch('detonator.make_db_connection'), mock.patch('intel.store.intel_db', return_value=self.db), \
                 mock.patch('intel.process.embed.FastEmbedder', return_value=FakeEmbedder(vectors.dim)), \
-                mock.patch.object(VectorStore, 'connect', return_value=vectors):
-            return rebuild_vectors.main(['--yes'])
+                mock.patch.object(VectorStore, 'connect', return_value=vectors) as connect:
+            code = rebuild_vectors.main(['--yes', *args])
+        self.connected_to = connect.call_args.args[0]
+        return code
 
 
 class MainTest(unittest.TestCase):

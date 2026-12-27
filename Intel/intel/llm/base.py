@@ -94,8 +94,9 @@ class ItemAnnotation:
 class BatchSubmit:
     """Result of submitting items for annotation.
 
-    ``item_ids`` went into batch ``batch_id``; ``in_flight`` were skipped because an open batch already
-    holds them; ``failed`` could not be submitted at all (count them as an attempt).
+    ``item_ids`` went into batch ``batch_id``; ``in_flight`` are held by an open batch or by a
+    submission whose fate is unknown, possibly this one; ``failed`` could not be submitted at all
+    (count them as an attempt).
     """
     outcome: Outcome
     batch_id: str | None = None

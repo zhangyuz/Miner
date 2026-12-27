@@ -449,14 +449,19 @@ class CostSafetyTest(ClaudeTestCase):
         self.assertEqual(self.client.in_flight(), {'x:1', 'x:2', 'x:3', 'x:4'})
 
     def test_a_server_error_on_a_batch_create_keeps_the_items_and_books_what_the_batch_used(self):
-        self.sdk.batch_replies.append(_http_error(anthropic.GatewayTimeoutError, 504, 'timeout_error'))
-        self.sdk.list_replies.append(_timeout())
-        sub = self.client.submit_annotations([_item('x:1')])
-        self.assertEqual((sub.outcome, sub.in_flight, self.usage_rows()), (Outcome.FAILED, ('x:1',), []))
-        self.sdk.list_replies.append(_Listing([_listed('msgbatch_9', created_at=utcnow(), processing=1)]))
-        self.client.collect_annotations()
-        rec, = find(self.db, LlmBatch, {})
-        self.assertEqual((rec.batch_id, rec.usage_booked_at), ('msgbatch_9', None))
+        for error, text in ((_http_error(anthropic.InternalServerError, 500, 'api_error'), '500 api_error'),
+                            (_http_error(anthropic.GatewayTimeoutError, 504, 'timeout_error'), '504 timeout_error')):
+            with self.subTest(text):
+                self.db.intel_llm_batch.delete_many({})
+                self.sdk.batch_replies.append(error)
+                self.sdk.list_replies.append(_timeout())
+                sub = self.client.submit_annotations([_item('x:1')])
+                self.assertEqual((sub.outcome, sub.in_flight, sub.error, self.usage_rows()),
+                                 (Outcome.FAILED, ('x:1',), text, []))
+                self.sdk.list_replies.append(_Listing([_listed('msgbatch_9', created_at=utcnow(), processing=1)]))
+                self.client.collect_annotations()
+                rec, = find(self.db, LlmBatch, {})
+                self.assertEqual((rec.batch_id, rec.usage_booked_at), ('msgbatch_9', None))
 
     def test_batch_create_timeout_with_an_unreadable_list_keeps_the_items_until_it_is_readable(self):
         self.sdk.batch_replies.append(_timeout())

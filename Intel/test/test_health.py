@@ -303,8 +303,11 @@ class HealthTest(IntelDbTestCase):
     def test_the_last_evening_run_counts_when_the_window_is_no_multiple_of_the_interval(self):
         settings = DEFAULTS.model_copy(update={
             'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '22:05'})})
-        record_ok(self.db, 'after_close', now=minutes(11 * 60 + 46))      # 21:45 ET, the last run that exists
+        record_ok(self.db, 'after_close', now=minutes(12 * 60 + 6))                    # 22:06 ET, T0 is 10:00 ET
         self.assertEqual(self.check(minutes(16 * 60), settings), [])
+        self.db.intel_state.delete_many({})
+        record_ok(self.db, 'after_close', now=minutes(11 * 60 + 46))
+        self.assertEqual([a.ref_id for a in self.check(minutes(16 * 60), settings)], ['after_close:down'])
 
     def test_a_refused_receiver_is_retried_without_mailing_the_others_again(self):
         record_ok(self.db, 'x', now=T0)
@@ -481,11 +484,12 @@ class DailyStageHealthTest(IntelDbTestCase):
         self.assertEqual(len(self.send.calls), 1)
 
     def test_close_report_recovery_the_next_day(self):
-        record_ok(self.db, 'close_report', now=et(11, '17:30'))
-        self.check(et(14, '20:01'))
+        record_ok(self.db, 'close_report', now=et(11, '22:15'))
+        self.assertEqual(self.check(et(15, '00:44')), [])
+        self.check(et(15, '00:46'))
         self.assertEqual(self.subjects(), ['Intel: close_report down'])
-        record_ok(self.db, 'close_report', now=et(15, '17:30'))
-        self.check(et(15, '17:40'))
+        record_ok(self.db, 'close_report', now=et(15, '17:15'))
+        self.check(et(15, '17:20'))
         self.assertEqual(self.subjects(), ['Intel: close_report down',
                                            'Intel: close_report recovered'])
 

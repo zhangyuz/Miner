@@ -109,7 +109,8 @@ def _x_entries(settings: IntelSettings, expires) -> list[Entry]:
 
 def build_schedules(settings: IntelSettings) -> list[Entry]:
     """The §3.3 schedule table. Enrichment is chained after each ingest round that saved items,
-    with ``intel-enrich`` as a backstop; GDELT runs once a day at a UTC time."""
+    with ``intel-enrich`` as a backstop; the close report is chained after each after-close round, with retries after
+    the last one; GDELT runs once a day at a UTC time."""
     c, r = settings.cadence, settings.runtime
 
     def expires(minutes: int) -> int:
@@ -142,10 +143,9 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         *evening('intel-after-close', process.after_close),
         *evening('intel-grade-calls', process.grade_calls),
         at('intel-premarket-brief', process.premarket_brief, c.brief_time),
-        at('intel-close-report', process.close_report, c.close_report_time),
         *(at(f'{name}-retry{n}', task, _plus(hhmm, minutes))
           for name, task, hhmm in (('intel-premarket-brief', process.premarket_brief, c.brief_time),
-                                   ('intel-close-report', process.close_report, c.close_report_time))
+                                   ('intel-close-report', process.close_report, settings.after_close.last_run_time))
           for n, minutes in enumerate(r.brief_retry_minutes, 1)),
     ]
 

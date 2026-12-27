@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from intel.config import DEFAULTS, IntelSettings
-from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Call, Item, Story, Theme, ThemeMetric,
+from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Brief, Call, Item, Story, Theme, ThemeMetric,
                              YoutubeVideo, alert_id)
 from intel.deliver import email as em
 from intel.deliver.email import (BriefInput, CallLine, ItemLine,
@@ -435,25 +435,25 @@ def _story(story_id: str, first: datetime, last: datetime, authors: int, items: 
 
 
 class WindowTest(unittest.TestCase):
-    def test_premarket_starts_at_previous_weekday_close(self):
+    def test_premarket_without_a_close_mail_starts_at_the_previous_weekdays_after_close_time(self):
         self.assertEqual(em.brief_window('premarket', S, PRE_NOW),
-                         (date(2026, 12, 9), _at('2026-12-08T22:30:00'), PRE_NOW))
+                         (date(2026, 12, 9), _at('2026-12-08T22:15:00'), PRE_NOW))
         monday = _at('2026-12-14T13:30:00')
-        self.assertEqual(em.brief_window('premarket', S, monday)[1], _at('2026-12-11T22:30:00'))
+        self.assertEqual(em.brief_window('premarket', S, monday)[1], _at('2026-12-11T22:15:00'))
         summer_monday = _at('2026-07-06T12:30:00')                   # 08:30 EDT
         self.assertEqual(em.brief_window('premarket', S, summer_monday),
-                         (date(2026, 7, 6), _at('2026-07-03T21:30:00'), summer_monday))
+                         (date(2026, 7, 6), _at('2026-07-03T21:15:00'), summer_monday))
 
     def test_dst_transition_mondays(self):
-        # spring forward Sun 2026-03-08: Fri close 17:30 EST = 22:30 UTC, Mon 08:30 EDT = 12:30 UTC
+        # spring forward Sun 2026-03-08: Fri 17:15 EST = 22:15 UTC, Mon 08:30 EDT = 12:30 UTC
         spring = _at('2026-03-09T12:30:00')
         self.assertEqual(em.brief_window('premarket', S, spring),
-                         (date(2026, 3, 9), _at('2026-03-06T22:30:00'), spring))
+                         (date(2026, 3, 9), _at('2026-03-06T22:15:00'), spring))
         self.assertEqual(em.brief_window('close', S, _at('2026-03-09T21:30:00'))[1], spring)
-        # fall back Sun 2026-11-01: Fri close 17:30 EDT = 21:30 UTC, Mon 08:30 EST = 13:30 UTC
+        # fall back Sun 2026-11-01: Fri 17:15 EDT = 21:15 UTC, Mon 08:30 EST = 13:30 UTC
         fall = _at('2026-11-02T13:30:00')
         self.assertEqual(em.brief_window('premarket', S, fall),
-                         (date(2026, 11, 2), _at('2026-10-30T21:30:00'), fall))
+                         (date(2026, 11, 2), _at('2026-10-30T21:15:00'), fall))
         self.assertEqual(em.brief_window('close', S, _at('2026-11-02T22:30:00'))[1], fall)
 
     def test_close_starts_at_brief_time(self):
@@ -684,6 +684,34 @@ class SendBriefTest(IntelDbTestCase):
         super().setUp()
         t = _at('2026-12-09T15:00:00')
         insert_new(self.db, [_story('st_00000000000a', t, t, 3, title_zh='核电<b>升温</b>')])
+        for day in ('20261209', '20261215'):
+            mark_scored(self.db, day)
+
+    def test_the_close_report_waits_until_the_day_is_scored(self):
+        self.db.intel_state.delete_many({})
+        mark_scored(self.db, '20261208')
+        sender, llm = Recorder(), brief_llm()
+        for now in (CLOSE_NOW, _at('2026-12-10T03:14:59')):                # 17:30 and 22:14:59 ET
+            waiting = em.run_close_report(self.db, S, llm, sender, now=now, receivers=RECEIVERS)
+            self.assertEqual((waiting.ok, waiting.saved, waiting.skipped), (True, 0, []))
+        self.assertEqual((sender.calls, llm.requests, self._alert(), find(self.db, Brief, {})), ([], [], None, []))
+        mark_scored(self.db, '20261209')
+        self.assertEqual(em.run_close_report(self.db, S, llm, sender, now=_at('2026-12-10T01:46:00'),
+                                             receivers=RECEIVERS).saved, 1)
+
+    def test_an_unscored_day_is_reported_from_the_last_evening_run_on(self):
+        self.db.intel_state.delete_many({})
+        sender = Recorder()
+        result = em.run_close_report(self.db, S, brief_llm(), sender, now=_at('2026-12-10T03:15:00'),
+                                     receivers=RECEIVERS)
+        self.assertEqual((result.saved, [c[0] for c in sender.calls]), (1, ['收盘日报 2026-12-09']))
+
+    def test_the_premarket_brief_starts_where_the_close_mail_ended(self):
+        sent, morning = _at('2026-12-10T01:46:00'), _at('2026-12-10T13:30:00')
+        em.run_close_report(self.db, S, brief_llm(), Recorder(ok=False), now=sent, receivers=RECEIVERS)
+        self.assertEqual(em.collect_premarket(self.db, S, morning).start, _at('2026-12-09T22:15:00'))
+        em.run_close_report(self.db, S, brief_llm(), Recorder(), now=sent, receivers=RECEIVERS)
+        self.assertEqual(em.collect_premarket(self.db, S, morning).start, sent)
 
     def _alert(self, kind='close', day='2026-12-09') -> Alert | None:
         return get(self.db, Alert, alert_id=f'brief:{kind}:{day}')
@@ -714,7 +742,7 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual(len(llm.requests), 1)                   # no LLM call once sent
 
     def test_catch_up_run_outside_the_slot_neither_sends_nor_claims(self):
-        """Review A I1 (probe A/probe_brief.py): beat replays Monday's missed 17:30 slot on Tuesday 08:00."""
+        """Review A I1 (probe A/probe_brief.py): beat replays Monday's missed evening slot on Tuesday 08:00."""
         sender = Recorder()
         early = em.run_close_report(self.db, S, brief_llm(), sender, now=_at('2026-12-15T13:00:00'),
                                     receivers=RECEIVERS)
@@ -731,7 +759,8 @@ class SendBriefTest(IntelDbTestCase):
                  ('premarket', (PRE_NOW + timedelta(minutes=last + 1)).isoformat(), False),
                  ('premarket', '2026-12-09T23:00:00', False),
                  ('premarket', '2026-12-12T13:30:00', False), ('close', '2026-12-13T22:30:00', False),
-                 ('close', '2026-12-09T13:30:00', False), ('close', CLOSE_NOW.isoformat(), True),
+                 ('close', '2026-12-09T22:14:00', False), ('close', '2026-12-09T22:15:00', True),
+                 ('close', '2026-12-10T04:59:00', True), ('close', '2026-12-10T05:00:00', False),
                  ('premarket', '2026-07-06T12:30:00', True), ('premarket', '2026-07-06T13:30:00', True)]
         for kind, now, inside in cases:
             with self.subTest(kind=kind, now=now):

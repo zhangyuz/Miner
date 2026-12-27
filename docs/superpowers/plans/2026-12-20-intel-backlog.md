@@ -42,12 +42,11 @@ Accepted, with the reason:
 - LLM caps: spend of a running annotation batch is booked when it is collected, and one synchronous call may pass a
   cap. `annotate.max_in_flight_items` (300) bounds the overshoot: the code's own upper-bound estimate is
   0.0017 USD an item, so at most about 0.51 USD. The Console limit is the hard stop.
-- A batch that Anthropic accepted just before MongoDB failed is sent again (100 items, at most about 0.17 USD). Its id is logged.
+- A Claude batch is recorded before it is sent. One whose reply was lost and that cannot be told from another of the
+  same size keeps its items in flight for `llm_runtime.batch_give_up_hours` (30), then they are sent again.
+- The close report goes out once the day is scored (near 20:45 ET), not at the spec's 17:30 (owner, 2026-12-27). On a
+  holiday, or when the scores never come, it goes out at `after_close.last_run_time` with the last session's lists.
 - A crash between the mail server's acceptance and the stored "sent" sends that mail twice. Chosen over losing it.
-
-For the owner to decide:
-- The close report goes out at 17:30 ET (spec), but the day's bars are usually complete only near 20:31, so its theme
-  lists are mostly the previous session's (the headings name the date). The new lists arrive in the 08:30 brief.
 
 Postponed (minor):
 - X query id: after a switch to B and a twscrape release pinning C, one mail can name B for up to a week.

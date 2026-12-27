@@ -62,6 +62,13 @@ class ConfigTest(IntelDbTestCase):
                                  'after_close': {'final_time': '18:00', 'last_run_time': '18:00'}})
         self.assertEqual(load_settings(self.db).evening_runs(), ['18:00'])
 
+    def test_mail_retries_that_would_cross_midnight_are_rejected(self):
+        for bad in ({'after_close': {'last_run_time': '23:00'}}, {'cadence': {'brief_time': '23:30'}},
+                    {'runtime': {'brief_retry_minutes': [30, 105]}}):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'midnight'):
+                save_overrides(self.db, bad)
+        save_overrides(self.db, {'after_close': {'last_run_time': '22:59'}})
+
     def test_the_last_evening_run_is_always_at_its_time(self):
         for retry, runs in ((30, ['21:15', '21:45', '22:15']), (40, ['21:15', '21:55', '22:15'])):
             with self.subTest(retry=retry):

@@ -45,7 +45,6 @@ class Cadence(Section):
     discover_minutes: Minutes = 120
     after_close_time: HHMM = '17:15'
     brief_time: HHMM = '08:30'
-    close_report_time: HHMM = '17:30'
 
     @model_validator(mode='after')
     def _schedulable(self) -> Cadence:
@@ -496,8 +495,8 @@ class Runtime(Section):
     ``gdelt_time_utc``: GDELT is a daily D-1 breadth feature (user decision 2026-12-13): one run a
     day, every day, at this time in UTC (not the Celery timezone, so DST does not move it).
     ``expires_fraction``: a scheduled run left in the queue expires after this share of its interval
-    (P1: 150 s / 3 min). ``brief_retry_minutes``: re-runs of each brief/report; a sent one is a
-    no-op, a failed or lost send is retried. ``pending_resend_after_checks``: a health alert claimed
+    (P1: 150 s / 3 min). ``brief_retry_minutes``: re-runs of the brief after its time and of the close report
+    after the last evening run; a sent one is a no-op, a failed or lost send is retried. ``pending_resend_after_checks``: a health alert claimed
     but unconfirmed for this many check intervals is resent (crash mid-send).
     ``linker_max_age_hours``: the enrich worker builds the ticker dictionary once and rebuilds it
     when older than this (the ticker universe changes daily at most). ``embed_mem_arena``: the
@@ -649,11 +648,11 @@ class StoryClusterCfg(Section):
 
 class EmailCfg(Section):
     """Email delivery: breaking alerts, pre-market brief, close report (WP7.1, plan
-    docs/superpowers/plans/2026-12-13-intel-wp7.1.md). Send times are ``cadence.brief_time`` and
-    ``cadence.close_report_time``; they also bound the brief windows. A brief is sent only on a weekday
-    (ET) from its send time to its last ``runtime.brief_retry_minutes`` retry plus
-    ``send_window_margin_minutes``: a run beat replays after a restart, or a manual run, outside it sends
-    and claims nothing.
+    docs/superpowers/plans/2026-12-13-intel-wp7.1.md). The pre-market brief goes out at ``cadence.brief_time``.
+    The close report follows the evening's after-close rounds: it goes out once the day is scored, or at
+    ``after_close.last_run_time`` with what there is. A brief is sent only on a weekday (ET) from its first
+    possible time to its last ``runtime.brief_retry_minutes`` retry plus ``send_window_margin_minutes``: a run
+    beat replays after a restart, or a manual run, outside it sends and claims nothing.
 
     ``video_lookback_hours``: a video's zh summary can arrive long after publication, so a brief
     lists videos summarized in its window (annotation time) or, for intel_youtube summaries (no
@@ -1242,6 +1241,15 @@ class IntelSettings(Section):
         if not first <= final <= last:
             raise ValueError(f'cadence.after_close_time ({first}) <= after_close.final_time ({final}) <= '
                              f'after_close.last_run_time ({last}) must hold')
+        return self
+
+    @model_validator(mode='after')
+    def _mail_retries_end_before_midnight(self) -> IntelSettings:
+        longest = max(self.runtime.brief_retry_minutes, default=0)
+        for name, hhmm in (('cadence.brief_time', self.cadence.brief_time),
+                           ('after_close.last_run_time', self.after_close.last_run_time)):
+            if int(hhmm[:2]) * 60 + int(hhmm[3:]) + longest >= 24 * 60:
+                raise ValueError(f'{name} ({hhmm}) + the last of runtime.brief_retry_minutes ({longest}) crosses midnight')
         return self
 
     @model_validator(mode='after')

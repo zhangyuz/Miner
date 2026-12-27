@@ -76,11 +76,10 @@ class ScheduleTest(unittest.TestCase):
 
     def test_time_of_day_rows_on_weekdays(self):
         by_name = {e.name: e for e in build_schedules(DEFAULTS)}
-        for name, (hour, minute) in {'intel-premarket-brief': (8, 30),
-                                     'intel-close-report': (17, 30)}.items():
-            s = by_name[name].schedule
-            self.assertEqual((s.hour, s.minute, s.day_of_week), ({hour}, {minute}, {1, 2, 3, 4, 5}))
-            self.assertEqual(by_name[name].expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
+        brief = by_name['intel-premarket-brief']
+        self.assertEqual((brief.schedule.hour, brief.schedule.minute, brief.schedule.day_of_week),
+                         ({8}, {30}, {1, 2, 3, 4, 5}))
+        self.assertEqual(brief.expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
 
     def test_after_close_and_grading_rerun_through_the_evening(self):
         entries = build_schedules(DEFAULTS)
@@ -413,6 +412,14 @@ class StageRunnerTest(IntelDbTestCase):
                 patch.object(process.enrich, 'apply_async') as enrich:
             self.assertTrue(ingest.collect_news())
         enrich.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
+
+    def test_every_after_close_round_is_followed_by_the_close_report(self):
+        for done in (RoundResult(saved=2), RoundResult(ok=False, errors=['a theme failed'])):
+            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                    patch.object(process, 'run_after_close_round', return_value=done), \
+                    patch.object(process.close_report, 'apply_async') as close_report:
+                process.after_close()
+            close_report.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
 
     def test_ingest_without_new_items_does_not_chain(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \

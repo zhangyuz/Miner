@@ -253,6 +253,11 @@ def _chain_annotate(db: Database, settings: IntelSettings, result: RoundResult) 
         annotate.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
 
 
+def _chain_close_report(_db: Database, settings: IntelSettings, _result: RoundResult) -> None:
+    """The close report itself decides whether the day is ready."""
+    close_report.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
+
+
 @app.task(ignore_result=True, **time_limits('enrich'))
 def enrich() -> bool | None:
     return outcome(run_stage('enrich', run_enrich_round, then=_chain_annotate))
@@ -280,7 +285,7 @@ def theme_metrics() -> bool | None:
 
 @app.task(ignore_result=True, **time_limits('after_close'))
 def after_close() -> bool | None:
-    return outcome(run_stage('after_close', run_after_close_round))
+    return outcome(run_stage('after_close', run_after_close_round, then=_chain_close_report))
 
 
 @app.task(ignore_result=True, **time_limits('grade_calls'))

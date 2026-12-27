@@ -293,10 +293,17 @@ class MainTest(unittest.TestCase):
 class HeartbeatTest(IntelDbTestCase):
     def test_it_is_recorded_only_while_connected(self):
         bot = IntelBot(CONFIG, connect=lambda: (self.db, DEFAULTS))
-        for ready in (False, True):
-            with patch.object(bot, 'is_ready', return_value=ready):
-                asyncio.run(bot.heartbeat())
-            self.assertEqual(get(self.db, StageState, name='discord_bot') is not None, ready)
+
+        def recorded():
+            self.db.intel_state.delete_many({})
+            asyncio.run(bot.heartbeat())
+            return get(self.db, StageState, name='discord_bot') is not None
+
+        self.assertFalse(recorded())
+        for event, connected in (('on_ready', True), ('on_disconnect', False), ('on_disconnect', False),
+                                 ('on_resumed', True), ('on_disconnect', False), ('on_ready', True)):
+            asyncio.run(getattr(bot, event)())
+            self.assertEqual(recorded(), connected, event)
 
     def test_a_connected_bot_keeps_its_stage_healthy(self):
         record_heartbeat(self.db)

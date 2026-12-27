@@ -156,6 +156,19 @@ class GdeltRoundTest(IntelDbTestCase):
         run_gdelt_breadth_round(self.db, DEFAULTS, FakeGdelt(), now=NOW)
         self.assertEqual(stored(self.db)['20261209'], {hexid('th', 1): 0.01, hexid('th', 2): None})
 
+    def test_a_query_that_fails_day_after_day_is_noted_for_a_few_days_and_still_asked(self):
+        down = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltError('timed out after 4 attempts')})
+        limit = CFG.gdelt_failed_runs_noted
+        noted = [run_gdelt_breadth_round(self.db, DEFAULTS, down, now=NOW + timedelta(days=d)).skipped
+                 for d in range(limit + 2)]
+        note = ['gdelt_breadth: a theme query failed; see the log']
+        self.assertEqual(noted, [note] * limit + [[], []])
+        self.assertEqual(len(down.queries), limit + 2)
+        later = NOW + timedelta(days=limit + 2)
+        run_gdelt_breadth_round(self.db, DEFAULTS, FakeGdelt(), now=later)
+        again = run_gdelt_breadth_round(self.db, DEFAULTS, down, now=later + timedelta(days=1))
+        self.assertEqual(again.skipped, note)
+
     def test_an_answer_too_coarse_is_none_for_good(self):
         client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltCoarseResolution('weekly')})
         run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)

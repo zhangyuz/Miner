@@ -673,6 +673,21 @@ class TestDelivery(_Base):
                  for m in (11 + window, 12 + window, 11 + 2 * window)]
         self.assertEqual(noted, [True, True, False])
 
+    def test_an_alert_that_one_channel_never_took_is_not_called_abandoned(self):
+        window = DEFAULTS.breaking.send_retry_minutes
+        for name, mail_ok, mailed_to in (('discord refused', True, []), ('one receiver refused', False, ['a1'])):
+            with self.subTest(name):
+                self.db.intel_alert.delete_many({})
+                self.db.intel_story.delete_many({})
+                self.burst(3)
+                senders = [FakeSender(ok=mail_ok), FakeSender('discord', ok=False)]
+                self.go(fake(('', YES)), senders=senders)
+                add_to_set(self.db, Alert, {'alert_id': self.alerts()[0].alert_id}, mailed_to=mailed_to)
+                rounds = [self.go(fake(('', YES)), minute=m, senders=senders)
+                          for m in (11 + window, 12 + window, 11 + 2 * window)]
+                self.assertEqual([(r.errors, r.skipped) for r in rounds],
+                                 [([], [brk.NOTE_PARTLY_SENT]), ([], [brk.NOTE_PARTLY_SENT]), ([], [])])
+
     def test_abandoned_alert_is_mailed_by_health(self):
         from intel.tasks._stage import run_stage
         from intel.tasks.process import _run_stages

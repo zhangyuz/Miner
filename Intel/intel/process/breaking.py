@@ -68,6 +68,7 @@ NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
 ABANDONED = 'breaking: an alert was abandoned after the retry window'
 NOTE_ABANDONED = 'breaking: an alert could not be sent within its retry window and was abandoned'
+NOTE_PARTLY_SENT = 'breaking: an alert did not reach every channel and receiver within its retry window'
 _GAVE_UP = 'retry window passed'
 NOTE_BUDGET = 'breaking: round time budget spent; remaining candidates wait a round'
 NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
@@ -453,19 +454,19 @@ class _Round:
 
     def deliver_pending(self) -> None:
         """Retry unsent alerts claimed within ``send_retry_minutes``; an older one (also one a long stop of the
-        worker left behind) is abandoned: marked failed, the round fails once with ``ABANDONED``, and
-        ``NOTE_ABANDONED`` is reported so that health mails it. An alert just past the window is noted again
-        for as long once more."""
+        worker left behind) is given up: marked failed and reported as ``NOTE_PARTLY_SENT`` when someone has it;
+        otherwise the round fails once with ``ABANDONED`` and reports ``NOTE_ABANDONED``. Health mails the note. An
+        alert just past the window is noted again for as long once more."""
         window = timedelta(minutes=self.cfg.send_retry_minutes)
         unreported = {'$or': [{'last_error': {'$ne': _GAVE_UP}}, {'created_at': {'$gte': self.now - 2 * window}}]}
         for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']}, **unreported},
                           sort=[('created_at', 1)]):
             if alert.last_error == _GAVE_UP:
-                self.note(NOTE_ABANDONED)
+                self.note(NOTE_PARTLY_SENT if alert.reached() else NOTE_ABANDONED)
                 continue
             if self.now - alert.created_at > window:
                 set_fields(self.db, Alert, {'alert_id': alert.alert_id}, status='failed', last_error=_GAVE_UP)
-                self.abandoned(alert.alert_id)
+                self.give_up(alert)
                 continue
             try:
                 story = get(self.db, Story, story_id=self.root(alert.ref_id))
@@ -477,6 +478,13 @@ class _Round:
                 self.deliver(alert, self.payload(alert, story, items))
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'deliver {alert.alert_id}: {type(exc).__name__}: {exc}')
+
+    def give_up(self, alert: Alert) -> None:
+        if alert.reached():
+            log.error('breaking alert %s reached only %s', alert.alert_id, ', '.join(alert.reached()))
+            self.note(NOTE_PARTLY_SENT)
+        else:
+            self.abandoned(alert.alert_id)
 
     def abandoned(self, aid: str) -> None:
         log.error('breaking alert %s not sent within the retry window; abandoned', aid)

@@ -24,13 +24,15 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.config.defaults import NewsCfg
-from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, utcnow
+from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, StageState, utcnow
 from intel.ingest._tally import SourceTally
 from intel.sources import enabled_sources
-from intel.store import save_items
+from intel.store import get, save_items, upsert
 
 _log = logging.getLogger(__name__)
 FEED_FAILED_NOTE = 'news: a feed failed (others work); see the log'
+EMPTY_FEEDS_STATE = 'news_empty_feeds'
+_EMPTY_SINCE = 'since'
 _SPACE = re.compile(r'\s+')
 _CHUNK_BYTES = 64 * 1024
 
@@ -148,22 +150,45 @@ def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> lis
     return items[:cfg.max_entries_per_feed]
 
 
+class _EmptyFeeds:
+    """Since when each feed has been answering without entries (``intel_state`` row ``EMPTY_FEEDS_STATE``)."""
+
+    def __init__(self, db: Database):
+        self._db = db
+        state = get(db, StageState, name=EMPTY_FEEDS_STATE)
+        self._stored: dict[str, str] = state.data.get(_EMPTY_SINCE, {}) if state else {}
+        self._since = dict(self._stored)
+
+    def record(self, key: str, *, empty: bool, now: datetime) -> datetime:
+        """Since when ``key`` has had no entries (``now`` when it has some)."""
+        if not empty:
+            self._since.pop(key, None)
+            return now
+        return datetime.fromisoformat(self._since.setdefault(key, now.isoformat()))
+
+    def save(self) -> None:
+        if self._since != self._stored:
+            upsert(self._db, StageState(name=EMPTY_FEEDS_STATE, data={_EMPTY_SINCE: self._since}))
+
+
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
     """Fetch every enabled RSS source once; ``saved`` counts items new to ``intel_item``.
     Failed feeds are ``FEED_FAILED_NOTE`` while any feed works; all failing fails the round. A feed without
-    entries counts as neither. The
+    entries counts as neither, until it has had none for ``news.stale_feed_hours``: then it counts as failed. The
     Celery task's soft time limit ends the whole round."""
     cfg = settings.news
     if fetch is None:
         def fetch(url: str) -> bytes:
             return fetch_feed(url, cfg)
     result = RoundResult()
-    tally = SourceTally(FEED_FAILED_NOTE, _log)
+    tally, empty_feeds = SourceTally(FEED_FAILED_NOTE, _log), _EmptyFeeds(db)
     for source in enabled_sources(db, SourceKind.RSS):
         try:
             parsed = parse_feed(fetch(source.url), source.url)
-            result.saved += save_items(db, entries_to_items(parsed, source, cfg, utcnow()))
+            now = utcnow()
+            result.saved += save_items(db, entries_to_items(parsed, source, cfg, now))
+            empty_since = empty_feeds.record(source.key, empty=not parsed.entries, now=now)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -171,7 +196,10 @@ def run_news_round(db: Database, settings: IntelSettings,
         else:
             if parsed.entries:
                 tally.success()
+            elif now - empty_since > timedelta(hours=cfg.stale_feed_hours):
+                tally.failure(f'{source.key}: no entries since {empty_since:%Y-%m-%d %H:%M} UTC')
             else:
                 _log.info('%s: the feed has no entries', source.key)
+    empty_feeds.save()
     tally.settle(result)
     return result

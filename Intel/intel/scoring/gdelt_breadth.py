@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 STATE_NAME = 'gdelt_breadth'
 DAYS_KEY = 'days'
+FAILED_RUNS_KEY = 'failed_runs'
 STOPPED_NOTE = 'gdelt_breadth: GDELT rate limit or deadline; the other themes wait for the next run'
 QUERY_FAILED_NOTE = 'gdelt_breadth: a theme query failed; see the log'
 
@@ -72,9 +73,9 @@ def gated_share(points: Sequence[VolumePoint], day: datetime, cfg: AttentionCfg)
     return point.value / point.norm
 
 
-def _save(db: Database, days: dict, keep: int) -> None:
+def _save(db: Database, days: dict, failed_runs: dict[str, int], keep: int) -> None:
     newest = dict(sorted(days.items())[-keep:])
-    upsert(db, StageState(name=STATE_NAME, data={DAYS_KEY: newest}))
+    upsert(db, StageState(name=STATE_NAME, data={DAYS_KEY: newest, FAILED_RUNS_KEY: failed_runs}))
 
 
 def fill_rows(db: Database, theme_id: str, day: datetime, share: float) -> int:
@@ -96,9 +97,10 @@ def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[dat
 
 
 def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
-                  result: RoundResult) -> list[VolumePoint] | None:
+                  result: RoundResult, failed_runs: dict[str, int]) -> list[VolumePoint] | None:
     """The theme's daily points: none without a usable keyword or when GDELT will never answer the query. None after
-    a failure that may pass, so that the next run asks again. A rate limit, block or deadline propagates."""
+    a failure that may pass, so that the next run asks again. ``failed_runs`` counts a theme's failures in a row: only
+    the first ``attention.gdelt_failed_runs_noted`` are noted. A rate limit, block or deadline propagates."""
     try:
         query = build_query(theme.keywords, settings.gdelt_client)
     except ValueError:
@@ -109,9 +111,12 @@ def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime
         raise
     except GdeltError as exc:
         log.exception('gdelt breadth query failed for %s', theme.theme_id)
-        if QUERY_FAILED_NOTE not in result.skipped:
+        failed_runs[theme.theme_id] = failed_runs.get(theme.theme_id, 0) + 1
+        news = failed_runs[theme.theme_id] <= settings.attention.gdelt_failed_runs_noted
+        if news and QUERY_FAILED_NOTE not in result.skipped:
             result.skip(QUERY_FAILED_NOTE)
         return [] if isinstance(exc, NEVER_ANSWERED) else None
+    failed_runs.pop(theme.theme_id, None)
     result.saved += 1
     return points
 
@@ -137,20 +142,22 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timel
     wanted = [today - timedelta(days=n) for n in range(cfg.gdelt_catch_up_days, 0, -1)]
     state = get(db, StageState, name=STATE_NAME)
     days = {key: dict(value) for key, value in state.data.get(DAYS_KEY, {}).items()} if state else {}
+    themes = find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('theme_id', 1)])
+    failed_before = state.data.get(FAILED_RUNS_KEY, {}) if state else {}
+    failed_runs = {t.theme_id: failed_before[t.theme_id] for t in themes if t.theme_id in failed_before}
     result = RoundResult()
-    for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('theme_id', 1)]):
+    for theme in themes:
         missing = _missing_days(days, theme.theme_id, wanted)
         if not missing:
             continue
         try:
             points = _theme_points(client, theme, missing[0] - timedelta(days=cfg.gdelt_baseline_days), today,
-                                   settings, result)
+                                   settings, result, failed_runs)
         except STOPS_THE_RUN as exc:
             log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
             break
-        if points is None:
-            continue
-        _store_days(db, days, theme.theme_id, missing, points, cfg)
-        _save(db, days, cfg.gdelt_keep_days)
+        if points is not None:
+            _store_days(db, days, theme.theme_id, missing, points, cfg)
+        _save(db, days, failed_runs, cfg.gdelt_keep_days)
     return result

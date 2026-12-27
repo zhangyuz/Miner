@@ -235,7 +235,13 @@ def _thresholds(settings: IntelSettings, now: datetime) -> dict[str, _Threshold]
     return out
 
 
-_OPTIONAL_STAGES = ('discord_bot',)
+_BOT_STAGE = 'discord_bot'
+_OPTIONAL_STAGES = (_BOT_STAGE,)
+
+
+def _discord_is_on() -> bool:
+    from intel.deliver.discord import TOKEN_ENV  # pylint: disable=import-outside-toplevel
+    return bool(os.environ.get(TOKEN_ENV, '').strip())
 
 
 def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:
@@ -267,7 +273,8 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
 
     Interval stages (``health.stale_minutes``) are down after that many minutes without a
     successful round; the daily and evening weekday stages (``daily_slots``) when their last weekday slot
-    is ``health.daily_stale_minutes`` past without one, so a weekend never alarms.
+    is ``health.daily_stale_minutes`` past without one, so a weekend never alarms. The bot's stage counts only
+    while Discord is switched on.
     The down alert is keyed by the outage (``last_ok_at``). Every outage is recorded before any mail goes out.
     Returns the alerts sent or attempted by this call.
     """
@@ -276,7 +283,7 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send
     checked: list[tuple[StageState, str, bool, str]] = []
     for name, threshold in _thresholds(settings, now).items():
         state = get(db, StageState, name=name)
-        if state is None:
+        if state is None or (name == _BOT_STAGE and not _discord_is_on()):
             continue
         reference = state.last_ok_at or state.since
         down = reference is None or reference < threshold.deadline

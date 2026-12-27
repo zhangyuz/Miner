@@ -157,6 +157,15 @@ class HealthTest(IntelDbTestCase):
                                  'discord_posts', 'gdelt', 'theme_metrics', 'after_close', 'grade_calls',
                                  'premarket_brief', 'close_report'})
 
+    def test_the_bot_is_watched_only_while_discord_is_switched_on(self):
+        long_silent = minutes(DEFAULTS.health.stale_minutes.discord_bot + 1)
+        record_ok(self.db, 'discord_bot', now=T0)
+        for token in ('', ' '):
+            with patch.dict(os.environ, {'INTEL_DISCORD_BOT_TOKEN': token}):
+                self.assertEqual(self.check(long_silent), [])
+        with patch.dict(os.environ, {'INTEL_DISCORD_BOT_TOKEN': 'not-a-token'}):
+            self.assertEqual([a.ref_id for a in self.check(long_silent)], ['discord_bot:down'])
+
     def test_scoring_that_fails_all_evening_is_alerted(self):
         for name in ('after_close', 'grade_calls'):                       # T0 is a Monday, 10:00 ET
             record_ok(self.db, name, now=T0)

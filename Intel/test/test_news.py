@@ -291,6 +291,41 @@ class RoundTest(IntelDbTestCase):
         result = self.run_round()
         self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, []))
 
+    def run_at(self, hours):
+        with mock.patch.object(news, 'utcnow', return_value=NOW + timedelta(hours=hours)):
+            return news.run_news_round(self.db, DEFAULTS, fetch=self.fetch)
+
+    def test_a_feed_without_entries_for_as_long_as_a_stale_one_counts_as_failed(self):
+        self.add('quiet', feed())
+        self.add('second', fixture('rss_basic.xml'))
+        limit = CFG.stale_feed_hours
+        self.bodies['https://feeds.example.com/second.xml'] = requests.ConnectionError('refused')
+        self.assertEqual(self.run_at(0).errors[0].split(':')[1], 'second')
+        self.assertEqual(len(self.run_at(limit).errors), 1)
+        with self.assertLogs(news.__name__, level='WARNING') as logs:
+            result = self.run_at(limit + 1)
+        self.assertEqual([e.split(':')[1] for e in result.errors], ['quiet', 'second'])
+        self.assertIn(f'no entries since {NOW:%Y-%m-%d %H:%M}', '\n'.join(logs.output))
+
+    def test_a_feed_that_has_entries_again_starts_anew(self):
+        url = 'https://feeds.example.com/quiet.xml'
+        self.add('quiet', feed())
+        self.run_at(0)
+        self.bodies[url] = fixture('rss_basic.xml')
+        self.assertEqual(self.run_at(1).saved, 3)
+        self.bodies[url] = feed()
+        self.assertTrue(self.run_at(2).ok)
+        self.assertTrue(self.run_at(CFG.stale_feed_hours + 1).ok)
+        self.assertFalse(self.run_at(CFG.stale_feed_hours + 3).ok)
+
+    def test_a_failed_fetch_does_not_hide_how_long_a_feed_has_been_empty(self):
+        self.add('quiet', feed())
+        self.run_at(0)
+        self.bodies['https://feeds.example.com/quiet.xml'] = requests.ConnectionError('refused')
+        self.run_at(1)
+        self.bodies['https://feeds.example.com/quiet.xml'] = feed()
+        self.assertIn('no entries since', self.run_at(CFG.stale_feed_hours + 1).errors[0])
+
     def test_a_feed_without_entries_does_not_hide_that_every_other_one_fails(self):
         self.add('quiet', feed())
         self.add('down', requests.ConnectionError('connection refused'))

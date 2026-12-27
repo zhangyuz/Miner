@@ -112,10 +112,11 @@ class BatchCollect:
 
     ``ended``: the results are delivered at least once: the same batch comes back on every collect
     run until the caller saves its results and calls ``ack(batch_id)``. ``failed``: the batch was
-    given up (every item failed); it needs no ack.
+    given up (every item failed); it needs no ack. ``unsettled``: a submission without a reply whose
+    batch cannot be looked up, although it must exist by now or never will; its items stay in flight.
     """
     batch_id: str
-    status: Literal['ended', 'failed']
+    status: Literal['ended', 'failed', 'unsettled']
     results: tuple[ItemAnnotation, ...] = ()
     error: str = ''
 

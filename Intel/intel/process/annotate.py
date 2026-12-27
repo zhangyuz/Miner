@@ -183,6 +183,9 @@ def _collect(db: Database, settings: IntelSettings, client: LLMClient, linker: L
              result: AnnotateResult) -> None:
     chars = settings.annotate.error_chars
     for batch in client.collect_annotations():
+        if batch.status == 'unsettled':
+            result.fail(f'batch {batch.batch_id}: unsettled: {batch.error}'[:chars])
+            continue
         try:
             _save_batch(db, settings, linker, batch, result)
         except Exception as exc:  # pylint: disable=broad-exception-caught

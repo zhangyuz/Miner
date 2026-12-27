@@ -555,6 +555,29 @@ class CostSafetyTest(ClaudeTestCase):
         self.assertEqual((got.batch_id, [r.item_id for r in got.results]), ('msgbatch_1', ['x:2']))
         self.assertEqual(self.client.in_flight(), {'x:1', 'x:2'})
 
+    def test_a_submission_whose_fate_cannot_be_learned_in_time_is_reported(self):
+        last_moment = timedelta(seconds=DEFAULTS.llm_runtime.request_timeout_s) + claude.BATCH_CLOCK_SKEW
+        self.lost('x:1', age=last_moment + timedelta(seconds=1))
+        self.lost('x:2', age=last_moment - timedelta(seconds=30))
+        for failure, text in ((_timeout(), 'APITimeoutError'), (RuntimeError('boom'), 'boom')):
+            with self.subTest(text), self.assertLogs(claude.log, 'WARNING'):
+                self.sdk.list_replies.append(failure)
+                got, = self.client.collect_annotations()
+                self.assertEqual((got.batch_id, got.status, got.results), ('submit:x:1', 'unsettled', ()))
+                self.assertIn(text, got.error)
+                self.assertEqual(self.client.in_flight(), {'x:1', 'x:2'})
+
+    def test_an_unsettled_submission_is_reported_when_the_api_is_overloaded_for_every_call(self):
+        two_hours_ago = utcnow() - timedelta(hours=2)
+        insert_new(self.db, [LlmBatch(batch_id='msgbatch_1', purpose='annotate', model=HAIKU,
+                                      custom_ids=[encode_custom_id('x:2')], submitted_at=two_hours_ago)])
+        self.lost('x:1', age=timedelta(hours=1))
+        overloaded = _http_error(anthropic.OverloadedError, 529, 'overloaded_error')
+        self.sdk.list_replies.append(overloaded)
+        self.sdk.retrieve_replies.append(overloaded)
+        got, = self.client.collect_annotations()
+        self.assertEqual((got.batch_id, got.status), ('submit:x:1', 'unsettled'))
+
     def test_a_submission_unresolved_for_too_long_is_given_up(self):
         self.lost('x:1', age=timedelta(hours=DEFAULTS.llm_runtime.batch_give_up_hours, minutes=1))
         self.sdk.list_replies.append(_timeout())
@@ -769,18 +792,18 @@ class CollectTest(ClaudeTestCase):
         unknown = _http_error(anthropic.NotFoundError, 404, 'not_found_error')
         results_limit = timedelta(hours=DEFAULTS.llm_runtime.batch_results_give_up_hours)
         running = _batch('in_progress', 'first')
-        cases = {'lost': ({'status': 'submitting', 'age': limit - minute}, 'list', _timeout(), []),
-                 'lost for too long': ({'status': 'submitting', 'age': limit + minute}, 'list', _timeout(), ['first']),
-                 'young': ({'age': minute}, None, None, []),
-                 'running': ({'age': limit - minute}, 'retrieve', running, []),
-                 'running for too long': ({'age': limit + minute}, 'retrieve', running, ['first']),
-                 'unreadable': ({'age': limit - minute}, 'retrieve', down, []),
-                 'unreadable for too long': ({'age': limit + minute}, 'retrieve', down, ['first']),
-                 'not found': ({'age': limit - minute}, 'retrieve', unknown, ['first']),
-                 'unreadable results': ({'status': 'ended', 'ended_age': minute}, 'results', down, []),
+        cases = {'lost': ({'status': 'submitting', 'age': limit - minute}, 'list', _timeout(), 'unsettled'),
+                 'lost for too long': ({'status': 'submitting', 'age': limit + minute}, 'list', _timeout(), 'failed'),
+                 'young': ({'age': minute}, None, None, None),
+                 'running': ({'age': limit - minute}, 'retrieve', running, None),
+                 'running for too long': ({'age': limit + minute}, 'retrieve', running, 'failed'),
+                 'unreadable': ({'age': limit - minute}, 'retrieve', down, None),
+                 'unreadable for too long': ({'age': limit + minute}, 'retrieve', down, 'failed'),
+                 'not found': ({'age': limit - minute}, 'retrieve', unknown, 'failed'),
+                 'unreadable results': ({'status': 'ended', 'ended_age': minute}, 'results', down, None),
                  'unreadable results for too long': ({'status': 'ended', 'ended_age': results_limit + minute},
-                                                     'results', down, ['first'])}
-        for name, (batch, call, reply, given_up) in cases.items():
+                                                     'results', down, 'failed')}
+        for name, (batch, call, reply, first) in cases.items():
             with self.subTest(name):
                 self.db.intel_llm_batch.delete_many({})
                 self.sdk = StubSdk()
@@ -792,7 +815,7 @@ class CollectTest(ClaudeTestCase):
                 self.sdk.results_replies.append([])
                 got = self.client.collect_annotations()
                 self.assertEqual([(b.batch_id, b.status) for b in got],
-                                 [*((b, 'failed') for b in given_up), ('last', 'ended')])
+                                 [*([('first', first)] if first else []), ('last', 'ended')])
 
     def test_collect_rate_limited_stops_run(self):
         self._open(['x:1'], batch_id='b1', age=timedelta(minutes=20))

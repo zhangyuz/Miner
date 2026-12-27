@@ -303,28 +303,30 @@ class ClaudeClient:
             quota.record_estimate(self._db, self._settings, ANNOTATE, submission.model, estimate,
                                   calls=len(requests), batch=True, now=sent_at)
             set_fields(self._db, LlmBatch, {'batch_id': submission.batch_id}, usage_booked_at=sent_at)
-        batch_id = self._resolve_submissions().get(submission.batch_id)
+        batch_id = self._resolve_submissions()[0].get(submission.batch_id)
         if batch_id:
             return BatchSubmit(Outcome.OK, batch_id=batch_id, item_ids=tuple(item_ids),
                                in_flight=tuple(skipped), failed=tuple(failed))
         return BatchSubmit(Outcome.FAILED, in_flight=(*skipped, *item_ids), failed=tuple(failed),
                            error=_api_failure(exc)[1])
 
-    def _resolve_submissions(self) -> dict[str, str]:
-        """Settle the submissions whose batch id we never learned. Returns those that found their batch: submission
-        id -> batch id. One that no batch fits is forgotten (its items are free again) once the server can no longer
+    def _resolve_submissions(self) -> tuple[dict[str, str], str]:
+        """Settle the submissions whose batch id we never learned. Returns those that found their batch (submission
+        id -> batch id) and why the batch list could not be read ('' when it was).
+        One that no batch fits is forgotten (its items are free again) once the server can no longer
         make its batch. The others stay open: the batch list could not be read, the batch may still appear, or
         more than one batch or submission fits."""
         lost = find(self._db, LlmBatch, {'purpose': ANNOTATE, 'status': 'submitting'}, sort=[('submitted_at', 1)])
         if not lost:
-            return {}
+            return {}, ''
         oldest = lost[0].submitted_at - BATCH_CLOCK_SKEW
         try:
             recent = list(takewhile(lambda b: _naive_utc(b.created_at) >= oldest,
                                     self._sdk.messages.batches.list(limit=BATCHES_PER_PAGE)))
         except anthropic.AnthropicError as exc:
-            log.warning('llm batch list failed: %s', _api_failure(exc)[1])
-            return {}
+            error = _api_failure(exc)[1]
+            log.warning('llm batch list failed: %s', error)
+            return {}, error
         known = {rec.batch_id for rec in find(self._db, LlmBatch,
                                               {'batch_id': {'$in': [b.id for b in recent]}})}
         fitting = {rec.batch_id: [b.id for b in recent if b.id not in known and self._fits(rec, b)] for rec in lost}
@@ -344,7 +346,7 @@ class ClaudeClient:
                 out[rec.batch_id] = ids[0]
             else:
                 log.warning('llm batch %s: ambiguous among %s', rec.batch_id, ids)
-        return out
+        return out, ''
 
     def _creation_window(self) -> timedelta:
         """How long after its submission a batch can still be created, by the server's clock."""
@@ -360,16 +362,17 @@ class ClaudeClient:
 
         Each batch is handled on its own: an unexpected error (Mongo, an unpriced model) is logged
         on that batch, which stays open and is retried next run, and the run moves on; only a 429/529
-        ends the run early.
+        ends the run early. Submissions that should be settled by now and cannot be come first.
         """
         if not self.available:
             return []
         now = utcnow()
-        out: list[BatchCollect] = []
         try:
-            self._resolve_submissions()
-        except Exception:  # pylint: disable=broad-exception-caught
+            unreadable = self._resolve_submissions()[1]
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             log.exception('llm lost batch submissions not settled')
+            unreadable = f'{type(exc).__name__}: {exc}'
+        out = self._unsettled(unreadable, now) if unreadable else []
         for rec in self._open_batches():
             try:
                 collected, stop = self._collect_one(rec, now)
@@ -382,6 +385,13 @@ class ClaudeClient:
             if stop:
                 break
         return out
+
+    def _unsettled(self, error: str, now: datetime) -> list[BatchCollect]:
+        give_up = timedelta(hours=self._settings.llm_runtime.batch_give_up_hours)
+        overdue = {'$gte': now - give_up, '$lt': now - self._creation_window()}
+        return [BatchCollect(rec.batch_id, 'unsettled', error=error)
+                for rec in find(self._db, LlmBatch, {'purpose': ANNOTATE, 'status': 'submitting',
+                                                     'submitted_at': overdue}, sort=[('submitted_at', 1)])]
 
     def ack(self, batch_id: str) -> bool:
         rec = get(self._db, LlmBatch, batch_id=batch_id)

@@ -18,7 +18,7 @@ import requests
 from intel.config import DEFAULTS
 from intel.evaluate import replay, replay_articles
 from intel.evaluate.replay_articles import (ArticleFiles, DayIncomplete, Refused, article_points, count_days,
-                                            count_file, matcher_for)
+                                            count_file, matcher_for, only_run)
 from intel.evaluate.replay_data import ReplayPlan, read_points
 
 from test_replay import a_theme
@@ -406,6 +406,14 @@ class CommandTest(_Case):
         code, logs = self.main()
         self.assertEqual((code, self.out.exists()), (1, False))
         self.assertIn('429', logs)
+
+    def test_a_second_run_with_the_same_raw_directory_asks_nothing_until_the_first_ends(self):
+        server = self.serve()
+        with only_run(self.raw):
+            code, logs = self.main()
+            self.assertEqual((code, server.asked, self.counts.exists()), (1, {}, False))
+            self.assertIn(f'another run is using {self.raw}', logs)
+        self.assertEqual(self.main()[0], 0)
 
     def test_a_raw_directory_that_is_not_there_is_not_created(self):
         server = self.serve()

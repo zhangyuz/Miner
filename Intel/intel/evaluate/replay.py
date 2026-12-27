@@ -25,7 +25,8 @@ from pymongo.database import Database
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
 from intel.contracts import utcnow
-from intel.evaluate.replay_articles import ArticleFiles, Refused, article_points, count_days, matcher_for
+from intel.evaluate.replay_articles import (ArticleFiles, Refused, article_points, count_days, matcher_for,
+                                            only_run)
 from intel.evaluate.replay_data import (REPLAY_THEMES, Fetched, ReplayPlan, ReplayTheme, fetch_all, fetch_points,
                                         fetch_windows, load_plan, read_points, settings_with_cache, theme_id,
                                         write_points)
@@ -92,7 +93,11 @@ def _articles(args: argparse.Namespace) -> int:
         return 1
     matcher = matcher_for(plan, DEFAULTS)
     try:
-        left = count_days(plan, matcher, ArticleFiles(raw, args.connections, args.keep), counts, args.workers)
+        with only_run(raw):
+            left = count_days(plan, matcher, ArticleFiles(raw, args.connections, args.keep), counts, args.workers)
+    except BlockingIOError:
+        log.error('another run is using %s', raw)
+        return 1
     except Refused as exc:
         log.error('GDELT refused a file, stopped: %s', exc)
         return 1

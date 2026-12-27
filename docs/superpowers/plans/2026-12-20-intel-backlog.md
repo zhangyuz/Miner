@@ -28,6 +28,10 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
    a wrong 404 would look the same. Delete such a day's file in `--counts`, and in `--raw` with
    `--keep`, and run the command again.
    The other ways stay: `urls` and `import` (answers saved by hand from a browser) and `fetch --nodes`.
+   Before the replay, list the days per weekday that the `norm` gate of `gdelt_breadth` drops: English article counts fall
+   further at weekends than the API's norm (a Sunday was 0.58 of the next Tuesday, the gate is 0.5 of the 90-day median).
+   Another gate needs no new download. The report must also name the themes whose counts are too low for `attn_ratio`
+   (likely `optics`, `meme_stocks`, `steel`) or for the fading peak of 20 per 100,000.
 2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points_articles.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
 3. Report: mark it "初步结果 (N/30 主题)" if themes are missing. State n, intervals, grid points tried, level caps, and that the per-rule-set fit tables have no embargo. Propose a config diff only if the check half supports it; the owner decides.
 
@@ -110,6 +114,11 @@ A 429 pauses every node and rests the limited one for 1, 2, then 4 hours. Eight 
 A 401/403 ends it at once and it stays stopped until someone deletes `nodes-state.json`. Finished themes are cached.
 
 Open minors:
+- `replay articles`: an empty or half-written count file (power cut) stops each later run with an error that does not name
+  it; a full or unplugged disk ends the run with a traceback; a refusal and an incomplete run both exit with 1.
+- `replay articles` tests miss: more than one counting process, `--wide` and `--workers` through the command, the request
+  timeout, the count file replaced in one step, a retry after `zlib.error`.
+- Stale text: `dropped_keywords` in `replay_data.py`, the help of `run --points`, `norm` of `VolumePoint` in `gdelt.py`.
 - `write_points` overwrites the old points file in place, so a full disk can leave half a file (the day counts stay).
 - A points file does not say where its counts come from (search API, or Article List, narrow or wide).
 - A node request that ends itself by SIGALRM may look like an unreachable node (ssh exit 255); use a handler that

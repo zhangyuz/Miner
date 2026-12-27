@@ -9,6 +9,7 @@ Each counted day is one small JSON file, so an interrupted run continues where i
 """
 from __future__ import annotations
 
+import fcntl
 import gzip
 import hashlib
 import json
@@ -20,6 +21,7 @@ import zlib
 from collections import deque
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -153,6 +155,18 @@ class _Downloader:
             if wait is not None:
                 sleep(wait)
         raise DayIncomplete(f'{url}: {problem}')
+
+
+@contextmanager
+def only_run(root: Path) -> Iterator[None]:
+    """Keep other runs out of ``root`` until this one ends or dies: two would write into the same file.
+    ``BlockingIOError`` when another run is in it."""
+    directory = os.open(root, os.O_RDONLY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(directory)
 
 
 def _is_whole(path: Path) -> bool:

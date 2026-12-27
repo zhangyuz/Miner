@@ -97,8 +97,8 @@ class MatchTest(_Case):
                 self.assertTrue(self.matches(title, desc))
 
     def test_parts_of_words_and_split_phrases_do_not_match(self):
-        for title, desc in (('Soil and oils', ''), ('oilé', ''), ('éoil', ''), ('Trade and war', ''), ('GLP-12', ''),
-                            ('Free trade', 'War ends')):
+        for title, desc in (('Soil and oils', ''), ('oilé', ''), ('oile\u0301', ''), ('oil\u0301', ''),
+                            ('Trade and war', ''), ('GLP-12', ''), ('Free trade', 'War ends')):
             with self.subTest(title=title, desc=desc):
                 self.assertFalse(self.matches(title, desc))
 
@@ -135,6 +135,10 @@ class MatchTest(_Case):
         got = self.count(article('AI demand'), article('EV sales'), article('Oil'), theme=theme)
         self.assertEqual(got.counts['alpha'], [1, 3])
 
+    def test_a_keyword_without_a_letter_or_digit_matches_nothing(self):
+        theme = {**a_theme(keywords=('oil',)), 'dropped_keywords': ['!!!']}
+        self.assertEqual(self.count(article('Rain'), article('Oil'), theme=theme).counts['alpha'], [1, 1])
+
     def test_the_narrow_count_uses_the_terms_of_the_gdelt_query(self):
         got = self.count(article('AI'), article('Alpha rally'), theme=a_theme(keywords=('AI', 'alpha rally')))
         self.assertEqual(got.counts['alpha'][0], 1)
@@ -158,7 +162,8 @@ class DownloadTest(_Case):
 
     def test_a_passing_failure_is_asked_again(self):
         whole = packed(article('a' * 500))
-        for failure in (503, requests.ConnectionError('reset'), requests.Timeout('slow'), whole[:-20], b'<html>', b''):
+        for failure in (503, requests.ConnectionError('reset'), requests.Timeout('slow'), whole[:-20], b'<html>', b'',
+                        gzip.compress(b'<html>sorry</html>')):
             with self.subTest(failure=failure):
                 server = self.serve({'202403010001': [failure, whole]})
                 path = self.files().fetch(DAY)
@@ -199,6 +204,13 @@ class DownloadTest(_Case):
         with self.assertRaisesRegex(Refused, '20240301000100.*429'):
             ArticleFiles(self.raw, connections=2, keep=False).fetch(DAY)
         self.assertEqual(sorted(server.asked), ['202403010000', '202403010001'])
+
+    def test_a_refusal_counts_even_when_an_earlier_file_fails(self):
+        for earlier, later in ((0, 1), (0, 5), (3, 1)):
+            with self.subTest(failing=earlier, refused=later):
+                self.serve({f'20240301000{earlier}': 500, f'20240301000{later}': 429})
+                with self.assertRaisesRegex(Refused, f'20240301000{later}00.*429'):
+                    ArticleFiles(self.raw, connections=2, keep=False).fetch(DAY)
 
     def test_no_more_than_four_files_a_connection_are_asked_ahead_of_the_one_being_written(self):
         server = self.serve()
@@ -304,6 +316,14 @@ class DaysTest(_Case):
         self.assertFalse(path.exists())
         self.assertEqual(self.run_days(changed, keep=True), [])
         self.assertEqual(path.read_bytes(), whole)
+
+    def test_a_count_made_by_older_rules_is_made_again(self):
+        self.serve({'202403010001': packed(article('Oil'))})
+        with patch.object(replay_articles, 'COUNTING_RULES', 'older'):
+            self.run_days()
+            self.assertEqual(self.points().points['alpha'][0].value, 1)
+        with self.assertRaises(FileNotFoundError):
+            self.points()
 
     def test_the_order_of_the_themes_does_not_count_again(self):
         server = self.serve()

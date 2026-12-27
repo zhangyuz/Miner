@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import unicodedata
 import zlib
 from collections import deque
 from collections.abc import Iterable, Iterator
@@ -42,6 +43,7 @@ REFUSALS = frozenset({401, 403, 429})
 MAX_INCOMPLETE_IN_A_ROW = 5
 MINUTES_AHEAD = 4
 ENGLISH = 'en'
+COUNTING_RULES = 1
 END_OF_DAY = b'\x1f\x8b\x08\x00DAY.\x00\xff\x03\x00' + bytes(8)
 _WORD = re.compile(r'[^\W_]+')
 
@@ -55,7 +57,7 @@ class DayIncomplete(Exception):
 
 
 def _spaced_words(text: str) -> str:
-    return f' {" ".join(_WORD.findall(text.lower()))} '
+    return f' {" ".join(_WORD.findall(unicodedata.normalize("NFC", text.lower())))} '
 
 
 @dataclass(frozen=True)
@@ -66,7 +68,9 @@ class Matcher:
 
     @property
     def fingerprint(self) -> str:
-        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()[:16]
+        """Stored with a count. Raise ``COUNTING_RULES`` when the matching or ``count_file`` changes, so that the
+        counts made before are made again."""
+        return hashlib.sha256(json.dumps([COUNTING_RULES, asdict(self)], sort_keys=True).encode()).hexdigest()[:16]
 
     def counted(self, title: str, summary: str) -> Iterator[tuple[str, bool]]:
         """(theme key, whether its narrow terms match) of every theme the article belongs to."""
@@ -78,7 +82,7 @@ class Matcher:
 
 def matcher_for(plan: ReplayPlan, settings: IntelSettings) -> Matcher:
     def spaced(keywords: Iterable[str]) -> tuple[str, ...]:
-        return tuple(_spaced_words(keyword) for keyword in keywords)
+        return tuple(words for keyword in keywords if (words := _spaced_words(keyword)).strip())
 
     return Matcher(narrow={t.key: spaced(query_terms(t.keywords, settings.gdelt_client)) for t in plan.themes},
                    wide={t.key: spaced([*t.keywords, *t.dropped_keywords]) for t in plan.themes})
@@ -115,6 +119,14 @@ def count_file(path: Path, matcher: Matcher) -> DayCount:
     return DayCount(len(articles), unreadable, {key: [len(n), len(w)] for key, (n, w) in matched.items()})
 
 
+def _article_lines(body: bytes) -> bytes:
+    """``body``, one minute's gzip file, with its last line ended; ``ValueError`` when it is something else."""
+    text = gzip.decompress(body)
+    if not body or text[:1] not in (b'', b'{'):
+        raise ValueError(f'{len(body)} bytes that are not an article list')
+    return body if text[-1:] in (b'', b'\n') else body + gzip.compress(b'\n')
+
+
 @dataclass
 class _Downloader:
     """The connections of one day share it: ``refusal`` is GDELT's first one, and after it none asks again."""
@@ -133,11 +145,10 @@ class _Downloader:
                 if reply.status_code in REFUSALS:
                     self.refusal = f'{url}: HTTP {reply.status_code}'
                     raise Refused(self.refusal)
-                if reply.status_code == 200 and reply.content:
-                    text = gzip.decompress(reply.content)
-                    return reply.content + gzip.compress(b'\n') if text and text[-1:] != b'\n' else reply.content
-                problem = f'HTTP {reply.status_code}, {len(reply.content)} bytes'
-            except (OSError, EOFError, zlib.error) as exc:
+                if reply.status_code == 200:
+                    return _article_lines(reply.content)
+                problem = f'HTTP {reply.status_code}'
+            except (OSError, EOFError, ValueError, zlib.error) as exc:
                 problem = repr(exc)
             if wait is not None:
                 sleep(wait)
@@ -180,16 +191,22 @@ class ArticleFiles:
 
     def _minutes(self, day: date) -> Iterator[bytes]:
         midnight = datetime(day.year, day.month, day.day)
-        with requests.Session() as session, ThreadPoolExecutor(self.connections) as pool:
+        with requests.Session() as session:
             session.mount('https://', HTTPAdapter(pool_maxsize=self.connections))
             downloader, coming = _Downloader(session), deque()
-            for n in range(MINUTES_A_DAY):
-                url = f'{BASE_URL}/{midnight + timedelta(minutes=n):%Y%m%d%H%M}00.gal.json.gz'
-                coming.append(pool.submit(downloader.get, url))
-                if len(coming) == self.connections * MINUTES_AHEAD:
-                    yield coming.popleft().result() or b''
-            while coming:
-                yield coming.popleft().result() or b''
+            try:
+                with ThreadPoolExecutor(self.connections) as pool:
+                    for n in range(MINUTES_A_DAY):
+                        url = f'{BASE_URL}/{midnight + timedelta(minutes=n):%Y%m%d%H%M}00.gal.json.gz'
+                        coming.append(pool.submit(downloader.get, url))
+                        if len(coming) == self.connections * MINUTES_AHEAD:
+                            yield coming.popleft().result() or b''
+                    while coming:
+                        yield coming.popleft().result() or b''
+            except DayIncomplete as exc:
+                if downloader.refusal:
+                    raise Refused(downloader.refusal) from exc
+                raise
 
 
 def _count_path(counts: Path, day: date) -> Path:

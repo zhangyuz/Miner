@@ -25,7 +25,8 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
    with a handful of articles a day (`optics`, `steel`, `meme_stocks`, `regional_banks`, `deepseek`, `memory`) are
    noisy; the report must say so.
    Look at the days with far fewer English articles than their neighbours before the replay: GDELT had real outages, but
-   a wrong 404 would look the same. Delete such a day's file in `--counts` and run the command again.
+   a wrong 404 would look the same. Delete such a day's file in `--counts`, and in `--raw` with
+   `--keep`, and run the command again.
    The other ways stay: `urls` and `import` (answers saved by hand from a browser) and `fetch --nodes`.
 2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points_articles.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
 3. Report: mark it "初步结果 (N/30 主题)" if themes are missing. State n, intervals, grid points tried, level caps, and that the per-rule-set fit tables have no embargo. Propose a config diff only if the check half supports it; the owner decides.

@@ -1,5 +1,8 @@
 """Qdrant adapter against the test Qdrant (127.0.0.1:6343), per-test collection prefix."""
 import math
+import socket
+import threading
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -58,6 +61,25 @@ class HarnessConnectionTest(IntelQdrantTestCase):
             for _ in range(5):
                 self.qdrant.get_collections()
         self.assertLessEqual(len(opened), 1)
+
+
+class ConnectionTest(IntelQdrantTestCase):
+
+    def test_a_connection_is_used_again_but_not_when_the_server_may_be_closing_it(self):
+        """The client's version check connects from a thread of its own and is not counted."""
+        now, opened, connect = [time.monotonic()], [], socket.create_connection
+
+        def counting(*args, **kwargs):
+            opened.append(threading.current_thread())
+            return connect(*args, **kwargs)
+        with mock.patch('socket.create_connection', counting), mock.patch('time.monotonic', lambda: now[0]):
+            client = VectorStore.connect(test_qdrant_url(), DIM).client
+            self.addCleanup(client.close)
+            for idle_s, connections in ((0, 1), (1, 1), (4.5, 2)):
+                now[0] += idle_s
+                client.get_collections()
+                with self.subTest(idle_s=idle_s):
+                    self.assertEqual(opened.count(threading.current_thread()), connections)
 
 
 class HarnessCleanupTest(IntelQdrantTestCase):

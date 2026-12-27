@@ -291,6 +291,28 @@ class MembershipTest(IntelDbTestCase):
         self.assertAlmostEqual(rows[END - timedelta(hours=1)].attn_ratio, steady.attn_ratio)
         self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, CFG.refresh_hours)
 
+    def test_a_catch_up_of_an_older_day_leaves_the_later_hours_to_the_next_round(self):
+        first = END - timedelta(days=10)
+        mine, theirs = story(1, first, END, primary=T1), story(2, first, END, primary=hexid('th', 2))
+        store(self.db, themes=[theme(1, first), theme(2, first)], stories=[mine, theirs],
+              items=[*hourly_items(mine.story_id, first, END, 'syn_mine'),
+                     *hourly_items(theirs.story_id, first, END, 'syn_theirs')])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        upsert(self.db, theme(2, first, status='merged', merged_into=T1))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW - timedelta(days=5))
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual({row.mentions_w for row in hourly(self.db).values()}, {2.0})
+
+    def test_overlapping_rounds_keep_each_others_families(self):
+        t0 = END - timedelta(hours=1)
+        store(self.db, themes=[theme(1, t0), theme(2, t0, status='merged', merged_into=T1),
+                               theme(3, t0), theme(4, t0, status='merged', merged_into=hexid('th', 3))])
+        one, other = RoundContext(self.db, DEFAULTS), RoundContext(self.db, DEFAULTS)
+        one.record_family(T1)
+        other.record_family(hexid('th', 3))
+        after = RoundContext(self.db, DEFAULTS)
+        self.assertEqual([after.family_changed(t) for t in (T1, hexid('th', 3))], [False, False])
+
     def test_dormant_theme_gets_no_rows(self):
         t0 = END - timedelta(hours=2)
         store(self.db, themes=[theme(1, t0, status='dormant')])

@@ -39,14 +39,15 @@ _CHUNK_BYTES = 64 * 1024
 
 def fetch_feed(url: str, cfg: NewsCfg) -> bytes:
     """GET a feed body, bounded in size (``max_body_bytes``) and wall-clock time
-    (``total_timeout_s``; ``timeout_s`` alone bounds each read, not a slow trickle)."""
+    (``total_timeout_s``; ``timeout_s`` alone bounds each read, not a slow trickle). ``read1`` returns what has
+    arrived; ``iter_content`` would wait for a whole chunk without a look at the clock."""
     deadline = time.monotonic() + cfg.total_timeout_s
     resp = requests.get(url, timeout=cfg.timeout_s, headers={'User-Agent': cfg.user_agent},
                         stream=True)
     try:
         resp.raise_for_status()
         chunks, size = [], 0
-        for chunk in resp.iter_content(chunk_size=_CHUNK_BYTES):
+        while chunk := resp.raw.read1(_CHUNK_BYTES, decode_content=True):
             size += len(chunk)
             if size > cfg.max_body_bytes:
                 raise ValueError(f'response over {cfg.max_body_bytes} bytes')

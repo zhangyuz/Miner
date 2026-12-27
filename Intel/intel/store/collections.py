@@ -51,7 +51,7 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
                               'fetched_at', 'title', 'text', 'url', 'links', 'media',
                               'quoted_id', 'retweeted_id', 'reply_to_id'})),
     Spec('intel_x_author', XAuthor, ('username',)),
-    Spec('intel_youtube', YoutubeVideo, ('video_id',), (_ix('status', 'published_at'),)),
+    Spec('intel_youtube', YoutubeVideo, ('video_id',), (_ix('status', 'published_at'), _ix('-published_at'))),
     Spec('intel_story', Story, ('story_id',), (_ix('-last_seen'), _ix('primary_theme_id'),
                                                _ix('secondary_theme_ids'), _ix('tickers'),
                                                _ix('assigned_at'))),

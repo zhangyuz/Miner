@@ -541,12 +541,13 @@ class CollectTest(IntelDbTestCase):
                                   3, breaking=True, breaking_confirmed_at=t, title_zh=f'突发{hour}'))
         insert_new(self.db, stories)
         settings = IntelSettings.model_validate({'email': {'max_breaking': 2}})
-        calls = []
+        calls, omitted = [], {}
         real_find = em.find
 
-        def spy(db, model, filter, sort=None, limit=0):
+        def spy(db, model, filter, sort=None, limit=0, omit=()):
             calls.append((model.__name__, filter, limit))
-            return real_find(db, model, filter, sort=sort, limit=limit)
+            omitted[model.__name__] = list(omit)
+            return real_find(db, model, filter, sort=sort, limit=limit, omit=omit)
 
         with patch.object(em, 'find', spy):
             brief = em.collect_close(self.db, settings, CLOSE_NOW)
@@ -560,6 +561,7 @@ class CollectTest(IntelDbTestCase):
         self.assertIn('last_seen', story_filter)                    # indexed bound
         alert_filter = next(f for m, f, _ in reads if m == 'Alert')
         self.assertEqual(alert_filter['alert_id'], {'$regex': '^breaking:'})   # unique-index prefix
+        self.assertEqual(omitted['YoutubeVideo'], ['transcript'])
 
     def test_window_excludes_other_times(self):
         brief = em.collect_premarket(self.db, S, PRE_NOW)                  # window ends 13:30 UTC

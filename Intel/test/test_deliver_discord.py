@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import os
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from detonator import DiscordSendResult
 
@@ -23,6 +24,7 @@ CHANNELS = 'breaking=11,brief=12,youtube=13,themes=14,calls=15'
 ENV = {'INTEL_DISCORD_BOT_TOKEN': 'secret-token', 'INTEL_DISCORD_GUILD_ID': '99', 'INTEL_DISCORD_CHANNELS': CHANNELS}
 CONFIG = dc.DiscordConfig.from_env(ENV)
 THEME = 'th_0000000000a1'
+OK = DiscordSendResult(ok=True, parts_sent=1)
 
 
 class ConfigTest(unittest.TestCase):
@@ -57,6 +59,13 @@ class MarkdownTest(unittest.TestCase):
             with self.subTest(after=after):
                 self.assertEqual(dc.plain(f'https://x.com/a_b{after}'), f'<https://x.com/a_b>{dc.plain(after)}')
 
+    def test_a_chinese_host_name_is_a_link_and_other_chinese_text_is_not(self):
+        self.assertEqual(dc.plain('见 https://例子.中国/a_b 吧'), '见 <https://例子.中国/a_b> 吧')
+        self.assertEqual(dc.plain('https://新闻.example.com，*详*'), r'<https://新闻.example.com>，\*详\*')
+        self.assertEqual(dc.plain('https://www.例子.中国/a_b。'), '<https://www.例子.中国/a_b>。')
+        self.assertEqual(dc.plain('https://x.com详见.公告.txt'), '<https://x.com>详见.公告.txt')
+        self.assertEqual(dc.plain('https://之后_的字'), r'https://之后\_的字')
+
     def test_an_accented_url_stays_whole(self):
         self.assertEqual(dc.plain('https://lemonde.fr/été_1'), '<https://lemonde.fr/été_1>')
 
@@ -75,11 +84,11 @@ class Outbox:
     def __init__(self, down=()):
         self.down, self.posts = set(down), []
 
-    def __call__(self, channel: str, text: str) -> bool:
+    def __call__(self, channel: str, text: str, once: str, parts_done: int = 0) -> DiscordSendResult:
         if channel in self.down:
-            return False
+            return DiscordSendResult(ok=False, parts_sent=parts_done)
         self.posts.append((channel, text))
-        return True
+        return DiscordSendResult(ok=True, parts_sent=1)
 
     def to(self, channel: str) -> list[str]:
         return [t for c, t in self.posts if c == channel]
@@ -98,19 +107,30 @@ class SenderTest(unittest.TestCase):
     def test_a_refused_post_is_reported(self):
         self.assertFalse(dc.DiscordSender(DEFAULTS, CONFIG, post=Outbox(['breaking'])).send(fed_cut_payload()))
 
+    def test_a_resent_alert_is_the_same_message_and_each_update_is_another(self):
+        alert = fed_cut_payload()
+        update = replace(alert, kind='update', update_text='第一条')
+        keys = []
+        sender = dc.DiscordSender(DEFAULTS, CONFIG, post=lambda channel, text, once: keys.append(once) or OK)
+        for payload in (alert, replace(alert, reason_zh='改写'), update, replace(update, author_count=99),
+                        replace(update, update_text='第二条')):
+            sender.send(payload)
+        self.assertEqual((keys[0], keys[2]), (keys[1], keys[3]))
+        self.assertEqual(len(set(keys)), 3)
+
     def test_posting_uses_the_bot_token_pings_nobody_and_hides_previews(self):
         with patch.object(dc, 'send_discord_bot_messages', return_value=DiscordSendResult(ok=True)) as send:
-            self.assertTrue(dc.poster(CONFIG)('calls', 'hi'))
+            self.assertTrue(dc.poster(CONFIG)('calls', 'hi', 'discord:rise:1', 2).ok)
         self.assertEqual(send.call_args.kwargs['channel_ids'], ['15'])
         self.assertEqual(send.call_args.kwargs['bot_token'], 'secret-token')
         self.assertEqual(send.call_args.kwargs['message_fields'],
                          {'allowed_mentions': {'parse': []}, 'flags': dc.SUPPRESS_EMBEDS})
-        self.assertTrue(send.call_args.kwargs['once'])
+        self.assertEqual((send.call_args.kwargs['once'], send.call_args.kwargs['parts_done']), ('discord:rise:1', 2))
 
     def test_a_channel_that_is_not_configured_is_settled_without_a_post(self):
         config = dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_CHANNELS': 'brief=12'})
         with patch.object(dc, 'send_discord_bot_messages') as send:
-            self.assertTrue(dc.poster(config)('calls', 'hi'))
+            self.assertTrue(dc.poster(config)('calls', 'hi', 'discord:rise:1').ok)
         send.assert_not_called()
 
 
@@ -203,6 +223,25 @@ class RoundTest(IntelDbTestCase):
         self.assertTrue(again.ok)
         self.assertEqual([c for c, _ in self.out.posts], ['brief'])
 
+    def test_a_long_post_goes_on_where_it_was_refused(self):
+        text = 'a' * 2000 + 'b' * 2000 + 'c' * 10
+        self.add_brief(text=text)
+        arrived = []
+
+        def discord(answers):
+            def post(_url, *, json, **_kwargs):
+                status = next(answers)
+                if status == 200:
+                    arrived.append(json['content'])
+                return MagicMock(status_code=status)
+            return patch('detonator._discord_notify.requests.post', side_effect=post)
+
+        with discord(iter([200, 500])):
+            self.assertFalse(self.round(out=dc.poster(CONFIG)).ok)
+        with discord(iter([200, 200])):
+            self.assertTrue(self.round(now=NOW + timedelta(hours=1), out=dc.poster(CONFIG)).ok)
+        self.assertEqual(''.join(arrived), text)
+
     def test_a_channel_added_later_still_gets_the_last_day(self):
         self.add_brief()
         only_calls = dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_CHANNELS': 'calls=15'})
@@ -217,7 +256,7 @@ class RoundTest(IntelDbTestCase):
     def test_a_claim_lost_in_a_crash_is_posted(self):
         self.add_brief()
 
-        def crash(channel, text):
+        def crash(channel, text, once, parts_done):
             raise KeyboardInterrupt
 
         with self.assertRaises(KeyboardInterrupt):

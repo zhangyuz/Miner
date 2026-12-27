@@ -218,7 +218,8 @@ class BriefInput:
     """Everything a brief shows. A ``None`` section is not available (not rendered); an empty tuple
     is available and empty (rendered as 无). ``themes`` / ``rising`` / ``fading`` / ``calls`` come from the
     after-close round of ``scored_date`` (shown in their headings: it can be an earlier session than
-    ``day``). ``calls_total``: how many calls there are, listed or not. ``day`` is the ET date (the once-per-day key); the window ``start``..``end`` is naive UTC."""
+    ``day``). ``calls_total``: how many calls there are, listed or not. ``day`` is the ET date (the
+    once-per-day key); the window ``start``..``end`` is naive UTC."""
     kind: BriefKind
     day: date
     start: datetime
@@ -743,7 +744,7 @@ def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: d
     out: dict[str, tuple[datetime, VideoLine]] = {}
     for video in find(db, YoutubeVideo, {'summary_zh': {'$ne': ''},
                                          'published_at': {'$gte': oldest, '$lt': end}},
-                      sort=[('published_at', -1)], limit=limit):
+                      sort=[('published_at', -1)], limit=limit, omit=['transcript']):
         item = get(db, Item, item_id=f'yt:{video.video_id}')
         out[video.video_id] = (video.published_at, VideoLine(
             title=cut(video.title, cfg.title_chars), channel=cut(item.author, 40) if item else '',

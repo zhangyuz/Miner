@@ -172,7 +172,9 @@ def get(db: Database, model: type[M], /, **key) -> M | None:
 
 
 def find(db: Database, model: type[M], filter: dict, sort=None, limit: int = 0,
-         max_time_ms: int | None = None) -> list[M]:
-    """Past ``max_time_ms`` the server stops and pymongo raises ``ExecutionTimeout``."""
-    cursor = db[SPECS[model].name].find(filter, sort=sort, limit=limit, max_time_ms=max_time_ms)
+         max_time_ms: int | None = None, omit: Sequence[str] = ()) -> list[M]:
+    """Past ``max_time_ms`` the server stops and pymongo raises ``ExecutionTimeout``. ``omit``: heavy fields that
+    are not read; the objects have their defaults instead, so they must not be written back."""
+    cursor = db[SPECS[model].name].find(filter, dict.fromkeys(omit, 0) or None, sort=sort, limit=limit,
+                                        max_time_ms=max_time_ms)
     return [_load(model, raw) for raw in cursor]

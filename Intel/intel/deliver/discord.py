@@ -9,8 +9,9 @@ Breaking alerts go out at once through ``DiscordSender`` (the ``Sender`` protoco
 which owns the claim and the retries). The rest is a round over what appeared in the last
 ``discord.lookback_hours``: each thing is claimed as ``Alert('discord:…')`` before it is posted, so it is posted
 once; an unsent claim is tried again by the next rounds (the stage lease keeps two rounds apart, so a pending
-claim is one a crash lost). A post whose answer was lost is sent again at once under the same
-nonce, which Discord recognises; if that answer is lost too, a later round can show the post twice.
+claim is one a crash lost), which go on after the parts of a long post that arrived. A post whose answer was
+lost is sent again under the same nonce, which Discord recognises for a few minutes; only when no answer came for
+longer can a post show twice.
 
 Posts use the REST API. Text from the web or a model is escaped (``plain``): it cannot format, disguise a link or
 mention anyone.
@@ -20,11 +21,12 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from typing import Protocol
 
-from detonator import send_discord_bot_messages
+from detonator import DiscordSendResult, send_discord_bot_messages
 from pymongo.database import Database
 
 from intel.config import IntelSettings
@@ -45,11 +47,17 @@ SUPPRESS_EMBEDS = 1 << 2
 POST_FAILED = 'discord_posts: a channel refused a post; see the log'
 
 _CJK_AND_TYPOGRAPHIC_MARKS = r'\u2018-\u201f\u2026\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef'
-_URL = re.compile(rf'https?://[^\s<>{_CJK_AND_TYPOGRAPHIC_MARKS}]+')
+_CHINESE_HOST = r'(?:[A-Za-z0-9-]+\.)*[\u4e00-\u9fff][\w-]*(?:\.[\w-]+)+'
+_URL_TEXT = rf'[^\s<>{_CJK_AND_TYPOGRAPHIC_MARKS}]'
+_URL = re.compile(rf'https?://(?:{_CHINESE_HOST}{_URL_TEXT}*|{_URL_TEXT}+)')
 MAX_LINK_CHARS = 1500
 _MARKDOWN = re.compile(r'([\\*_~`|<>\[\]#])')
 
-Post = Callable[[str, str], bool]
+
+class Post(Protocol):
+    """Posts ``text`` to a named channel. ``once``: the message's identity; ``parts_done``: how many of its parts
+    arrived before."""
+    def __call__(self, channel: str, text: str, once: str, parts_done: int = 0) -> DiscordSendResult: ...
 
 
 @dataclass(frozen=True)
@@ -96,12 +104,13 @@ def plain(text: str) -> str:
 
 def poster(config: DiscordConfig) -> Post:
     """Posts to a named channel; a channel that is not configured counts as settled."""
-    def post(channel: str, text: str) -> bool:
+    def post(channel: str, text: str, once: str, parts_done: int = 0) -> DiscordSendResult:
         if channel not in config.channels:
-            return True
+            return DiscordSendResult(ok=True)
         return send_discord_bot_messages(
             text, bot_token=config.token, channel_ids=[config.channels[channel]],
-            message_fields={'allowed_mentions': {'parse': []}, 'flags': SUPPRESS_EMBEDS}, once=True).ok
+            message_fields={'allowed_mentions': {'parse': []}, 'flags': SUPPRESS_EMBEDS},
+            once=once, parts_done=parts_done)
     return post
 
 
@@ -114,16 +123,19 @@ class DiscordSender:
 
     def send(self, payload: BreakingPayloadLike) -> bool:
         rendered = render_breaking(payload, self._settings)
-        return self._post('breaking', plain(rendered.text))
+        return self._post('breaking', plain(rendered.text),
+                          f'{payload.alert_id}:{payload.kind}:{payload.update_text}').ok
 
 
 @dataclass(frozen=True)
 class Message:
-    """One thing to post; ``ref``: its identity, so it is posted once."""
+    """One thing to post; ``ref``: its identity, so it is posted once; ``parts_done``: how many of its parts an
+    earlier round posted."""
     channel: str
     kind: AlertKind
     ref: str
     text: str
+    parts_done: int = 0
 
     @property
     def alert_id(self) -> str:
@@ -172,19 +184,21 @@ def _due(db: Database, settings: IntelSettings, now: datetime) -> Iterator[Messa
                      _videos(db, settings, since, now)):
         for message in messages:
             claim = get(db, Alert, alert_id=message.alert_id)
-            if claim is None or claim.status != 'sent':
+            if claim is None:
                 yield message
+            elif claim.status != 'sent':
+                yield replace(message, parts_done=claim.parts_sent)
 
 
 def _post_once(db: Database, message: Message, post: Post, now: datetime) -> bool:
     insert_new(db, [Alert(alert_id=message.alert_id, kind=message.kind, ref_id=message.ref, created_at=now)])
-    ok = post(message.channel, plain(message.text))
+    posted = post(message.channel, plain(message.text), message.alert_id, message.parts_done)
     key = {'alert_id': message.alert_id}
-    if ok:
+    if posted.ok:
         set_fields(db, Alert, key, status='sent', sent_at=now, channels=[CHANNEL], last_error='')
     else:
-        set_fields(db, Alert, key, status='failed', last_error='post failed')
-    return ok
+        set_fields(db, Alert, key, status='failed', last_error='post failed', parts_sent=posted.parts_sent)
+    return posted.ok
 
 
 def run_discord_round(db: Database, settings: IntelSettings, *, config: DiscordConfig | None = None,

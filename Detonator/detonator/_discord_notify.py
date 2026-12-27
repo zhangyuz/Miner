@@ -32,8 +32,10 @@ _ATOM = re.compile(r'<https?://[^\s<>]*>|\\.')
 
 @dataclass
 class DiscordSendResult:
+    """``parts_sent``: how many parts of the text, from the first one on, every target has."""
     ok: bool
     errors: List[str] = field(default_factory=list)
+    parts_sent: int = 0
 
 
 def _whole_atoms(text: str, start: int, end: int) -> int:
@@ -77,9 +79,9 @@ def _auth_headers(bot_token: str) -> dict[str, str]:
     }
 
 
-def _once_fields(channel_id: str, content: str) -> dict[str, Any]:
+def _once_fields(channel_id: str, once: str, part: int) -> dict[str, Any]:
     """Discord returns the first message instead of a second one for a nonce it saw in the past few minutes."""
-    digest = hashlib.sha256(f'{channel_id}\n{content}'.encode()).hexdigest()
+    digest = hashlib.sha256(f'{channel_id}\n{part}\n{once}'.encode()).hexdigest()
     return {'nonce': digest[:_NONCE_MAX_LEN], 'enforce_nonce': True}
 
 
@@ -101,13 +103,14 @@ def _post_message(
     content: str,
     timeout: float,
     message_fields: Optional[dict[str, Any]] = None,
-    once: bool = False,
+    once_fields: Optional[dict[str, Any]] = None,
 ) -> Optional[str]:
-    body = {**(message_fields or {}), **(_once_fields(channel_id, content) if once else {}), 'content': content}
+    body = {**(message_fields or {}), **(once_fields or {}), 'content': content}
     url = f'{api_base.rstrip("/")}/channels/{channel_id}/messages'
     for attempt in range(_MAX_429_RETRIES + 1):
         try:
-            resp = _post_reaching(url, once=once, headers=_auth_headers(bot_token), json=body, timeout=timeout)
+            resp = _post_reaching(url, once=bool(once_fields), headers=_auth_headers(bot_token), json=body,
+                                  timeout=timeout)
         except requests.RequestException as exc:
             return f'{channel_id}: {type(exc).__name__}'
         if resp.status_code == 429 and attempt < _MAX_429_RETRIES:
@@ -168,13 +171,16 @@ def send_discord_bot_messages(
     api_base: str = DEFAULT_DISCORD_API_BASE,
     timeout_seconds: float = _DEFAULT_TIMEOUT,
     message_fields: Optional[dict[str, Any]] = None,
-    once: bool = False,
+    once: str = '',
+    parts_done: int = 0,
 ) -> DiscordSendResult:
     """
     Send the same message (chunked) to each channel and each user's DM.
 
     ``message_fields``: more create-message fields, e.g. ``allowed_mentions`` or ``flags``.
-    ``once``: the same text to the same channel again within a few minutes is not a second message.
+    ``once``: the identity of this message. Sent again to the same channel within a few minutes it is not a second
+    message, even with another text; and nothing goes out after a part that failed, so that a later call can go on
+    there with ``parts_done`` (the ``parts_sent`` of the failed call).
     Never raises; returns DiscordSendResult with aggregated error strings.
     Opens each DM channel once per call, then posts all chunks.
 
@@ -203,16 +209,18 @@ def send_discord_bot_messages(
         if dm_id:
             dm_targets.append((uid, dm_id))
 
-    for chunk in chunks:
-        for cid in chans:
-            err = _post_message(base, token, cid, chunk, timeout_seconds, message_fields, once)
+    targets = [*(('channel', cid) for cid in chans), *(('DM', dm_id) for _uid, dm_id in dm_targets)]
+    parts_sent = parts_done
+    for part, chunk in enumerate(chunks[parts_done:], parts_done):
+        for kind, target in targets:
+            once_fields = _once_fields(target, once, part) if once else None
+            err = _post_message(base, token, target, chunk, timeout_seconds, message_fields, once_fields)
             if err:
                 errors.append(err)
-                _logger.error('Discord channel send failed: %s', err)
-        for _uid, dm_id in dm_targets:
-            err = _post_message(base, token, dm_id, chunk, timeout_seconds, message_fields, once)
-            if err:
-                errors.append(err)
-                _logger.error('Discord DM send failed: %s', err)
+                _logger.error('Discord %s send failed: %s', kind, err)
+        if not errors:
+            parts_sent = part + 1
+        elif once:
+            break
 
-    return DiscordSendResult(ok=len(errors) == 0, errors=errors)
+    return DiscordSendResult(ok=len(errors) == 0, errors=errors, parts_sent=parts_sent)

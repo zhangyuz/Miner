@@ -1,14 +1,13 @@
 # File: scrape_final_robust_fixed.py
 
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Iterator, Literal
 
 import pandas as pd
 from dataminer import MarketDataShovel, TradeCalendarShovel
 from dataminer.models import MarketPe
-from detonator import (SingletonParent, df_2_mongo, ensure_db_connection,
-                       get_logger)
+from detonator import SingletonParent, ensure_db_connection, get_logger
 from pandas import DataFrame
 from selenium import webdriver
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
@@ -42,6 +41,13 @@ class MarketValuationScraper(SingletonParent):
         'ndx': ('us', 'XNYS'),
         'hsi': ('hk', 'XHKG')
     }
+
+    # Gurufocus corrects a value for some days after first publishing it
+    REVISION_WINDOW = timedelta(days=14)
+
+    # It also recalculates many months at once, sometimes years back: see resync_us_pe (14 days a page)
+    RESYNC_MIN_PAGES = 40
+    RESYNC_QUIET_PAGES = 6
 
     def __init__(self):
         super().__init__()
@@ -151,10 +157,6 @@ class MarketValuationScraper(SingletonParent):
                     _logger.info(
                         "No more 'Next' button found. Assuming end of pages.")
                     break
-                except Exception as e:
-                    _logger.error(
-                        "An unexpected error occurred while trying to navigate to the next page: %s", e)
-                    break
         finally:
             if driver:
                 _logger.info("Closing the browser session.")
@@ -162,8 +164,8 @@ class MarketValuationScraper(SingletonParent):
 
     def _to_db(self, idx: Literal['spx', 'qqq', 'ndx', 'hsi'] = 'spx', df: DataFrame = None, start_date: str = '', end_date: str = '') -> bool:
         """
-        Scrapes the PE ratio for a given index and saves it to the database.
-        This is a private method intended for internal use.
+        Stores the rows of one Gurufocus page dated within [start_date, end_date] that are new or revised.
+        Returns whether the whole page was in range, i.e. whether the next (older) page may be too.
         """
         _logger.info("Saving to database for index: %s:%s %s->%s",
                      idx, df.shape, start_date, end_date)
@@ -171,25 +173,32 @@ class MarketValuationScraper(SingletonParent):
             _logger.error("DataFrame is empty or None. Exiting.")
             return False
         try:
-            df['idx'] = idx
-            df['trade_date'] = pd.to_datetime(
-                df['Date'], format='%Y-%m-%d').dt.strftime('%Y,%m,%d,%H,%M,%S,%f')
-            df['yoy_change'] = df['YOY (%)'].str.replace('-', '0', regex=False).str.rstrip(
-                '%').astype(float)  # Placeholder for YOY change
-            df['pe'] = df['Value'].astype(float)
-            df = df[['idx', 'trade_date', 'pe', 'yoy_change']]
-            to_save = df[(df['trade_date'] >= start_date)
-                         & (df['trade_date'] <= end_date)]
+            rows = parse_pe_table(df)
+            rows['trade_date'] = pd.to_datetime(rows['day'], format='%Y%m%d')
+            keys = rows['trade_date'].dt.strftime('%Y,%m,%d,%H,%M,%S,%f')
+            to_save = rows[(keys >= start_date) & (keys <= end_date)]
             if to_save.empty:
                 _logger.warning(
                     "No data to save for the specified date range.")
                 return False
-            df_2_mongo(to_save, MarketPe)
+            for row in to_save.itertuples():
+                self._store_pe(idx, row.trade_date.to_pydatetime(), float(row.pe), float(row.yoy_change))
             return len(to_save) == len(df)
         except Exception as e:
             _logger.error(
                 "An error occurred while saving to the database: %s", exc_info=e)
             return False
+
+    @staticmethod
+    def _store_pe(idx: str, trade_date: datetime, pe: float, yoy_change: float) -> None:
+        query = MarketPe.objects(idx=idx, trade_date=trade_date)
+        stored = query.first()
+        if stored and (stored.pe, stored.yoy_change) == (pe, yoy_change):
+            return
+        if stored:
+            _logger.info('PE of %s on %s revised: %s -> %s', idx, trade_date.date(), stored.pe, pe)
+        query.update_one(upsert=True, set__pe=pe, set__yoy_change=yoy_change,
+                         set__source='gurufocus', set__in_series=True)
 
     @ensure_db_connection
     def update_idx_pe_to_db(self, idx: Literal['spx', 'qqq', 'ndx', 'hsi'] = 'spx', start_date: str = '0000,00,00', end_date: str = '9999,12,31') -> bool:
@@ -204,6 +213,46 @@ class MarketValuationScraper(SingletonParent):
         except Exception as e:
             _logger.exception("An unexpected error occurred during the scraping process:%s.", e)
             return False
+
+    @ensure_db_connection
+    def resync_us_pe(self, *idxs: Literal['spx', 'qqq', 'ndx']) -> bool:
+        """
+        Corrects old rows of indexes that share one Gurufocus page. Reads RESYNC_MIN_PAGES pages and then on until
+        RESYNC_QUIET_PAGES in a row agree with the database. Nothing is written unless the reading completes, and
+        the oldest day is written first, so an interrupted run leaves its gap where the next run looks first.
+        A yearly change that is not shown does not replace a stored one.
+        """
+        stored = {(d.idx, d.trade_date): (d.pe, d.yoy_change) for d in MarketPe.objects(idx__in=idxs)}
+        revised, pages, quiet, reached = [], 0, 0, datetime.max
+        try:
+            for raw in self._iter_pe_pages(idxs[0]):
+                rows = [(datetime.strptime(row.day, '%Y%m%d'), float(row.pe), float(row.yoy_change), row.yoy_shown)
+                        for row in parse_pe_table(raw).itertuples()]
+                if not rows or rows[-1][0] >= reached:
+                    raise ValueError(f'the page after {reached:%Y-%m-%d} is empty or not older')
+                reached = rows[0][0]
+                changes = []
+                for idx in idxs:
+                    for day, pe, yoy_change, shown in rows:
+                        old = stored.get((idx, day), (None, 0.0))
+                        new = (pe, yoy_change if shown else old[1])
+                        if new != old:
+                            changes.append((idx, day, *new))
+                revised += changes
+                pages += 1
+                quiet = 0 if changes else quiet + 1
+                if pages >= self.RESYNC_MIN_PAGES and quiet >= self.RESYNC_QUIET_PAGES:
+                    break
+            else:
+                if stored and reached > min(day for _, day in stored):
+                    raise ValueError(f'the table ended at {reached:%Y-%m-%d}, before the oldest stored day')
+        except Exception as e:
+            _logger.exception('PE check of %s failed after %s pages, nothing written: %s', idxs, pages, e)
+            return False
+        for change in sorted(revised, key=lambda c: c[1]):
+            self._store_pe(*change)
+        _logger.info('PE check of %s: %s pages read, %s rows corrected', idxs, pages, len(revised))
+        return pages > 0
 
     def scrape_hsi_anchors(self) -> list[str]:
         """
@@ -261,9 +310,7 @@ class MarketValuationScraper(SingletonParent):
             dates = self._tcs.trade_dates_since(country=c, exchange=e,
                                                 start_date=latest_pe.trade_date)
             if dates:
-                start_date = datetime.strptime(
-                    dates[-1], '%Y%m%d')
-                start_date = start_date.strftime('%Y,%m,%d,%H,%M,%S,%f')
+                start_date = (latest_pe.trade_date - self.REVISION_WINDOW).strftime('%Y,%m,%d,%H,%M,%S,%f')
             else:
                 _logger.info('Already up to date for index: %s @ %s',
                              idx, latest_pe.trade_date)

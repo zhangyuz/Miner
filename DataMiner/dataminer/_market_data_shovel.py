@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from functools import reduce
 from io import StringIO
-from typing import Dict, List, Literal, Optional, Union
+from typing import Dict, List, Literal, NamedTuple, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -16,6 +16,7 @@ from pandas import DataFrame
 from pymongo import UpdateOne
 from yfinance import Ticker as YTicker
 from yfinance import Tickers
+from yfinance import download as yf_download
 
 from ._bar_closure import drop_incomplete_source_bars, drop_unclosed_bars
 from ._ishares_scraper import IsharesScraper
@@ -43,6 +44,13 @@ def unadjusted_splits(frame: DataFrame) -> list:
         if abs(np.log(close[t] / close[t - 1] * k[t])) < 0.5 * abs(np.log(k[t])):
             out.append((frame.index[t], float(k[t])))
     return out
+
+
+class SettledBars(NamedTuple):
+    """Outcome of one settling run: bars rewritten, and the tickers whose close changed or could not be checked."""
+    corrected: int
+    reclosed: List[str]
+    unresolved: List[str]
 
 
 class MarketDataShovel(SingletonParent):
@@ -363,9 +371,11 @@ class MarketDataShovel(SingletonParent):
                 _logger.error(
                     'Failed to get history for %s from yahoo', yticker)
                 return False
+            fetched = len(his)
             his = self._daily_frame(his, yticker, interval)
             if his is None:
                 return False
+            reaches_the_end = len(his) == fetched
             if start_date:
                 # Yahoo may answer with the last bar it has even when it is older than the window; that bar is
                 # already stored, and inserting it again fails the whole batch on the unique key.
@@ -388,7 +398,7 @@ class MarketDataShovel(SingletonParent):
                 '-trade_date').limit(1).first()
             tdi.update(**regulated_info)
             tdi.save()
-            return True
+            return reaches_the_end
         except Exception as e:
             _logger.error(
                 'Failed _update_ticker_daily_info for %s', yticker.ticker, exc_info=e)
@@ -396,19 +406,31 @@ class MarketDataShovel(SingletonParent):
 
     @staticmethod
     def _daily_frame(his: DataFrame, yticker: YTicker, interval: str) -> Optional[DataFrame]:
-        """yfinance history as TickerDailyInfo rows, or None if any OHLC value is missing."""
+        """yfinance history as TickerDailyInfo rows, without trailing bars Yahoo has not filled in yet (seen for the
+        last session after 20:00 ET). None if nothing is left or an earlier bar misses an OHLC value."""
         his = his.rename(columns={'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close', 'Volume': 'volume',
                                   'Dividends': 'dividends',
                                   'Stock Splits': 'stock_splits', 'Capital Gains': 'capitalGains'})
-        ohlc = ('open', 'high', 'low', 'close')
-        if his.empty or any(field not in his.columns for field in ohlc) or his[list(ohlc)].isna().any().any():
+        ohlc = ['open', 'high', 'low', 'close']
+        if his.empty or any(field not in his.columns for field in ohlc):
             _logger.error('Incomplete OHLC for %s, refusing to insert history', yticker.ticker)
             return None
+        complete = his[ohlc].notna().all(axis=1)
+        pending = his.index[~complete.iloc[::-1].cummax().iloc[::-1]]
+        holes = his.index[~complete].difference(pending)
+        if len(holes) or len(pending) == len(his):
+            _logger.error('Incomplete OHLC for %s on %s, refusing to insert history', yticker.ticker,
+                          [f'{d:%Y-%m-%d}' for d in (holes if len(holes) else pending)][:5])
+            return None
+        if len(pending):
+            _logger.warning('No complete bar yet for %s on %s', yticker.ticker, [f'{d:%Y-%m-%d}' for d in pending])
+            his = his.drop(pending)
         his['trade_date'] = his.index.strftime('%Y,%m,%d,%H,%M,%S,%f')
         his['ticker'] = yticker.ticker.replace('-', '.')
         his['interval'] = interval
         return his
 
+    OHLCV = ('open', 'high', 'low', 'close', 'volume')
     INDICATORS = ('ema10', 'ema20', 'sma10', 'sma20', 'sma50', 'sma200')
 
     def refresh_daily_history(self, yticker: YTicker, interval: str = '1d', before: Optional[str] = None) -> bool:
@@ -433,6 +455,9 @@ class MarketDataShovel(SingletonParent):
                 if his.empty or his['trade_date'].min()[:10] > min(stored)[:10]:   # Yahoo cut the history short
                     _logger.error('Refresh of %s refused: fetched history starts after the stored one', ticker)
                     return False
+                if his['trade_date'].max()[:10] < max(stored)[:10]:   # the bars after it would keep the old scale
+                    _logger.error('Refresh of %s refused: fetched history ends before the stored one', ticker)
+                    return False
                 inside = his[(his['trade_date'] >= min(stored)) & (his['trade_date'] <= max(stored))]['trade_date']
                 if inside.isin(stored).mean() < 0.9:     # keys would not line up: upserts duplicate
                     _logger.error('Refresh of %s refused: fetched dates do not match the stored ones', ticker)
@@ -450,6 +475,107 @@ class MarketDataShovel(SingletonParent):
         except Exception as e:  # pylint: disable=broad-exception-caught
             _logger.error('Failed refresh_daily_history for %s', yticker.ticker, exc_info=e)
             return False
+
+    SETTLE_BATCH = 50
+    SETTLE_MAX_CLOSE_MOVE = 0.05
+    _NY = pytz.timezone('America/New_York')
+
+    def settle_us_daily_bars(self, sessions: int = 3, before: Optional[str] = None) -> SettledBars:
+        """Overwrite OHLCV of the US bars that were stored on the evening of their own session, when Yahoo's values
+        are still preliminary, with today's values. Covers the last `sessions` sessions before `before` ('YYYYmmdd',
+        default today in New York), so a missed run is caught up by the next one. A close that moved more than
+        SETTLE_MAX_CLOSE_MOVE means Yahoo rescaled the history (a split): the daily update handles that, not this.
+        Bars from the first changed close on lose their moving averages; recompute them for `reclosed`."""
+        before = before or datetime.now(self._NY).strftime('%Y%m%d')
+        since = (datetime.strptime(before, '%Y%m%d') - timedelta(days=2 * sessions + 10)).strftime('%Y%m%d')
+        days = self._tcs.us_trade_dates_since(since)
+        if days is None:
+            raise RuntimeError(f'US trade calendar unavailable since {since}')
+        days = sorted(d for d in days if d < before)[-sessions:]
+        make_db_connection()
+        pending = self._bars_stored_on_session_evening(days)
+        tickers = sorted(pending)
+        corrected, reclosed, unresolved = 0, [], []
+        for i in range(0, len(tickers), self.SETTLE_BATCH):
+            batch = tickers[i:i + self.SETTLE_BATCH]
+            if i:
+                sleep()
+            final = self._final_bars(batch, days)
+            if final.empty:
+                _logger.error('Yahoo returned no daily bars for %d tickers from %s on; stopping', len(batch), batch[0])
+                unresolved += tickers[i:]
+                break
+            for ticker in batch:
+                settled = self._settle_ticker(pending[ticker], final, ticker)
+                corrected += settled.corrected
+                reclosed += settled.reclosed
+                unresolved += settled.unresolved
+        _logger.info('Settled daily bars of %s: %d corrected, closes changed: %s, not checked: %s',
+                     days, corrected, reclosed, unresolved)
+        return SettledBars(corrected, reclosed, unresolved)
+
+    def _bars_stored_on_session_evening(self, days: List[str]) -> Dict[str, List[dict]]:
+        pending: Dict[str, List[dict]] = {}
+        for day in days:
+            session = datetime.strptime(day, '%Y%m%d')
+            next_premarket = self._NY.localize(session + timedelta(days=1, hours=4))
+            for bar in TickerDailyInfo._get_collection().find(
+                    {'trade_date': session.strftime('%Y,%m,%d,%H,%M,%S,%f'), 'interval': '1d',
+                     'refreshed_at': None},
+                    dict.fromkeys(('ticker', 'trade_date', *self.OHLCV), 1)):
+                if (bar['_id'].generation_time < next_premarket
+                        and self._country_exchange_of(bar['ticker'])[0] == 'us'):
+                    pending.setdefault(bar['ticker'], []).append(bar)
+        return pending
+
+    @staticmethod
+    def _final_bars(tickers: List[str], days: List[str]) -> DataFrame:
+        """Complete bars as published now, indexed by (stored ticker, stored trade_date). Not dividend-adjusted, like
+        a bar fetched on its own evening."""
+        symbols = {t.replace('.', '-'): t for t in tickers}
+        try:
+            raw = yf_download(list(symbols), start=add_minus_to_YYYYmmdd(days[0]),
+                              end=tomorrow_of(days[-1]).strftime('%Y-%m-%d'), auto_adjust=False, actions=False,
+                              group_by='ticker', threads=4, progress=False)
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            _logger.error('Failed to fetch final daily bars', exc_info=e)
+            return DataFrame()
+        if raw is None or raw.empty:
+            return DataFrame()
+        frames = {symbols[s]: raw[s].rename(columns=str.lower) for s in raw.columns.get_level_values(0).unique()}
+        final = pd.concat(frames)[list(MarketDataShovel.OHLCV)].dropna()
+        final = final[(final[['open', 'high', 'low', 'close']] > 0).all(axis=1)]
+        final.index = [(t, d.strftime('%Y,%m,%d,%H,%M,%S,%f')) for t, d in final.index]
+        return final
+
+    def _settle_ticker(self, bars: List[dict], final: DataFrame, ticker: str) -> SettledBars:
+        ops, first_changed_close, checked = [], None, True
+        for bar in bars:
+            key = (ticker, bar['trade_date'])
+            if key not in final.index:
+                checked = False
+                continue
+            values = {k: float(v) for k, v in final.loc[[key]].iloc[0].items()}
+            stored = {k: float('nan') if bar.get(k) is None else bar[k] for k in self.OHLCV}
+            if values['volume'] == 0 and stored['volume'] > 0:
+                checked = False
+                continue
+            if abs(values['close'] / stored['close'] - 1) > self.SETTLE_MAX_CLOSE_MOVE:
+                _logger.warning('Close of %s on %s moved from %s to %s: not settled', *key, stored['close'], values['close'])
+                checked = False
+                continue
+            if np.allclose([values[k] for k in self.OHLCV], [stored[k] for k in self.OHLCV], rtol=1e-6, atol=0):
+                continue
+            ops.append(UpdateOne({'_id': bar['_id']}, {'$set': values}))
+            if first_changed_close is None and not np.isclose(values['close'], stored['close'], rtol=1e-6, atol=0):
+                first_changed_close = bar['trade_date']
+        if first_changed_close:   # before the closes: a run that dies in between is redone by the next one
+            TickerDailyInfo._get_collection().update_many(
+                {'ticker': ticker, 'interval': '1d', 'trade_date': {'$gte': first_changed_close}},
+                {'$unset': dict.fromkeys(self.INDICATORS, '')})
+        if ops:
+            TickerDailyInfo._get_collection().bulk_write(ops, ordered=False)
+        return SettledBars(len(ops), [ticker] if first_changed_close else [], [] if checked else [ticker])
 
     def update_tickers_daily_info_by_idx(self, index_name: str = 'spx') -> bool:
         try:

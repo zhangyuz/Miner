@@ -246,6 +246,12 @@ class TestConfirm(_Base):
         self.assertEqual(len(p.items), 3)
         self.assertEqual(client.requests[0][0], 'breaking_confirm')
 
+    def test_an_alert_shows_the_posts_and_not_their_retweets(self):
+        posts = [self.item(f'user{k}', 2 * k) for k in range(3)]
+        self.story([*posts, self.item('echo', 5, retweet_of=posts[0].item_id)])
+        self.go(fake(('unscheduled', YES)))
+        self.assertEqual({i.author for i in self.sender.sent[0].items}, {'user0', 'user1', 'user2'})
+
     def test_long_title_and_reason_clipped(self):
         cfg = DEFAULTS.breaking
         sid = self.burst(3)

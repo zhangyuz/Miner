@@ -82,6 +82,9 @@ Postponed (minor):
   case: `$SHOP.tsx` and `$shop:ca` still give the US company.
 - `news.fetch_feed`: the total timeout does not cover response headers, so a server that trickles them can hold a
   download until the stage's soft time limit.
+- `gdelt_breadth`: an outage that looks like a rejected query for every theme (a 404, or plain text instead of JSON)
+  is noted for the first `attention.gdelt_failed_runs_noted` runs only, and its days are stored as None. A second run
+  on one day that asks only themes that always fail ends as failed.
 - A feed switched off keeps its "no entries since" time: switched on weeks later, one empty answer counts as failed.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.

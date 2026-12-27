@@ -513,6 +513,21 @@ class CollectTest(IntelDbTestCase):
         settings = IntelSettings.model_validate({'email': {'max_videos': 1}})
         self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], ['视频甲'])
 
+    def test_a_capped_video_list_keeps_the_newest(self):
+        t = _at('2026-12-09T15:00:00')
+        settings = IntelSettings.model_validate({'email': {'max_videos': 1}})
+        for hours, title in ((1, '较新的长摘要'), (2, '较新的注释')):
+            at = t + timedelta(hours=hours)
+            if hours == 1:
+                insert_new(self.db, [YoutubeVideo(video_id='new1', channel_id='UCx', title=title, published_at=at,
+                                                  url='https://www.youtube.com/watch?v=new1', summary_zh='长')])
+            else:
+                item = _item('yt:new2', at, None, '频道', kind='video', title=title)
+                save_items(self.db, [item.model_copy(update={'ann': _ann_of('短').model_copy(
+                    update={'annotated_at': at + timedelta(hours=1)})})])
+            with self.subTest(title):
+                self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], [title])
+
     def test_late_summarized_video_appears_in_next_brief(self):
         published = _at('2026-12-09T21:00:00')                     # 16:00 ET, before the 17:30 cut
         item = _item('yt:late1', published, None, '频道', kind='video', title='晚到的视频')

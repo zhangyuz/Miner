@@ -220,6 +220,13 @@ class BriefOrderTest(IntelDbTestCase):
         brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
         self.assertEqual([t.name_zh for t in brief.themes], ['主题2', '主题1'])
 
+    def test_calls_of_one_day_newest_first(self):
+        self.plain_row(1)
+        insert_new(self.db, [a_call(n, 'rise', datetime(2026, 12, 10, 22, minute)) for n, minute in
+                             ((1, 0), (2, 10), (3, 5))])
+        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
+        self.assertEqual([c.name_zh for c in brief.calls], ['主题2', '主题3', '主题1'])
+
     def test_call_of_a_merge_cycle_has_no_name(self):
         self.plain_row(1)
         upsert(self.db, theme(4, datetime(2026, 10, 1), status='merged', merged_into=hexid('th', 5)))

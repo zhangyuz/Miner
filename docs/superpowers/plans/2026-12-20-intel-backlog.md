@@ -17,13 +17,15 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
    counted in its Article List files, one static file a minute with each article's title and summary:
    `python -m intel.evaluate.replay articles --raw <existing directory> --counts ~/miner-data/intel-replay/articles-counts
    --out ~/miner-data/intel-replay/points_articles.json`. About 180 GB and 6-10 hours for the whole plan; it needs no
-   disk space beyond two days (~300 MB) unless `--keep` leaves the days in `--raw`, so that new keywords can be counted
+   disk space beyond four days (~600 MB) unless `--keep` leaves the days in `--raw`, so that new keywords can be counted
    without a download. An interrupted run continues where it stopped. `--wide` writes the points that count the dropped
    keywords too, from the same counts.
    Counts of titles and summaries are lower than the API's, which reads whole articles: use the points of all 30 themes
    from one source. `glp1`, `nuclear` and `ai_compute` are in `points.json` from the API, for comparison only. Themes
    with a handful of articles a day (`optics`, `steel`, `meme_stocks`, `regional_banks`, `deepseek`, `memory`) are
    noisy; the report must say so.
+   Look at the days with far fewer English articles than their neighbours before the replay: GDELT had real outages, but
+   a wrong 404 would look the same. Delete such a day's file in `--counts` and run the command again.
    The other ways stay: `urls` and `import` (answers saved by hand from a browser) and `fetch --nodes`.
 2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points_articles.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
 3. Report: mark it "初步结果 (N/30 主题)" if themes are missing. State n, intervals, grid points tried, level caps, and that the per-rule-set fit tables have no embargo. Propose a config diff only if the check half supports it; the owner decides.
@@ -107,6 +109,8 @@ A 429 pauses every node and rests the limited one for 1, 2, then 4 hours. Eight 
 A 401/403 ends it at once and it stays stopped until someone deletes `nodes-state.json`. Finished themes are cached.
 
 Open minors:
+- `write_points` overwrites the old points file in place, so a full disk can leave half a file (the day counts stay).
+- A points file does not say where its counts come from (search API, or Article List, narrow or wide).
 - A node request that ends itself by SIGALRM may look like an unreachable node (ssh exit 255); use a handler that
   exits 1.
 - The longer-than-daily check uses the smallest gap; the median gap of sorted rows is sturdier. It should apply to

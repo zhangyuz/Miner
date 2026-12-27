@@ -17,11 +17,10 @@ import os
 import re
 import zlib
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
-from functools import partial
 from pathlib import Path
 from time import sleep
 
@@ -41,16 +40,18 @@ TIMEOUT_S = (10, 60)
 RETRY_WAITS_S = (2, 10, 30)
 REFUSALS = frozenset({401, 403, 429})
 MAX_INCOMPLETE_IN_A_ROW = 5
+MINUTES_AHEAD = 4
 ENGLISH = 'en'
-_WORD = re.compile(r'[a-z0-9]+')
+END_OF_DAY = b'\x1f\x8b\x08\x00DAY.\x00\xff\x03\x00' + bytes(8)
+_WORD = re.compile(r'[^\W_]+')
 
 
 class Refused(Exception):
-    """GDELT refused a file; asking on would only make it worse."""
+    """GDELT refused a file; asking on would only make it worse, so nothing more is asked."""
 
 
 class DayIncomplete(Exception):
-    """A file of the day could not be downloaded, so the day was not counted."""
+    """A file of the day could not be downloaded or read, so the day was not counted."""
 
 
 def _spaced_words(text: str) -> str:
@@ -59,7 +60,7 @@ def _spaced_words(text: str) -> str:
 
 @dataclass(frozen=True)
 class Matcher:
-    """``narrow``: theme key → the terms of its GDELT query; ``wide``: those and its dropped keywords."""
+    """``narrow``: theme key → the terms of its GDELT query; ``wide``: all its keywords, the dropped ones too."""
     narrow: dict[str, tuple[str, ...]]
     wide: dict[str, tuple[str, ...]]
 
@@ -76,14 +77,11 @@ class Matcher:
 
 
 def matcher_for(plan: ReplayPlan, settings: IntelSettings) -> Matcher:
-    cfg = settings.gdelt_client
-    unlimited = cfg.model_copy(update={'max_terms': 1000, 'max_query_chars': 100_000})
+    def spaced(keywords: Iterable[str]) -> tuple[str, ...]:
+        return tuple(_spaced_words(keyword) for keyword in keywords)
 
-    def spaced(keywords: list[str], limits) -> tuple[str, ...]:
-        return tuple(_spaced_words(term) for term in query_terms(keywords, limits))
-
-    return Matcher(narrow={t.key: spaced(t.keywords, cfg) for t in plan.themes},
-                   wide={t.key: spaced([*t.keywords, *t.dropped_keywords], unlimited) for t in plan.themes})
+    return Matcher(narrow={t.key: spaced(query_terms(t.keywords, settings.gdelt_client)) for t in plan.themes},
+                   wide={t.key: spaced([*t.keywords, *t.dropped_keywords]) for t in plan.themes})
 
 
 @dataclass(frozen=True)
@@ -95,7 +93,9 @@ class DayCount:
 
 
 def count_file(path: Path, matcher: Matcher) -> DayCount:
-    seen, unreadable, counts = set(), 0, {key: [0, 0] for key in matcher.wide}
+    """An article listed more than once counts once, for the themes of all its listings."""
+    articles, unreadable = set(), 0
+    matched: dict[str, tuple[set[str], set[str]]] = {key: (set(), set()) for key in matcher.wide}
     with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as lines:
         for line in lines:
             try:
@@ -104,51 +104,75 @@ def count_file(path: Path, matcher: Matcher) -> DayCount:
             except (ValueError, KeyError, TypeError):
                 unreadable += 1
                 continue
-            if language != ENGLISH or url in seen:
+            if language != ENGLISH:
                 continue
-            seen.add(url)
-            for key, narrow in matcher.counted(article.get('title') or '', article.get('desc') or ''):
-                counts[key][0] += narrow
-                counts[key][1] += 1
-    return DayCount(len(seen), unreadable, counts)
+            articles.add(url)
+            for key, is_narrow in matcher.counted(article.get('title') or '', article.get('desc') or ''):
+                narrow, wide = matched[key]
+                wide.add(url)
+                if is_narrow:
+                    narrow.add(url)
+    return DayCount(len(articles), unreadable, {key: [len(n), len(w)] for key, (n, w) in matched.items()})
 
 
-def _download(session: requests.Session, url: str) -> bytes | None:
-    """The file at ``url``, checked to be whole; None when GDELT has none for that minute."""
-    for wait in (*RETRY_WAITS_S, None):
-        try:
-            reply = session.get(url, headers={'User-Agent': USER_AGENT}, timeout=TIMEOUT_S)
-            if reply.status_code == 404:
-                return None
-            if reply.status_code in REFUSALS:
-                raise Refused(f'{url}: HTTP {reply.status_code}')
-            if reply.status_code == 200:
-                gzip.decompress(reply.content)
-                return reply.content
-            problem = f'HTTP {reply.status_code}'
-        except (OSError, EOFError, zlib.error) as exc:
-            problem = repr(exc)
-        if wait is not None:
-            sleep(wait)
-    raise DayIncomplete(f'{url}: {problem}')
+@dataclass
+class _Downloader:
+    """The connections of one day share it: ``refusal`` is GDELT's first one, and after it none asks again."""
+    session: requests.Session
+    refusal: str = ''
+
+    def get(self, url: str) -> bytes | None:
+        """The whole file at ``url``, its last line ended; None when GDELT has none for that minute."""
+        for wait in (*RETRY_WAITS_S, None):
+            if self.refusal:
+                raise Refused(self.refusal)
+            try:
+                reply = self.session.get(url, headers={'User-Agent': USER_AGENT}, timeout=TIMEOUT_S)
+                if reply.status_code == 404:
+                    return None
+                if reply.status_code in REFUSALS:
+                    self.refusal = f'{url}: HTTP {reply.status_code}'
+                    raise Refused(self.refusal)
+                if reply.status_code == 200 and reply.content:
+                    text = gzip.decompress(reply.content)
+                    return reply.content + gzip.compress(b'\n') if text and text[-1:] != b'\n' else reply.content
+                problem = f'HTTP {reply.status_code}, {len(reply.content)} bytes'
+            except (OSError, EOFError, zlib.error) as exc:
+                problem = repr(exc)
+            if wait is not None:
+                sleep(wait)
+        raise DayIncomplete(f'{url}: {problem}')
+
+
+def _is_whole(path: Path) -> bool:
+    if not path.exists():
+        return False
+    with path.open('rb') as file:
+        file.seek(max(0, path.stat().st_size - len(END_OF_DAY)))
+        return file.read() == END_OF_DAY
 
 
 @dataclass(frozen=True)
 class ArticleFiles:
-    """One file a day in ``root``: the day's minute files joined. ``keep``: leave it there after counting."""
+    """One file a day in ``root``: the day's minute files joined, then ``END_OF_DAY``, an empty gzip member without
+    which the file was cut off. ``keep``: leave it there after counting."""
     root: Path
     connections: int
     keep: bool
 
-    def day_file(self, day: date) -> Path:
-        path = self.root / f'{day:%Y%m%d}.jsonl.gz'
-        if path.exists():
+    def path(self, day: date) -> Path:
+        return self.root / f'{day:%Y%m%d}.jsonl.gz'
+
+    def fetch(self, day: date) -> Path:
+        path = self.path(day)
+        if _is_whole(path):
             return path
         part = self.root / f'{day:%Y%m%d}.part'
         try:
             with part.open('wb') as out:
                 for body in self._minutes(day):
                     out.write(body)
+                out.write(END_OF_DAY)
             os.replace(part, path)
         finally:
             part.unlink(missing_ok=True)
@@ -156,16 +180,16 @@ class ArticleFiles:
 
     def _minutes(self, day: date) -> Iterator[bytes]:
         midnight = datetime(day.year, day.month, day.day)
-        urls = [f'{BASE_URL}/{midnight + timedelta(minutes=n):%Y%m%d%H%M}00.gal.json.gz' for n in range(MINUTES_A_DAY)]
         with requests.Session() as session, ThreadPoolExecutor(self.connections) as pool:
             session.mount('https://', HTTPAdapter(pool_maxsize=self.connections))
-            for body in pool.map(partial(_download, session), urls):
-                if body is not None:
-                    yield body
-
-    def release(self, day: date) -> None:
-        if not self.keep:
-            (self.root / f'{day:%Y%m%d}.jsonl.gz').unlink()
+            downloader, coming = _Downloader(session), deque()
+            for n in range(MINUTES_A_DAY):
+                url = f'{BASE_URL}/{midnight + timedelta(minutes=n):%Y%m%d%H%M}00.gal.json.gz'
+                coming.append(pool.submit(downloader.get, url))
+                if len(coming) == self.connections * MINUTES_AHEAD:
+                    yield coming.popleft().result() or b''
+            while coming:
+                yield coming.popleft().result() or b''
 
 
 def _count_path(counts: Path, day: date) -> Path:
@@ -181,12 +205,17 @@ def _read_count(counts: Path, day: date, matcher: Matcher) -> DayCount | None:
 
 
 def _count_day(day: date, matcher: Matcher, files: ArticleFiles, counts: Path) -> DayCount:
-    got = count_file(files.day_file(day), matcher)
-    path = _count_path(counts, day)
+    raw, path = files.path(day), _count_path(counts, day)
+    try:
+        got = count_file(raw, matcher)
+    except (EOFError, zlib.error, gzip.BadGzipFile) as exc:
+        raw.unlink()
+        raise DayIncomplete(f'{raw} was damaged and is deleted: {exc!r}') from exc
     fresh = path.with_suffix('.new')
     fresh.write_text(json.dumps({'keywords': matcher.fingerprint, 'count': asdict(got)}))
     os.replace(fresh, path)
-    files.release(day)
+    if not files.keep:
+        raw.unlink()
     return got
 
 
@@ -199,30 +228,41 @@ def _pool(workers: int) -> Executor:
 
 
 def count_days(plan: ReplayPlan, matcher: Matcher, files: ArticleFiles, counts: Path, workers: int) -> list[date]:
-    """Count every day of the plan that has no count for these keywords, ``workers`` days at a time, and return the
-    days still without one. ``MAX_INCOMPLETE_IN_A_ROW`` incomplete days end the run; so does ``Refused``, raised."""
+    """Download one day after the other and count them in ``workers`` processes, skipping the days that have a count
+    for these keywords. Returns the days still without one. ``MAX_INCOMPLETE_IN_A_ROW`` days that cannot be
+    downloaded end the run; so does ``Refused``, raised once the downloaded days are counted."""
     counts.mkdir(exist_ok=True)
     waiting = deque(day for day in _days(plan) if _read_count(counts, day, matcher) is None)
-    incomplete, in_a_row, running = [], 0, deque()
-    with _pool(workers) as pool:
-        while running or waiting:
-            while waiting and len(running) < workers and in_a_row < MAX_INCOMPLETE_IN_A_ROW:
-                day = waiting.popleft()
-                running.append((day, pool.submit(_count_day, day, matcher, files, counts)))
-            if not running:
-                break
-            day, future = running.popleft()
-            try:
-                got = future.result()
-            except DayIncomplete as exc:
-                incomplete.append(day)
-                in_a_row += 1
-                log.warning('%s not counted: %s', day, exc)
-                continue
-            in_a_row = 0
+    incomplete, in_a_row, counting = [], 0, deque()
+
+    def leave_out(day: date, why: DayIncomplete) -> None:
+        incomplete.append(day)
+        log.warning('%s not counted: %s', day, why)
+
+    def settle_oldest() -> None:
+        day, count = counting.popleft()
+        try:
+            got = count.result()
             log.info('%s: %d English articles, %d unreadable lines; %d days to go', day, got.articles, got.unreadable,
-                     len(waiting) + len(running))
-    return incomplete + list(waiting)
+                     len(waiting) + len(counting))
+        except DayIncomplete as exc:
+            leave_out(day, exc)
+
+    with _pool(workers) as pool:
+        while waiting and in_a_row < MAX_INCOMPLETE_IN_A_ROW:
+            day = waiting.popleft()
+            try:
+                files.fetch(day)
+                in_a_row = 0
+                counting.append((day, pool.submit(_count_day, day, matcher, files, counts)))
+            except DayIncomplete as exc:
+                in_a_row += 1
+                leave_out(day, exc)
+            while counting and (len(counting) > workers or counting[0][1].done()):
+                settle_oldest()
+        while counting:
+            settle_oldest()
+    return sorted([*incomplete, *waiting])
 
 
 def article_points(plan: ReplayPlan, matcher: Matcher, counts: Path, *, wide: bool) -> Fetched:

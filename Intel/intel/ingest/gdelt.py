@@ -41,8 +41,8 @@ def _clean(keyword: str) -> str:
     return ' '.join(w.strip(".-'") for w in words if w.strip(".-'"))
 
 
-def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool = True) -> str:
-    """One GDELT query OR-ing the usable keywords; ``ValueError`` if none is usable.
+def query_terms(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool = True) -> list[str]:
+    """The usable keywords as GDELT query terms; ``ValueError`` if none is usable.
 
     Non-ASCII keywords are dropped (they cannot match English sources), single words shorter than
     ``min_keyword_chars`` (GDELT rejects them) and bare AND/OR/NOT are dropped, phrases and words with
@@ -71,7 +71,12 @@ def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool =
         seen.add(cleaned.lower())
     if not terms:
         raise ValueError('no usable GDELT keyword')
-    return _join(terms) + suffix
+    return terms
+
+
+def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool = True) -> str:
+    """One GDELT query OR-ing ``query_terms``."""
+    return _join(query_terms(keywords, cfg, english=english)) + (f' {ENGLISH}' if english else '')
 
 
 def _join(terms: list[str]) -> str:

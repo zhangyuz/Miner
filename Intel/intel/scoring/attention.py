@@ -396,8 +396,8 @@ class ThemeData:
                              latest_sightings(self.prior, self.mentions, start), cfg)
 
 
-FAMILY_STATE = 'theme_metric_families'
-FAMILIES_KEY = 'families'
+FAMILY_STATE = 'theme_metric_family:'
+_MEMBERS = 'members'
 
 
 class RoundContext:
@@ -410,8 +410,9 @@ class RoundContext:
         self.source_weights = {s.key: s.weight for s in find(db, Source, {})}
         self.families = theme_families(find(db, Theme, {}))
         self.gdelt = get(db, StageState, name=gdelt_breadth.STATE_NAME)
-        recorded = get(db, StageState, name=FAMILY_STATE)
-        self.recorded: dict[str, list[str]] = dict(recorded.data.get(FAMILIES_KEY, {})) if recorded else {}
+        self.recorded: dict[str, list[str]] = {
+            row.name.removeprefix(FAMILY_STATE): row.data[_MEMBERS]
+            for row in find(db, StageState, {'name': {'$regex': f'^{FAMILY_STATE}'}})}
         self._rss: dict[tuple[datetime, datetime], int] = {}
         self._sessions: set[str] | None = None
 
@@ -438,8 +439,9 @@ class RoundContext:
         return set(self.recorded.get(theme_id, [theme_id])) != self.family(theme_id)
 
     def record_family(self, theme_id: str) -> None:
+        """One row per theme, so that overlapping rounds do not undo each other's."""
         self.recorded[theme_id] = sorted(self.family(theme_id))
-        upsert(self.db, StageState(name=FAMILY_STATE, data={FAMILIES_KEY: self.recorded}))
+        upsert(self.db, StageState(name=f'{FAMILY_STATE}{theme_id}', data={_MEMBERS: self.recorded[theme_id]}))
 
     def rss_total(self, start: datetime, end: datetime) -> int:
         if (start, end) not in self._rss:
@@ -474,6 +476,11 @@ def stored_hours(db: Database, theme_id: str, start: datetime, end: datetime) ->
     return {row.ts: row.mentions_w or 0.0 for row in rows}
 
 
+def has_hours_from(db: Database, theme_id: str, start: datetime) -> bool:
+    return bool(find(db, ThemeMetric, {'theme_id': theme_id, 'period': Period.HOUR.value, 'ts': {'$gte': start}},
+                     limit=1))
+
+
 def collection_start(db: Database) -> datetime | None:
     """When collection started: the earliest ``fetched_at`` of any item (indexed; None before any item)."""
     first = _item_collection(db).find_one({}, {'fetched_at': 1, '_id': 0}, sort=[('fetched_at', 1)])
@@ -504,7 +511,8 @@ def due_hours(stored: Iterable[datetime], first_hour: datetime, end: datetime, c
 def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
     """Write the theme's due hourly rows before ``end`` (upserts). Returns how many were written. The stored
     rows are read back to the trend start of the oldest due hour. After a merge into the theme its whole known
-    window is recomputed once (its older rows lack the merged themes' items)."""
+    window is recomputed once (its older rows lack the merged themes' items); while rows from ``end`` on exist
+    (an older day scored late) those still lack them, so the family stays unrecorded for the next round."""
     cfg = ctx.settings.attention
     first_hour = floor_hour(theme.first_seen)
     window_start = known_since(end, ctx.covered_from, cfg)
@@ -527,7 +535,7 @@ def update_hourly(ctx: RoundContext, theme: Theme, end: datetime) -> int:
                                   ctx.rss_total(hour, as_of),
                                   gdelt_breadth.share_for(ctx.gdelt, theme.theme_id, as_of), as_of, cfg)
         upsert(ctx.db, ThemeMetric(theme_id=theme.theme_id, period=Period.HOUR, ts=hour, **fields))
-    if merged:
+    if merged and not has_hours_from(ctx.db, theme.theme_id, end):
         ctx.record_family(theme.theme_id)
     return len(due)
 

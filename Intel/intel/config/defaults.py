@@ -204,10 +204,10 @@ _RSS_SLUG = re.compile(r'[a-z0-9_-]+')
 class NewsCfg(Section):
     """News RSS collector (WP1.2) and the sources CLI.
 
-    ``stale_feed_hours``: a feed whose newest entry is older than this counts as failed (silently
-    dead feeds). ``future_tolerance_minutes``: an entry dated up to this far past fetch time is
-    clock skew: stored at fetch time but not marked date_estimated (WP-I); further in the future,
-    the date is not trusted. ``exclude_title_patterns``: regexes searched in the cleaned title;
+    ``stale_feed_hours``: a feed whose newest entry is older than this, or that has had no entries for as
+    long, counts as failed (silently dead feeds). ``future_tolerance_minutes``: an entry dated up to this far
+    past fetch time is clock skew: stored at fetch time but not marked date_estimated (WP-I); further in the
+    future, the date is not trusted. ``exclude_title_patterns``: regexes searched in the cleaned title;
     matches are not news (quote and analysis pages, section landing pages, bare tickers: one ASCII
     token, which unspaced zh never is).
     ``default_feeds``: slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved
@@ -966,7 +966,8 @@ class AttentionCfg(Section):
     ``gdelt_min_norm_ratio`` times the median norm of the days of its kind (weekday or weekend) among the
     ``gdelt_baseline_days`` before it (with at least ``gdelt_min_baseline_days`` days in all); the ``intel_state``
     row keeps ``gdelt_keep_days`` days; each run fills the last ``gdelt_catch_up_days`` days a theme misses (a
-    rate-limited run's days are caught up).
+    rate-limited run's days are caught up). A theme whose query fails run after run is noted in the first
+    ``gdelt_failed_runs_noted`` runs only; it is still asked every day.
     """
     secondary_weight: Unit = 0.5
     big_account_followers: Annotated[int, Field(ge=0)] = 100_000
@@ -987,6 +988,7 @@ class AttentionCfg(Section):
     gdelt_min_baseline_days: Count = 30
     gdelt_keep_days: Count = 7
     gdelt_catch_up_days: Count = 3
+    gdelt_failed_runs_noted: Count = 3
     hourly_keep_days: Count = 63
 
     @model_validator(mode='after')

@@ -513,6 +513,21 @@ class CollectTest(IntelDbTestCase):
         settings = IntelSettings.model_validate({'email': {'max_videos': 1}})
         self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], ['视频甲'])
 
+    def test_a_capped_video_list_keeps_the_newest(self):
+        t = _at('2026-12-09T15:00:00')
+        settings = IntelSettings.model_validate({'email': {'max_videos': 1}})
+        for hours, title in ((1, '较新的长摘要'), (2, '较新的注释')):
+            at = t + timedelta(hours=hours)
+            if hours == 1:
+                insert_new(self.db, [YoutubeVideo(video_id='new1', channel_id='UCx', title=title, published_at=at,
+                                                  url='https://www.youtube.com/watch?v=new1', summary_zh='长')])
+            else:
+                item = _item('yt:new2', at, None, '频道', kind='video', title=title)
+                save_items(self.db, [item.model_copy(update={'ann': _ann_of('短').model_copy(
+                    update={'annotated_at': at + timedelta(hours=1)})})])
+            with self.subTest(title):
+                self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], [title])
+
     def test_late_summarized_video_appears_in_next_brief(self):
         published = _at('2026-12-09T21:00:00')                     # 16:00 ET, before the 17:30 cut
         item = _item('yt:late1', published, None, '频道', kind='video', title='晚到的视频')
@@ -541,12 +556,13 @@ class CollectTest(IntelDbTestCase):
                                   3, breaking=True, breaking_confirmed_at=t, title_zh=f'突发{hour}'))
         insert_new(self.db, stories)
         settings = IntelSettings.model_validate({'email': {'max_breaking': 2}})
-        calls = []
+        calls, omitted = [], {}
         real_find = em.find
 
-        def spy(db, model, filter, sort=None, limit=0):
+        def spy(db, model, filter, sort=None, limit=0, omit=()):
             calls.append((model.__name__, filter, limit))
-            return real_find(db, model, filter, sort=sort, limit=limit)
+            omitted[model.__name__] = list(omit)
+            return real_find(db, model, filter, sort=sort, limit=limit, omit=omit)
 
         with patch.object(em, 'find', spy):
             brief = em.collect_close(self.db, settings, CLOSE_NOW)
@@ -560,6 +576,7 @@ class CollectTest(IntelDbTestCase):
         self.assertIn('last_seen', story_filter)                    # indexed bound
         alert_filter = next(f for m, f, _ in reads if m == 'Alert')
         self.assertEqual(alert_filter['alert_id'], {'$regex': '^breaking:'})   # unique-index prefix
+        self.assertEqual(omitted['YoutubeVideo'], ['transcript'])
 
     def test_window_excludes_other_times(self):
         brief = em.collect_premarket(self.db, S, PRE_NOW)                  # window ends 13:30 UTC
@@ -572,6 +589,18 @@ class CollectTest(IntelDbTestCase):
         brief = em.collect_close(self.db, S, CLOSE_NOW)
         self.assertIn('st_00000000000a', [s.story_id for s in brief.breaking])
         self.assertNotIn('st_00000000000a', [s.story_id for s in brief.top_stories])
+
+    def test_a_breaking_story_folded_into_an_older_one_keeps_its_own_first_time(self):
+        t = _at('2026-12-09T16:00:00')
+        days_before = t - timedelta(days=2)
+        insert_new(self.db, [
+            _story('st_0000000000d1', days_before, t, 9, title_zh='老事件', breaking=True, breaking_confirmed_at=t),
+            _story('st_0000000000d2', t - timedelta(minutes=9), t, 0, merged_into='st_0000000000d1'),
+            _story('st_0000000000d3', t - timedelta(minutes=5), t, 0, merged_into='st_0000000000d1'),
+            *(Alert(alert_id=alert_id(AlertKind.BREAKING, f'st_0000000000d{n}'), kind=AlertKind.BREAKING,
+                    ref_id=f'st_0000000000d{n}', created_at=t + timedelta(minutes=n)) for n in (2, 3))])
+        story = next(s for s in em.collect_close(self.db, S, CLOSE_NOW).breaking if s.title == '老事件')
+        self.assertEqual(story.first_seen, t - timedelta(minutes=9))
 
     def test_top_stories_are_the_widest_then_the_longest_then_the_newest(self):
         t = _at('2026-12-09T15:00:00')
@@ -729,6 +758,20 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual(em.collect_premarket(self.db, S, morning).start, _at('2026-12-09T22:15:00'))
         em.run_close_report(self.db, S, brief_llm(), Recorder(), now=sent, receivers=RECEIVERS)
         self.assertEqual(em.collect_premarket(self.db, S, morning).start, sent)
+
+    def test_the_premarket_brief_starts_at_the_first_close_mail_that_only_some_receivers_got(self):
+        first, second, third = (_at(f'2026-12-10T01:{m}:00') for m in ('16', '46', '56'))
+        morning = _at('2026-12-10T13:30:00')
+
+        def only_the_first_receiver(subject, text, html, receivers):
+            return receivers == RECEIVERS[:1]
+
+        two = [*RECEIVERS, 'second@example.com']
+        em.run_close_report(self.db, S, brief_llm(), Recorder(ok=False), now=first, receivers=two)
+        em.run_close_report(self.db, S, brief_llm(), only_the_first_receiver, now=second, receivers=two)
+        em.run_close_report(self.db, S, brief_llm(), Recorder(), now=third, receivers=two)
+        self.assertEqual(self._alert().sent_at, third)
+        self.assertEqual(em.collect_premarket(self.db, S, morning).start, second)
 
     def _alert(self, kind='close', day='2026-12-09') -> Alert | None:
         return get(self.db, Alert, alert_id=f'brief:{kind}:{day}')

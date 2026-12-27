@@ -248,6 +248,13 @@ class RoundTest(IntelDbTestCase):
         self.assertIsNotNone(self._get('x:1').ann)
         self.assertEqual(fake.in_flight(), set())
 
+    def test_a_round_fails_while_a_submission_cannot_be_settled(self):
+        fake = FakeLLM()
+        unsettled = BatchCollect('submit:1', 'unsettled', error='request timed out')
+        with mock.patch.object(fake, 'collect_annotations', return_value=[unsettled]):
+            res = self._run(fake)
+        self.assertEqual((res.ok, res.errors), (False, ['batch submit:1: unsettled: request timed out']))
+
     def test_refusal_counts_attempt_and_retries(self):
         save_items(self.db, [_item('x:1')])
         fake = FakeLLM(refuse={'x:1'})

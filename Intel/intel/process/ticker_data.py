@@ -23,6 +23,8 @@ Lists (aliases and phrases are case-insensitive):
   ``$`` (bare match skipped; cashtags still count): dictionary words among listed symbols, minus those
   whose ticker sense dominates in market text (META, COIN, HOOD, SNOW, PATH, DELL, PLUG, SHOP, ...),
   plus acronyms.
+- ``OTHER_EXCHANGES`` / ``OTHER_COUNTRIES``: what marks a cashtag as a listing outside the US (``$SHOP.TSX``,
+  ``$SHOP:CA``).
 - ``CRYPTO_COLLISIONS``: listed symbols that are also crypto tokens: their cashtags / bare symbols are
   dropped in crypto text (a ``CRYPTO_TAGS`` cashtag, or a ``CRYPTO_WORDS`` word).
 - ``ALIASES``: ``alias = SYMBOL`` common names the ticker collection does not carry; they override
@@ -180,6 +182,12 @@ PAYS | SUI | SEI | COST
 SYMBOL_STOPLIST = frozenset(_lines(
     _DICTIONARY_WORD_SYMBOLS + _MARKET_MACRO_TECH_AND_CHAT_ACRONYMS
     + _CAPITALISED_WORDS_FROM_2026_12_13_REVIEW))
+
+OTHER_EXCHANGES = frozenset(_lines('''
+TSX | TSXV | CVE | CSE | NEO | LSE | LON | FRA | ETR | XETRA | EPA | AMS | BIT | STO | SWX | ASX | HKG | HKEX | SEHK
+TYO | TSE | NSE | BSE | SGX | KRX | KOSPI | KOSDAQ | TWSE
+'''))
+OTHER_COUNTRIES = frozenset(_lines('CA | CN | LN | GR | FP | SW | AU | HK | JP | KS | TT'))
 
 CRYPTO_COLLISIONS = frozenset(_lines('LTC | SUI | SEI | FET | STX | ATOM | DASH | SNX | ENS | PUMP | COMP | NEO | AXS'))
 CRYPTO_TAGS = frozenset(_lines('''

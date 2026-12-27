@@ -472,7 +472,8 @@ class AlertUpdate(Contract):
 class Alert(Contract):
     """Claimed (``insert_new``, status pending) before sending; marked sent afterwards.
     ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes). ``subject`` and
-    ``body``: a health mail as it was written, so that it can be sent again."""
+    ``body``: a health mail, or a Discord post that was refused, as it was written, so that it can be sent again.
+    ``parts_sent``: how many messages of a long Discord post arrived before one was refused."""
     alert_id: str
     kind: AlertKind
     ref_id: str
@@ -483,6 +484,7 @@ class Alert(Contract):
     mailed_to: list[str] = []
     subject: str = ''
     body: str = ''
+    parts_sent: int = 0
     updates: list[AlertUpdate] = []
     last_error: str = ''
 

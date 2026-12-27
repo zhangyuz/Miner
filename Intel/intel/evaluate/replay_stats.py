@@ -76,8 +76,12 @@ def block_of(trade_date: str, horizon: int, cfg: ReplayCfg) -> int:
 
 
 def t_quantile(p: float, dof: int) -> float:
-    """Student t quantile from the four-term Cornish-Fisher expansion around the normal (Abramowitz-Stegun
-    26.7.5; 95% two-sided: within 0.04 at 2 degrees of freedom, 0.001 from 10)."""
+    """Student t quantile: exact for 1 and 2 degrees of freedom, else from the four-term Cornish-Fisher expansion
+    around the normal (Abramowitz-Stegun 26.7.5; 95% two-sided: within 0.005 at 3 degrees, 0.001 from 10)."""
+    if dof == 1:
+        return math.tan(math.pi * (p - 0.5))
+    if dof == 2:
+        return (2 * p - 1) / math.sqrt(2 * p * (1 - p))
     z = NormalDist().inv_cdf(p)
     terms = ((z ** 3 + z) / 4,
              (5 * z ** 5 + 16 * z ** 3 + 3 * z) / 96,

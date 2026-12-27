@@ -246,6 +246,12 @@ class TestConfirm(_Base):
         self.assertEqual(len(p.items), 3)
         self.assertEqual(client.requests[0][0], 'breaking_confirm')
 
+    def test_an_alert_shows_the_posts_and_not_their_retweets(self):
+        posts = [self.item(f'user{k}', 2 * k) for k in range(3)]
+        self.story([*posts, self.item('echo', 5, retweet_of=posts[0].item_id)])
+        self.go(fake(('unscheduled', YES)))
+        self.assertEqual({i.author for i in self.sender.sent[0].items}, {'user0', 'user1', 'user2'})
+
     def test_long_title_and_reason_clipped(self):
         cfg = DEFAULTS.breaking
         sid = self.burst(3)
@@ -673,6 +679,21 @@ class TestDelivery(_Base):
                  for m in (11 + window, 12 + window, 11 + 2 * window)]
         self.assertEqual(noted, [True, True, False])
 
+    def test_an_alert_that_one_channel_never_took_is_not_called_abandoned(self):
+        window = DEFAULTS.breaking.send_retry_minutes
+        for name, mail_ok, mailed_to in (('discord refused', True, []), ('one receiver refused', False, ['a1'])):
+            with self.subTest(name):
+                self.db.intel_alert.delete_many({})
+                self.db.intel_story.delete_many({})
+                self.burst(3)
+                senders = [FakeSender(ok=mail_ok), FakeSender('discord', ok=False)]
+                self.go(fake(('', YES)), senders=senders)
+                add_to_set(self.db, Alert, {'alert_id': self.alerts()[0].alert_id}, mailed_to=mailed_to)
+                rounds = [self.go(fake(('', YES)), minute=m, senders=senders)
+                          for m in (11 + window, 12 + window, 11 + 2 * window)]
+                self.assertEqual([(r.errors, r.skipped) for r in rounds],
+                                 [([], [brk.NOTE_PARTLY_SENT]), ([], [brk.NOTE_PARTLY_SENT]), ([], [])])
+
     def test_abandoned_alert_is_mailed_by_health(self):
         from intel.tasks._stage import run_stage
         from intel.tasks.process import _run_stages
@@ -713,9 +734,20 @@ class TestDelivery(_Base):
         [alert] = self.alerts()
         self.assertEqual((alert.ref_id, alert.status, alert.last_error), (sid, 'failed', 'retry window passed'))
         next_round = self.go(fake(('', YES)), minute=last_minute + alertable + 2)
-        self.assertEqual((next_round.errors, next_round.skipped, self.sender.sent), ([], [brk.NOTE_ABANDONED], []))
+        self.assertEqual((next_round.errors, next_round.skipped, self.sender.sent), ([], [], []))
         much_later = self.go(fake(('', YES)), minute=24 * 60)
         self.assertEqual((much_later.errors, much_later.skipped, len(self.alerts())), ([], [], 1))
+
+    def test_an_alert_claimed_too_late_is_dated_when_its_story_broke(self):
+        for confirmed_minute, dated in ((None, 4), (9, 9)):
+            with self.subTest(confirmed_minute=confirmed_minute):
+                self.db.intel_alert.delete_many({})
+                self.db.intel_story.delete_many({})
+                sid = self.burst(3)
+                confirmed = None if confirmed_minute is None else T0 + timedelta(minutes=confirmed_minute)
+                set_fields(self.db, Story, {'story_id': sid}, breaking=True, breaking_confirmed_at=confirmed)
+                self.go(fake(('', YES)), minute=20 * 60)
+                self.assertEqual([a.created_at for a in self.alerts()], [T0 + timedelta(minutes=dated)])
 
     def test_a_flagged_story_found_in_the_last_minute_is_sent(self):
         sid = self.burst(3)
@@ -778,8 +810,8 @@ class TestDelivery(_Base):
         res = self.go(fake(('', YES)), minute=11)
         self.assertTrue(res.ok, res.errors)
         [p] = self.sender.sent
-        self.assertEqual((p.story_id, p.confirmed, p.reason_zh, p.title_zh),
-                         (old, True, YES['reason'], YES['title_zh']))
+        self.assertEqual((p.story_id, p.confirmed, p.reason_zh, p.title_zh, p.first_seen),
+                         (old, True, YES['reason'], YES['title_zh'], T0 + timedelta(minutes=4)))
 
     def test_crash_between_flag_and_claim(self):
         sid = self.burst(3)

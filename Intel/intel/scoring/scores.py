@@ -156,10 +156,8 @@ def _pct(value: float | None, signed: bool = False) -> str:
 
 
 def _rs_turn_text(row: ThemeMetric) -> str:
-    if row.rs_spy_20d is not None and row.rs_change is not None and \
-            row.rs_spy_20d - row.rs_change <= 0 < row.rs_spy_20d:
-        return '相对 SPY 强弱刚转正'
-    return f'相对 SPY 强弱改善（{_pct(row.rs_change, signed=True)}）'
+    return (f'相对 SPY 强弱改善（{_pct(row.rs_change, signed=True)}，'
+            f'20 日 {_pct(row.rs_spy_20d, signed=True)}）')
 
 
 def _decel_text(row: ThemeMetric) -> str:

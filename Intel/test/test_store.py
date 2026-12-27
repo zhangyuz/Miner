@@ -105,6 +105,17 @@ class StoreTest(IntelDbTestCase):
         self.assertIn((('kind', 1), ('status', 1), ('created_at', 1)), keys('intel_alert'))
         self.assertIn((('kind', 1), ('created_at', 1)), keys('intel_alert'))
 
+    def test_videos_are_found_by_their_time(self):
+        keys = {tuple(ix['key'].items()) for ix in self.db['intel_youtube'].list_indexes()}
+        self.assertIn((('published_at', -1),), keys)
+
+    def test_a_field_left_out_of_a_read_has_its_default(self):
+        video = SAMPLES[YoutubeVideo].model_copy(update={'transcript': 'long'})
+        upsert(self.db, video)
+        self.assertEqual(find(self.db, YoutubeVideo, {}), [video])
+        self.assertEqual(find(self.db, YoutubeVideo, {}, omit=['transcript']),
+                         [video.model_copy(update={'transcript': ''})])
+
     def test_old_hourly_rows_are_found_by_an_index(self):
         keys = {tuple(ix['key'].items()) for ix in self.db['intel_theme_metric'].list_indexes()}
         self.assertIn((('period', 1), ('ts', 1)), keys)

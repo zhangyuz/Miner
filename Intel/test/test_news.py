@@ -1,7 +1,12 @@
 """News RSS collector: feed -> news items, per-source isolation, idempotent rounds."""
+import contextlib
+import gzip
 import hashlib
+import threading
+import time
 import unittest
 from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -185,7 +190,7 @@ class MappingTest(unittest.TestCase):
 
     def _get(self, chunks):
         resp = mock.Mock()
-        resp.iter_content.return_value = iter(chunks)
+        resp.raw.read1.side_effect = [*chunks, b'']
         return mock.patch.object(news.requests, 'get', return_value=resp), resp
 
     def test_fetch_feed_sends_ua_timeout_and_streams(self):
@@ -199,22 +204,64 @@ class MappingTest(unittest.TestCase):
 
     def test_fetch_feed_stops_over_max_bytes(self):
         cfg = CFG.model_copy(update={'max_body_bytes': 10})
-        consumed = []
-
-        def chunks():
-            for chunk in (b'x' * 6, b'x' * 6, b'never read'):
-                consumed.append(chunk)
-                yield chunk
-
-        patcher, resp = self._get(chunks())
+        patcher, resp = self._get([b'x' * 6, b'x' * 6, b'never read'])
         with patcher, self.assertRaisesRegex(ValueError, 'over 10 bytes'):
             news.fetch_feed('https://www.example.com/rss', cfg)
-        self.assertEqual(len(consumed), 2)
+        self.assertEqual(resp.raw.read1.call_count, 2)
         resp.close.assert_called_once_with()
+
+    def test_fetch_feed_takes_a_body_of_just_max_bytes(self):
+        patcher, _resp = self._get([b'x' * 6, b'x' * 4])
+        with patcher:
+            self.assertEqual(news.fetch_feed('https://www.example.com/rss',
+                                             CFG.model_copy(update={'max_body_bytes': 10})), b'x' * 10)
+
+    def _serve(self, body: bytes, *headers: tuple[str, str], pause_s: float = 0.0,
+               step: int = 1 << 20) -> tuple[str, list[int]]:
+        served = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.end_headers()
+                with contextlib.suppress(OSError):
+                    for start in range(0, len(body), step):
+                        self.wfile.write(body[start:start + step])
+                        served.append(start)
+                        time.sleep(pause_s)
+
+            def log_message(self, format, *args):
+                pass
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return f'http://127.0.0.1:{server.server_port}/rss', served
+
+    def test_fetch_feed_reads_plain_compressed_and_chunked_bodies(self):
+        body = feed() * 40
+        packed = gzip.compress(body)
+        chunked = b''.join(b'%x\r\n%s\r\n' % (len(part), part) for part in (body[:700], body[700:], b''))
+        for name, sent, *headers in (
+                ('plain', body, ('Content-Length', str(len(body)))),
+                ('gzip', packed, ('Content-Encoding', 'gzip'), ('Content-Length', str(len(packed)))),
+                ('chunked', chunked, ('Transfer-Encoding', 'chunked'))):
+            with self.subTest(name):
+                self.assertEqual(news.fetch_feed(self._serve(sent, *headers)[0], CFG), body)
+
+    def test_fetch_feed_leaves_a_server_that_trickles_bytes(self):
+        cfg = CFG.model_copy(update={'total_timeout_s': 0.2})
+        url, served = self._serve(b'a' * 1000, ('Content-Length', '1000'), pause_s=0.01, step=1)
+        with self.assertRaisesRegex(TimeoutError, '0.2'):
+            news.fetch_feed(url, cfg)
+        self.assertLess(len(served), 1000)
 
     def test_fetch_feed_total_deadline_stops_a_trickle(self):
         cfg = CFG.model_copy(update={'total_timeout_s': 30})
-        patcher, resp = self._get(iter([b'a'] * 100))
+        patcher, resp = self._get([b'a'] * 100)
         clock = iter(range(0, 1000, 10))          # every read takes 10 s
         with patcher, mock.patch.object(news.time, 'monotonic', side_effect=lambda: next(clock)), \
                 self.assertRaisesRegex(TimeoutError, '30'):
@@ -290,6 +337,41 @@ class RoundTest(IntelDbTestCase):
         self.add('quiet', feed())
         result = self.run_round()
         self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, []))
+
+    def run_at(self, hours):
+        with mock.patch.object(news, 'utcnow', return_value=NOW + timedelta(hours=hours)):
+            return news.run_news_round(self.db, DEFAULTS, fetch=self.fetch)
+
+    def test_a_feed_without_entries_for_as_long_as_a_stale_one_counts_as_failed(self):
+        self.add('quiet', feed())
+        self.add('second', fixture('rss_basic.xml'))
+        limit = CFG.stale_feed_hours
+        self.bodies['https://feeds.example.com/second.xml'] = requests.ConnectionError('refused')
+        self.assertEqual(self.run_at(0).errors[0].split(':')[1], 'second')
+        self.assertEqual(len(self.run_at(limit).errors), 1)
+        with self.assertLogs(news.__name__, level='WARNING') as logs:
+            result = self.run_at(limit + 1)
+        self.assertEqual([e.split(':')[1] for e in result.errors], ['quiet', 'second'])
+        self.assertIn(f'no entries since {NOW:%Y-%m-%d %H:%M}', '\n'.join(logs.output))
+
+    def test_a_feed_that_has_entries_again_starts_anew(self):
+        url = 'https://feeds.example.com/quiet.xml'
+        self.add('quiet', feed())
+        self.run_at(0)
+        self.bodies[url] = fixture('rss_basic.xml')
+        self.assertEqual(self.run_at(1).saved, 3)
+        self.bodies[url] = feed()
+        self.assertTrue(self.run_at(2).ok)
+        self.assertTrue(self.run_at(CFG.stale_feed_hours + 1).ok)
+        self.assertFalse(self.run_at(CFG.stale_feed_hours + 3).ok)
+
+    def test_a_failed_fetch_does_not_hide_how_long_a_feed_has_been_empty(self):
+        self.add('quiet', feed())
+        self.run_at(0)
+        self.bodies['https://feeds.example.com/quiet.xml'] = requests.ConnectionError('refused')
+        self.run_at(1)
+        self.bodies['https://feeds.example.com/quiet.xml'] = feed()
+        self.assertIn('no entries since', self.run_at(CFG.stale_feed_hours + 1).errors[0])
 
     def test_a_feed_without_entries_does_not_hide_that_every_other_one_fails(self):
         self.add('quiet', feed())

@@ -68,6 +68,7 @@ NOTE_TRANSIENT = 'breaking: LLM confirm failed; candidates held and retried'
 NOTE_CAP = 'breaking: confirm cap reached; remaining candidates wait a round'
 ABANDONED = 'breaking: an alert was abandoned after the retry window'
 NOTE_ABANDONED = 'breaking: an alert could not be sent within its retry window and was abandoned'
+NOTE_PARTLY_SENT = 'breaking: an alert did not reach every channel and receiver within its retry window'
 _GAVE_UP = 'retry window passed'
 NOTE_BUDGET = 'breaking: round time budget spent; remaining candidates wait a round'
 NOTE_UNCONFIRMED_CAP = ('breaking: unconfirmed alert cap reached; further rule-only bursts wait for '
@@ -383,12 +384,13 @@ class _Round:
         if trigger is None:
             trigger = AUTHORS if peak >= cfg.min_authors else FLASH
         names = self.sources()
+        alerted = story if alert.ref_id == story.story_id else get(self.db, Story, story_id=alert.ref_id)
         shown = (_independent(items) or list(items))[:cfg.payload_max_items]
         return BreakingPayload(
             alert_id=alert.alert_id, story_id=story.story_id, kind=kind,
             confirmed=story.breaking_confirmed_at is not None, trigger=trigger,
             title_zh=story.title_zh or self.fallback_title(story, items), reason_zh=story.breaking_reason,
-            first_seen=story.first_seen, detected_at=self.now, author_count=story.author_count,
+            first_seen=(alerted or story).first_seen, detected_at=self.now, author_count=story.author_count,
             peak_authors=peak, source_kinds=tuple(story.source_kinds), tickers=tuple(story.tickers),
             items=tuple(PayloadItem(
                 item_id=i.item_id, kind=str(i.kind), source_key=i.source_key,
@@ -453,19 +455,19 @@ class _Round:
 
     def deliver_pending(self) -> None:
         """Retry unsent alerts claimed within ``send_retry_minutes``; an older one (also one a long stop of the
-        worker left behind) is abandoned: marked failed, the round fails once with ``ABANDONED``, and
-        ``NOTE_ABANDONED`` is reported so that health mails it. An alert just past the window is noted again
-        for as long once more."""
+        worker left behind) is given up: marked failed and reported as ``NOTE_PARTLY_SENT`` when someone has it;
+        otherwise the round fails once with ``ABANDONED`` and reports ``NOTE_ABANDONED``. Health mails the note. An
+        alert just past the window is noted again for as long once more."""
         window = timedelta(minutes=self.cfg.send_retry_minutes)
         unreported = {'$or': [{'last_error': {'$ne': _GAVE_UP}}, {'created_at': {'$gte': self.now - 2 * window}}]}
         for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']}, **unreported},
                           sort=[('created_at', 1)]):
             if alert.last_error == _GAVE_UP:
-                self.note(NOTE_ABANDONED)
+                self.note(NOTE_PARTLY_SENT if alert.reached() else NOTE_ABANDONED)
                 continue
             if self.now - alert.created_at > window:
                 set_fields(self.db, Alert, {'alert_id': alert.alert_id}, status='failed', last_error=_GAVE_UP)
-                self.abandoned(alert.alert_id)
+                self.give_up(alert)
                 continue
             try:
                 story = get(self.db, Story, story_id=self.root(alert.ref_id))
@@ -478,17 +480,25 @@ class _Round:
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'deliver {alert.alert_id}: {type(exc).__name__}: {exc}')
 
+    def give_up(self, alert: Alert) -> None:
+        if alert.reached():
+            log.error('breaking alert %s reached only %s', alert.alert_id, ', '.join(alert.reached()))
+            self.note(NOTE_PARTLY_SENT)
+        else:
+            self.abandoned(alert.alert_id)
+
     def abandoned(self, aid: str) -> None:
         log.error('breaking alert %s not sent within the retry window; abandoned', aid)
         self.result.fail(ABANDONED)
         self.note(NOTE_ABANDONED)
 
     def claim_abandoned(self, story: Story) -> None:
-        """Store the alert of a story flagged too long ago to be news, unsent and reported."""
+        """Store the alert of a story flagged too long ago to be news, unsent and reported. It is dated when the
+        story broke: dated now, the story would be news again for the brief, the LLM and the hourly cap."""
         aid = alert_id(_KIND, story.story_id)
         if self.family_alert(story.story_id) is None and insert_new(self.db, [Alert(
-                alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id, created_at=self.now,
-                status='failed', last_error=_GAVE_UP)]):
+                alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id,
+                created_at=story.breaking_confirmed_at or story.last_seen, status='failed', last_error=_GAVE_UP)]):
             self.abandoned(aid)
 
     def repair(self) -> None:

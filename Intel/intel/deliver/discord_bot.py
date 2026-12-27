@@ -55,6 +55,7 @@ class IntelBot(discord.Client):
     def __init__(self, config: DiscordConfig, connect: Connect = connect):
         super().__init__(intents=discord.Intents.none())
         self._config, self._connect = config, connect
+        self._gateway_connected = False
         self.guild = discord.Object(id=config.guild_id)
         self.tree = app_commands.CommandTree(self)
         self._add_commands()
@@ -65,9 +66,19 @@ class IntelBot(discord.Client):
         self.heartbeat.change_interval(minutes=settings.discord.heartbeat_minutes)
         self.heartbeat.start()
 
+    async def on_ready(self) -> None:
+        self._gateway_connected = True
+
+    async def on_resumed(self) -> None:
+        self._gateway_connected = True
+
+    async def on_disconnect(self) -> None:
+        self._gateway_connected = False
+
     @tasks.loop(minutes=5)
     async def heartbeat(self) -> None:
-        if not self.is_ready():
+        """``is_ready`` stays true while discord.py reconnects, so the connection is tracked by its events."""
+        if not self._gateway_connected:
             return
         try:
             await asyncio.to_thread(lambda: record_heartbeat(self._connect()[0]))

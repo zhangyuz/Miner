@@ -408,7 +408,10 @@ class IntervalTest(unittest.TestCase):
             block_interval([0.1, 0.2], ['20240101'], 5, DEFAULTS.replay)
 
     def test_t_quantiles(self):
-        self.assertAlmostEqual(t_quantile(0.975, 2), 4.3027, delta=0.04)
+        for p, dof, exact in ((0.975, 1, 12.7062), (0.025, 1, -12.7062), (0.75, 1, 1.0), (0.5, 1, 0.0),
+                              (0.975, 2, 4.30265), (0.025, 2, -4.30265), (0.75, 2, 0.81650)):
+            with self.subTest(p=p, dof=dof):
+                self.assertAlmostEqual(t_quantile(p, dof), exact, delta=0.00005)
         self.assertAlmostEqual(t_quantile(0.975, 3), 3.1824, delta=0.005)
         self.assertAlmostEqual(t_quantile(0.975, 5), 2.5706, delta=0.0005)
         self.assertAlmostEqual(t_quantile(0.975, 6), 2.44691, delta=0.00012)

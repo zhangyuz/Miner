@@ -40,8 +40,8 @@ nothing to any Mongo.
    and grading uses the close of the newest benchmark session on or before `created_at`'s market date as the
    base (`forward.grade_base_date`). Inputs stay as of the trade date; the grade measures what the owner
    could act on. On-time calls are unchanged (base = trade date).
-4. **Merge rebuilds the survivor's window (S1.4).** The `intel_state` row `theme_metric_families` keeps each
-   live theme's family (itself + merged-in ids) as of its last full computation. When a theme's family
+4. **Merge rebuilds the survivor's window (S1.4).** The `intel_state` rows `theme_metric_family:<theme id>` keep each
+   surviving theme's family (itself + merged-in ids) as of its last full computation. When a theme's family
    differs from the recorded one, its whole known trend window is recomputed once (as for a theme without
    rows), then the family is recorded. A theme never recorded and with no merged members is recorded
    without a rebuild (deploy cost limited to survivors).
@@ -69,7 +69,7 @@ nothing to any Mongo.
     read that day and still hold None.
 11. **Old date reruns leave the stage (S1.11).** `Theme.stage` is set only when no daily row of the theme is
     newer than the date being scored.
-12. **Hourly retention (S1.12).** New `attention.hourly_keep_days` (default 45, validated to exceed the trend
+12. **Hourly retention (S1.12).** New `attention.hourly_keep_days` (default 63, validated to exceed the trend
     window); the hourly round deletes hourly rows older than that. `store` has no delete, so this is one
     raw `delete_many` on `intel_theme_metric` restricted to `period: hour` (same pattern as the raw reads).
 13. **Wiring tests assert behaviour (S1.13):** the hooks write hourly rows, score a session and grade a call.

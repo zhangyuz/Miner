@@ -1,14 +1,13 @@
 # Intel: remaining work (2026-12-20)
 
-State: the Codex review (eight rounds) is approved and merged into `intel`; suite 1439 run, 1438 OK, 1 skipped. Not
-deployed.
+State (2026-12-27): everything built is merged into the local branch `intel`; the reviews are approved. Not deployed.
 
 ## Order
 1. Done: Codex review of the whole branch, Critical and Important findings fixed.
 2. GDELT download, replay run, report `docs/superpowers/reports/2026-12-intel-replay.md` (Chinese).
 3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
-4. Done: last Epic (WP8.2, WP7.2), the X query id batch, and the first batch of minors (branch `intel-tail`). The
-   minors below are open.
+4. Done: last Epic (WP8.2, WP7.2), the X query id batch, the Epic `intel-ready`, and two batches of minors
+   (`intel-tail`, `intel-minors`). The minors below are open.
 5. Final independent review (our own reviewer), then R2 deploy (owner approval).
 
 ## Replay
@@ -58,17 +57,8 @@ Postponed (minor):
   to the refused id cannot read them; the new id is remembered only once it has read a list.
 - The skip note of a day on which the whole daily chain is down can only say "holiday, or bars very late": the
   calendar has no row for that day either.
-- GDELT: a theme whose query always times out or gets a 5xx is asked again on every daily run, and the note goes out
-  each day. Count the tries per theme and day, and store None after a few.
-- News: a feed that answers for weeks without an entry is only in the info log, so a publisher that stopped goes
-  unnoticed. Keep the time each source last had entries and add a note after some days.
-- Discord: a URL whose host name is in Chinese is shown as text, not as a link.
 - `resend_skip_notes` sends the stored subject and body; a skip-note row written before these fields existed would
   give an empty mail. There are none: the module was never deployed.
-- `news.fetch_feed` checks its total deadline only between 64 KiB chunks, so a server that trickles bytes can
-  hold a download until the stage's soft time limit.
-- `rs_turn` text: "刚转正" is derived from two measures that can cover different basket members.
-- `story_detail` of a merged story shows the old story without its items instead of following `merged_into`.
 
 ## Minors: replay
 - The 30 themes and their baskets were chosen in December 2026, knowing what happened. The report must call its result
@@ -76,39 +66,16 @@ Postponed (minor):
 - The trend steps by calendar day, production by session hour (ratio differs by up to ~0.09).
 - The sweep pools both polarities (7 of 30 themes are -1).
 - Per-rule-set fit tables are not embargoed; the `break_start` cut drops ~20 sessions of calls.
-- t quantile at df 1 is short (11.30, exact 12.71).
 - Fade level factor depends on level on days without a share.
 - `fetch_all` without `--until` retries forever; replay and production do not share a rate limiter.
 
 ## Minors: delivery
-- A Discord post longer than 2000 characters goes out as several messages. If a later one fails, the whole post is
-  sent again.
+- A post that Discord accepted can appear twice when no answer comes back for longer than the few minutes it remembers
+  a nonce. Chosen over losing the post.
 - `/search` matches words; search by meaning needs the embedding model, and the container has room for only one.
-- A breaking story can merge into an older, more general one; its "首次" time is then the older story's.
-- When only Discord refuses a breaking alert, the email having gone out (updates still reach the mail), the enrich stage still records an error and
-  the health mail calls the alert abandoned.
-- The video query reads all of `intel_youtube` (with transcripts) on every Discord round; it needs a `published_at`
-  index or a projection.
-- The bot's heartbeat stays ok while discord.py is reconnecting; a long gateway outage is not reported.
-- A post that Discord accepted while both immediate tries lost the answer can appear twice: a later round renders
-  breaking alerts anew (new nonce), and other posts come back after 5 minutes, the edge of Discord's window. Chosen
-  over losing the post; a nonce from the alert id and part number would narrow it.
-- A close mail that only some receivers got before a retry leaves those receivers a gap: the next brief starts at the
-  retry, not at the first attempt.
-- A breaking alert claimed too late to send is dated when it was found: the next mail lists the old story as breaking,
-  it takes one of the unconfirmed alerts allowed per hour, and the LLM sees it as a recent alert for 24 hours.
-- `email.max_calls` (10) can cut the day's own calls when a session scored late and the day are scored in one round
-  (more than 10 calls in one evening): sort by trade date first and say how many are left out.
-- After Discord is switched off, the `discord_bot` stage in `intel_state` stays and is reported stale once.
 
 ## Minors: pipeline
-- When both the batch create and the batch list fail for hours, 300 held items make every annotate round a skip, so
-  "annotate down" is not mailed (only the `max_in_flight_items` note). Fail the round while a submission older than
-  its window cannot be settled.
-- Cashtags: `$(` still marks a text as code, so "EPS $(1.08)" loses its cashtags. `$AMD.I think`, `$GME.WS`, `$BAC-PL`
-  and `$AAPL.O` give nothing instead of the root; `$SHOP.TSX` and `$SHOP:CA` still link to the US listing.
-- `record_family` can lose an update when rounds overlap; a catch-up rebuild can leave pre-merge rows.
-- The scoring plan says `hourly_keep_days` 45; the code has 63.
+- A cashtag names an exchange only from the lists in `ticker_data` (`OTHER_EXCHANGES`, `OTHER_COUNTRIES`).
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.
 
@@ -128,13 +95,6 @@ A 429 pauses every node and rests the limited one for 1, 2, then 4 hours. Eight 
 A 401/403 ends it at once and it stays stopped until someone deletes `nodes-state.json`. Finished themes are cached.
 
 Open minors:
-- `replay articles`: an empty or half-written count file (power cut) stops each later run with an error that does not name
-  it; a full or unplugged disk ends the run with a traceback; a refusal and an incomplete run both exit with 1.
-- `replay articles` tests miss: more than one counting process, `--wide` and `--workers` through the command, the request
-  timeout, the count file replaced in one step, a retry after `zlib.error`.
-- Stale text: `dropped_keywords` in `replay_data.py`, the help of `run --points`, `norm` of `VolumePoint` in `gdelt.py`.
-- `write_points` overwrites the old points file in place, so a full disk can leave half a file (the day counts stay).
-- A points file does not say where its counts come from (search API, or Article List, narrow or wide).
 - A node request that ends itself by SIGALRM may look like an unreachable node (ssh exit 255); use a handler that
   exits 1.
 - The longer-than-daily check uses the smallest gap; the median gap of sorted rows is sturdier. It should apply to

@@ -9,7 +9,7 @@ deployed.
 3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
 4. Done: last Epic (WP8.2, WP7.2), the X query id batch, and the first batch of minors (branch `intel-tail`). The
    minors below are open.
-5. Final Codex review, then R2 deploy (owner approval).
+5. Final independent review (our own reviewer), then R2 deploy (owner approval).
 
 ## Replay
 Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the worktree. Data lives in `~/miner-data/intel-replay/`.

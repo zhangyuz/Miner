@@ -821,12 +821,13 @@ def describe_calls(db: Database, calls: Sequence[Call], settings: IntelSettings)
 
 def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime,
            end: datetime) -> tuple[CallLine, ...]:
-    """Calls of the scored trade date and calls graded in the window, newest call first (bounded by the
-    grading age)."""
+    """Calls of the scored trade date, and calls made (a session scored late) or graded in the window, newest call
+    first (bounded by the grading age)."""
     window = {'$gte': start, '$lt': end}
     oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
     calls = find(db, Call, {'trade_date': {'$gte': oldest},
-                            '$or': [{'trade_date': scored}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
+                            '$or': [{'trade_date': scored}, {'created_at': window}, {'graded_5d_at': window},
+                                    {'graded_20d_at': window}]},
                  sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
     return describe_calls(db, calls, settings)
 

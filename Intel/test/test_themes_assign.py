@@ -96,6 +96,11 @@ class HelpersTest(ThemeDbTest):
         self.assertLessEqual(max(requests), 6)
         self.assertLessEqual(max(most), 6 + 4)
 
+    def test_story_batches_are_filled_up_to_the_limit(self):
+        groups = {name: list(range(n)) for name, n in (('a', 2), ('b', 2), ('c', 2), ('d', 2), ('big', 5), ('e', 1))}
+        self.assertEqual([list(batch) for batch in assign_mod._batches(groups, 4)],
+                         [['a', 'b'], ['c', 'd'], ['big'], ['e']])
+
     def test_centroid_matches_rebuild(self):
         th = self.theme(1, e(0))
         self.story(1, unit((0, 1), (1, 0.5)), e(0), primary_theme_id=th)

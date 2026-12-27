@@ -16,11 +16,12 @@
   retries. 429/529 surface as ``rate_limited``; this client then backs off that model for its life.
 - A lost reply (timeout, dropped connection) may still be billed: a conservative estimate is booked so
   the daily caps keep binding.
-- A batch create is recorded before it is sent (``LlmBatch`` status ``submitting``), so a lost reply or a
-  crash leaves its items in flight. The batch the server may have made is looked for among the batches
-  created since that we have no record of, by creation time and request count, at once and on every collect
-  run. It is adopted only when it fits one such submission and that one fits nothing else; when no batch
-  fits, the items go back to the queue.
+- A batch create is recorded before it is sent (``LlmBatch`` status ``submitting``), so a lost reply, a server
+  error or a crash leaves its items in flight; only a refusal (4xx, 529) frees them at once. The batch the
+  server may have made is looked for among the batches created since that we have no record of, by creation
+  time and request count, at once and on every collect run. It is adopted only when it fits one such
+  submission and that one fits nothing else; when no batch fits and none can appear any more, the items go
+  back to the queue.
 """
 from __future__ import annotations
 
@@ -145,6 +146,12 @@ def _api_failure(exc: anthropic.AnthropicError) -> tuple[Outcome, str]:
     return Outcome.FAILED, f'client error: {type(exc).__name__}'
 
 
+def _refused(exc: anthropic.AnthropicError) -> bool:
+    """Whether the server certainly did not do what was asked."""
+    return isinstance(exc, anthropic.APIStatusError) and (
+        exc.status_code < 500 or isinstance(exc, anthropic.OverloadedError))
+
+
 class ClaudeClient:
     """``LLMClient`` on Claude. ``sdk`` is injected in tests; production builds it from the env."""
 
@@ -263,13 +270,13 @@ class ClaudeClient:
         insert_new(self._db, [submission])
         try:
             batch = self._posting.messages.batches.create(requests=requests)
-        except anthropic.APIConnectionError as exc:
-            return self._lost_submit(submission, requests, item_ids, skipped, failed, exc)
         except anthropic.AnthropicError as exc:
-            self._forget(submission)
-            self._rate_limited(model, exc, now)
             outcome, error = _api_failure(exc)
             log.warning('llm batch submit on %s: %s', model, error)
+            if not _refused(exc):
+                return self._lost_submit(submission, requests, item_ids, skipped, failed, exc)
+            self._forget(submission)
+            self._rate_limited(model, exc, now)
             return BatchSubmit(outcome, in_flight=tuple(skipped), failed=tuple(failed), error=error)
         log.info('llm batch %s submitted: %d items on %s', batch.id, len(requests), model)
         self._identify(submission, batch.id)
@@ -286,28 +293,28 @@ class ClaudeClient:
         self._db[SPECS[LlmBatch].name].delete_one({'batch_id': submission.batch_id, 'status': 'submitting'})
 
     def _lost_submit(self, submission: LlmBatch, requests: list[dict], item_ids: list[str], skipped: list[str],
-                     failed: list[ItemAnnotation], exc: anthropic.APIConnectionError) -> BatchSubmit:
-        """A batch create whose reply was lost: book its estimate, then look for the batch the server may have
-        made, so its items are not sent (and billed) twice."""
-        sent_at = submission.submitted_at
-        estimate = sum((_upper_bound_usage(r['params']) for r in requests), TokenUsage())
-        quota.record_estimate(self._db, self._settings, ANNOTATE, submission.model, estimate,
-                              calls=len(requests), batch=True, now=sent_at)
-        set_fields(self._db, LlmBatch, {'batch_id': submission.batch_id}, usage_booked_at=sent_at)
-        _, error = _api_failure(exc)
-        log.warning('llm batch submit on %s: %s', submission.model, error)
-        resolved = self._resolve_submissions()
-        batch_id = resolved.get(submission.batch_id)
+                     failed: list[ItemAnnotation], exc: anthropic.AnthropicError) -> BatchSubmit:
+        """A batch create that may have made a batch we were not told about: look for it, so its items are not
+        sent (and billed) twice. With no reply at all its estimate is booked; after a server error the batch
+        books its real usage if it turns up."""
+        if isinstance(exc, anthropic.APIConnectionError):
+            sent_at = submission.submitted_at
+            estimate = sum((_upper_bound_usage(r['params']) for r in requests), TokenUsage())
+            quota.record_estimate(self._db, self._settings, ANNOTATE, submission.model, estimate,
+                                  calls=len(requests), batch=True, now=sent_at)
+            set_fields(self._db, LlmBatch, {'batch_id': submission.batch_id}, usage_booked_at=sent_at)
+        batch_id = self._resolve_submissions().get(submission.batch_id)
         if batch_id:
             return BatchSubmit(Outcome.OK, batch_id=batch_id, item_ids=tuple(item_ids),
                                in_flight=tuple(skipped), failed=tuple(failed))
-        waiting = [] if submission.batch_id in resolved else item_ids
-        return BatchSubmit(Outcome.FAILED, in_flight=(*skipped, *waiting), failed=tuple(failed), error=error)
+        return BatchSubmit(Outcome.FAILED, in_flight=(*skipped, *item_ids), failed=tuple(failed),
+                           error=_api_failure(exc)[1])
 
-    def _resolve_submissions(self) -> dict[str, str | None]:
-        """What became of the submissions whose batch id we never learned: submission id -> the batch adopted for
-        it, or None when no batch fits (its items are free again). One that stays open is left out: the batch
-        list could not be read, or more than one batch or submission fits."""
+    def _resolve_submissions(self) -> dict[str, str]:
+        """Settle the submissions whose batch id we never learned. Returns those that found their batch: submission
+        id -> batch id. One that no batch fits is forgotten (its items are free again) once the server can no longer
+        make its batch. The others stay open: the batch list could not be read, the batch may still appear, or
+        more than one batch or submission fits."""
         lost = find(self._db, LlmBatch, {'purpose': ANNOTATE, 'status': 'submitting'}, sort=[('submitted_at', 1)])
         if not lost:
             return {}
@@ -322,13 +329,15 @@ class ClaudeClient:
                                               {'batch_id': {'$in': [b.id for b in recent]}})}
         fitting = {rec.batch_id: [b.id for b in recent if b.id not in known and self._fits(rec, b)] for rec in lost}
         claims = Counter(batch_id for ids in fitting.values() for batch_id in ids)
-        out: dict[str, str | None] = {}
+        may_still_appear = utcnow() - self._creation_window()
+        out: dict[str, str] = {}
         for rec in lost:
             ids = fitting[rec.batch_id]
-            if not ids:
+            if not ids and rec.submitted_at >= may_still_appear:
+                log.info('llm batch %s: no batch found yet', rec.batch_id)
+            elif not ids:
                 log.warning('llm batch %s: no batch found, %d items requeued', rec.batch_id, len(rec.custom_ids))
                 self._forget(rec)
-                out[rec.batch_id] = None
             elif len(ids) == 1 and claims[ids[0]] == 1:
                 log.info('llm batch %s adopted for %s: %d items', ids[0], rec.batch_id, len(rec.custom_ids))
                 self._identify(rec, ids[0])
@@ -337,11 +346,14 @@ class ClaudeClient:
                 log.warning('llm batch %s: ambiguous among %s', rec.batch_id, ids)
         return out
 
+    def _creation_window(self) -> timedelta:
+        """How long after its submission a batch can still be created, by the server's clock."""
+        return timedelta(seconds=self._settings.llm_runtime.request_timeout_s) + BATCH_CLOCK_SKEW
+
     def _fits(self, submission: LlmBatch, batch: Any) -> bool:
-        timeout = timedelta(seconds=self._settings.llm_runtime.request_timeout_s)
         after = _naive_utc(batch.created_at) - submission.submitted_at
         return (_request_count(batch) == len(submission.custom_ids)
-                and -BATCH_CLOCK_SKEW <= after <= timeout + BATCH_CLOCK_SKEW)
+                and -BATCH_CLOCK_SKEW <= after <= self._creation_window())
 
     def collect_annotations(self) -> list[BatchCollect]:
         """Deliver every ended, un-acked batch (at least once) and poll running ones.
@@ -354,7 +366,10 @@ class ClaudeClient:
             return []
         now = utcnow()
         out: list[BatchCollect] = []
-        self._resolve_submissions()
+        try:
+            self._resolve_submissions()
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception('llm lost batch submissions not settled')
         for rec in self._open_batches():
             try:
                 collected, stop = self._collect_one(rec, now)

@@ -340,7 +340,7 @@ class SnapshotLinkerTest(unittest.TestCase):
 
     def test_cashtag_code_and_short_lowercase(self):
         self.check({'const $var = 5; echo $PATH; $HOME/bin; ${TOTAL}': [], 'see $PATH/to/file': [],
-                    'export X=$PATH': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
+                    'export X=$PATH': [], 'TICKER=$TSLA python run.py': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
                     '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA'], '$hd': [], '$HD': ['HD'],
                     'export X=1; $TSLA': [], 'const price = 3; $TSLA': []})
 

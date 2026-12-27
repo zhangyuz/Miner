@@ -423,17 +423,40 @@ class CostSafetyTest(ClaudeTestCase):
         self.assertEqual((row.purpose, row.estimated_calls), ('annotate', 2))
         self.assertEqual(self.client.in_flight(), {'x:0', 'x:1', 'x:2'})
 
-    def test_batch_create_timeout_without_a_batch_releases_the_items(self):
+    def test_batch_create_timeout_keeps_the_items_while_the_server_may_still_make_the_batch(self):
         self.sdk.batch_replies.append(_timeout())
         self.sdk.list_replies.append(_Listing([]))
         with mock.patch.object(claude.quota, 'record_estimate', wraps=claude.quota.record_estimate) as booked:
             sub = self.client.submit_annotations([_item('x:1')])
         self.assertTrue(booked.call_args.kwargs['batch'])
-        self.assertEqual(sub.outcome, Outcome.FAILED)
-        self.assertIsNone(sub.batch_id)
-        self.assertEqual(find(self.db, LlmBatch, {}), [])
+        self.assertEqual((sub.outcome, sub.batch_id, sub.in_flight), (Outcome.FAILED, None, ('x:1',)))
         self.assertEqual(self.usage_rows()[0].estimated_calls, 1)
-        self.assertEqual(self.client.in_flight(), set())
+        self.sdk.list_replies.append(_Listing([
+            _listed('seconds_later', created_at=utcnow() + timedelta(seconds=5), processing=1)]))
+        self.assertEqual(self.client.collect_annotations(), [])
+        self.assertEqual([r.batch_id for r in find(self.db, LlmBatch, {})], ['seconds_later'])
+        self.assertEqual(self.client.in_flight(), {'x:1'})
+
+    def test_a_batch_that_appears_late_is_not_taken_for_the_next_lost_submission(self):
+        self.sdk.batch_replies.append(_timeout())
+        self.sdk.list_replies.append(_Listing([]))
+        self.client.submit_annotations([_item('x:1'), _item('x:2')])
+        self.sdk.batch_replies.append(_timeout())
+        self.sdk.list_replies.append(_Listing([
+            _listed('of_the_first', created_at=utcnow() + timedelta(seconds=1), processing=2)]))
+        sub = self.client.submit_annotations([_item('x:3'), _item('x:4')])
+        self.assertEqual((sub.outcome, sub.batch_id), (Outcome.FAILED, None))
+        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2', 'x:3', 'x:4'})
+
+    def test_a_server_error_on_a_batch_create_keeps_the_items_and_books_what_the_batch_used(self):
+        self.sdk.batch_replies.append(_http_error(anthropic.GatewayTimeoutError, 504, 'timeout_error'))
+        self.sdk.list_replies.append(_timeout())
+        sub = self.client.submit_annotations([_item('x:1')])
+        self.assertEqual((sub.outcome, sub.in_flight, self.usage_rows()), (Outcome.FAILED, ('x:1',), []))
+        self.sdk.list_replies.append(_Listing([_listed('msgbatch_9', created_at=utcnow(), processing=1)]))
+        self.client.collect_annotations()
+        rec, = find(self.db, LlmBatch, {})
+        self.assertEqual((rec.batch_id, rec.usage_booked_at), ('msgbatch_9', None))
 
     def test_batch_create_timeout_with_an_unreadable_list_keeps_the_items_until_it_is_readable(self):
         self.sdk.batch_replies.append(_timeout())
@@ -507,11 +530,25 @@ class CostSafetyTest(ClaudeTestCase):
         self.assertEqual(self.client.collect_annotations(), [])
         self.assertEqual([r.status for r in find(self.db, LlmBatch, {})], ['submitting'])
 
-    def test_a_lost_submission_no_batch_fits_releases_its_items(self):
-        self.lost('x:1')
+    def test_a_lost_submission_no_batch_fits_releases_its_items_once_none_can_appear(self):
+        last_moment = timedelta(seconds=DEFAULTS.llm_runtime.request_timeout_s) + claude.BATCH_CLOCK_SKEW
+        self.lost('x:1', age=last_moment - timedelta(seconds=30))
+        self.lost('x:2', age=last_moment + timedelta(seconds=1))
         self.sdk.list_replies.append(_Listing([_listed('other', created_at=utcnow(), processing=3)]))
         self.assertEqual(self.client.collect_annotations(), [])
-        self.assertEqual((find(self.db, LlmBatch, {}), self.client.in_flight()), ([], set()))
+        self.assertEqual(self.client.in_flight(), {'x:1'})
+
+    def test_an_unexpected_error_on_lost_submissions_does_not_stop_the_collect_run(self):
+        self.lost('x:1')
+        insert_new(self.db, [LlmBatch(batch_id='msgbatch_1', purpose='annotate', model=HAIKU,
+                                      custom_ids=[encode_custom_id('x:2')], submitted_at=utcnow() - timedelta(hours=1))])
+        self.sdk.list_replies.append(RuntimeError('boom'))
+        self.sdk.retrieve_replies.append(_batch('ended', 'msgbatch_1'))
+        self.sdk.results_replies.append([_entry('x:2', {'type': 'succeeded', 'message': _msg(json.dumps(ANN))})])
+        with self.assertLogs(claude.log, 'ERROR'):
+            got, = self.client.collect_annotations()
+        self.assertEqual((got.batch_id, [r.item_id for r in got.results]), ('msgbatch_1', ['x:2']))
+        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2'})
 
     def test_a_submission_unresolved_for_too_long_is_given_up(self):
         self.lost('x:1', age=timedelta(hours=DEFAULTS.llm_runtime.batch_give_up_hours, minutes=1))
@@ -521,9 +558,13 @@ class CostSafetyTest(ClaudeTestCase):
         self.assertEqual(self.client.in_flight(), set())
 
     def test_a_refused_batch_create_leaves_no_record(self):
-        self.sdk.batch_replies.append(_http_error(anthropic.BadRequestError, 400, 'invalid_request_error'))
-        self.assertEqual(self.client.submit_annotations([_item('x:1')]).outcome, Outcome.FAILED)
-        self.assertEqual(find(self.db, LlmBatch, {}), [])
+        for refusal, outcome in ((_http_error(anthropic.BadRequestError, 400, 'invalid_request_error'), Outcome.FAILED),
+                                 (_http_error(anthropic.OverloadedError, 529, 'overloaded_error'),
+                                  Outcome.RATE_LIMITED)):
+            with self.subTest(refusal.status_code):
+                self.sdk.batch_replies.append(refusal)
+                sub = self.client.submit_annotations([_item('x:1')])
+                self.assertEqual((sub.outcome, sub.in_flight, find(self.db, LlmBatch, {})), (outcome, (), []))
 
 
 class SubmitTest(ClaudeTestCase):
@@ -576,7 +617,9 @@ class SubmitTest(ClaudeTestCase):
     def test_submit_over_budget(self):
         settings = save_overrides(self.db, {'llm': {'daily_usd_caps': {'annotate': 0}}})
         client = claude.ClaudeClient(self.db, settings, sdk=self.sdk)
-        self.assertEqual(client.submit_annotations([_item('x:1')]).outcome, Outcome.OVER_BUDGET)
+        sub = client.submit_annotations([_item('x:1')])
+        self.assertEqual(sub.outcome, Outcome.OVER_BUDGET)
+        self.assertEqual(sub.error, 'daily cap 0.0 USD reached')
         self.assertEqual(self.sdk.calls, [])
 
     def test_all_in_flight_while_over_budget_is_ok(self):
@@ -718,6 +761,8 @@ class CollectTest(ClaudeTestCase):
         limit = timedelta(hours=DEFAULTS.llm_runtime.batch_give_up_hours)
         minute = timedelta(minutes=1)
         down = _http_error(anthropic.InternalServerError, 500, 'api_error')
+        unknown = _http_error(anthropic.NotFoundError, 404, 'not_found_error')
+        results_limit = timedelta(hours=DEFAULTS.llm_runtime.batch_results_give_up_hours)
         running = _batch('in_progress', 'first')
         cases = {'lost': ({'status': 'submitting', 'age': limit - minute}, 'list', _timeout(), []),
                  'lost for too long': ({'status': 'submitting', 'age': limit + minute}, 'list', _timeout(), ['first']),
@@ -726,7 +771,10 @@ class CollectTest(ClaudeTestCase):
                  'running for too long': ({'age': limit + minute}, 'retrieve', running, ['first']),
                  'unreadable': ({'age': limit - minute}, 'retrieve', down, []),
                  'unreadable for too long': ({'age': limit + minute}, 'retrieve', down, ['first']),
-                 'unreadable results': ({'status': 'ended', 'ended_age': minute}, 'results', down, [])}
+                 'not found': ({'age': limit - minute}, 'retrieve', unknown, ['first']),
+                 'unreadable results': ({'status': 'ended', 'ended_age': minute}, 'results', down, []),
+                 'unreadable results for too long': ({'status': 'ended', 'ended_age': results_limit + minute},
+                                                     'results', down, ['first'])}
         for name, (batch, call, reply, given_up) in cases.items():
             with self.subTest(name):
                 self.db.intel_llm_batch.delete_many({})

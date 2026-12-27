@@ -573,6 +573,23 @@ class CollectTest(IntelDbTestCase):
         self.assertIn('st_00000000000a', [s.story_id for s in brief.breaking])
         self.assertNotIn('st_00000000000a', [s.story_id for s in brief.top_stories])
 
+    def test_top_stories_are_the_widest_then_the_longest_then_the_newest(self):
+        t = _at('2026-12-09T15:00:00')
+        insert_new(self.db, [_story('st_0000000000b1', t, t, 7, 7), _story('st_0000000000b2', t, t, 7, 9),
+                             _story('st_0000000000b3', t, t + timedelta(hours=1), 7, 7),
+                             _story('st_0000000000b4', t, t, 6, 30)])
+        settings = IntelSettings.model_validate({'email': {'max_top_stories': 4}})
+        self.assertEqual([s.story_id[-2:] for s in em.collect_close(self.db, settings, CLOSE_NOW).top_stories],
+                         ['b2', 'b3', 'b1', 'b4'])
+
+    def test_breaking_stories_do_not_use_up_the_places_of_the_top_stories(self):
+        t = _at('2026-12-09T15:00:00')
+        insert_new(self.db, [_story(f'st_0000000000c{n}', t, t, 20 + n, breaking=True, breaking_confirmed_at=t)
+                             for n in range(3)])
+        settings = IntelSettings.model_validate({'email': {'max_top_stories': 2}})
+        self.assertEqual([s.story_id for s in em.collect_close(self.db, settings, CLOSE_NOW).top_stories],
+                         ['st_00000000000a', 'st_00000000000b'])
+
     def test_story_evidence_starts_with_the_posts_of_the_brief_window(self):
         before, inside = _at('2026-12-08T15:00:00'), _at('2026-12-09T15:30:00')
         insert_new(self.db, [_story('st_0000000000aa', before, inside, 9, title_zh='长事件')])

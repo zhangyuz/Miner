@@ -631,6 +631,23 @@ class TestDelivery(_Base):
         self.go(fake(('', YES)), minute=11 + DEFAULTS.breaking.send_retry_minutes)
         self.assertEqual((self.alerts()[0].status, self.sender.sent), ('failed', []))
 
+    def test_a_resent_alert_leaves_its_story_flagged(self):
+        sid = self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        self.sender.ok = True
+        self.go(fake(('', YES)), minute=11)
+        self.assertEqual([a.status for a in self.alerts()], ['sent'])
+        self.assertEqual([s.story_id for s in find(self.db, Story, {'breaking': True})], [sid])
+
+    def test_an_unsent_alert_whose_story_lost_its_members_is_reported(self):
+        sid = self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        self.db.intel_item.delete_many({'story_id': sid})
+        res = self.go(fake(('', YES)), minute=11)
+        self.assertEqual(res.errors, [f'deliver breaking:{sid}: RuntimeError: story {sid} has no members'])
+
     def test_abandoned_alert_is_reported_once(self):
         window = DEFAULTS.breaking.send_retry_minutes
         self.burst(3)
@@ -699,6 +716,20 @@ class TestDelivery(_Base):
         self.assertEqual((next_round.errors, next_round.skipped, self.sender.sent), ([], [brk.NOTE_ABANDONED], []))
         much_later = self.go(fake(('', YES)), minute=24 * 60)
         self.assertEqual((much_later.errors, much_later.skipped, len(self.alerts())), ([], [], 1))
+
+    def test_a_flagged_story_found_in_the_last_minute_is_sent(self):
+        sid = self.burst(3)
+        set_fields(self.db, Story, {'story_id': sid}, breaking=True)
+        cfg, last_minute = DEFAULTS.breaking, 4
+        alertable = max(cfg.window_minutes + cfg.burst_lag_minutes, cfg.flash_max_age_minutes) + cfg.send_retry_minutes
+        res = self.go(fake(('', YES)), minute=last_minute + alertable - 1)
+        self.assertEqual((res.errors, res.skipped, [a.status for a in self.alerts()]), ([], [], ['sent']))
+
+    def test_a_flagged_story_folded_into_a_missing_one_is_left_alone(self):
+        sid = self.burst(3)
+        set_fields(self.db, Story, {'story_id': sid}, breaking=True, merged_into='st_00000000dead')
+        res = self.go(fake(('', YES)))
+        self.assertEqual((res.errors, self.alerts()), ([], []))
 
     def test_an_old_flagged_story_whose_alert_was_sent_long_ago_is_left_alone(self):
         sid = self.burst(3)

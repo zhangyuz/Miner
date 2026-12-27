@@ -44,8 +44,10 @@ Accepted, with the reason:
 - LLM caps: spend of a running annotation batch is booked when it is collected, and one synchronous call may pass a
   cap. `annotate.max_in_flight_items` (300) bounds the overshoot: the code's own upper-bound estimate is
   0.0017 USD an item, so at most about 0.51 USD. The Console limit is the hard stop.
-- A Claude batch is recorded before it is sent. One whose reply was lost and that cannot be told from another of the
-  same size keeps its items in flight for `llm_runtime.batch_give_up_hours` (30), then they are sent again.
+- A Claude batch is recorded before it is sent. After a lost reply or a server error its items wait about 3 minutes
+  (`request_timeout_s` + 2 minutes) for the batch to appear before they are sent again. One that cannot be told from
+  another of the same size keeps its items in flight for `llm_runtime.batch_give_up_hours` (30), then they are sent
+  again.
 - The close report goes out once the day is scored (near 20:45 ET), not at the spec's 17:30 (owner, 2026-12-27). On a
   holiday, or when the scores never come, it goes out at `after_close.last_run_time` with the last session's lists.
 - A crash between the mail server's acceptance and the stored "sent" sends that mail twice. Chosen over losing it.
@@ -91,9 +93,15 @@ Postponed (minor):
 - A post that Discord accepted while both immediate tries lost the answer can appear twice: a later round renders
   breaking alerts anew (new nonce), and other posts come back after 5 minutes, the edge of Discord's window. Chosen
   over losing the post; a nonce from the alert id and part number would narrow it.
+- A close mail that only some receivers got before a retry leaves those receivers a gap: the next brief starts at the
+  retry, not at the first attempt.
+- A breaking alert claimed too late to send is dated when it was found: the next mail lists the old story as breaking,
+  it takes one of the unconfirmed alerts allowed per hour, and the LLM sees it as a recent alert for 24 hours.
 - After Discord is switched off, the `discord_bot` stage in `intel_state` stays and is reported stale once.
 
 ## Minors: pipeline
+- Cashtags: `$(` still marks a text as code, so "EPS $(1.08)" loses its cashtags. `$AMD.I think`, `$GME.WS`, `$BAC-PL`
+  and `$AAPL.O` give nothing instead of the root; `$SHOP.TSX` and `$SHOP:CA` still link to the US listing.
 - `record_family` can lose an update when rounds overlap; a catch-up rebuild can leave pre-merge rows.
 - The scoring plan says `hourly_keep_days` 45; the code has 63.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.

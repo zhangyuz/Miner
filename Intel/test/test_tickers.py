@@ -344,6 +344,21 @@ class SnapshotLinkerTest(unittest.TestCase):
                     '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA'], '$hd': [], '$HD': ['HD'],
                     'export X=1; $TSLA': [], 'const price = 3; $TSLA': []})
 
+    def test_a_us_qualifier_or_the_next_sentence_after_a_cashtag_leaves_its_company(self):
+        self.check({'$AMD.I think it runs': ['AMD'], "$AMD.I'm long": ['AMD'], '$GME.WS up 9%': ['GME'],
+                    '$BAC-PL yields 6%': ['BAC'], '$bac-pl': ['BAC'], '$AAPL.O beats, $BAC.N lags': ['AAPL', 'BAC'],
+                    '$AAPL.OQ': ['AAPL'], '$AAPL.Great quarter': ['AAPL'], '$NVDA:AI demand': ['NVDA'],
+                    '$AAPL: buy': ['AAPL'], '$AAPL.PA and $BAC.PL': [], '$AAPL-PLUS': ['AAPL']})
+
+    def test_a_named_exchange_or_country_after_a_cashtag_is_another_listing(self):
+        self.check({'$SHOP.TSX up 5%': [], '$SHOP:CA up 5%': [], '$SHOP:TSX, $BAC': ['BAC'], '$BAC.LON': [],
+                    '$SHOP:CA lags $SHOP': ['SHOP'], '$SHOP:US': ['SHOP'], '$SHOP:CAD exposure': ['SHOP'],
+                    '$SHOP.TSXV': [], '$BP.LSE and BAC': ['BAC']})
+
+    def test_a_loss_in_brackets_is_not_code(self):
+        self.check({'$BAC EPS $(1.08) vs $(.95) est, $TSLA next': ['BAC', 'TSLA'], 'X=$(date) $TSLA': [],
+                    'EPS $(1.08); run $(ls) $TSLA': []})
+
     def test_export_controls_are_news_not_code(self):
         self.check({'New export controls hit $NVDA and $TSLA': ['NVDA', 'TSLA'],
                     'US to export chips; $NVDA up': ['NVDA'], 'a const reminder: $TSLA': ['TSLA']})

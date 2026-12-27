@@ -83,7 +83,10 @@ _CRYPTO = re.compile(
     r'(?<![A-Za-z0-9])\$(?:' + '|'.join(sorted(ticker_data.CRYPTO_TAGS)) + r')(?![A-Za-z0-9])'
     r'|(?i:(?<![A-Za-z0-9])(?:' + '|'.join(re.escape(w) for w in sorted(ticker_data.CRYPTO_WORDS))
     + r')(?![A-Za-z0-9]))')
-_CODE = re.compile(r'\$\{|\$\(|\becho \$|\bexport \w+=|\bconst \w+ ?=')
+_CODE = re.compile(r'\$\{|\$\((?![\d.])|\becho \$|\bexport \w+=|\bconst \w+ ?=')
+_OTHER_EXCHANGE = re.compile(
+    r'(?:[.:](?:' + '|'.join(sorted(ticker_data.OTHER_EXCHANGES)) + r')'
+    r'|:(?:' + '|'.join(sorted(ticker_data.OTHER_COUNTRIES)) + r'))(?![A-Za-z0-9_])')
 _FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
 
 
@@ -146,16 +149,21 @@ def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
     return True
 
 
-_US_QUALIFIERS = frozenset({'A', 'B', 'C', 'US'})
+_SHARE_CLASSES = frozenset({'A', 'B', 'C'})
+_US_LISTINGS = frozenset({'US', 'N', 'O', 'OQ'})
+_WARRANTS = frozenset({'WS'})
+_PREFERRED_SERIES = re.compile(r'-P[A-Z]', re.IGNORECASE)
 
 
 def _us_root(token: str) -> str | None:
     """The symbol before the qualifier of a cashtag that is not listed as written, when it still means the US
-    listing: a share class (``GEF.A``), ``AAPL.US``, or the next sentence run on (``AAPL.It``). None for another
+    company: a share class (``GEF.A``), warrants (``GME.WS``) or a preferred series (``BAC-PL``), a US listing
+    (``AAPL.US``, ``AAPL.O``), or the next sentence run on (``AAPL.It``, ``AMD.I think``). None for another
     exchange's listing (``SHOP.TO``, ``SAP.DE``)."""
     root, qualifier = re.split(r'[.\-]', token, maxsplit=1)
-    next_sentence = len(qualifier) == 2 and qualifier.istitle()
-    return root if next_sentence or qualifier.upper() in _US_QUALIFIERS else None
+    next_sentence = qualifier == 'I' or (len(qualifier) == 2 and qualifier.istitle())
+    of_the_company = qualifier.upper() in _SHARE_CLASSES | _US_LISTINGS | _WARRANTS
+    return root if next_sentence or of_the_company or _PREFERRED_SERIES.search(token) else None
 
 
 def _is_nasdaq_warrant_right_or_unit(symbol: str) -> bool:
@@ -393,6 +401,10 @@ class Linker:
             after = text[m.end()] if m.end() < len(text) else ''
             in_shell_or_code = before == '=' or after in ('/', '=', '(', '{', '[')
             if in_shell_or_code:
+                continue
+            other_exchange = _OTHER_EXCHANGE.match(text, m.end())
+            if other_exchange:
+                out.append(Match(None, 'block', m.start(), other_exchange.end()))
                 continue
             symbol = self.canonical(token)
             if symbol is None and re.search(r'[.\-]', token):

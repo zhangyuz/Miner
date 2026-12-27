@@ -157,6 +157,15 @@ def update_us_idxs_daily_info_task() -> bool:
 
 
 @app.task
+def settle_us_daily_bars_task(sessions: int = 3) -> dict:
+    """Replace the bars stored on recent evenings with Yahoo's final values (beat: 07:00 ET, Tue-Sat)."""
+    settled = MarketDataShovel.get_instance().settle_us_daily_bars(sessions=sessions)
+    if settled.reclosed:
+        Indicators.get_instance().update_indicators_for_tickers(settled.reclosed)
+    return settled._asdict()
+
+
+@app.task
 def update_spx_daily_ma_task() -> bool:
     _logger.debug('update_spx_daily_sma_task')
     indicators: Indicators = Indicators.get_instance()

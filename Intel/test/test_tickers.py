@@ -96,6 +96,21 @@ class LinkerTest(unittest.TestCase):
         })
         self.assertEqual([m.source for m in self.linker.link('$TSLA')], ['cashtag'])
 
+    def test_a_cashtag_of_another_exchange_is_not_the_us_listing(self):
+        self.check({
+            '$SHOP.TO up 5%': [],
+            'long $shop.to': [],
+            '$SAP.DE beats': [],
+            '$AAPL-L and $TSLA': ['TSLA'],
+            '$SHOP.TO lags $SHOP': ['SHOP'],
+            '$AAPL.US and $tsla.us': ['AAPL', 'TSLA'],
+            '$AAPL.It rocks': ['AAPL'],
+        })
+        everything = build_dictionary(snapshot_rows(), CFG)
+        for text, expected in {'$GEF.A': ['GEF'], '$BF.A': ['BF.B'], '$GEF.L': []}.items():
+            with self.subTest(text=text):
+                self.assertEqual(symbols(everything, text), expected)
+
     def test_names_case_and_boundary(self):
         self.check({
             'Apple beats': ['AAPL'],
@@ -325,8 +340,13 @@ class SnapshotLinkerTest(unittest.TestCase):
 
     def test_cashtag_code_and_short_lowercase(self):
         self.check({'const $var = 5; echo $PATH; $HOME/bin; ${TOTAL}': [], 'see $PATH/to/file': [],
-                    'export X=$PATH': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
-                    '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA']})
+                    'export X=$PATH': [], 'TICKER=$TSLA python run.py': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
+                    '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA'], '$hd': [], '$HD': ['HD'],
+                    'export X=1; $TSLA': [], 'const price = 3; $TSLA': []})
+
+    def test_export_controls_are_news_not_code(self):
+        self.check({'New export controls hit $NVDA and $TSLA': ['NVDA', 'TSLA'],
+                    'US to export chips; $NVDA up': ['NVDA'], 'a const reminder: $TSLA': ['TSLA']})
 
     def test_curated_recall_aliases(self):
         self.check({

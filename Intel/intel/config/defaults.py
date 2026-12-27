@@ -45,7 +45,6 @@ class Cadence(Section):
     discover_minutes: Minutes = 120
     after_close_time: HHMM = '17:15'
     brief_time: HHMM = '08:30'
-    close_report_time: HHMM = '17:30'
 
     @model_validator(mode='after')
     def _schedulable(self) -> Cadence:
@@ -496,8 +495,8 @@ class Runtime(Section):
     ``gdelt_time_utc``: GDELT is a daily D-1 breadth feature (user decision 2026-12-13): one run a
     day, every day, at this time in UTC (not the Celery timezone, so DST does not move it).
     ``expires_fraction``: a scheduled run left in the queue expires after this share of its interval
-    (P1: 150 s / 3 min). ``brief_retry_minutes``: re-runs of each brief/report; a sent one is a
-    no-op, a failed or lost send is retried. ``pending_resend_after_checks``: a health alert claimed
+    (P1: 150 s / 3 min). ``brief_retry_minutes``: re-runs of the brief after its time and of the close report
+    after the last evening run; a sent one is a no-op, a failed or lost send is retried. ``pending_resend_after_checks``: a health alert claimed
     but unconfirmed for this many check intervals is resent (crash mid-send).
     ``linker_max_age_hours``: the enrich worker builds the ticker dictionary once and rebuilds it
     when older than this (the ticker universe changes daily at most). ``embed_mem_arena``: the
@@ -649,11 +648,11 @@ class StoryClusterCfg(Section):
 
 class EmailCfg(Section):
     """Email delivery: breaking alerts, pre-market brief, close report (WP7.1, plan
-    docs/superpowers/plans/2026-12-13-intel-wp7.1.md). Send times are ``cadence.brief_time`` and
-    ``cadence.close_report_time``; they also bound the brief windows. A brief is sent only on a weekday
-    (ET) from its send time to its last ``runtime.brief_retry_minutes`` retry plus
-    ``send_window_margin_minutes``: a run beat replays after a restart, or a manual run, outside it sends
-    and claims nothing.
+    docs/superpowers/plans/2026-12-13-intel-wp7.1.md). The pre-market brief goes out at ``cadence.brief_time``.
+    The close report follows the evening's after-close rounds: it goes out once the day is scored, or at
+    ``after_close.last_run_time`` with what there is. A brief is sent only on a weekday (ET) from its first
+    possible time to its last ``runtime.brief_retry_minutes`` retry plus ``send_window_margin_minutes``: a run
+    beat replays after a restart, or a manual run, outside it sends and claims nothing.
 
     ``video_lookback_hours``: a video's zh summary can arrive long after publication, so a brief
     lists videos summarized in its window (annotation time) or, for intel_youtube summaries (no
@@ -964,9 +963,10 @@ class AttentionCfg(Section):
     window (cold start: earlier hours are unknown, not zero).
     ``reactivated_days``: a theme reactivated this recently counts as reactivated.
     ``gdelt_*``: a GDELT day is valid when its monitored-article ``norm`` is at least
-    ``gdelt_min_norm_ratio`` times the median norm of the ``gdelt_baseline_days`` before it (with at least
-    ``gdelt_min_baseline_days`` of them); the ``intel_state`` row keeps ``gdelt_keep_days`` days; each run
-    fills the last ``gdelt_catch_up_days`` days a theme misses (a rate-limited run's days are caught up).
+    ``gdelt_min_norm_ratio`` times the median norm of the days of its kind (weekday or weekend) among the
+    ``gdelt_baseline_days`` before it (with at least ``gdelt_min_baseline_days`` days in all); the ``intel_state``
+    row keeps ``gdelt_keep_days`` days; each run fills the last ``gdelt_catch_up_days`` days a theme misses (a
+    rate-limited run's days are caught up).
     """
     secondary_weight: Unit = 0.5
     big_account_followers: Annotated[int, Field(ge=0)] = 100_000
@@ -1116,8 +1116,9 @@ class CallCfg(Section):
     ``grade_grace_sessions``: sessions after a horizon's end before a partially covered grade is stored.
     ``max_grade_age_days``: calls older than this (calendar days) are no longer graded.
     ``stage_call_cooldown_sessions``: a call triggered only by a stage change is not written when the theme has a
-    same-direction call on any of this many benchmark sessions before the trade date (0: no cooldown); a theme
-    oscillating across a stage threshold is called once, not on every re-entry. Score calls are never cooled.
+    same-direction call on any of this many benchmark sessions before the trade date (0: no cooldown), or on a later
+    date when the date is scored late; a theme oscillating across a stage threshold is called once, not on every
+    re-entry. Score calls are never cooled.
     """
     rise_min_score: Unit = 0.5
     fade_min_score: Unit = 0.5
@@ -1140,8 +1141,8 @@ class AfterCloseCfg(Section):
     ``min_bar_coverage``: a trade date is ready when the benchmark has its bar and at least this share of
     the live baskets' symbols have a bar dated that day.
     ``final_time``: from this time on an un-ready date is scored with the bars that exist (with a note).
-    ``catch_up_sessions``: trading sessions looked back for dates after the newest scored one (a missed
-    evening is filled by the next run); with nothing scored yet only the newest session is scored.
+    ``catch_up_sessions``: trading sessions looked back for dates not scored yet (a missed evening, or a late
+    benchmark bar, is filled by the next run); with nothing scored yet only the newest session is scored.
     """
     retry_minutes: Minutes = 30
     last_run_time: HHMM = '22:15'
@@ -1168,7 +1169,9 @@ class ReplayCfg(Section):
     ``streak_gap_sessions``: a call counts as a new signal only after this many sessions without a call of the
     same theme and direction (the live rules call every day the score stays high).
     ``sweep_*``: the threshold grids of the GDELT-adapted rules; ``min_suggest_calls``: fewest selection-window
-    calls a grid point needs before it can be suggested; ``suggest_horizon``: the horizon whose lift ranks them.
+    calls a grid point needs before it can be suggested; ``min_suggest_blocks``: fewest blocks (independent
+    stretches of time) those calls must fall in; ``suggest_horizon``: the horizon whose lift ranks them.
+    ``min_ratio_days``: a theme whose ``attn_ratio`` is known on a smaller share of the fit days is named quiet.
     """
     gdelt_window_days: Count = 365
     max_keywords: Count = 3
@@ -1185,6 +1188,8 @@ class ReplayCfg(Section):
     sweep_fading_max_ratio: tuple[Positive, ...] = (0.6, 0.7, 0.8, 0.9)
     sweep_fade_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
     min_suggest_calls: Count = 30
+    min_suggest_blocks: Count = 6
+    min_ratio_days: Annotated[float, Field(gt=0, le=1)] = 0.5
     streak_gap_sessions: Count = 5
     suggest_horizon: Count = 20
 
@@ -1226,12 +1231,28 @@ class IntelSettings(Section):
     replay: ReplayCfg = ReplayCfg()
 
     def evening_runs(self) -> list[str]:
-        """The HH:MM times (ET) of the after-close and grading runs of one evening."""
+        """The HH:MM times (ET) of the after-close and grading runs of one evening; the last one is at
+        ``after_close.last_run_time`` whatever the spacing (a holiday is only told then)."""
         first, last = self.cadence.after_close_time, self.after_close.last_run_time
         start, end = (int(t[:2]) * 60 + int(t[3:]) for t in (first, last))
-        if end < start:
-            raise ValueError(f'evening runs end at {last}, before they start at {first}')
-        return [f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end + 1, self.after_close.retry_minutes)]
+        return [*(f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end, self.after_close.retry_minutes)), last]
+
+    @model_validator(mode='after')
+    def _evening_in_order(self) -> IntelSettings:
+        first, final, last = self.cadence.after_close_time, self.after_close.final_time, self.after_close.last_run_time
+        if not first <= final <= last:
+            raise ValueError(f'cadence.after_close_time ({first}) <= after_close.final_time ({final}) <= '
+                             f'after_close.last_run_time ({last}) must hold')
+        return self
+
+    @model_validator(mode='after')
+    def _mail_retries_end_before_midnight(self) -> IntelSettings:
+        longest = max(self.runtime.brief_retry_minutes, default=0)
+        for name, hhmm in (('cadence.brief_time', self.cadence.brief_time),
+                           ('after_close.last_run_time', self.after_close.last_run_time)):
+            if int(hhmm[:2]) * 60 + int(hhmm[3:]) + longest >= 24 * 60:
+                raise ValueError(f'{name} ({hhmm}) + the last of runtime.brief_retry_minutes ({longest}) crosses midnight')
+        return self
 
     @model_validator(mode='after')
     def _item_vectors_outlive_their_readers(self) -> IntelSettings:

@@ -13,7 +13,7 @@ from celery.schedules import crontab
 from minerworkers import app
 
 from intel.config import DEFAULTS
-from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES
+from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES, IntelSettings
 from intel.contracts import Alert, RoundResult, StageState
 from intel.store import find, get
 from intel.tasks import UtcCrontab, build_schedules, ingest, process, register_schedules
@@ -76,11 +76,10 @@ class ScheduleTest(unittest.TestCase):
 
     def test_time_of_day_rows_on_weekdays(self):
         by_name = {e.name: e for e in build_schedules(DEFAULTS)}
-        for name, (hour, minute) in {'intel-premarket-brief': (8, 30),
-                                     'intel-close-report': (17, 30)}.items():
-            s = by_name[name].schedule
-            self.assertEqual((s.hour, s.minute, s.day_of_week), ({hour}, {minute}, {1, 2, 3, 4, 5}))
-            self.assertEqual(by_name[name].expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
+        brief = by_name['intel-premarket-brief']
+        self.assertEqual((brief.schedule.hour, brief.schedule.minute, brief.schedule.day_of_week),
+                         ({8}, {30}, {1, 2, 3, 4, 5}))
+        self.assertEqual(brief.expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
 
     def test_after_close_and_grading_rerun_through_the_evening(self):
         entries = build_schedules(DEFAULTS)
@@ -99,17 +98,10 @@ class ScheduleTest(unittest.TestCase):
     def test_evening_names_and_a_single_run_window(self):
         names = [e.name for e in build_schedules(DEFAULTS) if e.name.startswith('intel-after-close')]
         self.assertEqual(names, ['intel-after-close', *(f'intel-after-close-retry{n}' for n in range(1, 11))])
-        settings = DEFAULTS.model_copy(update={
-            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '17:15'})})
+        settings = IntelSettings.model_validate({'after_close': {'final_time': '17:15', 'last_run_time': '17:15'}})
         runs = [e for e in build_schedules(settings) if e.name.startswith('intel-after-close')]
         self.assertEqual([(e.name, e.schedule.hour, e.schedule.minute) for e in runs],
                          [('intel-after-close', {17}, {15})])
-
-    def test_evening_window_must_not_end_before_it_starts(self):
-        settings = DEFAULTS.model_copy(update={
-            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '17:00'})})
-        with self.assertRaises(ValueError):
-            build_schedules(settings)
 
     def test_gdelt_daily_at_six_utc_every_day(self):
         gdelt = {e.name: e for e in build_schedules(DEFAULTS)}['intel-gdelt']
@@ -420,6 +412,14 @@ class StageRunnerTest(IntelDbTestCase):
                 patch.object(process.enrich, 'apply_async') as enrich:
             self.assertTrue(ingest.collect_news())
         enrich.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
+
+    def test_every_after_close_round_is_followed_by_the_close_report(self):
+        for done in (RoundResult(saved=2), RoundResult(ok=False, errors=['a theme failed'])):
+            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                    patch.object(process, 'run_after_close_round', return_value=done), \
+                    patch.object(process.close_report, 'apply_async') as close_report:
+                process.after_close()
+            close_report.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
 
     def test_ingest_without_new_items_does_not_chain(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \

@@ -265,6 +265,7 @@ class World:
             patch.object(youtube, 'ytdlp_subtitles', no_subtitles),
             patch.object(process.enrich, 'apply_async', lambda **k: self.chained.append(process.enrich)),
             patch.object(process.annotate, 'apply_async', lambda **k: self.chained.append(process.annotate)),
+            patch.object(process.close_report, 'apply_async', lambda **k: self.chained.append(process.close_report)),
         ]
 
     def _feeds(self) -> dict[str, str]:
@@ -376,12 +377,12 @@ class World:
                 'cursors': {s.key: s.cursor for s in self.x_sources()}}
 
     def evening(self, day: date, previous: str) -> str:
-        """The after-close hours of ``day``: its bars land, then scoring, grading and the report."""
+        """The after-close hours of ``day``: its bars land, then scoring, the report that follows it, and grading."""
         from intel.tasks import process
         today = f'{day:%Y%m%d}'
         self.land_bars(after=previous, until=today)
         close = datetime.combine(day, time(22, 15))
-        for minutes, task in ((0, process.after_close), (5, process.grade_calls), (15, process.close_report)):
+        for minutes, task in ((0, process.after_close), (5, process.grade_calls)):
             self.at(close + timedelta(minutes=minutes))
             self.run(task)
         self.discord_posts()

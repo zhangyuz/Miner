@@ -1,7 +1,8 @@
 """GDELT daily news breadth per theme (WP5.1 secondary feature; plan ruling 8).
 
 The share (matching / monitored articles) of one UTC day is valid only when that day's ``norm`` is at least
-``attention.gdelt_min_norm_ratio`` times the median norm of the ``gdelt_baseline_days`` before it; otherwise,
+``attention.gdelt_min_norm_ratio`` times the median norm of the days like it (weekend days, or the others: fewer
+articles appear on a weekend) among the ``gdelt_baseline_days`` before it; otherwise,
 or when GDELT has no point for the day, it is None (never 0 as a stand-in). Shares live in the ``intel_state``
 row ``gdelt_breadth`` (``data['days'][YYYYMMDD][theme_id]``) for ``gdelt_keep_days`` days; metric rows copy
 the share of the UTC day before their ``as_of``, and rows written before their day's share existed get it when
@@ -52,14 +53,21 @@ def share_for(state: StageState | None, theme_id: str, as_of: datetime) -> float
     return float(value) if isinstance(value, (int, float)) else None
 
 
+def _on_weekend(day: datetime) -> bool:
+    return day.weekday() >= 5
+
+
 def gated_share(points: Sequence[VolumePoint], day: datetime, cfg: AttentionCfg) -> float | None:
     """``value / norm`` of ``day`` when its norm passes the rule (module docstring), else None."""
     point = next((p for p in points if p.ts == day), None)
     if point is None or point.norm <= 0:
         return None
     since = day - timedelta(days=cfg.gdelt_baseline_days)
-    baseline = [p.norm for p in points if since <= p.ts < day and p.norm > 0]
-    if len(baseline) < cfg.gdelt_min_baseline_days or point.norm < cfg.gdelt_min_norm_ratio * median(baseline):
+    baseline = [p for p in points if since <= p.ts < day and p.norm > 0]
+    alike = [p.norm for p in baseline if _on_weekend(p.ts) == _on_weekend(day)]
+    if len(baseline) < cfg.gdelt_min_baseline_days or not alike:
+        return None
+    if point.norm < cfg.gdelt_min_norm_ratio * median(alike):
         return None
     return point.value / point.norm
 

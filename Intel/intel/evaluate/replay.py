@@ -25,8 +25,8 @@ from pymongo.database import Database
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
 from intel.contracts import utcnow
-from intel.evaluate.replay_articles import (ArticleFiles, Refused, article_points, count_days, matcher_for,
-                                            only_run)
+from intel.evaluate.replay_articles import (AlreadyRunning, ArticleFiles, Refused, article_points, count_days,
+                                            matcher_for, only_run)
 from intel.evaluate.replay_data import (REPLAY_THEMES, Fetched, ReplayPlan, ReplayTheme, fetch_all, fetch_points,
                                         fetch_windows, load_plan, read_points, settings_with_cache, theme_id,
                                         write_points)
@@ -81,9 +81,12 @@ def _import(args: argparse.Namespace) -> int:
 
 
 ARTICLE_LIST_LAG = timedelta(hours=1)
+REFUSED_EXIT = 3
 
 
 def _articles(args: argparse.Namespace) -> int:
+    """0: the points are written; 1: run it again once what the log names is fixed; ``REFUSED_EXIT``: GDELT refused,
+    so wait before another run."""
     plan, raw, counts = load_plan(args.themes), Path(args.raw), Path(args.counts)
     if not raw.is_dir():
         log.error('%s is not a directory; is the disk connected?', raw)
@@ -95,16 +98,19 @@ def _articles(args: argparse.Namespace) -> int:
     try:
         with only_run(raw):
             left = count_days(plan, matcher, ArticleFiles(raw, args.connections, args.keep), counts, args.workers)
-    except BlockingIOError:
-        log.error('another run is using %s', raw)
+        if left:
+            log.error('%d days are not counted (%s to %s); run it again', len(left), min(left), max(left))
+            return 1
+        write_points(args.out, article_points(plan, matcher, counts, wide=args.wide))
+    except AlreadyRunning as exc:
+        log.error('%s', exc)
         return 1
     except Refused as exc:
         log.error('GDELT refused a file, stopped: %s', exc)
+        return REFUSED_EXIT
+    except OSError as exc:
+        log.error('stopped, is a disk full or disconnected? The counted days are kept: %s', exc)
         return 1
-    if left:
-        log.error('%d days are not counted (%s to %s); run it again', len(left), min(left), max(left))
-        return 1
-    write_points(args.out, article_points(plan, matcher, counts, wide=args.wide))
     log.info('points of %d themes are in %s', len(plan.themes), args.out)
     return 0
 
@@ -128,9 +134,12 @@ def _run(args: argparse.Namespace) -> int:
     with MongoClient(args.bars_uri, serverSelectionTimeoutMS=5000) as client:
         bars = replay_bars(client[args.bars_db], plan, DEFAULTS)
     result = run_replay(plan, fetched.points, bars, DEFAULTS)
-    write_outputs(args.out, result)
-    log.info('replayed %d themes over %d sessions; missing %s', len(result.themes), result.trade_dates,
-             result.missing)
+    write_outputs(args.out, result, fetched.source)
+    log.info('replayed %d themes over %d sessions, points from %s; missing %s', len(result.themes), result.trade_dates,
+             fetched.source, result.missing)
+    for direction, keys in result.quiet.items():
+        if keys:
+            log.warning('too few articles for a %s call: %s', direction, ', '.join(keys))
     return 0
 
 
@@ -185,7 +194,7 @@ def _parser() -> argparse.ArgumentParser:
     articles.set_defaults(run=_articles)
     run = sub.add_parser('run', help='replay from fetched points and daily bars; write the results')
     run.add_argument('--themes', default=str(REPLAY_THEMES))
-    run.add_argument('--points', required=True, help='JSON file written by fetch --out')
+    run.add_argument('--points', required=True, help='JSON file written by fetch, import or articles')
     run.add_argument('--bars-uri', required=True, help='Mongo URI holding ticker_daily_info (read only)')
     run.add_argument('--bars-db', required=True)
     run.add_argument('--out', required=True, help='output directory')

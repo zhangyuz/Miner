@@ -4,9 +4,9 @@
 
 1. **deliver** — breaking alerts still ``pending`` (a crashed round's claim) or ``failed`` within
    ``breaking.send_retry_minutes`` of their claim go to the senders whose channel is not yet in
-   ``Alert.channels``;
+   ``Alert.channels``; older ones, whatever their age, are abandoned and reported (``NOTE_ABANDONED``);
 2. **repair** — a recent story flagged ``breaking`` whose family has no alert (crash between the flag and the
-   claim) gets its alert claimed and delivered;
+   claim) gets its alert claimed and delivered; found too late to be news, its alert is stored as abandoned;
 3. **follow** — for every recent breaking alert: if its story was folded into another, the flag moves to the
    survivor; the highest author milestone reached without an update appends one ``AlertUpdate`` (sent to the
    senders as an ``update`` payload, best effort);
@@ -452,21 +452,20 @@ class _Round:
             self.earliest_alert_by_root.setdefault(self.root(alert.ref_id), alert)
 
     def deliver_pending(self) -> None:
-        """Retry unsent alerts claimed within ``send_retry_minutes``; one just past it is abandoned (marked
-        failed, the round fails once with ``ABANDONED``) and reported as ``NOTE_ABANDONED`` while it is in
-        the scan, so health mails it (and retries a failed mail). Older ones are outside the scan."""
+        """Retry unsent alerts claimed within ``send_retry_minutes``; an older one (also one a long stop of the
+        worker left behind) is abandoned: marked failed, the round fails once with ``ABANDONED``, and
+        ``NOTE_ABANDONED`` is reported so that health mails it. An alert just past the window is noted again
+        for as long once more."""
         window = timedelta(minutes=self.cfg.send_retry_minutes)
-        for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']},
-                                           'created_at': {'$gte': self.now - 2 * window}},
+        unreported = {'$or': [{'last_error': {'$ne': _GAVE_UP}}, {'created_at': {'$gte': self.now - 2 * window}}]}
+        for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']}, **unreported},
                           sort=[('created_at', 1)]):
-            if self.now - alert.created_at > window:
-                if alert.last_error != _GAVE_UP:
-                    set_fields(self.db, Alert, {'alert_id': alert.alert_id}, status='failed',
-                               last_error=_GAVE_UP)
-                    log.error('breaking alert %s not sent within the retry window; abandoned',
-                              alert.alert_id)
-                    self.result.fail(ABANDONED)
+            if alert.last_error == _GAVE_UP:
                 self.note(NOTE_ABANDONED)
+                continue
+            if self.now - alert.created_at > window:
+                set_fields(self.db, Alert, {'alert_id': alert.alert_id}, status='failed', last_error=_GAVE_UP)
+                self.abandoned(alert.alert_id)
                 continue
             try:
                 story = get(self.db, Story, story_id=self.root(alert.ref_id))
@@ -479,11 +478,25 @@ class _Round:
             except Exception as exc:  # pylint: disable=broad-exception-caught
                 self.result.fail(f'deliver {alert.alert_id}: {type(exc).__name__}: {exc}')
 
+    def abandoned(self, aid: str) -> None:
+        log.error('breaking alert %s not sent within the retry window; abandoned', aid)
+        self.result.fail(ABANDONED)
+        self.note(NOTE_ABANDONED)
+
+    def claim_abandoned(self, story: Story) -> None:
+        """Store the alert of a story flagged too long ago to be news, unsent and reported."""
+        aid = alert_id(_KIND, story.story_id)
+        if self.family_alert(story.story_id) is None and insert_new(self.db, [Alert(
+                alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id, created_at=self.now,
+                status='failed', last_error=_GAVE_UP)]):
+            self.abandoned(aid)
+
     def repair(self) -> None:
         """Stories flagged breaking whose family has no alert: a crash between flag and claim. A flagged
         story folded into another since then hands its flag to the live survivor, which is claimed."""
         cutoff = self.candidate_item_since - timedelta(minutes=self.cfg.send_retry_minutes)
-        for story in find(self.db, Story, {'last_seen': {'$gte': cutoff}, 'breaking': True}):
+        for story in find(self.db, Story, {'last_seen': {'$gte': min(cutoff, self.now - self.story_span)},
+                                           'breaking': True}):
             root_id = self.root(story.story_id)
             if root_id in self.earliest_alert_by_root:
                 continue
@@ -493,6 +506,9 @@ class _Round:
                     if root is None or root.merged_into is not None:
                         continue
                     story = self.move_flag(story.story_id, root)
+                if story.last_seen < cutoff:
+                    self.claim_abandoned(story)
+                    continue
                 items = self.items_of([story.story_id])[story.story_id]
                 if items:
                     log.warning('breaking story %s has no alert; claiming it now', story.story_id)

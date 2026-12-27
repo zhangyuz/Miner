@@ -52,6 +52,25 @@ def sourced(line: str) -> str:
         Path(env_file.name).unlink()
 
 
+class DeployScriptTest(unittest.TestCase):
+
+    def last_steps(self, failing: str) -> subprocess.CompletedProcess:
+        """deploy.sh from its main ``compose up`` on, with a ``docker`` that fails when its arguments hold ``failing``."""
+        script = (DEPLOY / 'deploy.sh').read_text(encoding='utf-8')
+        steps = script[script.index('COMPOSE_BAKE=true docker compose --project-name miner up --build -d'):]
+        docker = f'docker() {{ echo "docker $*"; case "$*" in *"{failing}"*) return 17;; esac; }}'
+        return subprocess.run(['bash', '-c', f'set -e\n{docker}\n{steps}'], capture_output=True, text=True, check=False)
+
+    def test_a_failed_intel_step_fails_the_deploy_after_the_other_services_are_up(self):
+        done = self.last_steps('--profile intel')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertLess(done.stdout.index('--project-name miner up --build -d'), done.stdout.index('--profile intel'))
+        self.assertIn('the other services are deployed', done.stdout)
+
+    def test_a_good_deploy_ends_with_success(self):
+        self.assertEqual(self.last_steps('no such step').returncode, 0)
+
+
 class DiscordDeployTest(unittest.TestCase):
 
     def test_the_container_gets_the_discord_settings(self):

@@ -6,6 +6,7 @@ import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import httpcore
@@ -63,7 +64,31 @@ class HarnessConnectionTest(IntelQdrantTestCase):
         self.assertLessEqual(len(opened), 1)
 
 
-class ConnectionTest(IntelQdrantTestCase):
+class _Collections(BaseHTTPRequestHandler):
+    """A Qdrant without collections that never closes a connection on its own."""
+    protocol_version = 'HTTP/1.1'
+
+    def do_GET(self):  # pylint: disable=invalid-name
+        body = b'{"result": {"collections": []}, "status": "ok", "time": 0}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):  # pylint: disable=arguments-differ
+        pass
+
+
+class ConnectionTest(unittest.TestCase):
+
+    def setUp(self):
+        server = ThreadingHTTPServer(('127.0.0.1', 0), _Collections)
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f'http://127.0.0.1:{server.server_port}'
 
     def test_a_connection_is_used_again_but_not_when_the_server_may_be_closing_it(self):
         """The client's version check connects from a thread of its own and is not counted."""
@@ -73,7 +98,7 @@ class ConnectionTest(IntelQdrantTestCase):
             opened.append(threading.current_thread())
             return connect(*args, **kwargs)
         with mock.patch('socket.create_connection', counting), mock.patch('time.monotonic', lambda: now[0]):
-            client = VectorStore.connect(test_qdrant_url(), DIM).client
+            client = VectorStore.connect(self.url, DIM).client
             self.addCleanup(client.close)
             for idle_s, connections in ((0, 1), (1, 1), (4.5, 2)):
                 now[0] += idle_s

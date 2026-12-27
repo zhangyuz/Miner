@@ -39,6 +39,15 @@ def insert_bars(db, ticker, days, closes, volumes=None, interval='1d', hour='00'
         for day, c, v, k in zip(days, closes, volumes, splits)])
 
 
+def insert_calendar(db, days, is_open=True, country='us', exchange='XNYS'):
+    db['trade_calendar'].insert_many([{'country': country, 'exchange': exchange, 'cal_date': ymd(d),
+                                       'is_open': is_open} for d in days])
+
+
+def drop_bar(db, ticker, day):
+    db['ticker_daily_info'].delete_many({'ticker': ticker, 'trade_date': {'$regex': day.strftime('^%Y,%m,%d')}})
+
+
 def _sums(members):
     return sum(m.weight for m in members)
 
@@ -497,6 +506,43 @@ class ForwardExcessTest(IntelDbTestCase):
         insert_bars(self.db, 'AAA', DAYS[45:46], [50.0 * 1.01 ** 45])
         insert_bars(self.db, 'BBB', DAYS[45:46], [20.0])
         self.assertAlmostEqual(self.excess(basket), (1.01 ** 5 - 1) / 2 - (1.005 ** 5 - 1))
+
+    def test_a_missing_benchmark_bar_does_not_move_the_end(self):
+        basket = members(AAA=0.25, BBB=0.25)
+        self.seed(self.CALL + 9)
+        whole = self.grade(basket)
+        insert_calendar(self.db, DAYS[:self.CALL + 9])
+        insert_calendar(self.db, [DAYS[self.CALL] + timedelta(days=n) for n in range(1, 9)
+                                  if (DAYS[self.CALL] + timedelta(days=n)).weekday() >= 5], is_open=False)
+        insert_calendar(self.db, [DAYS[self.CALL] + timedelta(days=n) for n in range(1, 9)], country='hk',
+                        exchange='XHKG')
+        drop_bar(self.db, 'SPY', DAYS[self.CALL + 3])
+        self.assertEqual(self.grade(basket), whole)
+
+    def test_no_value_while_the_benchmark_lacks_the_base_or_the_end_bar(self):
+        basket = members(AAA=0.25, BBB=0.25)
+        for lost in (self.CALL, self.CALL + 5):
+            with self.subTest(lost=lost):
+                self.db['ticker_daily_info'].delete_many({})
+                self.db['trade_calendar'].delete_many({})
+                self.seed(self.CALL + 9)
+                insert_calendar(self.db, DAYS[:self.CALL + 9])
+                whole = self.grade(basket)
+                drop_bar(self.db, 'SPY', DAYS[lost])
+                got = self.grade(basket)
+                self.assertEqual((got.value, got.end_date, got.members), (None, None, 2))
+                insert_bars(self.db, 'SPY', DAYS[lost:lost + 1], [100.0 * 1.005 ** lost])
+                self.assertEqual(self.grade(basket), whole)
+
+    def test_a_calendar_behind_the_bars_does_not_hide_sessions(self):
+        basket = members(AAA=0.25, BBB=0.25)
+        self.seed(self.CALL + 9)
+        whole = self.grade(basket)
+        for listed in (self.CALL - 3, self.CALL + 3):
+            with self.subTest(listed=listed):
+                self.db['trade_calendar'].delete_many({})
+                insert_calendar(self.db, DAYS[:listed])
+                self.assertEqual(self.grade(basket), whole)
 
     def test_value_and_ignores_bars_beyond_horizon(self):
         basket = members(AAA=0.25, BBB=0.25)

@@ -631,6 +631,23 @@ class TestDelivery(_Base):
         self.go(fake(('', YES)), minute=11 + DEFAULTS.breaking.send_retry_minutes)
         self.assertEqual((self.alerts()[0].status, self.sender.sent), ('failed', []))
 
+    def test_a_resent_alert_leaves_its_story_flagged(self):
+        sid = self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        self.sender.ok = True
+        self.go(fake(('', YES)), minute=11)
+        self.assertEqual([a.status for a in self.alerts()], ['sent'])
+        self.assertEqual([s.story_id for s in find(self.db, Story, {'breaking': True})], [sid])
+
+    def test_an_unsent_alert_whose_story_lost_its_members_is_reported(self):
+        sid = self.burst(3)
+        self.sender.ok = False
+        self.go(fake(('', YES)))
+        self.db.intel_item.delete_many({'story_id': sid})
+        res = self.go(fake(('', YES)), minute=11)
+        self.assertEqual(res.errors, [f'deliver breaking:{sid}: RuntimeError: story {sid} has no members'])
+
     def test_abandoned_alert_is_reported_once(self):
         window = DEFAULTS.breaking.send_retry_minutes
         self.burst(3)
@@ -672,13 +689,55 @@ class TestDelivery(_Base):
         self.assertEqual([subject for subject, _, _ in mails], ['Intel: enrich skipped'])
         self.assertIn(brk.NOTE_ABANDONED, mails[0][1])
 
-    def test_pending_scan_is_bounded(self):
-        window = DEFAULTS.breaking.send_retry_minutes
-        insert_new(self.db, [Alert(alert_id='breaking:st_aaaaaaaaaaaa', kind='breaking',
-                                   ref_id='st_aaaaaaaaaaaa', created_at=T0 - timedelta(minutes=3 * window))])
-        res = self.go(fake(('', YES)), minute=0)
-        self.assertTrue(res.ok, res.errors)
-        self.assertEqual(self.alerts()[0].status, 'pending')          # outside the scan: untouched
+    def test_an_unsent_alert_of_any_age_is_abandoned_and_reported_once(self):
+        for age_days, status in ((1, 'pending'), (40, 'failed')):
+            with self.subTest(age_days=age_days, status=status):
+                self.db['intel_alert'].delete_many({})
+                insert_new(self.db, [Alert(alert_id='breaking:st_aaaaaaaaaaaa', kind='breaking', status=status,
+                                           ref_id='st_aaaaaaaaaaaa', created_at=T0 - timedelta(days=age_days))])
+                res = self.go(fake(('', YES)), minute=0)
+                self.assertEqual((res.errors, res.skipped), ([ABANDONED], [brk.NOTE_ABANDONED]))
+                [alert] = self.alerts()
+                self.assertEqual((alert.status, alert.last_error, self.sender.sent),
+                                 ('failed', 'retry window passed', []))
+                again = self.go(fake(('', YES)), minute=5)
+                self.assertEqual((again.errors, again.skipped), ([], []))
+
+    def test_a_flagged_story_found_too_late_is_reported_and_not_sent(self):
+        sid = self.burst(3)
+        set_fields(self.db, Story, {'story_id': sid}, breaking=True)
+        cfg, last_minute = DEFAULTS.breaking, 4
+        alertable = max(cfg.window_minutes + cfg.burst_lag_minutes, cfg.flash_max_age_minutes) + cfg.send_retry_minutes
+        res = self.go(fake(('', YES)), minute=last_minute + alertable + 1)
+        self.assertEqual((res.errors, res.skipped, self.sender.sent), ([ABANDONED], [brk.NOTE_ABANDONED], []))
+        [alert] = self.alerts()
+        self.assertEqual((alert.ref_id, alert.status, alert.last_error), (sid, 'failed', 'retry window passed'))
+        next_round = self.go(fake(('', YES)), minute=last_minute + alertable + 2)
+        self.assertEqual((next_round.errors, next_round.skipped, self.sender.sent), ([], [brk.NOTE_ABANDONED], []))
+        much_later = self.go(fake(('', YES)), minute=24 * 60)
+        self.assertEqual((much_later.errors, much_later.skipped, len(self.alerts())), ([], [], 1))
+
+    def test_a_flagged_story_found_in_the_last_minute_is_sent(self):
+        sid = self.burst(3)
+        set_fields(self.db, Story, {'story_id': sid}, breaking=True)
+        cfg, last_minute = DEFAULTS.breaking, 4
+        alertable = max(cfg.window_minutes + cfg.burst_lag_minutes, cfg.flash_max_age_minutes) + cfg.send_retry_minutes
+        res = self.go(fake(('', YES)), minute=last_minute + alertable - 1)
+        self.assertEqual((res.errors, res.skipped, [a.status for a in self.alerts()]), ([], [], ['sent']))
+
+    def test_a_flagged_story_folded_into_a_missing_one_is_left_alone(self):
+        sid = self.burst(3)
+        set_fields(self.db, Story, {'story_id': sid}, breaking=True, merged_into='st_00000000dead')
+        res = self.go(fake(('', YES)))
+        self.assertEqual((res.errors, self.alerts()), ([], []))
+
+    def test_an_old_flagged_story_whose_alert_was_sent_long_ago_is_left_alone(self):
+        sid = self.burst(3)
+        set_fields(self.db, Story, {'story_id': sid}, breaking=True)
+        insert_new(self.db, [Alert(alert_id=f'breaking:{sid}', kind='breaking', ref_id=sid, status='sent',
+                                   sent_at=T0 - timedelta(days=30), created_at=T0 - timedelta(days=30))])
+        res = self.go(fake(('', YES)), minute=24 * 60)
+        self.assertEqual((res.errors, res.skipped, len(self.alerts())), ([], [], 1))
 
     def test_no_senders_logged(self):
         self.burst(3)

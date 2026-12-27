@@ -1,4 +1,5 @@
 """Replay attention counted from GDELT's Article List: matching, download, resuming and the command (no network)."""
+import errno
 import gzip
 import io
 import json
@@ -6,6 +7,7 @@ import re
 import tempfile
 import threading
 import unittest
+import zlib
 from collections import Counter
 from contextlib import redirect_stderr
 from datetime import date, datetime, timedelta
@@ -17,9 +19,9 @@ import requests
 
 from intel.config import DEFAULTS
 from intel.evaluate import replay, replay_articles
-from intel.evaluate.replay_articles import (ArticleFiles, DayIncomplete, Refused, article_points, count_days,
-                                            count_file, matcher_for, only_run)
-from intel.evaluate.replay_data import ReplayPlan, read_points
+from intel.evaluate.replay_articles import (TIMEOUT_S, AlreadyRunning, ArticleFiles, DayIncomplete, Refused,
+                                            article_points, count_days, count_file, matcher_for, only_run)
+from intel.evaluate.replay_data import Fetched, ReplayPlan, read_points, write_points
 
 from test_replay import a_theme
 
@@ -46,8 +48,10 @@ class Server:
 
     def __init__(self, files=None):
         self.files, self.asked, self._lock = dict(files or {}), Counter(), threading.Lock()
+        self.timeouts = set()
 
-    def get(self, _session, url, **_):
+    def get(self, _session, url, timeout=None, **_):
+        self.timeouts.add(timeout)
         minute = re.fullmatch(r'https://data\.gdeltproject\.org/gdeltv3/gal/(\d{12})00\.gal\.json\.gz', url)[1]
         with self._lock:
             self.asked[minute] += 1
@@ -159,10 +163,14 @@ class DownloadTest(_Case):
         self.assertEqual(self.titles(path), ['first', 'noon', 'last'])
         self.assertEqual((len(server.asked), set(server.asked.values())), (1440, {1}))
         self.assertEqual({m[:8] for m in server.asked}, {'20240301'})
+        self.assertEqual(server.timeouts, {TIMEOUT_S})
 
     def test_a_passing_failure_is_asked_again(self):
         whole = packed(article('a' * 500))
-        for failure in (503, requests.ConnectionError('reset'), requests.Timeout('slow'), whole[:-20], b'<html>', b'',
+        bad_stream = whole[:10] + b'\xff' * 20 + whole[30:]
+        with self.assertRaises(zlib.error):
+            gzip.decompress(bad_stream)
+        for failure in (503, bad_stream, requests.ConnectionError('reset'), requests.Timeout('slow'), whole[:-20], b'<html>', b'',
                         gzip.compress(b'<html>sorry</html>')):
             with self.subTest(failure=failure):
                 server = self.serve({'202403010001': [failure, whole]})
@@ -247,13 +255,19 @@ class DownloadTest(_Case):
         self.assertEqual(server.asked, {})
 
 
+def half_written(path, text, **_):
+    with path.open('w') as file:
+        file.write(text[:len(text) // 2])
+    raise OSError(errno.ENOSPC, 'No space left on device')
+
+
 class DaysTest(_Case):
     PLAN = a_plan(a_theme(keywords=('oil',)), a_theme('beta', keywords=('gold',)))
 
-    def run_days(self, plan=None, keep=False):
+    def run_days(self, plan=None, keep=False, workers=1):
         plan = plan or self.PLAN
         return count_days(plan, matcher_for(plan, DEFAULTS), ArticleFiles(self.raw, connections=4, keep=keep),
-                          self.counts, workers=1)
+                          self.counts, workers=workers)
 
     def points(self, plan=None, wide=False):
         plan = plan or self.PLAN
@@ -316,6 +330,33 @@ class DaysTest(_Case):
         self.assertFalse(path.exists())
         self.assertEqual(self.run_days(changed, keep=True), [])
         self.assertEqual(path.read_bytes(), whole)
+
+    def test_several_workers_count_every_day_and_a_damaged_one_is_left_out(self):
+        self.serve({f'2024030{d}0001': packed(*(article(f'Oil {n}') for n in range(d))) for d in (1, 2, 3, 4)})
+        self.assertEqual(self.run_days(keep=True, workers=2), [])
+        self.assertEqual([p.value for p in self.points().points['alpha']], [1, 2, 3, 4])
+        path = self.raw / '20240303.jsonl.gz'
+        whole = path.read_bytes()
+        path.write_bytes(whole[:20] + bytes(20) + whole[40:])
+        changed = a_plan(a_theme(keywords=('copper',)))
+        self.assertEqual(self.run_days(changed, keep=True, workers=2), [date(2024, 3, 3)])
+
+    def test_a_count_file_that_cannot_be_read_is_made_again(self):
+        self.serve({'202403010001': packed(article('Oil'))})
+        self.run_days()
+        path = self.counts / '20240301.json'
+        whole = path.read_text()
+        for broken in ('', whole[:-9], '[]', '{}', whole.replace('articles', 'items')):
+            with self.subTest(broken=broken):
+                path.write_text(broken)
+                self.assertEqual(self.run_days(), [])
+                self.assertEqual(path.read_text(), whole)
+
+    def test_a_count_that_was_not_written_to_its_end_is_no_count(self):
+        self.serve()
+        with patch.object(Path, 'write_text', half_written), self.assertRaises(OSError):
+            self.run_days()
+        self.assertFalse((self.counts / '20240301.json').exists())
 
     def test_a_count_made_by_older_rules_is_made_again(self):
         self.serve({'202403010001': packed(article('Oil'))})
@@ -404,8 +445,36 @@ class CommandTest(_Case):
     def test_a_refusal_is_reported(self):
         self.serve({'202403010001': 429})
         code, logs = self.main()
-        self.assertEqual((code, self.out.exists()), (1, False))
+        self.assertEqual((code, self.out.exists()), (replay.REFUSED_EXIT, False))
+        self.assertNotIn(replay.REFUSED_EXIT, (0, 1, 2))
         self.assertIn('429', logs)
+
+    def test_a_full_or_unplugged_disk_is_reported_without_a_traceback(self):
+        self.serve()
+        with patch.object(replay_articles.os, 'replace', side_effect=OSError(errno.ENOSPC, 'No space left on device')):
+            code, logs = self.main()
+        self.assertEqual((code, self.out.exists()), (1, False))
+        self.assertIn('No space left on device', logs)
+        self.assertNotIn('Traceback', logs)
+
+    def test_a_points_file_that_was_not_written_to_its_end_is_not_there(self):
+        out = self.raw / 'points.json'
+        with patch.object(Path, 'write_text', half_written), self.assertRaises(OSError):
+            write_points(out, Fetched(missing=['alpha']))
+        self.assertFalse(out.exists())
+        write_points(out, Fetched(missing=['alpha'], source='articles'))
+        self.assertEqual((read_points(out).missing, read_points(out).source), (['alpha'], 'articles'))
+        out.write_text('{"points": {}, "missing": []}')
+        self.assertEqual(read_points(out).source, 'api')
+
+    def test_wide_points_from_two_workers_say_what_they_count(self):
+        plan = a_plan(a_theme(keywords=('oil',)) | {'dropped_keywords': ['crude']})
+        self.serve({'202403010001': packed(article('Oil'), article('Crude'), article('Rain'))})
+        for options, value, source in (((), 1, 'articles'), (('--wide', '--workers', '2'), 2, 'articles-wide')):
+            with self.subTest(options=options):
+                self.assertEqual(self.main(*options, plan=plan)[0], 0)
+                got = read_points(self.out)
+                self.assertEqual((got.points['alpha'][0].value, got.source), (value, source))
 
     def test_a_second_run_with_the_same_raw_directory_asks_nothing_until_the_first_ends(self):
         server = self.serve()
@@ -414,6 +483,26 @@ class CommandTest(_Case):
             self.assertEqual((code, server.asked, self.counts.exists()), (1, {}, False))
             self.assertIn(f'another run is using {self.raw}', logs)
         self.assertEqual(self.main()[0], 0)
+
+    def test_other_runs_are_kept_out_until_the_last_day_is_counted(self):
+        def while_another_run_tries(*args):
+            with self.assertRaises(AlreadyRunning), only_run(self.raw):
+                pass
+            tried.append(args)
+            return count_file(*args)
+        tried = []
+        self.serve()
+        with patch.object(replay_articles, 'count_file', while_another_run_tries):
+            self.assertEqual(self.main()[0], 0)
+        self.assertEqual(len(tried), 4)
+
+    def test_a_blocked_read_during_the_run_is_not_taken_for_another_run(self):
+        self.serve()
+        with patch.object(replay_articles, 'count_file', side_effect=BlockingIOError(errno.EAGAIN, 'try again')):
+            code, logs = self.main()
+        self.assertEqual(code, 1)
+        self.assertNotIn('another run', logs)
+        self.assertIn('try again', logs)
 
     def test_a_raw_directory_that_is_not_there_is_not_created(self):
         server = self.serve()

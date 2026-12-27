@@ -188,7 +188,7 @@ _EMAIL = re.compile(r'\S+@\S+')
 @dataclass(frozen=True)
 class VolumePoint:
     """One bucket: ``value`` matching articles, ``norm`` all articles GDELT monitored then (as GDELT
-    reports it). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026.
+    reports it; the replay's own count of the article lists: all English ones). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026.
     ``ts`` is the bucket start, naive UTC."""
     ts: datetime
     value: int

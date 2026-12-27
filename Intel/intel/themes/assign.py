@@ -38,7 +38,7 @@ import math
 import re
 import time
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -150,19 +150,38 @@ def members_of(db: Database, story_ids: Sequence[str]) -> dict[str, list[Item]]:
     return out
 
 
-def _vectors_from_members(vectors: VectorStore, members: dict[str, list[Item]],
-                          max_items: int) -> dict[str, list[float]]:
-    newest_member_ids = {sid: [i.item_id for i in distinct_members(items)][-max_items:]
-                         for sid, items in members.items()}
-    ids = [i for group in newest_member_ids.values() for i in group]
+def _batches(groups: dict[str, list[str]], size: int) -> Iterator[dict[str, list[str]]]:
+    """``groups`` in order, cut into batches that hold at most ``size`` ids, or one group."""
+    batch: dict[str, list[str]] = {}
+    held = 0
+    for key, ids in groups.items():
+        if batch and held + len(ids) > size:
+            yield batch
+            batch, held = {}, 0
+        batch[key] = ids
+        held += len(ids)
+    if batch:
+        yield batch
+
+
+def _batch_means(vectors: VectorStore, batch: dict[str, list[str]]) -> dict[str, list[float]]:
+    ids = [i for group in batch.values() for i in group]
     vecs: dict[str, list[float]] = {}
     for start in range(0, len(ids), _ITEM_VECTORS_PER_QDRANT_REQUEST):
         vecs.update(vectors.item_vectors(ids[start:start + _ITEM_VECTORS_PER_QDRANT_REQUEST]))
-    out = {}
-    for sid, group in newest_member_ids.items():
-        mean = mean_vector([vecs[i] for i in group if i in vecs])
-        if mean is not None:
-            out[sid] = mean
+    means = {sid: mean_vector([vecs[i] for i in group if i in vecs]) for sid, group in batch.items()}
+    return {sid: mean for sid, mean in means.items() if mean is not None}
+
+
+def _vectors_from_members(vectors: VectorStore, members: dict[str, list[Item]],
+                          max_items: int) -> dict[str, list[float]]:
+    """``story_vectors`` of stories whose members are loaded. A round may hold hundreds of stories of
+    ``max_items`` items each, so their vectors are read and averaged batch by batch."""
+    newest_member_ids = {sid: [i.item_id for i in distinct_members(items)][-max_items:]
+                         for sid, items in members.items()}
+    out: dict[str, list[float]] = {}
+    for batch in _batches(newest_member_ids, _ITEM_VECTORS_PER_QDRANT_REQUEST):
+        out.update(_batch_means(vectors, batch))
     return out
 
 

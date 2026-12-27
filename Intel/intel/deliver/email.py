@@ -1,5 +1,5 @@
 """Email delivery (WP7.1): breaking alerts and their updates, the pre-market brief (08:30 ET) and the
-close report (17:30 ET), as Chinese HTML with a plain-text alternative, sent only to
+close report (once the day is scored, near 20:45 ET), as Chinese HTML with a plain-text alternative, sent only to
 ``INTEL_MAIL_RECEIVERS`` (plan docs/superpowers/plans/2026-12-13-intel-wp7.1.md).
 
 Breaking: the breaking emitter (WP3.2) owns the once-per-event claim (``Alert('breaking:<story_id>')``)
@@ -10,12 +10,13 @@ of its own. Without receivers the sender's channel is ``log`` (logged, settled, 
 
 Briefs: ``run_premarket_brief`` / ``run_close_report`` claim ``alert_id('brief', '<kind>:<ET date>')`` in
 ``intel_alert`` before sending (pending → sent / failed), so each is sent at most once per ET day.
+The close report runs after every after-close round and waits until the day is scored (``_waits_for_scoring``).
 Retries come from extra beat entries (the integrator schedules the same task again, e.g. +30 and +60 min):
 a re-run after ``sent`` is a no-op (no collection, no LLM call); after ``failed``, or a claim left pending
 by a crash for longer than ``email.pending_resend_minutes``, it collects, renders and sends again.
 Re-claiming a failed/stale claim is a read-then-write: it relies on the stage lease (Redis, ``run_stage``)
 so that two runs of one brief never overlap. The key is the ET date of the run. A run outside the brief's
-send window (``in_send_window``: weekdays, send time to last retry plus a margin) sends and claims nothing,
+send window (``in_send_window``: weekdays, first send time to last retry plus a margin) sends and claims nothing,
 so neither a slot beat replays after a restart nor a manual run can block that day's real brief.
 
 Their content is a ``BriefInput`` read from Mongo (``collect_premarket`` / ``collect_close``): breaking, top
@@ -575,33 +576,60 @@ def _utc(local: datetime) -> datetime:
     return local.astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def brief_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> tuple[date, datetime, datetime]:
-    """(ET day, start, end) in naive UTC. Pre-market: the previous weekday's close report time → now;
-    close: today's brief time → now."""
+def _previous_weekday(day: date) -> date:
+    prev = day - timedelta(days=1)
+    while prev.weekday() >= 5:
+        prev -= timedelta(days=1)
+    return prev
+
+
+def _brief_alert_id(kind: BriefKind, day: date) -> str:
+    return alert_id(BRIEF_ALERT_KIND, f'{kind}:{day.isoformat()}')
+
+
+def brief_window(kind: BriefKind, settings: IntelSettings, now: datetime,
+                 last_close_mail: datetime | None = None) -> tuple[date, datetime, datetime]:
+    """(ET day, start, end) in naive UTC. Pre-market: ``last_close_mail`` (when the previous weekday's close report
+    was sent), else that day's first after-close run → now; close: today's brief time → now."""
     tz = _tz(settings)
     day = _local(now, settings).date()
-    if kind == 'premarket':
-        prev = day - timedelta(days=1)
-        while prev.weekday() >= 5:
-            prev -= timedelta(days=1)
-        start = datetime.combine(prev, _hhmm(settings.cadence.close_report_time), tz)
+    if kind == 'close':
+        start = _utc(datetime.combine(day, _hhmm(settings.cadence.brief_time), tz))
     else:
-        start = datetime.combine(day, _hhmm(settings.cadence.brief_time), tz)
-    return day, min(_utc(start), now), now
+        start = last_close_mail or _utc(datetime.combine(_previous_weekday(day),
+                                                         _hhmm(settings.cadence.after_close_time), tz))
+    return day, min(start, now), now
 
 
-_SLOT = {'premarket': 'brief_time', 'close': 'close_report_time'}
+def _last_close_mail(db: Database, settings: IntelSettings, now: datetime) -> datetime | None:
+    day = _previous_weekday(_local(now, settings).date())
+    alert = get(db, Alert, alert_id=_brief_alert_id('close', day))
+    return alert.sent_at if alert is not None else None
+
+
+def _send_times(kind: BriefKind, settings: IntelSettings) -> tuple[time, time]:
+    """The first and the last planned send time (ET), before any retry."""
+    if kind == 'close':
+        return _hhmm(settings.cadence.after_close_time), _hhmm(settings.after_close.last_run_time)
+    return (_hhmm(settings.cadence.brief_time),) * 2
 
 
 def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:
-    """Whether ``now`` (naive UTC) is a weekday (ET) between the brief's send time and its last retry plus
+    """Whether ``now`` (naive UTC) is a weekday (ET) between the brief's first send time and its last retry plus
     ``email.send_window_margin_minutes``."""
     local = _local(now, settings)
     if local.weekday() >= 5:
         return False
-    slot = datetime.combine(local.date(), _hhmm(getattr(settings.cadence, _SLOT[kind])), _tz(settings))
-    last = max(settings.runtime.brief_retry_minutes, default=0) + settings.email.send_window_margin_minutes
-    return slot <= local <= slot + timedelta(minutes=last)
+    first, last = (datetime.combine(local.date(), t, _tz(settings)) for t in _send_times(kind, settings))
+    late = max(settings.runtime.brief_retry_minutes, default=0) + settings.email.send_window_margin_minutes
+    return first <= local <= last + timedelta(minutes=late)
+
+
+def _waits_for_scoring(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> bool:
+    """The close report waits for the day's scores until the last evening run (a holiday never gets any)."""
+    local = _local(now, settings)
+    return (kind == 'close' and local.time() < _send_times(kind, settings)[1]
+            and local.strftime('%Y%m%d') not in scored_dates(db))
 
 
 def _item_text(item: Item) -> str:
@@ -793,12 +821,13 @@ def describe_calls(db: Database, calls: Sequence[Call], settings: IntelSettings)
 
 def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime,
            end: datetime) -> tuple[CallLine, ...]:
-    """Calls of the scored trade date and calls graded in the window, newest call first (bounded by the
-    grading age)."""
+    """Calls of the scored trade date, and calls made (a session scored late) or graded in the window, newest call
+    first (bounded by the grading age)."""
     window = {'$gte': start, '$lt': end}
     oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
     calls = find(db, Call, {'trade_date': {'$gte': oldest},
-                            '$or': [{'trade_date': scored}, {'graded_5d_at': window}, {'graded_20d_at': window}]},
+                            '$or': [{'trade_date': scored}, {'created_at': window}, {'graded_5d_at': window},
+                                    {'graded_20d_at': window}]},
                  sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
     return describe_calls(db, calls, settings)
 
@@ -821,7 +850,7 @@ def theme_sections(db: Database, settings: IntelSettings, start: datetime, end: 
 
 def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
     cfg = settings.email
-    day, start, end = brief_window(kind, settings, now)
+    day, start, end = brief_window(kind, settings, now, _last_close_mail(db, settings, now))
     breaking = _breaking(db, settings, start, end)
     skip = {s.story_id for _, s in breaking}
     burst = timedelta(minutes=settings.breaking.window_minutes + settings.breaking.burst_lag_minutes)
@@ -1002,11 +1031,14 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
         result.skip(OUTSIDE_WINDOW_NOTE)
         return result
     day, _, _ = brief_window(kind, settings, now)
-    aid = alert_id(BRIEF_ALERT_KIND, f'{kind}:{day.isoformat()}')
+    aid = _brief_alert_id(kind, day)
     ref_id = f'{_REF[kind]}:{day.isoformat()}'
     existing = get(db, Alert, alert_id=aid)
     if existing is not None and not _due(existing, now, settings):
         log.info('%s is %s; nothing to send', aid, existing.status)
+        return result
+    if _waits_for_scoring(kind, db, settings, now):
+        log.info('%s waits until the day is scored', aid)
         return result
     brief = _collect(kind, db, settings, now)
     text, outcome = narrative(brief, settings, client)
@@ -1045,5 +1077,6 @@ def run_premarket_brief(db: Database, settings: IntelSettings, client: LLMClient
 def run_close_report(db: Database, settings: IntelSettings, client: LLMClient | None,
                      sender: HtmlSend = send_html_email, now: datetime | None = None,
                      receivers: list[str] | None = None) -> RoundResult:
-    """Send today's (ET) close report once. ``saved`` = 1 when it was sent by this run."""
+    """Send today's (ET) close report once, when the day is scored or the evening's last run is over. ``saved`` = 1
+    when it was sent by this run."""
     return _run_brief('close', db, settings, client, sender, now, receivers)

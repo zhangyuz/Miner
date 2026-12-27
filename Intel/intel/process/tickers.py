@@ -83,7 +83,7 @@ _CRYPTO = re.compile(
     r'(?<![A-Za-z0-9])\$(?:' + '|'.join(sorted(ticker_data.CRYPTO_TAGS)) + r')(?![A-Za-z0-9])'
     r'|(?i:(?<![A-Za-z0-9])(?:' + '|'.join(re.escape(w) for w in sorted(ticker_data.CRYPTO_WORDS))
     + r')(?![A-Za-z0-9]))')
-_CODE = re.compile(r'\$\{|\$\(|\becho \$|\bexport \w|\bconst \w')
+_CODE = re.compile(r'\$\{|\$\(|\becho \$|\bexport \w+=|\bconst \w+ ?=')
 _FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
 
 
@@ -144,6 +144,18 @@ def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
         if not seen[0].isupper() and not (word[0].islower() and seen == word):
             return False
     return True
+
+
+_US_QUALIFIERS = frozenset({'A', 'B', 'C', 'US'})
+
+
+def _us_root(token: str) -> str | None:
+    """The symbol before the qualifier of a cashtag that is not listed as written, when it still means the US
+    listing: a share class (``GEF.A``), ``AAPL.US``, or the next sentence run on (``AAPL.It``). None for another
+    exchange's listing (``SHOP.TO``, ``SAP.DE``)."""
+    root, qualifier = re.split(r'[.\-]', token, maxsplit=1)
+    next_sentence = len(qualifier) == 2 and qualifier.istitle()
+    return root if next_sentence or qualifier.upper() in _US_QUALIFIERS else None
 
 
 def _is_nasdaq_warrant_right_or_unit(symbol: str) -> bool:
@@ -369,24 +381,26 @@ class Linker:
         return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in strongest_kind_by_symbol.items()]
 
     def _cashtags(self, text: str) -> list[Match]:
+        if _CODE.search(text):
+            return []
         out = []
         for m in _CASHTAG.finditer(text):
             token = m.group(1)
             looks_like_a_variable = len(token) <= 2 and not token.isupper()
             if looks_like_a_variable:
                 continue
-            line_start = text.rfind('\n', 0, m.start()) + 1
-            line_end = text.find('\n', m.end())
-            line = text[line_start:line_end if line_end >= 0 else len(text)]
             before = text[m.start() - 1] if m.start() else ''
             after = text[m.end()] if m.end() < len(text) else ''
-            in_shell_or_code = _CODE.search(line) or before == '=' or after in ('/', '=', '(', '{', '[')
+            in_shell_or_code = before == '=' or after in ('/', '=', '(', '{', '[')
             if in_shell_or_code:
                 continue
             symbol = self.canonical(token)
             if symbol is None and re.search(r'[.\-]', token):
-                token = re.split(r'[.\-]', token)[0]
-                symbol = self.canonical(token)
+                root = _us_root(token)
+                if root is None:
+                    out.append(Match(None, 'block', m.start(), m.end(1)))
+                    continue
+                token, symbol = root, self.canonical(root)
             if symbol:
                 out.append(Match(symbol, 'cashtag', m.start(), m.start(1) + len(token)))
         return out

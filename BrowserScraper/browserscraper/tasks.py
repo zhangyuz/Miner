@@ -14,6 +14,15 @@ def update_market_pe_task() -> bool:
 
 
 @app.task
+def resync_us_market_pe_task() -> bool:
+    """
+    Weekly: correct older US index P/E ratios that Gurufocus has recalculated since they were stored.
+    """
+    scraper = MarketValuationScraper.get_instance()
+    return scraper.resync_us_pe('spx') & scraper.resync_us_pe('qqq', 'ndx')
+
+
+@app.task
 def update_hk_market_pe_task() -> bool:
     """
     HK daily chain: read every Gurufocus HSI page (new and revised monthly values) and re-derive.

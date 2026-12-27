@@ -15,17 +15,24 @@
   so an SDK resend after a timeout could be billed twice. Reads (retrieve, results, list) keep the SDK
   retries. 429/529 surface as ``rate_limited``; this client then backs off that model for its life.
 - A lost reply (timeout, dropped connection) may still be billed: a conservative estimate is booked so
-  the daily caps keep binding. After a lost batch create, the batch the server may have made is looked
-  up once among the recent batches (by creation time and request count) and adopted; otherwise the
-  items go back to the queue.
+  the daily caps keep binding.
+- A batch create is recorded before it is sent (``LlmBatch`` status ``submitting``), so a lost reply, a server
+  error or a crash leaves its items in flight; only a refusal (4xx, 529) frees them at once. The batch the
+  server may have made is looked for among the batches created since that we have no record of, by creation
+  time and request count, at once and on every collect run. It is adopted only when it fits one such
+  submission and that one fits nothing else; when no batch fits and none can appear any more, the items go
+  back to the queue.
 """
 from __future__ import annotations
 
 import json
 import logging
 import os
+import uuid
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
+from itertools import takewhile
 from typing import Any
 
 import anthropic
@@ -39,18 +46,18 @@ from intel.llm import prompts, quota
 from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T,
                             TokenUsage, decode_custom_id, encode_custom_id)
 from intel.llm.schemas import AnnotationOut, to_annotation
-from intel.store import find, get, insert_new, set_fields
+from intel.store import SPECS, find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)
 
 API_KEY_ENV = 'ANTHROPIC_API_KEY'
 FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 ANNOTATE: Purpose = 'annotate'
-_OPEN = ('in_progress', 'ended')
+_OPEN = ('submitting', 'in_progress', 'ended')
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 _CAPACITY_OR_SERVER_ERROR_TYPES = ('rate_limit_error', 'overloaded_error', 'api_error', 'timeout_error')
 REQUEST_OVERHEAD_TOKENS = 64
-RECENT_BATCHES = 20
+BATCHES_PER_PAGE = 100
 BATCH_CLOCK_SKEW = timedelta(minutes=2)
 
 
@@ -137,6 +144,12 @@ def _api_failure(exc: anthropic.AnthropicError) -> tuple[Outcome, str]:
     if isinstance(exc, anthropic.APIConnectionError):
         return Outcome.FAILED, f'connection error: {type(exc).__name__}'
     return Outcome.FAILED, f'client error: {type(exc).__name__}'
+
+
+def _refused(exc: anthropic.AnthropicError) -> bool:
+    """Whether the server certainly did not do what was asked."""
+    return isinstance(exc, anthropic.APIStatusError) and (
+        exc.status_code < 500 or isinstance(exc, anthropic.OverloadedError))
 
 
 class ClaudeClient:
@@ -227,9 +240,7 @@ class ClaudeClient:
         return {decode_custom_id(cid) for batch in self._open_batches() for cid in batch.custom_ids}
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
-        """Filter first, then gate: nothing to send is OK whatever the budget (same as FakeLLM). A new
-        batch is logged before its record is inserted, so a batch orphaned by a failed insert can still
-        be traced."""
+        """Filter first, then gate: nothing to send is OK whatever the budget (same as FakeLLM)."""
         now = utcnow()
         model = self._settings.llm.model_for(ANNOTATE)
         flying = self.in_flight()
@@ -253,60 +264,96 @@ class ClaudeClient:
         if blocked:
             return BatchSubmit(blocked[0], in_flight=tuple(skipped), failed=tuple(failed),
                                error=blocked[1])
+        submission = LlmBatch(batch_id=f'submit:{uuid.uuid4().hex}', purpose=ANNOTATE, model=model,
+                              custom_ids=[r['custom_id'] for r in requests], submitted_at=now,
+                              status='submitting')
+        insert_new(self._db, [submission])
         try:
             batch = self._posting.messages.batches.create(requests=requests)
-        except anthropic.APIConnectionError as exc:
-            return self._lost_submit(requests, item_ids, skipped, failed, exc, now)
         except anthropic.AnthropicError as exc:
-            self._rate_limited(model, exc, now)
             outcome, error = _api_failure(exc)
             log.warning('llm batch submit on %s: %s', model, error)
+            if not _refused(exc):
+                return self._lost_submit(submission, requests, item_ids, skipped, failed, exc)
+            self._forget(submission)
+            self._rate_limited(model, exc, now)
             return BatchSubmit(outcome, in_flight=tuple(skipped), failed=tuple(failed), error=error)
         log.info('llm batch %s submitted: %d items on %s', batch.id, len(requests), model)
-        insert_new(self._db, [LlmBatch(batch_id=batch.id, purpose=ANNOTATE, model=model,
-                                       custom_ids=[r['custom_id'] for r in requests],
-                                       submitted_at=now)])
+        self._identify(submission, batch.id)
         return BatchSubmit(Outcome.OK, batch_id=batch.id, item_ids=tuple(item_ids),
                            in_flight=tuple(skipped), failed=tuple(failed))
 
-    def _lost_submit(self, requests: list[dict], item_ids: list[str], skipped: list[str],
-                     failed: list[ItemAnnotation], exc: anthropic.APIConnectionError,
-                     sent_at: datetime) -> BatchSubmit:
-        """A batch create whose reply was lost: book its estimate, then adopt the batch if the
-        server made it, so its items are not sent (and billed) twice."""
-        model = self._settings.llm.model_for(ANNOTATE)
-        estimate = sum((_upper_bound_usage(r['params']) for r in requests), TokenUsage())
-        quota.record_estimate(self._db, self._settings, ANNOTATE, model, estimate,
-                              calls=len(requests), batch=True, now=sent_at)
-        _, error = _api_failure(exc)
-        batch_id = self._created_batch(len(requests), sent_at)
-        if batch_id is None:
-            log.warning('llm batch submit on %s: %s; no batch found, items requeued', model, error)
-            return BatchSubmit(Outcome.FAILED, in_flight=tuple(skipped), failed=tuple(failed),
-                               error=error)
-        log.info('llm batch %s adopted after %s: %d items on %s', batch_id, error, len(requests),
-                 model)
-        insert_new(self._db, [LlmBatch(batch_id=batch_id, purpose=ANNOTATE, model=model,
-                                       custom_ids=[r['custom_id'] for r in requests],
-                                       submitted_at=sent_at, usage_booked_at=sent_at)])
-        return BatchSubmit(Outcome.OK, batch_id=batch_id, item_ids=tuple(item_ids),
-                           in_flight=tuple(skipped), failed=tuple(failed))
+    def _identify(self, submission: LlmBatch, batch_id: str) -> None:
+        insert_new(self._db, [LlmBatch(batch_id=batch_id, purpose=submission.purpose, model=submission.model,
+                                       custom_ids=submission.custom_ids, submitted_at=submission.submitted_at,
+                                       usage_booked_at=submission.usage_booked_at)])
+        self._forget(submission)
 
-    def _created_batch(self, size: int, sent_at: datetime) -> str | None:
-        """The one unknown recent batch of ``size`` requests created since ``sent_at``, or None."""
+    def _forget(self, submission: LlmBatch) -> None:
+        self._db[SPECS[LlmBatch].name].delete_one({'batch_id': submission.batch_id, 'status': 'submitting'})
+
+    def _lost_submit(self, submission: LlmBatch, requests: list[dict], item_ids: list[str], skipped: list[str],
+                     failed: list[ItemAnnotation], exc: anthropic.AnthropicError) -> BatchSubmit:
+        """A batch create that may have made a batch we were not told about: look for it, so its items are not
+        sent (and billed) twice. With no reply at all its estimate is booked; after a server error the batch
+        books its real usage if it turns up."""
+        if isinstance(exc, anthropic.APIConnectionError):
+            sent_at = submission.submitted_at
+            estimate = sum((_upper_bound_usage(r['params']) for r in requests), TokenUsage())
+            quota.record_estimate(self._db, self._settings, ANNOTATE, submission.model, estimate,
+                                  calls=len(requests), batch=True, now=sent_at)
+            set_fields(self._db, LlmBatch, {'batch_id': submission.batch_id}, usage_booked_at=sent_at)
+        batch_id = self._resolve_submissions().get(submission.batch_id)
+        if batch_id:
+            return BatchSubmit(Outcome.OK, batch_id=batch_id, item_ids=tuple(item_ids),
+                               in_flight=tuple(skipped), failed=tuple(failed))
+        return BatchSubmit(Outcome.FAILED, in_flight=(*skipped, *item_ids), failed=tuple(failed),
+                           error=_api_failure(exc)[1])
+
+    def _resolve_submissions(self) -> dict[str, str]:
+        """Settle the submissions whose batch id we never learned. Returns those that found their batch: submission
+        id -> batch id. One that no batch fits is forgotten (its items are free again) once the server can no longer
+        make its batch. The others stay open: the batch list could not be read, the batch may still appear, or
+        more than one batch or submission fits."""
+        lost = find(self._db, LlmBatch, {'purpose': ANNOTATE, 'status': 'submitting'}, sort=[('submitted_at', 1)])
+        if not lost:
+            return {}
+        oldest = lost[0].submitted_at - BATCH_CLOCK_SKEW
         try:
-            recent = self._sdk.messages.batches.list(limit=RECENT_BATCHES).data
+            recent = list(takewhile(lambda b: _naive_utc(b.created_at) >= oldest,
+                                    self._sdk.messages.batches.list(limit=BATCHES_PER_PAGE)))
         except anthropic.AnthropicError as exc:
             log.warning('llm batch list failed: %s', _api_failure(exc)[1])
-            return None
+            return {}
         known = {rec.batch_id for rec in find(self._db, LlmBatch,
                                               {'batch_id': {'$in': [b.id for b in recent]}})}
-        candidates = [b.id for b in recent
-                      if b.id not in known and _request_count(b) == size
-                      and _naive_utc(b.created_at) >= sent_at - BATCH_CLOCK_SKEW]
-        if len(candidates) > 1:
-            log.warning('llm batch lookup ambiguous: %s', candidates)
-        return candidates[0] if len(candidates) == 1 else None
+        fitting = {rec.batch_id: [b.id for b in recent if b.id not in known and self._fits(rec, b)] for rec in lost}
+        claims = Counter(batch_id for ids in fitting.values() for batch_id in ids)
+        may_still_appear = utcnow() - self._creation_window()
+        out: dict[str, str] = {}
+        for rec in lost:
+            ids = fitting[rec.batch_id]
+            if not ids and rec.submitted_at >= may_still_appear:
+                log.info('llm batch %s: no batch found yet', rec.batch_id)
+            elif not ids:
+                log.warning('llm batch %s: no batch found, %d items requeued', rec.batch_id, len(rec.custom_ids))
+                self._forget(rec)
+            elif len(ids) == 1 and claims[ids[0]] == 1:
+                log.info('llm batch %s adopted for %s: %d items', ids[0], rec.batch_id, len(rec.custom_ids))
+                self._identify(rec, ids[0])
+                out[rec.batch_id] = ids[0]
+            else:
+                log.warning('llm batch %s: ambiguous among %s', rec.batch_id, ids)
+        return out
+
+    def _creation_window(self) -> timedelta:
+        """How long after its submission a batch can still be created, by the server's clock."""
+        return timedelta(seconds=self._settings.llm_runtime.request_timeout_s) + BATCH_CLOCK_SKEW
+
+    def _fits(self, submission: LlmBatch, batch: Any) -> bool:
+        after = _naive_utc(batch.created_at) - submission.submitted_at
+        return (_request_count(batch) == len(submission.custom_ids)
+                and -BATCH_CLOCK_SKEW <= after <= self._creation_window())
 
     def collect_annotations(self) -> list[BatchCollect]:
         """Deliver every ended, un-acked batch (at least once) and poll running ones.
@@ -319,6 +366,10 @@ class ClaudeClient:
             return []
         now = utcnow()
         out: list[BatchCollect] = []
+        try:
+            self._resolve_submissions()
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception('llm lost batch submissions not settled')
         for rec in self._open_batches():
             try:
                 collected, stop = self._collect_one(rec, now)
@@ -350,6 +401,9 @@ class ClaudeClient:
         """(result to deliver or None, stop the run) for one open batch."""
         rt = self._settings.llm_runtime
         age_s = (now - rec.submitted_at).total_seconds()
+        if rec.status == 'submitting':
+            too_long = age_s > rt.batch_give_up_hours * 3600
+            return self._give_up(rec, 'its batch was never found', now) if too_long else None, False
         if rec.status == 'in_progress':
             if age_s < rt.batch_poll_minutes * 60:
                 return None, False

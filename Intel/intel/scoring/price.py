@@ -160,11 +160,32 @@ def _load(db: Database, symbols: Iterable[str], date_filter: dict, descending: b
     return out
 
 
+NEW_YORK_SESSIONS = {'country': 'us', 'exchange': 'XNYS', 'is_open': True}
+
+
 def exchange_was_open(db: Database, trade_date: str) -> bool:
     """Whether DataMiner's calendar lists ``trade_date`` as a New York session. False also when the date is not
     listed yet: a holiday gets its row only with the next session."""
-    return db[CALENDAR_COLLECTION].find_one({'country': 'us', 'exchange': 'XNYS', 'cal_date': trade_date,
-                                             'is_open': True}) is not None
+    return db[CALENDAR_COLLECTION].find_one({**NEW_YORK_SESSIONS, 'cal_date': trade_date}) is not None
+
+
+def _listed_sessions(db: Database, bound: Mapping[str, str], newest_first: bool, count: int) -> list[str]:
+    rows = db[CALENDAR_COLLECTION].find({**NEW_YORK_SESSIONS, 'cal_date': bound}, {'cal_date': 1})
+    return [row['cal_date'] for row in rows.sort('cal_date', -1 if newest_first else 1).limit(count)]
+
+
+def sessions_until(db: Database, until: str, count: int, cfg: PriceCfg) -> list[str]:
+    """The newest ``count`` New York sessions on or before ``until``, oldest first: the dates DataMiner's calendar
+    lists as open and those the benchmark has a bar for. Either may be behind: a session whose benchmark bar is
+    late is still a session, and so is one the calendar does not list yet."""
+    priced = load_bars(db, [cfg.benchmark], until, count).get(cfg.benchmark, [])
+    return sorted({*_listed_sessions(db, {'$lte': until}, True, count), *(b.date for b in priced)})[-count:]
+
+
+def sessions_after(db: Database, after: str, count: int, cfg: PriceCfg) -> list[str]:
+    """The oldest ``count`` New York sessions strictly after ``after`` (``sessions_until``), oldest first."""
+    priced = load_bars_after(db, [cfg.benchmark], after, count).get(cfg.benchmark, [])
+    return sorted({*_listed_sessions(db, {'$gt': after}, False, count), *(b.date for b in priced)})[:count]
 
 
 def load_bars(db: Database, symbols: Iterable[str], as_of: str, count: int) -> dict[str, list[Bar]]:
@@ -399,8 +420,8 @@ def confirm_with(load: BarLoader, basket: Sequence[BasketMember], as_of: str, cf
 class ForwardExcess:
     """Forward basket excess return of one call (WP6.1 grading).
 
-    ``value`` is None until the benchmark has the horizon's sessions after the call date
-    (``end_date`` None), for an empty basket, or below ``min_coverage``. ``used`` members of
+    ``value`` is None until the horizon's sessions have passed and the benchmark has its bars on the base and
+    the end date (``end_date`` None), for an empty basket, or below ``min_coverage``. ``used`` members of
     ``members`` had bars on both ``base_date`` and ``end_date``; ``excluded`` says why the others
     did not: ``no_bars`` (none in the span), ``suspect_split`` (an unadjusted split between base
     and end, see ``suspect_split``), ``stale`` (none on the base date) or ``missing_end`` (none on
@@ -436,9 +457,11 @@ def forward_excess(db: Database, basket: Sequence[BasketMember], trade_date: str
                    horizon_days: int, cfg: PriceCfg | None = None) -> ForwardExcess:
     """Basket return minus benchmark return over the ``horizon_days`` sessions after ``trade_date``.
 
-    For grading calls (WP6.1). Base: the close of the newest benchmark session on or before
+    For grading calls (WP6.1). Base: the close of the newest New York session on or before
     ``trade_date`` (the call is made after that close). End: the close of the ``horizon_days``-th
-    benchmark session strictly after ``trade_date``; nothing later is read. A member counts only
+    session strictly after ``trade_date``; nothing later is read. Sessions are ``sessions_until`` and
+    ``sessions_after``, so a benchmark bar that is missing in between does not move the end, and one missing on
+    the base or the end date leaves the value None until it lands. A member counts only
     with bars on both dates (one delisted mid-horizon drops out: a survivorship gap). The basket
     return follows ``cfg.rs_basis``, normalized by the used members' weights. See
     ``ForwardExcess`` for when the value is None and how WP6.1 should treat partial coverage.
@@ -446,15 +469,11 @@ def forward_excess(db: Database, basket: Sequence[BasketMember], trade_date: str
     _check_horizon(horizon_days)
     trade_date = _check_trade_date(trade_date)
     cfg = cfg or load_settings(db).price
-    bench = cfg.benchmark
-    after = load_bars_after(db, [bench], trade_date, horizon_days).get(bench, [])
-    start = load_bars(db, [bench], trade_date, 1).get(bench, [])
-    bars: dict[str, list[Bar]] = {}
-    if len(after) >= horizon_days and start:
-        bars = load_span(db, [m.symbol for m in basket if m.symbol != bench], start[-1].date,
-                         after[horizon_days - 1].date)
-    bars[bench] = start + after
-    return forward_excess_from_bars(basket, bars, trade_date, horizon_days, cfg)
+    base, after = sessions_until(db, trade_date, 1, cfg), sessions_after(db, trade_date, horizon_days, cfg)
+    if not base or len(after) < horizon_days:
+        return ForwardExcess(value=None, members=len({m.symbol for m in basket}))
+    symbols = {m.symbol for m in basket} | {cfg.benchmark}
+    return _excess_between(basket, load_span(db, symbols, base[-1], after[-1]), base[-1], after[-1], cfg)
 
 
 def _check_horizon(horizon_days: int) -> None:
@@ -485,26 +504,29 @@ def _span_returns(span: Mapping[str, Sequence[Bar]], symbols: Iterable[str], bas
 def forward_excess_from_bars(basket: Sequence[BasketMember], bars: Mapping[str, Sequence[Bar]], trade_date: str,
                              horizon_days: int, cfg: PriceCfg) -> ForwardExcess:
     """``forward_excess`` from bars in memory (oldest first per symbol, benchmark included). Bars may cover a
-    longer history (replay): only the base session and the ``horizon_days`` benchmark sessions after
-    ``trade_date`` are read."""
+    longer history (replay): only those from the base session through the end are read. The sessions are the
+    benchmark's bars, so its history must be whole."""
     _check_horizon(horizon_days)
     trade_date = _check_trade_date(trade_date)
+    dates = [b.date for b in bars.get(cfg.benchmark, ())]
+    base = [d for d in dates if d <= trade_date]
+    after = [d for d in dates if d > trade_date][:horizon_days]
+    if not base or len(after) < horizon_days:
+        return ForwardExcess(value=None, members=len({m.symbol for m in basket}))
+    return _excess_between(basket, bars, base[-1], after[-1], cfg)
+
+
+def _excess_between(basket: Sequence[BasketMember], bars: Mapping[str, Sequence[Bar]], base_date: str,
+                    end_date: str, cfg: PriceCfg) -> ForwardExcess:
     weights = {m.symbol: m.weight for m in basket}
-    pending = ForwardExcess(value=None, members=len(weights))
-    bench = cfg.benchmark
-    sessions = bars.get(bench, ())
-    start = [b for b in sessions if b.date <= trade_date][-1:]
-    after = [b for b in sessions if b.date > trade_date][:horizon_days]
-    if not weights or len(after) < horizon_days or not start:
-        return pending
-    base_date, end_date = start[-1].date, after[horizon_days - 1].date
     span = {sym: [b for b in bars.get(sym, ()) if base_date <= b.date <= end_date]
-            for sym in weights if sym != bench}
-    span[bench] = start + after
+            for sym in {*weights, cfg.benchmark}}
+    bench = {b.date: b.close for b in span[cfg.benchmark]}
+    if not weights or base_date not in bench or end_date not in bench:
+        return ForwardExcess(value=None, members=len(weights))
     rets, excluded = _span_returns(span, sorted(weights), base_date, end_date, cfg)
     value = None
     if _covered(len(rets), len(weights), cfg):
-        bench_ret = after[horizon_days - 1].close / start[-1].close - 1
-        value = _basis(*_combine(rets, weights), cfg) - bench_ret
+        value = _basis(*_combine(rets, weights), cfg) - (bench[end_date] / bench[base_date] - 1)
     return ForwardExcess(value=value, members=len(weights), used=len(rets), excluded=excluded,
                          base_date=base_date, end_date=end_date)

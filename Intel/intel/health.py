@@ -208,12 +208,12 @@ def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta)
 
 def daily_slots(settings: IntelSettings) -> dict[str, str]:
     """The weekday stages and the time (``email.tz``) a success is due: the evening stages' last run, since an
-    earlier one may only have waited for the day's bars."""
+    earlier one may only have waited for the day's bars or scores."""
     last_evening_run = settings.evening_runs()[-1]
     return {'after_close': last_evening_run,
             'grade_calls': last_evening_run,
             'premarket_brief': settings.cadence.brief_time,
-            'close_report': settings.cadence.close_report_time}
+            'close_report': last_evening_run}
 
 
 @dataclass(frozen=True)

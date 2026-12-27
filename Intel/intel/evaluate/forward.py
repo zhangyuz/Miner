@@ -2,7 +2,8 @@
 
 Each call is graded 5 and 20 trading sessions after its trade date: basket return minus benchmark return
 from the call-date close (``scoring.price.forward_excess``: the end bar is strictly after the call date, so
-nothing the call could not know is used as its base, and a window not yet elapsed is not graded). A catch-up
+nothing the call could not know is used as its base; a window not yet elapsed, or whose benchmark bar is still
+missing on its first or last session, is not graded). A catch-up
 call is graded from the close of the market date it was created on (``grade_base_date``). A grade
 is stored when every member is priced, or, once the benchmark has ``calls.grade_grace_sessions`` more
 sessions after the window end, with partial coverage (fixed skip note, never silently). A call still below

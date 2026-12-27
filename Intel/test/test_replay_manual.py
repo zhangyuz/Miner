@@ -183,7 +183,8 @@ class CliTest(_Case):
         self.assertEqual(self.cli('import', '--saved', str(self.saved), '--out', str(self.out)), 1)
 
     def test_a_command_without_one_of_its_paths_is_a_usage_error(self):
-        for command, options in {'urls': ('--cache', '--out'), 'import': ('--saved', '--cache', '--out')}.items():
+        for command, options in {'urls': ('--cache', '--out'), 'import': ('--saved', '--cache', '--out'),
+                                 'check-nodes': ('--nodes',)}.items():
             for missing in options:
                 given = [word for name in options if name != missing for word in (name, str(self.cache))]
                 with self.subTest(command=command, missing=missing), \

@@ -2,10 +2,22 @@
 
 ## Daily bars may be stored before they are final (data-finality)
 
-Status: open, parked on 2026-12-02. Mitigation in place: the US daily chain starts at
-17:00 ET instead of 16:05 (`MinerService/minerservice/__init__.py`).
+Status: stored history fixed on 2026-12-20, evening signals still open.
 
-**Problem**
+- The US daily chain starts at 17:00 ET instead of 16:05.
+- `settle_us_daily_bars_task` (07:00 ET, Tue–Sat) overwrites OHLCV of the bars stored on the last
+  three evenings with Yahoo's final values and recomputes the averages of changed closes.
+- Still open: the scans that run in the evening chain read that evening's preliminary bars, and a
+  `wedge_status` computed from them is not recomputed.
+- Still open: SPX breadth already stored for a session is not recomputed when a close changes.
+- Follow-ups for the settling task: recompute averages per batch, so a crash does not leave them
+  missing until the evening chain (and test that they are cleared before the closes are written);
+  report failed recomputes; detect rescales under 5% (a 1.05 stock dividend is written a day before
+  the evening refresh rescales the rest).
+- Follow-up for the split refresh: if Yahoo permanently lacks the session just before a split, the
+  refresh is refused every evening and the ticker gets no new bars (ERROR in the log).
+
+**Problem (before the settling task)**
 
 - The chain stores Yahoo's daily bar for the session once the exchange has closed.
 - It never re-fetches a stored bar: the next update starts the day after the latest stored
@@ -61,3 +73,9 @@ Status: open, parked on 2026-12-12 at the user's request (not to be implemented 
   `MinerService/minerservice/api/v1/intel.py`, which only checks that the header exists) with Cloudflare
   Access JWT validation (RS256 vs team certs, aud from env).
 - See `docs/superpowers/specs/2026-12-12-market-intel-and-site-upgrade-design.md` §2.9.
+
+## US index P/E history follows Gurufocus
+
+Gurufocus recalculates many months at once (seen 2026-12-20: S&P 500 back to 2025-04-30, Nasdaq 100 for years).
+- `update_market_pe_task` (hourly) corrects the last 14 days; `resync_us_market_pe_task` (Sunday 06:20 ET) corrects older rows.
+- Open: values before 2026-08-03 are still the old ones until the first weekly run or a run by hand.

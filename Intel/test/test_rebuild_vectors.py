@@ -1,12 +1,14 @@
 """rebuild_vectors: a complete new index from Mongo, swapped in atomically; live index safe."""
+import io
 import math
 import os
 import unittest
+from contextlib import redirect_stderr
 from datetime import datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import Item, StageState, Story, Theme, new_story_id, new_theme_id
+from intel.contracts import Item, RoundResult, StageState, Story, Theme, new_story_id, new_theme_id
 from intel.process.embed import REBUILD_LEASE, claim_rebuild_lease, embed_pending, rebuild_running
 from intel.store import get, insert_new, save_items, set_fields
 from intel.store import rebuild_vectors
@@ -209,6 +211,47 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertEqual(res.saved, 5)
         self.assertEqual(self.vectors.count_items(), 5)
         self.assertEqual(len(self.physical()), 2)
+
+
+    def test_the_command_repairs_an_index_of_another_vector_size(self):
+        save_items(self.db, [tweet(1, 'alpha beta'), tweet(2, 'gamma delta')])
+        smaller = VectorStore(self.qdrant, DIM // 2, prefix=self.qprefix)
+        with self.assertRaises(RuntimeError):
+            smaller.ensure_collections()
+        self.assertEqual(self.run_command(smaller), 0)
+        smaller.ensure_collections()
+        self.assertEqual(sorted(k for k, _, _ in smaller.scroll_items()), ['x:1', 'x:2'])
+        self.assertEqual(len(self.physical()), 2)
+
+    def test_the_command_builds_the_first_index(self):
+        save_items(self.db, [tweet(1, 'alpha beta')])
+        self.vectors.drop_collections()
+        with redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(self.run_command(self.vectors), 0)
+        self.assertIn('live item points 0;', said.getvalue())
+        self.assertEqual(self.live_ids(), ['x:1'])
+
+    def test_the_command_fails_when_the_rebuild_does(self):
+        with mock.patch.object(rebuild_vectors, 'rebuild', return_value=RoundResult(ok=False, errors=['no space'])), \
+                self.assertLogs('intel.store.rebuild_vectors', level='ERROR') as logs:
+            self.assertEqual(self.run_command(self.vectors), 1)
+        self.assertIn('no space', logs.output[0])
+
+    def test_the_command_connects_to_the_given_qdrant(self):
+        given = 'http://other:6333'
+        for args, url in (((), DEFAULTS.embed.qdrant_url), (('--qdrant-url', given), given)):
+            with self.subTest(args), mock.patch.dict(os.environ, {'INTEL_QDRANT_URL': ''}):
+                self.run_command(self.vectors, *args)
+                self.assertEqual(self.connected_to, url)
+
+    def run_command(self, vectors, *args) -> int:
+        with mock.patch.object(rebuild_vectors, '_mongo_target', return_value=('test', 'localhost', 27029)), \
+                mock.patch('detonator.make_db_connection'), mock.patch('intel.store.intel_db', return_value=self.db), \
+                mock.patch('intel.process.embed.FastEmbedder', return_value=FakeEmbedder(vectors.dim)), \
+                mock.patch.object(VectorStore, 'connect', return_value=vectors) as connect:
+            code = rebuild_vectors.main(['--yes', *args])
+        self.connected_to = connect.call_args.args[0]
+        return code
 
 
 class MainTest(unittest.TestCase):

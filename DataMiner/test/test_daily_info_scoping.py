@@ -11,7 +11,7 @@ class DailyInfoScopingTestCase(unittest.TestCase):
     def test_missing_ohlc_rejects_the_batch_before_database_insert(self):
         history = pd.DataFrame(
             {'Open': [1, 2], 'High': [2, 3], 'Low': [1, 2],
-             'Close': [2, float('nan')], 'Volume': [100, 200]},
+             'Close': [float('nan'), 2], 'Volume': [100, 200]},
             index=pd.DatetimeIndex(['2026-11-09', '2026-11-10']),
         )
         yticker = Mock(ticker='MSGS')

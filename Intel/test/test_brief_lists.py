@@ -149,6 +149,18 @@ class BriefListsTest(IntelDbTestCase):
         self.assertIn('减肥药 · 即将向下', rendered.text)
         self.assertIn('关注度加速 2.1 倍', rendered.text)
 
+    def test_a_call_of_a_session_scored_a_day_late_is_mailed_once(self):
+        self.rows()
+        previous_session = datetime(2026, 12, 9, 22, 0)
+        scored_the_next_evening = datetime(2026, 12, 10, 22, 16)
+        insert_new(self.db, [a_call(1, 'rise', previous_session).model_copy(
+            update={'created_at': scored_the_next_evening})])
+        mail_sent = datetime(2026, 12, 11, 1, 46)
+        brief = em.collect_close(self.db, DEFAULTS, mail_sent)
+        self.assertEqual([(c.trade_date, bool(c.late)) for c in brief.calls], [('20261209', True)])
+        next_evening = em.collect_close(self.db, DEFAULTS, mail_sent + timedelta(days=1))
+        self.assertEqual(next_evening.calls, ())
+
     def test_stale_rows_of_a_merged_theme_are_not_listed(self):
         self.rows()
         upsert(self.db, theme(4, datetime(2026, 10, 1), status='merged', merged_into=hexid('th', 1)))

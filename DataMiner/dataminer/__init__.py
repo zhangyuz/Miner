@@ -5,7 +5,7 @@ from ._episodic_pivot import (EpisodicPivotAnalyzer, EpisodicPivotCatalyst,
 from ._financial_shovel import FinancialShovel
 from ._indicators import Indicators
 from ._ishares_scraper import IsharesScraper
-from ._market_data_shovel import MarketDataShovel
+from ._market_data_shovel import MarketDataShovel, SettledBars
 from ._ticker_manager import TickerManager
 from ._trade_cal import TradeCalendarShovel
 from ._vegas_tunnel import VegasTunnel
@@ -23,6 +23,7 @@ __all__ = [
     'IsharesScraper',
     'FinancialShovel',
     'MarketDataShovel',
+    'SettledBars',
     'Ticker',
     'Balancesheet', 'CashflowTable', 'Financials', 'TradeCalendar',
     'TickerManager',

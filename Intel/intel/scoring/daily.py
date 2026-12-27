@@ -2,8 +2,10 @@
 
 The day's bars land over the evening (MinerService chain from 17:00 ET), so the round reruns every
 ``after_close.retry_minutes`` and scores each trade date once, when it is ready. The dates it considers are
-the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed and that come
-after the newest scored date (with nothing scored yet: the newest session only), oldest first. A date is
+the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed, that are
+not scored yet and that come after the oldest recorded scored date (with nothing scored yet: the newest session
+only), oldest first; so a session whose benchmark bar lands after a later session was scored is still scored.
+A date is
 scored once its round went through every live theme (``intel_state`` row ``after_close_scored``): a run
 killed partway, or with a theme that failed, leaves it due, and the rerun rewrites the rows and adds no call
 twice. From the date's last evening run on it counts as scored without the failed themes (with a note), so
@@ -197,7 +199,7 @@ class DayScorer:
 
     def cooled(self, theme: Theme) -> frozenset[str]:
         """Directions the theme was called in on the ``calls.stage_call_cooldown_sessions`` sessions before
-        the trade date."""
+        the trade date, or on a later one (a trade date scored late: the stage change was called already)."""
         window = self.settings.calls.stage_call_cooldown_sessions
         if not window:
             return frozenset()
@@ -205,7 +207,7 @@ class DayScorer:
         if not before:
             return frozenset()
         recent = find(self.db, Call, {'theme_id': theme.theme_id,
-                                      'trade_date': {'$gte': before[-window:][0], '$lt': self.trade_date}})
+                                      'trade_date': {'$gte': before[-window:][0], '$ne': self.trade_date}})
         return frozenset(c.direction for c in recent)
 
     def call(self, theme: Theme, row: ThemeMetric, previous_stage: str | None) -> None:
@@ -306,7 +308,7 @@ def due_dates(db: Database, settings: IntelSettings, now: datetime, result: Afte
     _note_today(db, today, found, now, settings, result)
     passed = [d for d in found if close_as_of(d, settings) <= now]
     done = scored_dates(db)
-    return [d for d in passed if d > done[-1]] if done else passed[-1:]
+    return [d for d in passed if d > done[0] and d not in done] if done else passed[-1:]
 
 
 def _ready(db: Database, settings: IntelSettings, trade_date: str, now: datetime,

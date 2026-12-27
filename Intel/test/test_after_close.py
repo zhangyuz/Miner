@@ -195,6 +195,15 @@ class AfterCloseTest(IntelDbTestCase):
         stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
         self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [f'{T1}:rise'])
 
+    def test_a_date_scored_late_does_not_repeat_a_later_stage_change_call(self):
+        later = Call(theme_id=T1, trade_date='20261211', as_of=AS_OF + timedelta(days=1), created_at=AS_OF,
+                     direction='rise', score=0.6, stage='emerging', reasons=['理由'], contributions={},
+                     basket=[BasketMember(symbol='AAA', weight=0.25)])
+        insert_new(self.db, [later])
+        stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
+        self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [])
+        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
+
     def test_a_rerun_of_an_older_date_leaves_the_current_stage(self):
         run_after_close_round(self.db, DEFAULTS, now=NOW)
         upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 11), stage='mainstream'))
@@ -290,6 +299,23 @@ class EveningTest(IntelDbTestCase):
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))
         self.assertEqual(result.scored, ['20261211'])
+
+    def test_a_session_whose_benchmark_bar_lands_after_a_later_one_was_scored_is_still_scored(self):
+        bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0)).scored, ['20261211'])
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(14, 6, 0)).scored, [])
+        bars(self.db, first=date(2026, 12, 10))
+        late = run_after_close_round(self.db, DEFAULTS, now=et(14, 6, 30))
+        self.assertEqual(late.scored, [TRADE])
+        self.assertEqual(scored_dates(self.db), ['20261209', TRADE, '20261211'])
+        self.assertEqual(sorted(day_rows(self.db)), [datetime(2026, 12, d) for d in (9, 10, 11)])
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(14, 7, 0)).scored, [])
+
+    def test_sessions_before_the_first_scored_one_stay_unscored(self):
+        bars(self.db, first=date(2026, 12, 10))
+        self.db['intel_state'].delete_many({})
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0)).scored, [TRADE])
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 30)).scored, [])
 
     def test_today_without_a_benchmark_bar_is_a_holiday_only_at_the_last_run(self):
         final = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))

@@ -13,7 +13,7 @@ from celery.schedules import crontab
 from minerworkers import app
 
 from intel.config import DEFAULTS
-from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES
+from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES, IntelSettings
 from intel.contracts import Alert, RoundResult, StageState
 from intel.store import find, get
 from intel.tasks import UtcCrontab, build_schedules, ingest, process, register_schedules
@@ -99,17 +99,10 @@ class ScheduleTest(unittest.TestCase):
     def test_evening_names_and_a_single_run_window(self):
         names = [e.name for e in build_schedules(DEFAULTS) if e.name.startswith('intel-after-close')]
         self.assertEqual(names, ['intel-after-close', *(f'intel-after-close-retry{n}' for n in range(1, 11))])
-        settings = DEFAULTS.model_copy(update={
-            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '17:15'})})
+        settings = IntelSettings.model_validate({'after_close': {'final_time': '17:15', 'last_run_time': '17:15'}})
         runs = [e for e in build_schedules(settings) if e.name.startswith('intel-after-close')]
         self.assertEqual([(e.name, e.schedule.hour, e.schedule.minute) for e in runs],
                          [('intel-after-close', {17}, {15})])
-
-    def test_evening_window_must_not_end_before_it_starts(self):
-        settings = DEFAULTS.model_copy(update={
-            'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '17:00'})})
-        with self.assertRaises(ValueError):
-            build_schedules(settings)
 
     def test_gdelt_daily_at_six_utc_every_day(self):
         gdelt = {e.name: e for e in build_schedules(DEFAULTS)}['intel-gdelt']

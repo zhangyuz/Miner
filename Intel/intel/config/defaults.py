@@ -1230,12 +1230,19 @@ class IntelSettings(Section):
     replay: ReplayCfg = ReplayCfg()
 
     def evening_runs(self) -> list[str]:
-        """The HH:MM times (ET) of the after-close and grading runs of one evening."""
+        """The HH:MM times (ET) of the after-close and grading runs of one evening; the last one is at
+        ``after_close.last_run_time`` whatever the spacing (a holiday is only told then)."""
         first, last = self.cadence.after_close_time, self.after_close.last_run_time
         start, end = (int(t[:2]) * 60 + int(t[3:]) for t in (first, last))
-        if end < start:
-            raise ValueError(f'evening runs end at {last}, before they start at {first}')
-        return [f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end + 1, self.after_close.retry_minutes)]
+        return [*(f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end, self.after_close.retry_minutes)), last]
+
+    @model_validator(mode='after')
+    def _evening_in_order(self) -> IntelSettings:
+        first, final, last = self.cadence.after_close_time, self.after_close.final_time, self.after_close.last_run_time
+        if not first <= final <= last:
+            raise ValueError(f'cadence.after_close_time ({first}) <= after_close.final_time ({final}) <= '
+                             f'after_close.last_run_time ({last}) must hold')
+        return self
 
     @model_validator(mode='after')
     def _item_vectors_outlive_their_readers(self) -> IntelSettings:

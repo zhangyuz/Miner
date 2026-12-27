@@ -196,6 +196,9 @@ class VectorStore:
                 if field_name not in have:
                     self.client.create_payload_index(name, field_name, field_schema=schema)
 
+    def exists(self) -> bool:
+        return self.client.collection_exists(self.items)
+
     def _alias_targets(self) -> dict[str, str]:
         return {a.alias_name: a.collection_name for a in self.client.get_aliases().aliases
                 if a.alias_name in (self.items, self.themes)}

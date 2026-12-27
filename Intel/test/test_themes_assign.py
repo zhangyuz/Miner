@@ -2,11 +2,12 @@
 
 Vectors are crafted unit vectors written straight into the test Qdrant, so every cosine is exact."""
 import unittest
+import weakref
 from datetime import timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import StageState, Story, utcnow
+from intel.contracts import Item, StageState, Story, utcnow
 from intel.llm.fake import FakeLLM
 from intel.process.embed import claim_rebuild_lease
 from intel.store import find, get
@@ -71,6 +72,29 @@ class HelpersTest(ThemeDbTest):
         self.assertNotIn(sid(3), got)
         capped = story_vectors(self.db, self.vectors, [sid(1)], max_items=1)
         self.assertVec(capped[sid(1)], e(1))                    # the newest items
+
+    def test_story_vectors_hold_one_batch_of_item_vectors_at_a_time(self):
+        class Vector(list):
+            __hash__ = object.__hash__
+        alive, most, requests = weakref.WeakSet(), [], []
+
+        class Store:
+            def item_vectors(self, ids):
+                requests.append(len(ids))
+                got = {i: Vector(e(int(i[2:]) % 3)) for i in ids}
+                alive.update(got.values())
+                most.append(len(alive))
+                return got
+        members = {sid(n): [Item(item_id=f'x:{100 * n + k}', kind='tweet', source_key='xlist:L1', published_at=T0,
+                                 fetched_at=T0, text='t') for k in range(4)] for n in range(1, 8)}
+        with mock.patch.object(assign_mod, '_ITEM_VECTORS_PER_QDRANT_REQUEST', 6):
+            got = assign_mod._vectors_from_members(Store(), members, max_items=4)
+        self.assertEqual(sorted(got), sorted(members))
+        for story_id, items in members.items():
+            self.assertVec(got[story_id], mean_vector([e(int(i.item_id[2:]) % 3) for i in items]))
+        self.assertEqual(sum(requests), 28)
+        self.assertLessEqual(max(requests), 6)
+        self.assertLessEqual(max(most), 6 + 4)
 
     def test_centroid_matches_rebuild(self):
         th = self.theme(1, e(0))

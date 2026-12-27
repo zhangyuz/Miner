@@ -211,6 +211,30 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertEqual(len(self.physical()), 2)
 
 
+    def test_the_command_repairs_an_index_of_another_vector_size(self):
+        save_items(self.db, [tweet(1, 'alpha beta'), tweet(2, 'gamma delta')])
+        smaller = VectorStore(self.qdrant, DIM // 2, prefix=self.qprefix)
+        with self.assertRaises(RuntimeError):
+            smaller.ensure_collections()
+        self.assertEqual(self.run_command(smaller), 0)
+        smaller.ensure_collections()
+        self.assertEqual(sorted(k for k, _, _ in smaller.scroll_items()), ['x:1', 'x:2'])
+        self.assertEqual(len(self.physical()), 2)
+
+    def test_the_command_builds_the_first_index(self):
+        save_items(self.db, [tweet(1, 'alpha beta')])
+        self.vectors.drop_collections()
+        self.assertEqual(self.run_command(self.vectors), 0)
+        self.assertEqual(self.live_ids(), ['x:1'])
+
+    def run_command(self, vectors) -> int:
+        with mock.patch.object(rebuild_vectors, '_mongo_target', return_value=('test', 'localhost', 27029)), \
+                mock.patch('detonator.make_db_connection'), mock.patch('intel.store.intel_db', return_value=self.db), \
+                mock.patch('intel.process.embed.FastEmbedder', return_value=FakeEmbedder(vectors.dim)), \
+                mock.patch.object(VectorStore, 'connect', return_value=vectors):
+            return rebuild_vectors.main(['--yes'])
+
+
 class MainTest(unittest.TestCase):
 
     def test_refuses_without_yes_before_connecting(self):

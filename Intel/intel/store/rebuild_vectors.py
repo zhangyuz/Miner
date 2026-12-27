@@ -11,7 +11,8 @@ How it stays safe:
 - **Live index untouched until complete.** Everything is built into new versioned collections
   (``intel_items_<version>``, ``intel_themes_<version>``). One atomic alias update then points
   ``intel_items``/``intel_themes`` at them, and the old collections are deleted after the switch.
-  On failure the new collections are dropped and the live index is unchanged.
+  On failure the new collections are dropped and the live index is unchanged. The live index may be missing or
+  hold another vector size (a model change): only the new collections have to fit the configured one.
 - **Mongo is never rewritten.** Invariant: every item whose ``embedded_at`` is set has a point in
   the live index. The rebuild embeds exactly those items (plus, in a catch-up pass, any marked
   while it ran), so the invariant holds before and after the swap. Pending items stay pending and
@@ -229,12 +230,11 @@ def main(argv: list[str] | None = None) -> int:
     cfg = settings.embed
     url = args.qdrant_url or qdrant_url(cfg.qdrant_url)
     vectors = VectorStore.connect(url, cfg.dim, cfg.qdrant_timeout_s)
-    vectors.ensure_collections()
     items = db[SPECS[Item].name]
     print(f'rebuild_vectors: qdrant {url}; items {items.count_documents({})} '
           f'({items.count_documents({"embedded_at": {"$ne": None}})} embedded); '
           f'themes {db[SPECS[Theme].name].count_documents({})}; '
-          f'live item points {vectors.count_items()}; model {cfg.model}', file=sys.stderr)
+          f'live item points {vectors.count_items() if vectors.exists() else 0}; model {cfg.model}', file=sys.stderr)
     result = rebuild(db, settings, FastEmbedder(cfg), vectors)
     for err in result.errors:
         log.error('%s', err)

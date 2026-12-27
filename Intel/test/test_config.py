@@ -50,6 +50,25 @@ class ConfigTest(IntelDbTestCase):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 save_overrides(self.db, overrides)
 
+    def test_evening_times_out_of_order_are_rejected(self):
+        for overrides in ({'after_close': {'last_run_time': '17:00'}}, {'after_close': {'last_run_time': '21:30'}},
+                          {'after_close': {'final_time': '17:00'}}, {'after_close': {'final_time': '22:30'}},
+                          {'cadence': {'after_close_time': '22:00'}}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError) as ctx:
+                save_overrides(self.db, overrides)
+            self.assertIn('last_run_time', str(ctx.exception))
+        self.assertEqual(self.db[SETTINGS_COLLECTION].count_documents({}), 0)
+        save_overrides(self.db, {'cadence': {'after_close_time': '18:00'},
+                                 'after_close': {'final_time': '18:00', 'last_run_time': '18:00'}})
+        self.assertEqual(load_settings(self.db).evening_runs(), ['18:00'])
+
+    def test_the_last_evening_run_is_always_at_its_time(self):
+        for retry, runs in ((30, ['21:15', '21:45', '22:15']), (40, ['21:15', '21:55', '22:15'])):
+            with self.subTest(retry=retry):
+                save_overrides(self.db, {'cadence': {'after_close_time': '21:15'},
+                                         'after_close': {'retry_minutes': retry}})
+                self.assertEqual(load_settings(self.db).evening_runs(), runs)
+
     def test_cap_override_applies(self):
         save_overrides(self.db, {'llm': {'daily_usd_caps': {'annotate': 0.5}}})
         self.assertEqual(load_settings(self.db).llm.cap_for('annotate'), 0.5)

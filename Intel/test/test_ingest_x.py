@@ -23,7 +23,7 @@ from intel.config import DEFAULTS
 from intel.config.defaults import XCfg
 from intel import store
 from intel.ingest import x as x_module
-from intel.contracts import Item, Source, XAuthor, utcnow
+from intel.contracts import Item, Source, StageState, XAuthor, utcnow
 from intel.ingest.x import (DISABLED, collect_list, make_api, parse_accounts, pool_db_path,
                             run_x_round, sync_accounts, tweet_authors, tweet_to_items)
 
@@ -689,13 +689,25 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertIn(f'refused {NEW_ID} as well', result.errors[0])
         self.assertEqual((x_query.query_id_in_use(self.db), self.cursor(LIST_KEY)), (PINNED, '10'))
 
+    def published(self):
+        return store.get(self.db, StageState, name=x_query.CHECK_STATE).data['published']
+
+    def test_a_newer_id_found_by_the_weekly_check_is_logged(self):
+        self.add_list(LIST_KEY)
+        for published, logged in ((NEW_ID, True), (PINNED, False)):
+            x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
+            with self.subTest(published), self.assertLogs(x_module.log, level='INFO') as logs:
+                x_module.log.info('round')
+                self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(published))
+            self.assertEqual(f"X's current list query id is {NEW_ID}" in '\n'.join(logs.output), logged)
+
     def test_the_round_looks_up_xs_current_id_once_a_week(self):
         self.add_list(LIST_KEY)
         x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
         result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
         self.assertTrue(result.ok, result.errors)
         self.fetch.assert_called_once()
-        self.assertEqual(x_query.last_published(self.db), NEW_ID)
+        self.assertEqual(self.published(), NEW_ID)
         self.assertEqual(x_query.query_id_in_use(self.db), PINNED)
         self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
         self.fetch.assert_not_called()
@@ -705,13 +717,13 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
         self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=table(NEW_ID))
         self.fetch.assert_called_once()
-        self.assertEqual(x_query.last_published(self.db), NEW_ID)
+        self.assertEqual(self.published(), NEW_ID)
 
     def test_a_switch_replaces_the_id_the_weekly_check_saw(self):
         self.add_list(LIST_KEY)
         x_query.record_check(self.db, 'EarlierSynthQueryId_1', utcnow())
         self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=table(NEW_ID))
-        self.assertEqual(x_query.last_published(self.db), NEW_ID)
+        self.assertEqual(self.published(), NEW_ID)
         self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
 
     def test_the_table_is_read_where_the_soft_time_limit_can_stop_it(self):
@@ -739,7 +751,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
             result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=TimeoutError('slow'))
         self.assertEqual((result.ok, result.saved), (True, 1))
         self.assertIn('weekly query id check: query table: TimeoutError: slow', '\n'.join(logs.output))
-        self.assertIsNone(x_query.last_published(self.db))
+        self.assertIsNone(self.published())
         self.assertFalse(x_query.check_due(self.db, DEFAULTS, utcnow()))
 
     def test_a_refusal_after_the_switch_names_the_new_id(self):

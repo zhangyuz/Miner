@@ -9,7 +9,8 @@ CLI refuses port 27017 (on the host that is the production server) unless ``MONG
 ``MONGO_PORT`` is set explicitly, e.g. ``MONGO_PORT=27028 MONGO_DB=scratch`` for a test server.
 
 Adding a source that exists updates its name/url/languages only; seeding never touches a stored
-source. The user's ``enabled``/``flash``/``weight`` choices change only through the setters.
+source. The user's ``enabled``/``flash``/``weight``/``fetch_minutes``/``stale_hours`` choices change only through the
+setters.
 """
 from __future__ import annotations
 
@@ -100,6 +101,23 @@ def set_weight(db: Database, key: str, weight: float) -> bool:
     return set_fields(db, Source, {'key': key}, weight=weight)
 
 
+def _require_feed(key: str) -> None:
+    if not key.startswith(f'{_PREFIX[SourceKind.RSS]}:'):
+        raise ValueError(f'{key} is not an RSS feed')
+
+
+def set_fetch_minutes(db: Database, key: str, minutes: int | None) -> bool:
+    """How often a feed is asked, at most (1 to 1440 minutes); None: in every news round."""
+    _require_feed(key)
+    return set_fields(db, Source, {'key': key}, fetch_minutes=minutes)
+
+
+def set_stale_hours(db: Database, key: str, hours: int | None) -> bool:
+    """How long a feed may go without a newer entry; None: ``news.stale_feed_hours``."""
+    _require_feed(key)
+    return set_fields(db, Source, {'key': key}, stale_hours=hours)
+
+
 def list_sources(db: Database, kind: SourceKind | str | None = None) -> list[Source]:
     flt = {} if kind is None else {'kind': SourceKind(kind).value}
     return find(db, Source, flt, sort=[('key', 1)])
@@ -114,9 +132,8 @@ def enabled_sources(db: Database, kind: SourceKind | str) -> list[Source]:
 def seed_defaults(db: Database, settings: IntelSettings) -> list[str]:
     """Insert the default RSS feeds that are not stored yet. Returns the keys inserted."""
     now = utcnow()
-    missing = [Source(key=source_key(SourceKind.RSS, slug), kind=SourceKind.RSS, name=name, url=url,
-                      flash=flash, added_at=now)
-               for slug, (name, url, flash) in settings.news.default_feeds.items()
+    missing = [Source(key=source_key(SourceKind.RSS, slug), kind=SourceKind.RSS, added_at=now, **feed.model_dump())
+               for slug, feed in settings.news.default_feeds.items()
                if get(db, Source, key=f'rss:{slug}') is None]
     insert_new(db, missing)
     return [s.key for s in missing]
@@ -136,6 +153,10 @@ def resolve_youtube_channel(handle: str, cfg: NewsCfg, get: Callable = requests.
     if channel_id is None:
         raise ValueError(f'no channel id found for {handle!r}')
     return channel_id
+
+
+def _number_or_default(text: str) -> int | None:
+    return None if text == 'default' else int(text)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -161,6 +182,11 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument('--lang', default='', help='comma-separated transcript languages, preferred first')
     for cmd in ('enable', 'disable', 'flash', 'unflash'):
         sub.add_parser(cmd).add_argument('key')
+    for cmd, what in (('fetch-every', 'ask a feed at most every so many minutes'),
+                      ('stale-after', 'count a feed as failed after so many hours without a newer entry')):
+        a = sub.add_parser(cmd, help=f'{what}, or "default"')
+        a.add_argument('key')
+        a.add_argument('number', type=_number_or_default)
     a = sub.add_parser('weight', help='set a source weight (0-5)')
     a.add_argument('key')
     a.add_argument('weight', type=float)
@@ -170,7 +196,9 @@ def _parser() -> argparse.ArgumentParser:
 def _print_sources(rows: Sequence[Source]) -> None:
     for s in rows:
         flags = ('on ' if s.enabled else 'off') + (' flash' if s.flash else '      ')
-        print(f'{s.key:<40} {s.kind:<9} {flags} w={s.weight:<4g} {s.name}  {s.url}')
+        own = ''.join((f' every {s.fetch_minutes} min' if s.fetch_minutes else '',
+                       f' stale after {s.stale_hours} h' if s.stale_hours else ''))
+        print(f'{s.key:<40} {s.kind:<9} {flags} w={s.weight:<4g}{own} {s.name}  {s.url}')
     print(f'{len(rows)} source(s)')
 
 
@@ -199,11 +227,13 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
                     name = handle
             langs = [x.strip() for x in args.lang.split(',') if x.strip()]
             added = add_source(db, SourceKind.YOUTUBE, ident, name=name, languages=langs)
-        case 'enable' | 'disable' | 'flash' | 'unflash' | 'weight':
+        case 'enable' | 'disable' | 'flash' | 'unflash' | 'weight' | 'fetch-every' | 'stale-after':
             setter = {'enable': lambda k: set_enabled(db, k, True),
                       'disable': lambda k: set_enabled(db, k, False),
                       'flash': lambda k: set_flash(db, k, True),
                       'unflash': lambda k: set_flash(db, k, False),
+                      'fetch-every': lambda k: set_fetch_minutes(db, k, args.number),
+                      'stale-after': lambda k: set_stale_hours(db, k, args.number),
                       'weight': lambda k: set_weight(db, k, args.weight)}[args.cmd]
             if not setter(args.key):
                 print(f'no source {args.key!r}', file=sys.stderr)

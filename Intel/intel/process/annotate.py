@@ -213,7 +213,10 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
         if len(flying) >= cfg.max_in_flight_items:
             log.info('annotate submit: %d items in flight (max_in_flight_items %d); waiting',
                      len(flying), cfg.max_in_flight_items)
-            result.skip('annotate submit: max_in_flight_items in flight; waiting for collection')
+            since = client.in_flight_since()
+            if since is not None and now - since > timedelta(hours=cfg.slow_batch_hours):
+                result.skip(f'annotate submit: new items wait for a batch that Claude has been working on for more '
+                            f'than {cfg.slow_batch_hours} hours')
             return
         query = _eligible(settings, now)
         query['item_id'] = {'$nin': sorted(flying | tried)}

@@ -16,6 +16,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from intel import sources
 from intel.config import DEFAULTS
 from intel.contracts import Item, Source
+from intel.health import skip_note_key
 from intel.ingest import news
 from intel.store import find
 
@@ -34,8 +35,8 @@ def sha1(value: str) -> str:
     return hashlib.sha1(value.encode()).hexdigest()
 
 
-def source(key='rss:example', name='Example Markets') -> Source:
-    return Source(key=key, kind='rss', name=name, url='https://www.example.com/rss', added_at=NOW)
+def source(key='rss:example', name='Example Markets', **kwargs) -> Source:
+    return Source(key=key, kind='rss', name=name, url='https://www.example.com/rss', added_at=NOW, **kwargs)
 
 
 def items_of(name: str, cfg=CFG, now=NOW, src=None):
@@ -163,6 +164,35 @@ class MappingTest(unittest.TestCase):
         cfg = CFG.model_copy(update={'max_text_chars': 8})
         first = items_of('rss_basic.xml', cfg=cfg)[0]
         self.assertEqual(first.text, 'Body & m')
+
+    def test_a_feeds_own_stale_limit_replaces_the_usual_one(self):
+        newest = max(i.published_at for i in items_of('rss_basic.xml'))
+        for own in (336, 24):
+            slow = source(stale_hours=own)
+            with self.subTest(own=own):
+                limit = newest + timedelta(hours=own)
+                self.assertTrue(items_of('rss_basic.xml', now=limit, src=slow))
+                with self.assertRaisesRegex(ValueError, 'stale'):
+                    items_of('rss_basic.xml', now=limit + timedelta(seconds=1), src=slow)
+
+    def test_entries_older_than_the_age_limit_are_left_out(self):
+        limit = timedelta(days=CFG.max_entry_age_days)
+        body = feed(*(f'<title>{title}</title><guid>{title}</guid>'
+                      f'<pubDate>{NOW - limit - late:%a, %d %b %Y %H:%M:%S} GMT</pubDate>'
+                      for title, late in (('Just in', timedelta(0)), ('Too old', timedelta(seconds=1)),
+                                          ('Years old', timedelta(days=4000)))),
+                    '<title>No date</title><guid>n</guid>')
+        got = news.entries_to_items(news.parse_feed(body), source(stale_hours=1000), CFG, NOW)
+        self.assertEqual({i.title for i in got}, {'Just in', 'No date'})
+
+    def test_a_feed_whose_entries_cannot_be_read_fails(self):
+        nameless = '<title>Neither id nor link</title>'
+        with self.assertLogs(news.__name__, level='WARNING'), self.assertRaisesRegex(ValueError, 'can be read'):
+            news.entries_to_items(news.parse_feed(feed(nameless)), source(), CFG, NOW)
+        with self.assertLogs(news.__name__, level='WARNING'):
+            body = feed(nameless, '<title>Good news</title><guid>g</guid>')
+            got = news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
+        self.assertEqual([i.title for i in got], ['Good news'])
 
     def test_garbage_raises(self):
         for body in (b'<html><body>Access denied</body></html>', b'not xml at all {',
@@ -308,17 +338,81 @@ class RoundTest(IntelDbTestCase):
         self.add('basic', fixture('rss_basic.xml'))
         with self.assertLogs(news.__name__, level='WARNING') as logs:
             result = self.run_round()
-        self.assertEqual((result.ok, result.errors, result.skipped),
-                         (True, [], [news.FEED_FAILED_NOTE]))
+        self.assertEqual((result.ok, result.errors, result.skipped), (True, [], []))
         self.assertEqual(result.saved, 3)
         self.assertIn('rss:down', '\n'.join(logs.output))
+
+    def test_a_feed_that_keeps_failing_is_named_after_a_while(self):
+        self.add('down', requests.ConnectionError('connection refused'))
+        self.add('gone', b'<html><body>404</body></html>')
+        self.add('basic', fixture('rss_basic.xml'))
+        limit = CFG.failing_note_hours
+        self.run_at(0)
+        self.assertEqual(self.run_at(limit - 0.1).skipped, [])
+        notes = self.run_at(limit).skipped
+        named = [slug for slug in ('down', 'gone', 'basic') if f' {slug} ' in ' '.join(notes)]
+        self.assertEqual(named, ['down', 'gone'])
+        self.assertEqual(len({skip_note_key(note) for note in notes}), 2)
+        self.assertNotIn('refused', ' '.join(notes))
+
+    def test_a_feed_that_works_again_is_not_named(self):
+        self.add('shaky', requests.ConnectionError('connection refused'))
+        self.add('basic', fixture('rss_basic.xml'))
+        url = 'https://feeds.example.com/shaky.xml'
+        self.run_at(0)
+        self.bodies[url] = fixture('google_news.xml')
+        self.run_at(1)
+        self.bodies[url] = requests.ConnectionError('connection refused')
+        self.run_at(2)
+        self.assertEqual(self.run_at(CFG.failing_note_hours).skipped, [])
+        self.assertIn('shaky', self.run_at(CFG.failing_note_hours + 2).skipped[0])
+
+    def refuse(self, *slugs):
+        for slug in slugs:
+            self.bodies[f'https://feeds.example.com/{slug}.xml'] = requests.ConnectionError('network unreachable')
+
+    def recover(self, *slugs):
+        for slug in slugs:
+            self.bodies[f'https://feeds.example.com/{slug}.xml'] = fixture('rss_basic.xml')
+
+    def test_after_an_outage_of_every_feed_none_is_named(self):
+        self.add('basic', fixture('rss_basic.xml'))
+        self.add('slow', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:slow', 30)
+        hours = CFG.failing_note_hours + 1
+        self.refuse('slow')
+        self.run_at(0)
+        self.refuse('basic')
+        for half_hour in range(1, 2 * hours):
+            self.assertEqual(self.run_at(half_hour / 2).skipped, [])
+        self.recover('basic')
+        self.assertEqual(self.run_at(hours).skipped, [])
+        self.recover('slow')
+        self.assertEqual([self.run_at(hours + late).skipped for late in (0.1, 0.5, 0.6)], [[], [], []])
+
+    def test_one_failed_request_is_not_a_failing_feed(self):
+        self.add('daily', requests.ConnectionError('connection refused'))
+        self.add('basic', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:daily', 1440)
+        self.run_at(0)
+        self.assertEqual(self.run_at(23).skipped, [])
+        self.assertIn('daily', self.run_at(24).skipped[0])
+
+    def test_the_note_of_failing_feeds_stays_while_a_slow_one_is_not_asked(self):
+        self.add('slow', requests.ConnectionError('connection refused'))
+        self.add('basic', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:slow', 60)
+        self.run_at(0)
+        notes = self.run_at(CFG.failing_note_hours).skipped
+        self.assertEqual(self.run_at(CFG.failing_note_hours + 0.5).skipped, notes)
+        self.assertEqual(self.fetched.count('https://feeds.example.com/slow.xml'), 2)
 
     def test_html_body_fails_source(self):
         self.add('wall', b'<!DOCTYPE html><html><body><h1>Are you a robot?</h1></body></html>')
         self.add('basic', fixture('rss_basic.xml'))
         with self.assertLogs(news.__name__, level='WARNING') as logs:
             result = self.run_round()
-        self.assertEqual((result.ok, result.skipped), (True, [news.FEED_FAILED_NOTE]))
+        self.assertEqual((result.ok, result.skipped), (True, []))
         self.assertIn('rss:wall', '\n'.join(logs.output))
         self.assertEqual(result.saved, 3)
 
@@ -335,12 +429,100 @@ class RoundTest(IntelDbTestCase):
 
     def test_a_feed_without_entries_is_no_failure(self):
         self.add('quiet', feed())
-        result = self.run_round()
-        self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, []))
+        self.add('basic', fixture('rss_basic.xml'))
+        with self.assertLogs(news.__name__, level='INFO') as logs:
+            result = self.run_round()
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 3, []))
+        self.assertEqual([line.split(':', 2)[2] for line in logs.output], ['rss:quiet: the feed has no entries'])
 
     def run_at(self, hours):
         with mock.patch.object(news, 'utcnow', return_value=NOW + timedelta(hours=hours)):
             return news.run_news_round(self.db, DEFAULTS, fetch=self.fetch)
+
+    def asked(self, slug):
+        return self.fetched.count(f'https://feeds.example.com/{slug}.xml')
+
+    def test_a_feed_is_asked_at_its_own_interval(self):
+        self.add('slow', fixture('google_news.xml'))
+        self.add('basic', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:slow', 15)
+        for minutes in range(0, 35, 5):
+            self.run_at(minutes / 60)
+        self.assertEqual((self.asked('slow'), self.asked('basic')), (3, 7))
+
+    def test_a_round_that_starts_a_little_early_still_asks(self):
+        self.add('slow', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:slow', 15)
+        self.run_at(0)
+        half_a_round_early = 12.5
+        self.run_at((half_a_round_early - 0.1) / 60)
+        self.assertEqual(self.asked('slow'), 1)
+        self.run_at(half_a_round_early / 60)
+        self.assertEqual(self.asked('slow'), 2)
+
+    def test_a_failed_feed_waits_for_its_interval_too(self):
+        self.add('refusing', requests.HTTPError('429 Client Error: Too Many Requests'))
+        self.add('basic', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:refusing', 60)
+        for minutes in (0, 5, 55, 60):
+            self.run_at(minutes / 60)
+        self.assertEqual(self.asked('refusing'), 2)
+
+    def test_a_round_ended_by_its_time_limit_remembers_which_feeds_it_asked(self):
+        self.add('slow', requests.HTTPError('429 Client Error: Too Many Requests'))
+        self.add('hanging', SoftTimeLimitExceeded())
+        sources.set_fetch_minutes(self.db, 'rss:slow', 60)
+        for minutes in (0, 5):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                self.run_at(minutes / 60)
+        self.assertEqual((self.asked('slow'), self.asked('hanging')), (1, 2))
+
+    def test_a_round_in_which_no_feed_is_due_is_as_good_as_the_last_one(self):
+        self.add('slow', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:slow', 60)
+        self.run_at(0)
+        result = self.run_at(5 / 60)
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, []))
+        self.refuse('slow')
+        self.assertFalse(self.run_at(1).ok)
+        since_16_utc = ['no feed has worked since 2026-12-13 16:00 UTC']
+        self.assertEqual(self.run_at(65 / 60).errors, since_16_utc)
+        self.assertIn('unreachable', self.run_at(2).errors[0])
+        self.assertEqual(self.run_at(125 / 60).errors, since_16_utc)
+        self.recover('slow')
+        self.assertTrue(self.run_at(3).ok)
+        self.assertTrue(self.run_at(185 / 60).ok)
+
+    def test_a_dead_feed_asked_alone_does_not_fail_the_round_while_slower_ones_work(self):
+        self.add('dead', requests.ConnectionError('connection refused'))
+        self.add('slow', fixture('rss_basic.xml'))
+        sources.set_fetch_minutes(self.db, 'rss:slow', 60)
+        self.run_at(0)
+        self.assertTrue(self.run_at(5 / 60).ok)
+        self.refuse('slow')
+        self.assertFalse(self.run_at(1).ok)
+        self.assertFalse(self.run_at(65 / 60).ok)
+
+    def test_an_outage_ends_with_the_last_failing_feed_switched_off(self):
+        self.add('dead', requests.ConnectionError('connection refused'))
+        self.assertFalse(self.run_at(0).ok)
+        sources.set_enabled(self.db, 'rss:dead', False)
+        self.assertTrue(self.run_at(1).ok)
+
+    def test_a_feed_without_entries_has_its_own_stale_limit(self):
+        self.add('quiet', feed())
+        sources.set_stale_hours(self.db, 'rss:quiet', 200)
+        self.run_at(0)
+        self.assertTrue(self.run_at(200).ok)
+        self.assertIn('no entries since', self.run_at(201).errors[0])
+
+    def test_a_feed_switched_off_starts_anew(self):
+        self.add('quiet', feed())
+        self.run_at(0)
+        sources.set_enabled(self.db, 'rss:quiet', False)
+        self.run_at(1)
+        sources.set_enabled(self.db, 'rss:quiet', True)
+        self.assertTrue(self.run_at(CFG.stale_feed_hours + 2).ok)
 
     def test_a_feed_without_entries_for_as_long_as_a_stale_one_counts_as_failed(self):
         self.add('quiet', feed())

@@ -328,17 +328,6 @@ def check_settings(db: Database, settings: IntelSettings, now: datetime,
     return [alert] if alert is not None else []
 
 
-def _x_query_message(published: str, in_use: str, pinned: str, now: datetime) -> tuple[str, str]:
-    subject = 'Intel: X changed its list query id'
-    body = (f'X\'s web client reads list timelines under query id {published}; the X collector sends {in_use} '
-            f'(twscrape pins {pinned}).\n'
-            'Lists are still read while X accepts the old id. When X refuses it, the collector switches to '
-            'X\'s current id by itself and says so in a skipped note. A twscrape release with the new id '
-            'settles it for good.\n'
-            f'Checked: {_fmt(now)}\nThis is mailed once per id.\n')
-    return subject, body
-
-
 def _x_table_message(since: datetime, table_url: str, now: datetime) -> tuple[str, str]:
     subject = 'Intel: the X query id table cannot be read'
     body = (f'The public table of X\'s query ids has not been readable since {_fmt(since)}.\n'
@@ -351,21 +340,16 @@ def _x_table_message(since: datetime, table_url: str, now: datetime) -> tuple[st
 
 def check_x_query(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                   receivers: list[str] | None = None) -> list[Alert]:
-    """Mail once per X list query id, found by the X round's weekly check, that the collector does not send, and
-    once per time the table of ids cannot be read for a whole check interval. No network here: a failed mail is
-    sent again in the next rounds. Returns the alert sent or attempted."""
+    """Mail once per time the table of X's query ids cannot be read for a whole check interval. No network here: a
+    failed mail is sent again in the next rounds. Returns the alert sent or attempted. A new id at X needs no mail:
+    the collector switches by itself when X refuses the old one, and its skipped note tells that."""
     from intel.ingest import x_query  # pylint: disable=import-outside-toplevel
-    seen, in_use = x_query.last_published(db), x_query.query_id_in_use(db)
     unreadable_since = x_query.table_unreadable_since(db, settings)
-    if unreadable_since is not None:
-        event = f'x:query-table:{unreadable_since.isoformat()}'
-        message = _x_table_message(unreadable_since, settings.x.query_table_url, now)
-    elif seen is not None and seen != in_use:
-        event, message = f'x:query:{seen}', _x_query_message(seen, in_use, x_query.PINNED, now)
-    else:
+    if unreadable_since is None:
         return []
     receivers = mail_receivers() if receivers is None else receivers
-    alert = _deliver(db, alert_id(AlertKind.HEALTH, event), 'x:query', *message, now, receivers,
+    alert = _deliver(db, alert_id(AlertKind.HEALTH, f'x:query-table:{unreadable_since.isoformat()}'), 'x:query',
+                     *_x_table_message(unreadable_since, settings.x.query_table_url, now), now, receivers,
                      RoundMail.of(send, settings), _resend_after(settings))
     return [alert] if alert is not None else []
 

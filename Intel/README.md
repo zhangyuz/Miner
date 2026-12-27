@@ -24,7 +24,8 @@ Tests: `cd Intel/test && PYTHON=/path/to/python ./run.sh [module]` (needs the te
   for longer than its threshold sends one email (`INTEL_MAIL_RECEIVERS`, comma list; unset → log only), and one
   more when it recovers; the pre-market brief and close report alert when their last weekday slot is
   `health.daily_stale_minutes` past without a successful round. A collector round is ok while any source
-  works (failed sources are a skipped note). Skipped notes are mailed at most once per stage, note and UTC day.
+  works (failed sources are a skipped note; a news feed only after `news.failing_note_hours`). Skipped notes are
+  mailed at most once per stage, note and UTC day.
 - Logs: `docker logs miner-intel` (stdout, json-file capped at 5 × 20 MB). Beat state: volume `intel-data` →
   `/home/miner/intel/celerybeat-schedule`. Embedding model cache: volume `intel-models` → `/home/miner/models`.
 - Environment (in `Deploy/.env`, passed explicitly by `Deploy/compose.yaml`): `MAIL_SENDER`, `MAIL_SENDER_PWD`,

@@ -1,6 +1,7 @@
 """Qdrant adapter against the test Qdrant (127.0.0.1:6343), per-test collection prefix."""
 import math
 import socket
+import struct
 import threading
 import time
 import unittest
@@ -11,6 +12,7 @@ from unittest import mock
 
 import httpcore
 from qdrant_client.http import models as qm
+from qdrant_client.http.exceptions import ResponseHandlingException
 
 from intel.store.vectors import (ITEMS, THEMES, ItemPoint, VectorStore, item_point_id, prune_items,
                                  theme_point_id)
@@ -65,10 +67,17 @@ class HarnessConnectionTest(IntelQdrantTestCase):
 
 
 class _Collections(BaseHTTPRequestHandler):
-    """A Qdrant without collections that never closes a connection on its own."""
+    """A Qdrant without collections that never closes a connection on its own, but ends it without an answer for
+    each of ``server.losses``: closed, or reset."""
     protocol_version = 'HTTP/1.1'
 
     def do_GET(self):  # pylint: disable=invalid-name
+        if self.path == '/collections' and self.server.losses:
+            if self.server.losses.pop() == 'reset':
+                self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+                self.connection.close()
+            self.close_connection = True
+            return
         body = b'{"result": {"collections": []}, "status": "ok", "time": 0}'
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
@@ -84,11 +93,25 @@ class ConnectionTest(unittest.TestCase):
 
     def setUp(self):
         server = ThreadingHTTPServer(('127.0.0.1', 0), _Collections)
-        server.daemon_threads = True
+        server.daemon_threads, server.losses, self.server = True, [], server
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.url = f'http://127.0.0.1:{server.server_port}'
+
+    def test_a_request_lost_without_an_answer_is_sent_once_more(self):
+        client = VectorStore.connect(self.url, DIM).client
+        self.addCleanup(client.close)
+        for loss in ('closed', 'reset'):
+            with self.subTest(loss):
+                client.get_collections()
+                self.server.losses.append(loss)
+                with self.assertLogs('intel.store.vectors', level='WARNING'):
+                    self.assertEqual(client.get_collections().collections, [])
+                self.server.losses.extend([loss, loss])
+                with self.assertRaises(ResponseHandlingException), \
+                        self.assertLogs('intel.store.vectors', level='WARNING'):
+                    client.get_collections()
 
     def test_a_connection_is_used_again_but_not_when_the_server_may_be_closing_it(self):
         """The client's version check connects from a thread of its own and is not counted."""

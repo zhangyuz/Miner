@@ -359,9 +359,8 @@ class _QueryId:
         return ''
 
     def weekly_check(self) -> None:
-        """Every ``x.query_check_days``: keep X's current id for the health round. A lookup after a refusal
-        is kept at once, found or not, so the table is read once a round and the health round never compares with
-        an id older than the one in use.
+        """Every ``x.query_check_days``: look up X's current id, so that an unreadable table is known before the id
+        is needed. A lookup after a refusal counts as the check, found or not.
 
         The table is read in the round's own thread, where Celery's soft time limit can stop a slow download.
         """
@@ -375,6 +374,8 @@ class _QueryId:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log.warning('x round: weekly query id check: %s', exc)
+        if published not in (None, self.id):
+            log.info("X's current list query id is %s; lists are still read under %s", published, self.id)
         x_query.record_check(self.db, published, now)
 
     def accepted(self) -> None:

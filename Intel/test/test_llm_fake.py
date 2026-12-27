@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from intel.contracts import Item
+from intel.contracts import Item, utcnow
 from intel.llm import LLMClient
 from intel.llm.base import Outcome
 from intel.llm.fake import FakeLLM
@@ -31,6 +31,16 @@ def _collect_all(fake):
 
 
 class FakeLLMTest(unittest.TestCase):
+    def test_in_flight_since_the_oldest_open_batch(self):
+        fake = FakeLLM(synthesize_missing=True)
+        self.assertIsNone(fake.in_flight_since())
+        before = utcnow()
+        fake.submit_annotations([_item('x:1')])
+        first = fake.in_flight_since()
+        self.assertTrue(before <= first <= utcnow())
+        fake.submit_annotations([_item('x:2')])
+        self.assertEqual(fake.in_flight_since(), first)
+
     def test_fake_satisfies_protocol(self):
         self.assertIsInstance(FakeLLM(), LLMClient)
 

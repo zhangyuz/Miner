@@ -410,12 +410,24 @@ class RoundTest(IntelDbTestCase):
         with self.assertLogs('intel.process.annotate', level='INFO') as logs:
             res = self._run(fake, settings)
         self.assertEqual(res.submitted, 4)                  # 0 -> 2 -> 4 in flight, then stop
-        self.assertIn('in flight', ' '.join(res.skipped))
         self.assertTrue(any('in flight' in line for line in logs.output))
         res = self._run(fake, settings)
-        self.assertEqual(res.submitted, 0)
-        self.assertTrue(res.ok)
+        self.assertEqual((res.submitted, res.ok, res.skipped), (0, True, []))
         self.assertEqual(len(fake.in_flight()), 4)
+
+    def test_only_a_slow_batch_that_blocks_new_ones_is_noted(self):
+        save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(4)])
+        fake = FakeLLM(synthesize_missing=True, collect_delay=10)
+        blocked = self._settings(llm={'batch_size': 2}, annotate={'max_in_flight_items': 2})
+        limit = timedelta(hours=blocked.annotate.slow_batch_hours)
+        self._run(fake, blocked)
+        for age, notes in ((limit - timedelta(minutes=1), 0), (limit + timedelta(minutes=1), 1)):
+            with self.subTest(age=age), \
+                    mock.patch.object(fake, 'in_flight_since', return_value=utcnow() - age):
+                res = self._run(fake, blocked)
+                self.assertEqual((res.submitted, len(res.skipped)), (0, notes))
+        with mock.patch.object(fake, 'in_flight_since', return_value=utcnow() - 2 * limit):
+            self.assertEqual(self._run(fake, self._settings(llm={'batch_size': 1})).skipped, [])
 
     def test_unlinked_items_wait_for_the_linker(self):
         save_items(self.db, [_item('x:unlinked', linked=False), _item('x:linked', minutes_ago=1)])

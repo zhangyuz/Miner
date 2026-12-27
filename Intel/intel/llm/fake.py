@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Sequence
+from datetime import datetime
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -102,6 +103,9 @@ class FakeLLM:
     def in_flight(self) -> set[str]:
         return {item.item_id for batch in self._batches.values() for item in batch['items']}
 
+    def in_flight_since(self) -> datetime | None:
+        return next((batch['submitted_at'] for batch in self._batches.values()), None)
+
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
         """Nothing to send is not a request: it does not count toward ``rate_limit_after``."""
         flying = self.in_flight()
@@ -122,7 +126,7 @@ class FakeLLM:
                                error=f'fake: {blocked}')
         self._seq += 1
         batch_id = f'fake_batch_{self._seq}'
-        self._batches[batch_id] = {'items': todo, 'polls': 0}
+        self._batches[batch_id] = {'items': todo, 'polls': 0, 'submitted_at': utcnow()}
         self.requests.extend((ANNOTATE, item.item_id) for item in todo)
         return BatchSubmit(Outcome.OK, batch_id=batch_id,
                            item_ids=tuple(i.item_id for i in todo), in_flight=tuple(skipped),

@@ -23,6 +23,17 @@ container's 3.5 GB limit. There is room for **one** model per container.
    docker exec miner-intel python -m intel.sources list
    ```
 
+   `seed` adds the default feeds that are missing and never changes a stored source. A feed is asked in every news
+   round (5 minutes) and counts as failed after 96 hours without a newer entry, unless it has its own values:
+
+   ```bash
+   docker exec miner-intel python -m intel.sources fetch-every rss:<slug> 15    # minutes, or "default"
+   docker exec miner-intel python -m intel.sources stale-after rss:<slug> 336   # hours, or "default"
+   ```
+
+   An image built before these settings (`b0a518502d`) cannot read a source that has them. Before going back to it,
+   `$unset` `fetch_minutes` and `stale_hours` in every document of `intel_source`.
+
 5. **Prune the build cache**: the intel image (onnxruntime, yt-dlp) is large and the Docker VM disk
    has filled up after deploys before (ENOSPC stopped RabbitMQ and Redis). After every deploy:
 

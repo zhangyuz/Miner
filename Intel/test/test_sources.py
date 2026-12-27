@@ -8,6 +8,7 @@ from unittest import mock
 
 from intel import sources
 from intel.config import DEFAULTS
+from intel.config.defaults import DefaultFeed
 from intel.contracts import Source, SourceKind
 from intel.store import get
 
@@ -134,14 +135,16 @@ class SourcesDbTest(IntelDbTestCase):
         self.assertEqual(sorted(first), sorted(f'rss:{s}' for s in DEFAULTS.news.default_feeds))
         self.assertEqual(sources.seed_defaults(self.db, DEFAULTS), [])
         stored = sources.list_sources(self.db, 'rss')
-        self.assertEqual(len(stored), 9)
+        self.assertEqual(len(stored), 21)
         self.assertTrue(all(s.enabled and not s.flash for s in stored))
-        cnbc = get(self.db, Source, key='rss:cnbc_top')
-        self.assertEqual((cnbc.name, cnbc.url), DEFAULTS.news.default_feeds['cnbc_top'][:2])
+        for source in stored:
+            feed = DEFAULTS.news.default_feeds[source.key.removeprefix('rss:')]
+            self.assertEqual((source.name, source.url, source.fetch_minutes, source.stale_hours),
+                             (feed.name, feed.url, feed.fetch_minutes, feed.stale_hours))
 
     def test_seed_uses_per_feed_flash(self):
-        feeds = {'a': ('A', 'https://a.example.com/rss', True),
-                 'b': ('B', 'https://b.example.com/rss', False)}
+        feeds = {'a': DefaultFeed(name='A', url='https://a.example.com/rss', flash=True),
+                 'b': DefaultFeed(name='B', url='https://b.example.com/rss')}
         settings = DEFAULTS.model_copy(
             update={'news': DEFAULTS.news.model_copy(update={'default_feeds': feeds})})
         sources.seed_defaults(self.db, settings)
@@ -177,6 +180,44 @@ class SourcesDbTest(IntelDbTestCase):
             with self.subTest(weight=bad), self.assertRaises(ValueError):
                 sources.set_weight(self.db, 'rss:feed', bad)
 
+    def test_a_feeds_interval_and_stale_limit_are_set_and_reset(self):
+        sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
+        self.assertTrue(sources.set_fetch_minutes(self.db, 'rss:feed', 15))
+        self.assertTrue(sources.set_stale_hours(self.db, 'rss:feed', 336))
+        feed = get(self.db, Source, key='rss:feed')
+        self.assertEqual((feed.fetch_minutes, feed.stale_hours), (15, 336))
+        sources.set_fetch_minutes(self.db, 'rss:feed', None)
+        sources.set_stale_hours(self.db, 'rss:feed', None)
+        feed = get(self.db, Source, key='rss:feed')
+        self.assertEqual((feed.fetch_minutes, feed.stale_hours), (None, None))
+
+    def test_a_bad_interval_or_stale_limit_is_rejected(self):
+        sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
+        for setter, bad in ((sources.set_fetch_minutes, 0), (sources.set_fetch_minutes, 1441),
+                            (sources.set_stale_hours, 0)):
+            with self.subTest(setter=setter.__name__, bad=bad), self.assertRaises(ValueError):
+                setter(self.db, 'rss:feed', bad)
+
+    def test_only_feeds_have_an_interval_and_a_stale_limit(self):
+        sources.add_source(self.db, 'x_list', '42')
+        for setter in (sources.set_fetch_minutes, sources.set_stale_hours):
+            with self.subTest(setter=setter.__name__), self.assertRaisesRegex(ValueError, 'xlist:42'):
+                setter(self.db, 'xlist:42', 15)
+        self.assertIsNone(get(self.db, Source, key='xlist:42').fetch_minutes)
+
+    def test_cli_sets_and_shows_the_interval_and_the_stale_limit(self):
+        self._cli('add-rss', 'feed', 'https://example.com/rss')
+        self.assertNotIn('every', self._cli('list')[1])
+        self.assertEqual(self._cli('fetch-every', 'rss:feed', '15')[0], 0)
+        self.assertEqual(self._cli('stale-after', 'rss:feed', '336')[0], 0)
+        out = self._cli('list')[1]
+        self.assertIn('every 15 min', out)
+        self.assertIn('stale after 336 h', out)
+        self.assertEqual(self._cli('fetch-every', 'rss:feed', 'default')[0], 0)
+        self.assertEqual(self._cli('stale-after', 'rss:feed', 'default')[0], 0)
+        self.assertNotRegex(self._cli('list')[1], 'every|stale')
+        self.assertEqual(self._cli('fetch-every', 'rss:none', '15')[0], 1)
+
     def _cli(self, *argv):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -210,11 +251,31 @@ class SourcesDbTest(IntelDbTestCase):
     def test_cli_seed_and_flash(self):
         code, out = self._cli('seed')
         self.assertEqual(code, 0)
-        self.assertIn('9', out)
+        self.assertIn('seeded 21 feed(s)', out)
+        self.assertIn('seeded 0 feed(s): -', self._cli('seed')[1])
         self.assertEqual(self._cli('flash', 'rss:wsj_markets')[0], 0)
         self.assertTrue(get(self.db, Source, key='rss:wsj_markets').flash)
         self.assertEqual(self._cli('unflash', 'rss:wsj_markets')[0], 0)
         self.assertFalse(get(self.db, Source, key='rss:wsj_markets').flash)
+
+    def test_cli_enable_and_disable(self):
+        self._cli('add-rss', 'feed', 'https://example.com/rss')
+        for cmd, enabled in (('disable', False), ('enable', True)):
+            self.assertEqual(self._cli(cmd, 'rss:feed')[0], 0)
+            self.assertEqual(get(self.db, Source, key='rss:feed').enabled, enabled)
+
+    def test_cli_needs_a_command(self):
+        with self.assertRaises(SystemExit):
+            self._cli()
+
+    def test_cli_names_a_new_youtube_channel_after_its_handle(self):
+        with mock.patch.object(sources, 'resolve_youtube_channel', return_value=UC):
+            self._cli('add-youtube', '@macro', '--name', 'Macro Channel')
+            self._cli('add-youtube', '@macro')
+            self.assertEqual(get(self.db, Source, key=f'yt:{UC}').name, 'Macro Channel')
+            self.db.intel_source.delete_many({})
+            self._cli('add-youtube', '@macro')
+            self.assertEqual(get(self.db, Source, key=f'yt:{UC}').name, '@macro')
 
     def test_cli_errors_exit_1(self):
         self.assertEqual(self._cli('enable', 'rss:none')[0], 1)

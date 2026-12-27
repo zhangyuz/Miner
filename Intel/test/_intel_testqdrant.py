@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 
 from qdrant_client import QdrantClient
 
-from intel.store.vectors import CONNECTION_LIMITS
+from intel.store.vectors import QdrantTransport
 
 DEFAULT_URL = 'http://127.0.0.1:6343'
 _ALLOWED = ('127.0.0.1', 6343)
@@ -42,7 +42,7 @@ def qdrant_test_client(timeout: int = 60) -> QdrantClient:
     request, and the whole suite's connections then use up the host's ports until Docker's port forward drops
     them ("Server disconnected without sending a response")."""
     return QdrantClient(url=test_qdrant_url(), timeout=timeout, check_compatibility=False,
-                        limits=CONNECTION_LIMITS)
+                        transport=QdrantTransport())
 
 
 def _available() -> bool:

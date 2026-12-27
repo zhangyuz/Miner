@@ -4,8 +4,8 @@ twscrape pins the id of ``ListLatestTweetsTimeline``. X retires ids when it ship
 retired one with 404, which twscrape reports as a failure to get its XClIdGen. X's current id comes from a public
 table extracted daily from x.com's own bundles (``x.query_table_url``). An id found there and accepted by X is
 remembered until twscrape pins another (``StageState`` ``STATE_NAME``). The X round also reads the table every
-``x.query_check_days`` and keeps what it found (``CHECK_STATE``), or since when the table cannot be read, for the
-health round to mail.
+``x.query_check_days`` and keeps what it found (``CHECK_STATE``), or since when the table cannot be read, which the
+health round mails.
 """
 from __future__ import annotations
 
@@ -89,11 +89,6 @@ def record_check(db: Database, published: str | None, now: datetime) -> None:
         state = get(db, StageState, name=CHECK_STATE)
         data[UNREADABLE_SINCE] = (state.data.get(UNREADABLE_SINCE) if state else None) or now.isoformat()
     upsert(db, StageState(name=CHECK_STATE, watermark=now, data=data))
-
-
-def last_published(db: Database) -> str | None:
-    state = get(db, StageState, name=CHECK_STATE)
-    return state.data.get('published') if state else None
 
 
 def table_unreadable_since(db: Database, settings: IntelSettings) -> datetime | None:

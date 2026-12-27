@@ -77,12 +77,12 @@ def _batch(status, batch_id='msgbatch_1', ended_at=datetime(2026, 12, 13, 15, 0)
                            'succeeded': 0}})
 
 
-def _http_error(cls, status, kind, retry_after=None):
+def _http_error(cls, status, kind, retry_after=None, message='x'):
     headers = {'retry-after': str(retry_after)} if retry_after else {}
     response = httpx2.Response(status, headers=headers,
                                request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
     return cls('error', response=response, body={'type': 'error', 'error': {'type': kind,
-                                                                             'message': 'x'}})
+                                                                             'message': message}})
 
 
 class StubSdk:
@@ -398,6 +398,16 @@ class CostSafetyTest(ClaudeTestCase):
                          Outcome.OVER_BUDGET)
         self.assertEqual(len(self.sdk.named('create')), 2)
 
+    def test_an_account_without_credits_is_named(self):
+        too_low = 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing.'
+        for error in (_http_error(anthropic.BadRequestError, 400, 'invalid_request_error', message=too_low),
+                      _http_error(anthropic.APIStatusError, 402, 'billing_error')):
+            with self.subTest(error.status_code):
+                self.sdk.replies.append(error)
+                res = self.client.generate('brief', Verdict, 'p', system='s')
+                self.assertEqual(res.outcome, Outcome.FAILED)
+                self.assertIn('no API credits', res.error)
+
     def test_status_errors_book_nothing(self):
         self.sdk.replies.append(_http_error(anthropic.BadRequestError, 400, 'invalid_request_error'))
         self.client.generate('brief', Verdict, 'p', system='s')
@@ -633,6 +643,15 @@ class SubmitTest(ClaudeTestCase):
         again = self.client.submit_annotations([_item('x:2')])
         self.assertEqual((again.outcome, again.batch_id, again.in_flight), (Outcome.OK, None, ('x:2',)))
         self.assertEqual(len(self.sdk.named('batch_create')), 2)
+
+    def test_in_flight_since_the_oldest_open_batch(self):
+        self.assertIsNone(self.client.in_flight_since())
+        now = utcnow().replace(microsecond=0)
+        for batch_id, hours, status in (('new', 1, 'in_progress'), ('old', 5, 'in_progress'), ('done', 9, 'collected')):
+            insert_new(self.db, [LlmBatch(batch_id=batch_id, purpose='annotate', model=HAIKU, status=status,
+                                          custom_ids=[encode_custom_id(f'x:{hours}')],
+                                          submitted_at=now - timedelta(hours=hours))])
+        self.assertEqual(self.client.in_flight_since(), now - timedelta(hours=5))
 
     def test_submit_long_id_failed(self):
         long_id = 'x:' + '9' * 60

@@ -136,11 +136,16 @@ def _retry_after(exc: anthropic.APIStatusError) -> float | None:
         return None
 
 
+def _without_credits(exc: anthropic.APIStatusError) -> bool:
+    return exc.type == 'billing_error' or 'credit balance is too low' in str(exc.body).lower()
+
+
 def _api_failure(exc: anthropic.AnthropicError) -> tuple[Outcome, str]:
     if isinstance(exc, (anthropic.RateLimitError, anthropic.OverloadedError)):
         return Outcome.RATE_LIMITED, f'{exc.status_code} {exc.type or ""}'.strip()
     if isinstance(exc, anthropic.APIStatusError):
-        return Outcome.FAILED, f'{exc.status_code} {exc.type or ""}'.strip()
+        advice = ': no API credits left; add some under Billing in the Claude Console' if _without_credits(exc) else ''
+        return Outcome.FAILED, f'{exc.status_code} {exc.type or ""}'.strip() + advice
     if isinstance(exc, anthropic.APIConnectionError):
         return Outcome.FAILED, f'connection error: {type(exc).__name__}'
     return Outcome.FAILED, f'client error: {type(exc).__name__}'
@@ -238,6 +243,9 @@ class ClaudeClient:
 
     def in_flight(self) -> set[str]:
         return {decode_custom_id(cid) for batch in self._open_batches() for cid in batch.custom_ids}
+
+    def in_flight_since(self) -> datetime | None:
+        return next((batch.submitted_at for batch in self._open_batches()), None)
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
         """Filter first, then gate: nothing to send is OK whatever the budget (same as FakeLLM)."""

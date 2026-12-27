@@ -17,6 +17,7 @@ import binascii
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Generic, Literal, Protocol, TypeVar, get_args, runtime_checkable
 
@@ -138,6 +139,9 @@ class LLMClient(Protocol):
 
     def in_flight(self) -> set[str]:
         """Item ids in annotation batches that are not collected yet."""
+
+    def in_flight_since(self) -> datetime | None:
+        """When the oldest of those batches was submitted; None without one."""
 
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
                  system: str) -> LlmResult[T]:

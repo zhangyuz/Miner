@@ -368,8 +368,7 @@ class XCfg(Section):
     ``max_error_chars``: one RoundResult error entry, at most.
     ``query_table_url``: public table of X's current GraphQL query ids, extracted daily from x.com's bundles
     (fa0311/TwitterInternalAPIDocument, MIT); read when X refuses the list query id, and every
-    ``query_check_days``; the health round mails when X's id is not the one in use, and when the table could not be
-    read for that long.
+    ``query_check_days``; the health round mails when the table could not be read for that long.
     """
     page_limit: Count = 400
     start_jitter_s: SecondsRange = (0.0, 20.0)
@@ -660,7 +659,8 @@ class AnnotateCfg(Section):
     is ``llm.batch_size``, the retry cap ``llm_runtime.max_ann_attempts``.
 
     Spend is booked when a batch is collected, so the daily USD cap cannot stop submits made before
-    then: no new batch while ``max_in_flight_items`` items are in flight (3 batches of 100).
+    then: no new batch while ``max_in_flight_items`` items are in flight (3 batches of 100). That is normal while a
+    backlog drains; it is noted once the oldest batch has run for ``slow_batch_hours``.
 
     ``max_text_chars``: item text cut for the request (transcripts reach 2 M chars).
     ``max_age_days``: older items are not queued (nor counted in the backlog).
@@ -672,6 +672,7 @@ class AnnotateCfg(Section):
     batches_per_round: Count = 1
     error_chars: Count = 300
     max_in_flight_items: Count = 300
+    slow_batch_hours: Count = 6
 
 
 class StoryClusterCfg(Section):

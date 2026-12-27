@@ -249,5 +249,6 @@ def run_news_round(db: Database, settings: IntelSettings,
     tally.settle(result)
     failing = feeds.failing_since_before(started - timedelta(hours=cfg.failing_note_hours))
     if tally.successes and failing:
-        result.skip(f'news: failing for more than {cfg.failing_note_hours} hours while others work: {", ".join(failing)}')
+        result.skip(f'news: failing for more than {cfg.failing_note_hours} hours while others work: '
+                    f'{", ".join(failing)}')
     return result

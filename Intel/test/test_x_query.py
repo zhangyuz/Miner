@@ -157,47 +157,32 @@ class HealthMailTest(IntelDbTestCase):
     def check(self, now=NOW, mail=None):
         return check_x_query(self.db, DEFAULTS, now, send=mail or self.mail, receivers=['owner@example.com'])
 
-    def test_a_newer_id_at_x_is_mailed_once(self):
-        record_check(self.db, NEW_ID, NOW)
-        alerts = self.check()
-        self.assertEqual(len(alerts), 1)
-        [(subject, body)] = self.mail.calls
-        self.assertEqual(subject, 'Intel: X changed its list query id')
-        for part in (NEW_ID, PINNED, 'twscrape'):
-            self.assertIn(part, body)
-        self.check(NOW + timedelta(minutes=10))
-        self.assertEqual(len(self.mail.calls), 1)
+    def outage(self):
+        week = DEFAULTS.x.query_check_days
+        self.unreadable_until(0, week)
+        return NOW + timedelta(days=week)
 
-    def test_each_new_id_is_mailed(self):
+    def test_a_newer_id_at_x_is_not_mailed(self):
         record_check(self.db, NEW_ID, NOW)
-        self.check()
-        record_check(self.db, 'LaterSynthQueryId_456', NOW + timedelta(days=7))
-        self.check(NOW + timedelta(days=7))
-        self.assertEqual(len(self.mail.calls), 2)
-        self.assertIn('LaterSynthQueryId_456', self.mail.calls[1][1])
+        self.assertEqual(self.check(), [])
+        self.assertEqual(self.mail.calls, [])
 
     def test_a_failed_mail_is_sent_again(self):
-        record_check(self.db, NEW_ID, NOW)
-        self.check(mail=Mail(ok=False))
-        self.check(NOW + timedelta(minutes=10))
+        now = self.outage()
+        self.check(now, mail=Mail(ok=False))
+        self.check(now + timedelta(minutes=10))
         self.assertEqual(len(self.mail.calls), 1)
         self.assertEqual(store.find(self.db, Alert, {'ref_id': 'x:query'})[0].status, 'sent')
 
     def test_a_mail_lost_in_a_crash_is_sent_again_after_two_checks(self):
-        record_check(self.db, NEW_ID, NOW)
-        aid = alert_id(AlertKind.HEALTH, f'x:query:{NEW_ID}')
-        store.insert_new(self.db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id='x:query', created_at=NOW,
-                                         updates=[AlertUpdate(at=NOW, text='attempt via email')])])
-        self.check(NOW + timedelta(minutes=10))
+        now = self.outage()
+        aid = alert_id(AlertKind.HEALTH, f'x:query-table:{NOW.isoformat()}')
+        store.insert_new(self.db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id='x:query', created_at=now,
+                                         updates=[AlertUpdate(at=now, text='attempt via email')])])
+        self.check(now + timedelta(minutes=10))
         self.assertEqual(self.mail.calls, [])
-        self.check(NOW + timedelta(minutes=21))
+        self.check(now + timedelta(minutes=21))
         self.assertEqual(len(self.mail.calls), 1)
-
-    def test_nothing_is_mailed_when_the_collector_already_sends_xs_id(self):
-        record_check(self.db, NEW_ID, NOW)
-        remember_query_id(self.db, NEW_ID, NOW)
-        self.assertEqual(self.check(), [])
-        self.assertEqual(self.mail.calls, [])
 
     def test_nothing_is_mailed_without_a_check_or_with_an_unreadable_table(self):
         self.assertEqual(self.check(), [])
@@ -242,10 +227,6 @@ class HealthMailTest(IntelDbTestCase):
         check_x_query(self.db, private, NOW + timedelta(days=week), send=self.mail, receivers=['owner@example.com'])
         self.assertIn('https://mirror.example/t.json', self.mail.calls[0][1])
         self.assertNotIn('s3cret', self.mail.calls[0][1])
-
-    def test_the_twscrape_pin_itself_is_not_mailed(self):
-        record_check(self.db, PINNED, NOW)
-        self.assertEqual(self.check(), [])
 
 
 class CheckDueTest(IntelDbTestCase):

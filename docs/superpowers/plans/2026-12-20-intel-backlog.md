@@ -1,14 +1,18 @@
 # Intel: remaining work (2026-12-20)
 
-State (2026-12-27): everything built is merged into the local branch `intel`; the reviews are approved. Not deployed.
+State (2026-12-27): everything built is merged into the local branch `intel`; the reviews are approved. `miner-intel` and
+Qdrant run in production since 2026-12-27, from `b0a518502d`.
 
 ## Order
 1. Done: Codex review of the whole branch, Critical and Important findings fixed.
 2. GDELT download, replay run, report `docs/superpowers/reports/2026-12-intel-replay.md` (Chinese).
-3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
-4. Done: last Epic (WP8.2, WP7.2), the X query id batch, the Epic `intel-ready`, and two batches of minors
-   (`intel-tail`, `intel-minors`). The minors below are open.
-5. Final independent review (our own reviewer), then R2 deploy (owner approval).
+3. Done: R1 deploy (2026-12-27).
+4. Done: last Epic (WP8.2, WP7.2), the X query id batch, the Epics `intel-ready` and `intel-sources`, and two batches of
+   minors (`intel-tail`, `intel-minors`). The minors below are open.
+5. Video summaries: nothing writes `YoutubeVideo.summary_zh`, so the purpose `video_summary` (its model, daily cap and
+   the brief's preference for a long summary) is unused. A video gets only the annotation: one sentence from the first
+   `annotate.max_text_chars` (6000) characters of its transcript.
+6. Final independent review (our own reviewer), then R2 deploy (owner approval).
 
 ## Replay
 Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the worktree. Data lives in `~/miner-data/intel-replay/`.
@@ -52,13 +56,12 @@ Accepted, with the reason:
 - A crash between the mail server's acceptance and the stored "sent" sends that mail twice. Chosen over losing it.
 
 Postponed (minor):
-- X query id: after a switch to B and a twscrape release pinning C, one mail can name B for up to a week.
 - X query id: after X's current id is found, an error other than 404 keeps it for the round's other lists. Going back
   to the refused id cannot read them; the new id is remembered only once it has read a list.
 - The skip note of a day on which the whole daily chain is down can only say "holiday, or bars very late": the
   calendar has no row for that day either.
 - `resend_skip_notes` sends the stored subject and body; a skip-note row written before these fields existed would
-  give an empty mail. There are none: the module was never deployed.
+  give an empty mail. There are none: the first deployed version had these fields.
 
 ## Minors: replay
 - The 30 themes and their baskets were chosen in December 2026, knowing what happened. The report must call its result
@@ -85,7 +88,7 @@ Postponed (minor):
 - `gdelt_breadth`: an outage that looks like a rejected query for every theme (a 404, or plain text instead of JSON)
   is noted for the first `attention.gdelt_failed_runs_noted` runs only, and its days are stored as None. A second run
   on one day that asks only themes that always fail ends as failed.
-- A feed switched off keeps its "no entries since" time: switched on weeks later, one empty answer counts as failed.
+- USTR: the text of an entry begins with its title, the name of the editor and the date.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.
 

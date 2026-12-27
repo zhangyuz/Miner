@@ -35,7 +35,6 @@ log = logging.getLogger(__name__)
 ITEMS = 'intel_items'
 THEMES = 'intel_themes'
 THEME_VECTORS = ('centroid', 'seed')
-CONNECTION_LIMITS = httpx.Limits(max_keepalive_connections=4, keepalive_expiry=2.0)
 
 _ITEM_INDEXES = {
     'item_id': qm.PayloadSchemaType.KEYWORD,
@@ -63,6 +62,25 @@ def qdrant_url(configured: str, environ: Mapping[str, str] | None = None) -> str
     """The Qdrant URL to use: env ``INTEL_QDRANT_URL`` if set and not blank, else ``configured``."""
     env = (os.environ if environ is None else environ).get(QDRANT_URL_ENV, '').strip()
     return env or configured
+
+
+class QdrantTransport(httpx.HTTPTransport):
+    """Keeps connections, and sends a request that got no answer once more, on a new one.
+
+    Qdrant closes a connection that is idle for 5 s and loses a request sent at that moment, so one that is idle for
+    2 s is not used again. After a stall of its machine for longer than 5 s it also drops the connections whose
+    requests waited meanwhile. Every request of this module may be repeated.
+    """
+
+    def __init__(self):
+        super().__init__(limits=httpx.Limits(max_keepalive_connections=4, keepalive_expiry=2.0))
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        try:
+            return super().handle_request(request)
+        except (httpx.RemoteProtocolError, httpx.ReadError) as exc:
+            log.warning('qdrant lost %s %s, sending it again: %s', request.method, request.url.path, exc)
+            return super().handle_request(request)
 
 
 def _new_version() -> str:
@@ -141,9 +159,7 @@ class VectorStore:
 
     @classmethod
     def connect(cls, url: str, dim: int, timeout: int = 30) -> VectorStore:
-        """Qdrant closes a connection that is idle for 5 s and loses a request sent at that moment;
-        ``CONNECTION_LIMITS`` stops using one well before."""
-        return cls(QdrantClient(url=url, timeout=timeout, limits=CONNECTION_LIMITS), dim)
+        return cls(QdrantClient(url=url, timeout=timeout, transport=QdrantTransport()), dim)
 
     def _vectors_config(self, named: bool) -> qm.VectorParams | dict[str, qm.VectorParams]:
         params = qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE, on_disk=True)

@@ -421,6 +421,15 @@ class RoundTest(IntelDbTestCase):
             self.run_at(minutes / 60)
         self.assertEqual(self.asked('refusing'), 2)
 
+    def test_a_round_ended_by_its_time_limit_remembers_which_feeds_it_asked(self):
+        self.add('slow', requests.HTTPError('429 Client Error: Too Many Requests'))
+        self.add('hanging', SoftTimeLimitExceeded())
+        sources.set_fetch_minutes(self.db, 'rss:slow', 60)
+        for minutes in (0, 5):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                self.run_at(minutes / 60)
+        self.assertEqual((self.asked('slow'), self.asked('hanging')), (1, 2))
+
     def test_a_round_in_which_no_feed_is_due_is_ok(self):
         self.add('slow', requests.ConnectionError('connection refused'))
         sources.set_fetch_minutes(self.db, 'rss:slow', 60)

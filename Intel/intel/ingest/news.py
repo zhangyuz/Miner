@@ -215,6 +215,26 @@ def _collect(db: Database, source: Source, body: bytes, cfg: NewsCfg, feeds: _Fe
     return saved, False
 
 
+def _ask(db: Database, source: Source, fetch: Callable[[str], bytes], cfg: NewsCfg, feeds: _FeedLog,
+         tally: SourceTally, now: datetime) -> int:
+    """New items of one feed; ``feeds`` and ``tally`` learn how it went."""
+    feeds.set(feeds.ASKED_AT, source.key, now)
+    try:
+        saved, has_entries = _collect(db, source, fetch(source.url), cfg, feeds)
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        tally.failure(f'{source.key}: {exc!r}')
+        feeds.since(feeds.FAILING_SINCE, source.key, now)
+        return 0
+    feeds.clear(feeds.FAILING_SINCE, source.key)
+    if has_entries:
+        tally.success()
+    else:
+        _log.info('%s: the feed has no entries', source.key)
+    return saved
+
+
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
     """Fetch every enabled RSS source that is due, once; ``saved`` counts items new to ``intel_item``. A round in which
@@ -225,27 +245,15 @@ def run_news_round(db: Database, settings: IntelSettings,
         def fetch(url: str) -> bytes:
             return fetch_feed(url, cfg)
     result, tally, started = RoundResult(), SourceTally(None, _log), utcnow()
+    round_every = timedelta(minutes=settings.cadence.news_minutes)
     enabled = enabled_sources(db, SourceKind.RSS)
     feeds = _FeedLog(db, {source.key for source in enabled})
-    for source in enabled:
-        if not _due(source, feeds, started, timedelta(minutes=settings.cadence.news_minutes)):
-            continue
-        feeds.set(feeds.ASKED_AT, source.key, started)
-        try:
-            saved, has_entries = _collect(db, source, fetch(source.url), cfg, feeds)
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            tally.failure(f'{source.key}: {exc!r}')
-            feeds.since(feeds.FAILING_SINCE, source.key, started)
-            continue
-        feeds.clear(feeds.FAILING_SINCE, source.key)
-        result.saved += saved
-        if has_entries:
-            tally.success()
-        else:
-            _log.info('%s: the feed has no entries', source.key)
-    feeds.save()
+    try:
+        for source in enabled:
+            if _due(source, feeds, started, round_every):
+                result.saved += _ask(db, source, fetch, cfg, feeds, tally, started)
+    finally:
+        feeds.save()
     tally.settle(result)
     failing = feeds.failing_since_before(started - timedelta(hours=cfg.failing_note_hours))
     if tally.successes and failing:

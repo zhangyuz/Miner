@@ -1,8 +1,9 @@
 """News RSS collector: every enabled ``rss`` source -> ``news`` items in ``intel_item``.
 
-One round fetches each feed (requests, timeout and user agent from ``NewsCfg``), parses it with
-feedparser and stores new entries with ``save_items``; a failing feed is reported in the
-``RoundResult`` (a fixed skipped note while any feed works) and the others still run. Mapping rules: see the WP1.2 plan, Decisions 4-10.
+One round fetches each feed that is due (``Source.fetch_minutes``; requests, timeout and user agent from
+``NewsCfg``), parses it with feedparser and stores new entries with ``save_items``. A feed that fails does not stop the
+others; it is logged, and named in a skipped note once it has failed for ``news.failing_note_hours``. Mapping rules: see
+the WP1.2 plan, Decisions 4-10; trade halts: ``intel.ingest.halts``.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import io
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -26,13 +27,12 @@ from intel.config import IntelSettings
 from intel.config.defaults import NewsCfg
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, StageState, utcnow
 from intel.ingest._tally import SourceTally
+from intel.ingest.halts import halt_item, is_halt
 from intel.sources import enabled_sources
 from intel.store import get, save_items, upsert
 
 _log = logging.getLogger(__name__)
-FEED_FAILED_NOTE = 'news: a feed failed (others work); see the log'
-EMPTY_FEEDS_STATE = 'news_empty_feeds'
-_EMPTY_SINCE = 'since'
+FEEDS_STATE = 'news_feeds'
 _SPACE = re.compile(r'\s+')
 _CHUNK_BYTES = 64 * 1024
 
@@ -102,6 +102,8 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
     """The item of one feed entry, or None without an id or anything to read. A link that is not
     http(s) (e.g. a non-URL guid feedparser promoted to the link) is dropped. An aggregator entry
     (Google News) wraps the link, so its author is the publisher's host."""
+    if is_halt(entry):
+        return halt_item(entry, source, now)
     ident = entry.get('id') or entry.get('link')
     if not ident:
         return None
@@ -131,13 +133,19 @@ def _entry_item(entry, source: Source, cfg: NewsCfg, now: datetime, lang: str) -
                 date_estimated=estimated)
 
 
+def _stale_after(source: Source, cfg: NewsCfg) -> timedelta:
+    return timedelta(hours=source.stale_hours or cfg.stale_feed_hours)
+
+
 def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> list[Item]:
-    """Map a parsed feed to items, newest first. ValueError for a stale feed."""
+    """Map a parsed feed to items, newest first, without those over ``max_entry_age_days``. ValueError for a stale
+    feed."""
     newest = max(filter(None, map(_entry_time, parsed.entries)), default=None)
-    if newest is not None and now - newest > timedelta(hours=cfg.stale_feed_hours):
+    if newest is not None and now - newest > _stale_after(source, cfg):
         raise ValueError(f'stale feed: newest entry {newest:%Y-%m-%d %H:%M} UTC')
     lang = (parsed.feed.get('language') or '').split('-')[0].strip().lower()
     excluded = [re.compile(p) for p in cfg.exclude_title_patterns]
+    oldest = now - timedelta(days=cfg.max_entry_age_days)
     items = []
     for entry in parsed.entries:
         try:
@@ -145,62 +153,101 @@ def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> lis
         except (ValidationError, TypeError, ValueError) as exc:
             _log.warning('%s: skipped a malformed entry: %r', source.key, exc)
             continue
-        if item is not None and not any(p.search(item.title) for p in excluded):
+        if item is not None and item.published_at >= oldest and not any(p.search(item.title) for p in excluded):
             items.append(item)
     items.sort(key=lambda i: i.published_at, reverse=True)
     return items[:cfg.max_entries_per_feed]
 
 
-class _EmptyFeeds:
-    """Since when each feed has been answering without entries (``intel_state`` row ``EMPTY_FEEDS_STATE``)."""
+class _FeedLog:
+    """Times of each enabled feed that outlive a round (``intel_state`` row ``FEEDS_STATE``)."""
+    ASKED_AT, EMPTY_SINCE, FAILING_SINCE = 'asked_at', 'empty_since', 'failing_since'
 
-    def __init__(self, db: Database):
+    def __init__(self, db: Database, enabled: Collection[str]):
         self._db = db
-        state = get(db, StageState, name=EMPTY_FEEDS_STATE)
-        self._stored: dict[str, str] = state.data.get(_EMPTY_SINCE, {}) if state else {}
-        self._since = dict(self._stored)
+        state = get(db, StageState, name=FEEDS_STATE)
+        stored = state.data if state else {}
+        self._times = {what: {key: at for key, at in stored.get(what, {}).items() if key in enabled}
+                       for what in (self.ASKED_AT, self.EMPTY_SINCE, self.FAILING_SINCE)}
 
-    def record(self, key: str, *, empty: bool, now: datetime) -> datetime:
-        """Since when ``key`` has had no entries (``now`` when it has some)."""
-        if not empty:
-            self._since.pop(key, None)
-            return now
-        return datetime.fromisoformat(self._since.setdefault(key, now.isoformat()))
+    def set(self, what: str, key: str, now: datetime) -> None:
+        self._times[what][key] = now.isoformat()
+
+    def clear(self, what: str, key: str) -> None:
+        self._times[what].pop(key, None)
+
+    def get(self, what: str, key: str) -> datetime | None:
+        at = self._times[what].get(key)
+        return datetime.fromisoformat(at) if at else None
+
+    def since(self, what: str, key: str, now: datetime) -> datetime:
+        """The stored time, or ``now``, which it stores."""
+        if self.get(what, key) is None:
+            self.set(what, key, now)
+        return self.get(what, key)
+
+    def failing_since_before(self, limit: datetime) -> list[str]:
+        failing = self._times[self.FAILING_SINCE]
+        return sorted(key for key in failing if self.get(self.FAILING_SINCE, key) <= limit)
 
     def save(self) -> None:
-        if self._since != self._stored:
-            upsert(self._db, StageState(name=EMPTY_FEEDS_STATE, data={_EMPTY_SINCE: self._since}))
+        upsert(self._db, StageState(name=FEEDS_STATE, data=self._times))
+
+
+def _due(source: Source, feeds: _FeedLog, now: datetime, round_every: timedelta) -> bool:
+    """Whether ``fetch_minutes`` have passed since the feed was last asked, to the nearest round."""
+    asked_at = feeds.get(feeds.ASKED_AT, source.key)
+    if source.fetch_minutes is None or asked_at is None:
+        return True
+    return now - asked_at >= timedelta(minutes=source.fetch_minutes) - round_every / 2
+
+
+def _collect(db: Database, source: Source, body: bytes, cfg: NewsCfg, feeds: _FeedLog) -> tuple[int, bool]:
+    """(new items, whether the feed has entries). ValueError when it has had none for as long as a stale feed."""
+    parsed, now = parse_feed(body, source.url), utcnow()
+    saved = save_items(db, entries_to_items(parsed, source, cfg, now))
+    if parsed.entries:
+        feeds.clear(feeds.EMPTY_SINCE, source.key)
+        return saved, True
+    empty_since = feeds.since(feeds.EMPTY_SINCE, source.key, now)
+    if now - empty_since > _stale_after(source, cfg):
+        raise ValueError(f'no entries since {empty_since:%Y-%m-%d %H:%M} UTC')
+    return saved, False
 
 
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
-    """Fetch every enabled RSS source once; ``saved`` counts items new to ``intel_item``.
-    Failed feeds are ``FEED_FAILED_NOTE`` while any feed works; all failing fails the round. A feed without
-    entries counts as neither, until it has had none for ``news.stale_feed_hours``: then it counts as failed. The
+    """Fetch every enabled RSS source that is due, once; ``saved`` counts items new to ``intel_item``. A round in which
+    every asked feed failed fails. A feed without entries, or not asked in this round, counts as neither. The
     Celery task's soft time limit ends the whole round."""
     cfg = settings.news
     if fetch is None:
         def fetch(url: str) -> bytes:
             return fetch_feed(url, cfg)
-    result = RoundResult()
-    tally, empty_feeds = SourceTally(FEED_FAILED_NOTE, _log), _EmptyFeeds(db)
-    for source in enabled_sources(db, SourceKind.RSS):
+    result, tally, started = RoundResult(), SourceTally(None, _log), utcnow()
+    enabled = enabled_sources(db, SourceKind.RSS)
+    feeds = _FeedLog(db, {source.key for source in enabled})
+    for source in enabled:
+        if not _due(source, feeds, started, timedelta(minutes=settings.cadence.news_minutes)):
+            continue
+        feeds.set(feeds.ASKED_AT, source.key, started)
         try:
-            parsed = parse_feed(fetch(source.url), source.url)
-            now = utcnow()
-            result.saved += save_items(db, entries_to_items(parsed, source, cfg, now))
-            empty_since = empty_feeds.record(source.key, empty=not parsed.entries, now=now)
+            saved, has_entries = _collect(db, source, fetch(source.url), cfg, feeds)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             tally.failure(f'{source.key}: {exc!r}')
+            feeds.since(feeds.FAILING_SINCE, source.key, started)
+            continue
+        feeds.clear(feeds.FAILING_SINCE, source.key)
+        result.saved += saved
+        if has_entries:
+            tally.success()
         else:
-            if parsed.entries:
-                tally.success()
-            elif now - empty_since > timedelta(hours=cfg.stale_feed_hours):
-                tally.failure(f'{source.key}: no entries since {empty_since:%Y-%m-%d %H:%M} UTC')
-            else:
-                _log.info('%s: the feed has no entries', source.key)
-    empty_feeds.save()
+            _log.info('%s: the feed has no entries', source.key)
+    feeds.save()
     tally.settle(result)
+    failing = feeds.failing_since_before(started - timedelta(hours=cfg.failing_note_hours))
+    if tally.successes and failing:
+        result.skip(f'news: failing for more than {cfg.failing_note_hours} hours while others work: {", ".join(failing)}')
     return result

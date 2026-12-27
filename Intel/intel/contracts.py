@@ -169,10 +169,17 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid', use_enum_values=True, validate_default=True)
 
 
+FetchMinutes = Annotated[int, Field(ge=1, le=24 * 60)]
+StaleHours = Annotated[int, Field(ge=1)]
+
+
 class Source(Contract):
     """A collected feed, list or channel.
 
     ``flash``: 快讯源: one post is enough for a breaking candidate.
+    ``fetch_minutes`` (RSS): asked at most this often; None: in every news round.
+    ``stale_hours`` (RSS): without a newer entry for this long the feed counts as failed; None:
+    ``news.stale_feed_hours``.
     """
     key: Annotated[str, Field(pattern=r'^(xlist|x|yt|rss|gdelt):.+')]
     kind: SourceKind
@@ -184,6 +191,8 @@ class Source(Contract):
     cursor: str | None = None
     weight: Annotated[float, Field(ge=0, le=5)] = 1.0
     lead_score: float = 0.0
+    fetch_minutes: FetchMinutes | None = None
+    stale_hours: StaleHours | None = None
     added_at: UtcDatetime
 
 

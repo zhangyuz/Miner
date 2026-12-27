@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from intel.contracts import Symbol, ThemeStage
+from intel.contracts import FetchMinutes, StaleHours, Symbol, ThemeStage
 
 Minutes = Annotated[int, Field(gt=0)]
 Count = Annotated[int, Field(ge=1)]
@@ -201,6 +201,19 @@ class Health(Section):
 _RSS_SLUG = re.compile(r'[a-z0-9_-]+')
 
 
+class DefaultFeed(Section):
+    """A feed that ``intel.sources seed`` adds; the fields are those of ``contracts.Source``."""
+    name: str
+    url: str
+    flash: bool = False
+    fetch_minutes: FetchMinutes | None = None
+    stale_hours: StaleHours | None = None
+
+
+_TWO_WEEKS_H = 14 * 24
+_MONTH_H = 30 * 24
+
+
 class NewsCfg(Section):
     """News RSS collector (WP1.2) and the sources CLI.
 
@@ -209,11 +222,14 @@ class NewsCfg(Section):
     past fetch time is clock skew: stored at fetch time but not marked date_estimated (WP-I); further in the
     future, the date is not trusted. ``exclude_title_patterns``: regexes searched in the cleaned title;
     matches are not news (quote and analysis pages, section landing pages, bare tickers: one ASCII
-    token, which unspaced zh never is).
-    ``default_feeds``: slug -> (name, url, flash); fetched and verified 2026-12-13 (Bloomberg moved
-    to www.bloomberg.com). None is flash by default: the user marks 快讯源 (spec J7). The
+    token, which unspaced zh never is). ``max_entry_age_days``: older entries are not stored (official feeds
+    list years of releases). ``failing_note_hours``: a feed is named in a health note once it has failed for this
+    long while others work.
+    ``default_feeds``: by slug; fetched and verified 2026-12-13, the technology and official ones 2026-12-27
+    (Bloomberg moved to www.bloomberg.com). None is flash by default: the user marks 快讯源 (spec J7). The
     reuters_markets query excludes quote pages (they filled all 100 slots on 2026-12-13) and spans
-    3 days so a weekend still has Friday's articles (when:1d on a Sunday returned none).
+    3 days so a weekend still has Friday's articles (when:1d on a Sunday returned none). Google News refused some
+    requests at one every 5 minutes (429). An official feed's ``stale_hours`` is about twice its longest pause seen.
 
     ``total_timeout_s``: whole download, wall clock.
     ``rss_flash_default``: 快讯源 is opt-in: the user marks them (spec J7).
@@ -227,30 +243,56 @@ class NewsCfg(Section):
     max_title_chars: Count = 500
     max_text_chars: Count = 2000
     stale_feed_hours: Count = 96
+    max_entry_age_days: Count = 14
+    failing_note_hours: Count = 6
     future_tolerance_minutes: Annotated[int, Field(ge=0)] = 10
     exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',
                                          r'\| Breaking Stock Market News',
                                          r'^[!-~]+$']
     rss_flash_default: bool = False
     youtube_handle_url: str = 'https://www.youtube.com/@{}'
-    default_feeds: dict[str, tuple[str, str, bool]] = {
-        'cnbc_top': ('CNBC Top News', 'https://www.cnbc.com/id/100003114/device/rss/rss.html', False),
-        'cnbc_markets': ('CNBC Economy', 'https://www.cnbc.com/id/20910258/device/rss/rss.html',
-                         False),
-        'marketwatch_top': ('MarketWatch Top Stories',
-                            'https://feeds.content.dowjones.io/public/rss/mw_topstories', False),
-        'wsj_markets': ('WSJ Markets',
-                        'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain', False),
-        'ft_markets': ('FT Markets', 'https://www.ft.com/markets?format=rss', False),
-        'bloomberg_markets': ('Bloomberg Markets',
-                              'https://www.bloomberg.com/feeds/markets/news.rss', False),
-        'bloomberg_economics': ('Bloomberg Economics',
-                                'https://www.bloomberg.com/feeds/economics/news.rss', False),
-        'reuters_markets': ('Reuters Markets', 'https://news.google.com/rss/search?q=site:reuters.com/'
-                            'markets+-%22Stock+Price%22+-%22Stock+Analysis%22+when:3d'
-                            '&hl=en-US&gl=US&ceid=US:en', False),
-        'reuters_business': ('Reuters Business', 'https://news.google.com/rss/search?q=site:reuters.com/'
-                             'business+when:1d&hl=en-US&gl=US&ceid=US:en', False),
+    default_feeds: dict[str, DefaultFeed] = {
+        'cnbc_top': DefaultFeed(name='CNBC Top News', url='https://www.cnbc.com/id/100003114/device/rss/rss.html'),
+        'cnbc_markets': DefaultFeed(name='CNBC Economy', url='https://www.cnbc.com/id/20910258/device/rss/rss.html'),
+        'cnbc_tech': DefaultFeed(name='CNBC Technology', url='https://www.cnbc.com/id/19854910/device/rss/rss.html'),
+        'marketwatch_top': DefaultFeed(name='MarketWatch Top Stories',
+                                       url='https://feeds.content.dowjones.io/public/rss/mw_topstories'),
+        'wsj_markets': DefaultFeed(name='WSJ Markets',
+                                   url='https://feeds.content.dowjones.io/public/rss/RSSMarketsMain'),
+        'wsj_tech': DefaultFeed(name='WSJ Technology', url='https://feeds.content.dowjones.io/public/rss/RSSWSJD'),
+        'ft_markets': DefaultFeed(name='FT Markets', url='https://www.ft.com/markets?format=rss'),
+        'nyt_business': DefaultFeed(name='NYT Business',
+                                    url='https://rss.nytimes.com/services/xml/rss/nyt/Business.xml'),
+        'bloomberg_markets': DefaultFeed(name='Bloomberg Markets',
+                                         url='https://www.bloomberg.com/feeds/markets/news.rss'),
+        'bloomberg_economics': DefaultFeed(name='Bloomberg Economics',
+                                           url='https://www.bloomberg.com/feeds/economics/news.rss'),
+        'bloomberg_technology': DefaultFeed(name='Bloomberg Technology',
+                                            url='https://www.bloomberg.com/feeds/technology/news.rss'),
+        'reuters_markets': DefaultFeed(
+            name='Reuters Markets', fetch_minutes=15,
+            url='https://news.google.com/rss/search?q=site:reuters.com/markets+-%22Stock+Price%22'
+                '+-%22Stock+Analysis%22+when:3d&hl=en-US&gl=US&ceid=US:en'),
+        'reuters_business': DefaultFeed(
+            name='Reuters Business', fetch_minutes=15,
+            url='https://news.google.com/rss/search?q=site:reuters.com/business+when:1d&hl=en-US&gl=US&ceid=US:en'),
+        'fed_press': DefaultFeed(name='Federal Reserve', stale_hours=_TWO_WEEKS_H,
+                                 url='https://www.federalreserve.gov/feeds/press_all.xml'),
+        'fed_speeches': DefaultFeed(name='Fed Speeches', fetch_minutes=30, stale_hours=_MONTH_H,
+                                    url='https://www.federalreserve.gov/feeds/speeches.xml'),
+        'bea': DefaultFeed(name='BEA', fetch_minutes=10, stale_hours=_MONTH_H,
+                           url='https://apps.bea.gov/rss/rss.xml'),
+        'whitehouse_actions': DefaultFeed(name='White House Presidential Actions', fetch_minutes=15,
+                                          stale_hours=_TWO_WEEKS_H,
+                                          url='https://www.whitehouse.gov/presidential-actions/feed/'),
+        'ustr': DefaultFeed(name='USTR', fetch_minutes=30, stale_hours=_TWO_WEEKS_H, url='https://ustr.gov/rss.xml'),
+        'sec_press': DefaultFeed(name='SEC', fetch_minutes=15, stale_hours=_TWO_WEEKS_H,
+                                 url='https://www.sec.gov/news/pressreleases.rss'),
+        'fda_press': DefaultFeed(name='FDA', fetch_minutes=15, stale_hours=_MONTH_H,
+                                 url='https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/'
+                                     'press-releases/rss.xml'),
+        'nasdaq_halts': DefaultFeed(name='Nasdaq Trade Halts', stale_hours=7 * 24,
+                                    url='https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts'),
     }
 
     @model_validator(mode='after')
@@ -260,10 +302,10 @@ class NewsCfg(Section):
                 re.compile(pattern)
             except re.error as exc:
                 raise ValueError(f'bad exclude_title_patterns entry {pattern!r}: {exc}') from exc
-        for slug, (_, url, _) in self.default_feeds.items():
+        for slug, feed in self.default_feeds.items():
             if not _RSS_SLUG.fullmatch(slug):
                 raise ValueError(f'feed slug {slug!r} must match [a-z0-9_-]+')
-            if not url.startswith(('http://', 'https://')):
+            if not feed.url.startswith(('http://', 'https://')):
                 raise ValueError(f'feed {slug!r} url must be http(s)')
         return self
 

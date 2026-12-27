@@ -12,9 +12,9 @@ from intel.redact import redact_urls
 class SourceTally:
     """A collector round is ok when any source succeeded: then the failed sources become one
     fixed-text skipped ``note`` (their keys and errors go to ``logger`` only), so one dead feed
-    neither marks the collector down nor mails per-source text. A round where every source
-    failed fails with each source's error."""
-    note: str
+    neither marks the collector down nor mails per-source text; None: the collector writes its own note. A round
+    where every source failed fails with each source's error."""
+    note: str | None
     logger: logging.Logger
     successes: int = 0
     failures: list[str] = field(default_factory=list)
@@ -32,7 +32,8 @@ class SourceTally:
         if not self.failures:
             return
         if self.successes:
-            result.skip(self.note)
+            if self.note:
+                result.skip(self.note)
             return
         for error in self.failures:
             result.fail(error)

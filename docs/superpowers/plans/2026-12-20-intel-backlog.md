@@ -72,10 +72,17 @@ Postponed (minor):
 ## Minors: delivery
 - A post that Discord accepted can appear twice when no answer comes back for longer than the few minutes it remembers
   a nonce. Chosen over losing the post.
+- A crash between two parts of a long Discord post, or between two receivers of a close mail, is not remembered: the
+  first parts are posted again; the next brief leaves the first receiver a gap up to the retry.
+- After Discord was off for more than `health.stale_minutes`, switching it on can mail "down" and then "recovered".
 - `/search` matches words; search by meaning needs the embedding model, and the container has room for only one.
 
 ## Minors: pipeline
-- A cashtag names an exchange only from the lists in `ticker_data` (`OTHER_EXCHANGES`, `OTHER_COUNTRIES`).
+- A cashtag names an exchange only from the lists in `ticker_data` (`OTHER_EXCHANGES`, `OTHER_COUNTRIES`), in upper
+  case: `$SHOP.tsx` and `$shop:ca` still give the US company.
+- `news.fetch_feed`: the total timeout does not cover response headers, so a server that trickles them can hold a
+  download until the stage's soft time limit.
+- A feed switched off keeps its "no entries since" time: switched on weeks later, one empty answer counts as failed.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.
 

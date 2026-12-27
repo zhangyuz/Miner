@@ -169,6 +169,18 @@ class GdeltRoundTest(IntelDbTestCase):
         again = run_gdelt_breadth_round(self.db, DEFAULTS, down, now=later + timedelta(days=1))
         self.assertEqual(again.skipped, note)
 
+    def test_a_run_without_any_answer_fails_every_time(self):
+        store(self.db, themes=[theme(9, DAY).model_copy(update={'keywords': ['chips']})])
+        queries = ('(nuclear OR SMR) sourcelang:english', 'chips sourcelang:english')
+        down = FakeGdelt(fail=dict.fromkeys(queries, GdeltError('HTTP 503 after 4 attempts')))
+        for day in range(CFG.gdelt_failed_runs_noted + 2):
+            result = run_gdelt_breadth_round(self.db, DEFAULTS, down, now=NOW + timedelta(days=day))
+            self.assertFalse(result.ok)
+            self.assertEqual(result.errors, ['gdelt_breadth: GDELT answered no query; see the log'])
+        self.assertEqual({q[0] for q in down.queries}, set(queries))
+        one_down = FakeGdelt(fail={queries[0]: GdeltError('HTTP 503 after 4 attempts')})
+        self.assertTrue(run_gdelt_breadth_round(self.db, DEFAULTS, one_down, now=NOW + timedelta(days=20)).ok)
+
     def test_an_answer_too_coarse_is_none_for_good(self):
         client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltCoarseResolution('weekly')})
         run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)

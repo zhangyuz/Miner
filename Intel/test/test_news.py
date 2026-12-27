@@ -210,6 +210,12 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(resp.raw.read1.call_count, 2)
         resp.close.assert_called_once_with()
 
+    def test_fetch_feed_takes_a_body_of_just_max_bytes(self):
+        patcher, _resp = self._get([b'x' * 6, b'x' * 4])
+        with patcher:
+            self.assertEqual(news.fetch_feed('https://www.example.com/rss',
+                                             CFG.model_copy(update={'max_body_bytes': 10})), b'x' * 10)
+
     def _serve(self, body: bytes, *headers: tuple[str, str], pause_s: float = 0.0,
                step: int = 1 << 20) -> tuple[str, list[int]]:
         served = []

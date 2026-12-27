@@ -13,7 +13,7 @@ from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Alert, Brief, Call, Item, Theme, ThemeMetric
 from intel.deliver import discord as dc
 from intel.deliver.email import EmailSender
-from intel.store import find, insert_new, save_items, set_fields
+from intel.store import ensure_indexes, find, insert_new, save_items, set_fields
 from intel.tasks import process
 
 from _intel_testdb import IntelDbTestCase
@@ -241,6 +241,20 @@ class RoundTest(IntelDbTestCase):
         with discord(iter([200, 200])):
             self.assertTrue(self.round(now=NOW + timedelta(hours=1), out=dc.poster(CONFIG)).ok)
         self.assertEqual(''.join(arrived), text)
+
+    def test_a_post_cut_off_goes_on_with_its_own_text_and_one_not_begun_with_the_newest(self):
+        for arrived_before, expected in ((1, 'old'), (0, 'new')):
+            with self.subTest(arrived_before=arrived_before):
+                self.db.drop_collection('intel_alert')
+                self.db.drop_collection('intel_brief')
+                ensure_indexes(self.db)
+                self.add_brief(text='old')
+                self.round(out=lambda channel, text, once, parts_done: DiscordSendResult(ok=False,
+                                                                                         parts_sent=arrived_before))
+                set_fields(self.db, Brief, {'kind': 'close', 'day': '2026-12-09'}, text='new')
+                posts = []
+                self.assertTrue(self.round(out=lambda *post: posts.append(post) or OK).ok)
+                self.assertEqual(posts, [('brief', expected, 'discord:brief:close:2026-12-09', arrived_before)])
 
     def test_a_channel_added_later_still_gets_the_last_day(self):
         self.add_brief()

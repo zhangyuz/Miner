@@ -9,9 +9,9 @@ Breaking alerts go out at once through ``DiscordSender`` (the ``Sender`` protoco
 which owns the claim and the retries). The rest is a round over what appeared in the last
 ``discord.lookback_hours``: each thing is claimed as ``Alert('discord:…')`` before it is posted, so it is posted
 once; an unsent claim is tried again by the next rounds (the stage lease keeps two rounds apart, so a pending
-claim is one a crash lost), which go on after the parts of a long post that arrived. A post whose answer was
-lost is sent again under the same nonce, which Discord recognises for a few minutes; only when no answer came for
-longer can a post show twice.
+claim is one a crash lost). A long post that was cut off goes on after the parts that arrived, with the text it
+had. A post whose answer was lost is sent again under the same nonce, which Discord recognises for a few minutes;
+only when no answer came for longer, or after a crash, can a post show twice.
 
 Posts use the REST API. Text from the web or a model is escaped (``plain``): it cannot format, disguise a link or
 mention anyone.
@@ -187,7 +187,8 @@ def _due(db: Database, settings: IntelSettings, now: datetime) -> Iterator[Messa
             if claim is None:
                 yield message
             elif claim.status != 'sent':
-                yield replace(message, parts_done=claim.parts_sent)
+                cut_off = claim.parts_sent > 0
+                yield replace(message, text=claim.body, parts_done=claim.parts_sent) if cut_off else message
 
 
 def _post_once(db: Database, message: Message, post: Post, now: datetime) -> bool:
@@ -197,7 +198,8 @@ def _post_once(db: Database, message: Message, post: Post, now: datetime) -> boo
     if posted.ok:
         set_fields(db, Alert, key, status='sent', sent_at=now, channels=[CHANNEL], last_error='')
     else:
-        set_fields(db, Alert, key, status='failed', last_error='post failed', parts_sent=posted.parts_sent)
+        set_fields(db, Alert, key, status='failed', last_error='post failed', parts_sent=posted.parts_sent,
+                   body=message.text)
     return posted.ok
 
 

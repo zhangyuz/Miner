@@ -64,6 +64,7 @@ class IntelReadTest(IntelDbTestCase):
         self.assertEqual(detail.story.title_zh, '英伟达上调指引')
         self.assertEqual([i.item_id for i in detail.items], ['x:1001', 'x:1002', 'yt:vid0001'])
         self.assertFalse(detail.items_truncated)
+        self.assertFalse(ir.story_detail(self.db, S.ST_AI, item_limit=3).items_truncated)
         cut = ir.story_detail(self.db, S.ST_AI, item_limit=2)
         self.assertEqual(([i.item_id for i in cut.items], cut.items_truncated), (['x:1001', 'x:1002'], True))
         self.assertIsNone(ir.story_detail(self.db, 'st_ffffffffffff'))

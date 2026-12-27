@@ -191,6 +191,27 @@ class DiscordNotifyTestCase(TestCase):
         r = send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'], once='a')
         self.assertEqual((r.ok, mock_post.call_count), (False, 2))
 
+    @patch('detonator._discord_notify.time.sleep')
+    @patch('detonator._discord_notify.requests.post')
+    def test_a_rate_limit_is_waited_out_a_bounded_number_of_times(self, mock_post, sleep):
+        mock_post.return_value = MagicMock(status_code=429, json=lambda: {'retry_after': 3})
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'])
+        self.assertEqual((r.ok, mock_post.call_count), (False, 6))
+        self.assertEqual({c.args[0] for c in sleep.call_args_list}, {3.1})
+
+    @patch('detonator._discord_notify.requests.post', return_value=MagicMock(status_code=400, json=lambda: 'bad'))
+    def test_a_refusal_is_reported_with_its_status(self, _mock_post):
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=['1'])
+        self.assertEqual((r.ok, r.errors), (False, ['1: HTTP 400 bad']))
+
+    @patch('detonator._discord_notify.requests.post', return_value=MagicMock(status_code=200))
+    def test_blank_ids_are_left_out_and_a_blank_token_sends_nothing(self, mock_post):
+        r = send_discord_bot_messages('hi', bot_token='t', channel_ids=['', ' ', '1'], user_ids=['', ' '])
+        self.assertTrue(r.ok)
+        self.assertEqual(mock_post.call_count, 1)
+        self.assertFalse(send_discord_bot_messages('hi', bot_token=' ', channel_ids=['1']).ok)
+        self.assertEqual(mock_post.call_count, 1)
+
     def test_send_no_token(self):
         r = send_discord_bot_messages('x', bot_token='', channel_ids=['1'])
         self.assertFalse(r.ok)

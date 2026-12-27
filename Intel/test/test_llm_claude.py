@@ -426,7 +426,9 @@ class CostSafetyTest(ClaudeTestCase):
     def test_batch_create_timeout_without_a_batch_releases_the_items(self):
         self.sdk.batch_replies.append(_timeout())
         self.sdk.list_replies.append(_Listing([]))
-        sub = self.client.submit_annotations([_item('x:1')])
+        with mock.patch.object(claude.quota, 'record_estimate', wraps=claude.quota.record_estimate) as booked:
+            sub = self.client.submit_annotations([_item('x:1')])
+        self.assertTrue(booked.call_args.kwargs['batch'])
         self.assertEqual(sub.outcome, Outcome.FAILED)
         self.assertIsNone(sub.batch_id)
         self.assertEqual(find(self.db, LlmBatch, {}), [])

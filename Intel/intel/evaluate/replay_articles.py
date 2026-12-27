@@ -31,7 +31,7 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from intel.config.defaults import IntelSettings
-from intel.evaluate.replay_data import Fetched, ReplayPlan
+from intel.evaluate.replay_data import Fetched, ReplayPlan, write_whole
 from intel.ingest.gdelt import VolumePoint, query_terms
 
 log = logging.getLogger(__name__)
@@ -52,6 +52,10 @@ _WORD = re.compile(r'[^\W_]+')
 
 class Refused(Exception):
     """GDELT refused a file; asking on would only make it worse, so nothing more is asked."""
+
+
+class AlreadyRunning(Exception):
+    """Another run is using the directory."""
 
 
 class DayIncomplete(Exception):
@@ -159,11 +163,13 @@ class _Downloader:
 
 @contextmanager
 def only_run(root: Path) -> Iterator[None]:
-    """Keep other runs out of ``root`` until this one ends or dies: two would write into the same file.
-    ``BlockingIOError`` when another run is in it."""
+    """Keep other runs out of ``root`` until this one ends or dies: two would write into the same file."""
     directory = os.open(root, os.O_RDONLY)
     try:
-        fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise AlreadyRunning(f'another run is using {root}') from exc
         yield
     finally:
         os.close(directory)
@@ -228,23 +234,26 @@ def _count_path(counts: Path, day: date) -> Path:
 
 
 def _read_count(counts: Path, day: date, matcher: Matcher) -> DayCount | None:
+    """None when the day has no count for these keywords, or one that cannot be read."""
     path = _count_path(counts, day)
     if not path.exists():
         return None
-    body = json.loads(path.read_text())
-    return DayCount(**body['count']) if body['keywords'] == matcher.fingerprint else None
+    try:
+        body = json.loads(path.read_text())
+        return DayCount(**body['count']) if body['keywords'] == matcher.fingerprint else None
+    except (ValueError, KeyError, TypeError) as exc:
+        log.warning('%s cannot be read, the day is counted again: %r', path, exc)
+        return None
 
 
 def _count_day(day: date, matcher: Matcher, files: ArticleFiles, counts: Path) -> DayCount:
-    raw, path = files.path(day), _count_path(counts, day)
+    raw = files.path(day)
     try:
         got = count_file(raw, matcher)
     except (EOFError, zlib.error, gzip.BadGzipFile) as exc:
         raw.unlink()
         raise DayIncomplete(f'{raw} was damaged and is deleted: {exc!r}') from exc
-    fresh = path.with_suffix('.new')
-    fresh.write_text(json.dumps({'keywords': matcher.fingerprint, 'count': asdict(got)}))
-    os.replace(fresh, path)
+    write_whole(_count_path(counts, day), json.dumps({'keywords': matcher.fingerprint, 'count': asdict(got)}))
     if not files.keep:
         raw.unlink()
     return got
@@ -298,7 +307,7 @@ def count_days(plan: ReplayPlan, matcher: Matcher, files: ArticleFiles, counts: 
 
 def article_points(plan: ReplayPlan, matcher: Matcher, counts: Path, *, wide: bool) -> Fetched:
     """Every theme's daily points; a day without English articles has none, like a day GDELT has no data for."""
-    out = Fetched(points={theme.key: [] for theme in plan.themes})
+    out = Fetched(points={theme.key: [] for theme in plan.themes}, source='articles-wide' if wide else 'articles')
     for day in _days(plan):
         got = _read_count(counts, day, matcher)
         if got is None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -29,7 +30,7 @@ MIN_BASKET, MAX_BASKET = 5, 15
 class ReplayTheme(BaseModel):
     """``polarity``: +1 when heat around the theme is good for its basket, -1 when it is bad. ``keywords``: the
     GDELT query terms (at most ``replay.max_keywords``); ``dropped_keywords``: terms left out of the query to
-    keep it light (recorded, never used)."""
+    keep it light; only ``articles --wide`` counts them."""
     model_config = ConfigDict(extra='forbid', frozen=True)
     key: str = Field(pattern=r'^[a-z0-9_]+$')
     name_zh: str
@@ -106,12 +107,17 @@ def fetch_points(client: Timeline, theme: ReplayTheme, plan: ReplayPlan,
     return sorted({p.ts: p for p in points}.values(), key=lambda p: p.ts)
 
 
+PointSource = Literal['api', 'articles', 'articles-wide']
+
+
 @dataclass
 class Fetched:
     """``points``: theme key → daily points; ``missing``: keys GDELT gave no answer for (rate limit after the
-    client's retries, or an error; a rerun asks only what the disk cache lacks)."""
+    client's retries, or an error; a rerun asks only what the disk cache lacks); ``source``: GDELT's search API, or
+    our count of its article lists (``articles-wide``: with the dropped keywords)."""
     points: dict[str, list[VolumePoint]] = field(default_factory=dict)
     missing: list[str] = field(default_factory=list)
+    source: PointSource = 'api'
 
 
 def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings, *,
@@ -175,15 +181,23 @@ def settings_with_cache(cache_dir: str, base: IntelSettings = DEFAULTS,
     return IntelSettings.model_validate(raw)
 
 
+def write_whole(path: Path, text: str) -> None:
+    """``path`` holds all of ``text`` or what it held before."""
+    fresh = path.with_suffix('.new')
+    fresh.write_text(text)
+    os.replace(fresh, path)
+
+
 def write_points(path: Path | str, fetched: Fetched) -> None:
-    """``{"points": {key: [[iso day, value, norm], ...]}, "missing": [...]}``."""
-    body = {'points': {key: [[p.ts.isoformat(), p.value, p.norm] for p in pts] for key, pts in fetched.points.items()},
+    """``{"source": ..., "points": {key: [[iso day, value, norm], ...]}, "missing": [...]}``."""
+    body = {'source': fetched.source,
+            'points': {key: [[p.ts.isoformat(), p.value, p.norm] for p in pts] for key, pts in fetched.points.items()},
             'missing': fetched.missing}
-    Path(path).write_text(json.dumps(body))
+    write_whole(Path(path), json.dumps(body))
 
 
 def read_points(path: Path | str) -> Fetched:
     body = json.loads(Path(path).read_text())
     points = {key: [VolumePoint(datetime.fromisoformat(ts), value, norm) for ts, value, norm in rows]
               for key, rows in body['points'].items()}
-    return Fetched(points=points, missing=list(body['missing']))
+    return Fetched(points=points, missing=list(body['missing']), source=body.get('source', 'api'))

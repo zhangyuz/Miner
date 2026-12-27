@@ -18,7 +18,9 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
    `python -m intel.evaluate.replay articles --raw <existing directory> --counts ~/miner-data/intel-replay/articles-counts
    --out ~/miner-data/intel-replay/points_articles.json`. About 180 GB and 6-10 hours for the whole plan; it needs no
    disk space beyond four days (~600 MB) unless `--keep` leaves the days in `--raw`, so that new keywords can be counted
-   without a download. An interrupted run continues where it stopped. `--wide` writes the points that count the dropped
+   without a download. An interrupted run continues where it stopped; about 14 minutes
+   without a network end it (five days in a row that cannot be downloaded). Exit code 3 means that GDELT refused: wait
+   some hours before the next run. `--wide` writes the points that count the dropped
    keywords too, from the same counts.
    Counts of titles and summaries are lower than the API's, which reads whole articles: use the points of all 30 themes
    from one source. `glp1`, `nuclear` and `ai_compute` are in `points.json` from the API, for comparison only. Themes

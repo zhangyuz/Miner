@@ -15,7 +15,7 @@ from statistics import fmean, median
 
 from intel.config.defaults import IntelSettings
 from intel.contracts import Direction
-from intel.evaluate.replay_data import ReplayPlan
+from intel.evaluate.replay_data import PointSource, ReplayPlan
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, Rules, daily_shares,
                                        equal_basket, forward_on, prepare_days, replay_calls, streak_starts)
 from intel.evaluate.replay_stats import ExcessTable, Graded, Summary, grade, grouped, summarise
@@ -369,10 +369,11 @@ def _jsonable(value):
     return value
 
 
-def write_outputs(out_dir: Path | str, result: ReplayResult) -> None:
+def write_outputs(out_dir: Path | str, result: ReplayResult, source: PointSource) -> None:
+    """``source``: where the points came from; results of different sources are not comparable."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    summary = {k: v for k, v in asdict(result).items() if k != 'calls'}
+    summary = {'source': source} | {k: v for k, v in asdict(result).items() if k != 'calls'}
     (out / 'summary.json').write_text(json.dumps(_jsonable(summary), allow_nan=False))
     with (out / 'calls.csv').open('w', newline='') as fh:
         writer = csv.writer(fh)

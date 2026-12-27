@@ -1,12 +1,14 @@
 """rebuild_vectors: a complete new index from Mongo, swapped in atomically; live index safe."""
+import io
 import math
 import os
 import unittest
+from contextlib import redirect_stderr
 from datetime import datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import Item, StageState, Story, Theme, new_story_id, new_theme_id
+from intel.contracts import Item, RoundResult, StageState, Story, Theme, new_story_id, new_theme_id
 from intel.process.embed import REBUILD_LEASE, claim_rebuild_lease, embed_pending, rebuild_running
 from intel.store import get, insert_new, save_items, set_fields
 from intel.store import rebuild_vectors
@@ -224,8 +226,16 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
     def test_the_command_builds_the_first_index(self):
         save_items(self.db, [tweet(1, 'alpha beta')])
         self.vectors.drop_collections()
-        self.assertEqual(self.run_command(self.vectors), 0)
+        with redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(self.run_command(self.vectors), 0)
+        self.assertIn('live item points 0;', said.getvalue())
         self.assertEqual(self.live_ids(), ['x:1'])
+
+    def test_the_command_fails_when_the_rebuild_does(self):
+        with mock.patch.object(rebuild_vectors, 'rebuild', return_value=RoundResult(ok=False, errors=['no space'])), \
+                self.assertLogs('intel.store.rebuild_vectors', level='ERROR') as logs:
+            self.assertEqual(self.run_command(self.vectors), 1)
+        self.assertIn('no space', logs.output[0])
 
     def run_command(self, vectors) -> int:
         with mock.patch.object(rebuild_vectors, '_mongo_target', return_value=('test', 'localhost', 27029)), \

@@ -663,8 +663,8 @@ class RunReplayTest(unittest.TestCase):
         got = run_replay(plan, {'alpha': points_from(scenario_share)}, bars, small())
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / 'a' / 'b'
-            write_outputs(out, got)
-            write_outputs(out, got)
+            write_outputs(out, got, 'api')
+            write_outputs(out, got, 'api')
             summary = json.loads((out / 'summary.json').read_text())
             self.assertEqual(summary['missing'], ['beta'])
             self.assertEqual(summary['quiet'], {'rise': [], 'fade': []})
@@ -699,7 +699,7 @@ class ReplayCliTest(IntelDbTestCase):
             self.assertEqual(code, 0)
             summary = json.loads((out / 'summary.json').read_text())
             rows = list(csv.DictReader((out / 'calls.csv').open()))
-        self.assertEqual(summary['themes'], ['alpha', 'beta'])
+        self.assertEqual((summary['themes'], summary['source']), (['alpha', 'beta'], 'api'))
         self.assertIn('rise|5', summary['rules'][GDELT]['fit'])
         self.assertIn({'rules': GDELT, 'key': 'alpha', 'trade_date': '20240311', 'direction': 'rise',
                        'stage': 'emerging', 'trigger': 'stage'},

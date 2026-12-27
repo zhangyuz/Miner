@@ -68,6 +68,7 @@ class ConfigTest(IntelDbTestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'midnight'):
                 save_overrides(self.db, bad)
         save_overrides(self.db, {'after_close': {'last_run_time': '22:59'}})
+        save_overrides(self.db, {'after_close': {'last_run_time': '23:59'}, 'runtime': {'brief_retry_minutes': []}})
 
     def test_the_last_evening_run_is_always_at_its_time(self):
         for retry, runs in ((30, ['21:15', '21:45', '22:15']), (40, ['21:15', '21:55', '22:15'])):

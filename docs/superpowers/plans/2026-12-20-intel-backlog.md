@@ -9,18 +9,30 @@ deployed.
 3. R1 deploy: needs the owner's `.env` values and approval, outside 17:00–20:30 ET.
 4. Done: last Epic (WP8.2, WP7.2), the X query id batch, and the first batch of minors (branch `intel-tail`). The
    minors below are open.
-5. Final Codex review, then R2 deploy (owner approval).
+5. Final independent review (our own reviewer), then R2 deploy (owner approval).
 
 ## Replay
 Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the worktree. Data lives in `~/miner-data/intel-replay/`.
-1. GDELT refuses our requests (429 even for the first one from a new address, 2026-12-23), so the owner saves the
-   answers by hand: `python -m intel.evaluate.replay urls --cache ~/miner-data/intel-replay/gdelt-cache --out
-   ~/miner-data/intel-replay/manual/urls.tsv` lists one URL per missing theme; open them at least a minute apart and
-   save each answer as `~/miner-data/intel-replay/manual/<theme>.json`. Then `python -m intel.evaluate.replay import
-   --saved ~/miner-data/intel-replay/manual --cache ~/miner-data/intel-replay/gdelt-cache --out
-   ~/miner-data/intel-replay/points.json` checks the files and writes the points of every theme it has; run it again
-   after saving more.
-2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
+1. Points: GDELT's search API refuses most requests (429 even for the first one from a new address), so the themes are
+   counted in its Article List files, one static file a minute with each article's title and summary:
+   `python -m intel.evaluate.replay articles --raw <existing directory> --counts ~/miner-data/intel-replay/articles-counts
+   --out ~/miner-data/intel-replay/points_articles.json`. About 180 GB and 6-10 hours for the whole plan; it needs no
+   disk space beyond four days (~600 MB) unless `--keep` leaves the days in `--raw`, so that new keywords can be counted
+   without a download. An interrupted run continues where it stopped. `--wide` writes the points that count the dropped
+   keywords too, from the same counts.
+   Counts of titles and summaries are lower than the API's, which reads whole articles: use the points of all 30 themes
+   from one source. `glp1`, `nuclear` and `ai_compute` are in `points.json` from the API, for comparison only. Themes
+   with a handful of articles a day (`optics`, `steel`, `meme_stocks`, `regional_banks`, `deepseek`, `memory`) are
+   noisy; the report must say so.
+   Look at the days with far fewer English articles than their neighbours before the replay: GDELT had real outages, but
+   a wrong 404 would look the same. Delete such a day's file in `--counts`, and in `--raw` with
+   `--keep`, and run the command again.
+   The other ways stay: `urls` and `import` (answers saved by hand from a browser) and `fetch --nodes`.
+   Before the replay, list the days per weekday that the `norm` gate of `gdelt_breadth` drops: English article counts fall
+   further at weekends than the API's norm (a Sunday was 0.58 of the next Tuesday, the gate is 0.5 of the 90-day median).
+   Another gate needs no new download. The report must also name the themes whose counts are too low for `attn_ratio`
+   (likely `optics`, `meme_stocks`, `steel`) or for the fading peak of 20 per 100,000.
+2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points_articles.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
 3. Report: mark it "初步结果 (N/30 主题)" if themes are missing. State n, intervals, grid points tried, level caps, and that the per-rule-set fit tables have no embargo. Propose a config diff only if the check half supports it; the owner decides.
 
 ## Codex review 2026-12-20: accepted or postponed
@@ -102,6 +114,13 @@ A 429 pauses every node and rests the limited one for 1, 2, then 4 hours. Eight 
 A 401/403 ends it at once and it stays stopped until someone deletes `nodes-state.json`. Finished themes are cached.
 
 Open minors:
+- `replay articles`: an empty or half-written count file (power cut) stops each later run with an error that does not name
+  it; a full or unplugged disk ends the run with a traceback; a refusal and an incomplete run both exit with 1.
+- `replay articles` tests miss: more than one counting process, `--wide` and `--workers` through the command, the request
+  timeout, the count file replaced in one step, a retry after `zlib.error`.
+- Stale text: `dropped_keywords` in `replay_data.py`, the help of `run --points`, `norm` of `VolumePoint` in `gdelt.py`.
+- `write_points` overwrites the old points file in place, so a full disk can leave half a file (the day counts stay).
+- A points file does not say where its counts come from (search API, or Article List, narrow or wide).
 - A node request that ends itself by SIGALRM may look like an unreachable node (ssh exit 255); use a handler that
   exits 1.
 - The longer-than-daily check uses the smallest gap; the median gap of sorted rows is sturdier. It should apply to

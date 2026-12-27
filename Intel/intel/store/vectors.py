@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import httpx
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
 
@@ -34,6 +35,7 @@ log = logging.getLogger(__name__)
 ITEMS = 'intel_items'
 THEMES = 'intel_themes'
 THEME_VECTORS = ('centroid', 'seed')
+CONNECTION_LIMITS = httpx.Limits(max_keepalive_connections=4, keepalive_expiry=2.0)
 
 _ITEM_INDEXES = {
     'item_id': qm.PayloadSchemaType.KEYWORD,
@@ -139,7 +141,9 @@ class VectorStore:
 
     @classmethod
     def connect(cls, url: str, dim: int, timeout: int = 30) -> VectorStore:
-        return cls(QdrantClient(url=url, timeout=timeout), dim)
+        """Qdrant closes a connection that is idle for 5 s and loses a request sent at that moment;
+        ``CONNECTION_LIMITS`` stops using one well before."""
+        return cls(QdrantClient(url=url, timeout=timeout, limits=CONNECTION_LIMITS), dim)
 
     def _vectors_config(self, named: bool) -> qm.VectorParams | dict[str, qm.VectorParams]:
         params = qm.VectorParams(size=self.dim, distance=qm.Distance.COSINE, on_disk=True)

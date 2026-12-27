@@ -7,8 +7,9 @@ excess come from daily bars, and stages, scores and calls come from the WP5.1-5.
 nothing here writes to Mongo.
 
 ``fetch`` caches every theme's GDELT points and writes them to a file; ``urls`` and ``import`` do the same by hand
-when GDELT refuses our requests (``replay_manual``); ``run`` replays from that file and bars
-read from a Mongo ``ticker_daily_info`` collection (read-only) and writes its results to a directory.
+when GDELT refuses our requests (``replay_manual``); ``articles`` counts them from GDELT's Article List files
+(``replay_articles``); ``run`` replays from that file and bars read from a Mongo ``ticker_daily_info`` collection
+(read-only) and writes its results to a directory.
 """
 from __future__ import annotations
 
@@ -23,6 +24,9 @@ from pymongo.database import Database
 
 from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
+from intel.contracts import utcnow
+from intel.evaluate.replay_articles import (ArticleFiles, Refused, article_points, count_days, matcher_for,
+                                            only_run)
 from intel.evaluate.replay_data import (REPLAY_THEMES, Fetched, ReplayPlan, ReplayTheme, fetch_all, fetch_points,
                                         fetch_windows, load_plan, read_points, settings_with_cache, theme_id,
                                         write_points)
@@ -74,6 +78,35 @@ def _import(args: argparse.Namespace) -> int:
     log.info('%d themes ready; missing %s', len(got.fetched.points), got.fetched.missing)
     write_points(args.out, got.fetched)
     return 1 if got.fetched.missing or got.refused else 0
+
+
+ARTICLE_LIST_LAG = timedelta(hours=1)
+
+
+def _articles(args: argparse.Namespace) -> int:
+    plan, raw, counts = load_plan(args.themes), Path(args.raw), Path(args.counts)
+    if not raw.is_dir():
+        log.error('%s is not a directory; is the disk connected?', raw)
+        return 1
+    if utcnow() < datetime(plan.end.year, plan.end.month, plan.end.day) + ARTICLE_LIST_LAG:
+        log.error('the plan ends %s and its last day is not complete yet', plan.end)
+        return 1
+    matcher = matcher_for(plan, DEFAULTS)
+    try:
+        with only_run(raw):
+            left = count_days(plan, matcher, ArticleFiles(raw, args.connections, args.keep), counts, args.workers)
+    except BlockingIOError:
+        log.error('another run is using %s', raw)
+        return 1
+    except Refused as exc:
+        log.error('GDELT refused a file, stopped: %s', exc)
+        return 1
+    if left:
+        log.error('%d days are not counted (%s to %s); run it again', len(left), min(left), max(left))
+        return 1
+    write_points(args.out, article_points(plan, matcher, counts, wide=args.wide))
+    log.info('points of %d themes are in %s', len(plan.themes), args.out)
+    return 0
 
 
 BAR_LEAD_DAYS = 120
@@ -140,6 +173,16 @@ def _parser() -> argparse.ArgumentParser:
     saved.add_argument('--cache', required=True, help='GDELT disk cache directory')
     saved.add_argument('--out', required=True, help='write the points of every cached theme to this JSON file')
     saved.set_defaults(run=_import)
+    articles = sub.add_parser('articles', help='count every theme in GDELT\'s Article List files; resumes')
+    articles.add_argument('--themes', default=str(REPLAY_THEMES))
+    articles.add_argument('--raw', required=True, help='existing directory for the downloaded days (~150 MB each)')
+    articles.add_argument('--counts', required=True, help='directory of the counted days')
+    articles.add_argument('--out', required=True, help='write the points to this JSON file once every day is counted')
+    articles.add_argument('--keep', action='store_true', help='keep the downloaded days (~180 GB for the whole plan)')
+    articles.add_argument('--wide', action='store_true', help='count the dropped keywords too')
+    articles.add_argument('--workers', type=int, choices=range(1, 5), default=2, help='days counted at a time')
+    articles.add_argument('--connections', type=int, choices=range(1, 9), default=8, help='downloads at a time')
+    articles.set_defaults(run=_articles)
     run = sub.add_parser('run', help='replay from fetched points and daily bars; write the results')
     run.add_argument('--themes', default=str(REPLAY_THEMES))
     run.add_argument('--points', required=True, help='JSON file written by fetch --out')

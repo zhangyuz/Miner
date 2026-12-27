@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,28,00,00,00,000000",
-    "ticker": "BETR",
-    "open": 36.7000007629,
-    "high": 44.0,
-    "low": 36.25,
-    "close": 43.0,
-    "volume": 179240.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,29,00,00,00,000000",
     "ticker": "BETR",
     "open": 45.0,

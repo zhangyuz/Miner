@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,28,00,00,00,000000",
-    "ticker": "UNCY",
-    "open": 7.5,
-    "high": 9.6000003815,
-    "low": 7.5,
-    "close": 8.75,
-    "volume": 95580.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2023,12,29,00,00,00,000000",
     "ticker": "UNCY",
     "open": 8.8999996185,

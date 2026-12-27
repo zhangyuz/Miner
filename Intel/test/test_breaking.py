@@ -728,9 +728,20 @@ class TestDelivery(_Base):
         [alert] = self.alerts()
         self.assertEqual((alert.ref_id, alert.status, alert.last_error), (sid, 'failed', 'retry window passed'))
         next_round = self.go(fake(('', YES)), minute=last_minute + alertable + 2)
-        self.assertEqual((next_round.errors, next_round.skipped, self.sender.sent), ([], [brk.NOTE_ABANDONED], []))
+        self.assertEqual((next_round.errors, next_round.skipped, self.sender.sent), ([], [], []))
         much_later = self.go(fake(('', YES)), minute=24 * 60)
         self.assertEqual((much_later.errors, much_later.skipped, len(self.alerts())), ([], [], 1))
+
+    def test_an_alert_claimed_too_late_is_dated_when_its_story_broke(self):
+        for confirmed_minute, dated in ((None, 4), (9, 9)):
+            with self.subTest(confirmed_minute=confirmed_minute):
+                self.db.intel_alert.delete_many({})
+                self.db.intel_story.delete_many({})
+                sid = self.burst(3)
+                confirmed = None if confirmed_minute is None else T0 + timedelta(minutes=confirmed_minute)
+                set_fields(self.db, Story, {'story_id': sid}, breaking=True, breaking_confirmed_at=confirmed)
+                self.go(fake(('', YES)), minute=20 * 60)
+                self.assertEqual([a.created_at for a in self.alerts()], [T0 + timedelta(minutes=dated)])
 
     def test_a_flagged_story_found_in_the_last_minute_is_sent(self):
         sid = self.burst(3)
@@ -793,8 +804,8 @@ class TestDelivery(_Base):
         res = self.go(fake(('', YES)), minute=11)
         self.assertTrue(res.ok, res.errors)
         [p] = self.sender.sent
-        self.assertEqual((p.story_id, p.confirmed, p.reason_zh, p.title_zh),
-                         (old, True, YES['reason'], YES['title_zh']))
+        self.assertEqual((p.story_id, p.confirmed, p.reason_zh, p.title_zh, p.first_seen),
+                         (old, True, YES['reason'], YES['title_zh'], T0 + timedelta(minutes=4)))
 
     def test_crash_between_flag_and_claim(self):
         sid = self.burst(3)

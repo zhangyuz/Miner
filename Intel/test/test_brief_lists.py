@@ -149,6 +149,24 @@ class BriefListsTest(IntelDbTestCase):
         self.assertIn('减肥药 · 即将向下', rendered.text)
         self.assertIn('关注度加速 2.1 倍', rendered.text)
 
+    def test_the_days_own_calls_come_first_and_the_ones_left_out_are_counted(self):
+        self.rows()
+        today, a_day_late = datetime(2026, 12, 10, 22, 0), datetime(2026, 12, 10, 22, 16)
+        insert_new(self.db, [a_call(1, 'rise', today), a_call(2, 'fade', today)] + [
+            a_call(n, 'rise', datetime(2026, 12, 9, 22, 0)).model_copy(update={'created_at': a_day_late})
+            for n in (1, 2, 3)])
+        for limit, dates, note in ((3, ['20261210', '20261210', '20261209'], '另有 2 条未列出'),
+                                   (5, ['20261210', '20261210', *['20261209'] * 3], '')):
+            with self.subTest(limit=limit):
+                settings = DEFAULTS.model_copy(update={'email': DEFAULTS.email.model_copy(
+                    update={'max_calls': limit})})
+                brief = em.collect_close(self.db, settings, CLOSE_NOW)
+                self.assertEqual([c.trade_date for c in brief.calls], dates)
+                mail = em.render_brief(brief, settings)
+                for body in (mail.text, mail.html):
+                    self.assertEqual('条未列出' in body, bool(note))
+                    self.assertIn(note, body)
+
     def test_a_call_of_a_session_scored_a_day_late_is_mailed_once(self):
         self.rows()
         previous_session = datetime(2026, 12, 9, 22, 0)

@@ -573,6 +573,18 @@ class CollectTest(IntelDbTestCase):
         self.assertIn('st_00000000000a', [s.story_id for s in brief.breaking])
         self.assertNotIn('st_00000000000a', [s.story_id for s in brief.top_stories])
 
+    def test_a_breaking_story_folded_into_an_older_one_keeps_its_own_first_time(self):
+        t = _at('2026-12-09T16:00:00')
+        days_before = t - timedelta(days=2)
+        insert_new(self.db, [
+            _story('st_0000000000d1', days_before, t, 9, title_zh='老事件', breaking=True, breaking_confirmed_at=t),
+            _story('st_0000000000d2', t - timedelta(minutes=9), t, 0, merged_into='st_0000000000d1'),
+            _story('st_0000000000d3', t - timedelta(minutes=5), t, 0, merged_into='st_0000000000d1'),
+            *(Alert(alert_id=alert_id(AlertKind.BREAKING, f'st_0000000000d{n}'), kind=AlertKind.BREAKING,
+                    ref_id=f'st_0000000000d{n}', created_at=t + timedelta(minutes=n)) for n in (2, 3))])
+        story = next(s for s in em.collect_close(self.db, S, CLOSE_NOW).breaking if s.title == '老事件')
+        self.assertEqual(story.first_seen, t - timedelta(minutes=9))
+
     def test_top_stories_are_the_widest_then_the_longest_then_the_newest(self):
         t = _at('2026-12-09T15:00:00')
         insert_new(self.db, [_story('st_0000000000b1', t, t, 7, 7), _story('st_0000000000b2', t, t, 7, 9),
@@ -729,6 +741,20 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual(em.collect_premarket(self.db, S, morning).start, _at('2026-12-09T22:15:00'))
         em.run_close_report(self.db, S, brief_llm(), Recorder(), now=sent, receivers=RECEIVERS)
         self.assertEqual(em.collect_premarket(self.db, S, morning).start, sent)
+
+    def test_the_premarket_brief_starts_at_the_first_close_mail_that_only_some_receivers_got(self):
+        first, second, third = (_at(f'2026-12-10T01:{m}:00') for m in ('16', '46', '56'))
+        morning = _at('2026-12-10T13:30:00')
+
+        def only_the_first_receiver(subject, text, html, receivers):
+            return receivers == RECEIVERS[:1]
+
+        two = [*RECEIVERS, 'second@example.com']
+        em.run_close_report(self.db, S, brief_llm(), Recorder(ok=False), now=first, receivers=two)
+        em.run_close_report(self.db, S, brief_llm(), only_the_first_receiver, now=second, receivers=two)
+        em.run_close_report(self.db, S, brief_llm(), Recorder(), now=third, receivers=two)
+        self.assertEqual(self._alert().sent_at, third)
+        self.assertEqual(em.collect_premarket(self.db, S, morning).start, second)
 
     def _alert(self, kind='close', day='2026-12-09') -> Alert | None:
         return get(self.db, Alert, alert_id=f'brief:{kind}:{day}')

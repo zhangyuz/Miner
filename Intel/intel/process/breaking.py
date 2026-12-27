@@ -384,12 +384,13 @@ class _Round:
         if trigger is None:
             trigger = AUTHORS if peak >= cfg.min_authors else FLASH
         names = self.sources()
+        alerted = story if alert.ref_id == story.story_id else get(self.db, Story, story_id=alert.ref_id)
         shown = (_independent(items) or list(items))[:cfg.payload_max_items]
         return BreakingPayload(
             alert_id=alert.alert_id, story_id=story.story_id, kind=kind,
             confirmed=story.breaking_confirmed_at is not None, trigger=trigger,
             title_zh=story.title_zh or self.fallback_title(story, items), reason_zh=story.breaking_reason,
-            first_seen=story.first_seen, detected_at=self.now, author_count=story.author_count,
+            first_seen=(alerted or story).first_seen, detected_at=self.now, author_count=story.author_count,
             peak_authors=peak, source_kinds=tuple(story.source_kinds), tickers=tuple(story.tickers),
             items=tuple(PayloadItem(
                 item_id=i.item_id, kind=str(i.kind), source_key=i.source_key,
@@ -492,11 +493,12 @@ class _Round:
         self.note(NOTE_ABANDONED)
 
     def claim_abandoned(self, story: Story) -> None:
-        """Store the alert of a story flagged too long ago to be news, unsent and reported."""
+        """Store the alert of a story flagged too long ago to be news, unsent and reported. It is dated when the
+        story broke: dated now, the story would be news again for the brief, the LLM and the hourly cap."""
         aid = alert_id(_KIND, story.story_id)
         if self.family_alert(story.story_id) is None and insert_new(self.db, [Alert(
-                alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id, created_at=self.now,
-                status='failed', last_error=_GAVE_UP)]):
+                alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id,
+                created_at=story.breaking_confirmed_at or story.last_seen, status='failed', last_error=_GAVE_UP)]):
             self.abandoned(aid)
 
     def repair(self) -> None:

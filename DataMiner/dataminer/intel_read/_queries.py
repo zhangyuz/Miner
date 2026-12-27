@@ -228,14 +228,27 @@ def list_stories(db: Database, *, since: datetime | None = None, ticker: str | N
     return [StoryView.model_validate(d) for d in _find(db, STORIES, flt, [('last_seen', DESCENDING)], limit)]
 
 
+def _surviving_story(db: Database, story_id: str) -> dict | None:
+    """The stored story, or the one it was merged into (merges can chain)."""
+    doc, seen = _find_one(db, STORIES, {'story_id': story_id}), {story_id}
+    while doc is not None and doc.get('merged_into') and doc['merged_into'] not in seen:
+        seen.add(doc['merged_into'])
+        survivor = _find_one(db, STORIES, {'story_id': doc['merged_into']})
+        if survivor is None:
+            break
+        doc = survivor
+    return doc
+
+
 def story_detail(db: Database, story_id: str, *, item_limit: int = L.DEFAULT_DETAIL_ITEMS) -> StoryDetail | None:
-    """A story with its first ``item_limit`` items (oldest first); ``items_truncated`` when there are more."""
+    """A story with its first ``item_limit`` items (oldest first); ``items_truncated`` when there are more. A merged
+    story's id gives the story it was merged into."""
     _match(STORY_ID, story_id, 'story_id')
     limit = _limit(item_limit, L.MAX_DETAIL_ITEMS, 'item_limit')
-    doc = _find_one(db, STORIES, {'story_id': story_id})
+    doc = _surviving_story(db, story_id)
     if doc is None:
         return None
-    items = _find_previews(db, {'story_id': story_id}, [('published_at', ASCENDING), ('item_id', ASCENDING)],
+    items = _find_previews(db, {'story_id': doc['story_id']}, [('published_at', ASCENDING), ('item_id', ASCENDING)],
                            limit + 1)
     return StoryDetail(story=StoryView.model_validate(doc), items=items[:limit], items_truncated=len(items) > limit)
 

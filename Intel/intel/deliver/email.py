@@ -73,6 +73,7 @@ NARRATIVE_NOTE = 'email: LLM narrative unavailable; fallback used'
 NO_RECEIVERS_NOTE = 'email: no INTEL_MAIL_RECEIVERS; logged only'
 SEND_FAILED = 'email: send failed'
 OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'
+_REACHED_SOME = 'reached some receivers'
 
 _LABEL = {'premarket': '盘前简报', 'close': '收盘日报'}
 _KIND_ZH = {'x': 'X', 'x_list': 'X', 'x_account': 'X', 'youtube': 'YouTube', 'rss': '新闻', 'gdelt': 'GDELT'}
@@ -217,7 +218,7 @@ class BriefInput:
     """Everything a brief shows. A ``None`` section is not available (not rendered); an empty tuple
     is available and empty (rendered as 无). ``themes`` / ``rising`` / ``fading`` / ``calls`` come from the
     after-close round of ``scored_date`` (shown in their headings: it can be an earlier session than
-    ``day``). ``day`` is the ET date (the once-per-day key); the window ``start``..``end`` is naive UTC."""
+    ``day``). ``calls_total``: how many calls there are, listed or not. ``day`` is the ET date (the once-per-day key); the window ``start``..``end`` is naive UTC."""
     kind: BriefKind
     day: date
     start: datetime
@@ -229,6 +230,7 @@ class BriefInput:
     rising: tuple[ThemeLine, ...] | None = None
     fading: tuple[ThemeLine, ...] | None = None
     calls: tuple[CallLine, ...] | None = None
+    calls_total: int = 0
     scored_date: date | None = None
     narrative: str = ''
 
@@ -485,13 +487,18 @@ def _sections(brief: BriefInput, settings: IntelSettings) -> list[tuple[str, lis
     out: list[tuple[str, list[str], list[str]]] = []
     scored = scored_label(brief.scored_date)
 
-    def add(heading, values, to_html, to_text, rows=False):
+    def add(heading, values, to_html, to_text, rows=False, total=0):
         if values is None:
             return
         blocks = [to_html(v) for v in values]
         if rows and blocks:
             blocks = [tpl.LIST.substitute(rows=''.join(blocks))]
-        out.append((heading, blocks, [line for v in values for line in to_text(v)]))
+        lines = [line for v in values for line in to_text(v)]
+        if total > len(values):
+            left_out = f'另有 {total - len(values)} 条未列出'
+            blocks.append(tpl.NOTE.substitute(text=left_out))
+            lines.append(f'  {left_out}')
+        out.append((heading, blocks, lines))
 
     add('突发', brief.breaking, lambda s: _story_html(s, settings), lambda s: _story_text(s, settings))
     add('热门事件（按作者数）', brief.top_stories, lambda s: _story_html(s, settings),
@@ -505,7 +512,7 @@ def _sections(brief: BriefInput, settings: IntelSettings) -> list[tuple[str, lis
         rows=True)
     add(f'判断记录{scored}', brief.calls,
         lambda c: tpl.ROW.substitute(content=_esc(call_line(c, settings))),
-        lambda c: [f'- {call_line(c, settings)}'], rows=True)
+        lambda c: [f'- {call_line(c, settings)}'], rows=True, total=brief.calls_total)
     return out
 
 
@@ -602,9 +609,12 @@ def brief_window(kind: BriefKind, settings: IntelSettings, now: datetime,
 
 
 def _last_close_mail(db: Database, settings: IntelSettings, now: datetime) -> datetime | None:
+    """When the previous weekday's close report went out: the first mail that reached some of its receivers."""
     day = _previous_weekday(_local(now, settings).date())
     alert = get(db, Alert, alert_id=_brief_alert_id('close', day))
-    return alert.sent_at if alert is not None else None
+    if alert is None or alert.sent_at is None:
+        return None
+    return min([alert.sent_at, *(u.at for u in alert.updates if u.text == _REACHED_SOME)])
 
 
 def _send_times(kind: BriefKind, settings: IntelSettings) -> tuple[time, time]:
@@ -692,7 +702,8 @@ def _live(db: Database, story_id: str) -> Story | None:
 def _breaking(db: Database, settings: IntelSettings, start: datetime,
               end: datetime) -> list[tuple[datetime, Story]]:
     """(when it broke, story) of the window's breaking stories: confirmed in it, or alerted in it (unconfirmed
-    alerts too), merged ones followed to the survivor; the newest ``email.max_breaking``, in time order.
+    alerts too), merged ones followed to the survivor, which then shows the first time of the story the earliest
+    alert was for; the newest ``email.max_breaking``, in time order.
 
     Both reads are bounded and use an index: stories by ``last_seen`` (a story is confirmed within
     ``story.window_hours`` of its first item, so its last_seen is at least start minus that), alerts by
@@ -710,8 +721,9 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime,
     out: dict[str, tuple[datetime, Story]] = {}
     for at, story in found:
         live = _live(db, story.story_id)
-        if live is not None and (live.story_id not in out or at < out[live.story_id][0]):
-            out[live.story_id] = (at, live)
+        if live is not None:
+            before = out.get(live.story_id, (at, live))[0]
+            out[live.story_id] = (min(at, before), live.model_copy(update={'first_seen': story.first_seen}))
     newest = sorted(out.values(), key=lambda pair: pair[0], reverse=True)[:limit]
     return sorted(newest, key=lambda pair: pair[0])
 
@@ -820,16 +832,16 @@ def describe_calls(db: Database, calls: Sequence[Call], settings: IntelSettings)
 
 
 def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime,
-           end: datetime) -> tuple[CallLine, ...]:
-    """Calls of the scored trade date, and calls made (a session scored late) or graded in the window, newest call
-    first (bounded by the grading age)."""
+           end: datetime) -> tuple[tuple[CallLine, ...], int]:
+    """Calls of the scored trade date, and calls made (a session scored late) or graded in the window, newest trade
+    date first (bounded by the grading age): the first ``email.max_calls``, and how many there are."""
     window = {'$gte': start, '$lt': end}
     oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
     calls = find(db, Call, {'trade_date': {'$gte': oldest},
                             '$or': [{'trade_date': scored}, {'created_at': window}, {'graded_5d_at': window},
                                     {'graded_20d_at': window}]},
-                 sort=[('created_at', -1), ('theme_id', 1)], limit=settings.email.max_calls)
-    return describe_calls(db, calls, settings)
+                 sort=[('trade_date', -1), ('created_at', -1), ('theme_id', 1)])
+    return describe_calls(db, calls[:settings.email.max_calls], settings), len(calls)
 
 
 def theme_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> dict:
@@ -839,13 +851,13 @@ def theme_sections(db: Database, settings: IntelSettings, start: datetime, end: 
     if not rows:
         return dict.fromkeys(('themes', 'rising', 'fading', 'calls', 'scored_date'))
     scored = rows[0][1].ts
+    calls, calls_total = _calls(db, settings, scored.strftime('%Y%m%d'), start, end)
     called = defaultdict(set)
     for call in find(db, Call, {'trade_date': scored.strftime('%Y%m%d')}):
         called[call.direction].add(call.theme_id)
     rising, fading = (_score_list(rows, settings, d.value, called[d.value]) for d in (Direction.RISE, Direction.FADE))
     return {'themes': _active_list(rows, settings), 'rising': rising, 'fading': fading,
-            'calls': _calls(db, settings, scored.strftime('%Y%m%d'), start, end),
-            'scored_date': scored.date()}
+            'calls': calls, 'calls_total': calls_total, 'scored_date': scored.date()}
 
 
 def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
@@ -1062,6 +1074,8 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
         set_fields(db, Alert, key, status='sent', sent_at=now, channels=[channel], last_error='')
         result.saved = 1
     else:
+        if get(db, Alert, alert_id=aid).mailed_to:
+            add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=_REACHED_SOME)])
         set_fields(db, Alert, key, status='failed', channels=[channel], last_error='send failed')
         result.fail(SEND_FAILED)
     return result

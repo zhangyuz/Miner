@@ -74,7 +74,25 @@ class IntelReadTest(IntelDbTestCase):
             'last_seen': S.BASE + timedelta(hours=9), 'item_count': 0, 'author_count': 0,
             'source_kinds': [], 'tickers': [], 'merged_into': S.ST_AI})
         self.assertNotIn('st_eeeeeeeeeeee', [s.story_id for s in ir.list_stories(self.db)])
-        self.assertEqual(ir.story_detail(self.db, 'st_eeeeeeeeeeee').story.merged_into, S.ST_AI)
+        self.db.intel_story.insert_one({
+            'story_id': 'st_dddddddddddd', 'first_seen': S.BASE, 'last_seen': S.BASE, 'item_count': 0,
+            'author_count': 0, 'source_kinds': [], 'tickers': [], 'merged_into': 'st_eeeeeeeeeeee'})
+        for merged in ('st_eeeeeeeeeeee', 'st_dddddddddddd'):
+            with self.subTest(merged):
+                detail = ir.story_detail(self.db, merged)
+                self.assertEqual((detail.story.story_id, [i.item_id for i in detail.items]),
+                                 (S.ST_AI, ['x:1001', 'x:1002', 'yt:vid0001']))
+
+    def test_a_story_whose_survivor_is_gone_or_goes_in_a_circle_is_shown_as_it_is(self):
+        empty = {'first_seen': S.BASE, 'last_seen': S.BASE, 'item_count': 0, 'author_count': 0,
+                 'source_kinds': [], 'tickers': []}
+        self.db.intel_story.insert_many([
+            {'story_id': 'st_aaaaaaaaaaa1', 'merged_into': 'st_ffffffffffff', **empty},
+            {'story_id': 'st_aaaaaaaaaaa2', 'merged_into': 'st_aaaaaaaaaaa3', **empty},
+            {'story_id': 'st_aaaaaaaaaaa3', 'merged_into': 'st_aaaaaaaaaaa2', **empty}])
+        self.assertEqual(ir.story_detail(self.db, 'st_aaaaaaaaaaa1').story.story_id, 'st_aaaaaaaaaaa1')
+        self.assertIn(ir.story_detail(self.db, 'st_aaaaaaaaaaa2').story.story_id,
+                      ('st_aaaaaaaaaaa2', 'st_aaaaaaaaaaa3'))
 
     def test_defaults_match_the_plan(self):
         def default(fn, name):

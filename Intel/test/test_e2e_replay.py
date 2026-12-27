@@ -116,7 +116,7 @@ class TwoDaysTest(TestCase):
         risen = self.calls(theme.theme_id, TRADE_DAY)
         self.assertEqual([c.direction for c in risen], ['rise'])
         reasons = '；'.join(risen[0].reasons)
-        for part in ('阶段变为升温', '相对 SPY 强弱刚转正', '关注度加速'):
+        for part in ('阶段变为升温', '相对 SPY 强弱改善', '关注度加速'):
             self.assertIn(part, reasons)
 
     def test_the_fading_theme(self):

@@ -1168,7 +1168,9 @@ class ReplayCfg(Section):
     ``streak_gap_sessions``: a call counts as a new signal only after this many sessions without a call of the
     same theme and direction (the live rules call every day the score stays high).
     ``sweep_*``: the threshold grids of the GDELT-adapted rules; ``min_suggest_calls``: fewest selection-window
-    calls a grid point needs before it can be suggested; ``suggest_horizon``: the horizon whose lift ranks them.
+    calls a grid point needs before it can be suggested; ``min_suggest_blocks``: fewest blocks (independent
+    stretches of time) those calls must fall in; ``suggest_horizon``: the horizon whose lift ranks them.
+    ``min_ratio_days``: a theme whose ``attn_ratio`` is known on a smaller share of the fit days is named quiet.
     """
     gdelt_window_days: Count = 365
     max_keywords: Count = 3
@@ -1185,6 +1187,8 @@ class ReplayCfg(Section):
     sweep_fading_max_ratio: tuple[Positive, ...] = (0.6, 0.7, 0.8, 0.9)
     sweep_fade_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
     min_suggest_calls: Count = 30
+    min_suggest_blocks: Count = 6
+    min_ratio_days: Annotated[float, Field(gt=0, le=1)] = 0.5
     streak_gap_sessions: Count = 5
     suggest_horizon: Count = 20
 

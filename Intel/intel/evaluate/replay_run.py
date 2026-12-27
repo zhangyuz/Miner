@@ -24,7 +24,7 @@ from intel.scoring.calls import decide_calls
 from intel.scoring.daily import close_as_of, day_ts
 from intel.scoring.gdelt_breadth import gated_share
 from intel.scoring.lifecycle import StageInputs, stage_for
-from intel.scoring.price import Bar, basket_weights, confirm_with, forward_excess_from_bars
+from intel.scoring.price import Bar, ForwardExcess, basket_weights, confirm_with, forward_excess_from_bars
 from intel.scoring.scores import Score, ScoreInputs, metric_contributions, score_both
 
 DAY = timedelta(days=1)
@@ -253,14 +253,14 @@ def streak_starts(calls: Sequence[ReplayCall], trade_dates: Sequence[str], gap: 
 
 
 def forward_on(basket: Sequence[BasketMember], bars: BarIndex, trade_date: str, horizon: int,
-               settings: IntelSettings) -> float | None:
+               settings: IntelSettings) -> ForwardExcess:
     """Basket excess over the benchmark from ``trade_date``'s close to the ``horizon``-th session after it
     (``price.forward_excess_from_bars``; only bars after ``trade_date`` are read past the base)."""
     cfg = settings.price
     sessions = bars.dates(cfg.benchmark)
     after = bisect_right(sessions, trade_date)
     if not after or after + horizon > len(sessions):
-        return None
+        return ForwardExcess(value=None, members=len(basket))
     symbols = {m.symbol for m in basket} | {cfg.benchmark}
     span = bars.span(symbols, sessions[after - 1], sessions[after + horizon - 1])
-    return forward_excess_from_bars(basket, span, trade_date, horizon, cfg).value
+    return forward_excess_from_bars(basket, span, trade_date, horizon, cfg)

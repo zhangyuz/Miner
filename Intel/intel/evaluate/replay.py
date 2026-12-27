@@ -131,6 +131,9 @@ def _run(args: argparse.Namespace) -> int:
     write_outputs(args.out, result)
     log.info('replayed %d themes over %d sessions; missing %s', len(result.themes), result.trade_dates,
              result.missing)
+    for direction, keys in result.quiet.items():
+        if keys:
+            log.warning('too few articles for a %s call: %s', direction, ', '.join(keys))
     return 0
 
 

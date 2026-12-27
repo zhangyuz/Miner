@@ -17,8 +17,14 @@ from statistics import NormalDist, fmean
 
 from intel.config.defaults import ReplayCfg
 from intel.evaluate.replay_run import SIGN, ReplayCall
+from intel.scoring.price import ForwardExcess
 
-ExcessTable = Mapping[tuple[str, str, int], float | None]
+ExcessTable = Mapping[tuple[str, str, int], ForwardExcess]
+
+
+def excess_of(table: ExcessTable, key: str, trade_date: str, horizon: int) -> float | None:
+    forward = table.get((key, trade_date, horizon))
+    return None if forward is None else forward.value
 
 
 @dataclass(frozen=True)
@@ -44,11 +50,11 @@ def grade(calls: Iterable[ReplayCall], table: ExcessTable, keys: Sequence[str], 
     """The calls whose own basket has an excess at ``horizon`` (others are not yet or never gradable)."""
     out = []
     for call in calls:
-        own = table.get((call.key, call.trade_date, horizon))
+        own = excess_of(table, call.key, call.trade_date, horizon)
         if own is None:
             continue
         sign = SIGN[call.direction]
-        peers = [sign * v for k in keys if (v := table.get((k, call.trade_date, horizon))) is not None]
+        peers = [sign * v for k in keys if (v := excess_of(table, k, call.trade_date, horizon)) is not None]
         out.append(Graded(call, horizon, sign * own, fmean(peers), sum(1 for v in peers if v > 0) / len(peers)))
     return out
 

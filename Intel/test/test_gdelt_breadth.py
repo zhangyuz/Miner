@@ -33,6 +33,25 @@ class GatedShareTest(unittest.TestCase):
         self.assertIsNone(gated_share(history(last_norm=499), DAY, CFG))
         self.assertEqual(gated_share(history(last_norm=500), DAY, CFG), 10 / 500)
 
+    def test_a_quiet_weekend_is_measured_against_other_weekends(self):
+        def weekly(last_day, weekend_norm, last_norm):
+            points = [VolumePoint(day, 5, weekend_norm if day.weekday() >= 5 else 1000)
+                      for day in (last_day - timedelta(days=d) for d in range(90, 0, -1))]
+            return points + [VolumePoint(last_day, 10, last_norm)]
+        for weekend_day in (datetime(2026, 12, 5), datetime(2026, 12, 6)):
+            with self.subTest(day=weekend_day):
+                self.assertEqual(gated_share(weekly(weekend_day, 400, 400), weekend_day, CFG), 10 / 400)
+                self.assertEqual(gated_share(weekly(weekend_day, 400, 200), weekend_day, CFG), 10 / 200)
+                self.assertIsNone(gated_share(weekly(weekend_day, 400, 199), weekend_day, CFG))
+        self.assertIsNone(gated_share(weekly(DAY, 400, 499), DAY, CFG))
+
+    def test_a_weekend_without_an_earlier_weekend_is_none(self):
+        saturday = datetime(2026, 12, 5)
+        points = [p for p in (VolumePoint(saturday - timedelta(days=d), 5, 1000) for d in range(60, 0, -1))
+                  if p.ts.weekday() < 5]
+        self.assertGreater(len(points), CFG.gdelt_min_baseline_days)
+        self.assertIsNone(gated_share([*points, VolumePoint(saturday, 10, 1000)], saturday, CFG))
+
     def test_missing_day_is_none(self):
         self.assertIsNone(gated_share(history()[:-1], DAY, CFG))
 

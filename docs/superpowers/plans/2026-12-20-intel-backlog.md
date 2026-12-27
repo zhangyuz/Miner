@@ -13,14 +13,19 @@ deployed.
 
 ## Replay
 Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the worktree. Data lives in `~/miner-data/intel-replay/`.
-1. GDELT refuses our requests (429 even for the first one from a new address, 2026-12-23), so the owner saves the
-   answers by hand: `python -m intel.evaluate.replay urls --cache ~/miner-data/intel-replay/gdelt-cache --out
-   ~/miner-data/intel-replay/manual/urls.tsv` lists one URL per missing theme; open them at least a minute apart and
-   save each answer as `~/miner-data/intel-replay/manual/<theme>.json`. Then `python -m intel.evaluate.replay import
-   --saved ~/miner-data/intel-replay/manual --cache ~/miner-data/intel-replay/gdelt-cache --out
-   ~/miner-data/intel-replay/points.json` checks the files and writes the points of every theme it has; run it again
-   after saving more.
-2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
+1. Points: GDELT's search API refuses most requests (429 even for the first one from a new address), so the themes are
+   counted in its Article List files, one static file a minute with each article's title and summary:
+   `python -m intel.evaluate.replay articles --raw <existing directory> --counts ~/miner-data/intel-replay/articles-counts
+   --out ~/miner-data/intel-replay/points_articles.json`. About 180 GB and 6-10 hours for the whole plan; it needs no
+   disk space beyond two days (~300 MB) unless `--keep` leaves the days in `--raw`, so that new keywords can be counted
+   without a download. An interrupted run continues where it stopped. `--wide` writes the points that count the dropped
+   keywords too, from the same counts.
+   Counts of titles and summaries are lower than the API's, which reads whole articles: use the points of all 30 themes
+   from one source. `glp1`, `nuclear` and `ai_compute` are in `points.json` from the API, for comparison only. Themes
+   with a handful of articles a day (`optics`, `steel`, `meme_stocks`, `regional_banks`, `deepseek`, `memory`) are
+   noisy; the report must say so.
+   The other ways stay: `urls` and `import` (answers saved by hand from a browser) and `fetch --nodes`.
+2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points_articles.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
 3. Report: mark it "初步结果 (N/30 主题)" if themes are missing. State n, intervals, grid points tried, level caps, and that the per-rule-set fit tables have no embargo. Propose a config diff only if the check half supports it; the owner decides.
 
 ## Codex review 2026-12-20: accepted or postponed

@@ -1,11 +1,13 @@
 """Replay attention counted from GDELT's Article List: matching, download, resuming and the command (no network)."""
 import gzip
+import io
 import json
 import re
 import tempfile
 import threading
 import unittest
 from collections import Counter
+from contextlib import redirect_stderr
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -221,6 +223,13 @@ class DaysTest(_Case):
         self.assertEqual(self.points(changed).points['alpha'][0].value, 2)
         self.assertEqual(server.asked, {})
 
+    def test_the_order_of_the_themes_does_not_count_again(self):
+        server = self.serve()
+        self.run_days()
+        server.asked.clear()
+        self.run_days(self.PLAN.model_copy(update={'themes': self.PLAN.themes[::-1]}))
+        self.assertEqual(server.asked, {})
+
     def test_the_wide_points_use_the_dropped_keywords_too(self):
         plan = a_plan({**a_theme(keywords=('oil',)), 'dropped_keywords': ['crude']})
         self.serve({'202403010001': packed(article('Oil'), article('Crude'))})
@@ -249,7 +258,9 @@ class DaysTest(_Case):
         server = self.serve({f'202403{d:02d}0001': 500 for d in (1, 2, 3, 4, 6, 7, 8, 9, 10)})
         got = self.run_days(plan)
         self.assertEqual(got, [DAY + timedelta(days=n) for n in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11)])
-        self.assertNotIn('20240312', {m[:8] for m in server.asked})
+        asked = {m[:8] for m in server.asked}
+        self.assertIn('20240310', asked)
+        self.assertNotIn('20240311', asked)
 
 
 class CommandTest(_Case):
@@ -278,6 +289,14 @@ class CommandTest(_Case):
         code, logs = self.main()
         self.assertEqual((code, self.out.exists()), (1, False))
         self.assertIn('2024-03-02', logs)
+
+    def test_it_names_the_options_it_needs_and_refuses_no_connections(self):
+        for options, words in ((['--raw', 'r', '--connections', '0'], ['--connections']),
+                               ([], ['--raw', '--counts', '--out'])):
+            with self.subTest(options=options), redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                replay.main(['articles', *options])
+            for word in words:
+                self.assertIn(word, err.getvalue().splitlines()[-1])
 
     def test_a_refusal_is_reported(self):
         self.serve({'202403010001': 429})

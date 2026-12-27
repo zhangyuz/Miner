@@ -159,16 +159,13 @@ class ArticleFiles:
         urls = [f'{BASE_URL}/{midnight + timedelta(minutes=n):%Y%m%d%H%M}00.gal.json.gz' for n in range(MINUTES_A_DAY)]
         with requests.Session() as session, ThreadPoolExecutor(self.connections) as pool:
             session.mount('https://', HTTPAdapter(pool_maxsize=self.connections))
-            try:
-                for body in pool.map(partial(_download, session), urls):
-                    if body is not None:
-                        yield body
-            finally:
-                pool.shutdown(cancel_futures=True)
+            for body in pool.map(partial(_download, session), urls):
+                if body is not None:
+                    yield body
 
     def release(self, day: date) -> None:
         if not self.keep:
-            (self.root / f'{day:%Y%m%d}.jsonl.gz').unlink(missing_ok=True)
+            (self.root / f'{day:%Y%m%d}.jsonl.gz').unlink()
 
 
 def _count_path(counts: Path, day: date) -> Path:
@@ -204,7 +201,7 @@ def _pool(workers: int) -> Executor:
 def count_days(plan: ReplayPlan, matcher: Matcher, files: ArticleFiles, counts: Path, workers: int) -> list[date]:
     """Count every day of the plan that has no count for these keywords, ``workers`` days at a time, and return the
     days still without one. ``MAX_INCOMPLETE_IN_A_ROW`` incomplete days end the run; so does ``Refused``, raised."""
-    counts.mkdir(parents=True, exist_ok=True)
+    counts.mkdir(exist_ok=True)
     waiting = deque(day for day in _days(plan) if _read_count(counts, day, matcher) is None)
     incomplete, in_a_row, running = [], 0, deque()
     with _pool(workers) as pool:

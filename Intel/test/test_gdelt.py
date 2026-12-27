@@ -11,7 +11,7 @@ import requests
 
 from intel.config import DEFAULTS
 from intel.ingest.gdelt import (DiskCache, GdeltClient, GdeltDeadlineExceeded, GdeltError, GdeltQueryError,
-                                GdeltRateLimited, RateLimiter, Resolution, VolumePoint, build_query)
+                                GdeltRateLimited, RateLimiter, Resolution, VolumePoint, build_query, query_terms)
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp1.4'
 
@@ -77,6 +77,17 @@ class QueryTest(unittest.TestCase):
         self.assertLessEqual(len(q), CFG.max_query_chars)
         self.assertTrue(q.startswith('(keyword000 OR keyword001'))
         self.assertTrue(q.endswith(') sourcelang:english'))
+
+    def test_a_query_as_long_as_the_limit_keeps_its_last_term(self):
+        whole = '(alpha OR bravo) sourcelang:english'
+        for limit, query in ((len(whole), whole), (len(whole) - 1, 'alpha sourcelang:english')):
+            with self.subTest(limit=limit):
+                cfg = CFG.model_copy(update={'max_query_chars': limit})
+                self.assertEqual(build_query(['alpha', 'bravo'], cfg), query)
+                self.assertEqual(len(query_terms(['alpha', 'bravo'], cfg)), 2 if query == whole else 1)
+
+    def test_the_shortest_word_allowed_is_kept(self):
+        self.assertEqual(query_terms(['oil', 'AI'], CFG), ['oil'])
 
     def test_nothing_usable_raises(self):
         for keywords in ([], ['AI', '核电', '""', '  ']):

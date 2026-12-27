@@ -1140,8 +1140,8 @@ class AfterCloseCfg(Section):
     ``min_bar_coverage``: a trade date is ready when the benchmark has its bar and at least this share of
     the live baskets' symbols have a bar dated that day.
     ``final_time``: from this time on an un-ready date is scored with the bars that exist (with a note).
-    ``catch_up_sessions``: trading sessions looked back for dates after the newest scored one (a missed
-    evening is filled by the next run); with nothing scored yet only the newest session is scored.
+    ``catch_up_sessions``: trading sessions looked back for dates not scored yet (a missed evening, or a late
+    benchmark bar, is filled by the next run); with nothing scored yet only the newest session is scored.
     """
     retry_minutes: Minutes = 30
     last_run_time: HHMM = '22:15'

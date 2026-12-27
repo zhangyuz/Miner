@@ -9,6 +9,7 @@ from intel.store import find, insert_new
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, insert_bars, weekdays
+from test_price import drop_bar, insert_calendar
 
 CALL_DAY = date(2026, 12, 10)
 DAYS = weekdays(date(2026, 11, 2), 60)
@@ -91,6 +92,17 @@ class GradeTest(IntelDbTestCase):
         result = run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 24, 23))
         self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
         self.assertEqual(result.skipped, [PARTIAL_NOTE])
+
+    def test_a_grade_waits_for_the_benchmarks_own_end_bar(self):
+        insert_new(self.db, [call()])
+        self.market(5 + DEFAULTS.calls.grade_grace_sessions)
+        insert_calendar(self.db, [d for d in DAYS if d <= AFTER[7]])
+        drop_bar(self.db, 'SPY', AFTER[4])
+        waiting = run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 24, 23))
+        self.assertEqual((waiting.saved, waiting.skipped, self.graded().graded_5d_at), (0, [], None))
+        self.market(5 + DEFAULTS.calls.grade_grace_sessions)
+        run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 25, 23))
+        self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
 
     def test_a_call_whose_basket_stays_unpriced_is_closed_with_a_note_after_the_grace(self):
         insert_new(self.db, [call(basket=(('AAA', 0.25), ('ZZZ', 0.25), ('YYY', 0.25)))])

@@ -136,7 +136,6 @@ class GenerateTest(ClaudeTestCase):
     def test_a_reply_that_is_no_message_is_a_lost_answer(self):
         for reply_or_error, name in (('<html>gateway</html>', 'AttributeError'), (None, 'AttributeError'),
                                      (BetaMessage.model_construct(usage=None), 'AttributeError'),
-                                     (BetaMessage.model_construct(usage=mock.Mock(iterations=5)), 'TypeError'),
                                      (json.JSONDecodeError('cut', '{', 1), 'JSONDecodeError')):
             self.create.side_effect = [reply_or_error]
             with self.assertLogs(claude.log, 'WARNING') as logged:
@@ -144,7 +143,7 @@ class GenerateTest(ClaudeTestCase):
             self.assertIn('Traceback', logged.output[0])
             self.assertEqual((got.outcome, got.error, got.answered), (NO_ANSWER, f'client error: {name}', False))
             self.assertGreater(got.usd, 0)
-        self.assertEqual([(r.calls, r.estimated_calls) for r in self.booked()], [(0, 5)])
+        self.assertEqual([(r.calls, r.estimated_calls) for r in self.booked()], [(0, 4)])
 
     def test_a_refused_request_costs_nothing(self):
         credit = 'Your credit balance is too low to access the Anthropic API.'

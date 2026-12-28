@@ -46,7 +46,7 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 REQUEST_OVERHEAD_TOKENS = 64
 _REJECTED = (400, 413, 422)
-_NO_MESSAGE = (ValueError, AttributeError, TypeError)
+_NO_MESSAGE = (ValueError, AttributeError)
 
 
 def _system(text: str) -> list[dict]:

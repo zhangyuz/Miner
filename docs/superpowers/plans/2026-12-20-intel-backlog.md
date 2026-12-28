@@ -47,6 +47,12 @@
 - After Discord was off for more than an hour, switching it on can mail "down" and then "recovered".
 - `/search` matches words; search by meaning needs a second embedding model, and the container has room for one.
 
+## Minors: breaking news
+- The judge reads the first eight posts of a burst, so it may not see why a story grew: show some old and some new ones.
+- A marked post uses one of the three judgments of its story: after three rejections, one of them for growth, a further
+  surge waits up to two hours.
+- A story rejected as a repeat of a mailed event is judged again for a new marked post; watch for a second mail.
+
 ## Minors: pipeline
 - A feed that answers now and then is never reported, because one success ends its failure. `nasdaq_halts` got a bot page
   in 12 of 13 rounds on 2026-12-28; its halts arrive with the next good answer, so they are late and not lost. The

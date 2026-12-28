@@ -54,7 +54,7 @@ All ports are bound to `127.0.0.1` only.
 | **browserscraper** | Scrapes market valuation data | 8002 |
 | **maintainer** | Maintenance tasks and GitHub integration | — |
 | **miner** | Main API and background services (FastAPI, Celery, Flower) behind nginx | 3080 (HTTP), 6666, 8001, 2222 |
-| **stkguru** | StkGuru frontend; proxies `/api/` to `miner` | 80 |
+| **stkguru** | StkGuru frontend; proxies `/api/` and `/ws/` to `miner` | 80 |
 | **mcp** | MinerMCP read-only market-data MCP server (Streamable HTTP at `/mcp`, bearer token) | 8765 |
 | **ib-gateway**, **trader** | Interactive Brokers gateway and MinerTrader. Compose profile `trading`: built by `deploy.sh`, not started by default (`docker compose --profile trading up -d` to run) | 4001, 4002, 5900 |
 
@@ -62,7 +62,7 @@ All ports are bound to `127.0.0.1` only.
 
 - `http://localhost:3080/docs` — interactive API documentation (Swagger UI); the authoritative endpoint list
 - `http://localhost:3080/flower` — monitor Celery tasks
-- `http://localhost/` — StkGuru frontend (`http://localhost/api/...` reaches the same API)
+- `http://localhost/` — StkGuru frontend (`http://localhost/api/...` and `ws://localhost/ws/...` reach the same API)
 
 All REST endpoints live under `/api/v1`.
 

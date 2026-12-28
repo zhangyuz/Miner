@@ -121,8 +121,9 @@ The backup keeps the newest 14 nights and the first night of every month, and is
 Each file is the BSON of one collection, so one night is restored with
 `mongorestore --gzip --db mongogo --collection intel_item <night>/intel_item.bson.gz` (one call per collection).
 
-`mirror_backups.py` copies new nights to the external disk and lists its nights in the backup folder; the backup
-stage mails a note when a night has waited two days. A night that is backed up again is not copied again. A LaunchAgent
+`mirror_backups.py` copies new nights to the external disk and lists the nights of that disk in the file `mirrored` of
+the backup folder; the backup stage mails a note when a night has waited two days. A night that is backed up again is
+not copied again, and one with a wrong date (the clock was off) has to be removed by hand on both sides. A LaunchAgent
 on the host runs the script at 03:30 and 12:30 through a small app, because macOS grants access to a removable disk per
 app.
 

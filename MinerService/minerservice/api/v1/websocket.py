@@ -24,7 +24,6 @@ async def get_websocket_status():
                 'process_id': manager.process_id,
                 'local_connections': len(manager.local_connections),
                 'total_connections': await manager.get_total_connections(),
-                'subscribed_symbols': list(manager.subscribed_symbols),
                 'running': manager.running
             },
             'redis': await manager.get_redis_status()

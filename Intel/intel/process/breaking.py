@@ -29,7 +29,6 @@ MAX_JUDGMENTS_PER_ROUND = 5
 UNCONFIRMED_MIN_FAMILIES = 2
 UNCONFIRMED_MAX_PER_HOUR = 3
 KNOWN_ALERTS_HOURS = 24
-KNOWN_ALERTS_SHOWN = 20
 SENT_WITHIN = timedelta(minutes=30)
 TITLE_CHARS = 60
 REASON_CHARS = 200
@@ -37,7 +36,7 @@ ERROR_CHARS = 300
 
 AUTHORS, FLASH = 'authors', 'flash'
 GAVE_UP = 'retry window passed'
-UNCONFIRMED_NOTE = 'breaking: LLM {}; multi-author bursts alert unconfirmed, flash-only candidates wait'
+UNCONFIRMED_NOTE = 'breaking: LLM {}; multi-author bursts alert unconfirmed, single posts wait'
 RETRY_NOTE = 'breaking: LLM confirm failed; candidates are tried again'
 ROUND_CAP_NOTE = 'breaking: confirm cap reached; remaining candidates wait a round'
 HOUR_CAP_NOTE = 'breaking: unconfirmed alert cap reached; further rule-only bursts wait for the LLM'
@@ -169,16 +168,20 @@ class _Round:
         found = find(self.db, Item, {
             'story_id': {'$in': list(story_ids)}, 'published_at': {'$gte': self.now - FLASH_MAX_AGE, '$lte': self.now},
             'retweeted_id': None,
-            '$or': [{'source_key': {'$in': [s.key for s in flash]}}, {'list_ids': {'$in': lists}}]},
+            '$or': [{'ann.breaking_candidate': True}, {'source_key': {'$in': [s.key for s in flash]}},
+                    {'list_ids': {'$in': lists}}]},
             sort=[('published_at', -1)])
         return {i.story_id: i.published_at for i in found}
 
+    def _first_burst(self, story: Story, authors: int) -> bool:
+        return story.breaking_checked_authors < self.cfg.min_authors <= authors
+
     def _to_be_judged(self, story: Story, authors: int) -> bool:
-        checked = story.breaking_checked_authors
         if story.breaking_checked_at is None or self.now - story.breaking_checked_at >= JUDGED_AGAIN_AFTER:
             return True
-        return story.breaking_check_requests < MAX_JUDGMENTS_PER_STORY and (
-            checked < self.cfg.min_authors <= authors or authors >= checked + JUDGED_AGAIN_WITH_MORE_AUTHORS)
+        return self._first_burst(story, authors) or (
+            story.breaking_check_requests < MAX_JUDGMENTS_PER_STORY
+            and authors >= story.breaking_checked_authors + JUDGED_AGAIN_WITH_MORE_AUTHORS)
 
     def candidates(self) -> list[_Candidate]:
         burst = self.now - timedelta(minutes=self.cfg.window_minutes) - BURST_LAG
@@ -196,19 +199,19 @@ class _Round:
             if (many or story.story_id in flash) and self._to_be_judged(story, peak):
                 since = burst if many else flash[story.story_id]
                 event_first = sorted(items, key=lambda i: i.published_at < since)
-                out.append(_Candidate(story, event_first, peak, AUTHORS if many else FLASH, since))
+                out.append(_Candidate(story, event_first, max(peak, 1), AUTHORS if many else FLASH, since))
         return sorted(out, key=lambda c: (c.trigger != AUTHORS, -c.peak, -c.story.last_seen.timestamp()))
 
     def _known_events(self) -> list[tuple[datetime, Story]]:
-        recent = [(a.created_at, get(self.db, Story, story_id=story_id)) for story_id, a in self.alerts.items()
-                  if self.now - a.created_at <= timedelta(hours=KNOWN_ALERTS_HOURS)]
-        return sorted(recent, key=lambda pair: pair[0], reverse=True)[:KNOWN_ALERTS_SHOWN]
+        return [(a.created_at, get(self.db, Story, story_id=story_id)) for story_id, a in self.alerts.items()
+                if self.now - a.created_at <= timedelta(hours=KNOWN_ALERTS_HOURS)]
 
     def _forget_the_last_episode(self, cand: _Candidate) -> _Candidate:
         checked_at = cand.story.breaking_checked_at
-        if checked_at is None or self.now - checked_at < JUDGED_AGAIN_AFTER:
+        long_ago = checked_at is not None and self.now - checked_at >= JUDGED_AGAIN_AFTER
+        if not long_ago and not self._first_burst(cand.story, cand.peak):
             return cand
-        fresh = {'breaking_checked_at': None, 'breaking_checked_authors': 0, 'breaking_check_requests': 0}
+        fresh = {'breaking_checked_at': None, 'breaking_checked_authors': cand.peak, 'breaking_check_requests': 0}
         set_fields(self.db, Story, {'story_id': cand.story.story_id}, **fresh)
         return replace(cand, story=cand.story.model_copy(update=fresh))
 

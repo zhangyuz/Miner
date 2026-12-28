@@ -17,6 +17,7 @@ from intel.llm.base import LLMClient
 from intel.mail import mail_each, mail_receivers
 from intel.market_time import new_york, previous_weekday, utc_at
 from intel.process.breaking import BreakingPayload
+from intel.process.stories import author_key
 from intel.scoring.daily import scored_dates
 from intel.store import add_to_set, get, insert_new, set_fields, upsert
 
@@ -39,7 +40,7 @@ OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claim
 _REACHED_SOME = 'reached some receivers'
 
 _LABEL = {'premarket': '盘前简报', 'close': '收盘日报'}
-_TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
+_TRIGGER_ZH = {'authors': '多位作者', 'flash': '单条快讯'}
 _WEEKDAYS = '一二三四五六日'
 
 
@@ -49,7 +50,8 @@ def _headline(item: Item) -> str:
 
 def render_breaking(payload: BreakingPayload) -> Rendered:
     story = payload.story
-    sure = '已确认' if story.breaking_confirmed_at else '未确认'
+    alone = len({author_key(i) for i in payload.items}) == 1
+    sure = '未确认' if not story.breaking_confirmed_at else '单一来源' if alone else '已确认'
     facts = (('发生什么', cut(story.breaking_what, TEXT_CHARS)), ('为何重要', cut(story.breaking_reason, TEXT_CHARS)),
              ('相关股票', tickers_line(shared_tickers(payload.items))))
     posts = distinct(payload.items, _headline)[:ITEMS_PER_ALERT]

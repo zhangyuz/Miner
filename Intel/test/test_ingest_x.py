@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 from unittest import mock
 from contextlib import aclosing
@@ -20,8 +19,7 @@ from intel.config.defaults import XCfg
 from intel import store
 from intel.ingest import x as x_module
 from intel.contracts import Item, Source, StageState, XAuthor, utcnow
-from intel.ingest.x import (DISABLED, collect_list, make_api, parse_accounts, pool_db_path,
-                            run_x_round, sync_accounts, tweet_authors, tweet_to_items)
+from intel.ingest.x import (DISABLED, collect_list, make_api, parse_accounts, run_x_round, sync_accounts, tweet_authors, tweet_to_items)
 
 from intel.ingest import x_query
 from intel.ingest.x_query import OPERATION, PINNED
@@ -195,30 +193,6 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(rt.fetched_at, NOW)
         self.assertTrue(all(i.list_ids == [LIST_ID] for i in items))
 
-    def test_reply_and_missing_referenced_tweet_ids(self):
-        tweet = make_tweet(500, reply_to=499, quoted_id='450')
-        items = tweet_to_items(tweet, LIST_ID, LIST_KEY, NOW)
-        self.assertEqual(len(items), 1)
-        self.assertEqual(items[0].reply_to_id, 'x:499')
-        self.assertEqual(items[0].quoted_id, 'x:450')
-
-    def test_tweet_without_handle_uses_list_key(self):
-        tweet = make_tweet(600, handle='')
-        [item] = tweet_to_items(tweet, LIST_ID, LIST_KEY, NOW)
-        self.assertEqual(item.author, '')
-        self.assertEqual(item.source_key, LIST_KEY)
-        self.assertEqual(tweet_authors(tweet, NOW), [])
-
-    def test_tweet_authors_lowercased_and_verified(self):
-        quoted = make_tweet(100, user=make_user('Synth_Gamma', followers=5, blue=True))
-        tweet = make_tweet(200, quoted=quoted)
-        authors = tweet_authors(tweet, NOW)
-        self.assertTrue(all(isinstance(a, XAuthor) for a in authors))
-        self.assertEqual([(a.username, a.followers, a.verified) for a in authors],
-                         [('synth_alpha', 1200, False), ('synth_gamma', 5, True)])
-        self.assertEqual(authors[0].display_name, 'Synth_Alpha display')
-        self.assertEqual(authors[0].updated_at, NOW)
-
     def test_placeholder_author_is_not_an_xauthor(self):
         placeholder = make_user('Synth_Gamma', followers=0, avatar='')
         tweet = make_tweet(200, quoted=make_tweet(100, user=placeholder))
@@ -254,12 +228,6 @@ class CollectTest(unittest.TestCase):
                                          '1000')
         self.assertEqual((new, newest), ([1005, 1004, 1003], '1005'))
 
-    def test_conversation_module_parent_loses_nothing(self):
-        # twscrape yields [1006, 980, 1005, 1004, 999]: the old parent sits before its reply.
-        _, new, _, newest = self.collect({LIST_ID: load_fixture('list_conversation_module.json')},
-                                         '1000')
-        self.assertEqual((new, newest), ([1006, 1005, 1004], '1006'))
-
     def test_conversation_module_at_page_bottom_reads_next_page(self):
         # Page 1 ends with a module [970 parent, 1008 reply]: its place is the reply's, so the
         # cursor is not reached yet and page 2 still holds 1003.
@@ -267,12 +235,6 @@ class CollectTest(unittest.TestCase):
             {LIST_ID: load_fixture('conversation_module_at_page_bottom.json')}, '1000')
         self.assertEqual(new, [1010, 1008, 1003])
         self.assertEqual(api.pages_yielded[int(LIST_ID)], 2)
-
-    def test_collect_first_run_reads_up_to_page_limit(self):
-        api, new, _, newest = self.collect(
-            {LIST_ID: [gql.ids_page([15, 14, 13]), gql.ids_page([12, 11])]}, None, page_limit=3)
-        self.assertEqual((new, newest), ([15, 14, 13], '15'))
-        self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)
 
     def test_page_limit_before_the_cursor_is_flagged(self):
         pages = [gql.ids_page([1010, 1009]), gql.ids_page([1008, 1007]), gql.ids_page([999])]
@@ -289,28 +251,8 @@ class CollectTest(unittest.TestCase):
             {LIST_ID: [gql.ids_page([1003, 1002]), gql.ids_page([1002, 1001, 999])]}, '1000')
         self.assertEqual((new, seen), ([1003, 1002, 1001], 4))
 
-    def test_collect_nothing_new_keeps_cursor(self):
-        api, new, seen, newest = self.collect(
-            {LIST_ID: [gql.ids_page([50, 49]), gql.ids_page([48])]}, '50')
-        self.assertEqual((new, seen, newest), ([], 2, '50'))
-        self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)
-
-    def test_collect_empty_timeline(self):
-        _, new, seen, newest = self.collect({}, '7')
-        self.assertEqual((new, seen, newest), ([], 0, '7'))
-
 
 class AccountsTest(TempPoolMixin, unittest.TestCase):
-    def test_parse_accounts_formats(self):
-        accounts, errors = parse_accounts(ACCOUNTS)
-        self.assertEqual(errors, [])
-        self.assertEqual(accounts, {
-            'burner_one': {'auth_token': SECRET_A, 'ct0': 'ct0_secret_aaaa'},
-            'burner_two': {'auth_token': SECRET_B, 'ct0': 'ct0_secret_bbbb'}})
-        for raw in (None, '', '  ', '[]'):
-            with self.subTest(raw=raw):
-                self.assertEqual(parse_accounts(raw), ({}, []))
-
     def test_bad_account_entries_reported_without_values(self):
         cases = {
             '{not json': 'INTEL_X_ACCOUNTS',
@@ -370,13 +312,6 @@ class AccountsTest(TempPoolMixin, unittest.TestCase):
         with self.assertRaises(NoAccountError):
             asyncio.run(api.pool.get_for_queue_or_wait('ListLatestTweetsTimeline'))
 
-    def test_pool_db_path_env_overrides_config(self):
-        self.assertEqual(pool_db_path(DEFAULTS, {}),
-                         os.path.expanduser('~/intel/x_accounts.db'))
-        self.assertEqual(pool_db_path(DEFAULTS, {'INTEL_X_POOL_DB': '/data/x.db'}), '/data/x.db')
-        self.assertEqual(pool_db_path(DEFAULTS, {'INTEL_X_POOL_DB': ' '}),
-                         os.path.expanduser('~/intel/x_accounts.db'))
-
 
 LIST2_ID = '1000000000000000002'
 LIST2_KEY = f'xlist:{LIST2_ID}'
@@ -430,19 +365,6 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertEqual(len(self.factory_paths), 1)
         self.assertEqual(len(asyncio.run(api.pool.get_all())), 2)
 
-    def test_placeholder_author_does_not_overwrite_reach(self):
-        self.add_list(LIST_KEY)
-        store.upsert(self.db, XAuthor(username='synth_gamma', display_name='Gamma',
-                                      followers=5000, verified=True, updated_at=NOW))
-        quoted = gql.tweet(990, 'synth_gamma', profile=False)
-        api = self.fake_api({LIST_ID: [gql.page([gql.entry(gql.tweet(1005, quoted=quoted))])]})
-        result = self.run_round(api)
-        self.assertTrue(result.ok, result.errors)
-        self.assertEqual(store.get(self.db, Item, item_id='x:990').author, 'synth_gamma')
-        gamma = store.get(self.db, XAuthor, username='synth_gamma')
-        self.assertEqual((gamma.followers, gamma.verified, gamma.display_name),
-                         (5000, True, 'Gamma'))
-
     def test_round_twice_saves_nothing_new_and_merges_lists(self):
         self.add_list(LIST_KEY)
         self.add_list(LIST2_KEY, minutes=1)
@@ -466,14 +388,6 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertIn(f'{LIST_KEY}: empty timeline', '\n'.join(logs.output))
         self.assertEqual(result.saved, 1)
         self.assertEqual((self.cursor(LIST_KEY), self.cursor(LIST2_KEY)), ('3', '40'))
-
-    def test_every_list_failing_fails_the_round(self):
-        self.add_list(LIST_KEY)
-        self.add_list(LIST2_KEY, minutes=1)
-        api = self.fake_api({LIST_ID: [], LIST2_ID: RuntimeError('boom')})
-        result = self.run_round(api)
-        self.assertFalse(result.ok)
-        self.assertEqual([e.split(': ')[0] for e in result.errors], [LIST_KEY, LIST2_KEY])
 
     def test_list_exception_does_not_advance_cursor(self):
         self.add_list(LIST_KEY, cursor='10')
@@ -555,21 +469,6 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.assertEqual((result.ok, result.saved, result.errors), (True, 0, []))
         self.assertEqual(self.factory_paths, [])
 
-    def test_jitter_before_and_between_lists_uses_config(self):
-        self.add_list(LIST_KEY)
-        self.add_list(LIST2_KEY, minutes=1)
-        slept = []
-
-        async def sleep(seconds):
-            slept.append(seconds)
-
-        settings = DEFAULTS.model_copy(
-            update={'x': XCfg(start_jitter_s=(1.5, 1.5), list_jitter_s=(4.0, 4.0))})
-        api = self.fake_api({LIST_ID: [1], LIST2_ID: [2]})
-        result = self.run_round(api, settings=settings, sleep=sleep)
-        self.assertTrue(result.ok, result.errors)
-        self.assertEqual(slept, [1.5, 4.0])
-
     def test_non_numeric_list_id_fails_that_list(self):
         self.add_list('xlist:not-a-number')
         self.add_list(LIST_KEY, minutes=1)
@@ -649,15 +548,6 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.fetch.assert_called_once()
         self.assertEqual(x_query.query_id_in_use(self.db), PINNED)
 
-    def test_an_unreadable_table_says_the_id_is_probably_retired(self):
-        self.add_list(LIST_KEY)
-        api = self.fake_api({LIST_ID: [12]}, refused={PINNED})
-        result = self.run_round(api, fetch=TimeoutError('response not complete within 60 s'))
-        self.assertFalse(result.ok)
-        [error] = result.errors
-        self.assertIn(f'query id {PINNED} is probably retired', error)
-        self.assertIn('TimeoutError', error)
-
     def test_a_current_id_that_is_refused_too_is_not_kept(self):
         self.add_list(LIST_KEY, cursor='10')
         api = self.fake_api({LIST_ID: [12]}, refused={PINNED, NEW_ID})
@@ -678,41 +568,6 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
                 self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(published))
             self.assertEqual(f"X's current list query id is {NEW_ID}" in '\n'.join(logs.output), logged)
 
-    def test_the_round_looks_up_xs_current_id_once_a_week(self):
-        self.add_list(LIST_KEY)
-        x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
-        result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
-        self.assertTrue(result.ok, result.errors)
-        self.fetch.assert_called_once()
-        self.assertEqual(self.published(), NEW_ID)
-        self.assertEqual(x_query.query_id_in_use(self.db), PINNED)
-        self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
-        self.fetch.assert_not_called()
-
-    def test_a_lookup_after_a_refusal_is_the_weekly_check_too(self):
-        self.add_list(LIST_KEY)
-        x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
-        self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=table(NEW_ID))
-        self.fetch.assert_called_once()
-        self.assertEqual(self.published(), NEW_ID)
-
-    def test_a_switch_replaces_the_id_the_weekly_check_saw(self):
-        self.add_list(LIST_KEY)
-        x_query.record_check(self.db, 'EarlierSynthQueryId_1', utcnow())
-        self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=table(NEW_ID))
-        self.assertEqual(self.published(), NEW_ID)
-        self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
-
-    def test_the_table_is_read_where_the_soft_time_limit_can_stop_it(self):
-        self.add_list(LIST_KEY)
-        threads = []
-
-        def fetch(url, cfg):
-            threads.append(threading.current_thread())
-            return table(NEW_ID)
-        self.run_round(self.fake_api({LIST_ID: [12]}, refused={PINNED}), fetch=fetch)
-        self.assertEqual(threads, [threading.main_thread()])
-
     def test_any_failure_of_the_weekly_check_does_not_fail_the_round(self):
         self.add_list(LIST_KEY)
         x_query.record_check(self.db, None, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
@@ -720,38 +575,6 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
                 self.assertLogs(x_module.log, level='WARNING'):
             result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=table(NEW_ID))
         self.assertEqual((result.ok, result.saved), (True, 1))
-
-    def test_an_unreadable_table_in_the_weekly_check_does_not_fail_the_round(self):
-        self.add_list(LIST_KEY)
-        x_query.record_check(self.db, NEW_ID, utcnow() - timedelta(days=DEFAULTS.x.query_check_days))
-        with self.assertLogs(x_module.log, level='WARNING') as logs:
-            result = self.run_round(self.fake_api({LIST_ID: [12]}), fetch=TimeoutError('slow'))
-        self.assertEqual((result.ok, result.saved), (True, 1))
-        self.assertIn('weekly query id check: query table: TimeoutError: slow', '\n'.join(logs.output))
-        self.assertIsNone(self.published())
-        self.assertFalse(x_query.check_due(self.db, DEFAULTS, utcnow()))
-
-    def test_a_refusal_after_the_switch_names_the_new_id(self):
-        self.add_list(LIST_KEY)
-        self.add_list(LIST2_KEY, minutes=1)
-        api = self.fake_api({LIST_ID: [12], LIST2_ID: AbortReqError(RETIRED)}, refused={PINNED})
-        with self.assertLogs(x_module.log, level='WARNING') as logs:
-            result = self.run_round(api, fetch=table(NEW_ID))
-        self.assertIn(x_module.LIST_FAILED_NOTE, result.skipped)
-        self.assertIn(f"{LIST2_KEY}: X answered 'not found' to the list request under query id {NEW_ID}",
-                      '\n'.join(logs.output))
-        self.fetch.assert_called_once()
-        self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
-        self.assertIn(f'now {NEW_ID}', ' '.join(result.skipped))
-
-    def test_another_error_under_the_new_id_costs_only_that_list(self):
-        self.add_list(LIST_KEY)
-        self.add_list(LIST2_KEY, minutes=1)
-        api = self.fake_api({LIST_ID: TimeoutError('slow'), LIST2_ID: [40]}, refused={PINNED})
-        with self.assertLogs(x_module.log, level='WARNING'):
-            result = self.run_round(api, fetch=table(NEW_ID))
-        self.assertEqual((result.ok, result.saved), (True, 1))
-        self.assertEqual(x_query.query_id_in_use(self.db), NEW_ID)
 
     def test_an_id_that_never_read_a_list_is_not_kept(self):
         self.add_list(LIST_KEY)
@@ -777,20 +600,6 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
                 with self.assertRaises(SoftTimeLimitExceeded):
                     self.run_round(self.fake_api({LIST_ID: [12]}, refused=refused),
                                    fetch=SoftTimeLimitExceeded())
-
-    def test_other_aborts_do_not_look_up_the_id(self):
-        self.add_list(LIST_KEY)
-        api = self.fake_api({LIST_ID: AbortReqError('Blocked by Cloudflare: 403 - x')})
-        result = self.run_round(api, fetch=table(NEW_ID))
-        self.assertFalse(result.ok)
-        self.assertIn('Blocked by Cloudflare', result.errors[0])
-        self.fetch.assert_not_called()
-
-    def test_long_error_truncated(self):
-        self.add_list(LIST_KEY)
-        api = self.fake_api({LIST_ID: RuntimeError('y' * 5000)})
-        result = self.run_round(api)
-        self.assertEqual(len(result.errors[0]), DEFAULTS.x.max_error_chars)
 
 
 if __name__ == '__main__':

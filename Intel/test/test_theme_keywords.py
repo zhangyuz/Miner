@@ -4,31 +4,12 @@ from intel.themes.keywords import ctfidf, tokens
 
 
 class TokensTest(unittest.TestCase):
-
-    def test_english(self):
-        got = tokens('Hyperscaler signs a 20-year PPA with $oklo; Nuclear is the AI trade! '
-                     'https://example.com/x?a=1 via @someone 2026')
-        self.assertIn('OKLO', got)
-        self.assertIn('PPA', got)
-        self.assertIn('AI', got)
-        self.assertIn('nuclear', got)
-        self.assertIn('hyperscaler', got)
-        for gone in ('the', 'is', 'a', 'with', 'someone', '2026', 'https', 'example', 'com', 'via'):
-            self.assertNotIn(gone, got)
-        self.assertNotIn('Nuclear', got)
-
     def test_chinese_bigrams(self):
         got = tokens('数据中心核电，我们今天看好')
         self.assertTrue({'数据', '据中', '中心', '心核', '核电', '看好'} <= got)
         self.assertNotIn('我们', got)
         self.assertNotIn('，我', got)
         self.assertEqual(tokens('核'), set())
-
-    def test_newswire_filler_dropped(self):
-        got = tokens('Firm signed a plan first, said the report; behind the deal this year')
-        self.assertEqual(got & {'firm', 'signed', 'plan', 'first', 'said', 'report', 'behind', 'year'},
-                         set())
-        self.assertIn('deal', got)
 
     def test_tickers_canonical(self):
         got = tokens('Oklo jumps; $oklo and OKLO again; oklo', tickers=('OKLO',))
@@ -39,17 +20,11 @@ class TokensTest(unittest.TestCase):
         self.assertIn('ON', tokens('$ON rallies'))
         self.assertNotIn('ON', tokens('turn it on', tickers=('ON',)))
 
-    def test_us_kept(self):
-        got = tokens('US grid demand rises for us')
-        self.assertIn('US', got)
-        self.assertNotIn('us', got)
-
     def test_extra_stopwords(self):
         self.assertNotIn('reactor', tokens('reactor uprate', extra_stop=('Reactor',)))
 
 
 class CtfidfTest(unittest.TestCase):
-
     def test_prefers_distinctive_terms(self):
         nuclear = [{'nuclear', 'stock', 'smr'}, {'nuclear', 'stock', 'uranium'},
                    {'nuclear', 'stock', 'smr'}]

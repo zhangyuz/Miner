@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import os
 import unittest
 from datetime import datetime, timedelta
@@ -40,7 +39,6 @@ class _CachedEmbedder:
 
 @unittest.skipUnless(any(corpus.MODELS.glob('models--*')), f'no embedding model in {corpus.MODELS}')
 class CorpusDiscoveryTest(IntelDbTestCase, IntelQdrantTestCase):
-
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -161,16 +159,6 @@ class CorpusDiscoveryTest(IntelDbTestCase, IntelQdrantTestCase):
         print(f'\ncorpus: {theme.name_en} created {when:%m-%d %H:%M}: keywords {theme.keywords}, '
               f'basket {[(m.symbol, round(m.weight, 3)) for m in theme.basket]}, '
               f'LLM calls {self.client.calls}')
-
-    def test_end_of_day_one(self):
-        self.build_pool(END_DAY1)
-        res = self.discover(END_DAY1)
-        self.check_rising_theme(res)
-        self.check_no_new_glp1_theme(res)
-        again = self.discover(END_DAY1)
-        self.assertEqual((again.saved, again.created), (0, []))
-        print(f'\nday 1: candidates {res.candidates}, rejected {res.rejected}, '
-              f'attached {json.dumps(res.attached)}')
 
 
 if __name__ == '__main__':

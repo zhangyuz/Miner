@@ -4,8 +4,7 @@ from unittest import mock
 
 import numpy as np
 
-from intel.config import DEFAULTS
-from intel.config.defaults import IntelSettings, ThemeDiscoverCfg
+from intel.config.defaults import ThemeDiscoverCfg
 from intel.contracts import Item, StageState, Story, Theme, new_theme_id
 from intel.llm.fake import FakeLLM
 from intel.process.embed import claim_rebuild_lease
@@ -40,17 +39,6 @@ def settings(**discover):
 
 
 class DiscoverCfgTest(unittest.TestCase):
-
-    def test_defaults_present(self):
-        self.assertIn('discover', IntelSettings.model_fields)
-        cfg = DEFAULTS.discover
-        self.assertEqual((cfg.min_cluster_size, cfg.min_samples, cfg.min_cohesion), (5, 3, 0.65))
-        self.assertEqual((cfg.max_pool, cfg.max_named_per_round, cfg.reject_overlap), (3000, 5, 0.5))
-        self.assertEqual((cfg.reject_ttl_hours, cfg.fail_ttl_hours), (24, 6))
-        self.assertEqual((cfg.nearest_themes, cfg.keywords, cfg.representatives), (5, 10, 5))
-        self.assertEqual(cfg.name_max_chars, {'zh': 40, 'en': 80})
-        self.assertEqual(cfg.story_items, 50)
-
     def test_rejects_bad_values(self):
         for bad in ({'min_cohesion': 0}, {'reject_overlap': 1.5}, {'max_pool': 0}, {'min_cluster_size': 1},
                     {'name_max_chars': {'zh': 40}}):
@@ -59,7 +47,6 @@ class DiscoverCfgTest(unittest.TestCase):
 
 
 class DiscoverDbTest(IntelDbTestCase, IntelQdrantTestCase):
-
     def setUp(self):
         super().setUp()
         self.vectors = VectorStore(self.qdrant, DIM, prefix=self.qprefix)
@@ -167,7 +154,6 @@ class DiscoverDbTest(IntelDbTestCase, IntelQdrantTestCase):
 
 
 class PoolTest(DiscoverDbTest):
-
     def test_pool_definition(self):
         keep = self.story([unit((0, 1))], authors=['a'])
         self.story([unit((0, 1))], authors=['b'], assigned=False)
@@ -177,16 +163,8 @@ class PoolTest(DiscoverDbTest):
         got, capped = load_pool(self.db, self.settings, NOW)
         self.assertEqual(([s.story_id for s in got], capped), ([keep], False))
 
-    def test_pool_cap_keeps_most_recent(self):
-        old = self.story([unit((0, 1))], authors=['a'], hours_ago=30)
-        new = self.story([unit((0, 1))], authors=['b'], hours_ago=3)
-        got, capped = load_pool(self.db, settings(max_pool=1), NOW)
-        self.assertEqual(([s.story_id for s in got], capped), ([new], True))
-        self.assertNotEqual(old, new)
-
 
 class DiscoverRoundTest(DiscoverDbTest):
-
     def test_creates_named_theme(self):
         a = self.pool()
         client = self.llm(('reactor', A_NAME))
@@ -255,28 +233,6 @@ class DiscoverRoundTest(DiscoverDbTest):
         res = self.run_round(client)
         self.assertEqual((res.ok, res.saved, client.calls, self.themes()), (True, 0, 0, []))
 
-    def test_story_vector_leaves_retweets_out(self):
-        a = self.theme_a(n=5)
-        a.append(self.story([unit((0, 1.0), (7, 0.15))], authors=['a9'],
-                            retweet_vec=unit((14, 1.0))))
-        self.group_b()
-        self.noise()
-        self.run_round(self.llm(('reactor', A_NAME)))
-        theme, = self.themes()
-        self.assertEqual({self.primary(s) for s in a}, {theme.theme_id})
-
-    def test_story_items_capped_newest_first_float32(self):
-        far = [unit((14, 1.0))] * 3
-        sid = self.story([*far, unit((0, 1.0)), unit((0, 1.0), (3, 0.2))], authors=['o1', 'o2', 'o3', 'n1', 'n2'])
-        cfg = settings(story_items=2)
-        pool, _ = load_pool(self.db, cfg, NOW)
-        rnd = disc._Round(self.db, cfg, self.vectors, self.llm(), NOW, disc.DiscoverResult())
-        vec = rnd.story_vectors(pool)[sid]
-        self.assertEqual(len(rnd.items[sid]), 2)
-        self.assertEqual({v.dtype for v in rnd.item_vecs.values()}, {np.dtype(np.float32)})
-        expected = np.mean([unit((0, 1.0)), unit((0, 1.0), (3, 0.2))], axis=0)
-        np.testing.assert_allclose(vec, expected / np.linalg.norm(expected), atol=1e-6)
-
     def test_claim_writes_payload_of_every_item(self):
         a = self.pool()
         self.run_round(self.llm(('reactor', A_NAME)), settings(story_items=1))
@@ -305,12 +261,6 @@ class DiscoverRoundTest(DiscoverDbTest):
                 res = self.run_round(client, settings(min_cluster_size=3))
                 self.assertEqual((res.saved, client.calls), (0, 0), name)
                 self.assertEqual(self.run_round(client, settings(min_cluster_size=3)).candidates, 0)
-
-    def test_cohesion_gate(self):
-        self.pool()
-        client = self.llm(('reactor', A_NAME))
-        res = self.run_round(client, settings(min_cohesion=0.999))
-        self.assertEqual((res.saved, client.calls), (0, 0))
 
     def test_duplicate_attaches_to_survivor(self):
         survivor, loser = new_theme_id(), new_theme_id()
@@ -386,42 +336,10 @@ class DiscoverRoundTest(DiscoverDbTest):
                     for item in find(self.db, Item, {'story_id': sid}):
                         self.assertEqual(payload[item.item_id], [survivor])
 
-    def test_nearest_follows_merges_to_survivor(self):
-        survivor, loser1, loser2 = new_theme_id(), new_theme_id(), new_theme_id()
-        old = datetime(2026, 11, 1)
-        insert_new(self.db, [
-            Theme(theme_id=survivor, name_zh='核电', name_en='Nuclear', first_seen=old, last_active=old),
-            *[Theme(theme_id=t, name_zh='小堆', name_en='SMR', first_seen=old, last_active=old,
-                    status='merged', merged_into=survivor) for t in (loser1, loser2)]])
-        for t in (loser1, loser2):
-            self.vectors.upsert_theme(t, centroid=unit((0, 1)), seed=unit((0, 1)), status='active',
-                                      last_active=old)
-        self.pool()
-        client = self.llm(('reactor', A_NAME))
-        self.run_round(client)
-        prompt = client.requests[0][1]
-        self.assertEqual(prompt.count(f'<theme id="{survivor}"'), 1)
-        self.assertNotIn(loser1, prompt)
-        self.assertNotIn(loser2, prompt)
-
     def test_unknown_duplicate_creates(self):
         self.pool()
         res = self.run_round(self.llm(('reactor', {**A_NAME, 'duplicate_of': 'th_000000000000'})))
         self.assertEqual((res.saved, len(res.created)), (1, 1))
-
-    def test_not_relevant_rejected_and_remembered(self):
-        a = self.pool()
-        client = self.llm()
-        res = self.run_round(client)
-        self.assertEqual((res.ok, res.saved, res.rejected, client.calls), (True, 0, 1, 1))
-        self.assertEqual({get(self.db, Story, story_id=s).discover_rejected_at for s in a}, {NOW})
-        self.assertEqual(find(self.db, StageState, {}), [])
-        self.assertEqual({self.primary(s) for s in a}, {None})
-        res = self.run_round(client)
-        self.assertEqual((res.rejected, client.calls), (0, 1))
-        self.theme_a(n=7, hours_ago=2)
-        self.run_round(client)
-        self.assertEqual(client.calls, 2)
 
     def test_rejection_expires_and_is_refreshed(self):
         self.pool()

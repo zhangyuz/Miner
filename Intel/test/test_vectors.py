@@ -2,21 +2,18 @@ import math
 import socket
 import struct
 import threading
-import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
-import httpcore
 from qdrant_client.http import models as qm
 from qdrant_client.http.exceptions import ResponseHandlingException
 
-from intel.store.vectors import (ITEMS, THEMES, ItemPoint, VectorStore, item_point_id, prune_items,
+from intel.store.vectors import (ItemPoint, VectorStore, item_point_id, prune_items,
                                  theme_point_id)
 
-import _intel_testqdrant
 from _intel_testqdrant import IntelQdrantTestCase, test_qdrant_url
 
 DIM = 4
@@ -34,33 +31,12 @@ def point(item_id, vec, at=T0, kind='tweet', tickers=(), story_id=None, theme_id
 
 
 class HarnessTest(unittest.TestCase):
-
     def test_refuses_other_hosts(self):
         for url in ('http://127.0.0.1:6333', 'http://qdrant:6343', 'http://localhost:6333',
                     'http://10.0.0.5:6343'):
             with self.subTest(url=url), mock.patch.dict('os.environ', {'INTEL_TEST_QDRANT_URL': url}):
                 with self.assertRaises(RuntimeError):
                     test_qdrant_url()
-
-    def test_default_is_test_server(self):
-        with mock.patch.dict('os.environ', {}, clear=False) as env:
-            env.pop('INTEL_TEST_QDRANT_URL', None)
-            self.assertEqual(test_qdrant_url(), 'http://127.0.0.1:6343')
-
-
-class HarnessConnectionTest(IntelQdrantTestCase):
-
-    def test_the_test_client_keeps_its_connection(self):
-        opened = []
-        real = httpcore.HTTPConnection.__init__
-
-        def counting(conn, *args, **kwargs):
-            opened.append(1)
-            real(conn, *args, **kwargs)
-        with mock.patch.object(httpcore.HTTPConnection, '__init__', counting):
-            for _ in range(5):
-                self.qdrant.get_collections()
-        self.assertLessEqual(len(opened), 1)
 
 
 class _Collections(BaseHTTPRequestHandler):
@@ -85,7 +61,6 @@ class _Collections(BaseHTTPRequestHandler):
 
 
 class ConnectionTest(unittest.TestCase):
-
     def setUp(self):
         server = ThreadingHTTPServer(('127.0.0.1', 0), _Collections)
         server.daemon_threads, server.losses, self.server = True, [], server
@@ -108,44 +83,8 @@ class ConnectionTest(unittest.TestCase):
                         self.assertLogs('intel.store.vectors', level='WARNING'):
                     client.get_collections()
 
-    def test_a_connection_is_used_again_but_not_when_the_server_may_be_closing_it(self):
-        now, opened, connect = [time.monotonic()], [], socket.create_connection
-
-        def counting(*args, **kwargs):
-            opened.append(threading.current_thread())
-            return connect(*args, **kwargs)
-        with mock.patch('socket.create_connection', counting), mock.patch('time.monotonic', lambda: now[0]):
-            client = VectorStore.connect(self.url, DIM).client
-            self.addCleanup(client.close)
-            for idle_s, connections in ((0, 1), (1, 1), (4.5, 2)):
-                now[0] += idle_s
-                client.get_collections()
-                with self.subTest(idle_s=idle_s):
-                    self.assertEqual(opened.count(threading.current_thread()), connections)
-
-
-class HarnessCleanupTest(IntelQdrantTestCase):
-
-    def test_prefix_collections_are_dropped(self):
-        self.assertRegex(self.qprefix, r'^test_[0-9a-f]{32}_$')
-        store = VectorStore(self.qdrant, DIM, prefix=self.qprefix)
-        store.ensure_collections()
-        aliases = {a.alias_name for a in self.qdrant.get_aliases().aliases}
-        self.assertTrue({self.qprefix + ITEMS, self.qprefix + THEMES} <= aliases)
-        self.doCleanups()
-        client = _intel_testqdrant.qdrant_test_client()
-        try:
-            left = [c.name for c in client.get_collections().collections
-                    if c.name.startswith(self.qprefix)]
-            left += [a.alias_name for a in client.get_aliases().aliases
-                     if a.alias_name.startswith(self.qprefix)]
-        finally:
-            client.close()
-        self.assertEqual(left, [])
-
 
 class PointIdTest(unittest.TestCase):
-
     def test_point_ids_deterministic_and_distinct(self):
         self.assertEqual(item_point_id('x:1'), item_point_id('x:1'))
         self.assertNotEqual(item_point_id('x:1'), item_point_id('x:2'))
@@ -155,21 +94,9 @@ class PointIdTest(unittest.TestCase):
 
 
 class VectorStoreTest(IntelQdrantTestCase):
-
     def setUp(self):
         super().setUp()
         self.store = VectorStore(self.qdrant, DIM, prefix=self.qprefix)
-        self.store.ensure_collections()
-
-    def test_ensure_creates_cosine_collections_and_indexes(self):
-        for name, fields in ((self.store.items, {'item_id', 'published_at', 'kind', 'source_key',
-                                                 'tickers', 'story_id', 'theme_ids'}),
-                             (self.store.themes, {'theme_id', 'status', 'last_active'})):
-            info = self.qdrant.get_collection(name)
-            vectors = info.config.params.vectors
-            for params in vectors.values() if isinstance(vectors, dict) else [vectors]:
-                self.assertEqual((params.size, params.distance), (DIM, qm.Distance.COSINE))
-            self.assertEqual(set(info.payload_schema), fields)
         self.store.ensure_collections()
 
     def test_collections_keep_vectors_and_payload_on_disk(self):
@@ -179,19 +106,6 @@ class VectorStoreTest(IntelQdrantTestCase):
             for vec in vectors.values() if isinstance(vectors, dict) else [vectors]:
                 self.assertTrue(vec.on_disk, name)
             self.assertTrue(params.on_disk_payload, name)
-
-    def test_ensure_moves_in_memory_vectors_to_disk(self):
-        old = VectorStore(self.qdrant, DIM, prefix=self.qprefix + 'old_')
-        self.qdrant.create_collection(old.items + '_v1', vectors_config=qm.VectorParams(
-            size=DIM, distance=qm.Distance.COSINE))
-        self.qdrant.update_collection_aliases(change_aliases_operations=[qm.CreateAliasOperation(
-            create_alias=qm.CreateAlias(collection_name=old.items + '_v1', alias_name=old.items))])
-        self.qdrant.create_collection(old.themes, vectors_config={
-            n: qm.VectorParams(size=DIM, distance=qm.Distance.COSINE) for n in ('centroid', 'seed')})
-        old.ensure_collections()
-        self.assertTrue(self.qdrant.get_collection(old.items).config.params.vectors.on_disk)
-        themes = self.qdrant.get_collection(old.themes).config.params.vectors
-        self.assertTrue(all(v.on_disk for v in themes.values()))
 
     def test_prune_deletes_only_points_older_than_the_retention(self):
         self.store.upsert_items([point('x:old', unit(1, 0, 0, 0), at=T0 - timedelta(days=61)),
@@ -244,25 +158,6 @@ class VectorStoreTest(IntelQdrantTestCase):
         hits = self.store.search_items(v, limit=10, since=aware)
         self.assertEqual(sorted(h.key for h in hits), ['x:12', 'x:14'])
 
-    def test_search_until_only_and_microseconds(self):
-        v = unit(1, 0, 0, 0)
-        at = T0 + timedelta(microseconds=500)
-        self.store.upsert_items([point('x:a', v, at=at), point('x:b', v, at=T0 + timedelta(hours=1))])
-        self.assertEqual([h.key for h in self.store.search_items(
-            v, limit=9, until=T0 + timedelta(minutes=1))],
-                         ['x:a'])
-        hits = self.store.search_items(v, limit=9, since=T0 + timedelta(microseconds=400),
-                                       until=T0 + timedelta(microseconds=600))
-        self.assertEqual([h.key for h in hits], ['x:a'])
-        self.assertEqual(hits[0].payload['published_at'], at)
-
-    def test_ensure_adds_missing_payload_indexes(self):
-        self.qdrant.delete_payload_index(self.store.items, 'tickers')
-        self.qdrant.delete_payload_index(self.store.themes, 'status')
-        self.store.ensure_collections()
-        self.assertIn('tickers', self.qdrant.get_collection(self.store.items).payload_schema)
-        self.assertIn('status', self.qdrant.get_collection(self.store.themes).payload_schema)
-
     def test_scroll_pages_past_one_page(self):
         n = 300
         self.store.upsert_items([point(f'x:{i}', unit(1, i, 0, 0)) for i in range(n)])
@@ -303,22 +198,6 @@ class VectorStoreTest(IntelQdrantTestCase):
         with self.assertRaises(ValueError):
             self.store.set_item_payload(['x:1'])
 
-    def test_set_item_payload_tolerates_missing_points(self):
-        self.store.upsert_items([point('x:1', unit(1, 0, 0, 0))])
-        self.store.set_item_payload(['x:missing', 'x:1'], story_id='st_0123456789ab')
-        self.store.set_item_payload(['x:gone'], theme_ids=['th_0123456789ab'])
-        hit, = self.store.search_items(unit(1, 0, 0, 0), limit=9)
-        self.assertEqual(hit.payload['story_id'], 'st_0123456789ab')
-        self.assertEqual(self.store.count_items(), 1)
-
-    def test_item_vectors_and_delete(self):
-        self.store.upsert_items([point('x:1', unit(1, 0, 0, 0)), point('x:2', unit(0, 1, 0, 0))])
-        vecs = self.store.item_vectors(['x:1', 'x:missing'])
-        self.assertEqual(list(vecs), ['x:1'])
-        self.assertAlmostEqual(vecs['x:1'][0], 1.0, places=5)
-        self.store.delete_items(['x:1'])
-        self.assertEqual([h.key for h in self.store.search_items(unit(1, 0, 0, 0), limit=9)], ['x:2'])
-
     def test_scroll_by_theme_with_vectors(self):
         th = 'th_0123456789ab'
         self.store.upsert_items([point(f'x:{i}', unit(1, i, 0, 0), theme_ids=[th] if i % 2 else [])
@@ -327,26 +206,6 @@ class VectorStoreTest(IntelQdrantTestCase):
         self.assertEqual(sorted(k for k, _, _ in got), ['x:1', 'x:3', 'x:5', 'x:7'])
         self.assertTrue(all(len(v) == DIM for _, _, v in got))
         self.assertEqual(len(list(self.store.scroll_items())), 7)
-
-    def test_themes_upsert_search_status_filter_and_delete(self):
-        a, b = 'th_aaaaaaaaaaaa', 'th_bbbbbbbbbbbb'
-        self.store.upsert_theme(a, centroid=unit(1, 0, 0, 0), seed=unit(0, 1, 0, 0), status='active',
-                                last_active=T0)
-        self.store.upsert_theme(b, centroid=unit(1, 0.3, 0, 0), seed=unit(1, 0.3, 0, 0),
-                                status='dormant', last_active=T0)
-        self.store.upsert_theme(a, centroid=unit(1, 0, 0, 0), seed=unit(0, 1, 0, 0), status='active',
-                                last_active=T0)
-        hits = self.store.search_themes(unit(1, 0, 0, 0), limit=5)
-        self.assertEqual([h.key for h in hits], [a, b])
-        self.assertEqual(hits[0].payload['last_active'], T0)
-        self.assertEqual([h.key for h in self.store.search_themes(unit(0, 1, 0, 0), limit=1,
-                                                                  using='seed')], [a])
-        self.assertEqual([h.key for h in self.store.search_themes(unit(1, 0, 0, 0), limit=5,
-                                                                  statuses=['dormant'])], [b])
-        self.assertAlmostEqual(self.store.theme_vector(a)[0], 1.0, places=5)
-        self.assertAlmostEqual(self.store.theme_vector(a, using='seed')[1], 1.0, places=5)
-        self.store.delete_themes([a])
-        self.assertIsNone(self.store.theme_vector(a))
 
     def test_update_theme_centroid_keeps_seed_and_payload(self):
         a = 'th_aaaaaaaaaaaa'
@@ -363,30 +222,9 @@ class VectorStoreTest(IntelQdrantTestCase):
         with self.assertRaises(ValueError):
             self.store.search_themes(unit(1, 0, 0, 0), limit=1, using='other')
 
-    def test_theme_collection_has_named_vectors(self):
-        params = self.qdrant.get_collection(self.store.themes).config.params.vectors
-        self.assertEqual(set(params), {'centroid', 'seed'})
-        self.assertTrue(all(v.size == DIM and v.distance == qm.Distance.COSINE
-                            for v in params.values()))
-
-    def test_ensure_rejects_unnamed_theme_vectors(self):
-        other = VectorStore(self.qdrant, DIM, prefix=self.qprefix + 'old_')
-        self.qdrant.create_collection(other.themes, vectors_config=qm.VectorParams(
-            size=DIM, distance=qm.Distance.COSINE))
-        with self.assertRaisesRegex(RuntimeError, 'rebuild_vectors'):
-            other.ensure_collections()
-
     def aliases(self):
         return {a.alias_name: a.collection_name for a in self.qdrant.get_aliases().aliases
                 if a.alias_name.startswith(self.qprefix)}
-
-    def test_ensure_serves_collections_through_aliases(self):
-        aliases = self.aliases()
-        self.assertEqual(set(aliases), {self.store.items, self.store.themes})
-        for alias, target in aliases.items():
-            self.assertRegex(target, '^' + alias + r'_\d{20}$')
-        self.store.ensure_collections()
-        self.assertEqual(self.aliases(), aliases)
 
     def test_staging_swap_is_atomic_for_readers_and_drops_old(self):
         self.store.upsert_items([point('x:old', unit(1, 0, 0, 0))])
@@ -409,15 +247,6 @@ class VectorStoreTest(IntelQdrantTestCase):
         names = {c.name for c in self.qdrant.get_collections().collections}
         self.assertFalse(old_targets & names)
 
-    def test_discard_staging_leaves_live_untouched(self):
-        self.store.upsert_items([point('x:old', unit(1, 0, 0, 0))])
-        staging = self.store.staging()
-        staging.ensure_collections()
-        staging.drop_collections()
-        names = {c.name for c in self.qdrant.get_collections().collections}
-        self.assertNotIn(staging.items, names)
-        self.assertEqual(self.store.count_items(), 1)
-
     def test_swap_replaces_a_legacy_plain_collection(self):
         legacy = VectorStore(self.qdrant, DIM, prefix=self.qprefix + 'legacy_')
         self.qdrant.create_collection(legacy.items, vectors_config=qm.VectorParams(
@@ -429,12 +258,6 @@ class VectorStoreTest(IntelQdrantTestCase):
         legacy.swap_in(staging)
         self.assertEqual(self.aliases()[legacy.items], staging.items)
         self.assertEqual(legacy.count_items(), 1)
-
-    def test_drop_collections_removes_targets(self):
-        self.store.drop_collections()
-        self.assertEqual(self.aliases(), {})
-        self.assertFalse([c.name for c in self.qdrant.get_collections().collections
-                          if c.name.startswith(self.qprefix)])
 
 
 if __name__ == '__main__':

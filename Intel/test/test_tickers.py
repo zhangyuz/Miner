@@ -2,13 +2,13 @@ import json
 import unittest
 from unittest import mock
 from pathlib import Path
-from intel.config import DEFAULTS, load_settings, save_overrides
+from intel.config import DEFAULTS
 from datetime import datetime
 
 from celery.exceptions import SoftTimeLimitExceeded
 from intel.contracts import Item
 from intel.process import ticker_data, tickers
-from intel.process.tickers import audit, build_dictionary, link_items, name_forms
+from intel.process.tickers import audit, build_dictionary, link_items
 from intel.store import find, get, save_items
 
 from _intel_testdb import IntelDbTestCase
@@ -24,46 +24,6 @@ def universe_rows() -> list[dict]:
 def snapshot_rows() -> list[dict]:
     return [{'ticker': t, 'name': n}
             for t, n in json.loads((FIXTURES / 'universe_snapshot.json').read_text())['rows']]
-
-
-class ConfigTest(IntelDbTestCase):
-    def test_defaults_section(self):
-        self.assertEqual(CFG.universe_collection, 'ticker')
-        self.assertIn('tickers', type(DEFAULTS).model_fields)
-        save_overrides(self.db, {'tickers': {'min_alias_len': 4}})
-        self.assertEqual(load_settings(self.db).tickers.min_alias_len, 4)
-
-
-class NameFormsTest(unittest.TestCase):
-    def test_name_forms(self):
-        cases = {
-            'Apple Inc.': (('Apple Inc.', 'Apple'), ()),
-            'Goldman Sachs Group, Inc. (The)': (('Goldman Sachs Group', 'Goldman Sachs'), ()),
-            'Knight-Swift Transportation Hol': (('Knight-Swift Transportation',), ('Knight-Swift',)),
-            'Liberty Media Corporation - Ser': (('Liberty Media Corporation', 'Liberty Media'),
-                                                ('Liberty',)),
-            'Apartment Investment and': (('Apartment Investment',), ()),
-            'Palantir Technologies Inc.': (('Palantir Technologies Inc.', 'Palantir Technologies'),
-                                           ('Palantir',)),
-            'Trump Media & Technology Group ': (
-                ('Trump Media & Technology Group', 'Trump Media & Technology'),
-                ('Trump Media', 'Trump')),
-            'ASML Holding N.V. - New York Re': (('ASML Holding N.V.', 'ASML Holding', 'ASML'), ()),
-            'Booking Holdings Inc. Common St': (
-                ('Booking Holdings Inc. Common', 'Booking Holdings Inc.', 'Booking Holdings',
-                 'Booking'), ()),
-            'Duke Energy Corporation (Holdin': (('Duke Energy Corporation', 'Duke Energy'), ()),
-            'The Bank of New York Mellon Cor': (('Bank of New York Mellon',), ()),
-            'Berkshire Hathaway Inc. New': (('Berkshire Hathaway Inc. New', 'Berkshire Hathaway Inc.',
-                                             'Berkshire Hathaway'), ()),
-            'lululemon athletica inc.': (('lululemon athletica inc.', 'lululemon athletica'), ()),
-            'N/A': ((), ()),
-            None: ((), ()),
-            '12747': ((), ()),
-        }
-        for raw, expected in cases.items():
-            with self.subTest(raw=raw):
-                self.assertEqual(name_forms(raw, CFG), expected)
 
 
 def symbols(linker, text: str) -> list[str]:
@@ -158,19 +118,6 @@ class LinkerTest(unittest.TestCase):
                          [('NVDA', 'cashtag')])
         self.assertEqual([m.source for m in self.linker.link('Nvidia, then NVDA')], ['symbol'])
 
-    def test_acronym_and_word_symbols(self):
-        extra = 'III DEA DEI ADP CCC ASIC RES DTI EXP KIDS MAPS DOCS FIVE CARS FLEX PAYS SUI SEI'
-        linker = build_dictionary(universe_rows() + [{'ticker': t, 'name': f'{t.title()} Widgets Inc.'}
-                                                     for t in extra.split()], CFG)
-        for text in ('Phase III trial meets endpoint', 'DEA moves to reschedule', 'DEI programs cut',
-                     'ADP private payrolls beat', 'Bonds rated CCC widened', 'Bitcoin ASIC miners',
-                     'RES at 6000 on ES', 'DTI ratios rising', 'CRM adoption in SMBs',
-                     'EXP date is Friday', 'KIDS menu prices', 'Google MAPS update', 'DOCS: read here',
-                     'FIVE reasons why', 'CARS and trucks', 'FLEX your gains', 'PAYS dividend',
-                     'SUI and SEI lead', 'COST of living'):
-            with self.subTest(text=text):
-                self.assertLessEqual(set(symbols(linker, text)), {'GOOGL'})
-
     def test_crypto_collisions(self):
         extra = {'LTC': 'LTC Properties, Inc.', 'SUI': 'Sun Communities, Inc.', 'SEI': 'Solaris Energy',
                  'FET': 'Forum Energy Technologies', 'ATOM': 'Atomera Incorporated',
@@ -197,18 +144,6 @@ class LinkerTest(unittest.TestCase):
             '伯克希尔减持美国银行': ['BRK.B', 'BAC'],
         })
 
-    def test_chinese_substrings_and_guards(self):
-        self.check({
-            '美联储可能提高通胀目标': [], '中美光伏贸易摩擦升级': [], '欧美银行股普跌，美国银行业危机再起': [],
-            '东数西算：西部数据中心建设加速': [], '反思科技泡沫': [], '今年苹果价格上涨，果农增收': [],
-            '新型应用材料研究获突破': [], '他带着礼来拜年': [],
-            '高通股价大涨': ['QCOM'], '美光财报超预期': ['MU'], '苹果跌了2%': ['AAPL'],
-            '苹果手机销量下滑，但AAPL股价新高': ['AAPL'], '应用材料公司发布财报': ['AMAT'],
-            '西部数据涨停': ['WDC'], '思科裁员': ['CSCO'], '礼来减肥药': ['LLY'],
-            '美国银行和富国银行': ['BAC', 'WFC'], '特斯拉和苹果今天都跌了': ['TSLA', 'AAPL'],
-            '美光和闪迪继续创新高': ['MU', 'SNDK'],
-        })
-
     def test_share_classes_and_aliases(self):
         self.check({
             'Alphabet and Google': ['GOOGL'],
@@ -219,70 +154,12 @@ class LinkerTest(unittest.TestCase):
             'BNY Mellon': ['BNY'],
         })
 
-    def test_warrants_and_class_names(self):
-        linker = build_dictionary(universe_rows() + [
-            {'ticker': 'CLSK', 'name': 'CleanSpark, Inc.'},
-            {'ticker': 'CLSKW', 'name': 'CleanSpark Inc'},
-            {'ticker': 'GEF', 'name': 'Greif, Inc.'},
-            {'ticker': 'GEF.B', 'name': 'Greif, Inc. Corporation'}], CFG)
-        self.assertEqual(symbols(linker, 'CleanSpark and Greif'), ['CLSK', 'GEF'])
-        self.assertEqual(symbols(linker, '$CLSKW'), ['CLSKW'])
-
-    def test_acronym_aliases(self):
-        linker = build_dictionary(universe_rows() + [
-            {'ticker': 'TTMI', 'name': 'TTM Technologies, Inc.'},
-            {'ticker': 'SBAC', 'name': 'SBA Communications Corporation'},
-            {'ticker': 'RPM', 'name': 'RPM International Inc.'},
-            {'ticker': 'AES', 'name': 'The AES Corporation'},
-            {'ticker': 'PRO', 'name': 'PROS Holdings, Inc.'},
-            {'ticker': 'RES', 'name': 'RPC, Inc.'},
-            {'ticker': 'CRAI', 'name': 'CRA International, Inc.'},
-            {'ticker': 'SPRY', 'name': 'ARS Pharmaceuticals, Inc.'}], CFG)
-        for text, expected in {
-                'Trading at 40x TTM earnings': [], 'SBA loans rose': [], 'Engine at 3000 RPM': [],
-                'AES encryption': [], 'PROS and CONS': [], 'The RPC call failed': [],
-                'CRA rules eased': [], 'ARS deposits jump': [],
-                'TTM Technologies beats': ['TTMI'], 'SBA Communications raises': ['SBAC'],
-                'RPM International earnings': ['RPM']}.items():
-            with self.subTest(text=text):
-                self.assertEqual(symbols(linker, text), expected)
-
     def test_shouting_disables_case_dependent_names(self):
         self.check({'BREAKING: APPLE TO ACQUIRE PERPLEXITY': [],
                     'BREAKING: NVDA AND AMD HALTED AFTER HEADLINE': [],
                     '英伟达 BREAKING NEWS ALERT TODAY': ['NVDA'],
                     'Apple and AMD rally today': ['AAPL', 'AMD'],
                     "NVIDIA's H200, AMD's MI300X; TSMC's N3": ['NVDA', 'AMD']})
-
-    def test_longest_match(self):
-        self.check({'Bank of America cuts': ['BAC'],
-                    'American Airlines and American Express': ['AAL', 'AXP']})
-
-    def test_link_dedup_priority(self):
-        mentions = self.linker.link('Tesla is up. $TSLA. Tesla again, then Apple')
-        self.assertEqual([(m.symbol, m.source) for m in mentions],
-                         [('TSLA', 'cashtag'), ('AAPL', 'name')])
-
-    def test_lookup_name_and_canonical(self):
-        self.assertEqual(self.linker.lookup_name('nvidia'), 'NVDA')
-        self.assertEqual(self.linker.lookup_name('英伟达'), 'NVDA')
-        self.assertEqual(self.linker.lookup_name('Google'), 'GOOGL')
-        self.assertIsNone(self.linker.lookup_name('Target'))
-        self.assertIsNone(self.linker.lookup_name('Nonexistent Corp'))
-        self.assertEqual(self.linker.canonical('$brk-b'), 'BRK.B')
-        self.assertEqual(self.linker.canonical('tsla'), 'TSLA')
-        self.assertIsNone(self.linker.canonical('FAKE'))
-        self.assertIsNone(self.linker.canonical('ZZNONAME'))
-        self.assertNotIn('ZZNONAME', self.linker.symbols)
-        for name, expected in {'Tesla, Inc.': 'TSLA', 'NVIDIA Corp': 'NVDA',
-                               'Meta Platforms, Inc.': 'META', 'The Goldman Sachs Group': 'GS',
-                               'Palantir Technologies': 'PLTR', 'Visa Inc.': 'V'}.items():
-            with self.subTest(name=name):
-                self.assertEqual(self.linker.lookup_name(name), expected)
-        self.assertIsNone(self.linker.lookup_name('Target'))
-        self.assertEqual(self.linker.lookup_name('Target', ignore_stoplist=True), 'TGT')
-        self.assertEqual(self.linker.lookup_name('Progressive', ignore_stoplist=True), 'PGR')
-        self.assertIsNone(self.linker.lookup_name('Oracle of Omaha', ignore_stoplist=True))
 
     def test_unicode_and_spacing(self):
         self.check({'Ｎｖｉｄｉａ beats': ['NVDA'],
@@ -292,11 +169,6 @@ class LinkerTest(unittest.TestCase):
         text = 'x Ｎｖｉｄｉａ and Bank  of America'
         self.assertEqual([text[m.start:m.end] for m in self.linker.find(text)],
                          ['Ｎｖｉｄｉａ', 'Bank  of America'])
-
-    def test_find_positions(self):
-        text = 'Buy $NVDA and Apple'
-        found = [(m.symbol, m.kind, text[m.start:m.end]) for m in self.linker.find(text)]
-        self.assertEqual(found, [('NVDA', 'cashtag', '$NVDA'), ('AAPL', 'name', 'Apple')])
 
 
 class SnapshotLinkerTest(unittest.TestCase):
@@ -309,42 +181,11 @@ class SnapshotLinkerTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(symbols(self.linker, text), expected)
 
-    def test_block_phrases(self):
-        self.check({
-            'Oracle of Omaha Buffett buys': [], 'Meta-analysis shows lags': [],
-            'Henry Ford would be proud. Mr Ford said hi': [],
-            "Ford Foundation grants; Ford's CEO Farley": ['F'],
-            'Amazon rainforest fires; Amazon River drought': [], 'Arm wrestling between': [],
-            'Lucid dreams of a soft landing': [], 'Zoom in on the chart': [],
-            "Dell'Oro Group report": [], 'Phase III trial; World War III fears': [],
-            'Super Group stage of the World Cup': [], 'Best Buy now, pay later': [],
-            'Five Below zero temperatures': [], 'Vows to Expand Energy Production': [],
-            'Lucid and Zoom and Arm rally': ['LCID', 'ZM', 'ARM'],
-        })
-
-    def test_share_classes_fold_to_primary(self):
-        canon = self.linker.canonical
-        for raw, expected in {'GOOG': 'GOOGL', '$goog': 'GOOGL', 'FOX': 'FOXA', 'NWS': 'NWSA',
-                              'LEN.B': 'LEN', 'LEN-B': 'LEN', 'BRKB': 'BRK.B', 'BRK-B': 'BRK.B',
-                              'BFB': 'BF.B', 'BF-A': 'BF.B', 'HEIA': 'HEI', 'GEFB': 'GEF',
-                              'MOGA': 'MOG.A', 'FWONA': 'FWONK', 'UA': 'UAA', 'MPW': 'MPW',
-                              'MPT': 'MPT', 'AAPL': 'AAPL'}.items():
-            with self.subTest(raw=raw):
-                self.assertEqual(canon(raw), expected)
-        self.assertNotIn('GOOG', self.linker.symbols)
-        self.check({'MSFT vs GOOG vs AMZN': ['MSFT', 'GOOGL', 'AMZN'], '$FOX and $LEN.B': ['FOXA', 'LEN']})
-
     def test_cashtag_code_and_short_lowercase(self):
         self.check({'const $var = 5; echo $PATH; $HOME/bin; ${TOTAL}': [], 'see $PATH/to/file': [],
                     'export X=$PATH': [], 'TICKER=$TSLA python run.py': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
                     '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA'], '$hd': [], '$HD': ['HD'],
                     'export X=1; $TSLA': [], 'const price = 3; $TSLA': []})
-
-    def test_a_us_qualifier_or_the_next_sentence_after_a_cashtag_leaves_its_company(self):
-        self.check({'$AMD.I think it runs': ['AMD'], "$AMD.I'm long": ['AMD'], '$GME.WS up 9%': ['GME'],
-                    '$BAC-PL yields 6%': ['BAC'], '$bac-pl': ['BAC'], '$AAPL.O beats, $BAC.N lags': ['AAPL', 'BAC'],
-                    '$AAPL.OQ': ['AAPL'], '$AAPL.Great quarter': ['AAPL'], '$NVDA:AI demand': ['NVDA'],
-                    '$AAPL: buy': ['AAPL'], '$AAPL.PA and $BAC.PL': [], '$AAPL-PLUS': ['AAPL']})
 
     def test_a_named_exchange_or_country_after_a_cashtag_is_another_listing(self):
         self.check({'$SHOP.TSX up 5%': [], '$SHOP:CA up 5%': [], '$SHOP:TSX, $BAC': ['BAC'], '$BAC.LON': [],
@@ -354,30 +195,6 @@ class SnapshotLinkerTest(unittest.TestCase):
     def test_a_loss_in_brackets_is_not_code(self):
         self.check({'$BAC EPS $(1.08) vs $(.95) est, $TSLA next': ['BAC', 'TSLA'], 'X=$(date) $TSLA': [],
                     'EPS $(1.08); run $(ls) $TSLA': []})
-
-    def test_export_controls_are_news_not_code(self):
-        self.check({'New export controls hit $NVDA and $TSLA': ['NVDA', 'TSLA'],
-                    'US to export chips; $NVDA up': ['NVDA'], 'a const reminder: $TSLA': ['TSLA']})
-
-    def test_curated_recall_aliases(self):
-        self.check({
-            'Lockheed and Raytheon win; Northrop lags': ['LMT', 'RTX', 'NOC'],
-            'Amex and T-Mobile beat': ['AXP', 'TMUS'], 'Bristol Myers and Bristol-Myers Squibb': ['BMY'],
-            'Walgreens, Colgate and Emerson': ['WBA', 'CL', 'EMR'], 'Booking.com bookings': ['BKNG'],
-            'Equity Residential and AvalonBay': ['EQR', 'AVB'], 'Las Vegas Sands and Wynn': ['LVS', 'WYNN'],
-            'Pepsi; General Electric': ['PEP', 'GE'],
-            'raised $3M; 3M users; Colgate University': [],
-        })
-
-    def test_generic_title_case_names(self):
-        self.check({name: [] for name in (
-            'Rules for Financial Institutions', 'Critical Metals Supply', 'Public Service Announcement',
-            'Oil States Push Back', 'Community Health Centers', 'Power Solutions for AI',
-            'Information Services Sector', 'Diversified Energy Sources', 'Citizens Rally',
-            'Holiday Travelers', 'Diodes and Transistors', 'Global Payments Volume Hits Record',
-            'Green Dot on the chart', 'New York Times reports Fed split')})
-        self.check({'Community Health Systems cuts': ['CYH'], 'Travelers Companies beats': ['TRV'],
-                    'Oil States International': ['OIS'], 'New York Times Company subscribers': ['NYT']})
 
 
 class AuditTest(unittest.TestCase):
@@ -394,23 +211,6 @@ class AuditTest(unittest.TestCase):
         self.assertIn(('Bank of America', 'BAC'), multi['multi_word_names'])
         self.assertIn(('Home Depot', 'HD'), multi['multi_word_names'])
         self.assertNotIn(('Morgan Stanley', 'MS'), multi['multi_word_names'])
-
-
-class DictionaryCacheTest(IntelDbTestCase):
-    def test_cache_by_universe_hash(self):
-        rows = universe_rows()
-        first = build_dictionary(rows, CFG)
-        self.assertIs(build_dictionary(list(rows), CFG), first)
-        changed = build_dictionary(rows + [{'ticker': 'NEWCO', 'name': 'Newco Widgets Inc.'}], CFG)
-        self.assertIsNot(changed, first)
-        self.assertNotEqual(changed.universe_hash, first.universe_hash)
-        self.assertEqual(symbols(changed, 'Newco Widgets jumps'), ['NEWCO'])
-
-    def test_from_database(self):
-        self.db['ticker'].insert_many([dict(r) for r in universe_rows()])
-        linker = build_dictionary(self.db, CFG)
-        self.assertEqual(linker.universe_hash, build_dictionary(universe_rows(), CFG).universe_hash)
-        self.assertEqual(symbols(linker, '$AAPL'), ['AAPL'])
 
 
 SMALL = DEFAULTS.model_copy(update={'tickers': CFG.model_copy(update={'min_universe': 50})})

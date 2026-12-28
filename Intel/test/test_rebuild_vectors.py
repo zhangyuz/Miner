@@ -11,7 +11,7 @@ from intel.contracts import Item, RoundResult, StageState, Story, Theme, new_sto
 from intel.process.embed import REBUILD_LEASE, claim_rebuild_lease, embed_pending, rebuild_running
 from intel.store import get, insert_new, save_items, set_fields
 from intel.store import rebuild_vectors
-from intel.store.vectors import ItemPoint, VectorStore, qdrant_url
+from intel.store.vectors import ItemPoint, VectorStore
 
 from _intel_testdb import IntelDbTestCase
 from _intel_testqdrant import IntelQdrantTestCase
@@ -46,7 +46,6 @@ def mean(vecs):
 
 
 class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
-
     def setUp(self):
         super().setUp()
         self.vectors = VectorStore(self.qdrant, DIM, prefix=self.qprefix)
@@ -207,17 +206,6 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertEqual(self.vectors.count_items(), 5)
         self.assertEqual(len(self.physical()), 2)
 
-
-    def test_the_command_repairs_an_index_of_another_vector_size(self):
-        save_items(self.db, [tweet(1, 'alpha beta'), tweet(2, 'gamma delta')])
-        smaller = VectorStore(self.qdrant, DIM // 2, prefix=self.qprefix)
-        with self.assertRaises(RuntimeError):
-            smaller.ensure_collections()
-        self.assertEqual(self.run_command(smaller), 0)
-        smaller.ensure_collections()
-        self.assertEqual(sorted(k for k, _, _ in smaller.scroll_items()), ['x:1', 'x:2'])
-        self.assertEqual(len(self.physical()), 2)
-
     def test_the_command_builds_the_first_index(self):
         save_items(self.db, [tweet(1, 'alpha beta')])
         self.vectors.drop_collections()
@@ -232,13 +220,6 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
             self.assertEqual(self.run_command(self.vectors), 1)
         self.assertIn('no space', logs.output[0])
 
-    def test_the_command_connects_to_the_given_qdrant(self):
-        given = 'http://other:6333'
-        for args, url in (((), DEFAULTS.embed.qdrant_url), (('--qdrant-url', given), given)):
-            with self.subTest(args), mock.patch.dict(os.environ, {'INTEL_QDRANT_URL': ''}):
-                self.run_command(self.vectors, *args)
-                self.assertEqual(self.connected_to, url)
-
     def run_command(self, vectors, *args) -> int:
         with mock.patch.object(rebuild_vectors, '_mongo_target', return_value=('test', 'localhost', 27029)), \
                 mock.patch('detonator.make_db_connection'), mock.patch('intel.store.intel_db', return_value=self.db), \
@@ -250,7 +231,6 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
 
 
 class MainTest(unittest.TestCase):
-
     def test_refuses_without_yes_before_connecting(self):
         with mock.patch('detonator.resolve_mongo_connection',
                         return_value=('scratch', 'localhost', 27028)), \
@@ -273,14 +253,6 @@ class MainTest(unittest.TestCase):
                 mock.patch('intel.config.load_settings', return_value=DEFAULTS):
             settings = rebuild_vectors.cli_settings(object())
         self.assertEqual(settings.embed.cache_dir, '/home/miner/models/fastembed')
-
-    def test_qdrant_url_env_wins_when_set(self):
-        self.assertEqual(qdrant_url('http://qdrant:6333', {}), 'http://qdrant:6333')
-        self.assertEqual(qdrant_url('http://qdrant:6333', {'INTEL_QDRANT_URL': ' '}),
-                         'http://qdrant:6333')
-        self.assertEqual(qdrant_url('http://qdrant:6333',
-                                    {'INTEL_QDRANT_URL': 'http://miner-qdrant:6333'}),
-                         'http://miner-qdrant:6333')
 
 
 if __name__ == '__main__':

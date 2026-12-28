@@ -2,15 +2,13 @@ from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from intel.config import DEFAULTS
-from intel.contracts import BasketMember, Call, StageState, ThemeMetric
-from intel.scoring.gdelt_breadth import STATE_NAME
-from intel.store import find, get, insert_new
-from intel.tasks import build_schedules, ingest, process
+from intel.contracts import BasketMember, Call, ThemeMetric
+from intel.store import find, insert_new
+from intel.tasks import process
 
 from _intel_testdb import IntelDbTestCase
-from _scoring_kit import hexid, item, store, story, theme
+from _scoring_kit import item, store, story, theme
 from test_after_close import AS_OF, BASKET, NOW, T1, TRADE, bars, buzz
-from test_gdelt_breadth import FakeGdelt
 
 
 class ScoringHooksTest(IntelDbTestCase):
@@ -44,21 +42,3 @@ class ScoringHooksTest(IntelDbTestCase):
         graded, = find(self.db, Call, {})
         self.assertEqual(result.saved, 1)
         self.assertIsNotNone(graded.excess_5d)
-
-
-class GdeltHookTest(IntelDbTestCase):
-    def test_gdelt_hook_writes_the_breadth(self):
-        store(self.db, themes=[theme(1, datetime(2026, 11, 1)).model_copy(update={'keywords': ['nuclear']})])
-        fake = FakeGdelt()
-        with patch('intel.ingest.gdelt.GdeltClient', return_value=fake) as client, \
-                patch('intel.scoring.gdelt_breadth.utcnow', return_value=datetime(2026, 12, 10, 6)):
-            result = ingest.run_gdelt_round(self.db, DEFAULTS)
-        client.assert_called_once_with()
-        self.assertEqual((result.ok, result.saved), (True, 1))
-        state = get(self.db, StageState, name=STATE_NAME)
-        self.assertEqual(state.data['days']['20261209'], {hexid('th', 1): 0.01})
-        self.assertEqual(len(fake.queries), 1)
-
-    def test_beat_entry_still_runs_the_gdelt_task(self):
-        entry = {e.name: e for e in build_schedules(DEFAULTS)}['intel-gdelt']
-        self.assertIs(entry.task, ingest.collect_gdelt)

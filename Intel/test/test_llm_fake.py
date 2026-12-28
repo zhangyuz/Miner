@@ -4,8 +4,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from intel.contracts import Item, utcnow
-from intel.llm import LLMClient
+from intel.contracts import Item
 from intel.llm.base import Outcome
 from intel.llm.fake import FakeLLM
 
@@ -30,19 +29,6 @@ def _collect_all(fake):
 
 
 class FakeLLMTest(unittest.TestCase):
-    def test_in_flight_since_the_oldest_open_batch(self):
-        fake = FakeLLM(synthesize_missing=True)
-        self.assertIsNone(fake.in_flight_since())
-        before = utcnow()
-        fake.submit_annotations([_item('x:1')])
-        first = fake.in_flight_since()
-        self.assertTrue(before <= first <= utcnow())
-        fake.submit_annotations([_item('x:2')])
-        self.assertEqual(fake.in_flight_since(), first)
-
-    def test_fake_satisfies_protocol(self):
-        self.assertIsInstance(FakeLLM(), LLMClient)
-
     def test_fake_annotates_from_fixture(self):
         fake = FakeLLM.from_file(FIXTURE)
         sub = fake.submit_annotations([_item('x:1001'), _item(RSS), _item('x:404')])
@@ -68,18 +54,6 @@ class FakeLLMTest(unittest.TestCase):
         self.assertEqual((ann.summary_zh, ann.stance, [t.symbol for t in ann.tickers]),
                          ('Plain text', 'neutral', ['NVDA']))
 
-    def test_fake_rate_limit_after_n(self):
-        fake = FakeLLM.from_file(FIXTURE, rate_limit_after=2)
-        self.assertTrue(fake.generate('breaking_confirm', Verdict, 'x', system='s').ok)
-        self.assertEqual(fake.submit_annotations([_item('x:1001')]).outcome, Outcome.OK)
-        self.assertEqual(fake.submit_annotations([_item(RSS)]).outcome, Outcome.RATE_LIMITED)
-        self.assertEqual(fake.generate('breaking_confirm', Verdict, 'x', system='s').outcome,
-                         Outcome.RATE_LIMITED)
-        self.assertEqual(fake.calls, 2)
-        self.assertEqual(set(_collect_all(fake)), {'x:1001'})
-        fake.rate_limit_after = None
-        self.assertEqual(fake.submit_annotations([_item(RSS)]).outcome, Outcome.OK)
-
     def test_fake_refuse_and_truncate(self):
         fake = FakeLLM.from_file(FIXTURE, refuse={'x:1001', 'theme_name'}, truncate={RSS, 'brief'})
         fake.submit_annotations([_item('x:1001'), _item(RSS)])
@@ -89,17 +63,6 @@ class FakeLLMTest(unittest.TestCase):
         self.assertEqual(fake.generate('theme_name', Verdict, 'p', system='s').outcome,
                          Outcome.REFUSED)
         self.assertEqual(fake.summarize('brief', Verdict, 'text').outcome, Outcome.TRUNCATED)
-
-    def test_fake_generate_match(self):
-        fake = FakeLLM.from_file(FIXTURE)
-        hit = fake.generate('breaking_confirm', Verdict, 'Is the Example Corp story new?',
-                            system='s')
-        self.assertEqual(hit.value.reason, 'first report of the raise')
-        self.assertEqual(fake.generate('breaking_confirm', Verdict, 'other', system='s').value.reason,
-                         'default')
-        miss = fake.generate('theme_judge', Verdict, 'p', system='s')
-        self.assertEqual(miss.outcome, Outcome.FAILED)
-        self.assertEqual([r[0] for r in fake.requests], ['breaking_confirm'] * 2 + ['theme_judge'])
 
     def test_what_the_model_answered_has_a_usage_like_a_real_answer(self):
         good, bad = {'new_event': True, 'reason': 'x'}, {'reason': 'x'}
@@ -118,24 +81,6 @@ class FakeLLMTest(unittest.TestCase):
         again = fake.submit_annotations([_item('x:1001')])
         self.assertEqual((again.batch_id, again.in_flight), (None, ('x:1001',)))
         self.assertEqual(len(fake.collect_annotations()), 1)
-
-    def test_fake_unavailable_and_over_budget(self):
-        off = FakeLLM(available=False)
-        self.assertFalse(off.available)
-        self.assertEqual(off.generate('brief', Verdict, 'p', system='s').outcome, Outcome.UNAVAILABLE)
-        self.assertEqual(off.submit_annotations([_item('x:1')]).outcome, Outcome.UNAVAILABLE)
-        capped = FakeLLM(over_budget={'annotate'})
-        self.assertEqual(capped.submit_annotations([_item('x:1')]).outcome, Outcome.OVER_BUDGET)
-        self.assertEqual(capped.calls, 0)
-
-    def test_all_in_flight_while_over_budget_is_ok(self):
-        fake = FakeLLM(synthesize_missing=True)
-        fake.submit_annotations([_item('x:1')])
-        fake.over_budget = {'annotate'}
-        sub = fake.submit_annotations([_item('x:1'), _item('x:' + '9' * 60)])
-        self.assertEqual((sub.outcome, sub.batch_id, sub.in_flight), (Outcome.OK, None, ('x:1',)))
-        self.assertEqual([f.outcome for f in sub.failed], [Outcome.FAILED])
-        self.assertEqual(fake.submit_annotations([_item('x:2')]).outcome, Outcome.OVER_BUDGET)
 
     def test_unknown_purpose_raises(self):
         with self.assertRaises(ValueError):

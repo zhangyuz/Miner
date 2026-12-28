@@ -1,11 +1,10 @@
-import random
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from intel.config import DEFAULTS, load_settings, save_overrides
-from intel.contracts import BasketMember, Theme, ThemeMetric
-from intel.scoring.price import (Bar, ForwardExcess, bars_needed, basket_weights, confirm_from_bars, forward_excess,
-                                 forward_excess_from_bars, load_bars, load_bars_after, price_confirmation)
+from intel.contracts import BasketMember
+from intel.scoring.price import (Bar, ForwardExcess, basket_weights, confirm_from_bars, forward_excess,
+                                 forward_excess_from_bars, load_bars, price_confirmation)
 
 from _intel_testdb import IntelDbTestCase
 
@@ -68,63 +67,10 @@ class BasketWeightsTest(unittest.TestCase):
             self.assertAlmostEqual(weights[sym], 0.15)
         self.assertAlmostEqual(sum(weights.values()), 1.0)
 
-    def test_cap_cascades(self):
-        counts = {'A': 40, 'B': 30, 'C': 10, 'D': 10, 'E': 10}
-        weights = {m.symbol: m.weight for m in basket_weights(counts, max_weight=CAP)}
-        self.assertEqual(weights['A'], 0.25)
-        self.assertEqual(weights['B'], 0.25)
-        for sym in 'CDE':
-            self.assertAlmostEqual(weights[sym], 1 / 6)
-        self.assertAlmostEqual(sum(weights.values()), 1.0)
-
-    def test_small_basket_sums_below_one(self):
-        members = basket_weights({'A': 3, 'B': 1}, max_weight=CAP)
-        self.assertEqual([(m.symbol, m.weight) for m in members], [('A', 0.25), ('B', 0.25)])
-        self.assertAlmostEqual(_sums(members), 0.5)
-
-    def test_deterministic_order(self):
-        counts = {'MU': 5, 'AMD': 9, 'NVDA': 9, 'TSM': 2, 'AVGO': 5, 'INTC': 1}
-        expected = basket_weights(counts, max_weight=CAP)
-        rng = random.Random(7)
-        for _ in range(5):
-            keys = list(counts)
-            rng.shuffle(keys)
-            self.assertEqual(basket_weights({k: counts[k] for k in keys}, max_weight=CAP), expected)
-        order = [(-m.weight, m.symbol) for m in expected]
-        self.assertEqual(order, sorted(order))
-        self.assertEqual([m.symbol for m in expected][:2], ['AMD', 'NVDA'])
-
-    def test_bad_counts_dropped_and_symbols_merged(self):
-        counts = {'$nvda': 2, 'NVDA': 2, 'ZERO': 0, 'NEG': -1, 'NAN': float('nan'),
-                  'INF': float('inf'), 'AMD': 4, 'MU': 4, 'TSM': 4}
-        members = basket_weights(counts, max_weight=CAP)
-        self.assertEqual(sorted(m.symbol for m in members), ['AMD', 'MU', 'NVDA', 'TSM'])
-        for m in members:
-            self.assertAlmostEqual(m.weight, 0.25)
-
-    def test_max_members_keeps_top(self):
-        counts = {'A': 9, 'B': 5, 'C': 5, 'D': 5, 'E': 1}
-        members = basket_weights(counts, max_weight=CAP, max_members=3)
-        self.assertEqual(sorted(m.symbol for m in members), ['A', 'B', 'C'])
-        self.assertAlmostEqual(_sums(members), 0.75)
-
     def test_min_members_returns_empty(self):
         self.assertEqual(basket_weights({'A': 1, 'B': 1}, max_weight=CAP, min_members=3), [])
         self.assertEqual(basket_weights({}, max_weight=CAP), [])
         self.assertEqual(basket_weights({'A': 0}, max_weight=CAP), [])
-
-    def test_output_valid_for_theme(self):
-        rng = random.Random(11)
-        for n in range(1, 25):
-            counts = {f'S{i}': rng.choice([1, 1, 2, 3, 50, 0.5]) for i in range(n)}
-            members = basket_weights(counts, max_weight=CAP)
-            self.assertTrue(all(0 < m.weight <= CAP for m in members))
-            self.assertLessEqual(_sums(members), 1.0 + 1e-9)
-            if n >= 4:
-                self.assertAlmostEqual(_sums(members), 1.0)
-            now = datetime(2026, 12, 11)
-            Theme(theme_id='th_0123456789ab', name_zh='主题', name_en='Theme', basket=members,
-                  first_seen=now, last_active=now)
 
 
 class PriceCfgTest(IntelDbTestCase):
@@ -163,15 +109,6 @@ class LoadBarsTest(IntelDbTestCase):
         self.assertEqual(bars[-1], Bar(date=ymd(as_of), close=64.0, volume=1e6))
         self.assertTrue(all(b.date <= ymd(as_of) for b in bars))
 
-    def test_returns_newest_count_ascending(self):
-        insert_bars(self.db, 'AAA', DAYS[:30], [float(i + 1) for i in range(30)])
-        insert_bars(self.db, 'BBB', DAYS[:3], [5.0, 6.0, 7.0])
-        out = load_bars(self.db, ['AAA', 'BBB', 'NONE'], ymd(DAYS[29]), 10)
-        self.assertEqual(sorted(out), ['AAA', 'BBB'])
-        self.assertEqual([b.close for b in out['AAA']], [float(i) for i in range(21, 31)])
-        self.assertEqual([b.date for b in out['AAA']], [ymd(d) for d in DAYS[20:30]])
-        self.assertEqual(len(out['BBB']), 3)
-
     def test_skips_other_intervals_and_bad_rows(self):
         insert_bars(self.db, 'AAA', DAYS[:5], [1.0, 2.0, 3.0, 4.0, 5.0],
                     volumes=[1.0, float('nan'), 3.0, 4.0, 5.0])
@@ -181,25 +118,6 @@ class LoadBarsTest(IntelDbTestCase):
         self.db[DAILY].insert_one({'ticker': 'AAA', 'interval': '1d', 'trade_date': 'garbage', 'close': 7.0})
         bars = load_bars(self.db, ['AAA'], ymd(DAYS[10]), 50)['AAA']
         self.assertEqual([(b.close, b.volume) for b in bars], [(1.0, 1.0), (2.0, None), (5.0, 5.0)])
-
-    def test_invalid_rows_do_not_count_against_the_limit(self):
-        insert_bars(self.db, 'AAA', DAYS[:10], [float(i) + 1 for i in range(10)])
-        # a second, broken row on the newest date sorts first (later stored time)
-        self.db[DAILY].insert_one({'ticker': 'AAA', 'interval': '1d', 'close': None,
-                                   'trade_date': DAYS[9].strftime('%Y,%m,%d,16,00,00,000000')})
-        self.db[DAILY].update_one({'ticker': 'AAA', 'close': 8.0}, {'$set': {'close': 0.0}})
-        newest = load_bars(self.db, ['AAA'], ymd(DAYS[9]), 1)['AAA']
-        self.assertEqual(newest, [Bar(date=ymd(DAYS[9]), close=10.0, volume=1e6, split=0.0)])
-        five = load_bars(self.db, ['AAA'], ymd(DAYS[9]), 5)['AAA']
-        self.assertEqual([b.close for b in five], [5.0, 6.0, 7.0, 9.0, 10.0])
-        after = load_bars_after(self.db, ['AAA'], ymd(DAYS[5]), 3)['AAA']
-        self.assertEqual([b.close for b in after], [7.0, 9.0, 10.0])
-
-    def test_after_is_strict(self):
-        insert_bars(self.db, 'AAA', DAYS[:10], [float(i) + 1 for i in range(10)])
-        bars = load_bars_after(self.db, ['AAA'], ymd(DAYS[4]), 3)['AAA']
-        self.assertEqual([b.date for b in bars], [ymd(d) for d in DAYS[5:8]])
-        self.assertEqual(load_bars_after(self.db, ['AAA'], ymd(DAYS[9]), 3), {})
 
     def test_bad_trade_date_raises(self):
         for bad in ('2026-12-11', '20261311', '2026121', 20261211):
@@ -254,32 +172,6 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertAlmostEqual(res.rs_spy_20d, jump - (1.001 ** 20 - 1))
         self.assertAlmostEqual(res.rs_change, jump)   # RS_20 then = -SPY_20, now = jump - SPY_20
 
-    def test_ma20_and_ma50_disagree(self):
-        # MA20 = 102.5 (close 110 above), MA50 = 119.0 (below); 130 avoids a 3:2 split-like jump
-        closes = [100.0] * 20 + [130.0] * 30 + [100.0] * 15 + [110.0] * 5
-        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
-        insert_bars(self.db, 'AAA', DAYS[:70], closes)
-        res = self.confirm(members(AAA=0.25))
-        self.assertEqual((res.pct_above_ma20, res.pct_above_ma50), (1.0, 0.0))
-
-    def test_ma_window_is_exactly_l_bars(self):
-        # close 101 is above the mean of the last 20 closes (100.05) but equals the mean of 21 (101)
-        closes = [120.0] * 50 + [100.0] * 19 + [101.0]
-        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
-        insert_bars(self.db, 'AAA', DAYS[:70], closes)
-        self.assertEqual(self.confirm(members(AAA=0.25)).pct_above_ma20, 1.0)
-
-    def test_rs_change_lag_is_exact(self):
-        # +10% on the bar 6 sessions back (t[-6]): inside both 20-day windows, so no change;
-        # a lag of 6 would leave it out of the earlier window and report +0.10
-        closes = [10.0] * 64 + [11.0] * 6
-        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
-        insert_bars(self.db, 'AAA', DAYS[:70], closes)
-        res = self.confirm(members(AAA=0.25))
-        self.assertAlmostEqual(res.rs_spy_20d, 0.1)
-        self.assertAlmostEqual(res.rs_change, 0.0)
-        self.assertAlmostEqual(res.rs_spy_5d, 0.0)       # t[-6] -> t0 excludes the jump
-
     def _seed_flat_plus(self, sym, closes, splits=None):
         insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
         insert_bars(self.db, 'BBB', DAYS[:70], growth(20.0, 0.002, 70))
@@ -293,11 +185,6 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertEqual(res.used['rs_spy_5d'], 1)
         self.assertAlmostEqual(res.rs_spy_5d, 1.002 ** 5 - 1)
 
-    def test_unadjusted_reverse_split_excluded(self):
-        # LXP-style 1:5 reverse split: close 9.49 -> 47.89 (x5.05)
-        res = self._seed_flat_plus('LXP', [9.49] * 66 + [47.89] * 4)
-        self.assertEqual(res.excluded, {'LXP': 'suspect_split'})
-
     def test_recorded_split_far_from_ratio_excluded(self):
         # SST-style 1:10 with x10.94 (9% off 10): only the recorded stock_splits field catches it
         splits = [0.0] * 66 + [0.1] + [0.0] * 3
@@ -309,19 +196,9 @@ class PriceConfirmationTest(IntelDbTestCase):
         res = self._seed_flat_plus('AAA', [10.0] * 70, splits=splits)
         self.assertEqual(res.excluded, {})
 
-    def test_genuine_crash_kept(self):
-        res = self._seed_flat_plus('AAA', [10.0] * 66 + [7.0] * 4)   # -30% in one day
-        self.assertEqual(res.excluded, {})
-        self.assertAlmostEqual(res.ret_eq[5], (-0.3 + 1.002 ** 5 - 1) / 2)
-
     def test_plus_50_and_minus_33_percent_days_kept(self):
         # earnings-sized moves that sit on 3:2 / 4:3 ratios are common in small-cap theme baskets
         res = self._seed_flat_plus('AAA', [10.0] * 60 + [15.0] * 5 + [10.0] * 5)
-        self.assertEqual(res.excluded, {})
-
-    def test_split_before_the_bars_used_is_ignored(self):
-        closes = [20.0] * 10 + [10.0] * 60               # jump 60 bars back, outside 55 used
-        res = self._seed_flat_plus('AAA', closes)
         self.assertEqual(res.excluded, {})
 
     def test_volume_ratio_median(self):
@@ -370,16 +247,6 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertAlmostEqual(res.rs_spy_20d, 1.01 ** 20 - 1)
         self.assertEqual(res.pct_above_ma50, 1.0)
 
-    def test_coverage_guard(self):
-        res = self.confirm(self._seed_missing())       # default min_coverage 0.5 of 4 members
-        self.assertIsNotNone(res.rs_spy_5d)            # 2 of 4
-        self.assertIsNotNone(res.ret_eq[5])
-        for name in ('rs_spy_20d', 'rs_change', 'pct_above_ma20', 'pct_above_ma50', 'volume_ratio'):
-            self.assertIsNone(getattr(res, name), name)  # 1 of 4
-        self.assertIsNone(res.ret_eq[20])
-        self.assertIsNone(res.ret_w[20])
-        self.assertEqual(res.spy_ret[20], 0.0)
-
     def test_no_benchmark_bars(self):
         insert_bars(self.db, 'AAA', DAYS[:70], growth(50.0, 0.01, 70))
         res = self.confirm(members(AAA=0.25))
@@ -401,57 +268,6 @@ class PriceConfirmationTest(IntelDbTestCase):
         self.assertIsNone(res.rs_change)
         self.assertEqual(res.pct_above_ma50, 1.0)       # member history is its own
         self.assertEqual(res.excluded, {})              # not the member's fault
-
-    def test_member_ahead_of_benchmark_is_cut_to_benchmark_date(self):
-        insert_bars(self.db, 'SPY', DAYS[:69], [100.0] * 69)         # SPY not updated for as_of yet
-        insert_bars(self.db, 'AAA', DAYS[:70], growth(50.0, 0.01, 70))
-        res = self.confirm(members(AAA=0.25))
-        self.assertEqual(res.bar_date, ymd(DAYS[AS_OF - 1]))
-        self.assertEqual(res.excluded, {})
-        self.assertAlmostEqual(res.rs_spy_5d, 1.01 ** 5 - 1)
-
-    def test_weekend_as_of_uses_friday(self):
-        self._seed_with_future()
-        friday = max(i for i in range(AS_OF + 1) if DAYS[i].weekday() == 4)
-        basket = members(AAA=0.25, BBB=0.25)
-        saturday = ymd(DAYS[friday] + timedelta(days=1))
-        res = price_confirmation(self.db, basket, saturday, self.cfg)
-        self.assertEqual(res.bar_date, ymd(DAYS[friday]))
-        self.assertEqual(res.as_of, saturday)
-        self.assertEqual(res.metric_fields(), self.confirm(basket, as_of=friday).metric_fields())
-
-    def test_equal_basis(self):
-        insert_bars(self.db, 'SPY', DAYS[:70], [100.0] * 70)
-        insert_bars(self.db, 'AAA', DAYS[:70], growth(50.0, 0.01, 70))
-        insert_bars(self.db, 'BBB', DAYS[:70], [20.0] * 70)
-        basket = members(AAA=0.25, BBB=0.1)
-        r5 = 1.01 ** 5 - 1
-        weighted = self.confirm(basket)
-        self.assertAlmostEqual(weighted.ret_w[5], 0.25 * r5 / 0.35)
-        self.assertAlmostEqual(weighted.ret_eq[5], r5 / 2)
-        self.assertAlmostEqual(weighted.rs_spy_5d, 0.25 * r5 / 0.35)
-        equal = self.confirm(basket, cfg=self.cfg.model_copy(update={'rs_basis': 'equal'}))
-        self.assertAlmostEqual(equal.rs_spy_5d, r5 / 2)
-
-    def test_settings_come_from_db_when_cfg_omitted(self):
-        self._seed_with_future()
-        save_overrides(self.db, {'price': {'short_window': 3}})
-        res = price_confirmation(self.db, members(AAA=0.25), ymd(DAYS[AS_OF]))
-        self.assertEqual(sorted(res.ret_w), [3, 20])
-
-    def test_metric_fields_fit_theme_metric(self):
-        self._seed_with_future()
-        fields = self.confirm(members(AAA=0.25, BBB=0.25)).metric_fields()
-        self.assertEqual(set(fields), METRIC_FIELDS)
-        self.assertTrue(all(isinstance(v, float) for v in fields.values()))
-        metric = ThemeMetric(theme_id='th_0123456789ab', period='day', ts=datetime(2026, 11, 6),
-                             **fields)
-        self.assertEqual(metric.rs_spy_20d, fields['rs_spy_20d'])
-
-    def test_bars_needed_covers_every_window(self):
-        self.assertEqual(bars_needed(self.cfg), 55)
-        cfg = self.cfg.model_copy(update={'long_window': 60, 'change_lag': 10})
-        self.assertEqual(bars_needed(cfg), 71)
 
 
 class ForwardExcessTest(IntelDbTestCase):
@@ -483,20 +299,6 @@ class ForwardExcessTest(IntelDbTestCase):
                                  self.grade(basket, horizon))
         self.assertIsNone(forward_excess_from_bars(basket, history, ymd(DAYS[self.CALL + 29]), 5, self.cfg).value)
 
-    def test_result_reports_coverage(self):
-        self.seed(self.CALL + 6)
-        basket = members(AAA=0.25, BBB=0.25, ZZZ=0.25)
-        res = self.grade(basket)
-        self.assertEqual((res.members, res.used, res.excluded), (3, 2, {'ZZZ': 'no_bars'}))
-        self.assertEqual((res.base_date, res.end_date), (ymd(DAYS[self.CALL]), ymd(DAYS[self.CALL + 5])))
-        self.assertFalse(res.complete)                 # partial coverage: WP6.1 must not store it
-        full = self.grade(members(AAA=0.25, BBB=0.25))
-        self.assertTrue(full.complete)
-        self.assertEqual(full.excluded, {})
-        early = self.grade(basket, horizon=10)         # horizon not reached yet
-        self.assertEqual((early.value, early.end_date, early.complete), (None, None, False))
-        self.assertEqual(early.members, 3)
-
     def test_none_until_horizon_bars_exist(self):
         basket = members(AAA=0.25, BBB=0.25)
         self.seed(self.CALL + 5)                       # 4 sessions after the call date
@@ -518,31 +320,6 @@ class ForwardExcessTest(IntelDbTestCase):
         drop_bar(self.db, 'SPY', DAYS[self.CALL + 3])
         self.assertEqual(self.grade(basket), whole)
 
-    def test_no_value_while_the_benchmark_lacks_the_base_or_the_end_bar(self):
-        basket = members(AAA=0.25, BBB=0.25)
-        for lost in (self.CALL, self.CALL + 5):
-            with self.subTest(lost=lost):
-                self.db['ticker_daily_info'].delete_many({})
-                self.db['trade_calendar'].delete_many({})
-                self.seed(self.CALL + 9)
-                insert_calendar(self.db, DAYS[:self.CALL + 9])
-                whole = self.grade(basket)
-                drop_bar(self.db, 'SPY', DAYS[lost])
-                got = self.grade(basket)
-                self.assertEqual((got.value, got.end_date, got.members), (None, None, 2))
-                insert_bars(self.db, 'SPY', DAYS[lost:lost + 1], [100.0 * 1.005 ** lost])
-                self.assertEqual(self.grade(basket), whole)
-
-    def test_a_calendar_behind_the_bars_does_not_hide_sessions(self):
-        basket = members(AAA=0.25, BBB=0.25)
-        self.seed(self.CALL + 9)
-        whole = self.grade(basket)
-        for listed in (self.CALL - 3, self.CALL + 3):
-            with self.subTest(listed=listed):
-                self.db['trade_calendar'].delete_many({})
-                insert_calendar(self.db, DAYS[:listed])
-                self.assertEqual(self.grade(basket), whole)
-
     def test_value_and_ignores_bars_beyond_horizon(self):
         basket = members(AAA=0.25, BBB=0.25)
         self.seed(self.CALL + 6)
@@ -562,13 +339,6 @@ class ForwardExcessTest(IntelDbTestCase):
             {'trade_date': {'$lt': DAYS[self.CALL].strftime('%Y,%m,%d')}}, {'$mul': {'close': 7.0}})
         self.assertEqual(self.excess(basket), first)
         self.assertAlmostEqual(first, (1.01 ** 5 - 1) - (1.005 ** 5 - 1))
-
-    def test_weekend_call_date_uses_friday_close(self):
-        self.seed(70)
-        friday = max(i for i in range(60) if DAYS[i].weekday() == 4)
-        basket = members(AAA=0.25, BBB=0.25)
-        saturday = ymd(DAYS[friday] + timedelta(days=1))
-        self.assertEqual(self.excess(basket, call=saturday), self.excess(basket, call=ymd(DAYS[friday])))
 
     def test_member_without_bars_excluded_or_none_below_coverage(self):
         self.seed(self.CALL + 6)

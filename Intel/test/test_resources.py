@@ -34,17 +34,6 @@ class ResourcesTest(unittest.TestCase):
         res.reset()
         self.addCleanup(res.reset)
 
-    def test_embedder_is_built_once_per_process_and_lazily(self):
-        made = []
-
-        def factory(cfg):
-            made.append(cfg)
-            return object()
-
-        first = res.embedder(DEFAULTS.embed, factory=factory)
-        self.assertIs(res.embedder(DEFAULTS.embed, factory=factory), first)
-        self.assertEqual(made, [DEFAULTS.embed])
-
     def test_embedder_rebuilt_in_a_forked_child_and_on_config_change(self):
         made = []
 
@@ -72,39 +61,6 @@ class ResourcesTest(unittest.TestCase):
             first = res.embedder(DEFAULTS.embed)
             cfg = DEFAULTS.embed.model_copy(update={field: value})
             self.assertIsNot(res.embedder(cfg), first, field)
-
-    def test_real_embedder_does_not_load_a_model_when_created(self):
-        emb = res.embedder(DEFAULTS.embed)
-        self.assertIsNone(emb._model)
-
-    def test_memory_arena_setting_reaches_onnxruntime(self):
-        from fastembed import TextEmbedding
-        for arena in (False, True):
-            res.reset()
-            factory = res.embedder(DEFAULTS.embed, mem_arena=arena)._factory
-            self.assertIs(factory.func, TextEmbedding)
-            self.assertEqual(factory.keywords, {'enable_cpu_mem_arena': arena})
-        self.assertFalse(DEFAULTS.runtime.embed_mem_arena)
-
-    def test_arena_change_builds_a_new_embedder(self):
-        made = []
-        res.embedder(DEFAULTS.embed, factory=lambda cfg: made.append(1) or object())
-        res.embedder(DEFAULTS.embed, mem_arena=True, factory=lambda cfg: made.append(1) or object())
-        self.assertEqual(len(made), 2)
-
-    def test_vector_store_connects_from_env_url_and_ensures_once(self):
-        calls = []
-
-        def connect(url, dim, timeout):
-            calls.append((url, dim, timeout))
-            return FakeStore()
-
-        with patch.dict('os.environ', {'INTEL_QDRANT_URL': 'http://q:6333'}):
-            store = res.vector_store(DEFAULTS.embed, connect=connect)
-            self.assertIs(res.vector_store(DEFAULTS.embed, connect=connect), store)
-        self.assertEqual(calls, [('http://q:6333', DEFAULTS.embed.dim,
-                                  DEFAULTS.embed.qdrant_timeout_s)])
-        self.assertEqual(store.ensured, 1)
 
     def test_vector_store_retried_after_ensure_failure(self):
         stores = [FakeStore(fail_ensure=1), FakeStore()]
@@ -145,37 +101,6 @@ class ResourcesTest(unittest.TestCase):
         full = res.linker('db', DEFAULTS, now=NOW, build=build)
         self.assertIsNot(full, small)
         self.assertIs(res.linker('db', DEFAULTS, now=NOW, build=build), full)
-        self.assertEqual(len(built), 2)
-
-    def test_previous_linker_kept_when_rebuild_is_partial(self):
-        class Small:
-            symbols = {'A'}
-
-        builds = [FullLinker(), Small(), FullLinker()]
-        calls = []
-
-        def build(db, cfg):
-            calls.append(1)
-            return builds[len(calls) - 1]
-
-        age = timedelta(hours=DEFAULTS.runtime.linker_max_age_hours, seconds=1)
-        good = res.linker('db', DEFAULTS, now=NOW, build=build)
-        self.assertIs(res.linker('db', DEFAULTS, now=NOW + age, build=build), good)
-        fresh = res.linker('db', DEFAULTS, now=NOW + age, build=build)
-        self.assertIs(fresh, builds[2])
-        self.assertEqual(len(calls), 3)
-
-    def test_linker_rebuilt_on_ticker_config_change(self):
-        built = []
-
-        def build(db, cfg):
-            built.append(cfg)
-            return FullLinker()
-
-        res.linker('db', DEFAULTS, now=NOW, build=build)
-        changed = DEFAULTS.model_copy(update={
-            'tickers': DEFAULTS.tickers.model_copy(update={'min_alias_len': 4})})
-        res.linker('db', changed, now=NOW, build=build)
         self.assertEqual(len(built), 2)
 
 

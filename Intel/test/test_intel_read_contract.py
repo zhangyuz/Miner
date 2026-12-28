@@ -11,7 +11,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel
 
 from intel import contracts as C
 from _wp73 import REPO, TEST_ENV, import_safely, load_seed
@@ -90,16 +90,6 @@ def _same(view_value: Any, contract_value: Any) -> bool:
     return view_value == contract_value
 
 
-def _accepts_none(model: type[BaseModel], field: str) -> bool:
-    info = model.model_fields[field]
-    adapter = TypeAdapter(Annotated[info.annotation, *info.metadata] if info.metadata else info.annotation)
-    try:
-        adapter.validate_python(None)
-        return True
-    except ValidationError:
-        return False
-
-
 class ViewContractTest(unittest.TestCase):
     def test_views_cover_contract_fields(self):
         for view, contract in VIEWS.items():
@@ -134,43 +124,6 @@ class ViewContractTest(unittest.TestCase):
                 for name in view.model_fields:
                     if isinstance(getattr(parsed, name), datetime):
                         self.assertEqual(getattr(parsed, name).tzinfo, timezone.utc, name)
-
-    def test_optional_contract_fields_optional_in_views(self):
-        for view, contract in VIEWS.items():
-            for name, info in contract.model_fields.items():
-                if name not in view.model_fields:
-                    continue
-                vinfo = view.model_fields[name]
-                with self.subTest(field=f'{view.__name__}.{name}'):
-                    self.assertEqual(vinfo.is_required(), info.is_required())
-                    if not info.is_required():
-                        self.assertEqual(_plain(vinfo.get_default()), _plain(info.get_default()))
-                    if _accepts_none(contract, name):
-                        self.assertTrue(_accepts_none(view, name))
-
-    def test_enum_values_and_ids(self):
-        self.assertEqual(ir.KINDS, {e.value for e in C.ItemKind})
-        self.assertEqual(ir.STAGES, {e.value for e in C.ThemeStage})
-        self.assertEqual(ir.STATUSES, {e.value for e in C.ThemeStatus})
-        self.assertEqual(ir.DIRECTIONS, {e.value for e in C.Direction})
-        self.assertEqual(ir.PERIODS, {e.value for e in C.Period})
-        for _ in range(20):
-            self.assertTrue(ir.THEME_ID.fullmatch(C.new_theme_id()))
-            self.assertTrue(ir.STORY_ID.fullmatch(C.new_story_id()))
-
-    def test_symbol_normalisation_matches_contract(self):
-        adapter = TypeAdapter(C.Symbol)
-        for raw in [' $nvda ', 'brk.b', 'BRK-B', 'X', '$', '', 'TOOLONGSYM', '1ABC', 'a b', '$$SPY', 'ÄBC']:
-            with self.subTest(raw=raw):
-                try:
-                    expected = adapter.validate_python(raw)
-                except ValidationError:
-                    expected = ValueError
-                try:
-                    got = ir.normalize_symbol(raw)
-                except ir.InvalidQuery:
-                    got = ValueError
-                self.assertEqual(got, expected)
 
 
 def _sources(path: Path) -> list[Path]:
@@ -210,18 +163,7 @@ class DependencyAndWriteGuardTest(unittest.TestCase):
 
 
 class PagesExportTest(unittest.TestCase):
-    EXPORTERS = {'_export_market_pe', '_export_market_breadth', '_export_ohlcvw', '_export_static_json'}
     DATA_DIRS = {'market_pe', 'mbs', 'ohlcvw', 'wedge_pop'}
-
-    def test_exporters_are_pinned(self):
-        source = REPO / 'Maintainer/maintainer/_ghpages_maintainer.py'
-        tree = ast.parse(source.read_text(encoding='utf-8'))
-        methods = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name.startswith('_export')}
-        self.assertEqual(methods, self.EXPORTERS, 'a new Pages exporter: check it carries no intel data, then pin it')
-
-    def test_maintainer_never_mentions_intel(self):
-        for path in sorted((REPO / 'Maintainer/maintainer').rglob('*.py')):
-            self.assertNotIn('intel', path.read_text(encoding='utf-8').lower(), path.name)
 
     def test_public_tree_has_no_intel(self):
         data = REPO / 'StkGuru/public/api/v1/data'

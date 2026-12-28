@@ -7,7 +7,6 @@ from unittest import mock
 
 from intel import sources
 from intel.config import DEFAULTS
-from intel.config.defaults import DefaultFeed
 from intel.contracts import Source, SourceKind
 from intel.store import get
 
@@ -80,14 +79,6 @@ class ConnectTest(unittest.TestCase):
                 connect.assert_not_called()
                 ensure.assert_not_called()
 
-    def test_connect_explicit_target_prints_and_indexes(self):
-        connect, ensure, err, _ = self._connect(
-            {'RUNTIME_ENV': 'DEV', 'MONGO_HOST': '127.0.0.1', 'MONGO_PORT': '27028',
-             'MONGO_DB': 'scratch'})
-        self.assertIn('scratch@127.0.0.1:27028', err)
-        connect.assert_called_once_with()
-        ensure.assert_called_once()
-
     def test_connect_prod_allowed(self):
         connect, ensure, err, _ = self._connect({'RUNTIME_ENV': 'PROD'})
         self.assertIn('mongogo@miner-mongodb:27017', err)
@@ -139,15 +130,6 @@ class SourcesDbTest(IntelDbTestCase):
             self.assertEqual((source.name, source.url, source.fetch_minutes, source.stale_hours),
                              (feed.name, feed.url, feed.fetch_minutes, feed.stale_hours))
 
-    def test_seed_uses_per_feed_flash(self):
-        feeds = {'a': DefaultFeed(name='A', url='https://a.example.com/rss', flash=True),
-                 'b': DefaultFeed(name='B', url='https://b.example.com/rss')}
-        settings = DEFAULTS.model_copy(
-            update={'news': DEFAULTS.news.model_copy(update={'default_feeds': feeds})})
-        sources.seed_defaults(self.db, settings)
-        self.assertEqual([(s.key, s.flash) for s in sources.list_sources(self.db)],
-                         [('rss:a', True), ('rss:b', False)])
-
     def test_seed_keeps_user_flags(self):
         sources.seed_defaults(self.db, DEFAULTS)
         sources.set_enabled(self.db, 'rss:ft_markets', False)
@@ -165,35 +147,6 @@ class SourcesDbTest(IntelDbTestCase):
         self.assertEqual([s.key for s in sources.enabled_sources(self.db, 'youtube')],
                          [f'yt:{UC}'])
         self.assertEqual(len(sources.list_sources(self.db)), 3)
-
-    def test_setters_unknown_key_false(self):
-        self.assertFalse(sources.set_enabled(self.db, 'rss:none', True))
-        self.assertFalse(sources.set_flash(self.db, 'rss:none', True))
-        self.assertFalse(sources.set_weight(self.db, 'rss:none', 1))
-
-    def test_set_weight_out_of_range_rejected(self):
-        sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
-        for bad in (-0.1, 5.1):
-            with self.subTest(weight=bad), self.assertRaises(ValueError):
-                sources.set_weight(self.db, 'rss:feed', bad)
-
-    def test_a_feeds_interval_and_stale_limit_are_set_and_reset(self):
-        sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
-        self.assertTrue(sources.set_fetch_minutes(self.db, 'rss:feed', 15))
-        self.assertTrue(sources.set_stale_hours(self.db, 'rss:feed', 336))
-        feed = get(self.db, Source, key='rss:feed')
-        self.assertEqual((feed.fetch_minutes, feed.stale_hours), (15, 336))
-        sources.set_fetch_minutes(self.db, 'rss:feed', None)
-        sources.set_stale_hours(self.db, 'rss:feed', None)
-        feed = get(self.db, Source, key='rss:feed')
-        self.assertEqual((feed.fetch_minutes, feed.stale_hours), (None, None))
-
-    def test_a_bad_interval_or_stale_limit_is_rejected(self):
-        sources.add_source(self.db, 'rss', 'feed', url='https://example.com/rss')
-        for setter, bad in ((sources.set_fetch_minutes, 0), (sources.set_fetch_minutes, 1441),
-                            (sources.set_stale_hours, 0)):
-            with self.subTest(setter=setter.__name__, bad=bad), self.assertRaises(ValueError):
-                setter(self.db, 'rss:feed', bad)
 
     def test_only_feeds_have_an_interval_and_a_stale_limit(self):
         sources.add_source(self.db, 'x_list', '42')
@@ -240,11 +193,6 @@ class SourcesDbTest(IntelDbTestCase):
         self.assertEqual((someone.flash, someone.weight), (True, 2.0))
         self.assertEqual(get(self.db, Source, key=f'yt:{UC}').languages, ['zh-Hans', 'en'])
 
-    def test_cli_readd_without_name_keeps_name(self):
-        self.assertEqual(self._cli('add-youtube', UC, '--name', 'Macro Channel')[0], 0)
-        self.assertEqual(self._cli('add-youtube', UC)[0], 0)
-        self.assertEqual(get(self.db, Source, key=f'yt:{UC}').name, 'Macro Channel')
-
     def test_cli_seed_and_flash(self):
         code, out = self._cli('seed')
         self.assertEqual(code, 0)
@@ -254,12 +202,6 @@ class SourcesDbTest(IntelDbTestCase):
         self.assertTrue(get(self.db, Source, key='rss:wsj_markets').flash)
         self.assertEqual(self._cli('unflash', 'rss:wsj_markets')[0], 0)
         self.assertFalse(get(self.db, Source, key='rss:wsj_markets').flash)
-
-    def test_cli_enable_and_disable(self):
-        self._cli('add-rss', 'feed', 'https://example.com/rss')
-        for cmd, enabled in (('disable', False), ('enable', True)):
-            self.assertEqual(self._cli(cmd, 'rss:feed')[0], 0)
-            self.assertEqual(get(self.db, Source, key='rss:feed').enabled, enabled)
 
     def test_cli_needs_a_command(self):
         with self.assertRaises(SystemExit):

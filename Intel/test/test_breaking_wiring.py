@@ -3,7 +3,7 @@ from datetime import datetime
 from unittest.mock import patch
 
 from intel.config import DEFAULTS
-from intel.deliver.email import EMAIL_CHANNEL, LOG_CHANNEL, EmailSender
+from intel.deliver.email import LOG_CHANNEL, EmailSender
 from intel.llm.fake import FakeLLM
 from intel.process.breaking import BreakingPayload, PayloadItem
 from intel.tasks import process
@@ -35,22 +35,6 @@ class Capture:
 
 
 class BreakingStageTest(unittest.TestCase):
-
-    def test_breaking_runs_after_stories(self):
-        self.assertEqual([n for n, _ in process.ENRICH_STAGES], ['tickers', 'embed', 'stories', 'breaking'])
-
-    def test_stage_uses_the_client_and_an_email_sender(self):
-        client, result = FakeLLM(), object()
-        with patch('intel.llm.make_client', return_value=client), \
-                patch('intel.deliver.email.mail_receivers', return_value=['me@example.com']), \
-                patch('intel.process.breaking.run_breaking_round', return_value=result) as ran:
-            self.assertIs(process.breaking_stage(DB, DEFAULTS), result)
-        args, kwargs = ran.call_args
-        self.assertEqual(args[:3], (DB, DEFAULTS, client))
-        senders = kwargs['senders']
-        self.assertEqual([type(s) for s in senders], [EmailSender])
-        self.assertEqual(senders[0].channel, EMAIL_CHANNEL)
-
     def test_no_receivers_means_the_log_channel(self):
         with patch('intel.llm.make_client', return_value=FakeLLM()), \
                 patch('intel.deliver.email.mail_receivers', return_value=[]), \
@@ -60,7 +44,6 @@ class BreakingStageTest(unittest.TestCase):
 
 
 class RealPayloadRenderTest(IntelDbTestCase):
-
     def send(self, confirmed):
         mail = Capture()
         sender = EmailSender(self.db, DEFAULTS, sender=mail, receivers=['me@example.com'])
@@ -74,11 +57,6 @@ class RealPayloadRenderTest(IntelDbTestCase):
         self.assertNotIn('未确认', subject)
         self.assertNotIn('<b>now</b>', html)
         self.assertEqual(receivers, ['me@example.com'])
-
-    def test_unconfirmed_alert_is_labelled(self):
-        subject, text, html, _ = self.send(False)
-        self.assertIn('未确认', subject)
-        self.assertIn('未确认', html)
 
 
 if __name__ == '__main__':

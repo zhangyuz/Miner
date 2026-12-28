@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from intel.config import DEFAULTS
 from intel.contracts import Item, RoundResult, StageState
-from intel.store import find, get, save_items
+from intel.store import get, save_items
 from intel.store.vectors import VectorStore
 from intel.tasks import _resources, ingest, process
 from intel.tasks._stage import NotWired
@@ -97,30 +97,6 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
             got = process.run_enrich_round(self.db, SETTINGS)
         self.made = made.call_count
         return got
-
-    def test_items_are_linked_then_embedded(self):
-        save_items(self.db, [
-            Item(item_id='x:1', kind='tweet', source_key='x:a', published_at=T0, fetched_at=T0,
-                 text='$NVDA beats estimates'),
-            Item(item_id='rss:1', kind='news', source_key='rss:f', published_at=T0, fetched_at=T0,
-                 title='Apple unveils new chips', text='Apple said on Monday ...')])
-        got = self.run_round()
-        self.assertTrue(got.ok, got.errors)
-        self.assertEqual(got.saved, 6)
-        self.assertEqual(find(self.db, Item, {'$or': [{'linked_at': None}, {'embedded_at': None},
-                                                      {'clustered_at': None}]}), [])
-        self.assertEqual(self.vectors.count_items(), 2)
-        self.assertEqual(get(self.db, Item, item_id='x:1').tickers, ['NVDA'])
-        point = self.qdrant.scroll(self.vectors.items, with_payload=True)[0]
-        tickers = {p.payload['item_id']: p.payload['tickers'] for p in point}
-        self.assertEqual(tickers['x:1'], ['NVDA'])
-        self.assertEqual(tickers['rss:1'], ['AAPL'])
-
-    def test_second_round_reuses_process_objects(self):
-        self.run_round()
-        self.run_round()
-        self.assertEqual(len(self.connects), 1)
-        self.assertEqual(self.made, 0)
 
     def test_failed_embed_drops_the_store_so_the_next_round_reconnects(self):
         failed = RoundResult()

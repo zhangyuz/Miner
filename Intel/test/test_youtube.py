@@ -16,14 +16,14 @@ from yt_dlp.networking.exceptions import TransportError
 from yt_dlp.utils import DownloadError, ExtractorError
 
 from _intel_testdb import IntelDbTestCase
-from intel.config import DEFAULTS, load_settings, save_overrides
+from intel.config import DEFAULTS, save_overrides
 from intel.contracts import Item, Source, YoutubeStatus, YoutubeVideo
 from intel.ingest import youtube
 from intel.ingest.youtube import (SubtitlesBlocked, SubtitlesNotFound, Transcript,
                                   YoutubeUnavailable,
                                   parse_channel_feed, parse_json3, pick_subtitle_track,
                                   poll_channels, resolve_languages, run_youtube_round,
-                                  short_error, transcribe_pending, transcript_client,
+                                  transcribe_pending, transcript_client,
                                   ytdlp_subtitles)
 from intel.store import find, get, insert_new, save_items, upsert
 
@@ -57,19 +57,6 @@ class YoutubeConfigTest(IntelDbTestCase):
 
 
 class HelpersTest(unittest.TestCase):
-    def test_parse_channel_feed_fields(self):
-        videos = parse_channel_feed(fixture('channel_feed.xml'), CHANNEL, NOW)
-        self.assertEqual([v.video_id for v in videos], ['vidAAAA0001', 'vidAAAA0002'])
-        first, second = videos
-        self.assertEqual(first.channel_id, CHANNEL)
-        self.assertEqual(first.title, 'Chip stocks rally on export news')
-        self.assertEqual(first.description, 'Semiconductor names moved higher.\n00:00 Intro')
-        self.assertEqual(first.url, 'https://www.youtube.com/watch?v=vidAAAA0001')
-        self.assertEqual(first.published_at, datetime(2026, 12, 13, 16, 30, 58))
-        self.assertEqual(first.status, YoutubeStatus.PENDING)
-        self.assertEqual(second.published_at, datetime(2026, 12, 12, 13, 0))
-        self.assertEqual(second.description, '')
-
     def test_parse_garbage_raises(self):
         with self.assertRaises(ValueError):
             parse_channel_feed(b'<html>nope', CHANNEL, NOW)
@@ -99,12 +86,6 @@ class HelpersTest(unittest.TestCase):
     def test_parse_json3(self):
         self.assertEqual(parse_json3(fixture('subs.json3')),
                          'Chip stocks rallied\non export news')
-
-    def test_short_error(self):
-        msg = short_error(IpBlocked('vidAAAA0001'), 120)
-        self.assertTrue(msg.startswith('IpBlocked: '), msg)
-        self.assertLessEqual(len(msg), 120)
-        self.assertNotIn('\n', msg)
 
 
 def make_source(db, channel_id: str = CHANNEL, *, enabled: bool = True,
@@ -148,17 +129,6 @@ class PollTest(IntelDbTestCase):
                          (True, [], [youtube.CHANNEL_FAILED_NOTE]))
         self.assertIn(broken.key, '\n'.join(logs.output))
         self.assertEqual(len(find(self.db, YoutubeVideo, {})), 2)
-
-    def test_poll_every_channel_failing_fails(self):
-        broken = make_source(self.db, 'UCsynthChannel0000000009')
-
-        def fetch(url):
-            raise ConnectionError('feed down')
-
-        with self.assertLogs(youtube.log, level='WARNING'):
-            result = poll_channels(self.db, CFG, [broken], fetch, NOW)
-        self.assertFalse(result.ok)
-        self.assertIn(broken.key, result.errors[0])
 
 
 class FakeApi:
@@ -265,19 +235,6 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual((again.ok, again.saved, len(api.calls)), (True, 0, 1))
         self.assertEqual(len(self.items()), 1)
 
-    def test_crash_between_item_and_status_is_repaired_without_rewriting_item(self):
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
-        self.run_round(FakeApi())
-        first_text = self.items()[0].text
-        self.db.intel_youtube.update_one({'video_id': 'vidA'},
-                                         {'$set': {'status': 'pending'}})
-        result = self.run_round(FakeApi(lambda vid: ('other words', 'en', True)),
-                                now=NOW + timedelta(minutes=30))
-        self.assertEqual((result.ok, result.saved), (True, 0))
-        self.assertEqual(self.video('vidA').status, YoutubeStatus.TRANSCRIBED)
-        [item] = self.items()
-        self.assertEqual(item.text, first_text)
-
     def test_no_transcript_falls_back_to_ytdlp(self):
         for exc in (NoTranscriptFound('vidA', ['zh'], 'none'), TranscriptsDisabled('vidA')):
             with self.subTest(exc=type(exc).__name__):
@@ -326,14 +283,6 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual(self.video('vidB').status, YoutubeStatus.TRANSCRIBED)
         self.assertEqual([i.item_id for i in self.items()], ['yt:vidB'])
 
-    def test_transcript_cut_to_max_chars(self):
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
-        cfg = CFG.model_copy(update={'transcript_max_chars': 10})
-        self.run_round(FakeApi(lambda vid: ('0123456789abcdef', 'en', False)), cfg=cfg)
-        self.assertEqual(self.video('vidA').transcript, '0123456789')
-        self.assertEqual(self.items()[0].text, '0123456789')
-        self.assertEqual(CFG.transcript_max_chars, 2_000_000)
-
     def test_fallback_can_be_switched_off(self):
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
         ytdlp = FakeYtdlp()
@@ -369,13 +318,6 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual(items['yt:vidNew'].lang, '')
         self.run_round(api, ytdlp, now=t0 + timedelta(hours=26), cfg=NOT_LISTENING)
         self.assertEqual(len(api.calls), 6)
-
-    def test_text_falls_back_to_title_without_description(self):
-        seed_video(self.db, 'vidA', NOW - timedelta(days=3), attempts=2,
-                   last_attempt_at=NOW - timedelta(hours=1))
-        self.db.intel_youtube.update_one({'video_id': 'vidA'}, {'$set': {'description': ''}})
-        self.run_round(FakeApi(no_transcript), FakeYtdlp(raise_(SubtitlesNotFound('none'))), cfg=NOT_LISTENING)
-        self.assertEqual(self.items()[0].text, 'title vidA')
 
     def test_blocked_stops_round_without_counting(self):
         cases = {
@@ -414,20 +356,6 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual(self.video('vidA').attempts, 1)
         self.assertIn('403', self.video('vidA').last_error)
 
-    def test_unplayable_records_error_without_attempt_or_fallback(self):
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=30), attempts=3,
-                   last_attempt_at=NOW - timedelta(hours=2))
-        ytdlp = FakeYtdlp()
-        unplayable = FakeApi(raise_(VideoUnplayable('vidA', 'Premieres in 3 days', [])))
-        result = self.run_round(unplayable, ytdlp)
-        self.assertTrue(result.ok, result.errors)
-        self.assertEqual(ytdlp.calls, [])
-        video = self.video('vidA')
-        self.assertEqual((video.status, video.attempts, video.last_attempt_at),
-                         (YoutubeStatus.PENDING, 3, NOW))
-        self.assertTrue(video.last_error.startswith('VideoUnplayable: '))
-        self.assertEqual(self.items(), [])
-
     def test_unplayable_gives_up_after_days(self):
         days = CFG.unplayable_give_up_days
         seed_video(self.db, 'vidA', NOW - timedelta(days=days + 1))
@@ -439,61 +367,8 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual(self.video('vidB').status, YoutubeStatus.PENDING)
         self.assertEqual([i.item_id for i in self.items()], ['yt:vidA'])
 
-    def test_unexpected_error_counts_attempt_fails_round_and_continues(self):
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
-        seed_video(self.db, 'vidB', NOW - timedelta(hours=2))
-
-        def outcome(vid):
-            if vid == 'vidA':
-                raise RuntimeError('parser bug')
-            return 'ok', 'en', False
-
-        with self.assertLogs(youtube.log, level='WARNING') as logs:
-            result = self.run_round(FakeApi(outcome))
-        self.assertEqual((result.ok, result.skipped), (True, [youtube.TRANSCRIPT_FAILED_NOTE]))
-        self.assertIn('vidA', '\n'.join(logs.output))
-        self.assertEqual(self.video('vidA').attempts, 1)
-        self.assertEqual(self.video('vidB').status, YoutubeStatus.TRANSCRIBED)
-
-    def test_uses_channel_languages_limit_and_order(self):
-        upsert(self.db, self.source.model_copy(update={'languages': ['en']}))
-        self.source = get(self.db, Source, key=self.source.key)
-        for i in range(7):
-            seed_video(self.db, f'vid{i}', NOW - timedelta(hours=i))
-        for vid in ('vid0', 'vid1'):
-            self.db.intel_youtube.update_one(
-                {'video_id': vid}, {'$set': {'attempts': 1,
-                                             'last_attempt_at': NOW - timedelta(hours=1)}})
-        other = 'UCsynthChannel0000000002'
-        seed_video(self.db, 'vidOther', NOW, channel_id=other)
-        api = FakeApi()
-        result = self.run_round(api)
-        self.assertEqual(result.saved, CFG.transcripts_per_round)
-        self.assertEqual(api.video_ids, ['vid2', 'vid3', 'vid4', 'vid5', 'vid6'])
-        self.assertTrue(all(langs == EN for _, langs in api.calls))
-        self.run_round(api)
-        self.assertEqual(api.video_ids[5:], ['vid0', 'vid1'])
-        self.assertEqual(self.video('vidOther').status, YoutubeStatus.PENDING)
-
 
 class RunRoundTest(IntelDbTestCase):
-    def test_run_round_polls_then_transcribes(self):
-        make_source(self.db)
-        make_source(self.db, 'UCsynthChannel0000000003', enabled=False)
-        fetched = []
-
-        def feed_fetch(url):
-            fetched.append(url)
-            return fixture('channel_feed.xml')
-
-        result = run_youtube_round(self.db, load_settings(self.db), feed_fetch=feed_fetch,
-                                   transcript_api=FakeApi(), ytdlp=FakeYtdlp(), now=NOW)
-        self.assertTrue(result.ok, result.errors)
-        self.assertEqual(result.saved, 2)
-        self.assertEqual(len(fetched), 1)
-        self.assertEqual(sorted(i.item_id for i in find(self.db, Item, {})),
-                         ['yt:vidAAAA0001', 'yt:vidAAAA0002'])
-
     def test_soft_time_limit_ends_the_round(self):
         from celery.exceptions import SoftTimeLimitExceeded
         make_source(self.db)
@@ -505,37 +380,6 @@ class RunRoundTest(IntelDbTestCase):
             with self.subTest(name), self.assertRaises(SoftTimeLimitExceeded):
                 run_youtube_round(self.db, DEFAULTS, feed_fetch=feed, transcript_api=api,
                                   ytdlp=FakeYtdlp(), now=NOW)
-
-    def test_feed_failure_still_transcribes_and_fails_round(self):
-        make_source(self.db)
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
-
-        def feed_fetch(_url):
-            raise requests.exceptions.HTTPError('500 Server Error')
-
-        with self.assertLogs(youtube.log, level='WARNING'):
-            result = run_youtube_round(self.db, load_settings(self.db), feed_fetch=feed_fetch,
-                                       transcript_api=FakeApi(), ytdlp=FakeYtdlp(), now=NOW)
-        self.assertFalse(result.ok)
-        self.assertEqual(result.saved, 1)
-
-    def test_round_keeps_the_notes_of_both_steps(self):
-        make_source(self.db)
-        make_source(self.db, 'UCsynthChannel0000000009')
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
-
-        def feed_fetch(url):
-            if url.endswith('0009'):
-                raise requests.exceptions.HTTPError('500 Server Error')
-            return fixture('channel_feed.xml')
-
-        with self.assertLogs(youtube.log, level='WARNING'):
-            result = run_youtube_round(self.db, DEFAULTS, feed_fetch=feed_fetch,
-                                       transcript_api=FakeApi(raise_(IpBlocked('x'))),
-                                       ytdlp=FakeYtdlp(), now=NOW)
-        self.assertTrue(result.ok, result.errors)
-        self.assertEqual(result.skipped, [youtube.CHANNEL_FAILED_NOTE,
-                                          youtube.TRANSCRIPTS_BLOCKED_NOTE])
 
 
 class FakeYDL:

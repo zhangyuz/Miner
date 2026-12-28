@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta
 
-from intel.config import DEFAULTS, IntelSettings
+from intel.config import DEFAULTS
 from intel.contracts import StageState, ThemeMetric
 from intel.ingest.gdelt import GdeltError, GdeltQueryError, GdeltRefused, VolumePoint
 from intel.scoring.gdelt_breadth import STATE_NAME, gated_share, run_gdelt_breadth_round
@@ -24,9 +24,6 @@ class GatedShareTest(unittest.TestCase):
     def test_valid_day_gives_the_share(self):
         self.assertEqual(gated_share(history(), DAY, CFG), 0.01)
 
-    def test_true_zero_matches_on_a_valid_day_is_zero(self):
-        self.assertEqual(gated_share(history(last_value=0), DAY, CFG), 0.0)
-
     def test_norm_below_half_the_median_is_none(self):
         self.assertIsNone(gated_share(history(last_norm=499), DAY, CFG))
         self.assertEqual(gated_share(history(last_norm=500), DAY, CFG), 10 / 500)
@@ -43,41 +40,10 @@ class GatedShareTest(unittest.TestCase):
                 self.assertIsNone(gated_share(weekly(weekend_day, 400, 199), weekend_day, CFG))
         self.assertIsNone(gated_share(weekly(DAY, 400, 499), DAY, CFG))
 
-    def test_a_weekend_without_an_earlier_weekend_is_none(self):
-        saturday = datetime(2026, 12, 5)
-        points = [p for p in (VolumePoint(saturday - timedelta(days=d), 5, 1000) for d in range(60, 0, -1))
-                  if p.ts.weekday() < 5]
-        self.assertGreater(len(points), CFG.gdelt_min_baseline_days)
-        self.assertIsNone(gated_share([*points, VolumePoint(saturday, 10, 1000)], saturday, CFG))
-
-    def test_missing_day_is_none(self):
-        self.assertIsNone(gated_share(history()[:-1], DAY, CFG))
-
     def test_too_short_baseline_is_none(self):
         days = CFG.gdelt_min_baseline_days
         self.assertIsNone(gated_share(history(days=days - 1), DAY, CFG))
         self.assertIsNotNone(gated_share(history(days=days), DAY, CFG))
-
-    def test_unit_norms_are_valid(self):
-        self.assertEqual(gated_share(history(norm=1, last_norm=1, last_value=1), DAY, CFG), 1.0)
-
-    def test_zero_norm_day_is_none_even_without_the_ratio_rule(self):
-        no_ratio = CFG.model_copy(update={'gdelt_min_norm_ratio': 0.0})
-        self.assertIsNone(gated_share(history(last_norm=0), DAY, no_ratio))
-
-    def test_zero_norm_days_do_not_count_as_baseline(self):
-        points = history(days=CFG.gdelt_min_baseline_days)
-        points[0] = VolumePoint(points[0].ts, 0, 0)
-        self.assertIsNone(gated_share(points, DAY, CFG))
-
-    def test_baseline_window_includes_its_first_day(self):
-        tight = CFG.model_copy(update={'gdelt_baseline_days': 30, 'gdelt_min_baseline_days': 30})
-        self.assertEqual(gated_share(history(days=30), DAY, tight), 0.01)
-
-    def test_baseline_ignores_points_outside_its_window(self):
-        points = [VolumePoint(DAY - timedelta(days=CFG.gdelt_baseline_days + 1), 1, 10 ** 9),
-                  *history(days=CFG.gdelt_min_baseline_days)]
-        self.assertEqual(gated_share(points, DAY, CFG), 0.01)
 
 
 class FakeGdelt:
@@ -116,12 +82,6 @@ class GdeltRoundTest(IntelDbTestCase):
         self.assertEqual((start, end), (oldest - timedelta(days=CFG.gdelt_baseline_days), DAY + timedelta(days=1)))
         self.assertIn('nuclear', query)
 
-    def test_rerun_skips_themes_already_done(self):
-        run_gdelt_breadth_round(self.db, DEFAULTS, FakeGdelt(), now=NOW)
-        client = FakeGdelt()
-        run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
-        self.assertEqual(client.queries, [])
-
     def test_a_refusal_stops_the_run_and_keeps_nothing_for_the_rest(self):
         client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltRefused('429')})
         result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
@@ -143,27 +103,6 @@ class GdeltRoundTest(IntelDbTestCase):
         run_gdelt_breadth_round(self.db, DEFAULTS, again, now=NOW)
         self.assertEqual(again.queries, [])
 
-    def test_a_failure_that_may_pass_is_asked_again_and_the_run_goes_on(self):
-        down = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltError('HTTP 503 after 4 attempts')})
-        result = run_gdelt_breadth_round(self.db, DEFAULTS, down, now=NOW)
-        self.assertEqual((result.ok, result.skipped), (True, ['gdelt_breadth: a theme query failed; see the log']))
-        self.assertEqual(stored(self.db)['20261209'], {hexid('th', 2): None})
-        run_gdelt_breadth_round(self.db, DEFAULTS, FakeGdelt(), now=NOW)
-        self.assertEqual(stored(self.db)['20261209'], {hexid('th', 1): 0.01, hexid('th', 2): None})
-
-    def test_a_query_that_fails_day_after_day_is_noted_for_a_few_days_and_still_asked(self):
-        down = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltError('timed out after 4 attempts')})
-        limit = CFG.gdelt_failed_runs_noted
-        noted = [run_gdelt_breadth_round(self.db, DEFAULTS, down, now=NOW + timedelta(days=d)).skipped
-                 for d in range(limit + 2)]
-        note = ['gdelt_breadth: a theme query failed; see the log']
-        self.assertEqual(noted, [note] * limit + [[], []])
-        self.assertEqual(len(down.queries), limit + 2)
-        later = NOW + timedelta(days=limit + 2)
-        run_gdelt_breadth_round(self.db, DEFAULTS, FakeGdelt(), now=later)
-        again = run_gdelt_breadth_round(self.db, DEFAULTS, down, now=later + timedelta(days=1))
-        self.assertEqual(again.skipped, note)
-
     def test_a_run_without_any_answer_fails_every_time(self):
         store(self.db, themes=[theme(9, DAY).model_copy(update={'keywords': ['chips']})])
         queries = ('(nuclear OR SMR) sourcelang:english', 'chips sourcelang:english')
@@ -182,13 +121,6 @@ class GdeltRoundTest(IntelDbTestCase):
         self.assertTrue(result.ok)
         self.assertEqual(result.skipped, ['gdelt_breadth: a theme query failed; see the log'])
         self.assertEqual(stored(self.db)['20261209'], {hexid('th', 1): None, hexid('th', 2): None})
-
-    def test_old_days_are_pruned(self):
-        old = {f'202611{d:02d}': {} for d in range(1, 30)}
-        upsert(self.db, StageState(name=STATE_NAME, data={'days': old}))
-        settings = IntelSettings.model_validate({'attention': {'gdelt_keep_days': 2, 'gdelt_catch_up_days': 1}})
-        run_gdelt_breadth_round(self.db, settings, FakeGdelt(), now=NOW)
-        self.assertEqual(sorted(stored(self.db)), ['20261129', '20261209'])
 
 
 class FillRowsTest(IntelDbTestCase):

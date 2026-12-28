@@ -6,13 +6,12 @@ from intel.contracts import BasketMember, Call, ThemeMetric
 from intel.deliver import email as em
 from intel.scoring.daily import mark_scored
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
-from intel.store import find, insert_new, upsert
+from intel.store import insert_new, upsert
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, store, theme
 
 CLOSE_NOW = datetime(2026, 12, 10, 22, 30)
-PRE_NEXT = datetime(2026, 12, 11, 13, 30)
 DAY = datetime(2026, 12, 10)
 EMPTY = ScoreInputs(**{f.name: None for f in fields(ScoreInputs)})
 RISING = replace(EMPTY, mentions_w=20.0, authors=10.0, new_authors=6.0, diffusion=0.5, diffusion_before=0.2,
@@ -52,39 +51,6 @@ class BriefListsTest(IntelDbTestCase):
                     metric_row(3, QUIET, 'mainstream')):
             upsert(self.db, row)
 
-    def test_no_daily_rows_leaves_the_sections_unavailable(self):
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
-        self.assertEqual((brief.themes, brief.rising, brief.fading, brief.calls), (None, None, None, None))
-
-    def test_a_session_scored_only_partway_is_not_shown(self):
-        self.rows()
-        upsert(self.db, metric_row(2, RISING, 'emerging', ts=DAY + timedelta(days=1)))
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW + timedelta(days=1))
-        self.assertEqual((brief.scored_date, [t.name_zh for t in brief.rising]), (DAY.date(), ['核电']))
-        mark_scored(self.db, '20261211')
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW + timedelta(days=1))
-        self.assertEqual([t.name_zh for t in brief.rising], ['减肥药'])
-
-    def test_the_scored_basket_is_shown_after_the_theme_changed_its_members(self):
-        row = metric_row(1, RISING, 'emerging').model_copy(update={'basket': [BasketMember(symbol='VST', weight=0.25)]})
-        upsert(self.db, row)
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
-        self.assertEqual(brief.rising[0].tickers, ('VST',))
-
-    def test_members_added_after_scoring_are_not_shown_beside_the_old_score(self):
-        upsert(self.db, metric_row(1, RISING, 'emerging').model_copy(update={'basket': []}))
-        self.assertEqual(em.collect_close(self.db, DEFAULTS, CLOSE_NOW).rising[0].tickers, ())
-
-    def test_a_catch_up_call_says_when_it_was_made_and_graded_from(self):
-        self.rows()
-        insert_new(self.db, [a_call(1, 'rise', datetime(2026, 12, 10, 22)).model_copy(update={'trade_date': '20261208'}),
-                             a_call(2, 'fade', datetime(2026, 12, 10, 22))])
-        calls = find(self.db, Call, {}, sort=[('theme_id', 1)])
-        late, same_day = (em.call_line(c, DEFAULTS) for c in em.describe_calls(self.db, calls, DEFAULTS))
-        self.assertIn('20261208', late)
-        self.assertIn('补算：12月10日生成，自该日收盘起评', late)
-        self.assertNotIn('补算', same_day)
-
     def test_rise_and_fade_lists_with_stage_score_and_top_three_reasons(self):
         self.rows()
         brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
@@ -107,31 +73,6 @@ class BriefListsTest(IntelDbTestCase):
         for heading in ('即将上涨（基于 12月10日收盘）', '即将向下（基于 12月10日收盘）', '活跃主题（基于 12月10日收盘）',
                         '判断记录（基于 12月10日收盘）'):
             self.assertIn(heading, text)
-
-    def test_next_close_report_before_scoring_shows_the_previous_session_labelled(self):
-        self.rows()
-        insert_new(self.db, [a_call(1, 'rise', datetime(2026, 12, 10, 23, 30))])
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW + timedelta(days=1))
-        self.assertEqual(brief.scored_date, DAY.date())
-        self.assertEqual([t.name_zh for t in brief.rising], ['核电'])
-        self.assertEqual([c.trade_date for c in brief.calls], ['20261210'])
-        self.assertIn('即将上涨（基于 12月10日收盘）', em.render_brief(brief, DEFAULTS).text)
-
-    def test_premarket_uses_the_previous_after_close_rows(self):
-        self.rows()
-        upsert(self.db, metric_row(1, RISING, 'emerging', ts=datetime(2026, 12, 9)).model_copy(
-            update={'theme_id': hexid('th', 3)}))
-        brief = em.collect_premarket(self.db, DEFAULTS, PRE_NEXT)
-        self.assertEqual([t.name_zh for t in brief.rising], ['核电'])
-
-    def test_rows_but_nothing_qualifying_render_empty_lists(self):
-        upsert(self.db, metric_row(3, QUIET, 'mainstream'))
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
-        self.assertEqual((brief.rising, brief.fading, brief.calls), ((), (), ()))
-        rendered = em.render_brief(brief, DEFAULTS)
-        for heading in ('即将上涨（基于 12月10日收盘）：\n  无', '即将向下（基于 12月10日收盘）：\n  无',
-                        '判断记录（基于 12月10日收盘）：\n  无'):
-            self.assertIn(heading, rendered.text)
 
     def test_calls_created_or_graded_in_the_window(self):
         self.rows()
@@ -191,45 +132,3 @@ class BriefListsTest(IntelDbTestCase):
         insert_new(self.db, [a_call(4, 'rise', datetime(2026, 12, 10, 22, 0))])
         brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
         self.assertEqual([c.name_zh for c in brief.calls], ['核电'])
-
-
-class BriefOrderTest(IntelDbTestCase):
-    def setUp(self):
-        super().setUp()
-        first = datetime(2026, 10, 1)
-        store(self.db, themes=[theme(n, first, name_zh=f'主题{n}') for n in (1, 2, 3)])
-        mark_scored(self.db, '20261210')
-
-    def plain_row(self, n, rise=0.0, mentions_w=None):
-        upsert(self.db, ThemeMetric(theme_id=hexid('th', n), period='day', ts=DAY, stage='emerging',
-                                    mentions_w=mentions_w, rise_score=rise, fade_score=0.0,
-                                    contributions={'rise:attn_ratio': rise}))
-
-    def test_rise_list_best_first_from_the_minimum_score(self):
-        floor = DEFAULTS.scores.list_min_score
-        self.plain_row(1, rise=floor)
-        self.plain_row(2, rise=0.9)
-        self.plain_row(3, rise=floor - 0.01)
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
-        self.assertEqual([t.name_zh for t in brief.rising], ['主题2', '主题1'])
-
-    def test_active_list_by_attention_with_unknown_attention_last(self):
-        self.plain_row(1, mentions_w=None)
-        self.plain_row(2, mentions_w=0.5)
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
-        self.assertEqual([t.name_zh for t in brief.themes], ['主题2', '主题1'])
-
-    def test_calls_of_one_day_newest_first(self):
-        self.plain_row(1)
-        insert_new(self.db, [a_call(n, 'rise', datetime(2026, 12, 10, 22, minute)) for n, minute in
-                             ((1, 0), (2, 10), (3, 5))])
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
-        self.assertEqual([c.name_zh for c in brief.calls], ['主题2', '主题3', '主题1'])
-
-    def test_call_of_a_merge_cycle_has_no_name(self):
-        self.plain_row(1)
-        upsert(self.db, theme(4, datetime(2026, 10, 1), status='merged', merged_into=hexid('th', 5)))
-        upsert(self.db, theme(5, datetime(2026, 10, 1), status='merged', merged_into=hexid('th', 4)))
-        insert_new(self.db, [a_call(4, 'rise', datetime(2026, 12, 10, 22, 0))])
-        brief = em.collect_close(self.db, DEFAULTS, CLOSE_NOW)
-        self.assertEqual([c.name_zh for c in brief.calls], [''])

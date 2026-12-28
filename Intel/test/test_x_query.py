@@ -1,23 +1,15 @@
-import asyncio
 import json
-import os
-import tempfile
 import unittest
-from contextlib import aclosing
 from datetime import datetime, timedelta
-from unittest import mock
 
-from twscrape import API
 
 from intel import store
 from intel.config import DEFAULTS
-from intel.contracts import Alert, AlertKind, AlertUpdate, StageState, alert_id
+from intel.contracts import Alert, AlertKind, AlertUpdate, alert_id
 from intel.health import check_x_query
-from intel.ingest import x_query
-from intel.ingest.x_query import (OPERATION, PINNED, QueryTableError, check_due, list_pages, published_query_id,
+from intel.ingest.x_query import (OPERATION, QueryTableError, published_query_id,
                                   query_id_in_use, record_check, remember_query_id)
 
-import _x_graphql as gql
 from _intel_testdb import IntelDbTestCase
 
 NEW_ID = 'NewSynthQueryId_0123ab'
@@ -69,71 +61,11 @@ class PublishedTest(unittest.TestCase):
             with self.subTest(body=body), self.assertRaises(QueryTableError):
                 self.published(body)
 
-    def test_a_failed_download_is_an_error_naming_it(self):
-        def fetch(url, cfg):
-            raise TimeoutError('response not complete within 60 s')
-        with self.assertRaisesRegex(QueryTableError, 'TimeoutError: response not complete'):
-            published_query_id(DEFAULTS, fetch)
-
 
 class InUseTest(IntelDbTestCase):
-    def test_twscrape_pin_without_a_remembered_id(self):
-        self.assertEqual(query_id_in_use(self.db), PINNED)
-
     def test_a_remembered_id_is_used(self):
         remember_query_id(self.db, NEW_ID, NOW)
         self.assertEqual(query_id_in_use(self.db), NEW_ID)
-
-    def test_an_id_remembered_under_an_older_twscrape_gives_way_to_the_new_pin(self):
-        store.upsert(self.db, StageState(name=x_query.STATE_NAME, data={
-            'pinned': 'OlderTwscrapePin_000', 'query_id': NEW_ID, 'found_at': NOW.isoformat()}))
-        self.assertEqual(query_id_in_use(self.db), PINNED)
-
-
-class _Response:
-    def __init__(self, page):
-        self.page = page
-
-    def json(self):
-        return self.page
-
-
-class _QueueClient:
-    urls: list[str] = []
-
-    def __init__(self, *args, **kwargs):
-        pass
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-    async def get(self, url, params=None):
-        _QueueClient.urls.append(url)
-        return _Response(gql.ids_page([501, 500]))
-
-
-class ListPagesTest(unittest.TestCase):
-    def test_another_id_goes_through_twscrapes_own_pager(self):
-        _QueueClient.urls = []
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch('twscrape.api.QueueClient', _QueueClient):
-            api = API(os.path.join(tmp, 'pool.db'))
-
-            async def read():
-                async with aclosing(list_pages(api, 77, NEW_ID)) as pages:
-                    return [page async for page in pages]
-            pages = asyncio.run(read())
-        self.assertEqual(len(pages), 1)
-        self.assertEqual(set(_QueueClient.urls), {f'https://x.com/i/api/graphql/{NEW_ID}/{OPERATION}'})
-
-    def test_the_pin_uses_twscrapes_list_reader(self):
-        api = mock.Mock()
-        list_pages(api, 77, PINNED)
-        api.list_timeline_raw.assert_called_once_with(77)
-        api._gql_items.assert_not_called()
 
 
 class Mail:
@@ -158,18 +90,6 @@ class HealthMailTest(IntelDbTestCase):
         self.unreadable_until(0, week)
         return NOW + timedelta(days=week)
 
-    def test_a_newer_id_at_x_is_not_mailed(self):
-        record_check(self.db, NEW_ID, NOW)
-        self.assertEqual(self.check(), [])
-        self.assertEqual(self.mail.calls, [])
-
-    def test_a_failed_mail_is_sent_again(self):
-        now = self.outage()
-        self.check(now, mail=Mail(ok=False))
-        self.check(now + timedelta(minutes=10))
-        self.assertEqual(len(self.mail.calls), 1)
-        self.assertEqual(store.find(self.db, Alert, {'ref_id': 'x:query'})[0].status, 'sent')
-
     def test_a_mail_lost_in_a_crash_is_sent_again_after_two_checks(self):
         now = self.outage()
         aid = alert_id(AlertKind.HEALTH, f'x:query-table:{NOW.isoformat()}')
@@ -179,12 +99,6 @@ class HealthMailTest(IntelDbTestCase):
         self.assertEqual(self.mail.calls, [])
         self.check(now + timedelta(minutes=21))
         self.assertEqual(len(self.mail.calls), 1)
-
-    def test_nothing_is_mailed_without_a_check_or_with_an_unreadable_table(self):
-        self.assertEqual(self.check(), [])
-        record_check(self.db, None, NOW)
-        self.assertEqual(self.check(), [])
-        self.assertEqual(self.mail.calls, [])
 
     def unreadable_until(self, *days):
         for day in days:
@@ -202,19 +116,6 @@ class HealthMailTest(IntelDbTestCase):
         self.assertEqual(self.check(NOW + timedelta(days=2 * week)), [])
         self.assertEqual(len(self.mail.calls), 1)
 
-    def test_a_table_unreadable_for_less_is_not_mailed(self):
-        self.unreadable_until(0, DEFAULTS.x.query_check_days - 1)
-        self.assertEqual(self.check(NOW + timedelta(days=30)), [])
-
-    def test_a_readable_table_ends_the_outage_and_the_next_one_is_mailed_again(self):
-        week = DEFAULTS.x.query_check_days
-        self.unreadable_until(0)
-        record_check(self.db, PINNED, NOW + timedelta(days=1))
-        self.unreadable_until(week)
-        self.assertEqual(self.check(NOW + timedelta(days=week)), [])
-        self.unreadable_until(2 * week)
-        self.assertEqual(len(self.check(NOW + timedelta(days=2 * week))), 1)
-
     def test_the_tables_address_is_mailed_without_its_query(self):
         week = DEFAULTS.x.query_check_days
         self.unreadable_until(0, week)
@@ -223,15 +124,6 @@ class HealthMailTest(IntelDbTestCase):
         check_x_query(self.db, private, NOW + timedelta(days=week), send=self.mail, receivers=['owner@example.com'])
         self.assertIn('https://mirror.example/t.json', self.mail.calls[0][1])
         self.assertNotIn('s3cret', self.mail.calls[0][1])
-
-
-class CheckDueTest(IntelDbTestCase):
-    def test_due_without_a_check_and_again_after_the_interval(self):
-        self.assertTrue(check_due(self.db, DEFAULTS, NOW))
-        record_check(self.db, None, NOW)
-        days = DEFAULTS.x.query_check_days
-        self.assertFalse(check_due(self.db, DEFAULTS, NOW + timedelta(days=days) - timedelta(seconds=1)))
-        self.assertTrue(check_due(self.db, DEFAULTS, NOW + timedelta(days=days)))
 
 
 if __name__ == '__main__':

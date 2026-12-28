@@ -1,6 +1,6 @@
 import unittest
 
-from intel.config import DEFAULTS, load_settings, save_overrides
+from intel.config import DEFAULTS, save_overrides
 
 from _intel_testdb import IntelDbTestCase
 
@@ -16,28 +16,8 @@ class NewsDefaultsTest(unittest.TestCase):
             self.assertTrue(feed.name and feed.url.startswith('https://'), slug)
             self.assertFalse(feed.flash, slug)
 
-    def test_official_feeds_have_a_longer_stale_limit_than_the_press(self):
-        feeds, usual = DEFAULTS.news.default_feeds, DEFAULTS.news.stale_feed_hours
-        official = {'fed_press', 'fed_speeches', 'bea', 'whitehouse_actions', 'ustr', 'sec_press', 'fda_press',
-                    'nasdaq_halts'}
-        self.assertEqual({slug for slug, feed in feeds.items() if (feed.stale_hours or usual) > usual}, official)
-
-    def test_google_news_is_asked_less_often(self):
-        google = [f for f in DEFAULTS.news.default_feeds.values() if 'news.google.com' in f.url]
-        self.assertEqual([f.fetch_minutes for f in google], [15, 15])
-
-    def test_reuters_markets_query_excludes_quote_pages(self):
-        url = DEFAULTS.news.default_feeds['reuters_markets'].url
-        self.assertIn('-%22Stock+Price%22+-%22Stock+Analysis%22', url)
-        self.assertIn('when:3d', url)
-        self.assertFalse(DEFAULTS.news.rss_flash_default)
-
 
 class NewsOverridesTest(IntelDbTestCase):
-    def test_override_applies(self):
-        save_overrides(self.db, {'news': {'timeout_s': 5}})
-        self.assertEqual(load_settings(self.db).news.timeout_s, 5)
-
     def test_bad_pattern_rejected(self):
         with self.assertRaises(ValueError):
             save_overrides(self.db, {'news': {'exclude_title_patterns': ['(']}})

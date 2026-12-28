@@ -70,7 +70,7 @@ class IntelDbTestCase(unittest.TestCase):
 
     def setUp(self):
         super().setUp()
-        self._client = MongoClient(test_mongo_uri(), serverSelectionTimeoutMS=3000, tz_aware=False)
+        self._client = MongoClient(test_mongo_uri(), serverSelectionTimeoutMS=PING_TIMEOUT_MS, tz_aware=False)
         self._name = f'{_PREFIX}{uuid.uuid4().hex}'
         self.db = self._client[self._name]
         ensure_indexes(self.db)

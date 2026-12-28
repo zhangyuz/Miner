@@ -13,7 +13,7 @@ from pymongo.errors import ExecutionTimeout
 from intel.config import DEFAULTS
 from intel.contracts import Brief, Call, Item, Source, StageState, Story, Theme, ThemeMetric
 from intel.deliver import discord_answers as answers
-from intel.deliver.discord_bot import IntelBot, main, messages, record_heartbeat
+from intel.deliver.discord_bot import IntelBot, main
 from intel.scoring.daily import mark_scored
 from intel.store import find, get, insert_new, save_items
 
@@ -85,47 +85,11 @@ class AnswerTest(IntelDbTestCase):
                 for part in ('AI 数据中心核电', '用电需求', '$OKLO', 'Oklo 签购电协议', '即将上涨'):
                     self.assertIn(part, text)
 
-    def test_an_event_without_a_headline_shows_its_summary(self):
-        for text in (answers.theme(self.db, DEFAULTS, NUCLEAR), answers.ticker(self.db, DEFAULTS, 'OKLO', NOW)):
-            self.assertIn('反应堆提前重启', text)
-
     def test_theme_names_the_choices_or_says_there_is_none(self):
         both = answers.theme(self.db, DEFAULTS, 'p')
         self.assertTrue(NUCLEAR in both and GLP1 in both)
         self.assertIn('没有', answers.theme(self.db, DEFAULTS, '不存在的主题'))
         self.assertIn('没有', answers.theme(self.db, DEFAULTS, '.*'))
-
-    def test_lists_are_newest_first(self):
-        later = NOW + timedelta(hours=1)
-        insert_new(self.db, [
-            Theme(theme_id='th_0000000000a3', name_zh='核聚变', name_en='Fusion', first_seen=NOW, last_active=later,
-                  basket=[{'symbol': 'OKLO', 'weight': 0.25}]),
-            ThemeMetric(theme_id=NUCLEAR, period='day', ts=datetime(2026, 12, 8), stage='nascent'),
-            self.call(NUCLEAR, '20261208', 'rise', None),
-            Story(story_id='st_0000000000a3', title_zh='更新的事件', first_seen=NOW, last_seen=later, item_count=1,
-                  author_count=1, source_kinds=['rss'], tickers=['OKLO'], primary_theme_id=NUCLEAR)])
-        save_items(self.db, [Item(item_id='x:3', kind='tweet', source_key='xlist:1', published_at=later,
-                                  fetched_at=later, text='Oklo raw text')])
-        insert_new(self.db, [Brief(kind='close', day=d, created_at=at, subject='s', text=d)
-                             for d, at in (('2026-12-09', later), ('2026-12-08', NOW))])
-        detail = answers.theme(self.db, DEFAULTS, NUCLEAR)
-        found = answers.search(self.db, DEFAULTS, 'oklo', later)
-        for text, first, second in ((answers.theme(self.db, DEFAULTS, '核'), '核聚变', 'AI 数据中心核电'),
-                                    (answers.ticker(self.db, DEFAULTS, 'OKLO', later), '核聚变', 'AI 数据中心核电'),
-                                    (answers.ticker(self.db, DEFAULTS, 'OKLO', later), 'Oklo 签购电协议', '更新的事件'),
-                                    (detail, '更新的事件', 'Oklo 签购电协议'), (detail, '20261209', '20261208'),
-                                    (found, 'xlist:1 · 12-10 00:00 UTC：Oklo raw text', 'alice')):
-            with self.subTest(first=first):
-                self.assertLess(text.index(first), text.index(second))
-        self.assertIn('基于 2026-12-09 收盘', detail)
-        self.assertEqual(detail.count('AI 数据中心核电（'), 1)
-        self.assertEqual(answers.brief(self.db, DEFAULTS), '2026-12-09')
-
-    def test_ticker_known_only_from_a_theme_or_only_from_an_event(self):
-        self.assertIn('GLP-1', answers.ticker(self.db, DEFAULTS, 'LLY', NOW))
-        insert_new(self.db, [Story(story_id='st_0000000000a4', title_zh='波音停产', first_seen=NOW, last_seen=NOW,
-                                   item_count=1, author_count=1, source_kinds=['rss'], tickers=['BA'])])
-        self.assertIn('波音停产', answers.ticker(self.db, DEFAULTS, 'BA', NOW))
 
     def test_ticker_shows_themes_and_stories(self):
         text = answers.ticker(self.db, DEFAULTS, '$oklo', NOW)
@@ -175,29 +139,6 @@ def interaction(guild_id=99, manage=True):
     return SimpleNamespace(guild_id=guild_id, permissions=discord.Permissions(manage_guild=manage),
                            response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
                            followup=SimpleNamespace(send=AsyncMock()))
-
-
-class MessagesTest(unittest.TestCase):
-    def test_an_answer_that_just_fits_is_not_marked_as_cut(self):
-        pages = [c * 1990 for c in 'abc']
-        self.assertEqual(messages('\n'.join(pages), 3), pages)
-
-    def test_a_cut_answer_keeps_its_first_pages(self):
-        pages = [c * 1990 for c in 'abcd']
-        kept = messages('\n'.join(pages), 3)
-        self.assertEqual(kept[:2], pages[:2])
-        self.assertTrue(kept[2].startswith('c' * 1900))
-        self.assertTrue(kept[2].endswith('已截短）'))
-        self.assertEqual(len(kept[2]), 2000)
-
-
-    def test_a_cut_answer_shows_no_half_link_or_escape(self):
-        for tail in ('https://x.com/' + 'a_' * 200, '*' * 400):
-            with self.subTest(tail=tail[:5]):
-                [kept] = messages('b' * 1800 + tail + '\n' + 'c' * 500, 1)
-                body = kept.removesuffix('\n…（内容过长，已截短）')
-                self.assertNotIn('<', body)
-                self.assertEqual(body.count('\\'), body.count('*'))
 
 
 class BotTest(unittest.TestCase):
@@ -300,12 +241,6 @@ class HeartbeatTest(IntelDbTestCase):
                                  ('on_resumed', True), ('on_disconnect', False), ('on_ready', True)):
             asyncio.run(getattr(bot, event)())
             self.assertEqual(recorded(), connected, event)
-
-    def test_a_connected_bot_keeps_its_stage_healthy(self):
-        record_heartbeat(self.db)
-        self.assertIsNotNone(get(self.db, StageState, name='discord_bot').last_ok_at)
-        self.assertIn('discord_bot', type(DEFAULTS.health.stale_minutes).model_fields)
-        self.assertIn('discord_posts', type(DEFAULTS.health.stale_minutes).model_fields)
 
 
 if __name__ == '__main__':

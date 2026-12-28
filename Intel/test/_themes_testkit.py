@@ -71,14 +71,12 @@ def settings(**theme_assign):
 
 
 class ThemeDbTest(IntelDbTestCase, IntelQdrantTestCase):
-
     def setUp(self):
         super().setUp()
         self.vectors = VectorStore(self.qdrant, DIM, prefix=self.qprefix)
         self.vectors.ensure_collections()
         self.settings = settings()
         self._item_seq = 0
-
 
     def item(self, story, vec, *, minutes=0, author=None, tickers=(), retweet_of=None, text=None,
              clustered_at=None):
@@ -116,7 +114,6 @@ class ThemeDbTest(IntelDbTestCase, IntelQdrantTestCase):
             self.vectors.upsert_theme(tid(n), centroid=centroid, seed=seed or centroid,
                                       status=status, last_active=last_active)
         return tid(n)
-
 
     def get_story(self, n_or_id):
         return get(self.db, Story, story_id=n_or_id if isinstance(n_or_id, str) else sid(n_or_id))

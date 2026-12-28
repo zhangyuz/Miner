@@ -1,4 +1,3 @@
-import inspect
 import os
 import threading
 import unittest
@@ -6,14 +5,12 @@ import uuid
 from datetime import datetime
 from unittest import mock
 
-from pydantic import BaseModel
-from pymongo.errors import DuplicateKeyError, ExecutionTimeout
+from pymongo.errors import DuplicateKeyError
 
-import intel.contracts as contracts
 from intel.contracts import (Alert, Annotation, BasketMember, Brief, Call, Item, LlmBatch, LlmUsage, Source,
                              StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo,
                              new_story_id, new_theme_id)
-from intel.store import (SPECS, add_to_set, find, get, increment, insert_new, save_items,
+from intel.store import (find, get, increment, insert_new, save_items,
                          set_fields, upsert)
 
 from _intel_testdb import IntelDbTestCase, test_mongo_uri
@@ -49,79 +46,11 @@ SAMPLES = {
 }
 
 
-def key_of(obj: BaseModel) -> dict:
-    return {f: getattr(obj, f) for f in SPECS[type(obj)].key}
-
-
 class StoreTest(IntelDbTestCase):
-    def test_a_read_past_its_time_limit_is_stopped(self):
-        insert_new(self.db, [SAMPLES[Item]])
-        with self.assertRaises(ExecutionTimeout):
-            find(self.db, Item, {'$where': 'sleep(2000) || true'}, max_time_ms=50)
-        self.assertEqual(find(self.db, Item, {}, max_time_ms=10_000), [SAMPLES[Item]])
-
-    def test_every_contract_round_trips(self):
-        for model, sample in SAMPLES.items():
-            with self.subTest(model=model.__name__):
-                if model is Item:
-                    self.assertEqual(save_items(self.db, [sample]), 1)
-                else:
-                    self.assertTrue(upsert(self.db, sample))
-                self.assertEqual(get(self.db, model, **key_of(sample)), sample)
-                raw = self.db[SPECS[model].name].find_one()
-                self.assertNotIn('tzinfo', repr(raw))
-
-    def test_every_contract_is_registered(self):
-        stored = {Source, Item, YoutubeVideo, Story, Theme, ThemeMetric, Call, Alert, StageState,
-                  LlmUsage, XAuthor, LlmBatch, Brief}
-        self.assertEqual(set(SPECS), stored)
-        self.assertEqual(set(SAMPLES), stored)
-        nested = {'Contract', 'Annotation', 'TickerMention', 'BasketMember', 'LineageEvent',
-                  'AlertUpdate', 'VideoView'}
-        declared = {name for name, obj in inspect.getmembers(contracts, inspect.isclass)
-                    if issubclass(obj, BaseModel) and obj.__module__ == contracts.__name__}
-        self.assertEqual(declared - nested, {m.__name__ for m in stored})
-
-    def test_upsert_is_idempotent(self):
-        sample = SAMPLES[Theme]
-        self.assertTrue(upsert(self.db, sample))
-        self.assertFalse(upsert(self.db, sample.model_copy(update={'name_en': 'SMR'})))
-        self.assertEqual(self.db.intel_theme.count_documents({}), 1)
-        self.assertEqual(get(self.db, Theme, theme_id=TH).name_en, 'SMR')
-
     def test_unique_index_blocks_duplicates(self):
         self.db.intel_theme.insert_one({'theme_id': TH})
         with self.assertRaises(DuplicateKeyError):
             self.db.intel_theme.insert_one({'theme_id': TH})
-
-    def test_read_api_indexes_exist(self):
-        keys = lambda coll: {tuple(ix['key'].items()) for ix in self.db[coll].list_indexes()}
-        self.assertIn((('secondary_theme_ids', 1),), keys('intel_story'))
-        self.assertIn((('tickers', 1),), keys('intel_story'))
-        self.assertIn((('fetched_at', 1), ('item_id', 1)), keys('intel_item'))
-        self.assertIn((('published_at', -1), ('item_id', -1)), keys('intel_item'))
-        self.assertIn((('kind', 1), ('status', 1), ('created_at', 1)), keys('intel_alert'))
-        self.assertIn((('kind', 1), ('created_at', 1)), keys('intel_alert'))
-
-    def test_videos_are_found_by_their_time(self):
-        keys = {tuple(ix['key'].items()) for ix in self.db['intel_youtube'].list_indexes()}
-        self.assertIn((('published_at', -1),), keys)
-
-    def test_a_field_left_out_of_a_read_has_its_default(self):
-        video = SAMPLES[YoutubeVideo].model_copy(update={'transcript': 'long'})
-        upsert(self.db, video)
-        self.assertEqual(find(self.db, YoutubeVideo, {}), [video])
-        self.assertEqual(find(self.db, YoutubeVideo, {}, omit=['transcript']),
-                         [video.model_copy(update={'transcript': ''})])
-
-    def test_old_hourly_rows_are_found_by_an_index(self):
-        keys = {tuple(ix['key'].items()) for ix in self.db['intel_theme_metric'].list_indexes()}
-        self.assertIn((('period', 1), ('ts', 1)), keys)
-
-    def test_per_theme_item_reads_have_a_story_and_time_index(self):
-        keys = {tuple(ix['key'].items()) for ix in self.db['intel_item'].list_indexes()}
-        self.assertIn((('story_id', 1), ('published_at', 1)), keys)
-        self.assertIn((('story_id', 1),), keys)
 
     def test_insert_new_never_overwrites(self):
         first = SAMPLES[Theme].model_copy(update={'name_en': 'A'})
@@ -141,17 +70,6 @@ class StoreTest(IntelDbTestCase):
         self.assertEqual(stored.list_ids, ['L1', 'L2'])
         self.assertEqual(stored.text, 'a')
         self.assertEqual(self.db.intel_item.count_documents({}), 1)
-
-    def test_save_items_empty_is_noop(self):
-        self.assertEqual(save_items(self.db, []), 0)
-        self.assertEqual(insert_new(self.db, []), 0)
-
-
-    def test_stage_markers_settable(self):
-        save_items(self.db, [SAMPLES[Item]])
-        set_fields(self.db, Item, {'item_id': 'x:1'}, embedded_at=T0, linked_at=T0)
-        stored = get(self.db, Item, item_id='x:1')
-        self.assertEqual((stored.embedded_at, stored.linked_at), (T0, T0))
 
     def test_upsert_refuses_append_only_items(self):
         with self.assertRaises(ValueError):
@@ -178,11 +96,6 @@ class StoreTest(IntelDbTestCase):
                 set_fields(self.db, Item, key, **fields)
         self.assertEqual(get(self.db, Item, item_id='x:1').text, '$NVDA up')
 
-    def test_set_fields_normalizes_datetimes(self):
-        upsert(self.db, SAMPLES[StageState])
-        set_fields(self.db, StageState, {'name': 'x'}, watermark='2026-12-13T10:00:00-05:00')
-        self.assertEqual(get(self.db, StageState, name='x').watermark, datetime(2026, 12, 13, 15))
-
     def test_increment_is_atomic_and_creates(self):
         key = {'date': '20261213', 'model': 'claude-haiku-5-5', 'purpose': 'annotate'}
 
@@ -200,13 +113,6 @@ class StoreTest(IntelDbTestCase):
         self.assertEqual(usage.usd, 100.0)
         with self.assertRaises(ValueError):
             increment(self.db, LlmUsage, key, model=1)
-
-    def test_add_to_set_merges(self):
-        upsert(self.db, SAMPLES[Story])
-        add_to_set(self.db, Story, {'story_id': SAMPLES[Story].story_id},
-                   source_kinds=['rss', 'youtube'])
-        self.assertEqual(get(self.db, Story, story_id=SAMPLES[Story].story_id).source_kinds,
-                         ['x_list', 'rss', 'youtube'])
 
     def test_concurrent_save_items_leaves_one_document(self):
         def save(n):

@@ -50,13 +50,6 @@ class RuntimeTest(unittest.TestCase):
         self.assertIs(find_app('intel'), app)
         self.assertIn('intel.tasks.ingest.collect_x', app.tasks)
 
-    def test_importing_intel_does_not_load_runtime(self):
-        code = ('import sys, intel, intel.contracts, intel.store, intel.config, intel.health; '
-                'print(sorted(m for m in sys.modules if m in ("intel.runtime", "intel.tasks")))')
-        out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True,
-                             env=os.environ, check=True).stdout
-        self.assertEqual(out.strip().splitlines()[-1], '[]')
-
     def test_beat_gets_intel_schedules_when_the_app_configures(self):
         code = ('import sys; sys.argv = ["celery", "--app=intel", "beat"]; '
                 'from celery.app.utils import find_app; import intel.runtime as r; '

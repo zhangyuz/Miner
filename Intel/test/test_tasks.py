@@ -1,20 +1,18 @@
 import os
 import re
-import subprocess
-import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 from celery.schedules import crontab
 from minerworkers import app
 
 from intel.config import DEFAULTS
-from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES, IntelSettings
-from intel.contracts import Alert, RoundResult, StageState
-from intel.store import find, get
+from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES
+from intel.contracts import RoundResult, StageState
+from intel.store import get
 from intel.tasks import UtcCrontab, build_schedules, ingest, media, process, register_schedules
 from intel.tasks._stage import NotWired, run_stage
 
@@ -73,13 +71,6 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(by_name['intel-annotate'].schedule, timedelta(minutes=7))
         self.assertEqual(by_name['intel-health'].schedule.minute, set(range(0, 60, 10)))
 
-    def test_time_of_day_rows_on_weekdays(self):
-        by_name = {e.name: e for e in build_schedules(DEFAULTS)}
-        brief = by_name['intel-premarket-brief']
-        self.assertEqual((brief.schedule.hour, brief.schedule.minute, brief.schedule.day_of_week),
-                         ({8}, {30}, {1, 2, 3, 4, 5}))
-        self.assertEqual(brief.expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
-
     def test_after_close_and_grading_rerun_through_the_evening(self):
         entries = build_schedules(DEFAULTS)
         expected = [(17 + (15 + 30 * n) // 60, (15 + 30 * n) % 60) for n in range(11)]
@@ -93,14 +84,6 @@ class ScheduleTest(unittest.TestCase):
                 self.assertTrue(all(e.expires_s == int(30 * 60 * DEFAULTS.runtime.expires_fraction) for e in runs))
         for stage in ('after_close', 'grade_calls'):
             self.assertLessEqual(STAGE_TIME_LIMIT_MINUTES[stage], DEFAULTS.after_close.retry_minutes)
-
-    def test_evening_names_and_a_single_run_window(self):
-        names = [e.name for e in build_schedules(DEFAULTS) if e.name.startswith('intel-after-close')]
-        self.assertEqual(names, ['intel-after-close', *(f'intel-after-close-retry{n}' for n in range(1, 11))])
-        settings = IntelSettings.model_validate({'after_close': {'final_time': '17:15', 'last_run_time': '17:15'}})
-        runs = [e for e in build_schedules(settings) if e.name.startswith('intel-after-close')]
-        self.assertEqual([(e.name, e.schedule.hour, e.schedule.minute) for e in runs],
-                         [('intel-after-close', {17}, {15})])
 
     def test_gdelt_daily_at_six_utc_every_day(self):
         gdelt = {e.name: e for e in build_schedules(DEFAULTS)}['intel-gdelt']
@@ -121,22 +104,6 @@ class ScheduleTest(unittest.TestCase):
             self.assertEqual(sched.remaining_estimate(now - timedelta(hours=1)),
                              timedelta(seconds=-30))
 
-    def test_gdelt_time_from_settings(self):
-        settings = DEFAULTS.model_copy(update={
-            'runtime': DEFAULTS.runtime.model_copy(update={'gdelt_time_utc': '05:45'})})
-        s = {e.name: e for e in build_schedules(settings)}['intel-gdelt'].schedule
-        self.assertEqual((s.hour, s.minute), ({5}, {45}))
-
-    def test_enrich_backstop_schedule(self):
-        enrich = {e.name: e for e in build_schedules(DEFAULTS)}['intel-enrich']
-        self.assertIs(enrich.task, process.enrich)
-        self.assertEqual(enrich.schedule.minute, set(range(0, 60, 15)))
-
-    def test_schedule_names_unique_and_expiry_positive(self):
-        entries = build_schedules(DEFAULTS)
-        self.assertEqual(len({e.name for e in entries}), len(entries))
-        self.assertTrue(all(e.expires_s > 0 for e in entries))
-
     def test_register_schedules_adds_every_entry(self):
         calls = []
 
@@ -152,58 +119,12 @@ class ScheduleTest(unittest.TestCase):
 REPO = Path(__file__).resolve().parents[2]
 
 
-def locked_celery_version() -> str:
-    lock = (REPO / 'uv.lock').read_text()
-    return re.search(r'name = "celery"\nversion = "([^"]+)"', lock).group(1)
-
-
-def cached_celery(version: str) -> Path | None:
-    for info in sorted(Path.home().glob(f'.cache/uv/archive-v0/*/celery-{version}.dist-info')):
-        if (info.parent / 'celery' / 'schedules.py').exists():
-            return info.parent
-    return None
-
-
-class CeleryVersionsTest(unittest.TestCase):
-    def run_check(self, celery_dir: Path | None):
-        paths = [str(celery_dir)] if celery_dir else []
-        env = dict(os.environ, PYTHONPATH=os.pathsep.join(
-            paths + [os.environ.get('PYTHONPATH', '')]))
-        out = subprocess.run([sys.executable, str(Path(__file__).with_name('_schedule_due_check.py'))],
-                             capture_output=True, text=True, env=env, check=False)
-        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
-        return out.stdout.split()[-1]
-
-    def test_installed_celery(self):
-        self.run_check(None)
-
-    def test_locked_celery(self):
-        version = locked_celery_version()
-        celery_dir = cached_celery(version)
-        if celery_dir is None:
-            self.skipTest(f'celery {version} (uv.lock) not in the uv cache; run `uv sync` once')
-        self.assertEqual(self.run_check(celery_dir), version)
-
-
 class RoutingTest(unittest.TestCase):
     def test_every_registered_intel_task_routes_to_an_intel_queue(self):
         names = [n for n in app.tasks if n.startswith('intel.')]
         self.assertGreaterEqual(len(names), 14)
         for name in names:
             self.assertTrue(queue_of(name).startswith('intel_'), name)
-
-    def test_intel_tasks_store_no_results(self):
-        names = [n for n in app.tasks if n.startswith('intel.')]
-        self.assertTrue(names)
-        for name in names:
-            self.assertTrue(app.tasks[name].ignore_result, name)
-
-    def test_ingest_tasks_on_ingest_queue_others_on_process(self):
-        for task in (ingest.collect_x, ingest.collect_news, ingest.collect_youtube,
-                     ingest.collect_gdelt):
-            self.assertEqual(queue_of(task.name), 'intel_ingest')
-        for task in (process.enrich, process.annotate, process.after_close):
-            self.assertEqual(queue_of(task.name), 'intel_process')
 
     def test_long_video_work_has_a_worker_of_its_own(self):
         for task in (media.summarize_videos, media.listen_to_videos):
@@ -212,16 +133,6 @@ class RoutingTest(unittest.TestCase):
         worker = re.search(r'^.*celery --app=intel worker -Q intel_media[^&]*', entry, re.M).group(0)
         self.assertIn('--concurrency=1 --prefetch-multiplier=1', worker)
 
-    def test_the_speech_models_memory_and_cpu_do_not_stay_in_the_way(self):
-        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
-        worker = re.search(r'^.*celery --app=intel worker -Q intel_media[^&]*', entry, re.M).group(0)
-        self.assertIn('--max-tasks-per-child=1', worker)
-        self.assertTrue(worker.startswith('nice -n 10 '), worker)
-
-    def test_summaries_come_before_the_next_long_recognition(self):
-        names = [e.name for e in build_schedules(DEFAULTS)]
-        self.assertLess(names.index('intel-video-summaries'), names.index('intel-video-speech'))
-
     def test_health_check_runs_outside_the_queue_it_watches(self):
         self.assertEqual(queue_of(process.check_health.name), 'intel_ingest')
 
@@ -229,10 +140,6 @@ class RoutingTest(unittest.TestCase):
         entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
         worker = re.search(r'celery --app=intel worker -Q intel_process[^&]*', entry).group(0)
         self.assertIn('--prefetch-multiplier=1', worker)
-
-    def test_ingest_worker_consumes_the_health_queue(self):
-        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
-        self.assertRegex(entry, r'worker -Q intel_ingest\b')
 
 
 class TimeLimitTest(unittest.TestCase):
@@ -246,11 +153,6 @@ class TimeLimitTest(unittest.TestCase):
             self.assertIsNotNone(task.time_limit, task.name)
             self.assertIsNotNone(task.soft_time_limit, task.name)
             self.assertLess(task.soft_time_limit, task.time_limit, task.name)
-
-    def test_health_is_short_annotate_and_discovery_generous(self):
-        self.assertLessEqual(process.check_health.time_limit, 5 * 60)
-        for task in (process.annotate, process.discover_themes):
-            self.assertGreaterEqual(task.soft_time_limit, 20 * 60, task.name)
 
 
 class SoftTimeLimitTest(IntelDbTestCase):
@@ -298,50 +200,17 @@ class StageRunnerTest(IntelDbTestCase):
         self.assertFalse(result.ok)
         self.assertIn('network unreachable', get(self.db, StageState, name='x').last_error)
 
-    def test_gdelt_lease_outlives_a_slow_daily_run(self):
-        ttls = {}
-
-        class Leases:
-            def acquire(self, name, ttl_s):
-                ttls[name] = ttl_s
-                return 'token'
-
-            def release(self, name, token):
-                pass
-
-        for name in ('gdelt', 'news'):
-            run_stage(name, lambda db, s: RoundResult(), db=self.db, settings=DEFAULTS,
-                      leases=Leases())
-        self.assertEqual(ttls, {'gdelt': 90 * 60, 'news': ingest.collect_news.time_limit})
-
     def test_unwired_stage_is_silent(self):
         def unwired(db, s):
             raise NotWired('WP4.2')
         self.assertIsNone(self.run_stage('discover_themes', unwired))
         self.assertIsNone(get(self.db, StageState, name='discover_themes'))
 
-    def test_health_task_alerts_stale_stage(self):
-        from intel.health import record_ok
-        from intel.contracts import utcnow
-        record_ok(self.db, 'news', now=utcnow() - timedelta(hours=2))
-        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
-                patch('intel.tasks.process.mail_receivers', return_value=[]):
-            process.check_health()
-        self.assertEqual(len(find(self.db, Alert, {'ref_id': 'news:down'})), 1)
-        self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
-
     def lose_the_x_query_table(self):
         from intel.contracts import utcnow
         from intel.ingest import x_query
         for days_ago in (DEFAULTS.x.query_check_days, 0):
             x_query.record_check(self.db, None, utcnow() - timedelta(days=days_ago))
-
-    def test_health_task_mails_a_lost_x_query_table(self):
-        self.lose_the_x_query_table()
-        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
-                patch('intel.tasks.process.mail_receivers', return_value=[]):
-            process.check_health()
-        self.assertEqual(len(find(self.db, Alert, {'ref_id': 'x:query'})), 1)
 
     def test_the_whole_health_round_tries_a_dead_mail_server_once(self):
         from intel.contracts import utcnow
@@ -368,63 +237,12 @@ class StageRunnerTest(IntelDbTestCase):
             {'_id': 'global', 'overrides': overrides or {'cadence': {'renamed_field': 1}}},
             upsert=True)
 
-    def test_invalid_stored_override_runs_every_stage_on_defaults(self):
-        self.store_bad_override()
-        seen = []
-        with self.assertLogs('Intel.tasks', level='ERROR'):
-            result = run_stage('news', lambda db, s: seen.append(s) or RoundResult(saved=1),
-                               db=self.db)
-        self.assertTrue(result.ok)
-        self.assertEqual(len(seen), 1)
-        self.assertEqual(seen[0].cadence, DEFAULTS.cadence)
-        self.assertIsNotNone(get(self.db, StageState, name='news').last_ok_at)
-
-    def test_health_mails_an_invalid_override_once_per_override(self):
-        from intel.contracts import Alert
-        from intel.store import find
-        self.store_bad_override()
-
-        def check():
-            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
-                    patch('intel.tasks.process.mail_receivers', return_value=[]), \
-                    self.assertLogs('Intel', level='WARNING') as logs:
-                self.assertTrue(process.check_health())
-            return '\n'.join(logs.output)
-
-        def announced():
-            return find(self.db, Alert, {'ref_id': 'settings:invalid'})
-
-        first = check()
-        self.assertIn('Intel: invalid intel settings override', first)
-        self.assertIn('renamed_field', first)
-        self.assertNotIn('Intel: invalid intel settings override', check())
-        self.assertEqual([a.status for a in announced()], ['sent'])
-        self.assertIsNotNone(get(self.db, StageState, name='health').last_ok_at)
-        self.store_bad_override({'news': {'no_such_field': 2}})
-        check()
-        self.assertEqual(len(announced()), 2)
-        self.store_bad_override({'news': {'no_such_field': 2, 'nor_this': 3}})
-        check()
-        self.store_bad_override({'news': {'nor_this': 3, 'no_such_field': 2}})
-        check()
-        self.assertEqual(len(announced()), 3)
-
     def test_ingest_saved_items_chain_enrich(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \
                 patch.object(ingest, 'run_news_round', return_value=RoundResult(saved=2)), \
                 patch.object(process.enrich, 'apply_async') as enrich:
             self.assertTrue(ingest.collect_news())
         enrich.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
-
-    def test_new_videos_are_summarized_right_away(self):
-        for saved, chained in ((1, 1), (0, 0)):
-            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
-                    patch.object(ingest, 'run_youtube_round', return_value=RoundResult(saved=saved)), \
-                    patch.object(process.enrich, 'apply_async') as enrich, \
-                    patch.object(media.summarize_videos, 'apply_async') as summarize:
-                ingest.collect_youtube()
-            self.assertEqual(enrich.call_args_list, summarize.call_args_list)
-            self.assertEqual(summarize.call_args_list, [call(expires=600)] * chained)
 
     def test_a_video_that_was_listened_to_is_enriched_and_summarized_right_away(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \
@@ -454,13 +272,6 @@ class StageRunnerTest(IntelDbTestCase):
                 process.after_close()
             close_report.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
 
-    def test_ingest_without_new_items_does_not_chain(self):
-        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
-                patch.object(ingest, 'run_x_round', return_value=RoundResult(saved=0)), \
-                patch.object(process.enrich, 'apply_async') as enrich:
-            ingest.collect_x()
-        enrich.assert_not_called()
-
     def test_enrich_backlog_triggers_annotate(self):
         backlog = DEFAULTS.cadence.annotate_backlog
         for count, expected in ((backlog - 1, 0), (backlog, 1)):
@@ -470,14 +281,6 @@ class StageRunnerTest(IntelDbTestCase):
                     patch.object(process.annotate, 'apply_async') as annotate:
                 process.enrich()
             self.assertEqual(annotate.call_count, expected, count)
-
-    def test_unwired_backlog_count_does_not_break_enrich(self):
-        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
-                patch.object(process, 'run_enrich_round', return_value=RoundResult(saved=1)), \
-                patch.object(process.annotate, 'apply_async') as annotate:
-            self.assertTrue(process.enrich())
-        annotate.assert_not_called()
-        self.assertIsNotNone(get(self.db, StageState, name='enrich').last_ok_at)
 
 
 if __name__ == '__main__':

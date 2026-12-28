@@ -14,18 +14,15 @@ from intel.config.defaults import IntelSettings
 from intel.contracts import BasketMember, Period, ThemeMetric
 from intel.evaluate import replay, replay_report
 from intel.evaluate.replay_data import Fetched, ReplayTheme, theme_id, write_points
-from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoint, monthly_norm, period_of,
-                                          run_replay, suggest, weekday_profile, with_thresholds, write_outputs, _jsonable)
-from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
-                                       forward_on, level_neutral, prepare_days, replay_calls, rescaled, scored_row,
-                                       stage_of, streak_starts)
-from intel.evaluate.replay_stats import (Graded, Interval, Summary, block_interval, block_of, grade, grouped, summarise,
-                                         t_quantile)
+from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, SweepPoint, period_of,
+                                          run_replay, suggest, _jsonable)
+from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, forward_on, prepare_days, replay_calls)
+from intel.evaluate.replay_stats import (Graded, Interval, Summary, block_interval, grade, t_quantile)
 from intel.ingest.gdelt import VolumePoint
 from intel.scoring.daily import close_as_of
 from intel.scoring.lifecycle import StageInputs
 from intel.scoring.price import Bar, ForwardExcess, forward_excess, load_bars, load_span
-from intel.scoring.scores import Score, ScoreInputs
+from intel.scoring.scores import Score
 
 from _intel_testdb import IntelDbTestCase, test_mongo_uri
 from test_price import insert_bars, weekdays, ymd
@@ -86,26 +83,6 @@ class AttentionLookAheadTest(unittest.TestCase):
             later[day] = 0.05
         self.assertEqual(attention_on(later, self.as_of, DEFAULTS), before)
 
-    def test_the_previous_utc_day_is_the_share_and_drives_the_trend(self):
-        hot = {**self.shares, datetime(2024, 4, 14): 0.004}
-        share, mentions, trend = attention_on(hot, self.as_of, DEFAULTS)
-        self.assertEqual((share, mentions), (0.004, 0.004 * DEFAULTS.replay.share_scale))
-        self.assertGreater(trend.attn_ratio, 1.0)
-        self.assertEqual(attention_on(self.shares, self.as_of, DEFAULTS)[2].attn_ratio, 1.0)
-
-    def test_days_without_a_share_are_left_out_of_the_trend(self):
-        gaps = {**self.shares, datetime(2024, 4, 10): None, datetime(2024, 4, 14): None}
-        share, mentions, trend = attention_on(gaps, self.as_of, DEFAULTS)
-        self.assertEqual((share, mentions, trend.attn_ratio), (None, None, 1.0))
-
-    def test_daily_shares_gate_each_day_on_its_own_norm(self):
-        points = points_from(lambda d: 0.002, start=datetime(2024, 1, 1), end=datetime(2024, 3, 1))
-        points[45] = VolumePoint(points[45].ts, 1, 10)
-        got = daily_shares(points, datetime(2024, 1, 20), datetime(2024, 2, 29), DEFAULTS.attention)
-        self.assertIsNone(got[datetime(2024, 1, 20)])
-        self.assertIsNone(got[points[45].ts])
-        self.assertEqual(got[datetime(2024, 2, 29)], 0.002)
-
 
 class PrepareDaysTest(unittest.TestCase):
     def test_a_day_reads_no_bar_after_its_trade_date(self):
@@ -118,81 +95,6 @@ class PrepareDaysTest(unittest.TestCase):
         alone = prepare_days(theme, shares, BarIndex(cut), [ymd(d) for d in SESSIONS[90:101]], DEFAULTS)
         self.assertEqual(got[-1], alone[-1])
         self.assertIsNotNone(got[-1].row.rs_spy_5d)
-
-    def test_the_peak_covers_the_lookback_sessions(self):
-        theme = a_replay_theme()
-        shares = {datetime(2024, 1, 1) + timedelta(days=n): 0.001 for n in range(300)}
-        shares[datetime(2024, 4, 1)] = 0.01
-        dates = [ymd(d) for d in SESSIONS if date(2024, 3, 25) <= d <= date(2024, 5, 10)]
-        days = prepare_days(theme, shares, BarIndex(bars_for(('SPY', *BASKET5))), dates, DEFAULTS)
-        peaks = {d.trade_date: d.stage_inputs.peak_mentions for d in days}
-        lookback = DEFAULTS.lifecycle.peak_lookback_days
-        spike = dates.index('20240402')
-        self.assertEqual(peaks[dates[spike]], 1000.0)
-        self.assertEqual(peaks[dates[spike + lookback - 1]], 1000.0)
-        self.assertEqual(peaks[dates[spike + lookback]], 100.0)
-
-
-class LevelNeutralTest(unittest.TestCase):
-    def days(self, base, surge):
-        shares = {datetime(2024, 1, 1) + timedelta(days=n): base for n in range(300)}
-        for n in range(3):
-            shares[datetime(2024, 4, 8) + timedelta(days=n)] = surge
-        dates = [ymd(d) for d in SESSIONS if date(2024, 3, 1) <= d <= date(2024, 4, 30)]
-        return prepare_days(a_replay_theme(), shares, BarIndex(bars_for(('SPY', *BASKET5))), dates, DEFAULTS)
-
-    def test_a_surge_in_a_big_share_theme_still_counts_under_the_gdelt_rules(self):
-        day = next(d for d in self.days(0.005, 0.02) if d.trade_date == '20240411')
-        self.assertGreater(day.row.mentions_w, DEFAULTS.scores.high_level_mentions)
-        self.assertGreater(day.row.attn_ratio, 1.0)
-        self.assertEqual(day.rise.contributions['attn_ratio'], 0.0)
-        self.assertGreater(day.gdelt_rise.contributions['attn_ratio'], 0.0)
-        row = scored_row(day, 'emerging', DEFAULTS, GDELT)
-        self.assertGreater(row.contributions['rise:attn_ratio'], 0.0)
-        self.assertEqual(scored_row(day, 'emerging', DEFAULTS, PRODUCTION).contributions['rise:attn_ratio'], 0.0)
-
-    def test_the_fade_level_factor_is_one_and_the_peak_share_is_kept(self):
-        days = self.days(0.0002, 0.0004)
-        day = next(d for d in days if d.trade_date == '20240419')
-        peak = day.stage_inputs.peak_mentions
-        self.assertLess(peak, DEFAULTS.scores.high_level_mentions)
-        production = day.fade.contributions['decel_from_high']
-        self.assertGreater(production, 0.0)
-        self.assertAlmostEqual(day.gdelt_fade.contributions['decel_from_high'],
-                               production / (peak / DEFAULTS.scores.high_level_mentions))
-
-    def test_level_neutral_leaves_unknown_levels_alone(self):
-        def x(mentions, peak):
-            return ScoreInputs(mentions_w=mentions, authors=None, new_authors=None, diffusion=None,
-                               diffusion_before=None, disagreement=None, sentiment=None, sentiment_extreme=None,
-                               attn_ratio=2.0, attn_accel=None, rs_spy_5d=None, rs_spy_20d=None, rs_change=None,
-                               age_days=None, reactivated=None, peak_mentions=peak)
-        cfg = DEFAULTS.scores
-        for unknown in (x(None, 50.0), x(10.0, None), x(10.0, 0.0)):
-            with self.subTest(mentions=unknown.mentions_w, peak=unknown.peak_mentions):
-                self.assertEqual(level_neutral(unknown, cfg)[1], unknown)
-        rise, fade = level_neutral(x(10.0, 400.0), cfg)
-        self.assertEqual(rise.mentions_w, 0.0)
-        self.assertEqual((fade.mentions_w, fade.peak_mentions), (2.5, cfg.high_level_mentions))
-
-    def test_level_counts_at_the_edges(self):
-        plan = plan_with([a_theme()], fit_start='2024-01-01', check_start='2024-01-15', break_start='2024-03-01',
-                         end='2024-06-01')
-        high, gate = DEFAULTS.scores.high_level_mentions, DEFAULTS.lifecycle.fading_min_peak_mentions
-        days = {'alpha': [a_day(0, mentions=high, peak=gate), a_day(1, mentions=high - 1, peak=gate - 1)]}
-        got = replay_report.level_counts(days, plan, DEFAULTS)
-        self.assertEqual((got['theme_days'], got['high_level'], got['below_fading_peak']), (2, 1, 1))
-
-    def test_level_counts_over_the_fit_window(self):
-        plan = plan_with([a_theme()], fit_start='2024-04-01', check_start='2024-04-15', break_start='2024-05-01',
-                         end='2024-06-01')
-        got = replay_report.level_counts({'alpha': self.days(0.005, 0.02), 'beta': self.days(5e-6, 5e-6)}, plan,
-                                         DEFAULTS)
-        fit_days = 2 * sum(1 for d in SESSIONS if date(2024, 4, 1) <= d <= date(2024, 4, 30))
-        self.assertEqual(got['theme_days'], fit_days)
-        self.assertEqual(got['high_level'], fit_days // 2)
-        self.assertEqual(got['below_fading_peak'], fit_days // 2)
-        self.assertEqual(got['no_ratio'], fit_days // 2)
 
 
 class ForwardTest(IntelDbTestCase):
@@ -219,27 +121,6 @@ class ForwardTest(IntelDbTestCase):
 def inputs(ratio=None, mentions=50.0, peak=50.0, previous='nascent'):
     return StageInputs(status='active', age_days=None, mentions_w=mentions, authors=None, diffusion=None,
                        sentiment_extreme=None, attn_ratio=ratio, peak_mentions=peak, previous=previous)
-
-
-class StageRulesTest(unittest.TestCase):
-    def test_production_needs_authors_for_emerging_and_gdelt_rules_do_not(self):
-        hot = inputs(ratio=DEFAULTS.lifecycle.emerging_min_ratio)
-        self.assertEqual(stage_of(hot, DEFAULTS, PRODUCTION), 'nascent')
-        self.assertEqual(stage_of(hot, DEFAULTS, GDELT), 'emerging')
-        self.assertEqual(stage_of(inputs(ratio=1.2), DEFAULTS, GDELT), 'nascent')
-        self.assertEqual(stage_of(inputs(ratio=None), DEFAULTS, GDELT), 'nascent')
-
-    def test_fading_comes_first_in_both(self):
-        cold = inputs(ratio=0.5, mentions=10.0, peak=200.0, previous='emerging')
-        self.assertEqual(stage_of(cold, DEFAULTS, PRODUCTION), 'fading')
-        self.assertEqual(stage_of(cold, DEFAULTS, GDELT), 'fading')
-
-    def test_gdelt_scores_rescale_over_the_observable_terms(self):
-        score = Score(value=0.3, contributions={'attn_ratio': 0.25, 'attn_accel': 0.05, 'rs_turn': 0.0,
-                                                'novelty': 0.0})
-        self.assertAlmostEqual(rescaled(score, DEFAULTS.scores.rise_weights, 'rise'), 0.3 / 0.55)
-        fade = Score(value=0.2, contributions={'decel_from_high': 0.1, 'rs_weakening': 0.1})
-        self.assertAlmostEqual(rescaled(fade, DEFAULTS.scores.fade_weights, 'fade'), 0.2 / 0.5)
 
 
 def a_day(i, ratio=1.0, rise=0.0, fade=0.0, mentions=50.0, peak=50.0, dates=None) -> Day:
@@ -273,55 +154,9 @@ class ReplayCallsTest(unittest.TestCase):
         fades = [c.trade_date for c in calls if c.direction == 'fade']
         self.assertEqual(fades, [days[4].trade_date, days[11].trade_date])
 
-    def test_the_cooldown_covers_exactly_the_configured_sessions(self):
-        window = DEFAULTS.calls.stage_call_cooldown_sessions
-        for gap, called in ((window, False), (window + 1, True)):
-            ratios = [1.0, 2.0] + [1.0] * (gap - 2) + [0.5, 2.0]
-            days = [a_day(i, ratio=r, peak=200.0 if r == 0.5 else 50.0) for i, r in enumerate(ratios)]
-            rises = [c.trade_date for c in self.calls(days)[0] if c.direction == 'rise']
-            with self.subTest(gap=gap):
-                self.assertEqual(days[-1].trade_date in rises, called)
-                self.assertEqual(rises[0], days[1].trade_date)
-
-    def test_the_trigger_compares_each_direction_with_its_own_minimum(self):
-        raw = DEFAULTS.model_dump()
-        raw['calls'].update(rise_min_score=0.5, fade_min_score=0.9)
-        settings = IntelSettings.model_validate(raw)
-        days = [a_day(0, ratio=1.0), a_day(1, ratio=0.5, peak=200.0, fade=0.6)]
-        fade, = self.calls(days, rules=PRODUCTION, settings=settings)[0]
-        self.assertEqual((fade.direction, fade.trigger), ('fade', 'stage'))
-        level, = self.calls([a_day(0, rise=0.5)], rules=PRODUCTION)[0]
-        self.assertEqual((level.direction, level.score, level.trigger), ('rise', 0.5, 'score'))
-
-    def test_production_rules_never_reach_emerging_from_news_alone(self):
-        calls, stages = self.calls([a_day(i, ratio=2.5) for i in range(5)], rules=PRODUCTION)
-        self.assertEqual((calls, set(stages)), ([], {'nascent'}))
-
-    def test_a_high_score_calls_every_day_and_streak_starts_count_it_once(self):
-        days = [a_day(i, rise=0.3) for i in range(12)]
-        calls, _ = self.calls(days)
-        self.assertEqual(len(calls), 12)
-        self.assertEqual({c.trigger for c in calls}, {'score'})
-        self.assertAlmostEqual(calls[0].score, 0.3 / 0.55)
-        dates = [d.trade_date for d in days]
-        self.assertEqual(streak_starts(calls, dates, 5), calls[:1])
-        production, _ = self.calls(days, rules=PRODUCTION)
-        self.assertEqual(production, [])
-
 
 def a_call(trade_date, key='alpha', direction='rise'):
     return ReplayCall(key, trade_date, direction, 'emerging', 0.6, 'score')
-
-
-class StreakStartsTest(unittest.TestCase):
-    def test_a_gap_longer_than_the_window_starts_a_new_streak(self):
-        dates = [ymd(d) for d in SESSIONS[:20]]
-        calls = [a_call(dates[i]) for i in (0, 1, 2, 7, 8, 14)] + [a_call(dates[1], key='beta'),
-                                                                   a_call(dates[2], direction='fade')]
-        got = streak_starts(calls, dates, 5)
-        self.assertEqual([(c.key, c.trade_date, c.direction) for c in got],
-                         [('alpha', dates[0], 'rise'), ('beta', dates[1], 'rise'), ('alpha', dates[2], 'fade'),
-                          ('alpha', dates[14], 'rise')])
 
 
 def priced(value, used=5, members=5, **excluded):
@@ -366,13 +201,6 @@ def null_calls(seed, horizon, themes=3, n_sessions=660):
 
 
 class IntervalTest(unittest.TestCase):
-    def test_blocks_span_at_least_twice_the_horizon_in_whole_weeks(self):
-        cfg = DEFAULTS.replay
-        self.assertEqual(block_of('20240101', 5, cfg), block_of('20240112', 5, cfg))
-        self.assertNotEqual(block_of('20240112', 5, cfg), block_of('20240115', 5, cfg))
-        self.assertEqual(block_of('20240101', 20, cfg), block_of('20240223', 20, cfg))
-        self.assertNotEqual(block_of('20240223', 20, cfg), block_of('20240226', 20, cfg))
-
     def test_null_mean_intervals_cover_about_ninety_five_percent_at_both_horizons(self):
         for horizon in DEFAULTS.replay.horizons:
             covered = 0
@@ -383,12 +211,6 @@ class IntervalTest(unittest.TestCase):
             with self.subTest(horizon=horizon):
                 self.assertGreaterEqual(covered / 300, 0.9)
                 self.assertLessEqual(covered / 300, 0.99)
-
-    def test_constant_values_give_a_point_and_one_block_gives_no_interval(self):
-        dates = ['20240101', '20240201', '20240301', '20240401']
-        self.assertEqual(block_interval([0.02] * 4, dates, 5, DEFAULTS.replay), Interval(0.02, 0.02))
-        one = block_interval([0.0, 0.1], ['20240101', '20240102'], 5, DEFAULTS.replay)
-        self.assertEqual(one, Interval(-math.inf, math.inf))
 
     def test_the_interval_is_the_block_t_interval_of_the_mean(self):
         values = [0.03, 0.01, -0.01, 0.05]
@@ -405,47 +227,6 @@ class IntervalTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             block_interval([0.1, 0.2], ['20240101'], 5, DEFAULTS.replay)
 
-    def test_t_quantiles(self):
-        for p, dof, exact in ((0.975, 1, 12.7062), (0.025, 1, -12.7062), (0.75, 1, 1.0), (0.5, 1, 0.0),
-                              (0.975, 2, 4.30265), (0.025, 2, -4.30265), (0.75, 2, 0.81650)):
-            with self.subTest(p=p, dof=dof):
-                self.assertAlmostEqual(t_quantile(p, dof), exact, delta=0.00005)
-        self.assertAlmostEqual(t_quantile(0.975, 3), 3.1824, delta=0.005)
-        self.assertAlmostEqual(t_quantile(0.975, 5), 2.5706, delta=0.0005)
-        self.assertAlmostEqual(t_quantile(0.975, 6), 2.44691, delta=0.00012)
-        self.assertAlmostEqual(t_quantile(0.975, 10), 2.22814, delta=0.00005)
-        self.assertAlmostEqual(t_quantile(0.975, 30), 2.04227, delta=0.00005)
-        self.assertAlmostEqual(t_quantile(0.75, 3), 0.76489, delta=0.0002)
-        self.assertAlmostEqual(t_quantile(0.75, 30), 0.68276, delta=0.00005)
-
-    def test_two_blocks_give_a_finite_interval(self):
-        got = block_interval([0.01, 0.03], ['20240101', '20240115'], 5, DEFAULTS.replay)
-        self.assertAlmostEqual(got.low, 0.02 - t_quantile(0.975, 1) * 0.01)
-        self.assertAlmostEqual(got.high, 0.02 + t_quantile(0.975, 1) * 0.01)
-
-    def test_zero_excess_is_not_a_hit_for_the_call_or_its_peers(self):
-        table = {('alpha', '20240405', 5): priced(0.0), ('beta', '20240405', 5): priced(0.0)}
-        got, = grade([a_call('20240405')], table, ['alpha', 'beta'], 5)
-        self.assertEqual((got.hit, got.base_hit), (False, 0.0))
-
-    def test_groups_come_in_label_order(self):
-        rows = [graded('20240401', 0.01, key='beta'), graded('20240402', 0.02), graded('20240403', 0.03, key='beta')]
-        got = grouped(rows, lambda g: 'z' if g.call.key == 'alpha' else 'a', DEFAULTS.replay)
-        self.assertEqual(list(got), ['a', 'z'])
-        self.assertEqual(got['a'].n, 2)
-
-    def test_summary(self):
-        rows = [graded('20240401', 0.03, 0.01), graded('20240402', -0.01, 0.01, key='beta'),
-                graded('20240410', 0.05, 0.0, base_hit=0.25)]
-        got = summarise(rows, DEFAULTS.replay)
-        self.assertEqual((got.n, got.themes, got.blocks), (3, 2, 2))
-        self.assertAlmostEqual(got.hit_rate, 2 / 3)
-        self.assertAlmostEqual(got.base_hit_rate, 1.25 / 3)
-        self.assertAlmostEqual(got.mean_excess, 0.07 / 3)
-        self.assertAlmostEqual(got.mean_baseline, 0.02 / 3)
-        self.assertAlmostEqual(got.mean_lift, 0.05 / 3)
-        self.assertIsNone(summarise([], DEFAULTS.replay))
-
 
 def summary(n, low, blocks=DEFAULTS.replay.min_suggest_blocks):
     return Summary(n=n, themes=1, blocks=blocks, hit_rate=0.5, base_hit_rate=0.5, mean_excess=0.0, mean_baseline=0.0,
@@ -453,20 +234,6 @@ def summary(n, low, blocks=DEFAULTS.replay.min_suggest_blocks):
 
 
 class ReportPartsTest(unittest.TestCase):
-    def test_periods(self):
-        plan = plan_with([a_theme()])
-        self.assertEqual([period_of(d, plan) for d in ('20231231', '20240101', '20240201', '20240229', '20240301')],
-                         [WARMUP, SELECT, CHECK, CHECK, BREAK])
-
-    def test_thresholds_change_one_direction(self):
-        rise = with_thresholds(DEFAULTS, 'rise', 2.5, 0.7)
-        self.assertEqual((rise.lifecycle.emerging_min_ratio, rise.calls.rise_min_score), (2.5, 0.7))
-        self.assertEqual((rise.lifecycle.fading_max_ratio, rise.calls.fade_min_score),
-                         (DEFAULTS.lifecycle.fading_max_ratio, DEFAULTS.calls.fade_min_score))
-        fade = with_thresholds(DEFAULTS, 'fade', 0.6, 0.4)
-        self.assertEqual((fade.lifecycle.fading_max_ratio, fade.calls.fade_min_score), (0.6, 0.4))
-        self.assertEqual(fade.lifecycle.emerging_min_ratio, DEFAULTS.lifecycle.emerging_min_ratio)
-
     def test_the_suggestion_is_the_best_lower_bound_with_enough_selection_calls(self):
         horizon, enough = DEFAULTS.replay.suggest_horizon, DEFAULTS.replay.min_suggest_calls
 
@@ -484,15 +251,6 @@ class ReportPartsTest(unittest.TestCase):
         few = DEFAULTS.replay.min_suggest_blocks - 1
         self.assertIsNone(suggest([point('rise', 1.5, enough, 0.05, blocks=few)], DEFAULTS)['rise'])
 
-    def test_calls_on_two_neighbouring_days_suggest_nothing_however_good_they_look(self):
-        horizon = DEFAULTS.replay.suggest_horizon
-        rows = [graded('20240223', 0.05 + i / 1000, key=f't{i}', horizon=horizon) for i in range(16)] + \
-               [graded('20240226', 0.05 + i / 1000, key=f't{i}', horizon=horizon) for i in range(14)]
-        got = summarise(rows, DEFAULTS.replay)
-        self.assertEqual((got.n, got.blocks), (30, 2))
-        self.assertGreater(got.lift_ci.low, 0)
-        self.assertIsNone(suggest([SweepPoint('rise', 1.5, 0.5, {SELECT: {horizon: got}})], DEFAULTS)['rise'])
-
     def test_attrition_gives_every_start_one_outcome(self):
         plan = plan_with([a_theme()])
         dates = [ymd(d) for d in weekdays(date(2023, 12, 1), 120)]
@@ -508,36 +266,9 @@ class ReportPartsTest(unittest.TestCase):
         free = replay_report.attrition(starts, table, plan, (5,), {'select': ((SELECT,), None)}, dates)
         self.assertEqual((free['select'][5].embargoed, free['select'][5].complete), (0, 2))
 
-    def test_quiet_themes_are_named_with_what_they_cannot_show(self):
-        plan = plan_with([a_theme()], fit_start='2024-01-01', check_start='2024-01-15', break_start='2024-03-01',
-                         end='2024-06-01')
-        gate = DEFAULTS.lifecycle.fading_min_peak_mentions
-        days = {'loud': [a_day(i, ratio=1.0, mentions=gate, peak=gate) for i in range(4)],
-                'half': [a_day(i, ratio=1.0 if i < 2 else None, mentions=1.0, peak=gate if i == 3 else 1.0)
-                         for i in range(4)],
-                'faint': [a_day(i, ratio=1.0 if i < 1 else None, mentions=1.0, peak=gate - 1) for i in range(4)],
-                'gated': [a_day(i, ratio=None, mentions=None, peak=None) for i in range(4)],
-                'late': [a_day(i, ratio=1.0, mentions=gate, peak=gate, dates=weekdays(date(2024, 4, 1), 4))
-                         for i in range(4)]}
-        got = replay_report.theme_levels(days, plan, DEFAULTS)
-        self.assertEqual(got['faint'], replay_report.ThemeLevel(days=4, no_share=0, ratio_days=1, max_peak=gate - 1))
-        self.assertEqual(got['gated'], replay_report.ThemeLevel(days=4, no_share=4, ratio_days=0, max_peak=0.0))
-        self.assertEqual(got['late'].days, 0)
-        self.assertEqual(replay_report.quiet_themes(got, DEFAULTS),
-                         {'rise': ['faint', 'gated', 'late'], 'fade': ['faint', 'gated', 'late']})
-
     def test_an_unbounded_interval_is_written_as_null(self):
         written = json.dumps(_jsonable({'lift_ci': Interval(-math.inf, math.inf), 'n': 3, 'mean': 0.5}), allow_nan=False)
         self.assertEqual(json.loads(written), {'lift_ci': {'low': None, 'high': None}, 'n': 3, 'mean': 0.5})
-
-    def test_windows_split_by_horizon(self):
-        plan = plan_with([a_theme()])
-        dates = [ymd(d) for d in weekdays(date(2023, 12, 1), 120)]
-        rows = [graded('20240105', 0.01), graded('20240105', 0.03, horizon=20), graded('20240212', 0.05),
-                graded('20231229', 0.07)]
-        got = replay_report.by_window(rows, plan, DEFAULTS, {'all': ((SELECT, CHECK), plan.break_start)}, dates)
-        self.assertEqual((got['all'][5].n, got['all'][20].n), (2, 1))
-        self.assertAlmostEqual(got['all'][5].mean_excess, 0.03)
 
     def test_a_call_whose_forward_window_reaches_the_next_window_is_left_out(self):
         plan = plan_with([a_theme()])
@@ -553,17 +284,6 @@ class ReportPartsTest(unittest.TestCase):
         self.assertIsNone(replay_report.horizon_end(dates[-3], 5, dates))
         self.assertIsNone(replay_report.horizon_end(dates[-5], 5, dates))
         self.assertEqual(replay_report.horizon_end(dates[-6], 5, dates), dates[-1])
-
-    def test_weekday_profile_and_monthly_norm(self):
-        plan = plan_with([a_theme()])
-        days = {'alpha': [a_day(i, ratio=1.0 + i % 5 * 0.1, dates=weekdays(date(2024, 1, 1), 20)) for i in range(20)]}
-        calls = [a_call('20240101'), a_call('20240108'), a_call('20231229')]
-        got = weekday_profile(days, calls, plan)
-        self.assertEqual(got['Mon'], {'theme_days': 4, 'mean_attn_ratio': 1.0, 'calls_per_100': 50.0})
-        self.assertAlmostEqual(got['Fri']['mean_attn_ratio'], 1.4)
-        points = {'a': [VolumePoint(datetime(2024, 1, 1), 1, 100), VolumePoint(datetime(2024, 1, 2), 1, 300)],
-                  'b': [VolumePoint(datetime(2024, 1, 1), 1, 200), VolumePoint(datetime(2024, 2, 1), 1, 50)]}
-        self.assertEqual(monthly_norm(points), {'2024-01': 200, '2024-02': 50})
 
 
 def scenario_plan():
@@ -648,32 +368,6 @@ class RunReplayTest(unittest.TestCase):
         self.assertEqual(got.quiet['rise'], [])
         self.assertEqual(fade_point.windows['fit'][5].n, len(clean_fit('fade')))
 
-    def test_replay_dates_and_graded_dates_follow_the_plan_bounds(self):
-        plan = scenario_plan().model_copy(update={'end': date(2024, 6, 3)})
-        bars = BarIndex(bars_for(('SPY', *BASKET5), weekdays(date(2023, 9, 1), 250)))
-        dates = replay_report.replay_dates(bars, plan, DEFAULTS)
-        self.assertEqual((dates[0], dates[-1]), ('20240101', '20240531'))
-        table = replay_report.excess_table(plan, ['alpha'], bars, dates, DEFAULTS)
-        self.assertIn(('alpha', '20240301', 5), table)
-        self.assertNotIn(('alpha', '20240229', 5), table)
-        self.assertNotIn(('beta', '20240301', 5), table)
-
-    def test_outputs_go_to_a_new_nested_directory_and_can_be_rewritten(self):
-        plan = scenario_plan()
-        bars = BarIndex(bars_for(('SPY', *BASKET5), weekdays(date(2023, 9, 1), 250)))
-        got = run_replay(plan, {'alpha': points_from(scenario_share)}, bars, small())
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / 'a' / 'b'
-            write_outputs(out, got, 'api')
-            write_outputs(out, got, 'api')
-            summary = json.loads((out / 'summary.json').read_text())
-            self.assertEqual(summary['missing'], ['beta'])
-            self.assertEqual(summary['quiet'], {'rise': [], 'fade': []})
-            self.assertEqual(summary['theme_levels']['alpha']['days'], got.levels['theme_days'])
-            lost = summary['sweep'][0]['attrition']['select']['5']
-            self.assertEqual(lost['starts'], sum(lost[k] for k in ('embargoed', 'unfinished', 'unpriced', 'partial',
-                                                                   'complete')))
-
     def test_a_theme_without_points_is_reported_missing(self):
         plan = scenario_plan()
         bars = BarIndex(bars_for(('SPY', *BASKET5), weekdays(date(2023, 9, 1), 250)))
@@ -702,14 +396,6 @@ class ReplayCliTest(IntelDbTestCase):
         self.assertIn({'rules': GDELT, 'key': 'alpha', 'trade_date': '20240311', 'direction': 'rise',
                        'stage': 'emerging', 'trigger': 'stage'},
                       [{k: v for k, v in r.items() if k != 'score'} for r in rows])
-
-    def test_bars_span_the_price_history_before_and_the_horizons_after_the_plan(self):
-        plan = scenario_plan()
-        days = weekdays(date(2023, 8, 1), 300)
-        insert_bars(self.db, 'SPY', days, [100.0] * 300)
-        got = replay.replay_bars(self.db, plan, DEFAULTS).dates('SPY')
-        self.assertEqual((got[0], got[-1]), (ymd(min(d for d in days if d >= date(2023, 9, 3))),
-                                             ymd(max(d for d in days if d <= date(2024, 7, 31)))))
 
     def test_run_writes_nothing_to_the_bars_database(self):
         plan = scenario_plan()

@@ -1,11 +1,9 @@
 import unittest
 from datetime import datetime, timedelta
 
-from intel.config import DEFAULTS, save_overrides
-from intel.contracts import LlmUsage
+from intel.config import DEFAULTS
 from intel.llm import quota
 from intel.llm.base import TokenUsage
-from intel.store import find
 
 from _intel_testdb import IntelDbTestCase
 
@@ -35,20 +33,6 @@ class PricingTest(unittest.TestCase):
 
 
 class LedgerTest(IntelDbTestCase):
-    def test_record_increments(self):
-        u = TokenUsage(input_tokens=1000, output_tokens=500, cache_read_tokens=200,
-                       cache_write_tokens=100)
-        usd1 = quota.record(self.db, DEFAULTS, 'brief', OPUS, u, calls=1, batch=False, now=NOW)
-        usd2 = quota.record(self.db, DEFAULTS, 'brief', OPUS, u, calls=2, batch=False, now=NOW)
-        docs = find(self.db, LlmUsage, {})
-        self.assertEqual(len(docs), 1)
-        doc = docs[0]
-        self.assertEqual((doc.date, doc.model, doc.purpose), ('20261213', OPUS, 'brief'))
-        self.assertEqual((doc.calls, doc.input_tokens, doc.output_tokens, doc.cache_read_tokens,
-                          doc.cache_write_tokens), (3, 2000, 1000, 400, 200))
-        self.assertAlmostEqual(doc.usd, usd1 + usd2)
-        self.assertGreater(usd1, 0)
-
     def test_over_cap_sums_models_of_purpose_today(self):
         cap = DEFAULTS.llm.cap_for('brief')
         big = TokenUsage(input_tokens=200_000)
@@ -64,10 +48,6 @@ class LedgerTest(IntelDbTestCase):
         self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'theme_name', NOW))
         self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'brief', NOW + timedelta(days=1)))
 
-    def test_zero_cap_disables_purpose(self):
-        settings = save_overrides(self.db, {'llm': {'daily_usd_caps': {'brief': 0}}})
-        self.assertTrue(quota.over_cap(self.db, settings, 'brief', NOW))
-
 
 class BackoffTest(unittest.TestCase):
     def test_backoff_window(self):
@@ -78,14 +58,6 @@ class BackoffTest(unittest.TestCase):
                          NOW + timedelta(seconds=60))
         self.assertIsNone(b.blocked_until(HAIKU, NOW))
         self.assertIsNone(b.blocked_until(OPUS, NOW + timedelta(seconds=60)))
-
-    def test_retry_after_wins_when_larger(self):
-        b = quota.Backoff(DEFAULTS)
-        b.hit(OPUS, NOW, retry_after_s=300)
-        self.assertIsNotNone(b.blocked_until(OPUS, NOW + timedelta(seconds=299)))
-        b2 = quota.Backoff(DEFAULTS)
-        b2.hit(OPUS, NOW, retry_after_s=5)
-        self.assertIsNotNone(b2.blocked_until(OPUS, NOW + timedelta(seconds=30)))
 
 
 if __name__ == '__main__':

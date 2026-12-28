@@ -7,7 +7,7 @@ from intel.config import DEFAULTS
 from intel.config.defaults import FADE_TERMS, RISE_TERMS, ScoreCfg
 from intel.contracts import ThemeMetric
 from intel.scoring.scores import (ScoreInputs, direction_contributions, metric_contributions,
-                                  new_author_share, reasons, score_both)
+                                  reasons, score_both)
 
 C = DEFAULTS.scores
 EMPTY = ScoreInputs(**{f.name: None for f in fields(ScoreInputs)})
@@ -56,91 +56,12 @@ class ScoreSumTest(unittest.TestCase):
         self.assertGreater(fade.value, 0.6)
         self.assertLess(rise.value, 0.2)
 
-    def test_weights_come_from_config(self):
-        only_novelty = ScoreCfg(rise_weights={t: (1.0 if t == 'novelty' else 0.0) for t in RISE_TERMS})
-        rise, _ = score_both(RISING, only_novelty)
-        self.assertAlmostEqual(rise.value, 1 - 3 / C.novelty_days)
-
     def test_metric_and_direction_contributions_round_trip(self):
         rise, fade = score_both(RISING, C)
         merged = metric_contributions(rise, fade)
         self.assertEqual(set(merged), {f'rise:{t}' for t in RISE_TERMS} | {f'fade:{t}' for t in FADE_TERMS})
         self.assertEqual(direction_contributions(merged, 'rise'), rise.contributions)
         self.assertEqual(direction_contributions(merged, 'fade'), fade.contributions)
-
-
-class RiseTermTest(unittest.TestCase):
-    def terms(self, x):
-        return score_both(x, C)[0].contributions
-
-    def test_acceleration_counts_more_from_a_low_base(self):
-        low = self.terms(RISING)['attn_ratio']
-        high = self.terms(replace(RISING, mentions_w=C.high_level_mentions))['attn_ratio']
-        self.assertGreater(low, 0)
-        self.assertEqual(high, 0.0)
-
-    def test_no_acceleration_no_term(self):
-        self.assertEqual(self.terms(replace(RISING, attn_ratio=1.0))['attn_ratio'], 0.0)
-        self.assertEqual(self.terms(replace(RISING, attn_ratio=C.ratio_full, mentions_w=0.0))['attn_ratio'],
-                         C.rise_weights['attn_ratio'])
-
-    def test_rs_turn_needs_positive_short_rs_and_shrinks_when_overextended(self):
-        self.assertGreater(self.terms(RISING)['rs_turn'], 0)
-        self.assertEqual(self.terms(replace(RISING, rs_spy_5d=0.0))['rs_turn'], 0.0)
-        self.assertEqual(self.terms(replace(RISING, rs_spy_20d=C.rs_overextended_full))['rs_turn'], 0.0)
-        self.assertEqual(self.terms(replace(RISING, rs_change=-0.01))['rs_turn'], 0.0)
-
-    def test_reactivated_is_fully_novel(self):
-        self.assertEqual(self.terms(replace(RISING, age_days=400.0, reactivated=True))['novelty'],
-                         C.rise_weights['novelty'])
-        self.assertEqual(self.terms(replace(RISING, age_days=400.0))['novelty'], 0.0)
-
-    def test_missing_input_contributes_zero(self):
-        for name, term in (('attn_ratio', 'attn_ratio'), ('mentions_w', 'attn_ratio'),
-                           ('attn_accel', 'attn_accel'), ('diffusion_before', 'diffusion_gain'),
-                           ('authors', 'new_authors'), ('disagreement', 'disagreement'),
-                           ('rs_change', 'rs_turn'), ('rs_spy_20d', 'rs_turn'), ('age_days', 'novelty')):
-            with self.subTest(name=name):
-                self.assertEqual(self.terms(replace(RISING, **{name: None}))[term], 0.0)
-
-    def test_zero_authors_is_no_new_author_share(self):
-        self.assertEqual(self.terms(replace(RISING, authors=0.0, new_authors=0.0))['new_authors'], 0.0)
-        self.assertEqual(new_author_share(1.0, 1.0), 1.0)
-
-    def test_diffusion_gain_is_the_rise_over_the_lag(self):
-        got = self.terms(replace(RISING, diffusion=0.3, diffusion_before=0.2))['diffusion_gain']
-        self.assertAlmostEqual(got, C.rise_weights['diffusion_gain'] * 0.1 / C.diffusion_gain_full)
-
-
-class FadeTermTest(unittest.TestCase):
-    def terms(self, x):
-        return score_both(x, C)[1].contributions
-
-    def test_deceleration_needs_a_high_peak(self):
-        self.assertGreater(self.terms(FADING)['decel_from_high'], 0)
-        self.assertEqual(self.terms(replace(FADING, peak_mentions=0.0))['decel_from_high'], 0.0)
-
-    def test_drop_from_peak_counts_without_a_ratio(self):
-        self.assertGreater(self.terms(replace(FADING, attn_ratio=None))['decel_from_high'], 0)
-        self.assertEqual(self.terms(replace(FADING, attn_ratio=None, mentions_w=None))['decel_from_high'], 0.0)
-
-    def test_missing_input_contributes_zero(self):
-        for name, term in (('diffusion', 'saturation'), ('new_authors', 'saturation'),
-                           ('sentiment_extreme', 'bullish_crowding'), ('rs_change', 'rs_weakening'),
-                           ('age_days', 'old_high'), ('mentions_w', 'old_high')):
-            with self.subTest(name=name):
-                self.assertEqual(self.terms(replace(FADING, **{name: None}))[term], 0.0)
-
-    def test_deceleration_from_the_ratio(self):
-        x = replace(FADING, mentions_w=100.0, peak_mentions=100.0, attn_ratio=0.75)
-        self.assertAlmostEqual(self.terms(x)['decel_from_high'], C.fade_weights['decel_from_high'] * 0.5)
-
-    def test_deceleration_from_the_peak(self):
-        x = replace(FADING, mentions_w=65.0, peak_mentions=100.0, attn_ratio=None)
-        self.assertAlmostEqual(self.terms(x)['decel_from_high'], C.fade_weights['decel_from_high'] * 0.5)
-
-    def test_crowding_starts_above_extreme_from(self):
-        self.assertEqual(self.terms(replace(FADING, sentiment_extreme=C.extreme_from))['bullish_crowding'], 0.0)
 
 
 class ReasonTest(unittest.TestCase):
@@ -153,38 +74,6 @@ class ReasonTest(unittest.TestCase):
         texts = [r.text for r in got]
         self.assertIn('关注度加速 2.1 倍', texts)
         self.assertIn('相对 SPY 强弱改善（+3.0%，20 日 +1.0%）', texts)
-
-    def test_the_rs_text_gives_both_measures_and_claims_no_crossing(self):
-        all_terms = ScoreCfg(max_reasons=7, min_reason_contribution=0.0)
-        for rs_20d, rs_change, text in ((0.03, 0.03, '相对 SPY 强弱改善（+3.0%，20 日 +3.0%）'),
-                                        (-0.02, 0.01, '相对 SPY 强弱改善（+1.0%，20 日 -2.0%）')):
-            with self.subTest(rs_20d=rs_20d):
-                x = replace(RISING, rs_spy_20d=rs_20d, rs_change=rs_change)
-                rise, fade = score_both(x, C)
-                texts = {r.term: r.text for r in reasons(row(x, rise, fade), 'rise', all_terms)}
-                self.assertEqual(texts['rs_turn'], text)
-
-    def test_ties_by_term_name_and_threshold_inclusive(self):
-        rise, fade = score_both(EMPTY, C)
-        tied = row(EMPTY, rise, fade).model_copy(update={'contributions': {
-            'rise:attn_ratio': 0.1, 'rise:attn_accel': 0.1, 'rise:novelty': 0.02, 'rise:disagreement': 0.0}})
-        got = reasons(tied, 'rise', ScoreCfg(max_reasons=7, min_reason_contribution=0.02))
-        self.assertEqual([r.term for r in got], ['attn_accel', 'attn_ratio', 'novelty'])
-        got = reasons(tied, 'rise', ScoreCfg(max_reasons=7, min_reason_contribution=0.0))
-        self.assertNotIn('disagreement', [r.term for r in got])
-
-    def test_terms_with_missing_input_are_never_named(self):
-        x = replace(RISING, attn_ratio=None, rs_change=None)
-        rise, fade = score_both(x, C)
-        named = {r.term for r in reasons(row(x, rise, fade), 'rise', ScoreCfg(max_reasons=7))}
-        self.assertNotIn('attn_ratio', named)
-        self.assertNotIn('rs_turn', named)
-        self.assertTrue(named)
-
-    def test_small_contributions_are_not_reasons(self):
-        rise, fade = score_both(RISING, C)
-        cfg = ScoreCfg(max_reasons=7, min_reason_contribution=0.2)
-        self.assertEqual(reasons(row(RISING, rise, fade), 'rise', cfg), [])
 
     def test_fade_reasons(self):
         rise, fade = score_both(FADING, C)

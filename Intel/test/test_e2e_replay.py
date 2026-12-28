@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import sys
 from datetime import date, datetime, timedelta
 from unittest import TestCase
 

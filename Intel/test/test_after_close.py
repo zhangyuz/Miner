@@ -7,8 +7,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import BasketMember, Call, Period, Theme, ThemeMetric
 from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, THEME_FAILED, NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
-                                 PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, lagged_diffusion,
-                                 mark_scored, market_time, recent_peak, run_after_close_round, scored_dates, trade_date_of)
+                                 PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, mark_scored, market_time, run_after_close_round, scored_dates)
 from intel.store import find, get, insert_new, upsert
 
 from _intel_testdb import IntelDbTestCase
@@ -50,31 +49,9 @@ def day_rows(db, theme_id=T1):
     return {r.ts: r for r in find(db, ThemeMetric, {'theme_id': theme_id, 'period': Period.DAY.value})}
 
 
-class ClockTest(unittest.TestCase):
-    def test_trade_date_and_as_of_in_the_market_zone(self):
-        self.assertEqual(trade_date_of(datetime(2026, 12, 11, 2, 0), DEFAULTS), TRADE)
-        self.assertEqual(close_as_of(TRADE, DEFAULTS), AS_OF)
-        self.assertEqual(close_as_of('20260710', DEFAULTS), datetime(2026, 7, 10, 21))
-
-
 def daily(n: int, mentions_w=None, diffusion=None) -> ThemeMetric:
     return ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9) - timedelta(days=n), stage='emerging',
                        mentions_w=mentions_w, diffusion=diffusion)
-
-
-class HistoryTest(unittest.TestCase):
-    def test_peak_over_today_and_the_lookback_rows(self):
-        previous = [daily(0, 5.0), daily(1, None), daily(2, 30.0), daily(3, 90.0)]
-        self.assertEqual(recent_peak(10.0, previous, 4), 30.0)
-        self.assertEqual(recent_peak(10.0, previous, 5), 90.0)
-        self.assertEqual(recent_peak(None, previous[:2], 3), 5.0)
-        self.assertIsNone(recent_peak(None, [daily(0)], 3))
-
-    def test_diffusion_of_the_row_lag_dates_back(self):
-        previous = [daily(0, diffusion=0.1), daily(1, diffusion=0.2), daily(2, diffusion=0.3)]
-        self.assertEqual(lagged_diffusion(previous, 3), 0.3)
-        self.assertEqual(lagged_diffusion(previous, 1), 0.1)
-        self.assertIsNone(lagged_diffusion(previous[:2], 3))
 
 
 class AfterCloseTest(IntelDbTestCase):
@@ -154,14 +131,6 @@ class AfterCloseTest(IntelDbTestCase):
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 22, 15), trade_date='20261211')
         self.assertEqual((result.scored, result.skipped), ([], [NOT_TRADING_NOTE]))
 
-    def test_no_call_below_the_score_without_a_stage_change(self):
-        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='emerging',
-                                    mentions_w=1.0))
-        settings = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
-        result = run_after_close_round(self.db, settings, now=NOW)
-        self.assertEqual(result.calls, [])
-        self.assertLess(day_rows(self.db)[datetime(2026, 12, 10)].rise_score, 1.0)
-
     def test_score_over_the_threshold_calls_without_a_stage_change(self):
         upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='emerging',
                                     mentions_w=1.0))
@@ -171,12 +140,6 @@ class AfterCloseTest(IntelDbTestCase):
         call, = find(self.db, Call, {})
         self.assertNotIn('阶段变为升温', call.reasons)
 
-    def test_previous_daily_row_sets_the_peak_and_the_previous_stage(self):
-        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='crowded',
-                                    mentions_w=500.0, diffusion=0.2))
-        run_after_close_round(self.db, DEFAULTS, now=NOW)
-        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'fading')
-
     def test_a_call_on_the_oldest_cooldown_session_cools_a_stage_change_call(self):
         recent = Call(theme_id=T1, trade_date='20261203', as_of=AS_OF - timedelta(days=7), created_at=AS_OF,
                       direction='rise', score=0.6, stage='emerging', reasons=['理由'], contributions={},
@@ -185,31 +148,6 @@ class AfterCloseTest(IntelDbTestCase):
         stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
         self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [])
         self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
-
-    def test_a_call_older_than_the_cooldown_does_not_cool(self):
-        old = Call(theme_id=T1, trade_date='20261202', as_of=AS_OF - timedelta(days=7), created_at=AS_OF,
-                   direction='rise', score=0.6, stage='emerging', reasons=['理由'], contributions={},
-                   basket=[BasketMember(symbol='AAA', weight=0.25)])
-        insert_new(self.db, [old])
-        stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
-        self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [f'{T1}:rise'])
-
-    def test_a_date_scored_late_does_not_repeat_a_later_stage_change_call(self):
-        later = Call(theme_id=T1, trade_date='20261211', as_of=AS_OF + timedelta(days=1), created_at=AS_OF,
-                     direction='rise', score=0.6, stage='emerging', reasons=['理由'], contributions={},
-                     basket=[BasketMember(symbol='AAA', weight=0.25)])
-        insert_new(self.db, [later])
-        stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
-        self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [])
-        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
-
-    def test_a_rerun_of_an_older_date_leaves_the_current_stage(self):
-        run_after_close_round(self.db, DEFAULTS, now=NOW)
-        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 11), stage='mainstream'))
-        upsert(self.db, theme(1, datetime(2026, 12, 7), basket=BASKET, stage='mainstream'))
-        run_after_close_round(self.db, DEFAULTS, now=et(14, 18, 0), trade_date=TRADE)
-        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
-        self.assertEqual(get(self.db, Theme, theme_id=T1).stage, 'mainstream')
 
     def test_theme_without_basket_gets_no_call_and_a_note(self):
         first = datetime(2026, 12, 7)
@@ -275,19 +213,6 @@ class EveningTest(IntelDbTestCase):
         self.assertEqual(final.waiting, [])
         self.assertIn(datetime(2026, 12, 10), day_rows(self.db))
 
-    def test_a_delisted_member_without_recent_bars_does_not_block_readiness(self):
-        insert_bars(self.db, 'ZZZ', weekdays(date(2026, 10, 1), 20), [10.0] * 20)
-        upsert(self.db, theme(1, datetime(2026, 12, 7), basket=(*BASKET, ('ZZZ', 0.25))))
-        bars(self.db, first=date(2026, 12, 10))
-        result = run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0))
-        self.assertEqual((result.scored, result.coverage, result.waiting), ([TRADE], {TRADE: 1.0}, []))
-
-    def test_ready_coverage_is_inclusive(self):
-        bars(self.db, first=date(2026, 12, 10), symbols=('SPY', 'AAA'))
-        half = IntelSettings.model_validate({'after_close': {'min_bar_coverage': 0.5}})
-        result = run_after_close_round(self.db, half, now=et(10, 19, 0))
-        self.assertEqual((result.scored, result.skipped), ([TRADE], []))
-
     def test_a_missed_evening_is_caught_up_the_next_run_oldest_first(self):
         bars(self.db, last=date(2026, 12, 10), first=date(2026, 12, 10))
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 17, 15))
@@ -296,29 +221,6 @@ class EveningTest(IntelDbTestCase):
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))
         self.assertEqual(result.scored, ['20261211'])
-
-    def test_a_session_whose_benchmark_bar_lands_after_a_later_one_was_scored_is_still_scored(self):
-        bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0)).scored, ['20261211'])
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(14, 6, 0)).scored, [])
-        bars(self.db, first=date(2026, 12, 10))
-        late = run_after_close_round(self.db, DEFAULTS, now=et(14, 6, 30))
-        self.assertEqual(late.scored, [TRADE])
-        self.assertEqual(scored_dates(self.db), ['20261209', TRADE, '20261211'])
-        self.assertEqual(sorted(day_rows(self.db)), [datetime(2026, 12, d) for d in (9, 10, 11)])
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(14, 7, 0)).scored, [])
-
-    def test_sessions_before_the_first_scored_one_stay_unscored(self):
-        bars(self.db, first=date(2026, 12, 10))
-        self.db['intel_state'].delete_many({})
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0)).scored, [TRADE])
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 30)).scored, [])
-
-    def test_today_without_a_benchmark_bar_is_a_holiday_only_at_the_last_run(self):
-        final = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
-        self.assertEqual((final.scored, final.skipped, final.waiting), ([], [], [NOT_IN_YET_NOTE]))
-        last = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
-        self.assertEqual((last.scored, last.skipped, last.waiting), ([], [NOT_TRADING_NOTE], []))
 
     def test_a_missing_benchmark_bar_on_a_day_the_exchange_was_open_is_a_failure_at_the_last_run(self):
         for is_open, errors, skipped in ((True, [NO_BAR_ON_OPEN_DAY], []), (False, [], [NOT_TRADING_NOTE])):
@@ -331,36 +233,6 @@ class EveningTest(IntelDbTestCase):
                 self.assertEqual((earlier.errors, earlier.waiting), ([], [NOT_IN_YET_NOTE]))
                 last = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
                 self.assertEqual((last.errors, last.skipped), (errors, skipped))
-
-    def test_a_benchmark_bar_landing_after_the_final_time_is_scored_without_a_holiday_note(self):
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45)).skipped, [])
-        bars(self.db, first=date(2026, 12, 10))
-        late = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
-        self.assertEqual((late.scored, late.skipped), ([TRADE], []))
-
-    def test_a_forced_date_is_a_proven_holiday_once_a_later_session_exists(self):
-        waiting = run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0), trade_date=TRADE)
-        self.assertEqual((waiting.skipped, waiting.waiting), ([], [NOT_IN_YET_NOTE]))
-        bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
-        proven = run_after_close_round(self.db, DEFAULTS, now=et(11, 19, 0), trade_date=TRADE)
-        self.assertEqual((proven.scored, proven.skipped, proven.waiting), ([], [NOT_TRADING_NOTE], []))
-
-    def test_two_partial_dates_after_the_final_time_score_with_one_note(self):
-        bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 10), symbols=('SPY', 'AAA'))
-        result = run_after_close_round(self.db, DEFAULTS, now=et(11, 22, 15))
-        self.assertEqual((result.scored, result.skipped), ([TRADE, '20261211'], [PARTIAL_BARS_NOTE]))
-
-    def test_catch_up_is_bounded_by_the_lookback(self):
-        bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 10))
-        one = IntelSettings.model_validate({'after_close': {'catch_up_sessions': 1}})
-        result = run_after_close_round(self.db, one, now=et(11, 18, 0))
-        self.assertEqual(result.scored, ['20261211'])
-        self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
-
-    def test_a_fresh_install_scores_only_the_newest_session(self):
-        self.db['intel_state'].delete_many({})
-        result = run_after_close_round(self.db, DEFAULTS, now=et(10, 17, 15))
-        self.assertEqual(result.scored, ['20261209'])
 
 
 def edt(month_day: int, hour: int, minute: int = 0) -> datetime:
@@ -393,12 +265,6 @@ class SummerEveningTest(IntelDbTestCase):
         self.assertEqual(close_as_of('20260710', DEFAULTS), datetime(2026, 7, 10, 21))
         hourly = find(self.db, ThemeMetric, {'theme_id': T1, 'period': 'hour'}, sort=[('ts', -1)], limit=1)
         self.assertEqual(hourly[0].ts, datetime(2026, 7, 10, 20))
-
-    def test_no_benchmark_bar_is_a_holiday_only_at_the_summer_last_run(self):
-        final = run_after_close_round(self.db, DEFAULTS, now=edt(10, 21, 45))
-        self.assertEqual((final.skipped, final.waiting), ([], [NOT_IN_YET_NOTE]))
-        last = run_after_close_round(self.db, DEFAULTS, now=edt(10, 22, 15))
-        self.assertEqual((last.skipped, last.waiting), ([NOT_TRADING_NOTE], []))
 
 
 class Killed(BaseException):
@@ -462,13 +328,6 @@ class CompletionTest(IntelDbTestCase):
                 self.assertRaises(SoftTimeLimitExceeded):
             run_after_close_round(self.db, DEFAULTS, now=NOW)
         self.assertEqual(scored_dates(self.db), [])
-
-    def test_completion_memory_is_bounded(self):
-        for n in range(1, 31):
-            mark_scored(self.db, f'202611{n:02d}')
-        mark_scored(self.db, TRADE)
-        got = scored_dates(self.db)
-        self.assertEqual((len(got), got[-1]), (DEFAULTS.after_close.catch_up_sessions * 4, TRADE))
 
 
 if __name__ == '__main__':

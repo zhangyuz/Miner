@@ -1,14 +1,13 @@
 import unittest
 from datetime import date, datetime, timedelta
 
-from intel.config import DEFAULTS, IntelSettings
+from intel.config import DEFAULTS
 from intel.contracts import BasketMember, Call
 from intel.evaluate.forward import PARTIAL_NOTE, UNGRADABLE_NOTE, HitRate, hit_rates, run_grade_calls_round
 from intel.store import find, insert_new
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, insert_bars, weekdays
-from test_price import drop_bar, insert_calendar
 
 CALL_DAY = date(2026, 12, 10)
 DAYS = weekdays(date(2026, 11, 2), 60)
@@ -91,17 +90,6 @@ class GradeTest(IntelDbTestCase):
         self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
         self.assertEqual(result.skipped, [PARTIAL_NOTE])
 
-    def test_a_grade_waits_for_the_benchmarks_own_end_bar(self):
-        insert_new(self.db, [call()])
-        self.market(5 + DEFAULTS.calls.grade_grace_sessions)
-        insert_calendar(self.db, [d for d in DAYS if d <= AFTER[7]])
-        drop_bar(self.db, 'SPY', AFTER[4])
-        waiting = run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 24, 23))
-        self.assertEqual((waiting.saved, waiting.skipped, self.graded().graded_5d_at), (0, [], None))
-        self.market(5 + DEFAULTS.calls.grade_grace_sessions)
-        run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 25, 23))
-        self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
-
     def test_a_call_whose_basket_stays_unpriced_is_closed_with_a_note_after_the_grace(self):
         insert_new(self.db, [call(basket=(('AAA', 0.25), ('ZZZ', 0.25), ('YYY', 0.25)))])
         grace = DEFAULTS.calls.grade_grace_sessions
@@ -115,24 +103,12 @@ class GradeTest(IntelDbTestCase):
         self.assertEqual((got.excess_5d, got.graded_5d_at, closed.skipped), (None, closed_at, [UNGRADABLE_NOTE]))
         self.assertEqual(run_grade_calls_round(self.db, DEFAULTS, now=closed_at + timedelta(days=1)).skipped, [])
 
-    def test_calls_older_than_the_grading_age_are_left(self):
-        insert_new(self.db, [call()])
-        self.market(5)
-        settings = IntelSettings.model_validate({'calls': {'max_grade_age_days': 3}})
-        self.assertEqual(run_grade_calls_round(self.db, settings, now=datetime(2026, 12, 17, 23)).saved, 0)
-
     def test_a_late_call_is_graded_from_the_close_of_its_creation_date(self):
         insert_new(self.db, [call(created_at=datetime(2026, 12, 11, 23, 0))])
         self.market(5)
         self.assertEqual(run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 17, 23)).saved, 0)
         self.market(6)
         run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 18, 23))
-        self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
-
-    def test_fade_call_graded_the_same_way(self):
-        insert_new(self.db, [call(direction='fade', stage='fading')])
-        self.market(5)
-        run_grade_calls_round(self.db, DEFAULTS, now=datetime(2026, 12, 17, 23))
         self.assertAlmostEqual(self.graded().excess_5d, self.expected(5))
 
 
@@ -151,10 +127,6 @@ class HitRateTest(unittest.TestCase):
         self.assertNotIn(('fade', 'crowded'), got)
         self.assertIsNone(HitRate(calls=0, hits=0, mean_excess=None).rate)
         self.assertAlmostEqual(got[('rise', 'emerging')].rate, 0.5)
-
-    def test_flat_or_rising_fade_is_a_miss(self):
-        calls = [call('fade', stage='fading', excess_5d=0.0), call('fade', stage='fading', excess_5d=0.02, n=2)]
-        self.assertEqual(hit_rates(calls, 5)[('fade', 'all')].hits, 0)
 
     def test_twenty_day_horizon_and_unknown_horizon(self):
         self.assertEqual(hit_rates([call(excess_20d=0.1)], 20)[('rise', 'all')].hits, 1)

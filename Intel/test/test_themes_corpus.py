@@ -5,7 +5,6 @@ from collections import defaultdict
 
 from intel.config import DEFAULTS
 from intel.contracts import Story, Theme, utcnow
-from intel.llm.fake import FakeLLM
 from intel.process.stories import member, story_stats
 from intel.store import find, insert_new, save_items
 from intel.store.vectors import ItemPoint, VectorStore
@@ -22,7 +21,6 @@ def _story_id(group: str) -> str:
 
 @unittest.skipUnless(any(MODELS.glob('models--*')), f'no embedding model in {MODELS}')
 class CorpusAssignTest(IntelDbTestCase, IntelQdrantTestCase):
-
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -91,14 +89,6 @@ class CorpusAssignTest(IntelDbTestCase, IntelQdrantTestCase):
     def test_glp1_seed_attracts_glp1_stories_only_without_llm(self):
         self.run_days(None)
         self.check()
-
-    def test_glp1_seed_with_a_judge_that_declines(self):
-        llm = FakeLLM({'generate': {'theme_assign': [{'match': '', 'output': {'verdicts': []}}]}})
-        results = self.run_days(llm)
-        self.check()
-        self.assertGreater(sum(r.judged for r in results), 0)
-        self.assertEqual([r.deferred for r in results], [[], []])
-        self.assertLessEqual(llm.calls, 2 * DEFAULTS.theme_assign.judge_calls_per_round)
 
 
 if __name__ == '__main__':

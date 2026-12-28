@@ -92,13 +92,13 @@ class TestBreakingCorpus(IntelDbTestCase):
                 asked += 1
         self.assertGreaterEqual(asked, 3)
 
-        calls = self.client.calls
         sent = len(self.sender.sent)
         by_round = self.replay(BreakingMemory())
         self.assertEqual(len(find(self.db, Alert, {})), 1)
         self.assertEqual(len(get(self.db, Alert, alert_id=alert.alert_id).updates), len(alert.updates))
         self.assertTrue(all(not a and not x and not u for a, x, u in by_round.values()))
         self.assertEqual(len(self.sender.sent), sent)
+
 
 if __name__ == '__main__':
     unittest.main()

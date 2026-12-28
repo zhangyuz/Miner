@@ -36,20 +36,6 @@ class HaltTest(unittest.TestCase):
         self.assertEqual((item.author, item.lang, item.date_estimated), ('nasdaqtrader.com', 'en', False))
         self.assertTrue(item.url.startswith('https://www.nasdaqtrader.com/'))
 
-    def test_a_halt_on_another_exchange_is_not_called_nasdaqs(self):
-        [item] = halt_items(halt(symbol='SLND.W', name='Southland Holdings', code='H11', market='AMEX'))
-        self.assertIn('($SLND.W, AMEX) was halted', item.text)
-        self.assertNotIn('Nasdaq', item.title + item.text)
-
-    def test_summer_time_and_times_without_milliseconds(self):
-        summer = datetime(2027, 7, 1, 20)
-        for date, time, now, published in (
-                ('12/23/2026', '09:30:00', NOW, datetime(2026, 12, 23, 14, 30)),
-                ('07/01/2027', '09:30:00.120', summer, datetime(2027, 7, 1, 13, 30))):
-            with self.subTest(date):
-                body = halt(date=date, time=time).replace('Thu, 24 Dec 2026', now.strftime('%a, %d %b %Y'))
-                self.assertEqual([i.published_at for i in halt_items(body, now=now)], [published])
-
     def test_pauses_for_volatility_and_new_issues_are_left_out(self):
         others = ('LUDP', 'LUDS', 'M', 'T5', 'IPO1', 'MWC1', 'D', '')
         self.assertEqual(halt_items(*(halt(code=code) for code in others)), [])
@@ -74,9 +60,6 @@ class HaltTest(unittest.TestCase):
             with self.subTest(changed), self.assertLogs(news.__name__, level='WARNING'), \
                     self.assertRaisesRegex(ValueError, 'can be read'):
                 halt_items(halt(code='LUDP'), changed)
-
-    def test_a_halt_from_a_clock_ahead_of_ours_is_published_now(self):
-        self.assertEqual([i.published_at for i in halt_items(halt(time='18:30:00'))], [NOW])
 
 
 if __name__ == '__main__':

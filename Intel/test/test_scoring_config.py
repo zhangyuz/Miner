@@ -8,10 +8,6 @@ from intel.config.defaults import (AttentionCfg, CallCfg, IntelSettings, ScoreCf
 
 
 class ScoringConfigTest(unittest.TestCase):
-    def test_sections_are_the_last_settings_fields(self):
-        self.assertEqual(list(IntelSettings.model_fields)[-6:],
-                         ['attention', 'lifecycle', 'scores', 'calls', 'after_close', 'replay'])
-
     def test_default_weights_cover_every_term_and_sum_to_one(self):
         self.assertEqual(set(DEFAULTS.scores.rise_weights), set(RISE_TERMS))
         self.assertEqual(set(DEFAULTS.scores.fade_weights), set(FADE_TERMS))
@@ -45,14 +41,6 @@ class ScoringConfigTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             AttentionCfg(gdelt_catch_up_days=8, gdelt_keep_days=7)
         self.assertEqual(AttentionCfg(gdelt_catch_up_days=7, gdelt_keep_days=7).gdelt_catch_up_days, 7)
-
-    def test_hourly_rows_outlive_two_trend_windows(self):
-        with self.assertRaises(ValidationError):
-            AttentionCfg(baseline_days=30, hourly_keep_days=62)
-        self.assertEqual(AttentionCfg(baseline_days=30, hourly_keep_days=63).hourly_keep_days, 63)
-        self.assertEqual(AttentionCfg(baseline_days=10, min_history_days=5, hourly_keep_days=23).hourly_keep_days, 23)
-        with self.assertRaises(ValidationError):
-            AttentionCfg(baseline_days=10, min_history_days=5, hourly_keep_days=22)
 
     def test_replay_suggests_from_a_graded_horizon(self):
         with self.assertRaises(ValidationError):

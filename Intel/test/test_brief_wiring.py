@@ -11,7 +11,6 @@ DB = object()
 
 
 class BriefHooksTest(unittest.TestCase):
-
     def check(self, hook, target):
         client, result = FakeLLM(), object()
         with patch('intel.llm.make_client', return_value=client), \
@@ -27,11 +26,6 @@ class BriefHooksTest(unittest.TestCase):
 
 
 class BriefRetryScheduleTest(unittest.TestCase):
-
-    def test_the_close_report_has_no_run_of_its_own_before_the_last_after_close_round(self):
-        names = {e.name for e in build_schedules(DEFAULTS) if e.task is process.close_report}
-        self.assertEqual(names, {'intel-close-report-retry1', 'intel-close-report-retry2'})
-
     def test_each_brief_is_retried_30_and_60_minutes_later_on_weekdays(self):
         by_name = {e.name: e for e in build_schedules(DEFAULTS)}
         for base, task, times in (

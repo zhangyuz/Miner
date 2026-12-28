@@ -162,13 +162,14 @@ class TestRule(BreakingTestCase):
         marked = [self.story([self.item('alone', -45, ann=ann())]),
                   self.story([self.item('slow.example.com', 0, source='rss:slow', ann=ann())])]
         self.story([self.item('ordinary', 0, ann=ann(candidate=False))])
-        self.story([self.item('unread', 0)])
+        self.story([self.item('ordinary too', 0, ann=ann(candidate=False)), self.item('unread', 1)])
         self.story([self.item('late', -55, ann=ann())])
         self.story([self.item('echo', 0, ann=ann(), retweeted_id='x:1')])
         client = llm()
         self.go(client)
         self.assertCountEqual(self.alerted(), marked)
         self.assertEqual((client.calls, {p.trigger for p in self.sender.sent}), (2, {'flash'}))
+        self.assertTrue(all('authors_in_15_min="1"' in prompt for _, prompt in client.requests))
 
     def test_a_single_post_that_was_rejected_is_judged_again_when_several_authors_follow(self):
         sid, client = self.story([self.item('alone', 0, ann=ann())]), llm(('', NO))
@@ -228,6 +229,15 @@ class TestRule(BreakingTestCase):
         self.assertIn('(2 more items not shown)', prompt)
         first = self.alerted()[0]
         self.assertIn(f'story_id: {first}; alerted_at: 2026-12-09T13:40:00Z; title: {YES["title_zh"]}', prompt)
+
+    def test_the_prompt_shows_every_alert_of_the_day(self):
+        told = [self.story([self.item(f'old{k}', -600)]) for k in range(30)]
+        insert_new(self.db, [Alert(alert_id=f'breaking:{sid}', kind='breaking', ref_id=sid, status='sent', sent_at=T0,
+                                   created_at=T0 - timedelta(hours=10)) for sid in told])
+        self.burst(3)
+        client = llm(('', NO))
+        self.go(client)
+        self.assertEqual([sid for sid in told if f'story_id: {sid};' not in client.requests[0][1]], [])
 
 
 class TestJudging(BreakingTestCase):
@@ -319,7 +329,8 @@ class TestWithoutTheModel(BreakingTestCase):
                  True),
                 ('irrelevant', [self.item(f'd{k}', k, ann=ann(relevant=False)) for k in range(5)], False),
                 ('a flash source alone', [self.item('f', 0, source='rss:flash')], False),
-                ('a marked post alone', [self.item('g', 0, ann=ann())], False)):
+                ('a marked post and a news site', [self.item('g', 0, ann=ann()), self.item('n', 1, source='rss:slow')],
+                 False)):
             with self.subTest(name):
                 self.clear()
                 sid = self.story(items)
@@ -352,6 +363,18 @@ class TestWithoutTheModel(BreakingTestCase):
             self.assertEqual(result.skipped, [RETRY_NOTE] if n <= MAX_JUDGMENTS_PER_STORY else [])
         self.assertEqual(client.calls, 2 * MAX_JUDGMENTS_PER_STORY)
         self.assertIsNotNone(self.get_story(flash).breaking_checked_at)
+
+    def test_a_single_post_whose_judgments_failed_does_not_silence_the_burst_that_follows(self):
+        down = llm(refuse=['breaking_confirm'])
+        for name, client, authors in (('the model is back', llm(), 4), ('it still fails', down, 5)):
+            with self.subTest(name):
+                self.clear()
+                sid = self.story([self.item('alone', 0, ann=ann())])
+                for n in range(MAX_JUDGMENTS_PER_STORY + 1):
+                    self.go(down, n)
+                self.burst(authors, start=10, sid=sid)
+                self.go(client, 15)
+                self.assertEqual(self.alerted(), [sid])
 
     def test_a_story_rejected_hours_ago_gets_no_more_failed_judgments_than_a_new_one(self):
         sid = self.burst(3)

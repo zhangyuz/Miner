@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import unittest
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from unittest import mock
 
@@ -101,6 +102,13 @@ class RenderTest(unittest.TestCase):
         self.assertEqual((unsure.subject, unsure.text.splitlines()[1]),
                          ('【突发·未确认】传闻', '突发 · 未确认 · 12-09 08:35 ET'))
         self.assertNotIn('发生什么', unsure.text)
+
+    def test_a_breaking_mail_says_when_only_one_author_reports_it(self):
+        sent = payload(title_zh='传闻', breaking_confirmed_at=OPEN)
+        alone = replace(sent, trigger='flash', story=sent.story.model_copy(update={'author_count': 1}))
+        lines = render_breaking(alone).text.splitlines()
+        self.assertEqual((lines[1], lines[-3]), ('突发 · 单一来源 · 12-09 08:35 ET',
+                                                 '首次 12-09 08:30 ET · 1 位作者 · 由单条快讯触发'))
 
     def test_a_breaking_mail_does_not_repeat_what_another_source_says(self):
         posts = [item(f'x:{n}', author=who, text=text) for n, (who, text) in enumerate([

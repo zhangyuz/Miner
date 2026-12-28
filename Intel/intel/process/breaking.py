@@ -29,7 +29,6 @@ MAX_JUDGMENTS_PER_ROUND = 5
 UNCONFIRMED_MIN_FAMILIES = 2
 UNCONFIRMED_MAX_PER_HOUR = 3
 KNOWN_ALERTS_HOURS = 24
-KNOWN_ALERTS_SHOWN = 20
 SENT_WITHIN = timedelta(minutes=30)
 TITLE_CHARS = 60
 REASON_CHARS = 200
@@ -178,8 +177,9 @@ class _Round:
         checked = story.breaking_checked_authors
         if story.breaking_checked_at is None or self.now - story.breaking_checked_at >= JUDGED_AGAIN_AFTER:
             return True
-        return story.breaking_check_requests < MAX_JUDGMENTS_PER_STORY and (
-            checked < self.cfg.min_authors <= authors or authors >= checked + JUDGED_AGAIN_WITH_MORE_AUTHORS)
+        return checked < self.cfg.min_authors <= authors or (
+            story.breaking_check_requests < MAX_JUDGMENTS_PER_STORY
+            and authors >= checked + JUDGED_AGAIN_WITH_MORE_AUTHORS)
 
     def candidates(self) -> list[_Candidate]:
         burst = self.now - timedelta(minutes=self.cfg.window_minutes) - BURST_LAG
@@ -197,13 +197,12 @@ class _Round:
             if (many or story.story_id in flash) and self._to_be_judged(story, peak):
                 since = burst if many else flash[story.story_id]
                 event_first = sorted(items, key=lambda i: i.published_at < since)
-                out.append(_Candidate(story, event_first, peak, AUTHORS if many else FLASH, since))
+                out.append(_Candidate(story, event_first, max(peak, 1), AUTHORS if many else FLASH, since))
         return sorted(out, key=lambda c: (c.trigger != AUTHORS, -c.peak, -c.story.last_seen.timestamp()))
 
     def _known_events(self) -> list[tuple[datetime, Story]]:
-        recent = [(a.created_at, get(self.db, Story, story_id=story_id)) for story_id, a in self.alerts.items()
-                  if self.now - a.created_at <= timedelta(hours=KNOWN_ALERTS_HOURS)]
-        return sorted(recent, key=lambda pair: pair[0], reverse=True)[:KNOWN_ALERTS_SHOWN]
+        return [(a.created_at, get(self.db, Story, story_id=story_id)) for story_id, a in self.alerts.items()
+                if self.now - a.created_at <= timedelta(hours=KNOWN_ALERTS_HOURS)]
 
     def _forget_the_last_episode(self, cand: _Candidate) -> _Candidate:
         checked_at = cand.story.breaking_checked_at

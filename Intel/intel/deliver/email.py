@@ -49,7 +49,7 @@ def _headline(item: Item) -> str:
 
 def render_breaking(payload: BreakingPayload) -> Rendered:
     story = payload.story
-    sure = '已确认' if story.breaking_confirmed_at else '未确认'
+    sure = '未确认' if not story.breaking_confirmed_at else '单一来源' if story.author_count == 1 else '已确认'
     facts = (('发生什么', cut(story.breaking_what, TEXT_CHARS)), ('为何重要', cut(story.breaking_reason, TEXT_CHARS)),
              ('相关股票', tickers_line(shared_tickers(payload.items))))
     posts = distinct(payload.items, _headline)[:ITEMS_PER_ALERT]

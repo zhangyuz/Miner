@@ -103,8 +103,7 @@ class DiscordSender:
         self._post = post or poster(config)
 
     def send(self, payload: BreakingPayload) -> bool:
-        return self._post('breaking',
-                          plain(render_breaking(payload).text), f'{payload.alert_id}:{payload.update_text}').ok
+        return self._post('breaking', plain(render_breaking(payload).text), payload.alert_id).ok
 
 
 @dataclass(frozen=True)

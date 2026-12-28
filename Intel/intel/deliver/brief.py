@@ -1,16 +1,19 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime, timedelta
+from itertools import starmap
 
 from pymongo.database import Database
 
 from intel.config import IntelSettings
-from intel.contracts import (Alert, AlertKind, Call, Direction, Item, Period, Stance, Story, Theme, ThemeMetric,
-                             ThemeStage, ThemeStatus, YoutubeVideo)
+from intel.contracts import (Alert, AlertKind, Call, Direction, Item, ItemKind, Period, Stance, Story, Theme,
+                             ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
-from intel.deliver.render import TEXT_CHARS, TITLE_CHARS, Block, Section, cut, kinds_zh, tickers_line, time_et
+from intel.deliver.render import TEXT_CHARS, TITLE_CHARS, Block, Section, cut, kinds_zh, repeats, tickers_line, time_et
 from intel.process.breaking import BURST_LAG
+from intel.process.stories import author_key
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
 from intel.scoring.scores import reasons
@@ -23,9 +26,8 @@ MAX_VIDEOS = 5
 MAX_THEMES = 10
 MAX_CALLS = 10
 ITEMS_PER_STORY = 3
-ITEMS_SCANNED = 50
 SUMMARY_CHARS = 500
-VIDEO_LOOKBACK = timedelta(hours=48)
+LOOKBACK = timedelta(hours=48)
 
 DIRECTION_ZH = {'rise': '即将上涨', 'fade': '即将向下'}
 _STANCE_ZH = {Stance.BULLISH: '看多', Stance.BEARISH: '看空', Stance.NEUTRAL: '中性', Stance.MIXED: '多空都有'}
@@ -39,29 +41,33 @@ def evidence(author: str, kind: str, at: datetime, text: str, url: str) -> Block
     return Block(f'{cut(author, 80) or "—"} · {kinds_zh([kind])} · {time_et(at)}: {cut(text, TEXT_CHARS)}', url=url)
 
 
-def _oldest_items_from(db: Database, story: Story, since: datetime) -> list[Item]:
-    out: list[Item] = []
-    for published in ({'$gte': since}, {'$lt': since}):
-        if len(out) < ITEMS_SCANNED:
-            out += find(db, Item, {'story_id': story.story_id, 'published_at': published},
-                        sort=[('published_at', 1), ('item_id', 1)], limit=ITEMS_SCANNED - len(out))
-    return out
-
-
-def story_block(db: Database, story: Story, since: datetime) -> Block:
-    items = _oldest_items_from(db, story, since)
-    first_by_author: dict[str, Item] = {}
+def distinct(items: Iterable[Item], text: Callable[[Item], str], said: Iterable[str] = ()) -> list[Item]:
+    out: dict[str, Item] = {}
+    said = list(said)
     for item in items:
-        if not item.retweeted_id:
-            first_by_author.setdefault(item.author.strip().lower() or item.source_key, item)
-    title = story.title_zh or next((i.ann.summary_zh for i in items if i.ann), '') or \
-        next((i.title or i.text for i in items), '')
-    meta = [f'首次 {time_et(story.first_seen)}', f'{story.author_count} 位作者', f'{story.item_count} 条',
+        if author_key(item) not in out and not repeats(text(item), said):
+            out[author_key(item)] = item
+            said.append(text(item))
+    return list(out.values())
+
+
+def _market_items(db: Database, wanted: dict) -> list[Item]:
+    return find(db, Item, {**wanted, 'kind': {'$ne': ItemKind.VIDEO.value}, 'retweeted_id': None,
+                           'ann.market_relevant': {'$ne': False}}, sort=[('published_at', 1), ('item_id', 1)])
+
+
+def _authors(items: Iterable[Item]) -> int:
+    return len({author_key(i) for i in items})
+
+
+def story_block(story: Story, items: Sequence[Item]) -> Block:
+    lead = next((i for i in items if i.ann), items[0] if items else None)
+    title = story.title_zh or (item_text(lead) if lead else '')
+    meta = [f'首次 {time_et(story.first_seen)}', f'{_authors(items)} 位作者', f'{len(items)} 条',
             f'来源 {kinds_zh(story.source_kinds)}', tickers_line(story.tickers)]
-    return Block(cut(title, TITLE_CHARS) or '（无标题）', ' · '.join(filter(None, meta)),
-                 points=tuple(evidence(i.author or i.source_key.split(':', 1)[-1], i.kind, i.published_at, item_text(i),
-                                       i.url)
-                              for i in list(first_by_author.values())[:ITEMS_PER_STORY]))
+    return Block(cut(title, TITLE_CHARS) or '（无标题）', ' · '.join(filter(None, meta)), lead.url if lead else '',
+                 tuple(evidence(i.author or i.source_key.split(':', 1)[-1], i.kind, i.published_at, item_text(i), i.url)
+                       for i in distinct(items, item_text, said=[title])[:ITEMS_PER_STORY]))
 
 
 def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[tuple[datetime, Story]]:
@@ -83,16 +89,25 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datet
     return newest[::-1]
 
 
+def _top_stories(db: Database, start: datetime, end: datetime, listed: set[str]) -> list[tuple[Story, list[Item]]]:
+    by_story: dict[str, list[Item]] = defaultdict(list)
+    for item in _market_items(db, {'clustered_at': {'$gte': start, '$lt': end},
+                                   'published_at': {'$gte': start - LOOKBACK}}):
+        by_story[item.story_id].append(item)
+    enough = [s for s, items in by_story.items() if s not in listed and _authors(items) >= MIN_STORY_AUTHORS]
+    found = find(db, Story, {'story_id': {'$in': enough}, 'merged_into': None}, sort=[('last_seen', -1)])
+    found.sort(key=lambda s: (_authors(by_story[s.story_id]), len(by_story[s.story_id])), reverse=True)
+    return [(s, by_story[s.story_id]) for s in found[:MAX_TOP_STORIES]]
+
+
 def story_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
     breaking = _breaking(db, settings, start, end)
-    listed = {s.story_id for _, s in breaking}
     burst = timedelta(minutes=settings.breaking.window_minutes) + BURST_LAG
-    top = find(db, Story, {'merged_into': None, 'last_seen': {'$gte': start, '$lt': end},
-                           'author_count': {'$gte': MIN_STORY_AUTHORS}},
-               sort=[('author_count', -1), ('item_count', -1), ('last_seen', -1)], limit=MAX_TOP_STORIES + len(listed))
-    top = [s for s in top if s.story_id not in listed][:MAX_TOP_STORIES]
-    return [Section('突发', tuple(story_block(db, s, at - burst) for at, s in breaking)),
-            Section('热门事件（按作者数）', tuple(story_block(db, s, start) for s in top))]
+    since_burst = [(s, _market_items(db, {'story_id': s.story_id, 'published_at': {'$gte': at - burst, '$lt': end}}))
+                   for at, s in breaking]
+    top = _top_stories(db, start, end, {s.story_id for s, _ in since_burst})
+    return [Section('突发', tuple(starmap(story_block, since_burst))),
+            Section('热门事件（按作者数）', tuple(starmap(story_block, top)))]
 
 
 def _video_block(title: str, channel: str, at: datetime, summary: str, url: str, points: Sequence[str] = ()) -> Block:
@@ -112,7 +127,7 @@ def recent_videos(db: Database, start: datetime, end: datetime, limit: int = MAX
         ranked.append((video.published_at, f'{video.video_id}:full', _video_block(
             video.title, item.author if item else '', video.published_at, video.summary_zh, video.url,
             [*video.summary_points, *views])))
-    for item in find(db, Item, {'kind': 'video', 'published_at': {'$gte': start - VIDEO_LOOKBACK, '$lt': end},
+    for item in find(db, Item, {'kind': 'video', 'published_at': {'$gte': start - LOOKBACK, '$lt': end},
                                 'ann.annotated_at': window}, sort=[('ann.annotated_at', -1)], limit=limit):
         video_id = item.item_id.removeprefix('yt:')
         if not find(db, YoutubeVideo, {'video_id': video_id, 'summarized_at': {'$ne': None}}, limit=1,

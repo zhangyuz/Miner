@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Literal
@@ -10,12 +9,12 @@ from detonator import send_html_email
 from pymongo.database import Database
 
 from intel.config import LAST_EVENING_RUN, IntelSettings
-from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, RoundResult, alert_id, utcnow
-from intel.deliver.brief import collect, evidence
+from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, Item, RoundResult, alert_id, utcnow
+from intel.deliver.brief import collect, distinct, evidence
 from intel.deliver.narrative import narrative
 from intel.deliver.render import TEXT_CHARS, Rendered, Section, cut, kinds_zh, render, tickers_line, time_et
 from intel.llm.base import LLMClient
-from intel.mail import mail_each, mail_receivers, receiver_mark
+from intel.mail import mail_each, mail_receivers
 from intel.market_time import new_york, previous_weekday, utc_at
 from intel.process.breaking import BreakingPayload
 from intel.scoring.daily import scored_dates
@@ -41,22 +40,22 @@ _REACHED_SOME = 'reached some receivers'
 
 _LABEL = {'premarket': '盘前简报', 'close': '收盘日报'}
 _TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
-_LEADING_UPDATE_TAGS = re.compile(r'^(?:\s*\[[^\]\n]{0,80}\])+\s*')
+
+
+def _headline(item: Item) -> str:
+    return item.title if item.kind == 'news' and item.title.strip() else item.text or item.title
 
 
 def render_breaking(payload: BreakingPayload) -> Rendered:
-    story, update = payload.story, bool(payload.update_text)
+    story = payload.story
     confirmed = story.breaking_confirmed_at is not None
-    label = '【突发' + ('' if confirmed else '·未确认') + ('·更新' if update else '') + '】'
-    stamp = '更新' if update else '确认' if confirmed else '检测'
+    label, stamp = ('【突发】', '确认') if confirmed else ('【突发·未确认】', '检测')
     meta = (f'首次 {time_et(story.first_seen)} · {story.author_count} 位作者 · 来源 {kinds_zh(story.source_kinds)} · '
             f'触发 {_TRIGGER_ZH[payload.trigger]} · {stamp} {time_et(payload.at)}')
-    texts = (('进展', cut(_LEADING_UPDATE_TAGS.sub('', payload.update_text), TEXT_CHARS)),
-             ('相关股票', tickers_line(story.tickers)), ('确认理由', cut(story.breaking_reason, TEXT_CHARS)))
+    texts = (('相关股票', tickers_line(story.tickers)), ('确认理由', cut(story.breaking_reason, TEXT_CHARS)))
     items = (evidence(' · '.join(dict.fromkeys(filter(None, (payload.source_names.get(i.source_key), i.author)))),
-                      i.kind, i.published_at, i.title if i.kind == 'news' and i.title.strip() else i.text or i.title,
-                      i.url)
-             for i in payload.items[:ITEMS_PER_ALERT])
+                      i.kind, i.published_at, _headline(i), i.url)
+             for i in distinct(payload.items, _headline)[:ITEMS_PER_ALERT])
     return render(label + story.title_zh, meta,
                   [*(Section(name, text=text) for name, text in texts if text), Section('来源条目', tuple(items))],
                   story.story_id)
@@ -82,9 +81,6 @@ class EmailSender:
             log.warning('no INTEL_MAIL_RECEIVERS; breaking alert logged only:\n%s', rendered.text)
             return True
         alert = get(self._db, Alert, alert_id=payload.alert_id)
-        if payload.update_text:
-            informed = [r for r in self._receivers if alert is None or receiver_mark(r) in alert.mailed_to]
-            return all([_send(self._sender, rendered, r) for r in informed])
         if alert is not None and EMAIL_CHANNEL in alert.channels:
             return True
         return mail_each(self._db, payload.alert_id, self._receivers, lambda to: _send(self._sender, rendered, to))

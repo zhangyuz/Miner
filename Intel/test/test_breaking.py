@@ -175,14 +175,14 @@ class TestJudging(BreakingTestCase):
     def test_only_a_new_and_relevant_event_is_alerted(self):
         first = self.burst(3)
         self.go()
-        for n, (new, relevant, duplicate, updates) in enumerate((
-                (True, False, None, 0), (False, True, None, 0), (False, False, first, 0), (True, True, first, 1),
-                (False, True, first, 2)), 1):
+        for n, (new, relevant, duplicate) in enumerate((
+                (True, False, None), (False, True, None), (False, False, first), (True, True, first),
+                (False, True, first)), 1):
             with self.subTest(new=new, relevant=relevant, duplicate=duplicate):
                 self.burst(3, start=5 * n, text=f'other {n}')
                 self.go(llm(('', {**YES, 'new_event': new, 'market_relevant': relevant, 'duplicate_of': duplicate})),
                         5 * n + 6)
-                self.assertEqual((self.alerted(), len(self.alerts()[0].updates)), ([first], updates))
+                self.assertEqual((self.alerted(), len(self.sender.sent)), ([first], 1))
 
     def test_the_largest_burst_is_judged_first_and_a_flash_last(self):
         flash, small, large = self.flash(5), self.burst(3, start=4), self.burst(4)
@@ -356,9 +356,14 @@ class TestDelivery(BreakingTestCase):
         raise Crash()
 
 
-class TestFollow(BreakingTestCase):
-    def tags(self) -> list[str]:
-        return [u.text.split(']')[0] + ']' for u in self.alerts()[0].updates]
+class TestOneMailPerEvent(BreakingTestCase):
+    def test_more_authors_and_related_stories_send_no_second_mail(self):
+        first = self.burst(3)
+        self.go()
+        self.burst(30, start=3, sid=first, who='more')
+        self.burst(3, start=5, text='reaction')
+        self.go(llm(('', {**NO, 'market_relevant': True, 'duplicate_of': first})), 40)
+        self.assertEqual((self.alerted(), len(self.sender.sent)), ([first], 1))
 
     def test_an_event_that_was_merged_with_an_older_story_is_not_alerted_again(self):
         loser = self.burst(3, start=4)
@@ -384,61 +389,6 @@ class TestFollow(BreakingTestCase):
                          (old, YES['reason'], YES['title_zh']))
         self.assertEqual([i.author for i in payload.items], ['user0', 'user1', 'user2', 'early'])
         self.assertEqual(payload.story.first_seen, T0 + timedelta(minutes=4))
-
-    def test_the_milestones_of_a_merged_story_are_reported(self):
-        loser = self.burst(3, start=4)
-        self.go()
-        old = self.story([self.item('early', -30)])
-        self.fold(loser, old)
-        self.burst(3, start=8, sid=old, who='m', fetched_at=T0 + timedelta(minutes=12))
-        self.go(minute=12)
-        self.assertEqual(self.tags(), ['[authors>=6]'])
-
-    def test_more_authors_are_reported_at_the_milestones(self):
-        sid = self.burst(3)
-        self.go()
-        for minute, more, tags in ((12, 1, []), (13, 3, ['[authors>=6]']), (14, 0, ['[authors>=6]']),
-                                   (15, 20, ['[authors>=6]', '[authors>=24]'])):
-            self.story([self.item(f'm{minute}_{k}', 9, fetched_at=T0 + timedelta(minutes=minute)) for k in range(more)],
-                       sid)
-            self.go(minute=minute)
-            self.assertEqual(self.tags(), tags)
-        self.assertEqual([p.update_text for p in self.sender.sent], ['', *(u.text for u in self.alerts()[0].updates)])
-
-    def test_a_milestone_reached_before_the_alert_is_not_reported(self):
-        self.burst(brk.AUTHOR_MILESTONES[0])
-        self.go()
-        self.go(minute=12)
-        self.assertEqual(self.tags(), [])
-
-    def test_related_stories_are_reported_up_to_the_limit(self):
-        first = self.burst(3)
-        self.go()
-        related = [self.burst(3, start=5, text=f'reaction {n}') for n in range(3)]
-        with mock.patch.object(brk, 'MAX_UPDATES_PER_ALERT', 2):
-            for minute in (12, 13):
-                self.go(llm(('', {**NO, 'market_relevant': True, 'duplicate_of': first})), minute)
-        self.assertEqual((self.alerted(), len(self.tags())), ([first], 2))
-        self.assertLess(set(self.tags()), {f'[related {sid}]' for sid in related})
-
-    def test_an_update_goes_only_where_the_alert_has_arrived(self):
-        class OneReceiverRefuses(FakeSender):
-            def send(self, payload):
-                super().send(payload)
-                return False
-        for name, senders, mailed_to in (
-                ('discord is down', [FakeSender(), FakeSender('discord', ok=False)], []),
-                ('one mail receiver has it', [OneReceiverRefuses(), FakeSender('discord', ok=False)], ['a1'])):
-            with self.subTest(name):
-                self.clear()
-                sid = self.burst(3)
-                self.go(senders=senders)
-                add_to_set(self.db, Alert, {'alert_id': self.alerts()[0].alert_id}, mailed_to=mailed_to)
-                self.burst(4, start=7, sid=sid, who='m', fetched_at=T0 + timedelta(minutes=12))
-                senders[1].ok = True
-                self.go(minute=11 + int(SENT_WITHIN.total_seconds()) // 60, senders=senders)
-                self.assertEqual(sum(bool(p.update_text) for p in senders[0].sent), 1)
-                self.assertEqual(senders[1].sent, [])
 
 
 if __name__ == '__main__':

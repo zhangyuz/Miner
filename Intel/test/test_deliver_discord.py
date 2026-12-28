@@ -48,14 +48,12 @@ class PostTest(unittest.TestCase):
         self.assertEqual(dc.plain(fits), f'<{fits}>')
         self.assertEqual(dc.plain(fits + '_'), 'https://a.example/' + r'\_' * (dc.MAX_LINK_CHARS - 17))
 
-    def test_an_alert_and_each_of_its_updates_have_one_key(self):
+    def test_an_alert_keeps_its_key_when_its_story_is_reworded(self):
         out = Outbox()
         sender = dc.DiscordSender(CONFIG, out)
-        for given in (payload(), payload(title_zh='改写'), payload('第一条'), payload('第一条', title_zh='改写'), payload('第二条')):
+        for given in (payload(), payload(title_zh='改写')):
             self.assertTrue(sender.send(given))
-        first, again, update, update_again, second = (once for *_, once in out.posts)
-        self.assertEqual((first, update), (again, update_again))
-        self.assertEqual(len({first, update, second}), 3)
+        self.assertEqual(len({once for *_, once in out.posts}), 1)
 
     def test_a_channel_that_is_not_configured_is_settled_without_a_post(self):
         config = dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_CHANNELS': 'brief=12'})

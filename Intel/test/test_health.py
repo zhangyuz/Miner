@@ -1,5 +1,6 @@
 """Stage health: one alert per outage, one recovery, never two emails for one event."""
 import os
+import unittest
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from unittest.mock import Mock, patch
@@ -8,7 +9,7 @@ import requests
 
 from intel.config import DEFAULTS
 from intel.contracts import Alert, AlertUpdate, StageState
-from intel.health import RoundMail, check_stale, expect_stages, mail_receivers, record_error, record_ok
+from intel.health import RoundMail, check_stale, expect_stages, mail_receivers, record_error, record_ok, skip_note_key
 from intel.store import find, get, insert_new, set_fields
 
 from _intel_testdb import IntelDbTestCase
@@ -457,6 +458,17 @@ def et(day, hhmm):
     hour, minute = map(int, hhmm.split(':'))
     local = datetime(2026, 12, day, hour, minute, tzinfo=ZoneInfo('America/New_York'))
     return local.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+class SkipNoteKeyTest(unittest.TestCase):
+    def test_counts_and_ids_are_one_announcement_but_names_are_not(self):
+        same = [('news: 3 of 12 failed', 'news: 4 of 13 failed'), ('x: list xlist:42 failed', 'x: list xlist:77 failed'),
+                ('scored 2026-12-13', 'scored 2026-11-09')]
+        for one, other in same:
+            self.assertEqual(skip_note_key(one), skip_note_key(other))
+        for one, other in (('the feed fed1 has', 'the feed fed2 has'), ('the feed fed12 has', 'the feed fed13 has'),
+                           ('the feed fed-1 has', 'the feed fed-2 has')):
+            self.assertNotEqual(skip_note_key(one), skip_note_key(other))
 
 
 class DailyStageHealthTest(IntelDbTestCase):

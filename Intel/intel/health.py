@@ -355,7 +355,7 @@ def check_x_query(db: Database, settings: IntelSettings, now: datetime, send: Se
 
 
 _PREFIXED_ID = re.compile(r'\b[\w.-]+:[\w.-]+')
-_DIGITS = re.compile(r'\d+')
+_NUMBER = re.compile(r'(?<![A-Za-z_\d])(?<![A-Za-z]-)\d+')
 _KEY_CHARS = 200
 _SKIPPED = ':skipped'
 _SKIP_NOTE_RESEND_FOR = timedelta(days=7)
@@ -363,8 +363,8 @@ _SKIP_NOTE_RESEND_FOR = timedelta(days=7)
 
 def skip_note_key(note: str) -> str:
     """The alert key of a skipped note: ids (x:123, rss:9f3a.., xlist:42) and numbers removed, so
-    per-item or per-count variants of one note are one announcement."""
-    return _DIGITS.sub('#', _PREFIXED_ID.sub('<id>', note))[:_KEY_CHARS]
+    per-item or per-count variants of one note are one announcement. A number inside a name (fed2) stays."""
+    return _NUMBER.sub('#', _PREFIXED_ID.sub('<id>', note))[:_KEY_CHARS]
 
 
 def _skip_alert_id(name: str, note: str, now: datetime) -> str:

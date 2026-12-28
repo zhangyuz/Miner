@@ -320,8 +320,9 @@ class SpeechCfg(Section):
     longer videos are not listened to. ``max_attempts``: failed or killed attempts, then only subtitles are waited for.
     ``refused_pause_hours``: no download at all that long after YouTube refused one (``refusal_markers`` in the error).
     ``audio_formats``: yt-dlp's choice of track, the smallest that is good enough; 233 comes in segments, the others as
-    one file, which YouTube refused in 7 of 17 tries (2026-12-27). ``chunk_minutes``: how much audio
-    the model gets at once, which bounds its memory. ``audio_dir`` is emptied before and after every download.
+    one file, which YouTube refused in 7 of 17 tries (2026-12-27). A dubbed video has other numbers (``233-0``); its
+    original sound has the language preference 10. ``chunk_minutes``: how much audio the model gets at once, which
+    bounds its memory. ``audio_dir`` is emptied before and after every download.
     """
     enabled: bool = True
     model: str = 'Systran/faster-whisper-small'
@@ -334,7 +335,7 @@ class SpeechCfg(Section):
     max_minutes: Count = 120
     max_attempts: Count = 3
     refused_pause_hours: Count = 6
-    audio_formats: str = '233/139/249/worstaudio'
+    audio_formats: str = '233/139/249/worstaudio[language_preference>=5]/worstaudio'
     max_audio_mb: Count = 100
     refusal_markers: list[str] = ['HTTP Error 403', 'HTTP Error 429', 'Too Many Requests', 'not a bot']
     audio_dir: str = '~/.cache/miner-intel/audio'
@@ -747,8 +748,7 @@ class EmailCfg(Section):
     beat replays after a restart, or a manual run, outside it sends and claims nothing.
 
     ``video_lookback_hours``: a video's zh summary can arrive long after publication, so a brief
-    lists videos summarized in its window (annotation time) or, for intel_youtube summaries (no
-    timestamp yet), published this far back.
+    lists videos summarized in its window; one with an annotation only must be published at most this long before it.
 
     ``tz``: brief windows and the once-per-day key (ET date).
     ``max_breaking``: breaking stories listed in a brief.

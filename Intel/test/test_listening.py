@@ -9,6 +9,7 @@ from unittest import mock
 
 import numpy as np
 from celery.exceptions import SoftTimeLimitExceeded
+from yt_dlp import YoutubeDL
 from yt_dlp.networking.exceptions import TransportError
 from yt_dlp.utils import DownloadError
 
@@ -135,6 +136,15 @@ class HandOverTest(ListeningCase):
         self.assertEqual((saved, self.downloaded), ([DEFAULTS.youtube.give_up_hours], ['long']))
         self.assertEqual((self.video('long').status, len(self.items())), (YoutubeStatus.NO_TRANSCRIPT, 1))
 
+    def test_an_error_while_looking_is_no_proof_that_there_are_no_subtitles(self):
+        self.add('one', status=YoutubeStatus.PENDING)
+        for attempt in range(1, DEFAULTS.youtube.min_attempts + 1):
+            self.assertEqual(self.video('one').status, YoutubeStatus.PENDING, attempt)
+            with self.assertLogs(youtube.log, level='ERROR'):
+                transcribe_pending(self.db, DEFAULTS.youtube, [self.source], FakeApi(raise_(ValueError('parse'))),
+                                   FakeYtdlp(), NOW + timedelta(minutes=30 * attempt))
+        self.assertEqual(self.video('one').status, YoutubeStatus.TO_LISTEN)
+
     def test_switched_off_a_video_without_subtitles_is_given_up_as_before(self):
         off = with_speech(enabled=False)
         self.add('ripe', hours=25, status=YoutubeStatus.PENDING, attempts=DEFAULTS.youtube.min_attempts - 1)
@@ -188,14 +198,17 @@ class ListenTest(ListeningCase):
         self.add('pending', status=YoutubeStatus.PENDING)
         self.assertEqual((self.listen().ok, self.loads), (True, 0))
 
-    def test_a_model_that_does_not_load_fails_the_round_not_the_video(self):
+    def test_a_model_that_does_not_load_fails_the_round_and_the_videos_go_back_to_their_subtitles(self):
         self.add('one')
+        self.add('two')
 
         def broken(_cfg):
             raise OSError('model files missing')
         with self.assertRaises(OSError):
             run_listening_round(self.db, self.settings, self.fetch(), broken, NOW)
-        self.assertEqual((self.video('one').listen_attempts, self.downloaded), (0, []))
+        for video in map(self.video, ('one', 'two')):
+            self.assertEqual((video.status, video.listen_attempts), (YoutubeStatus.PENDING, 0))
+        self.assertEqual(self.downloaded, [])
 
     def test_an_attempt_counts_before_it_starts_so_a_killed_one_counts(self):
         self.add('one')
@@ -318,6 +331,14 @@ class HearTest(unittest.TestCase):
         self.assertEqual(got, Transcript('chunk 2\nchunk 3', 'zh', True))
         self.assertEqual([options['language'] for _, options in model.asked[1:]], ['zh', 'zh'])
 
+    def test_the_language_is_that_of_most_of_the_text(self):
+        minute = 60 * listening.SAMPLE_RATE
+        with mock.patch.object(listening, '_spoken_language', side_effect=['en', 'zh', 'en', 'en']):
+            model = mock.Mock()
+            model.transcribe.side_effect = [(iter([SimpleNamespace(text=text)] if text else []), None)
+                                            for text in ('You', '核电是新的 AI 交易', '', '')]
+            self.assertEqual(hear(model, np.ones(4 * minute), ['zh', 'en'], self.cfg).lang, 'zh')
+
     def test_the_language_is_one_of_the_channels(self):
         for languages, expected in ((['zh-Hans', 'en'], 'zh'), (['en-US', 'ja'], 'ja'), (['fr', 'de'], 'fr'),
                                     (['fr', 'ja'], 'ja')):
@@ -396,6 +417,19 @@ class DownloadTest(unittest.TestCase):
         opts = FakeDownloader.used[0].opts
         self.assertEqual(opts['format'].split('/')[0], '233')
         self.assertIs(opts['skip_unavailable_fragments'], False)
+
+    def test_the_original_sound_is_chosen_among_dubbed_tracks(self):
+        def track(number, language, preference, name):
+            return {'format_id': number, 'url': f'https://x.example/{number}/{language}', 'ext': 'm4a',
+                    'vcodec': 'none', 'acodec': name, 'abr': 48, 'tbr': 48, 'language': language,
+                    'language_preference': preference}
+        original, dubbed = ('zh', 10), ('en', -1)
+        for languages in ([original], [dubbed, original], [original, dubbed]):
+            formats = [track(number, *language, 'mp4a.40.5') for number in ('233', '139') for language in languages]
+            info = {'id': 'a', 'title': 't', 'extractor': 'youtube', 'extractor_key': 'Youtube',
+                    'webpage_url': 'https://x.example', 'formats': formats}
+            with self.subTest(languages), YoutubeDL({'format': CFG.audio_formats, 'quiet': True}) as ydl:
+                self.assertEqual(ydl.process_ie_result(info, download=False)['language'], 'zh')
 
     def test_too_long_or_unfinished_videos_are_not_downloaded(self):
         limit = CFG.max_minutes * 60

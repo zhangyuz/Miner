@@ -47,6 +47,7 @@ ENV = {'INTEL_DISCORD_BOT_TOKEN': 'not-a-token', 'INTEL_DISCORD_GUILD_ID': '99',
 CELERY_APP_MODULES = ('intel.app', 'intel.runtime')
 GLP1 = 'th_b151cb1bfcb7'
 FED_TITLE = '美联储非例行会议紧急降息50基点'
+VIDEO_POINT = '作者认为估值已经偏高'
 DAY1, DAY2 = date(2026, 12, 8), date(2026, 12, 9)
 COLLECTION_STARTED = timedelta(days=40)
 
@@ -154,7 +155,8 @@ def llm_fixtures() -> dict:
     return {'annotate': corpus._json('llm.json')['annotate'],
             'generate': {'breaking_confirm': confirm, 'theme_name': [*nuclear, named['glp1'], named['default']],
                          'brief': slots['brief'],
-                         'video_summary': slots['video_summary']}}
+                         'video_summary': [{**s, 'output': {'points_zh': [VIDEO_POINT], 'views': [], **s['output']}}
+                                           for s in slots['video_summary']]}}
 
 
 class ReadingLLM(FakeLLM):

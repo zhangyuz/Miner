@@ -107,7 +107,7 @@ def hear(model: Any, samples: Any, languages: list[str], cfg: SpeechCfg) -> Tran
         segments, _ = model.transcribe(chunk, language=language, beam_size=cfg.beam_size, vad_filter=True)
         heard = [line for segment in segments if (line := segment.text.strip())]
         lines += heard
-        spoken[language] += bool(heard)
+        spoken[language] += sum(map(len, heard))
     return Transcript('\n'.join(lines), spoken.most_common(1)[0][0] if lines else '', True)
 
 
@@ -155,7 +155,12 @@ def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: Audi
         if video not in ready:
             _hand_back(db, video)
     if ready:
-        recognize = (load_recognizer or whisper)(cfg.speech)
+        try:
+            recognize = (load_recognizer or whisper)(cfg.speech)
+        except Exception:
+            for video in ready:
+                _hand_back(db, video)
+            raise
         fetch = fetch_audio or (lambda video_id, folder: download_audio(video_id, folder, cfg))
         _listen(db, cfg, ready[0], channels[ready[0].channel_id], fetch, recognize, now, result)
     return result

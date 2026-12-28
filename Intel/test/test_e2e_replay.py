@@ -9,7 +9,7 @@ import sys
 from datetime import date, datetime, timedelta
 from unittest import TestCase
 
-from _e2e_world import DAY2, FED_TITLE, GLP1, RECEIVER, World, require_services
+from _e2e_world import DAY2, FED_TITLE, GLP1, RECEIVER, VIDEO_POINT, World, require_services
 from _wp73 import REPO, import_safely, test_mongo_env
 
 import test_corpus as corpus
@@ -85,6 +85,16 @@ class TwoDaysTest(TestCase):
         for video, expected in key['youtube'].items():
             state = get(self.db, YoutubeVideo, video_id=video)
             self.assertEqual((state.status, state.attempts), (expected['status'], expected['attempts']), video)
+
+    def test_every_video_with_a_transcript_is_summarized_and_mailed(self):
+        videos = find(self.db, YoutubeVideo, {'status': 'transcribed'})
+        long_enough = [v for v in videos if len(v.transcript) >= DEFAULTS.videos.min_transcript_chars]
+        self.assertGreater(len(long_enough), 0)
+        briefs = '\n'.join(m.text for m in (*self.mails('盘前简报'), *self.mails('收盘')))
+        for video in long_enough:
+            self.assertEqual(video.summary_points, [VIDEO_POINT], video.video_id)
+            self.assertIn(video.summary_zh, briefs)
+        self.assertIn(f'  · {VIDEO_POINT}', briefs)
 
     def test_every_item_is_embedded_and_linked_to_its_tickers(self):
         items = {i.item_id: i for i in find(self.db, Item, {'item_id': {'$ne': 'x:1'}})}

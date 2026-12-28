@@ -570,6 +570,12 @@ def _halve(brief: BriefInput) -> BriefInput:
                    fading=half(brief.fading), calls=half(brief.calls))
 
 
+def _shorten(brief: BriefInput) -> BriefInput:
+    if any(video.points for video in brief.videos or ()):
+        return replace(brief, videos=tuple(replace(v, points=v.points[:len(v.points) // 2]) for v in brief.videos))
+    return _halve(brief)
+
+
 def _cap_lists(brief: BriefInput, settings: IntelSettings) -> BriefInput:
     cfg = settings.email
 
@@ -584,12 +590,13 @@ def _cap_lists(brief: BriefInput, settings: IntelSettings) -> BriefInput:
 
 
 def render_brief(brief: BriefInput, settings: IntelSettings) -> Rendered:
-    """The brief/report email; lists are halved until the HTML fits ``email.max_html_bytes``."""
+    """The brief/report email; until the HTML fits ``email.max_html_bytes`` the points of the videos are halved, then
+    all lists."""
     limit = settings.email.max_html_bytes
     brief = _cap_lists(brief, settings)
     out = _render_brief_once(brief, settings, '')
     while len(out.html.encode()) > limit and brief.has_content():
-        brief = _halve(brief)
+        brief = _shorten(brief)
         out = _render_brief_once(brief, settings, '内容过长，列表已截短。')
     return out
 
@@ -780,8 +787,7 @@ def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: d
                                 'ann.annotated_at': {'$gte': start, '$lt': end}},
                      sort=[('ann.annotated_at', -1)], limit=limit):
         video_id = item.item_id.split(':', 1)[1]
-        video = get(db, YoutubeVideo, video_id=video_id)
-        if video and video.summarized_at:
+        if find(db, YoutubeVideo, {'video_id': video_id, 'summarized_at': {'$ne': None}}, limit=1, omit=['transcript']):
             continue
         out.setdefault(video_id, (item.ann.annotated_at, VideoLine(
             title=cut(item.title, cfg.title_chars), channel=cut(item.author, 40),

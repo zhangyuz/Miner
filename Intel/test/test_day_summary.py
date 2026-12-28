@@ -40,6 +40,7 @@ class DaySummaryTestCase(IntelDbTestCase):
 
     def news(self, said: str, *authors: str, at=NOW - timedelta(minutes=5), kind='x', title='', ann=None, **fields):
         story_id = f'st_{self.count:0>12}'
+        fields = {'story_id': story_id, **fields}
         for author in authors or ['who']:
             self.count += 1
             annotation = Annotation.model_validate({
@@ -47,9 +48,10 @@ class DaySummaryTestCase(IntelDbTestCase):
                 'breaking_candidate': False, 'summary_zh': said, 'model': 'fake', 'annotated_at': at, **(ann or {})})
             save_items(self.db, [Item(item_id=f'{kind}:{self.count}', kind=KINDS[kind], source_key=f'{kind}:feed',
                                       author=author, published_at=at, fetched_at=at, clustered_at=at, text='text',
-                                      story_id=story_id, ann=annotation, **fields)])
+                                      ann=annotation, **fields)])
         insert_new(self.db, [Story(story_id=story_id, first_seen=at, last_seen=at, item_count=len(authors) or 1,
                                    author_count=len(authors) or 1, source_kinds=['x_account'], title_zh=title)])
+        return story_id
 
 
 class CollectTest(DaySummaryTestCase):
@@ -66,15 +68,29 @@ class CollectTest(DaySummaryTestCase):
                                  ('观点', {'ann': {'is_fact': False}}), ('无关', {'ann': {'market_relevant': False}}),
                                  ('转发', {'retweeted_id': 'x:1'}), ('视频', {'kind': 'yt'})):
             self.news(left_out, **fields)
-        lines = self.told().splitlines()
-        self.assertEqual([line.split('：', 1)[1] for line in lines], ['正好发信', '刚过零点'])
+        self.assertEqual(self.told().splitlines(), ['1 位作者：17:30 正好发信', '1 位作者：00:00 刚过零点'])
+
+    def test_in_summer_the_day_begins_an_hour_earlier_in_utc(self):
+        for said, at in (('昨天', datetime(2026, 7, 9, 3, 59)), ('今天', datetime(2026, 7, 9, 4))):
+            self.news(said, at=at)
+        self.assertEqual(self.told(datetime(2026, 7, 9, 20)), '1 位作者：00:00 今天')
 
     def test_a_story_is_one_line_and_the_most_reported_comes_first(self):
         self.news('单条')
-        self.news('美军空袭哈瓦那港口', 'a', 'b', 'a', title='美军空袭哈瓦那')
-        self.news('原油涨4%', 'a', 'b', 'c', title='油价')
-        self.assertEqual(self.told().splitlines(), [
-            '17:25 · 3 位作者：油价；原油涨4%', '17:25 · 2 位作者：美军空袭哈瓦那', '17:25 · 1 位作者：单条'])
+        self.news('原油涨4%', 'a', 'b', 'a')
+        for said in ('快讯', '公告'):
+            self.news(said, story_id=None)
+        most, *others = self.told().splitlines()
+        self.assertEqual(most, '2 位作者：' + '；'.join(['17:25 原油涨4%'] * 3))
+        self.assertEqual(others, [f'1 位作者：17:25 {said}' for said in ('单条', '快讯', '公告')])
+
+    def test_what_happened_after_the_alert_is_told_with_its_time(self):
+        closed = '霍尔木兹海峡遭封锁，布油涨4%'
+        story = self.news(closed, at=NOW - timedelta(hours=6), title=closed)
+        self.news('布油涨幅扩大至11%\n报103美元', 'b', at=NOW - timedelta(minutes=40), story_id=story)
+        self.news('霍尔木兹海峡恢复通航，布油回吐全部涨幅', 'c', at=NOW - timedelta(minutes=10), story_id=story)
+        self.assertEqual(self.told(), '3 位作者：17:20 霍尔木兹海峡恢复通航，布油回吐全部涨幅；'
+                                      f'16:50 布油涨幅扩大至11% 报103美元；11:30 {closed}')
 
     def test_a_very_long_day_drops_its_least_reported_news(self):
         for authors in 'a', 'abc', 'ab':
@@ -97,7 +113,7 @@ class SectionTest(DaySummaryTestCase):
                   *[{'topic_zh': '长' * 90, 'text_zh': '长' * 900}] * 20]
         rows = day_summary(self.db, llm({'topics': topics}), NOW).rows
         self.assertEqual(len(rows), MAX_TOPICS)
-        self.assertLess(max(len(topic) + len(text) for topic, text in rows), 250)
+        self.assertLess(max(len(topic) + len(text) for topic, text in rows), 320)
 
     def test_without_news_or_without_an_answer_there_is_no_section(self):
         client = llm()
@@ -138,7 +154,7 @@ class MailTest(DaySummaryTestCase):
             self.assertEqual(len(self.breaking(llm())), 2)
 
     def brief(self, kind: str, client, now=NOW) -> str:
-        self.news('降息50基点', 'a', 'b', 'c', title='紧急降息')
+        self.news('降息50基点', 'a', 'b', 'c', title='紧急降息', at=now - timedelta(minutes=5))
         mark_scored(self.db, '20261209')
         mailbox = mock.Mock(return_value=True)
         run_brief(kind, self.db, DEFAULTS, client, mailbox, now)

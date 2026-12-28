@@ -12,7 +12,7 @@ from intel.llm.base import LLMClient, Outcome, Purpose, T
 
 log = logging.getLogger(__name__)
 
-PROMPT_CHARS = 30_000
+PROMPT_CHARS = 60_000
 FACTS_SHOWN = 4
 FACT_CHARS = 200
 MAX_TOP = 5

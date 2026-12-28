@@ -16,8 +16,8 @@
   must not cost any post. Each try books its estimate, together about 0.3 USD a day (never seen).
 - A backup dated more than 14 nights back is removed at once: a clock that wrong stops the feeds first, which is mailed.
 - Of a story the newest 10,000 characters are read for a summary or digest, of a day the most reported 60,000.
-- The close report goes out once the day is scored (near 20:45 ET); on a holiday, or without scores, at 22:15 ET with the
-  last session's lists.
+- The close report goes out once the bars of all theme tickers are in (18:15 to 20:45 ET); on a holiday, or without
+  scores, at 22:15 ET with the last session's lists.
 - A crash between a mail server's or Discord's acceptance and the stored "sent" sends the message twice. Chosen over
   losing it.
 - After a crash between a breaking alert and the flag on its story, the alert is labelled unconfirmed.

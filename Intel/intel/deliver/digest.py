@@ -34,8 +34,11 @@ def _mailed(alert: Alert) -> bool:
 
 
 def _due(alerts: Sequence[Alert], since: datetime, settings: IntelSettings, now: datetime) -> bool:
-    local, reports = new_york(now), (settings.cadence.brief_time, CLOSE_REPORT_AROUND)
-    near_a_report = local.weekday() < 5 and any(abs(now - utc_at(local.date(), at)) <= NEAR_A_REPORT for at in reports)
+    local, out = new_york(now), {a.ref_id for a in alerts if _mailed(a)}
+    reports = {'premarket_brief': settings.cadence.brief_time, 'close': CLOSE_REPORT_AROUND}
+    near_a_report = local.weekday() < 5 and any(
+        abs(now - utc_at(local.date(), at)) <= NEAR_A_REPORT and f'{kind}:{local.date()}' not in out
+        for kind, at in reports.items())
     just_tried = any(a.kind == AlertKind.DIGEST and now - a.created_at < TRY_AGAIN_AFTER for a in alerts)
     return now - since >= QUIET_FOR and local.hour in AWAKE and not near_a_report and not just_tried
 

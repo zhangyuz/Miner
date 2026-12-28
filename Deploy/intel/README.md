@@ -117,13 +117,14 @@ Read-only CLIs that do not load the model (`python -m intel.sources ...`) may us
 | `/home/miner/models/fastembed` | intel-models | embedding model files (`INTEL_EMBED_CACHE_DIR`) |
 | `/home/miner/backups` | `~/miner-data/backups/intel` on the host | a copy of all `intel_*` collections every night (07:00 UTC) |
 
-The backup keeps 14 nights and the first night of every month, and is read back before it replaces anything. Each file is
-the BSON of one collection, so one night is restored with
+The backup keeps the newest 14 nights and the first night of every month, and is read back before it replaces anything.
+Each file is the BSON of one collection, so one night is restored with
 `mongorestore --gzip --db mongogo --collection intel_item <night>/intel_item.bson.gz` (one call per collection).
 
-`mirror_backups.py` copies new nights to the external disk and notes the newest one in the backup folder; the backup
-stage mails a note when that is more than two days old. A LaunchAgent on the host runs it at 03:30 and 12:30 through a
-small app, because macOS grants access to a removable disk per app.
+`mirror_backups.py` copies new nights to the external disk and lists its nights in the backup folder; the backup
+stage mails a note when a night has waited two days. A night that is backed up again is not copied again. A LaunchAgent
+on the host runs the script at 03:30 and 12:30 through a small app, because macOS grants access to a removable disk per
+app.
 
 ## Reaching Qdrant
 

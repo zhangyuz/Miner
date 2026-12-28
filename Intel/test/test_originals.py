@@ -45,6 +45,11 @@ class ArchiveTest(IntelDbTestCase):
                                                   original('c', 5, part='transcript')]), 0)
         self.assertCountEqual(self.as_of(5), ['a', 'b', 'c'])
 
+    def test_half_a_character_fails_no_batch(self):
+        save_originals(self.db, [original('rate cut \ud83d', author='\ud83d\ude00 a'), original(item_id='rss:2')])
+        self.assertEqual([(o.text, o.author) for o in find(self.db, Original, {}, sort=[('item_id', 1)])],
+                         [('rate cut \ufffd', '\U0001f600 a'), ('text', '')])
+
     def test_nothing_in_the_archive_can_be_changed(self):
         self.assertEqual(SPECS[Original].immutable, frozenset(Original.model_fields))
 

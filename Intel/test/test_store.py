@@ -88,6 +88,15 @@ class StoreTest(IntelDbTestCase):
         self.assertEqual(stored.list_ids, ['L1'])
         self.assertFalse(set_fields(self.db, Item, {'item_id': 'x:404'}, ann_attempts=1))
 
+    def test_half_a_character_is_stored_as_a_replacement_and_two_halves_as_one(self):
+        half, two_halves = 'cut \ud83d', '\ud83d\ude00'
+        save_items(self.db, [SAMPLES[Item].model_copy(update={'text': half, 'links': [two_halves]})])
+        item = get(self.db, Item, item_id='x:1')
+        self.assertEqual((item.text, item.links), ('cut \ufffd', ['\U0001f600']))
+        upsert(self.db, SAMPLES[YoutubeVideo])
+        set_fields(self.db, YoutubeVideo, {'video_id': 'abc'}, transcript=half + two_halves)
+        self.assertEqual(get(self.db, YoutubeVideo, video_id='abc').transcript, 'cut \ufffd\U0001f600')
+
     def test_set_fields_rejects_immutable_unknown_and_invalid(self):
         save_items(self.db, [SAMPLES[Item]])
         key = {'item_id': 'x:1'}

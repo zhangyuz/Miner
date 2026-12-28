@@ -9,7 +9,7 @@ from unittest import mock
 import bson
 
 from intel import backup
-from intel.backup import KEPT_DAYS, MIRRORED, NOT_MIRRORED_NOTE, run_backup_round
+from intel.backup import KEPT_NIGHTS, MIRRORED, NOT_MIRRORED_NOTE, run_backup_round
 from intel.config import DEFAULTS
 from intel.originals import Original
 from intel.store import save_originals
@@ -40,14 +40,13 @@ class BackupTest(IntelDbTestCase):
         self.assertTrue((night / 'intel_item.bson.gz').exists())
         self.assertFalse((night / 'ticker.bson.gz').exists())
 
-    def test_old_nights_go_except_the_first_of_a_month(self):
+    def test_the_newest_nights_and_every_first_of_a_month_stay(self):
         for name in ('2026-11-01', '2026-11-02', 'notes'):
             (self.folder / name).mkdir()
-        oldest_kept = NIGHT - timedelta(days=KEPT_DAYS)
-        for at in (oldest_kept - timedelta(days=1), oldest_kept, NIGHT, NIGHT):
-            self.assertTrue(self.run_at(at).ok)
+        for days in range(KEPT_NIGHTS):
+            self.assertTrue(self.run_at(NIGHT - timedelta(days=days)).ok)
         self.assertEqual({p.name for p in self.folder.iterdir()},
-                         {'2026-11-01', 'notes', f'{oldest_kept:%Y-%m-%d}', '2026-12-28'})
+                         {'2026-11-01', 'notes', *(f'2026-12-{day}' for day in range(15, 29))})
 
     def test_a_damaged_copy_fails_and_replaces_nothing(self):
         self.run_at()
@@ -72,12 +71,22 @@ class BackupTest(IntelDbTestCase):
         self.assertTrue(self.run_at(NIGHT + timedelta(days=1)).ok)
         self.assertEqual({p.name for p in self.folder.iterdir()}, {'2026-12-28', '2026-12-29'})
 
-    def test_a_missing_copy_on_the_external_disk_is_told(self):
-        self.assertEqual(self.run_at().skipped, [NOT_MIRRORED_NOTE])
-        for mirrored, told in (('2026-12-26', []), ('2026-12-25', [NOT_MIRRORED_NOTE]), ('', [NOT_MIRRORED_NOTE])):
-            (self.folder / MIRRORED).write_text(mirrored)
-            result = self.run_at()
-            self.assertEqual((result.ok, result.skipped), (True, told), mirrored)
+    def test_a_night_that_waits_for_the_external_disk_is_told(self):
+        def notes(days, *mirrored):
+            (self.folder / MIRRORED).write_text('\n'.join(mirrored))
+            result = self.run_at(NIGHT + timedelta(days=days))
+            self.assertTrue(result.ok)
+            return result.skipped
+        self.assertEqual(self.run_at().skipped, [])
+        self.assertEqual(notes(1), [])
+        self.assertEqual(notes(2), [NOT_MIRRORED_NOTE])
+        self.assertEqual(notes(2, '2026-12-28'), [])
+        self.assertEqual(notes(3, '2026-12-28', '2027-01-20'), [NOT_MIRRORED_NOTE])
+
+    def test_nights_without_a_backup_are_no_missing_copies(self):
+        self.run_at()
+        (self.folder / MIRRORED).write_text('2026-12-28')
+        self.assertEqual(self.run_at(NIGHT + timedelta(days=5)).skipped, [])
 
     def test_a_failed_copy_gives_its_space_back(self):
         (self.folder / '2026-02-02').write_text('a file, not a night')

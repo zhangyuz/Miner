@@ -13,13 +13,13 @@ from intel.store.collections import SPECS
 from intel.store.repo import insert_new
 
 LONGEST_PAUSE = timedelta(hours=1)
+_IDENTITY = ('item_id', 'part', 'source_key')
 
 _log = logging.getLogger(__name__)
-_IDENTITY = ('item_id', 'part', 'source_key')
 
 
 def _version(original: Original) -> str:
-    return hashlib.sha256(f'{original.title}\0{original.text}'.encode()).hexdigest()[:16]
+    return hashlib.sha256(f'{original.title}\0{original.text}'.encode(errors='surrogatepass')).hexdigest()[:16]
 
 
 def _newest(db: Database, filter: dict) -> Iterator[Original]:

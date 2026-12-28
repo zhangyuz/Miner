@@ -76,13 +76,13 @@ def _waiting(db: Database, cfg: VideosCfg, channels: dict[str, str], now: dateti
 
 
 def _model_answered(result: LlmResult) -> bool:
-    """Whether the request may have cost something; if not, its failure says nothing about the video."""
-    return result.ok or result.usd > 0 or result.outcome in (Outcome.REFUSED, Outcome.TRUNCATED)
+    """If not, the failure says nothing about the video. ``usd`` does not tell: a lost connection books an estimate."""
+    return result.usage is not None
 
 
 def summarize_videos(db: Database, settings: IntelSettings, client: LLMClient) -> RoundResult:
     """Summarize a few videos; ``saved`` counts them. A video whose answers are unusable ``max_attempts`` times is given
-    up with a note. A request that the model never saw fails the round."""
+    up with a note. A request without an answer fails the round."""
     cfg, result = settings.videos, RoundResult()
     if not client.available:
         result.skip(f'videos: summaries wait: {Outcome.UNAVAILABLE}')

@@ -90,6 +90,22 @@ Postponed (minor):
 - `gdelt_breadth`: an outage that looks like a rejected query for every theme (a 404, or plain text instead of JSON)
   is noted for the first `attention.gdelt_failed_runs_noted` runs only, and its days are stored as None. A second run
   on one day that asks only themes that always fail ends as failed.
+- Video summaries: a lost connection books its estimate (about 0.4 USD for the longest transcript) against the daily
+  cap, so some hours without a network use up that day's cap; the videos wait for the next day. A video whose answer
+  always takes longer than `llm_runtime.timeout_s` fails every round and holds up the older ones until it is 7 days old
+  (never seen; the stage's errors would show it).
+- Video summaries: "about 0.15 USD" is typical, not a limit: the longest transcript and answer cost about 0.6 USD. The
+  daily cap holds, with an overshoot of one request.
+- `audio_formats`: a video with several audio tracks names them `233-0`, `233-1`, so `worstaudio` picks a dub. Use
+  `233/139/249/worstaudio[language_preference>=5]/worstaudio`.
+- Speech recognition: one subtitle error at 3 hours or later is enough to hand a video over (`min_attempts` does not
+  count), and a stream that still runs costs a model load before the round finds out.
+- `recent_videos` loads the transcript of every video annotated in the window; use `omit=['transcript']`.
+- `render_brief` halves every list, breaking news too, when long video points push the mail past its size limit;
+  shorten the video points first.
+- News: with fewer than about five feeds, a majority that fails while the healthy ones are asked rarely looks like an
+  outage until a healthy one is due.
+- The `EmailCfg` docstring still says that summaries in `intel_youtube` have no timestamp.
 - Speech recognition cuts the audio every `youtube.speech.chunk_minutes` (5), wherever that falls: a word can be lost
   at each cut.
 - USTR: the text of an entry begins with its title, the name of the editor and the date.

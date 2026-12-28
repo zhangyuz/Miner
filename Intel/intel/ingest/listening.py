@@ -1,13 +1,15 @@
 """Speech recognition of YouTube videos that have no subtitles.
 
-``intel.ingest.youtube`` hands a video over (``to_listen``) once it is still without subtitles ``speech.wait_hours``
-after its publication; from then on only this round writes it. A round listens to one video: it downloads the audio
-track, writes down what is said with a local Whisper model, deletes the audio and finishes the video.
+``intel.ingest.youtube`` hands a video over (``to_listen``) that is still without subtitles ``speech.wait_hours`` after
+its publication; until it is handed back only this round writes it. A round listens to one video: it downloads the
+audio track, writes down what is said with a local Whisper model and deletes the audio. A video that gets no transcript
+goes back to ``pending``: its subtitles may still come, and only ``intel.ingest.youtube`` gives a video up.
 """
 from __future__ import annotations
 
 import logging
 import shutil
+from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -21,7 +23,7 @@ from pymongo.database import Database
 from intel.config.defaults import IntelSettings, SpeechCfg, YoutubeCfg
 from intel.contracts import RoundResult, Source, SourceKind, YoutubeStatus, YoutubeVideo, utcnow
 from intel.ingest.youtube import (Transcript, YoutubeUnavailable, finish_video, resolve_languages, short_error,
-                                  ytdlp_transient)
+                                  worth_listening, ytdlp_transient)
 from intel.sources import channel_id_of, enabled_sources
 from intel.store import find, set_fields
 
@@ -96,17 +98,17 @@ def whisper(cfg: SpeechCfg) -> Recognize:
 
 def hear(model: Any, samples: Any, languages: list[str], cfg: SpeechCfg) -> Transcript:
     """What is said in ``samples``. The model's memory grows with the length of what it gets at once, so it gets
-    ``chunk_minutes`` at a time."""
+    ``chunk_minutes`` at a time. The language is guessed for each chunk: silence and music look like English."""
     size = cfg.chunk_minutes * 60 * SAMPLE_RATE
-    chunks = [samples[start:start + size] for start in range(0, len(samples), size)]
-    if not chunks:
-        return Transcript('', '', True)
-    language = _spoken_language(model, chunks[0], languages)
-    lines = []
-    for chunk in chunks:
+    lines, spoken = [], Counter()
+    for start in range(0, len(samples), size):
+        chunk = samples[start:start + size]
+        language = _spoken_language(model, chunk, languages)
         segments, _ = model.transcribe(chunk, language=language, beam_size=cfg.beam_size, vad_filter=True)
-        lines += [line for segment in segments if (line := segment.text.strip())]
-    return Transcript('\n'.join(lines), language, True)
+        heard = [line for segment in segments if (line := segment.text.strip())]
+        lines += heard
+        spoken[language] += bool(heard)
+    return Transcript('\n'.join(lines), spoken.most_common(1)[0][0] if lines else '', True)
 
 
 def _spoken_language(model: Any, chunk: Any, languages: list[str]) -> str:
@@ -131,11 +133,6 @@ def _empty_folder(path: str) -> Iterator[Path]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _hopeless(video: YoutubeVideo, cfg: SpeechCfg, now: datetime) -> bool:
-    return (not cfg.enabled or video.listen_attempts >= cfg.max_attempts
-            or now - video.published_at > timedelta(days=cfg.max_age_days))
-
-
 def _refused_lately(db: Database, cfg: SpeechCfg, now: datetime) -> bool:
     pause_start = now - timedelta(hours=cfg.refused_pause_hours)
     return bool(find(db, YoutubeVideo, {'listen_refused_at': {'$gt': pause_start}}, limit=1))
@@ -144,33 +141,35 @@ def _refused_lately(db: Database, cfg: SpeechCfg, now: datetime) -> bool:
 def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: AudioFetch | None = None,
                         load_recognizer: Callable[[SpeechCfg], Recognize] | None = None,
                         now: datetime | None = None) -> RoundResult:
-    """Give up the hopeless videos, then listen to the one that waits longest. ``saved``: finished videos. A model that
-    does not load fails the round; what goes wrong with one video is a note."""
+    """Listen to the video that waits longest; those that cannot be listened to now are handed back. ``saved``:
+    transcribed videos. A model that does not load fails the round; what goes wrong with one video is a note."""
     cfg, now, result = settings.youtube, now or utcnow(), RoundResult()
     channels = {channel_id_of(source): source for source in enabled_sources(db, SourceKind.YOUTUBE)}
     waiting = find(db, YoutubeVideo, {'status': YoutubeStatus.TO_LISTEN.value, 'channel_id': {'$in': list(channels)}},
                    sort=[('last_attempt_at', 1), ('published_at', -1)])
-    for video in waiting:
-        if _hopeless(video, cfg.speech, now):
-            result.saved += finish_video(db, video, channels[video.channel_id], status=YoutubeStatus.NO_TRANSCRIPT)
-    video = next((video for video in waiting if not _hopeless(video, cfg.speech, now)), None)
-    if video is None:
-        return result
-    if _refused_lately(db, cfg.speech, now):
+    ready = [video for video in waiting if worth_listening(cfg.speech, video, now)]
+    if ready and _refused_lately(db, cfg.speech, now):
         result.skip(AUDIO_REFUSED_NOTE)
-        return result
-    recognize = (load_recognizer or whisper)(cfg.speech)
-    fetch = fetch_audio or (lambda video_id, folder: download_audio(video_id, folder, cfg))
-    _listen(db, cfg, video, channels[video.channel_id], fetch, recognize, now, result)
+        ready = []
+    for video in waiting:
+        if video not in ready:
+            _hand_back(db, video)
+    if ready:
+        recognize = (load_recognizer or whisper)(cfg.speech)
+        fetch = fetch_audio or (lambda video_id, folder: download_audio(video_id, folder, cfg))
+        _listen(db, cfg, ready[0], channels[ready[0].channel_id], fetch, recognize, now, result)
     return result
+
+
+def _hand_back(db: Database, video: YoutubeVideo, **fields) -> None:
+    set_fields(db, YoutubeVideo, {'video_id': video.video_id}, status=YoutubeStatus.PENDING, **fields)
 
 
 def _listen(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, fetch: AudioFetch,
             recognize: Recognize, now: datetime, result: RoundResult) -> None:
-    """One attempt. It counts before it starts, so that a video that kills the process is given up too."""
-    def note(exc: Exception, **fields) -> None:
-        set_fields(db, YoutubeVideo, {'video_id': video.video_id},
-                   last_error=short_error(exc, cfg.error_max_chars), **fields)
+    """One attempt. It counts before it starts, so that a video that kills the process uses its attempts up too."""
+    def hand_back(exc: Exception, **fields) -> None:
+        _hand_back(db, video, last_error=short_error(exc, cfg.error_max_chars), **fields)
 
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, listen_attempts=video.listen_attempts + 1,
                last_attempt_at=now)
@@ -187,16 +186,16 @@ def _listen(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, 
     except AudioRefused as exc:
         log.warning('youtube audio of %s refused: %s', video.video_id, exc)
         result.skip(AUDIO_REFUSED_NOTE)
-        note(exc, listen_attempts=video.listen_attempts, listen_refused_at=now)
+        hand_back(exc, listen_attempts=video.listen_attempts, listen_refused_at=now)
     except YoutubeUnavailable as exc:
         log.warning('youtube audio of %s unavailable: %s', video.video_id, exc)
         result.skip(AUDIO_UNAVAILABLE_NOTE)
-        note(exc, listen_attempts=video.listen_attempts)
+        hand_back(exc, listen_attempts=video.listen_attempts)
     except NotRecordedYet as exc:
-        note(exc, listen_attempts=video.listen_attempts)
+        hand_back(exc, listen_attempts=video.listen_attempts)
     except UnfitAudio as exc:
-        note(exc, listen_attempts=cfg.speech.max_attempts)
+        hand_back(exc, listen_attempts=cfg.speech.max_attempts)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         log.exception('listening to youtube video %s failed', video.video_id)
         result.skip(LISTEN_FAILED_NOTE)
-        note(exc)
+        hand_back(exc)

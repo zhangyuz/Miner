@@ -181,6 +181,7 @@ class VideoLine:
     url: str = ''
     video_id: str = ''
     points: tuple[str, ...] = ()
+    is_full: bool = False
 
 
 @dataclass(frozen=True)
@@ -773,7 +774,7 @@ def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: d
             title=cut(video.title, cfg.title_chars), channel=cut(item.author, 40) if item else '',
             summary=video.summary_zh, published_at=video.published_at,
             url=safe_url(video.url), video_id=video.video_id,
-            points=(*video.summary_points, *map(_view_line, video.summary_views))))
+            points=(*video.summary_points, *map(_view_line, video.summary_views)), is_full=True))
     for item in find(db, Item, {'kind': ItemKind.VIDEO.value,
                                 'published_at': {'$gte': oldest, '$lt': end},
                                 'ann.annotated_at': {'$gte': start, '$lt': end}},

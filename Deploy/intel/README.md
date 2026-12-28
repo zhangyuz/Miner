@@ -38,7 +38,8 @@ afterwards. The container's limit is 5.5 GB.
    Neither can it read a video that waits for speech recognition or has a full summary. Before going back to
    `b0a518502d` or `709f96489b`, set `status: 'to_listen'` back to `'pending'` in `intel_youtube` and `$unset`
    `summary_points`, `summary_views`, `summarized_at`, `summary_attempts`, `listen_attempts` and
-   `listen_refused_at` there.
+   `listen_refused_at` there. Also remove `videos` and `youtube.speech` from the stored settings overrides: an image
+   that does not know them ignores **all** overrides.
 
 5. **Prune the build cache**: the intel image (onnxruntime, yt-dlp) is large and the Docker VM disk
    has filled up after deploys before (ENOSPC stopped RabbitMQ and Redis). After every deploy:
@@ -54,6 +55,9 @@ A video still without subtitles 3 hours after its publication is listened to: `y
 only (needs `deno`, in the image), Whisper `small` writes down what is said (no API, 7 to 11 minutes for a
 20 minute video), and the audio is deleted. The first video downloads the model (about 480 MB) into the volume
 `intel-models`. All limits are in `youtube.speech` of the settings; `enabled: false` switches it off.
+
+A video that gets no transcript this way (longer than 2 hours, nobody speaks, three failed attempts) waits for
+subtitles again, and is given up like any other video a day after its publication.
 
 When YouTube refuses a download, all downloads stop for 6 hours and the health mail says so once a day.
 YouTube's terms do not allow downloads; if the refusals stay, switch it off.

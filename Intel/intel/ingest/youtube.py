@@ -292,15 +292,17 @@ def finish_video(db: Database, video: YoutubeVideo, source: Source, **fields) ->
     return saved
 
 
-def _worth_listening(cfg: SpeechCfg, age: timedelta) -> bool:
-    return cfg.enabled and timedelta(hours=cfg.wait_hours) <= age <= timedelta(days=cfg.max_age_days)
+def worth_listening(cfg: SpeechCfg, video: YoutubeVideo, now: datetime) -> bool:
+    age = now - video.published_at
+    return (cfg.enabled and video.listen_attempts < cfg.max_attempts
+            and timedelta(hours=cfg.wait_hours) <= age <= timedelta(days=cfg.max_age_days))
 
 
 def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, now: datetime,
             error: str) -> int:
     attempts = video.attempts + 1
     fields = {'attempts': attempts, 'last_attempt_at': now, 'last_error': error}
-    if _worth_listening(cfg.speech, now - video.published_at):
+    if worth_listening(cfg.speech, video, now):
         fields['status'] = YoutubeStatus.TO_LISTEN
     elif attempts >= cfg.min_attempts and now - video.published_at >= timedelta(
             hours=cfg.give_up_hours):

@@ -153,7 +153,8 @@ def _briefs(db: Database, since: datetime) -> Iterator[Message]:
 
 def _videos(db: Database, settings: IntelSettings, since: datetime, now: datetime) -> Iterator[Message]:
     for video in recent_videos(db, settings, since, now, settings.discord.videos_scan):
-        yield Message('youtube', AlertKind.VIDEO, video.video_id, '\n'.join([*video_text(video, settings), video.url]))
+        ref = f'{video.video_id}:full' if video.is_full else video.video_id
+        yield Message('youtube', AlertKind.VIDEO, ref, '\n'.join([*video_text(video, settings), video.url]))
 
 
 def _theme_changes(db: Database, since: datetime) -> Iterator[Message]:

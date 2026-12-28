@@ -317,7 +317,7 @@ class SpeechCfg(Section):
     """Speech recognition of videos without subtitles, with a local Whisper model: free, but minutes of CPU per video.
 
     ``wait_hours``: subtitles may still come that long after publication. ``max_age_days``, ``max_minutes``: older or
-    longer videos are not listened to. ``max_attempts``: failed or killed attempts before a video is given up.
+    longer videos are not listened to. ``max_attempts``: failed or killed attempts, then only subtitles are waited for.
     ``refused_pause_hours``: no download at all that long after YouTube refused one (``refusal_markers`` in the error).
     ``audio_formats``: yt-dlp's choice of track, the smallest that is good enough; 233 comes in segments, the others as
     one file, which YouTube refused in 7 of 17 tries (2026-12-27). ``chunk_minutes``: how much audio

@@ -4,15 +4,20 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest import mock
 
+import anthropic
+import httpx
+
 from intel import sources
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import Stance, YoutubeStatus, YoutubeVideo
 from intel.llm import Outcome
-from intel.llm.base import LlmResult
+from intel.llm.base import LlmResult, TokenUsage
+from intel.llm.claude import ClaudeClient
 from intel.process import videos
 from intel.store import get, insert_new
 
 from _intel_testdb import IntelDbTestCase
+from test_llm_claude import StubSdk
 from test_youtube import CHANNEL, NOW
 
 CFG = DEFAULTS.videos
@@ -35,10 +40,11 @@ class Client:
 
 
 def answer(**changes):
-    return lambda schema: LlmResult(Outcome.OK, value=schema.model_validate(ANSWER | changes), usd=0.05)
+    return lambda schema: LlmResult(Outcome.OK, value=schema.model_validate(ANSWER | changes), usage=TokenUsage(),
+                                    usd=0.05)
 
 
-ANSWERED_BADLY = LlmResult(Outcome.FAILED, error='invalid output', usd=0.05)
+ANSWERED_BADLY = LlmResult(Outcome.FAILED, error='invalid output', usage=TokenUsage(), usd=0.05)
 NOT_ANSWERED = LlmResult(Outcome.FAILED, error='400 invalid_request_error: no API credits left')
 
 
@@ -140,6 +146,17 @@ class SummaryTest(IntelDbTestCase):
         self.assertEqual((result.ok, len(client.asked)), (False, 1))
         self.assertIn('no API credits', result.errors[0])
         self.assertEqual(self.video('one').summary_attempts, 0)
+
+    def test_a_lost_connection_costs_no_attempt_though_its_estimate_is_booked(self):
+        self.add('one')
+        request = httpx.Request('POST', 'https://api.anthropic.com/v1/messages')
+        for failure in (anthropic.APIConnectionError(request=request), anthropic.APITimeoutError(request=request)):
+            with self.subTest(failure):
+                sdk = StubSdk()
+                sdk.replies.append(failure)
+                result = self.run_round(ClaudeClient(self.db, DEFAULTS, sdk=sdk))
+                self.assertEqual((result.ok, self.video('one').summary_attempts), (False, 0))
+                self.assertIn('connection error', result.errors[0])
 
     def test_the_budget_and_rate_limit_wait_for_a_later_round(self):
         for outcome in (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED):

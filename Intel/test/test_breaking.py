@@ -9,7 +9,7 @@ from intel.contracts import Alert, Annotation, Item, Source, Story
 from intel.process import breaking as brk
 from intel.process.breaking import (ABANDONED_NOTE, HOUR_CAP_NOTE, MAX_JUDGMENTS_PER_STORY, PARTLY_SENT_NOTE,
                                     RETRY_NOTE, ROUND_CAP_NOTE, SENT_WITHIN, UNCONFIRMED_MAX_PER_HOUR,
-                                    UNCONFIRMED_NOTE, run_breaking_round)
+                                    UNCONFIRMED_NOTE, event_posts, run_breaking_round)
 from intel.process.breaking_prompt import ITEM_CHARS, MAX_ITEMS, clip
 from intel.process.stories import refresh_story, story_id_for
 from intel.store import add_to_set, find, get, insert_new, save_items, set_fields
@@ -154,11 +154,16 @@ class TestRule(BreakingTestCase):
             with self.subTest(name):
                 self.clear()
                 self.story([*(self.item(f'before{m}', m) for m in minutes),
-                            self.item('flash.example.com', -45, source='rss:flash'), self.item('chat', 5)])
+                            self.item('flash.example.com', -45, source='rss:flash'), self.item('chat', 5),
+                            self.item('flash.example.com', 6, source='rss:flash')])
                 self.go()
                 payload, = self.sender.sent
                 self.assertEqual((payload.trigger, [i.author for i in payload.items]),
-                                 ('flash', ['flash.example.com', 'chat']))
+                                 ('flash', ['flash.example.com', 'chat', 'flash.example.com']))
+
+    def test_an_alert_stored_without_the_start_of_its_event_shows_the_hour_before_it(self):
+        alert = Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0)
+        self.assertEqual([i.author for i in event_posts(alert, [self.item('old', -61), self.item('near', -59)])], ['near'])
 
     def test_posts_that_arrive_after_a_flash_alert_do_not_change_its_trigger(self):
         sid = self.story([self.item('flash.example.com', -45, source='rss:flash'), self.item('chat', 5)])

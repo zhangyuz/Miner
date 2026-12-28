@@ -141,7 +141,7 @@ class TestRule(BreakingTestCase):
         insert_new(self.db, [Source(key='x:wire', kind='x_account', name='wire', flash=True, added_at=T0),
                              Source(key='xlist:42', kind='x_list', name='l', flash=True, added_at=T0),
                              Source(key='x:off', kind='x_account', name='off', flash=True, enabled=False, added_at=T0)])
-        flash = [self.flash(), self.story([self.item('wire', 0)]),
+        flash = [self.flash(-45), self.story([self.item('wire', 0)]),
                  self.story([self.item('someone', 1, list_ids=['42'])])]
         self.story([self.item('slow.example.com', 0, source='rss:slow')])
         self.story([self.item('off', 0)])

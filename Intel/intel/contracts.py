@@ -79,6 +79,7 @@ class AlertKind(StrEnum):
     FADE = 'fade'
     HEALTH = 'health'
     BRIEF = 'brief'
+    DIGEST = 'digest'
     NEW_THEME = 'new_theme'
     VIDEO = 'video'
 
@@ -461,19 +462,6 @@ class LlmUsage(Contract):
     cache_write_tokens: int = 0
     usd: float = 0.0
     estimated_calls: int = 0
-
-
-class LlmBatch(Contract):
-    batch_id: str
-    purpose: str
-    model: str
-    custom_ids: Annotated[list[str], Field(min_length=1)]
-    submitted_at: UtcDatetime
-    status: Literal['submitting', 'in_progress', 'ended', 'collected', 'failed'] = 'in_progress'
-    ended_at: UtcDatetime | None = None
-    collected_at: UtcDatetime | None = None
-    usage_booked_at: UtcDatetime | None = None
-    last_error: str = ''
 
 
 @dataclass

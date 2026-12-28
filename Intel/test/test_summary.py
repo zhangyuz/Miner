@@ -7,9 +7,9 @@ from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import Annotation, Item, Story
-from intel.deliver.day_summary import MAX_TOPICS, day_summary
 from intel.deliver.email import EmailSender, run_brief
 from intel.deliver.render import Section
+from intel.deliver.summary import MAX_TOPICS, day_summary
 from intel.process.breaking import run_breaking_round
 from intel.scoring.daily import mark_scored
 from intel.store import insert_new, save_items
@@ -33,7 +33,7 @@ def llm(summary=SUMMARY, **kwargs) -> FakeLLM:
                    **kwargs)
 
 
-class DaySummaryTestCase(IntelDbTestCase):
+class NewsTestCase(IntelDbTestCase):
     def setUp(self):
         super().setUp()
         self.count = 0
@@ -54,7 +54,7 @@ class DaySummaryTestCase(IntelDbTestCase):
         return story_id
 
 
-class CollectTest(DaySummaryTestCase):
+class CollectTest(NewsTestCase):
     def told(self, now=NOW) -> str:
         client = llm()
         day_summary(self.db, client, now)
@@ -100,7 +100,7 @@ class CollectTest(DaySummaryTestCase):
             self.assertEqual(self.told().splitlines(), whole[:2])
 
 
-class SectionTest(DaySummaryTestCase):
+class SectionTest(NewsTestCase):
     def test_the_section_names_the_time_it_covers(self):
         self.news('降息')
         self.assertEqual(day_summary(self.db, llm(), NOW), Section(
@@ -126,7 +126,7 @@ class SectionTest(DaySummaryTestCase):
 
 
 @mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'me@example.com'})
-class MailTest(DaySummaryTestCase):
+class MailTest(NewsTestCase):
     def breaking(self, client) -> list[str]:
         for said in ('降息', '停牌'):
             self.news(said, ann={'breaking_candidate': True})
@@ -150,7 +150,7 @@ class MailTest(DaySummaryTestCase):
         self.assertEqual([p for p, _ in client.requests].count('day_summary'), 1)
 
     def test_a_breaking_mail_is_sent_without_a_summary_when_the_news_cannot_be_read(self):
-        with mock.patch('intel.deliver.day_summary.find', side_effect=ValueError('bad item')):
+        with mock.patch('intel.deliver.summary.find', side_effect=ValueError('bad item')):
             self.assertEqual(len(self.breaking(llm())), 2)
 
     def brief(self, kind: str, client, now=NOW) -> str:

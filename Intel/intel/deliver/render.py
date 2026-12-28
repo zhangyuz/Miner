@@ -19,6 +19,7 @@ GMAIL_CLIPS_ABOVE_BYTES = 95_000
 SHORTENED = '内容过长，列表已截短。'
 NOTHING = '没有重要事件。'
 SAME_NEWS_OVERLAP = 0.25
+_WEEKDAYS = '一二三四五六日'
 
 _CONTROL_OR_LINE_BREAK = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')
 _C1_ZERO_WIDTH_BIDI_AND_BOM = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
@@ -101,6 +102,17 @@ def safe_url(url: str) -> str:
 
 def time_et(utc: datetime) -> str:
     return f'{new_york(utc):%m-%d %H:%M} ET'
+
+
+def day_zh(utc: datetime) -> str:
+    day = new_york(utc)
+    return f'{day.month}月{day.day}日 周{_WEEKDAYS[day.weekday()]}'
+
+
+def window_zh(start: datetime, end: datetime) -> str:
+    first, last = new_york(start), new_york(end)
+    day = '今天' if first.date() == last.date() else day_zh(start)
+    return f'{day} {first:%H:%M} 至今天 {last:%H:%M}（美东时间）'
 
 
 def tickers_line(symbols: Sequence[str]) -> str:

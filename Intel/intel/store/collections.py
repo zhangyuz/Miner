@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pymongo.database import Database
 
-from intel.contracts import (Alert, Brief, Call, Item, LlmBatch, LlmUsage, Source, StageState, Story, Theme,
+from intel.contracts import (Alert, Brief, Call, Item, LlmUsage, Source, StageState, Story, Theme,
                              ThemeMetric, XAuthor, YoutubeVideo)
 from intel.originals import Original, Reading
 
@@ -62,7 +62,6 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
     Spec('intel_brief', Brief, ('kind', 'day'), (_ix('-created_at'),)),
     Spec('intel_state', StageState, ('name',)),
     Spec('intel_llm_usage', LlmUsage, ('date', 'model', 'purpose')),
-    Spec('intel_llm_batch', LlmBatch, ('batch_id',), (_ix('status', 'submitted_at'),)),
 )}
 
 

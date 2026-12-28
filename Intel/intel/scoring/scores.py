@@ -173,7 +173,7 @@ _TEXT: dict[str, Callable[[ThemeMetric], str]] = {
 }
 
 
-def reasons(row: ThemeMetric, direction: str, cfg: ScoreCfg) -> list[Reason]:
+def reasons(row: ThemeMetric, direction: str) -> list[Reason]:
     ranked = sorted(direction_contributions(row.contributions, direction).items(),
                     key=lambda kv: (-kv[1], kv[0]))
     picked = [(term, value) for term, value in ranked

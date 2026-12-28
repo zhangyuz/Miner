@@ -95,7 +95,6 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
               DAILY_EXPIRES.total_seconds()),
         Entry('intel-backup', media.back_up, UtcCrontab(hour=BACKUP_HOUR_UTC, minute=0),
               BACKUP_EXPIRES.total_seconds()),
-        _every('intel-annotate', process.annotate, c.annotate_minutes),
         _every('intel-assign-themes', process.assign_themes, c.assign_minutes),
         _every('intel-discover-themes', process.discover_themes, c.discover_minutes),
         _every('intel-theme-metrics', process.theme_metrics, THEME_METRICS_MINUTES),

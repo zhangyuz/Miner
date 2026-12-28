@@ -11,7 +11,7 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
 from intel.contracts import Item, RoundResult, Story, Theme, new_theme_id, utcnow
-from intel.llm.base import LLMClient, Outcome
+from intel.llm.base import MUST_WAIT, LLMClient, Outcome
 from intel.process.embed import rebuild_running
 from intel.process.stories import author_key, source_kind
 from intel.store import find, insert_new, set_fields, survivor
@@ -41,7 +41,6 @@ PURPOSE = 'theme_name'
 REBUILD_NOTE = 'discover: vector rebuild in progress; discovery skipped'
 STOPPED_NOTE = 'discover: LLM {}; theme naming skipped'
 NAME_FAILED_NOTE = 'discover: LLM could not name a cluster; asked again later'
-_STOPS = (Outcome.UNAVAILABLE, Outcome.OVER_BUDGET, Outcome.RATE_LIMITED)
 
 
 @dataclass
@@ -140,7 +139,7 @@ class _Round:
         existing = self._existing(cand)
         got = self.client.generate(PURPOSE, ThemeNameOut, system=SYSTEM,
                                    prompt=naming_prompt(cand, self.members, self.item_vectors, existing))
-        if got.outcome in _STOPS:
+        if got.outcome in MUST_WAIT:
             self.result.skip(STOPPED_NOTE.format(got.outcome.value))
             return False
         if not got.ok or (got.value.market_relevant and not (got.value.name_zh.strip() and got.value.name_en.strip())):

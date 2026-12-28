@@ -188,6 +188,32 @@ def _print_sources(rows: Sequence[Source]) -> None:
     print(f'{len(rows)} source(s)')
 
 
+def _add_youtube(db: Database, args: argparse.Namespace) -> Source:
+    ident, name = args.ident, args.name
+    if ident.startswith('@'):
+        handle = ident
+        ident = resolve_youtube_channel(handle)
+        if not name and get(db, Source, key=source_key(SourceKind.YOUTUBE, ident)) is None:
+            name = handle
+    langs = [x.strip() for x in args.lang.split(',') if x.strip()]
+    return add_source(db, SourceKind.YOUTUBE, ident, name=name, languages=langs)
+
+
+def _change(db: Database, args: argparse.Namespace) -> int:
+    setter = {'enable': lambda k: set_enabled(db, k, True),
+              'disable': lambda k: set_enabled(db, k, False),
+              'flash': lambda k: set_flash(db, k, True),
+              'unflash': lambda k: set_flash(db, k, False),
+              'fetch-every': lambda k: set_fetch_minutes(db, k, args.number),
+              'stale-after': lambda k: set_stale_hours(db, k, args.number),
+              'weight': lambda k: set_weight(db, k, args.weight)}[args.cmd]
+    if not setter(args.key):
+        print(f'no source {args.key!r}', file=sys.stderr)
+        return 1
+    print(f'{args.cmd} {args.key}: ok')
+    return 0
+
+
 def _run(args: argparse.Namespace, db: Database) -> int:
     added = None
     match args.cmd:
@@ -205,26 +231,9 @@ def _run(args: argparse.Namespace, db: Database) -> int:
             added = add_source(db, SourceKind.X_ACCOUNT, args.ident, name=args.name,
                                flash=args.flash)
         case 'add-youtube':
-            ident, name = args.ident, args.name
-            if ident.startswith('@'):
-                handle = ident
-                ident = resolve_youtube_channel(handle)
-                if not name and get(db, Source, key=source_key(SourceKind.YOUTUBE, ident)) is None:
-                    name = handle
-            langs = [x.strip() for x in args.lang.split(',') if x.strip()]
-            added = add_source(db, SourceKind.YOUTUBE, ident, name=name, languages=langs)
-        case 'enable' | 'disable' | 'flash' | 'unflash' | 'weight' | 'fetch-every' | 'stale-after':
-            setter = {'enable': lambda k: set_enabled(db, k, True),
-                      'disable': lambda k: set_enabled(db, k, False),
-                      'flash': lambda k: set_flash(db, k, True),
-                      'unflash': lambda k: set_flash(db, k, False),
-                      'fetch-every': lambda k: set_fetch_minutes(db, k, args.number),
-                      'stale-after': lambda k: set_stale_hours(db, k, args.number),
-                      'weight': lambda k: set_weight(db, k, args.weight)}[args.cmd]
-            if not setter(args.key):
-                print(f'no source {args.key!r}', file=sys.stderr)
-                return 1
-            print(f'{args.cmd} {args.key}: ok')
+            added = _add_youtube(db, args)
+        case _:
+            return _change(db, args)
     if added is not None:
         _print_sources([added])
     return 0

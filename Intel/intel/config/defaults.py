@@ -25,7 +25,6 @@ class Cadence(Section):
     news_minutes: Minutes = 5
     youtube_minutes: Minutes = 30
     enrich_minutes: Minutes = 15
-    annotate_minutes: Minutes = 15
     assign_minutes: Minutes = 30
     discover_minutes: Minutes = 120
     after_close_time: HHMM = '17:15'
@@ -46,6 +45,7 @@ class LlmModels(Section):
     brief: str = OPUS
     video_summary: str = OPUS
     day_summary: str = HAIKU
+    digest: str = HAIKU
 
 
 PURPOSES = tuple(LlmModels.model_fields)
@@ -58,7 +58,8 @@ class LlmCaps(Section):
     theme_assign: Usd = 0.7
     brief: Usd = 1.5
     video_summary: Usd = 2.0
-    day_summary: Usd = 0.5
+    day_summary: Usd = 0.25
+    digest: Usd = 0.25
 
 
 class Llm(Section):

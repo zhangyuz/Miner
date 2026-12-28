@@ -98,6 +98,13 @@ class CommandTest(IntelDbTestCase):
                 self.run_command('add-youtube', '@macro', *argv)
                 self.assertEqual(self.source(f'yt:{UC}').name, name)
 
+    def test_switches_of_a_source(self):
+        self.run_command('add-x', 'someone')
+        for command, field, value in (('disable', 'enabled', False), ('enable', 'enabled', True),
+                                      ('flash', 'flash', True), ('unflash', 'flash', False)):
+            self.run_command(command, 'x:someone')
+            self.assertIs(getattr(get(self.db, Source, key='x:someone'), field), value, command)
+
     def test_a_bad_command_changes_nothing(self):
         self.run_command('add-xlist', '42')
         for argv in (['enable', 'rss:none'], ['add-xlist', 'not-a-number'], ['weight', 'xlist:42', '9'],

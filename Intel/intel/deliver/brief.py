@@ -83,7 +83,7 @@ def story_block(db: Database, story: Story, items: Sequence[Item]) -> Block:
                  points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements))
 
 
-def _breaking(db: Database, start: datetime, end: datetime) -> list[tuple[Alert, Story]]:
+def breaking_events(db: Database, start: datetime, end: datetime) -> list[tuple[Alert, Story]]:
     out: dict[str, tuple[Alert, Story]] = {}
     for alert in find(db, Alert, {'kind': AlertKind.BREAKING.value, 'created_at': {'$gte': start, '$lt': end}},
                       sort=[('created_at', 1)]):
@@ -106,7 +106,7 @@ def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Sto
 
 
 def story_sections(db: Database, start: datetime, end: datetime) -> list[Section]:
-    found = _breaking(db, start, end)
+    found = breaking_events(db, start, end)
     listed = {s.story_id for _, s in found}
     breaking = [story_block(db, s, event_posts(alert, story_items(db, s.story_id))) for alert, s in found]
     top: list[Block] = []
@@ -164,7 +164,7 @@ def theme_table(heading: str, rows: Iterable[tuple[Theme, ThemeMetric]], setting
                 direction: Direction | None = None) -> Section:
     def block(theme: Theme, row: ThemeMetric) -> Block:
         score = {Direction.RISE: row.rise_score, Direction.FADE: row.fade_score}.get(direction)
-        why = reasons(row, direction.value, settings.scores) if direction else []
+        why = reasons(row, direction.value) if direction else []
         return Block(f'{cut(theme.name_zh, TITLE_CHARS)}（{cut(theme.name_en, TITLE_CHARS)}）',
                      tickers=tuple(m.symbol for m in row.basket),
                      cells=(STAGE_ZH.get(row.stage, row.stage) or '—',

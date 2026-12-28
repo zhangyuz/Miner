@@ -16,21 +16,19 @@ PRICES_PER_MTOK = {
 }
 CACHE_READ_MULTIPLIER = {'claude-haiku-5-5': 0.1, 'claude-sonnet-5-5': 0.05, 'claude-opus-5-5': 0.05}
 CACHE_WRITE_MULTIPLIER = 1.25
-BATCH_DISCOUNT = 0.5
 RATE_LIMIT_BACKOFF_S = 60.0
 
 
-def cost_usd(model: str, usage: TokenUsage, *, batch: bool) -> float:
+def cost_usd(model: str, usage: TokenUsage) -> float:
     price_in, price_out = PRICES_PER_MTOK.get(model, max(PRICES_PER_MTOK.values()))
     read_multiplier = CACHE_READ_MULTIPLIER.get(model, max(CACHE_READ_MULTIPLIER.values()))
-    usd = (price_in * (usage.input_tokens + CACHE_WRITE_MULTIPLIER * usage.cache_write_tokens
-                       + read_multiplier * usage.cache_read_tokens) + price_out * usage.output_tokens) / 1_000_000
-    return usd * BATCH_DISCOUNT if batch else usd
+    return (price_in * (usage.input_tokens + CACHE_WRITE_MULTIPLIER * usage.cache_write_tokens
+                        + read_multiplier * usage.cache_read_tokens) + price_out * usage.output_tokens) / 1_000_000
 
 
-def record(db: Database, purpose: str, model: str, usage: TokenUsage, *, calls: int, batch: bool, now: datetime,
+def record(db: Database, purpose: str, model: str, usage: TokenUsage, *, calls: int, now: datetime,
            estimated: bool = False) -> float:
-    usd = cost_usd(model, usage, batch=batch)
+    usd = cost_usd(model, usage)
     counts = {'estimated_calls': calls} if estimated else {'calls': calls, **vars(usage)}
     increment(db, LlmUsage, {'date': trade_date(now), 'model': model, 'purpose': purpose}, usd=usd, **counts)
     return usd

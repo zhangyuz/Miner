@@ -28,7 +28,7 @@ def decide_calls(theme: Theme, row: ThemeMetric, previous_stage: str | None, as_
         if score < min_score and (not changed_into or direction in cooled):
             continue
         why = [f'阶段变为{STAGE_ZH.get(row.stage, row.stage)}'] if changed_into else []
-        why += [r.text for r in reasons(row, direction, settings.scores)]
+        why += [r.text for r in reasons(row, direction)]
         if not theme.basket:
             log.warning('theme %s qualified for a %s call but has no basket', theme.theme_id, direction)
         elif why:

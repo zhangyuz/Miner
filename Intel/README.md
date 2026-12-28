@@ -10,7 +10,7 @@ Operations: `Deploy/intel/README.md`.
 | `ingest`, `sources` | collectors, and the sources they read |
 | `llm`, `process` | Claude client with daily caps; tickers, embedding, annotation, stories, breaking news |
 | `themes`, `scoring` | themes of stories; attention, price confirmation, scores, calls |
-| `deliver`, `health` | mails, Discord, briefs; watch over the stages |
+| `deliver`, `health` | breaking mails, hourly digests, briefs, Discord; watch over the stages |
 | `evaluate` | replay of the theme scores over GDELT history |
 | `tasks`, `runtime` | Celery tasks and schedules |
 

@@ -1,23 +1,12 @@
-import hashlib
-import re
 import unittest
 from datetime import datetime
 
 from anthropic import transform_schema
 
-from intel.contracts import Annotation, Item
-from intel.llm import base, prompts, schemas
+from intel.contracts import Annotation
+from intel.llm import prompts, schemas
 
 NOW = datetime(2026, 12, 13, 15, 0)
-
-
-def _item(**kw):
-    fields = dict(item_id='x:1869000000000000001', kind='tweet', source_key='x:someone',
-                  author='someone', published_at=datetime(2026, 12, 13, 14, 30),
-                  fetched_at=datetime(2026, 12, 13, 14, 31), text='$NVDA guidance raised, $AMD flat',
-                  tickers=['NVDA'])
-    fields.update(kw)
-    return Item(**fields)
 
 
 def _out(**kw):
@@ -30,21 +19,6 @@ def _out(**kw):
                            {'symbol': 'AMD', 'stance': 'neutral'}])
     fields.update(kw)
     return schemas.AnnotationOut.model_validate(fields)
-
-
-class CustomIdTest(unittest.TestCase):
-    WIRE = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')
-
-    def test_custom_id_roundtrip_and_alphabet(self):
-        for item_id in ('x:1869000000000000001', 'yt:dQw4w9WgXcQ',
-                        'rss:' + hashlib.sha1(b'guid').hexdigest(), 'x:1'):
-            cid = base.encode_custom_id(item_id)
-            self.assertRegex(cid, self.WIRE)
-            self.assertEqual(base.decode_custom_id(cid), item_id)
-
-    def test_decode_rejects_garbage(self):
-        with self.assertRaises(ValueError):
-            base.decode_custom_id('!!')
 
 
 class PromptTest(unittest.TestCase):

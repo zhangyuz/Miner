@@ -127,6 +127,14 @@ not copied again, and one with a wrong date (the clock was off) has to be remove
 on the host runs the script at 03:30 and 12:30 through a small app, because macOS grants access to a removable disk per
 app.
 
+## Pictures
+
+Every ten minutes the pictures of new posts (never videos) are saved in their original size under
+`~/miner-data/backups/intel/pictures/<UTC day>/<sha256>.<type>`; `intel_download` holds one row per address with the
+path or the reason why there is no picture. `mirror_backups.py` packs them into
+`/Volumes/Data/miner/pictures/<day>T<time of the move>.tar`, reads the pack back and only then deletes them here.
+Without the disk they stay; the stage mails a note when one has waited two days.
+
 ## Reaching Qdrant
 
 Qdrant has no API key, so it is not published on the host (any local process or a DNS-rebinding web

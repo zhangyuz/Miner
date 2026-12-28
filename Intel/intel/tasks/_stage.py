@@ -22,7 +22,7 @@ TIME_LIMIT_MINUTES = {
     'x': 10, 'news': 15, 'youtube': 20, 'gdelt': 90, 'enrich': 20, 'assign_themes': 20,
     'discover_themes': 30, 'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30, 'premarket_brief': 15,
     'close_report': 15, 'health': 5, 'discord_posts': 10, 'video_summaries': 30, 'video_speech': 90,
-    'backup': 60}
+    'backup': 60, 'pictures': 10}
 SOFT_LIMIT_MARGIN_S = 60
 CHAIN_EXPIRES_S = 600
 

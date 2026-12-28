@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
+import tarfile
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
 SCRIPT = Path(__file__).parents[2] / 'Deploy/intel/mirror_backups.py'
 spec = importlib.util.spec_from_file_location('mirror_backups', SCRIPT)
 mirror_backups = importlib.util.module_from_spec(spec)
+sys.modules['mirror_backups'] = mirror_backups
 spec.loader.exec_module(mirror_backups)
 
 
@@ -70,3 +74,56 @@ class MirrorTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'not there'):
             self.mirror()
         self.assertFalse(self.disk.exists())
+
+
+class PicturesTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.source, self.target = Path(folder.name, 'source'), Path(folder.name, 'target')
+        self.add('2026-12-26/old.jpg.part', '2026-12-27/a.jpg', '2026-12-28/b.png', '2026-12-28/c.jpg.part')
+
+    def add(self, *names):
+        for name in names:
+            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.source / name).write_bytes(name.encode())
+
+    def move(self, hour=8):
+        mirror_backups.move_pictures(self.source, self.target, datetime(2026, 12, 28, hour))
+
+    def left(self):
+        return {str(p.relative_to(self.source)) for p in self.source.rglob('*') if p.is_file()}
+
+    def packed(self):
+        found = {}
+        for path in self.target.glob('2*.tar'):
+            with tarfile.open(path) as tar:
+                found[path.name] = {m.name: tar.extractfile(m).read() for m in tar}
+        return found
+
+    def test_pictures_move_to_the_disk_and_one_that_is_being_written_stays(self):
+        self.move()
+        self.assertEqual(self.left(), {'2026-12-28/c.jpg.part'})
+        self.assertEqual({p.name for p in self.source.iterdir()}, {'2026-12-27', '2026-12-28'})
+        self.add('2026-12-28/d.jpg')
+        self.move(hour=17)
+        self.move(hour=18)
+        self.assertEqual(self.packed(), {
+            '2026-12-27T080000.tar': {'2026-12-27/a.jpg': b'2026-12-27/a.jpg'},
+            '2026-12-28T080000.tar': {'2026-12-28/b.png': b'2026-12-28/b.png'},
+            '2026-12-28T170000.tar': {'2026-12-28/d.jpg': b'2026-12-28/d.jpg'}})
+
+    def test_a_picture_stays_until_its_copy_is_proven(self):
+        def damaged(_, to, length, **__):
+            to.write(b'x' * length)
+        for name, broken in (('os.fsync', mock.Mock(side_effect=OSError('disk gone'))),
+                             ('tarfile.TarFile.addfile', mock.Mock()), ('tarfile.copyfileobj', damaged)):
+            with mock.patch(f'mirror_backups.{name}', broken), self.assertRaises((OSError, SystemExit)):
+                self.move()
+            self.assertEqual((self.left() >= {'2026-12-27/a.jpg', '2026-12-28/b.png'}, self.packed()), (True, {}))
+        self.move()
+        self.assertEqual(len(self.packed()), 2)
+
+    def test_no_pictures_are_no_error(self):
+        mirror_backups.move_pictures(self.source / 'none', self.target, datetime(2026, 12, 28))
+        self.assertEqual(self.packed(), {})

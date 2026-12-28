@@ -1,10 +1,13 @@
 #!/usr/bin/python3
-"""Copies the nightly intel backups to the external disk. Runs on the host, see README.md."""
+"""Copies the nightly intel backups to the external disk and moves the pictures there. Runs on the host."""
 import filecmp
+import hashlib
 import os
 import re
 import shutil
 import sys
+import tarfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 NIGHT = re.compile(r'\d{4}-\d{2}-\d{2}')
@@ -44,5 +47,51 @@ def mirror(source, disk):
             shutil.rmtree(target / name)
 
 
+
+def digest(file):
+    return hashlib.sha256(file.read()).hexdigest()
+
+
+def digests(paths):
+    found = {}
+    for path in paths:
+        with open(path, 'rb') as file:
+            found[f'{path.parent.name}/{path.name}'] = digest(file)
+    return found
+
+
+def packed_digests(path):
+    with tarfile.open(path) as tar:
+        return {member.name: digest(tar.extractfile(member)) for member in tar}
+
+
+def move(pictures, target, name):
+    partial = target / 'partial.tar'
+    with open(partial, 'wb') as file:
+        with tarfile.open(fileobj=file, mode='w') as tar:
+            for path in pictures:
+                tar.add(path, arcname=f'{path.parent.name}/{path.name}')
+        file.flush()
+        os.fsync(file.fileno())
+    if packed_digests(partial) != digests(pictures):
+        sys.exit(f'{name}: the packed pictures differ')
+    partial.rename(target / f'{name}.tar')
+    for path in pictures:
+        path.unlink()
+    print(f'{name}: {len(pictures)} pictures moved and compared', flush=True)
+
+
+def move_pictures(source, target, now):
+    target.mkdir(exist_ok=True)
+    for day in sorted(source.glob('????-??-??')):
+        pictures = sorted(p for p in day.iterdir() if p.suffix != '.part')
+        if pictures:
+            move(pictures, target, f'{day.name}T{now:%H%M%S}')
+        if day.name < f'{now - timedelta(days=1):%Y-%m-%d}':
+            shutil.rmtree(day)
+
+
 if __name__ == '__main__':
-    mirror(Path.home() / 'miner-data/backups/intel', Path('/Volumes/Data/miner/backup'))
+    BACKUPS, DISK = Path.home() / 'miner-data/backups/intel', Path('/Volumes/Data/miner')
+    mirror(BACKUPS, DISK / 'backup')
+    move_pictures(BACKUPS / 'pictures', DISK / 'pictures', datetime.now(timezone.utc))

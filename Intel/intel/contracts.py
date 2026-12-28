@@ -91,6 +91,11 @@ class YoutubeStatus(StrEnum):
     NO_TRANSCRIPT = 'no_transcript'
 
 
+class DownloadKind(StrEnum):
+    PICTURE = 'picture'
+    PAGE = 'page'
+
+
 class MentionSource(StrEnum):
     CASHTAG = 'cashtag'
     SYMBOL = 'symbol'
@@ -215,6 +220,17 @@ class Item(Contract):
         if self.kind != expected:
             raise ValueError(f'{self.item_id} must have kind {expected}, not {self.kind}')
         return self
+
+
+class Download(Contract):
+    url: str
+    kind: DownloadKind
+    attempts: int
+    asked_at: UtcDatetime
+    retry_at: UtcDatetime | None = None
+    error: str = ''
+    path: str = ''
+    size: int = 0
 
 
 class XAuthor(Contract):

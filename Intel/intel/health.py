@@ -20,7 +20,7 @@ from intel.store import find, get, insert_new, set_fields
 STALE_MINUTES = {
     'x': 30, 'news': 30, 'youtube': 120, 'enrich': 60, 'assign_themes': 150, 'discover_themes': 480,
     'discord_posts': 60, 'discord_bot': 30, 'gdelt': 2160, 'theme_metrics': 240, 'video_summaries': 240,
-    'video_speech': 240, 'backup': 2160}
+    'video_speech': 240, 'backup': 2160, 'pictures': 240}
 DAILY_STALE_AFTER = timedelta(minutes=150)
 BOT_STAGE, BOT_TOKEN_ENV = 'discord_bot', 'INTEL_DISCORD_BOT_TOKEN'
 

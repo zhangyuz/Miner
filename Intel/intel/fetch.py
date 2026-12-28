@@ -12,7 +12,7 @@ USER_AGENT = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 '
 _CHUNK_BYTES = 64 * 1024
 
 
-def fetch(url: str) -> bytes:
+def fetch(url: str, max_bytes: int = MAX_BODY_BYTES) -> bytes:
     """``iter_content`` would wait for a whole chunk without a look at the clock."""
     deadline = time.monotonic() + DEADLINE_S
     with requests.get(url, timeout=TIMEOUT_S, headers={'User-Agent': USER_AGENT}, stream=True) as resp:
@@ -20,8 +20,8 @@ def fetch(url: str) -> bytes:
         body = b''
         while chunk := resp.raw.read1(_CHUNK_BYTES, decode_content=True):
             body += chunk
-            if len(body) > MAX_BODY_BYTES:
-                raise ValueError(f'response over {MAX_BODY_BYTES} bytes')
+            if len(body) > max_bytes:
+                raise ValueError(f'response over {max_bytes} bytes')
             if time.monotonic() > deadline:
                 raise TimeoutError(f'response not complete within {DEADLINE_S:g} s')
         return body

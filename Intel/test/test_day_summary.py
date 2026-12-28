@@ -9,6 +9,7 @@ from intel.config import DEFAULTS
 from intel.contracts import Annotation, Item, Story
 from intel.deliver.day_summary import MAX_TOPICS, day_summary
 from intel.deliver.email import EmailSender, run_brief
+from intel.deliver.render import Section
 from intel.process.breaking import run_breaking_round
 from intel.scoring.daily import mark_scored
 from intel.store import insert_new, save_items
@@ -76,21 +77,19 @@ class CollectTest(DaySummaryTestCase):
             '17:25 · 3 位作者：油价；原油涨4%', '17:25 · 2 位作者：美军空袭哈瓦那', '17:25 · 1 位作者：单条'])
 
     def test_a_very_long_day_drops_its_least_reported_news(self):
-        self.news('只有一人', 'a')
-        for _ in range(6):
-            self.news('长' * 200, *'abcdefghijklmnopqrstuvwxyz', title='大' * 200)
-        with mock.patch('intel.deliver.narrative.PROMPT_CHARS', 700):
-            lines = self.told().splitlines()
-        self.assertEqual({line.split('：')[0] for line in lines}, {'17:25 · 26 位作者'})
+        for authors in 'a', 'abc', 'ab':
+            self.news('降息', *authors)
+        whole = self.told().splitlines()
+        with mock.patch('intel.deliver.narrative.PROMPT_CHARS', len('\n'.join(whole)) - 1):
+            self.assertEqual(self.told().splitlines(), whole[:2])
 
 
 class SectionTest(DaySummaryTestCase):
     def test_the_section_names_the_time_it_covers(self):
         self.news('降息')
-        section = day_summary(self.db, llm(), NOW)
-        self.assertEqual((section.heading, section.note, section.rows),
-                         ('今日总结', '12月9日 00:00–17:30（美东时间）',
-                          (('宏观', '美联储紧急降息50基点。'), ('芯片', '英伟达下跌。'))))
+        self.assertEqual(day_summary(self.db, llm(), NOW), Section(
+            '今日总结', note='12月9日 00:00–17:30（美东时间）', boxed=True,
+            rows=(('宏观', '美联储紧急降息50基点。'), ('芯片', '英伟达下跌。'))))
 
     def test_the_answer_is_cut_to_a_readable_size(self):
         self.news('降息')

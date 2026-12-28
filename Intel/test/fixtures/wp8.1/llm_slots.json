@@ -135,21 +135,24 @@
    "kind": "pre_market",
    "match": "盘前",
    "output": {
-    "summary_zh": "盘前要点：AI 数据中心核电主题升温；GLP-1 减肥药主题出现降温迹象。"
+    "top": [{"headline_zh": "AI 数据中心核电主题升温", "effect_zh": "利好核电股"}],
+    "entries": []
    }
   },
   {
    "kind": "close",
    "match": "收盘",
    "output": {
-    "summary_zh": "收盘要点：美联储紧急降息50基点；核电篮子相对强弱转正；GLP-1 篮子走弱。"
+    "top": [{"headline_zh": "美联储紧急降息50基点", "effect_zh": "利率敏感股受益"}],
+    "entries": []
    }
   },
   {
    "default": true,
    "match": "",
    "output": {
-    "summary_zh": "今日无重要变化。"
+    "top": [],
+    "entries": []
    }
   }
  ],

@@ -154,19 +154,19 @@ class TwoDaysTest(TestCase):
 
     def test_the_briefs(self):
         briefs = self.mails('盘前简报') + self.mails('收盘日报')
-        self.assertEqual([m.subject for m in briefs], ['盘前简报 2026-12-08', '盘前简报 2026-12-09',
-                                                       '收盘日报 2026-12-08', '收盘日报 2026-12-09'])
+        self.assertEqual([m.subject for m in briefs], ['盘前简报 · 12月8日 周二', '盘前简报 · 12月9日 周三',
+                                                       '收盘日报 · 12月8日 周二', '收盘日报 · 12月9日 周三'])
         report = briefs[-1].text
-        for part in (FED_TITLE, '热门事件', '视频摘要', NUCLEAR_ZH, 'GLP-1 减肥药'):
+        for part in (FED_TITLE, '热门事件', '视频观点', '先看这 1 条', NUCLEAR_ZH, 'GLP-1 减肥药'):
             self.assertIn(part, report)
-        rising, rest = report.split('即将上涨（')[1].split('即将向下（')
+        rising, rest = report.split('【即将上涨】')[1].split('【即将向下】')
         fading = rest.split('活跃主题')[0]
         self.assertIn(NUCLEAR_ZH, rising)
         self.assertIn('GLP-1 减肥药', fading)
         self.assertEqual({tuple(m.to) for m in self.world.mails}, {(RECEIVER,)})
 
     def test_the_close_report_shows_the_posts_that_broke_the_event(self):
-        section = self.mails('收盘日报')[-1].text.split('突发：')[1].split('热门事件')[0]
+        section = self.mails('收盘日报')[-1].text.split('【突发】')[1].split('【热门事件】')[0]
         burst = [i['item_id'].removeprefix('x:') for i in corpus.key()['breaking']['burst']]
         self.assertTrue(any(i in section for i in burst), section)
 

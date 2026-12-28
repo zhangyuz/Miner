@@ -130,7 +130,7 @@ def _briefs(db: Database, since: datetime) -> Iterator[Message]:
 
 def _videos(db: Database, since: datetime, now: datetime) -> Iterator[Message]:
     for ref, block in recent_videos(db, since, now, VIDEOS_SCANNED).items():
-        yield Message('youtube', AlertKind.VIDEO, ref, '\n'.join(block_text(block)))
+        yield Message('youtube', AlertKind.VIDEO, ref, '\n'.join(block_text(replace(block, rows=()))))
 
 
 def _theme_changes(db: Database, since: datetime) -> Iterator[Message]:

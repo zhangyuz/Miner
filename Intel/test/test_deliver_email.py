@@ -6,13 +6,14 @@ from datetime import date, datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import Alert, AlertKind, AlertUpdate, Annotation, Brief, Item, Story, YoutubeVideo, alert_id
+from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Brief, Item, Story, XAuthor, YoutubeVideo,
+                             alert_id)
 from intel.deliver import brief, render
 from intel.deliver.brief import collect
 from intel.deliver.email import (CLAIM_EXPIRES, NARRATIVE_NOTE, NO_RECEIVERS_NOTE, OUTSIDE_WINDOW_NOTE, SEND_FAILED,
                                  EmailSender, render_breaking, run_brief, window_start)
-from intel.deliver.narrative import PROMPT_CHARS, fallback, narrative
-from intel.deliver.render import SHORTENED, Block, Section, cut, safe_url
+from intel.deliver.narrative import MAX_TOP, PROMPT_CHARS, retell
+from intel.deliver.render import NOTHING, SHORTENED, Block, Link, Section, cut, safe_url, section_text
 from intel.mail import receiver_mark
 from intel.process.breaking import BreakingPayload
 from intel.scoring.daily import mark_scored
@@ -57,7 +58,7 @@ def breaking(n: str, at=T, since=None) -> Alert:
 
 
 def payload(items=(), **fields) -> BreakingPayload:
-    subject = story('b1', 4, OPEN, title_zh='紧急降息', breaking_reason='影响全市场', tickers=['JPM'],
+    subject = story('b1', 4, OPEN, title_zh='紧急降息', breaking_what='降息50基点', breaking_reason='影响全市场',
                     breaking_confirmed_at=OPEN, **fields) if not fields else story('b1', 4, OPEN, **fields)
     return BreakingPayload(f'breaking:{subject.story_id}', subject, tuple(items),
                            {i.item_id: i.author or 'Flash Wire' for i in items}, 'authors',
@@ -77,40 +78,71 @@ class Mailbox:
 
 
 def brief_llm(**kwargs) -> FakeLLM:
-    return FakeLLM({'generate': {'brief': [{'match': '', 'output': {'summary_zh': '收盘要点：核电升温'}}]}}, **kwargs)
+    told = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}],
+            'entries': [{'number': 1, 'headline_zh': '短标题', 'line_zh': '为何重要'}]}
+    return FakeLLM({'generate': {'brief': [{'match': '', 'output': told}]}}, **kwargs)
 
 
 class RenderTest(unittest.TestCase):
-    def test_a_breaking_mail_says_what_happened_and_how_sure_it_is(self):
-        news = item('rss:1', author='', title='Fed cuts', text='The Federal Reserve',
+    def test_a_breaking_mail_says_what_happened_why_it_matters_and_who_reports_it(self):
+        news = item('rss:1', author='', title='Fed cuts', text='The Federal Reserve', tickers=['JPM'],
                     url='https://wire.example.com/1')
-        tweet = item('x:9', author='alice', title='', text='Cut now')
-        for given, subject, parts in (
-                (payload(items=[news, tweet]), '【突发】紧急降息',
-                 ['首次 12-09 08:30 ET', '4 位作者', '确认 12-09 08:35 ET', '相关股票：$JPM', '确认理由：影响全市场',
-                  '- Flash Wire · 新闻 · 12-09 10:00 ET: Fed cuts https://wire.example.com/1', 'ET: Cut now']),
-                (payload(title_zh='传闻'), '【突发·未确认】传闻', ['检测 12-09 08:35 ET'])):
-            with self.subTest(subject):
-                mail = render_breaking(given)
-                self.assertEqual(mail.subject, subject)
-                for part in parts:
-                    self.assertIn(part, mail.text)
+        mail = render_breaking(payload(items=[news, item('x:9', author='Alice', text='Cut now')]))
+        self.assertEqual(mail.subject, '【突发】紧急降息')
+        self.assertEqual(mail.text.splitlines(), [
+            '紧急降息', '突发 · 已确认 · 12-09 08:35 ET', '',
+            '- 发生什么：降息50基点', '- 为何重要：影响全市场', '- 相关股票：$JPM', '',
+            '【来源】', '- Flash Wire · 12-09 10:00 ET：Fed cuts https://wire.example.com/1',
+            '- Alice · 12-09 10:00 ET：Cut now', '',
+            '首次 12-09 08:30 ET · 4 位作者 · 由多位作者触发', '',
+            'Miner 情报 · st_0000000000b1 · 只发给本人，请勿转发'])
+        unsure = render_breaking(payload(title_zh='传闻'))
+        self.assertEqual((unsure.subject, unsure.text.splitlines()[1]),
+                         ('【突发·未确认】传闻', '突发 · 未确认 · 12-09 08:35 ET'))
+        self.assertNotIn('发生什么', unsure.text)
 
     def test_a_breaking_mail_does_not_repeat_what_another_source_says(self):
         posts = [item(f'x:{n}', author=who, text=text) for n, (who, text) in enumerate([
             ('wire', 'BREAKING: Trump will not sign the chip export bill https://t.co/a1'),
             ('echo', 'Trump: I will not sign chip export bill https://t.co/b2'),
-            ('other', 'Nvidia rises 3% after hours https://t.co/c3')])]
+            ('other', 'Nvidia rises 3% after hours https://t.co/c3' + '。长文' * 99)])]
         mail = render_breaking(payload(items=posts)).text
         self.assertEqual([who in mail for who in ('wire', 'echo', 'other')], [True, False, True])
+        self.assertLess(max(map(len, mail.splitlines())), 160)
+
+    def test_an_entry_reads_from_headline_to_sources(self):
+        entry = Block('标题', label='频道 · 12-09', why='一句话', meta='9 位作者', url='https://a.example.com/v',
+                      tickers=('LMT', 'CVX'), rows=(('看多', '原油'),), sources=(Link('CNN', 'https://a.example.com/1'),
+                                                                          Link('外汇交易员')), points=('要点',))
+        self.assertEqual(section_text(Section('热门事件', (entry, Block('二')), note='按讨论人数', numbered=True)), [
+            '【热门事件】按讨论人数', '1. 频道 · 12-09：标题 https://a.example.com/v', '  一句话', '  $LMT $CVX',
+            '  看多：原油', '  9 位作者 · CNN https://a.example.com/1 · 外汇交易员', '  - 要点', '2. 二'])
+        page = render.render('h', 'm', [Section('s', (entry,), numbered=True)], 'ref').html
+        shown = [page.index(part) for part in ('频道 · 12-09', '>标题<', '一句话', 'LMT', '看多', '9 位作者', '>CNN<', '要点')]
+        self.assertEqual(shown, sorted(shown))
+
+    def test_a_table_names_its_columns(self):
+        table = Section('判断记录', (Block('核电', cells=('升温', '0.60')),), columns=('主题', '阶段', '分数'), left_out=2)
+        self.assertEqual(section_text(table), ['【判断记录】', '- 核电 · 阶段 升温 · 分数 0.60', '  另有 2 条未列出'])
+        page = render.render('h', 'm', [table], 'ref').html
+        self.assertEqual((page.count('<th '), page.count('另有 2 条未列出')), (3, 1))
+
+    def test_a_section_without_entries_is_left_out_of_the_mail(self):
+        page = render.render('h', 'm', [Section('空'), Section('满', (Block('a'),))], 'ref')
+        self.assertEqual(('空' in page.html + page.text, NOTHING in page.html + page.text), (False, False))
+        empty = render.render('h', 'm', [Section('空')], 'ref')
+        self.assertEqual((NOTHING in empty.html, NOTHING in empty.text), (True, True))
 
     def test_text_from_the_web_cannot_add_markup_links_or_headers(self):
-        block = Block(EVIL, EVIL, 'javascript:alert(3)', (Block(EVIL, url='https://ok.example.com/a?b="><script>'),))
-        page = render.render(EVIL, EVIL, [Section(EVIL, (block,), basis=EVIL), Section('t', text=EVIL)], 'ref').html
+        link = Link(EVIL, 'https://ok.example.com/a?b="><script>')
+        block = Block(EVIL, EVIL, EVIL, EVIL, 'javascript:alert(3)', (EVIL,), ((EVIL, EVIL),), (EVIL,),
+                      (Link(EVIL, 'javascript:alert(4)'), link), (EVIL,))
+        page = render.render(EVIL, EVIL, [Section(EVIL, (block,), note=EVIL, rows=((EVIL, EVIL),), **kind) for kind in (
+            {}, {'boxed': True}, {'numbered': True}, {'columns': (EVIL, EVIL)})], EVIL, badge=EVIL, note=EVIL).html
         for tag in ('<script', '<img', 'javascript:'):
             self.assertNotIn(tag, page)
-        self.assertEqual(page.count('href='), 1)
-        self.assertIn('href="https://ok.example.com/a?b=&quot;&gt;&lt;script&gt;"', page)
+        self.assertEqual((page.count('href='), page.count('href="https://ok.example.com/a?b=&quot;&gt;&lt;script&gt;"')),
+                         (4, 4))
         subject = render_breaking(payload(title_zh='第一行\r\nBcc: x@example.com' + '长' * 200)).subject
         self.assertNotRegex(subject, r'[\r\n]')
         self.assertLessEqual(len(subject), render.TITLE_CHARS)
@@ -136,18 +168,14 @@ class RenderTest(unittest.TestCase):
                     'https://a.example.com/a b', 'https://a\n.com', 'https://a.example.com/\u202ex', 'https://[bad'):
             self.assertEqual(safe_url(bad), '', bad)
 
-    def test_entries_without_a_second_line_form_a_list(self):
-        page = render.render('h', 'm', [Section('s', (Block('a'), Block('b')))], 'ref').html
-        self.assertRegex(page, r'<ul[^>]*>\s*<li[^>]*>a</li>\s*<li[^>]*>b</li>\s*</ul>')
-
     def test_a_long_mail_loses_its_points_before_its_entries(self):
-        sections = [Section('s', tuple(Block(f'标题{n:03}', points=(Block('细节' * 100),) * 8) for n in range(60)))]
-        for limit, points in ((60_000, True), (9_000, False), (3_000, False)):
+        sections = [Section('s', tuple(Block(f'标题{n:03}', points=('细节' * 100,) * 8) for n in range(60)))]
+        for limit, points in ((60_000, True), (15_000, False), (6_000, False)):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 page = render.render('h', 'm', sections, 'ref').html
                 self.assertLessEqual(len(page.encode()), limit)
                 self.assertIn(SHORTENED, page)
-                self.assertEqual(('细节' in page, page.count('标题') == 60), (points, limit > 3_000))
+                self.assertEqual(('细节' in page, page.count('标题') == 60), (points, limit > 6_000))
 
 
 class CollectTest(IntelDbTestCase):
@@ -159,7 +187,8 @@ class CollectTest(IntelDbTestCase):
 
     def test_the_stories_of_the_window_by_authors_with_one_post_per_author(self):
         insert_new(self.db, [story('a', 5, title_zh='标题甲'), story('b', 3), story('c', 1), story('e', 9),
-                             story('d', 9, title_zh='旧事', first=T - timedelta(days=1))])
+                             story('d', 9, title_zh='旧事', first=T - timedelta(days=1)),
+                             XAuthor(username='alice', display_name='爱丽丝', updated_at=T)])
         save_items(self.db, [
             item('x:1', 'a', 'alice', summary='甲摘要', url='https://x.com/alice/status/1'),
             item('x:2', 'a', 'alice', T + timedelta(minutes=1), summary='同作者'),
@@ -176,30 +205,37 @@ class CollectTest(IntelDbTestCase):
             item('x:99', 'd', 'old0', T, summary='余波'),
             *(item(f'x:5{n}', 'e', f'late{n}', T - timedelta(days=9), summary='补抓的旧文', clustered_at=T)
               for n in range(9))])
-        first, second = self.sections()['热门事件（按作者数）']
-        self.assertEqual((first.title, second.title), ('标题甲', '美联储降息'))
-        self.assertIn('4 位作者 · 5 条', first.meta)
-        self.assertEqual([(p.title.split(' · ')[0], p.title.split(': ')[1], p.url) for p in first.points],
-                         [('alice', '甲摘要', 'https://x.com/alice/status/1'), ('carol', 'carol text', ''),
-                          ('erin', '第三人的说法', '')])
-        self.assertEqual((second.url, [(p.title.split(' · ')[0], p.title.split(': ')[1]) for p in second.points]),
-                         ('https://x.com/dan/status/6', [('eve', 'not annotated yet'), ('feed', '黄金大涨')]))
-        self.assertEqual(self.titles('热门事件（按作者数）', start=OPEN - timedelta(hours=1), end=OPEN), [])
+        first, second = self.sections()['热门事件']
+        self.assertEqual((first.title, first.meta, second.title), ('标题甲', '4 位作者', '美联储降息'))
+        self.assertEqual(first.sources, (Link('爱丽丝', 'https://x.com/alice/status/1'), Link('carol'), Link('erin')))
+        self.assertEqual(first.facts, ('甲摘要', 'carol text', '第三人的说法'))
+        self.assertEqual([s.name for s in second.sources], ['eve', 'dan', 'feed'])
+        self.assertEqual(second.facts, ('not annotated yet', '黄金大涨'))
+        self.assertEqual(self.titles('热门事件', start=OPEN - timedelta(hours=1), end=OPEN), [])
 
     def test_a_story_is_told_once_however_many_say_it(self):
         insert_new(self.db, [story('a', 4)])
         save_items(self.db, [item(f'x:{n}', 'a', f'who{n}', T + timedelta(minutes=n), summary=text) for n, text in enumerate([
             '特朗普宣布不会签署芯片出口法案，称其严重损害美中关系。', '特朗普表示不会签署芯片出口法案，因为损害美中关系。',
             '中方回应：将采取坚决反制措施。', '中方称将采取坚决的反制措施作为回应。'])])
-        block, = self.sections()['热门事件（按作者数）']
-        self.assertEqual([p.title.split(': ')[1] for p in block.points], ['中方回应：将采取坚决反制措施。'])
+        block, = self.sections()['热门事件']
+        self.assertEqual(block.facts, ('中方回应：将采取坚决反制措施。',))
+
+    def test_a_story_names_the_tickers_that_a_quarter_of_its_authors_name(self):
+        insert_new(self.db, [story('a', 8, title_zh='芯片走私')])
+        save_items(self.db, [item(f'x:{n}', 'a', f'who{n % 8}', T + timedelta(minutes=n), tickers=tickers)
+                             for n, tickers in enumerate([['SMCI', 'NVDA']] * 2 + [['NVDA']] * 5 + [[], ['ABNB'], ['ABNB']])])
+        block, = self.sections()['热门事件']
+        self.assertEqual(block.tickers, ('NVDA', 'ABNB', 'SMCI'))
+        self.db.intel_item.update_one({'item_id': 'x:9'}, {'$set': {'tickers': []}})
+        self.assertEqual(self.sections()['热门事件'][0].tickers, ('NVDA', 'SMCI'))
 
     def test_a_post_that_got_its_story_after_the_brief_is_in_the_next_one(self):
         insert_new(self.db, [story('a', 3, title_zh='事件')])
         save_items(self.db, [item(f'x:{n}', 'a', f'who{n}', CLOSE - timedelta(minutes=5),
                                   clustered_at=CLOSE + timedelta(minutes=1)) for n in range(2)])
         later = {'start': CLOSE, 'end': CLOSE + timedelta(hours=15)}
-        self.assertEqual([self.titles('热门事件（按作者数）', **window) for window in ({}, later)], [[], ['事件']])
+        self.assertEqual([self.titles('热门事件', **window) for window in ({}, later)], [[], ['事件']])
 
     def test_what_has_nothing_to_do_with_the_market_and_videos_are_no_top_story(self):
         insert_new(self.db, [story('a', 3), story('b', 2)])
@@ -207,7 +243,7 @@ class CollectTest(IntelDbTestCase):
         save_items(self.db, [
             *(item(f'x:{n}', 'a', f'who{n}').model_copy(update={'ann': greeting}) for n in range(3)),
             item('x:8', 'b', 'dan', summary='新闻'), item('yt:v', 'b', '频道', title='视频', summary='视频摘要')])
-        self.assertEqual(self.titles('热门事件（按作者数）'), [])
+        self.assertEqual(self.titles('热门事件'), [])
 
     def test_a_breaking_event_is_listed_once_from_its_burst_on(self):
         burst = T + timedelta(hours=3)
@@ -223,9 +259,8 @@ class CollectTest(IntelDbTestCase):
                              item('x:91', '1', 'echo', burst, text='yen soars', retweeted_id='x:82')])
         early, cut_ = self.sections()['突发']
         self.assertEqual((early.title, cut_.title), ('未确认', '降息'))
-        self.assertIn(f'首次 {render.time_et(burst)}', cut_.meta)
-        self.assertEqual([p.title.split(' · ')[0] for p in cut_.points], ['flash', 'wire'])
-        self.assertEqual(self.titles('热门事件（按作者数）'), [])
+        self.assertEqual([s.name for s in cut_.sources], ['flash', 'wire'])
+        self.assertEqual(self.titles('热门事件'), [])
 
     def test_a_breaking_event_never_stands_without_a_source(self):
         noise = annotation('降息').model_copy(update={'market_relevant': False})
@@ -238,13 +273,13 @@ class CollectTest(IntelDbTestCase):
                 insert_new(self.db, [story('1', 1), breaking('1')])
                 save_items(self.db, [post.model_copy(update={'url': 'https://wire.example.com/1'})])
                 block, = self.sections()['突发']
-                self.assertIn('1 位作者 · 1 条', block.meta)
-                self.assertEqual((block.title, block.url), ('降息', 'https://wire.example.com/1'))
+                self.assertEqual((block.title, block.meta, block.sources),
+                                 ('降息', '1 位作者', (Link('feed', 'https://wire.example.com/1'),)))
 
     def test_a_breaking_event_without_known_words_in_its_title_is_no_top_story_too(self):
         insert_new(self.db, [story('1', 3, title_zh='🔥'), breaking('1')])
         save_items(self.db, [item(f'x:{n}', '1', f'who{n}') for n in range(3)])
-        self.assertEqual((self.titles('突发'), self.titles('热门事件（按作者数）')), (['🔥'], []))
+        self.assertEqual((self.titles('突发'), self.titles('热门事件')), (['🔥'], []))
 
     def test_an_event_that_fell_into_two_stories_is_listed_once(self):
         insert_new(self.db, [story('1', 3, title_zh='美国对古巴发动精确打击'), breaking('1'),
@@ -252,7 +287,7 @@ class CollectTest(IntelDbTestCase):
         save_items(self.db, [item(f'x:{k}{n}', s, f'who{n}', summary=text) for k, (s, text) in enumerate((
             ('a', '星座能源宣布核电供电大单'), ('b', '星座能源宣布与云厂商签订核电供电协议'), ('c', '美国对古巴发动精确打击'),
             ('d', '星座能源股价大跌'))) for n in range(5 - k)])
-        self.assertEqual(self.titles('热门事件（按作者数）'), ['星座能源宣布核电供电大单', '星座能源股价大跌'])
+        self.assertEqual(self.titles('热门事件'), ['星座能源宣布核电供电大单', '星座能源股价大跌'])
 
     def test_breaking_events_take_no_place_of_the_top_stories(self):
         insert_new(self.db, [*(story(f'c{n}', 20 + n) for n in range(3)), *(breaking(f'c{n}') for n in range(3)),
@@ -260,7 +295,7 @@ class CollectTest(IntelDbTestCase):
         save_items(self.db, [item(f'x:{k}{n}{m}', f'{k}{n}', f'who{m}') for k in 'ca' for n in range(3)
                              for m in range(9 if k == 'c' else 5 - n)])
         with mock.patch.object(brief, 'MAX_TOP_STORIES', 2):
-            self.assertEqual(self.titles('热门事件（按作者数）'), ['金价', '原油'])
+            self.assertEqual(self.titles('热门事件'), ['金价', '原油'])
 
     def test_a_video_shows_its_points_and_the_views_on_tickers(self):
         save_items(self.db, [item('yt:vid1', author='频道', title='视频甲'),
@@ -268,12 +303,24 @@ class CollectTest(IntelDbTestCase):
         insert_new(self.db, [YoutubeVideo(
             video_id='vid1', channel_id='UCx', title='视频甲', url='https://www.youtube.com/watch?v=vid1', published_at=T,
             summary_zh='长摘要', summary_points=['要点一'], summarized_at=T,
-            summary_views=[{'name': '英伟达', 'symbol': 'NVDA', 'stance': 'bullish', 'reason_zh': '订单强'}])])
-        videos = {b.title.split('《')[1].split('》')[0]: b for b in self.sections()['视频摘要']}
-        self.assertEqual(videos.keys(), {'视频甲', '视频乙'})
-        self.assertIn('长摘要', videos['视频甲'].title)
-        self.assertEqual([p.title for p in videos['视频甲'].points], ['要点一', '看多 英伟达 NVDA：订单强'])
-        self.assertIn('注释摘要', videos['视频乙'].title)
+            summary_views=[{'name': name, 'symbol': symbol, 'stance': stance, 'reason_zh': '理由'} for name, symbol, stance
+                           in (('英伟达', 'NVDA', 'bullish'), ('黄金', '', 'bearish'), ('MAGS 七巨头', 'MAGS', 'bullish'))])])
+        first, second = self.sections()['视频观点']
+        self.assertEqual((first.title, first.label, first.why, first.url),
+                         ('视频甲', '频道 · 12-09', '长摘要', 'https://www.youtube.com/watch?v=vid1'))
+        self.assertEqual((first.rows, first.meta, first.points),
+                         ((('看多', 'NVDA、MAGS'), ('看空', '黄金')), '4 条要点见文末', ()))
+        self.assertEqual((second.title, second.why, second.meta), ('视频乙', '注释摘要', ''))
+        full, = self.sections()['附：视频要点全文']
+        self.assertEqual((full.title, full.label, full.why, full.rows), ('视频甲', '频道 · 12-09', '长摘要', ()))
+        self.assertEqual(full.points, ('要点一', '看多 英伟达 NVDA：理由', '看空 黄金：理由', '看多 MAGS 七巨头：理由'))
+
+    def test_of_many_alerts_a_merged_event_costs_no_other_its_place(self):
+        insert_new(self.db, [story('1', 3, title_zh='甲'), story('2', 3, title_zh='乙'),
+                             story('3', 0, merged_into='st_000000000002'), breaking('1', T),
+                             *(breaking(n, T + timedelta(minutes=int(n))) for n in '23')])
+        with mock.patch.object(brief, 'MAX_BREAKING', 2):
+            self.assertEqual(self.titles('突发'), ['甲', '乙'])
 
 
     def test_of_too_many_the_newest_are_shown_and_of_equal_stories_the_one_with_more_posts(self):
@@ -288,31 +335,55 @@ class CollectTest(IntelDbTestCase):
         save_items(self.db, [item('yt:short', title='short').model_copy(update={'ann': newest}),
                              *(item(f'x:{s}{n}', s, f'who{n % 3}') for s, posts in (('3', 3), ('4', 9)) for n in range(posts))])
         with mock.patch.multiple(brief, MAX_BREAKING=1, MAX_TOP_STORIES=1):
-            self.assertEqual((self.titles('突发'), self.titles('热门事件（按作者数）')), (['晚'], ['多']))
+            self.assertEqual((self.titles('突发'), self.titles('热门事件')), (['晚'], ['多']))
         for limit in (3, 1):
             self.assertEqual(list(brief.recent_videos(self.db, OPEN, CLOSE, limit)),
                              ['short', 'new:full', 'old:full'][:limit])
 
 
 class NarrativeTest(unittest.TestCase):
-    SECTIONS = [Section('突发'), Section('热门事件', (Block('Oklo 签署购电协议。', '3 位作者', points=(Block('理由'),)),))]
+    SECTIONS = [Section('突发', numbered=True),
+                Section('热门事件', (Block('Oklo 与云厂商签署二十年购电协议。', meta='3 位作者', facts=('首座反应堆提前',),
+                                     sources=(Link('CNN', 'https://a.example.com'),)), Block('金价新高')), numbered=True),
+                Section('活跃主题', (Block('核电', cells=('升温',), tickers=('OKLO',)),), columns=('主题', '阶段')),
+                Section('附：视频要点全文', (Block('视频', points=('很长',)),))]
 
-    def test_the_model_gets_the_facts(self):
+    def test_the_model_gets_the_facts_and_numbers_to_answer_with(self):
         client = brief_llm()
-        self.assertEqual(narrative('收盘日报', '覆盖', self.SECTIONS, client), ('收盘要点：核电升温', True))
+        retell('收盘日报', self.SECTIONS, client)
         (purpose, prompt), = client.requests
-        self.assertEqual((purpose, prompt.splitlines()[2:]), ('brief', ['热门事件：', '- Oklo 签署购电协议。 3 位作者：理由']))
-        narrative('h', 'm', [Section('s', (Block('长' * 299),) * 60)], client)
+        self.assertEqual((purpose, prompt.splitlines()[1:]), ('brief', [
+            '热门事件：', '1. Oklo 与云厂商签署二十年购电协议。（3 位作者）：首座反应堆提前', '2. 金价新高',
+            '活跃主题：', '- 核电 · 阶段 升温 $OKLO']))
+        retell('h', [Section('s', (Block('长' * 299),) * 90, numbered=True)], client)
         self.assertLessEqual(len(client.requests[1][1]), PROMPT_CHARS)
 
-    def test_without_an_answer_the_facts_are_listed(self):
+    def test_what_matters_most_comes_first_and_entries_get_short_headlines(self):
+        (top, _, events, themes, _), written = retell('收盘日报', self.SECTIONS, brief_llm())
+        self.assertEqual((top.heading, top.boxed, top.blocks), ('先看这 1 条', True, (Block('核电升温', why='利好电力股'),)))
+        self.assertEqual([(b.title, b.why, b.meta) for b in events.blocks],
+                         [('短标题', '为何重要', '3 位作者'), ('金价新高', '', '')])
+        self.assertEqual((events.blocks[0].sources, themes, written), (self.SECTIONS[1].blocks[0].sources, self.SECTIONS[2], True))
+
+    def test_an_answer_out_of_line_does_no_harm(self):
+        long = {'headline_zh': '长' * 999, 'effect_zh': '长' * 999}
+        client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
+            'top': [{'headline_zh': ' ', 'effect_zh': 'x'}, *[long] * 9],
+            'entries': [{'number': 7, 'headline_zh': '无此条', 'line_zh': 'x'}, {'number': 2, 'headline_zh': '', 'line_zh': '仍在涨'}]}}]}})
+        (top, _, events, *_), _ = retell('h', self.SECTIONS, client)
+        self.assertEqual(len(top.blocks), MAX_TOP)
+        self.assertLess(len(top.blocks[0].title + top.blocks[0].why), 200)
+        self.assertEqual([(b.title, b.why) for b in events.blocks],
+                         [('Oklo 与云厂商签署二十年购电协议。', ''), ('金价新高', '仍在涨')])
+
+    def test_without_an_answer_the_sections_stay_as_they_are(self):
         class Broken(FakeLLM):
             def generate(self, *args, **kwargs):
                 raise RuntimeError('sdk bug')
-        blank = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'summary_zh': ' '}}]}})
+        blank = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': []}}]}})
         for client in (brief_llm(available=False), brief_llm(refuse=['brief']), blank, Broken()):
-            self.assertEqual(narrative('h', 'm', self.SECTIONS, client), ('热门事件 1 条。重点：Oklo 签署购电协议。', False))
-        self.assertEqual(narrative('h', 'm', [], Broken()), (fallback([]), True))
+            self.assertEqual(retell('h', self.SECTIONS, client), (self.SECTIONS, False))
+        self.assertEqual(retell('h', [Section('突发')], Broken()), ([Section('突发')], True))
 
 
 class SendBriefTest(IntelDbTestCase):
@@ -336,11 +407,18 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual((first.ok, first.saved, first.skipped, again.saved, len(client.requests)), (True, 1, [], 0, 1))
         self.assertEqual([to for to, *_ in mailbox.sent], [[ME], [OTHER]])
         _, subject, text, html = mailbox.sent[0]
-        self.assertEqual(subject, '收盘日报 2026-12-09')
-        self.assertIn('要点：收盘要点：核电升温', text)
-        self.assertIn('核电&lt;b&gt;升温&lt;/b&gt;', html)
+        self.assertEqual((subject, text.splitlines()[:6]), ('收盘日报 · 12月9日 周三', [
+            subject, '今天 08:30 至今天 17:30（美东时间）', '', '【先看这 1 条】', '- 核电升温', '  利好电力股']))
+        self.assertIn('核电升温', html)
         self.assertEqual((self.alert().status, self.alert().sent_at, self.alert().channels), ('sent', CLOSE, ['email']))
         self.assertEqual(find(self.db, Brief, {})[0].text, text)
+
+    def test_a_brief_that_began_on_another_day_names_it(self):
+        mailbox = Mailbox()
+        with receivers(ME):
+            run_brief('premarket', self.db, DEFAULTS, brief_llm(available=False), mailbox, OPEN)
+        self.assertEqual(mailbox.sent[0][2].splitlines()[:2],
+                         ['盘前简报 · 12月9日 周三', '12月8日 周二 17:15 至今天 08:30（美东时间）'])
 
     def test_the_close_report_waits_for_the_scores_until_the_last_evening_run(self):
         self.db.intel_state.delete_many({})

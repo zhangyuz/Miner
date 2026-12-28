@@ -37,7 +37,7 @@ ERROR_CHARS = 300
 
 AUTHORS, FLASH = 'authors', 'flash'
 GAVE_UP = 'retry window passed'
-UNCONFIRMED_NOTE = 'breaking: LLM {}; multi-author bursts alert unconfirmed, flash-only candidates wait'
+UNCONFIRMED_NOTE = 'breaking: LLM {}; multi-author bursts alert unconfirmed, single posts wait'
 RETRY_NOTE = 'breaking: LLM confirm failed; candidates are tried again'
 ROUND_CAP_NOTE = 'breaking: confirm cap reached; remaining candidates wait a round'
 HOUR_CAP_NOTE = 'breaking: unconfirmed alert cap reached; further rule-only bursts wait for the LLM'
@@ -169,7 +169,8 @@ class _Round:
         found = find(self.db, Item, {
             'story_id': {'$in': list(story_ids)}, 'published_at': {'$gte': self.now - FLASH_MAX_AGE, '$lte': self.now},
             'retweeted_id': None,
-            '$or': [{'source_key': {'$in': [s.key for s in flash]}}, {'list_ids': {'$in': lists}}]},
+            '$or': [{'ann.breaking_candidate': True}, {'source_key': {'$in': [s.key for s in flash]}},
+                    {'list_ids': {'$in': lists}}]},
             sort=[('published_at', -1)])
         return {i.story_id: i.published_at for i in found}
 

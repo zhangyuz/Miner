@@ -39,7 +39,7 @@ OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claim
 _REACHED_SOME = 'reached some receivers'
 
 _LABEL = {'premarket': '盘前简报', 'close': '收盘日报'}
-_TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
+_TRIGGER_ZH = {'authors': '多位作者', 'flash': '单条快讯'}
 _WEEKDAYS = '一二三四五六日'
 
 

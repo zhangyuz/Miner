@@ -158,6 +158,25 @@ class TestRule(BreakingTestCase):
         self.assertCountEqual(self.alerted(), flash)
         self.assertEqual({p.trigger for p in self.sender.sent}, {'flash'})
 
+    def test_one_post_marked_as_breaking_needs_no_second_author(self):
+        marked = [self.story([self.item('alone', -45, ann=ann())]),
+                  self.story([self.item('slow.example.com', 0, source='rss:slow', ann=ann())])]
+        self.story([self.item('ordinary', 0, ann=ann(candidate=False))])
+        self.story([self.item('unread', 0)])
+        self.story([self.item('late', -55, ann=ann())])
+        self.story([self.item('echo', 0, ann=ann(), retweeted_id='x:1')])
+        client = llm()
+        self.go(client)
+        self.assertCountEqual(self.alerted(), marked)
+        self.assertEqual((client.calls, {p.trigger for p in self.sender.sent}), (2, {'flash'}))
+
+    def test_a_single_post_that_was_rejected_is_judged_again_when_several_authors_follow(self):
+        sid, client = self.story([self.item('alone', 0, ann=ann())]), llm(('', NO))
+        for minute, calls, posts in ((5, 1, [self.item('second', 6)]), (7, 1, [self.item('third', 8)]), (9, 2, [])):
+            self.go(client, minute)
+            self.assertEqual(client.calls, calls, minute)
+            self.story(posts, sid)
+
     def test_a_flash_alert_shows_the_flash_and_names_it_as_the_trigger(self):
         for name, minutes in (('nothing else', []), ('an old burst', [-200, -199, -198]), ('chatter', [-49, -48, -46])):
             with self.subTest(name):
@@ -299,7 +318,8 @@ class TestWithoutTheModel(BreakingTestCase):
                 ('two kinds of sources', [self.item('c1', 1), self.item('c2', 2), self.item('s', 3, source='rss:slow')],
                  True),
                 ('irrelevant', [self.item(f'd{k}', k, ann=ann(relevant=False)) for k in range(5)], False),
-                ('a flash source alone', [self.item('f', 0, source='rss:flash')], False)):
+                ('a flash source alone', [self.item('f', 0, source='rss:flash')], False),
+                ('a marked post alone', [self.item('g', 0, ann=ann())], False)):
             with self.subTest(name):
                 self.clear()
                 sid = self.story(items)

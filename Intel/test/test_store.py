@@ -7,7 +7,7 @@ from unittest import mock
 
 from pymongo.errors import DuplicateKeyError
 
-from intel.contracts import (Alert, Annotation, BasketMember, Brief, Call, Item, LlmBatch, LlmUsage, Source,
+from intel.contracts import (Alert, Annotation, BasketMember, Brief, Call, Item, LlmUsage, Source,
                              StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo, new_theme_id)
 from intel.store import (find, get, increment, insert_new, save_items,
                          set_fields, upsert)
@@ -36,8 +36,6 @@ SAMPLES = {
     Brief: Brief(kind='close', day='2026-12-09', created_at=T0, subject='s', text='t'),
     Alert: Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0,
                  status='sent', sent_at=T0, channels=['email']),
-    LlmBatch: LlmBatch(batch_id='msgbatch_01', purpose='annotate', model='claude-haiku-5-5',
-                       custom_ids=['x:1', 'x:2'], submitted_at=T0),
     XAuthor: XAuthor(username='reuters', display_name='Reuters', followers=25_000_000,
                      updated_at=T0),
     StageState: StageState(name='x', last_ok_at=T0),

@@ -25,7 +25,6 @@ class Cadence(Section):
     news_minutes: Minutes = 5
     youtube_minutes: Minutes = 30
     enrich_minutes: Minutes = 15
-    annotate_minutes: Minutes = 15
     assign_minutes: Minutes = 30
     discover_minutes: Minutes = 120
     after_close_time: HHMM = '17:15'

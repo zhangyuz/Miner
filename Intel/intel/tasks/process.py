@@ -4,14 +4,13 @@ from celery.exceptions import SoftTimeLimitExceeded
 from detonator import get_logger
 from pymongo.database import Database
 
-from intel.config import DEFAULTS, IntelSettings
+from intel.config import IntelSettings
 from intel.contracts import RoundResult, utcnow
 from intel.health import check_stale, expect_stages, send_outbox
 from intel.tasks import _resources
 from intel.tasks._resources import linker, llm_client, vector_store
 from intel.tasks._stage import Round, chain, late, stage_task
 
-ANNOTATE_WHEN_WAITING = 100
 ITEM_VECTOR_DAYS = 60
 
 _logger = get_logger('Intel.tasks.process')
@@ -34,6 +33,10 @@ def embed(db: Database, _settings: IntelSettings) -> RoundResult:
 
 def cluster_stories(db: Database, settings: IntelSettings) -> RoundResult:
     return late('intel.process.stories:cluster_pending')(db, settings, vector_store())
+
+
+def annotate(db: Database, settings: IntelSettings) -> RoundResult:
+    return late('intel.process.annotate:run_annotate_round')(db, llm_client(db, settings), linker(db))
 
 
 def breaking(db: Database, settings: IntelSettings) -> RoundResult:
@@ -61,15 +64,11 @@ def _run_stages(db: Database, settings: IntelSettings, stages: tuple[Round, ...]
     return out
 
 
-ENRICH = (link_tickers, embed, cluster_stories, breaking)
+ENRICH = (link_tickers, embed, cluster_stories, annotate, breaking)
 
 
 def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:
     return _run_stages(db, settings, ENRICH)
-
-
-def run_annotate_round(db: Database, settings: IntelSettings) -> RoundResult:
-    return late('intel.process.annotate:run_annotate_round')(db, llm_client(db, settings), linker(db))
 
 
 def run_assign_round(db: Database, settings: IntelSettings) -> RoundResult:
@@ -112,17 +111,11 @@ def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
     return RoundResult(saved=send_outbox(db, now))
 
 
-def _annotate_when_many_wait(db: Database, _result: RoundResult) -> None:
-    if late('intel.process.annotate:annotation_backlog')(db, llm_client(db, DEFAULTS)) >= ANNOTATE_WHEN_WAITING:
-        chain(annotate)
-
-
 def _then_close_report(_db: Database, _result: RoundResult) -> None:
     chain(close_report)
 
 
-enrich = stage_task('process.enrich', 'enrich', run_enrich_round, _annotate_when_many_wait)
-annotate = stage_task('process.annotate', 'annotate', run_annotate_round)
+enrich = stage_task('process.enrich', 'enrich', run_enrich_round)
 assign_themes = stage_task('process.assign_themes', 'assign_themes', run_assign_round)
 discover_themes = stage_task('process.discover_themes', 'discover_themes', run_discover_round)
 theme_metrics = stage_task('process.theme_metrics', 'theme_metrics',

@@ -463,19 +463,6 @@ class LlmUsage(Contract):
     estimated_calls: int = 0
 
 
-class LlmBatch(Contract):
-    batch_id: str
-    purpose: str
-    model: str
-    custom_ids: Annotated[list[str], Field(min_length=1)]
-    submitted_at: UtcDatetime
-    status: Literal['submitting', 'in_progress', 'ended', 'collected', 'failed'] = 'in_progress'
-    ended_at: UtcDatetime | None = None
-    collected_at: UtcDatetime | None = None
-    usage_booked_at: UtcDatetime | None = None
-    last_error: str = ''
-
-
 @dataclass
 class RoundResult:
     ok: bool = True

@@ -1,40 +1,33 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Collection
-from dataclasses import dataclass, field
+from collections.abc import Collection, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from functools import partial
+from itertools import batched
 
 from pymongo.database import Database
 
 from intel.contracts import Annotation, Item, MentionSource, RoundResult, TickerMention, utcnow
-from intel.llm.base import BatchCollect, ItemAnnotation, LLMClient, Outcome
+from intel.llm.base import LLMClient, LlmResult, Outcome
+from intel.llm.prompts import ANNOTATE_SYSTEM, annotate_user
+from intel.llm.schemas import AnnotationOut, to_annotation
 from intel.process import ticker_data
 from intel.process.stories import refresh_story
 from intel.process.tickers import MIN_UNIVERSE, Linker
-from intel.store import add_to_set, count, find, set_fields
+from intel.store import add_to_set, find, set_fields
 
 log = logging.getLogger(__name__)
 
-BATCH_SIZE = 100
-BATCHES_PER_ROUND = 1
+ITEMS_PER_ROUND = 100
+AT_ONCE = 8
 MAX_ATTEMPTS = 3
 MAX_TEXT_CHARS = 6000
 MAX_AGE_DAYS = 14
 ERROR_CHARS = 300
-MAX_IN_FLIGHT_ITEMS = 300
-SLOW_BATCH_HOURS = 6
 
-_OUTCOMES_THAT_WAIT_FOR_NEXT_ROUND = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
-_BATCH_EXPIRED_OR_CANCELED_ERRORS = ('expired', 'canceled')
-
-
-@dataclass
-class AnnotateResult(RoundResult):
-    submitted: int = 0
-    batches: list[str] = field(default_factory=list)
-    failed_items: int = 0
-    gave_up: int = 0
+_WAIT = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
 
 
 def annotation_input(item: Item) -> Item:
@@ -74,30 +67,15 @@ def _eligible(now: datetime) -> dict:
             '$or': [{'text': {'$regex': r'\S'}}, {'title': {'$regex': r'\S'}}]}
 
 
-def annotation_backlog(db: Database, client: LLMClient) -> int:
-    if not client.available:
-        return 0
-    return count(db, Item, {**_eligible(utcnow()), 'item_id': {'$nin': sorted(client.in_flight())}})
+def _ask(client: LLMClient, item: Item) -> LlmResult[AnnotationOut]:
+    return client.generate('annotate', AnnotationOut, annotate_user(annotation_input(item)), system=ANNOTATE_SYSTEM)
 
 
-def _record_failure(db: Database, item: Item, error: str, *,
-                    counts: bool, marker: str, result: AnnotateResult) -> None:
-    if item.ann is not None:
-        return
-    replayed_batch_already_recorded = marker and item.ann_error.startswith(marker)
-    if replayed_batch_already_recorded:
-        return
-    text = f'{marker} {error}'.strip()[:ERROR_CHARS]
-    key = {'item_id': item.item_id}
-    if not counts:
-        set_fields(db, Item, key, ann_error=text)
-        return
+def _record_failure(db: Database, item: Item, error: str) -> None:
     attempts = item.ann_attempts + 1
-    set_fields(db, Item, key, ann_attempts=attempts, ann_error=text)
-    result.failed_items += 1
+    set_fields(db, Item, {'item_id': item.item_id}, ann_attempts=attempts, ann_error=error[:ERROR_CHARS])
     if attempts >= MAX_ATTEMPTS:
-        result.gave_up += 1
-        log.warning('annotate: %s gave up after %d attempts: %s', item.item_id, attempts, text)
+        log.warning('annotate: %s gave up after %d attempts: %s', item.item_id, attempts, error)
 
 
 def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) -> None:
@@ -110,107 +88,42 @@ def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) 
     set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), ann_error='')
 
 
-def _save_batch(db: Database, linker: Linker, batch: BatchCollect,
-                result: AnnotateResult) -> None:
-    ids = sorted({r.item_id for r in batch.results})
-    items = {it.item_id: it for it in find(db, Item, {'item_id': {'$in': ids}})}
-    marker = f'[{batch.batch_id}]'
-    for res in batch.results:
-        item = items.get(res.item_id)
-        if item is None:
-            log.warning('annotate: batch %s returned unknown item %s', batch.batch_id, res.item_id)
-            continue
-        if batch.status == 'ended' and res.outcome == Outcome.OK and res.annotation is not None:
-            _save_annotation(db, linker, item, res.annotation)
-            first_annotation = item.ann is None
-            if first_annotation:
-                result.saved += 1
-            continue
-        counts = (batch.status == 'ended' and res.outcome != Outcome.RATE_LIMITED
-                  and not (res.outcome == Outcome.FAILED and res.error in _BATCH_EXPIRED_OR_CANCELED_ERRORS))
-        _record_failure(db, item, _describe(res), counts=counts, marker=marker,
-                        result=result)
+def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[AnnotationOut]) -> bool:
+    if not answer.ok:
+        _record_failure(db, item, f'{answer.outcome}: {answer.error}')
+        return False
+    try:
+        ann = to_annotation(answer.value, model=answer.model, now=utcnow())
+    except ValueError as exc:
+        _record_failure(db, item, f'unusable output: {exc}')
+        return False
+    _save_annotation(db, linker, item, ann)
+    return True
 
 
-def _describe(res: ItemAnnotation) -> str:
-    return f'{res.outcome}: {res.error}' if res.error else str(res.outcome)
+def _stopped(answers: Sequence[LlmResult], result: RoundResult) -> bool:
+    limits = {a.outcome for a in answers if a.outcome in _WAIT}
+    for outcome in limits:
+        result.skip(f'{outcome}; the rest waits for the next round')
+    outage = not limits and not any(a.answered for a in answers)
+    if outage:
+        result.fail(answers[0].error)
+    return bool(limits) or outage
 
 
-def _collect(db: Database, client: LLMClient, linker: Linker,
-             result: AnnotateResult) -> None:
-    chars = ERROR_CHARS
-    for batch in client.collect_annotations():
-        if batch.status == 'unsettled':
-            result.fail(f'batch {batch.batch_id}: unsettled: {batch.error}'[:chars])
-            continue
-        try:
-            _save_batch(db, linker, batch, result)
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            log.exception('annotate: saving batch %s failed', batch.batch_id)
-            result.fail(f'batch {batch.batch_id}: save: {type(exc).__name__}: {exc}'[:chars])
-            continue
-        if batch.status != 'ended':
-            log.warning('annotate: batch %s failed (%s); its items return to the queue',
-                        batch.batch_id, batch.error)
-            continue
-        try:
-            if not client.ack(batch.batch_id):
-                result.fail(f'batch {batch.batch_id}: ack refused')
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            log.exception('annotate: ack of batch %s failed', batch.batch_id)
-            result.fail(f'batch {batch.batch_id}: ack: {type(exc).__name__}: {exc}'[:chars])
-
-
-def _submit(db: Database, client: LLMClient, result: AnnotateResult, now: datetime) -> None:
-    tried: set[str] = set()
-    for _ in range(BATCHES_PER_ROUND):
-        flying = client.in_flight()
-        if len(flying) >= MAX_IN_FLIGHT_ITEMS:
-            log.info('annotate submit: %d items in flight (max_in_flight_items %d); waiting',
-                     len(flying), MAX_IN_FLIGHT_ITEMS)
-            since = client.in_flight_since()
-            if since is not None and now - since > timedelta(hours=SLOW_BATCH_HOURS):
-                result.skip(f'annotate submit: new items wait for a batch that Claude has been working on for more '
-                            f'than {SLOW_BATCH_HOURS} hours')
-            return
-        query = _eligible(now)
-        query['item_id'] = {'$nin': sorted(flying | tried)}
-        items = find(db, Item, query, sort=[('published_at', -1)], limit=BATCH_SIZE)
-        if not items:
-            return
-        tried.update(it.item_id for it in items)
-        sub = client.submit_annotations([annotation_input(it) for it in items])
-        by_id = {it.item_id: it for it in items}
-        for unsubmittable in sub.failed:
-            if unsubmittable.item_id in by_id:
-                _record_failure(db, by_id[unsubmittable.item_id],
-                                f'submit: {_describe(unsubmittable)}', counts=True, marker='', result=result)
-        if sub.outcome in _OUTCOMES_THAT_WAIT_FOR_NEXT_ROUND:
-            log.warning('annotate submit: %s (%s); backlog kept', sub.outcome, sub.error)
-            result.skip(f'annotate submit: {sub.outcome}; backlog kept')
-            return
-        if sub.outcome != Outcome.OK:
-            result.fail(f'annotate submit: {sub.outcome}: {sub.error}'[:ERROR_CHARS])
-            return
-        if sub.batch_id:
-            result.batches.append(sub.batch_id)
-            result.submitted += len(sub.item_ids)
-            log.info('annotate: batch %s submitted with %d items', sub.batch_id, len(sub.item_ids))
-
-
-def run_annotate_round(db: Database, client: LLMClient,
-                       linker: Linker) -> AnnotateResult:
-    result = AnnotateResult()
+def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> RoundResult:
+    result = RoundResult()
     if len(linker.symbols) < MIN_UNIVERSE:
-        result.fail(f'ticker universe has {len(linker.symbols)} symbols '
-                    f'(< {MIN_UNIVERSE}); nothing collected or submitted')
+        result.fail(f'ticker universe has {len(linker.symbols)} symbols (< {MIN_UNIVERSE}); nothing annotated')
         return result
-    if not client.available:
-        note = 'annotate: LLM unavailable (no credentials); backlog kept'
-        log.warning(note)
-        result.skip(note)
-        return result
-    now = utcnow()
-    _collect(db, client, linker, result)
-    _submit(db, client, result, now)
+    waiting = find(db, Item, _eligible(utcnow()), sort=[('published_at', -1)], limit=ITEMS_PER_ROUND)
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        for items in batched(waiting, AT_ONCE):
+            answers = list(pool.map(partial(_ask, client), items))
+            stopped = _stopped(answers, result)
+            for item, answer in zip(items, answers):
+                if answer.answered or not stopped:
+                    result.saved += _save(db, linker, item, answer)
+            if stopped:
+                break
     return result

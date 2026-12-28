@@ -51,12 +51,12 @@ class ScheduleTest(unittest.TestCase):
             self.assertEqual(sorted(covered), [(day, hour) for day in range(7) for hour in range(24)])
 
     def test_an_interval_becomes_a_clock_schedule_where_it_divides_the_hour_or_the_day(self):
-        by_name = {e.name: e for e in build_schedules(with_cadence(annotate_minutes=7))}
+        by_name = {e.name: e for e in build_schedules(with_cadence(enrich_minutes=7))}
         self.assertEqual(by_name['intel-news'].schedule.minute, set(range(0, 60, 5)))
         self.assertEqual(by_name['intel-news'].expires_s, 240)
         self.assertGreater(by_name['intel-backup'].expires_s, 2 * media.listen_to_videos.time_limit)
         self.assertEqual(by_name['intel-discover-themes'].schedule.hour, set(range(0, 24, 2)))
-        self.assertEqual(by_name['intel-annotate'].schedule, timedelta(minutes=7))
+        self.assertEqual(by_name['intel-enrich'].schedule, timedelta(minutes=7))
 
     def test_the_evening_runs_and_the_mail_retries(self):
         evening = ['17:15', '17:45', '18:15', '18:45', '19:15', '19:45', '20:15', '20:45', '21:15', '21:45', '22:15']
@@ -175,11 +175,9 @@ class StageTest(IntelDbTestCase):
                 self.round(process.after_close, 'intel.scoring.daily.run_after_close_round', done)
             report.assert_called_once()
 
-    def test_many_waiting_items_are_annotated_at_once(self):
-        for waiting, expected in ((99, 0), (100, 1)):
-            with patch.object(process, 'ENRICH', ()), patch.object(process.annotate, 'apply_async') as annotate:
-                self.round(process.enrich, 'intel.process.annotate.annotation_backlog', waiting)
-            self.assertEqual(annotate.call_count, expected)
+    def test_new_items_are_annotated_in_time_for_the_breaking_check(self):
+        self.assertEqual([stage.__name__ for stage in process.ENRICH],
+                         ['link_tickers', 'embed', 'cluster_stories', 'annotate', 'breaking'])
 
 
 class StagesInOneTaskTest(unittest.TestCase):

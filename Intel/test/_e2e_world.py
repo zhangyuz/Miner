@@ -25,6 +25,7 @@ import test_corpus as corpus
 from detonator import DiscordSendResult
 from intel.contracts import Item, Period, Source, Theme, ThemeMetric
 from intel.ingest.youtube import FEED_URL, SubtitlesNotFound
+from intel.llm.prompts import annotate_user
 from intel.process.embed import FastEmbedder
 from intel.scoring.price import DAILY_COLLECTION
 from intel.store import ensure_indexes, find, insert_new, save_items
@@ -140,18 +141,24 @@ def llm_fixtures() -> dict:
         **s['output']}} for s in slots['breaking_confirm']]
     named = {s.get('theme', 'default'): s for s in slots['theme_name']}
     nuclear = [named['ai_nuclear'], {**named['ai_nuclear'], 'match': 'nuclear'}]
-    return {'annotate': corpus._json('llm.json')['annotate'],
-            'generate': {'breaking_confirm': confirm, 'theme_name': [*nuclear, named['glp1'], named['default']],
+    return {'generate': {'breaking_confirm': confirm, 'theme_name': [*nuclear, named['glp1'], named['default']],
                          'brief': slots['brief'],
                          'video_summary': [{**s, 'output': {'points_zh': [VIDEO_POINT], 'views': [], **s['output']}}
                                            for s in slots['video_summary']]}}
 
 
 class ReadingLLM(FakeLLM):
-    def generate(self, purpose, schema, prompt, *, system):
+    def __init__(self, items_at):
+        super().__init__(llm_fixtures())
+        self._items_at, self._annotations = items_at, corpus._json('llm.json')['annotate']
+
+    def outputs(self, purpose, prompt):
         if purpose == 'theme_assign':
-            self.generations[purpose] = [{'output': {'verdicts': self._verdicts(prompt)}}]
-        return super().generate(purpose, schema, prompt, system=system)
+            return [{'verdicts': self._verdicts(prompt)}]
+        if purpose == 'annotate':
+            published_at = datetime.fromisoformat(re.search(r'^published_at: (.*)Z$', prompt, re.M)[1])
+            return [self._annotations[i.item_id] for i in self._items_at(published_at) if annotate_user(i) == prompt]
+        return super().outputs(purpose, prompt)
 
     @staticmethod
     def _verdicts(prompt: str) -> list[dict]:
@@ -175,7 +182,7 @@ class World:
         self.mails: list[SimpleNamespace] = []
         self.posts: list[SimpleNamespace] = []
         self.chained: deque = deque()
-        self.llm = ReadingLLM(llm_fixtures())
+        self.llm = ReadingLLM(lambda at: find(self.db, Item, {'published_at': at}))
         self.embedder = CorpusVectors()
         self.leases = LocalLeases()
         self._cleanups = contextlib.ExitStack()
@@ -249,7 +256,6 @@ class World:
                                                                transcript_api=Transcripts(), ytdlp=no_subtitles)),
             patch.object(youtube, 'worth_listening', lambda *args: False),
             patch.object(process.enrich, 'apply_async', lambda **k: self.chained.append(process.enrich)),
-            patch.object(process.annotate, 'apply_async', lambda **k: self.chained.append(process.annotate)),
             patch.object(process.close_report, 'apply_async', lambda **k: self.chained.append(process.close_report)),
             patch.object(media.summarize_videos, 'apply_async',
                          lambda **k: self.chained.append(media.summarize_videos)),
@@ -318,8 +324,8 @@ class World:
 
     def everything_but_x(self) -> None:
         from intel.tasks import ingest, process
-        for task in (ingest.collect_news, ingest.collect_youtube, process.enrich, process.annotate,
-                     process.annotate, process.assign_themes, process.discover_themes, process.theme_metrics):
+        for task in (ingest.collect_news, ingest.collect_youtube, process.enrich, process.assign_themes,
+                     process.discover_themes, process.theme_metrics):
             self.run(task)
 
     def replay_feeds(self) -> None:

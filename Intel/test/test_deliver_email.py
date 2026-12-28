@@ -59,7 +59,8 @@ def breaking(n: str, at=T, since=None) -> Alert:
 def payload(items=(), **fields) -> BreakingPayload:
     subject = story('b1', 4, OPEN, title_zh='紧急降息', breaking_reason='影响全市场', tickers=['JPM'],
                     breaking_confirmed_at=OPEN, **fields) if not fields else story('b1', 4, OPEN, **fields)
-    return BreakingPayload(f'breaking:{subject.story_id}', subject, tuple(items), {'rss:feed': 'Flash Wire'}, 'authors',
+    return BreakingPayload(f'breaking:{subject.story_id}', subject, tuple(items),
+                           {i.item_id: i.author or 'Flash Wire' for i in items}, 'authors',
                            OPEN + timedelta(minutes=5))
 
 

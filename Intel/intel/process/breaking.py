@@ -14,11 +14,13 @@ from intel.contracts import Alert, AlertKind, Item, RoundResult, Source, SourceK
 from intel.llm.base import LLMClient, Outcome
 from intel.process.breaking_prompt import SYSTEM, BreakingVerdict, breaking_prompt, clip
 from intel.process.stories import FAMILY, author_key, source_kind, story_items
+from intel.sources import author_names
 from intel.store import add_to_set, find, get, insert_new, set_fields, survivor
 
 log = logging.getLogger(__name__)
 
 FLASH_MAX_AGE = timedelta(minutes=60)
+BURST_OF_OLD_ALERTS = timedelta(minutes=25)
 BURST_LAG = timedelta(minutes=10)
 JUDGED_AGAIN_AFTER = timedelta(minutes=120)
 JUDGED_AGAIN_WITH_MORE_AUTHORS = 3
@@ -48,7 +50,7 @@ class BreakingPayload:
     alert_id: str
     story: Story
     items: tuple[Item, ...]
-    source_names: dict[str, str]
+    names: dict[str, str]
     trigger: str
     at: datetime
 
@@ -79,7 +81,7 @@ def peak_authors(items: Iterable[Item], minutes: int) -> int:
 
 
 def event_posts(alert: Alert, items: Sequence[Item]) -> Sequence[Item]:
-    since = alert.since or alert.created_at - FLASH_MAX_AGE
+    since = alert.since or alert.created_at - BURST_OF_OLD_ALERTS
     posts = independent(items) or items
     return [i for i in posts if i.published_at >= since and (not i.ann or i.ann.market_relevant)] or posts
 
@@ -128,8 +130,7 @@ class _Round:
         return BreakingPayload(
             alert.alert_id,
             story.model_copy(update={'title_zh': _title(story, items), 'first_seen': alerted.first_seen}), tuple(shown),
-            {i.source_key: self.sources[i.source_key].name for i in shown if i.source_key in self.sources},
-            alert.trigger, self.now)
+            author_names(self.db, shown), alert.trigger, self.now)
 
     def unsent(self) -> list[Alert]:
         return find(self.db, Alert, {'kind': AlertKind.BREAKING.value, 'status': {'$in': ['pending', 'failed']},
@@ -247,7 +248,7 @@ class _Round:
         known = self.alerts.get(told.story_id) if told else None
         if verdict.new_event and verdict.market_relevant and not known:
             self._alert(cand, clip(verdict.title_zh, TITLE_CHARS), confirmed_at=self.now,
-                        reason=clip(verdict.reason, REASON_CHARS))
+                        what=clip(verdict.what_zh, REASON_CHARS), reason=clip(verdict.why_zh, REASON_CHARS))
             return
         self._reject(cand)
 
@@ -270,13 +271,15 @@ class _Round:
         self._alert(cand, title='')
         return True
 
-    def _alert(self, cand: _Candidate, title: str, confirmed_at: datetime | None = None, reason: str = '') -> None:
+    def _alert(self, cand: _Candidate, title: str, confirmed_at: datetime | None = None, what: str = '',
+               reason: str = '') -> None:
         story_id = cand.story.story_id
         alert = Alert(alert_id=alert_id(AlertKind.BREAKING, story_id), kind=AlertKind.BREAKING, ref_id=story_id,
                       created_at=self.now, trigger=cand.trigger, since=cand.since)
         self.result.saved += insert_new(self.db, [alert])
         set_fields(self.db, Story, {'story_id': story_id}, breaking=True, breaking_confirmed_at=confirmed_at,
-                   breaking_reason=reason, title_zh=cand.story.title_zh or title or _title(cand.story, cand.items))
+                   breaking_what=what, breaking_reason=reason,
+                   title_zh=cand.story.title_zh or title or _title(cand.story, cand.items))
         self.alerts[story_id] = alert
         self.each(self.deliver, [alert])
 

@@ -53,8 +53,7 @@ def render_breaking(payload: BreakingPayload) -> Rendered:
     meta = (f'首次 {time_et(story.first_seen)} · {story.author_count} 位作者 · 来源 {kinds_zh(story.source_kinds)} · '
             f'触发 {_TRIGGER_ZH[payload.trigger]} · {stamp} {time_et(payload.at)}')
     texts = (('相关股票', tickers_line(story.tickers)), ('确认理由', cut(story.breaking_reason, TEXT_CHARS)))
-    items = (evidence(' · '.join(dict.fromkeys(filter(None, (payload.source_names.get(i.source_key), i.author)))),
-                      i.kind, i.published_at, _headline(i), i.url)
+    items = (evidence(payload.names[i.item_id], i.kind, i.published_at, _headline(i), i.url)
              for i in distinct(payload.items, _headline)[:ITEMS_PER_ALERT])
     return render(label + story.title_zh, meta,
                   [*(Section(name, text=text) for name, text in texts if text), Section('来源条目', tuple(items))],

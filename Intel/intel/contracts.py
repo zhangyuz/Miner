@@ -272,6 +272,7 @@ class Story(Contract):
     breaking_checked_at: UtcDatetime | None = None
     breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
     breaking_check_requests: Annotated[int, Field(ge=0)] = 0
+    breaking_what: str = ''
     breaking_reason: str = ''
     discover_after: UtcDatetime | None = None
 

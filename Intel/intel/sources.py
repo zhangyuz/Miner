@@ -3,12 +3,12 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 import requests
 from pymongo.database import Database
 
-from intel.contracts import Source, SourceKind, utcnow
+from intel.contracts import Item, ItemKind, Source, SourceKind, XAuthor, utcnow
 from intel.feeds import DEFAULT_FEEDS
 from intel.fetch import fetch
 from intel.store import connect_for_command, find, get, insert_new, set_fields
@@ -66,6 +66,15 @@ def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = 
         if changes:
             set_fields(db, Source, {'key': key}, **changes)
     return get(db, Source, key=key)
+
+
+def author_names(db: Database, items: Iterable[Item]) -> dict[str, str]:
+    items = list(items)
+    handles = sorted({i.author.lower() for i in items if i.kind == ItemKind.TWEET})
+    people = {a.username: a.display_name for a in find(db, XAuthor, {'username': {'$in': handles}})}
+    outlets = {s.key: s.name for s in find(db, Source, {'kind': SourceKind.RSS.value})}
+    return {i.item_id: people.get(i.author.lower()) or outlets.get(i.source_key) or i.author
+            or i.source_key.split(':', 1)[-1] for i in items}
 
 
 def set_enabled(db: Database, key: str, enabled: bool) -> bool:

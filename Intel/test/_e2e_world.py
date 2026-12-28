@@ -136,7 +136,7 @@ class Smtp:
 def llm_fixtures() -> dict:
     slots = corpus._json('llm_slots.json')
     confirm = [{'match': s['match'], 'output': {
-        'title_zh': FED_TITLE if s.get('story') == 'brk_fed_cut' else '例行公告', 'duplicate_of': None,
+        'title_zh': FED_TITLE if s.get('story') == 'brk_fed_cut' else '例行公告', 'duplicate_of': None, 'what_zh': '',
         **s['output']}} for s in slots['breaking_confirm']]
     named = {s.get('theme', 'default'): s for s in slots['theme_name']}
     nuclear = [named['ai_nuclear'], {**named['ai_nuclear'], 'match': 'nuclear'}]

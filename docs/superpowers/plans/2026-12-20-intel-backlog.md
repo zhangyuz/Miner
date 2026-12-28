@@ -1,14 +1,12 @@
-# Intel: remaining work (2026-12-27)
+# Intel: remaining work (2026-12-28)
 
-`miner-intel` and Qdrant run in production from `72dcdccbb3` since 2026-12-27 21:21 ET. The local branch `intel` is ahead
-of it.
+`miner-intel` and Qdrant run in production from `94f88647ec` since 2026-12-28 08:36 ET.
 
 ## Next
-1. Deploy the current `intel` branch (owner approval).
-2. R2: the intel endpoints of MinerService and MinerMCP (owner approval).
-3. After about three months of live calls: evaluate them against the thresholds. The replay of three years of GDELT found
+1. R2: the intel endpoints of MinerService and MinerMCP (owner approval).
+2. After about three months of live calls: evaluate them against the thresholds. The replay of three years of GDELT found
    no edge in news volume alone (`docs/superpowers/reports/2026-12-intel-replay.md`), so calls mean "worth a look".
-4. Owner decides whether the replay code (`intel/evaluate/replay*.py`) stays.
+3. Owner decides whether the replay code (`intel/evaluate/replay*.py`) stays.
 
 ## Accepted, with the reason
 - X: after a long outage a list reads its newest 400 tweets and skips older ones; the skip is mailed.
@@ -36,6 +34,8 @@ of it.
 - `/search` matches words; search by meaning needs a second embedding model, and the container has room for one.
 
 ## Minors: pipeline
+- A feed that answers now and then is never reported, because one success ends its failure. `nasdaq_halts` got a bot page
+  in 12 of 13 rounds on 2026-12-28; its halts arrive with the next good answer, so they are late and not lost.
 - A cashtag names an exchange only from the lists in `ticker_data`, in upper case: `$SHOP.tsx` and `$shop:ca` still give
   the US company.
 - The total timeout of a feed does not cover its response headers: a server that trickles them can hold a download until

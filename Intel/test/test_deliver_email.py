@@ -222,9 +222,16 @@ class CollectTest(IntelDbTestCase):
         self.assertEqual([p.title.split(' · ')[0] for p in cut_.points], ['flash', 'wire'])
         self.assertEqual(self.titles('热门事件（按作者数）'), [])
 
+    def test_a_breaking_event_shows_the_flash_that_caused_its_alert(self):
+        insert_new(self.db, [story('1', 2, title_zh='降息', breaking=True, breaking_confirmed_at=T)])
+        save_items(self.db, [item(f'x:8{n}', '1', who, T - timedelta(minutes=age), text=text) for n, (who, age, text) in
+                             enumerate((('old', 70, 'gold'), ('flash', 50, 'rate cut'), ('chat', 5, 'dollar falls')))])
+        block, = self.sections()['突发']
+        self.assertEqual([p.title.split(' · ')[0] for p in block.points], ['flash', 'chat'])
+
     def test_a_breaking_event_never_stands_without_a_source(self):
         noise = annotation('降息').model_copy(update={'market_relevant': False})
-        for name, post in (('older than the burst', item('rss:1', '1', '', T - timedelta(minutes=50), summary='降息')),
+        for name, post in (('older than the burst', item('rss:1', '1', '', T - timedelta(minutes=70), summary='降息')),
                            ('found irrelevant later', item('rss:1', '1', '').model_copy(update={'ann': noise}))):
             with self.subTest(name):
                 self.db.intel_story.delete_many({})

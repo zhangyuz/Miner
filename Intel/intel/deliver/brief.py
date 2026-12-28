@@ -11,7 +11,7 @@ from intel.contracts import (Alert, AlertKind, Call, Direction, Item, ItemKind, 
                              ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.render import TEXT_CHARS, TITLE_CHARS, Block, Section, cut, kinds_zh, repeats, tickers_line, time_et
-from intel.process.breaking import BURST_LAG, burst_posts
+from intel.process.breaking import event_posts, trigger_at
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
@@ -96,11 +96,15 @@ def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Sto
     return [(s, by_story[s.story_id]) for s in found]
 
 
+def _breaking_block(db: Database, settings: IntelSettings, at: datetime, story: Story) -> Block:
+    items = story_items(db, story.story_id)
+    return story_block(story, event_posts(items, trigger_at(at, items, settings).since))
+
+
 def story_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
-    burst = timedelta(minutes=settings.breaking.window_minutes) + BURST_LAG
     found = _breaking(db, settings, start, end)
     listed = {s.story_id for _, s in found}
-    breaking = [story_block(s, burst_posts(story_items(db, s.story_id), at - burst)) for at, s in found]
+    breaking = [_breaking_block(db, settings, at, s) for at, s in found]
     top: list[Block] = []
     for story, items in _top_stories(db, start, end):
         block = story_block(story, items)

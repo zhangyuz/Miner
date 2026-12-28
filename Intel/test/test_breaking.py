@@ -181,27 +181,30 @@ class TestRule(BreakingTestCase):
     def test_another_marked_post_in_a_rejected_story_is_judged(self):
         def marked(minute):
             return self.item('wire', minute, ann=ann(at=T0 + timedelta(minutes=minute)), text=f'news of {minute}')
-        client = llm(('news of 30', YES), ('', NO))
+        client = llm(('news of 12', YES), ('', NO))
         sid = self.story([marked(0)])
-        for minute, calls, posts in ((5, 1, [self.item('chat', 6)]), (10, 1, [marked(12)]), (15, 2, []), (20, 2, [marked(30)]),
-                                     (31, 3, [])):
+        for minute, calls, posts in ((5, 1, [self.item('chat', 6)]), (10, 1, [marked(12)]), (15, 2, [])):
             self.go(client, minute)
             self.assertEqual(client.calls, calls, minute)
             self.story(posts, sid)
         payload, = self.sender.sent
-        self.assertEqual([i.text for i in payload.items], ['news of 30'])
+        self.assertEqual([i.text for i in payload.items], ['news of 12'])
 
-    def test_marked_posts_are_judged_only_so_often(self):
-        sid, client = self.story([self.item('wire', 0, ann=ann())]), llm(('', NO))
+    def test_marked_posts_leave_the_last_judgment_to_a_growing_story(self):
+        sid, client = self.burst(3), llm(('confirmed', YES), ('', NO))
         for n in range(1, MAX_JUDGMENTS_PER_STORY + 3):
             self.go(client, 5 * n)
             self.story([self.item('wire', 5 * n + 1, ann=ann(at=T0 + timedelta(minutes=5 * n + 1)))], sid)
-        self.assertEqual(client.calls, MAX_JUDGMENTS_PER_STORY)
+        self.assertEqual((client.calls, self.alerted()), (MAX_JUDGMENTS_PER_STORY - 1, []))
+        self.burst(12, start=26, sid=sid, who='late', text='confirmed')
+        self.go(client, 38)
+        self.assertEqual((client.calls, self.alerted()), (MAX_JUDGMENTS_PER_STORY, [sid]))
 
     def test_an_alert_about_a_post_of_no_market_relevance_shows_nothing_older(self):
         alert = Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0, since=T0)
         old, new = self.item('old', -60, ann=ann()), self.item('new', 0, ann=ann(relevant=False))
-        self.assertEqual([event_posts(alert, posts) for posts in ([old, new], [old])], [[new], [old]])
+        echo = self.item('echo', 1, ann=ann(), retweeted_id='x:1')
+        self.assertEqual([event_posts(alert, posts) for posts in ([old, new, echo], [old])], [[new], [old]])
 
     def test_a_flash_alert_shows_the_flash_and_names_it_as_the_trigger(self):
         for name, minutes in (('nothing else', []), ('an old burst', [-200, -199, -198]), ('chatter', [-49, -48, -46])):
@@ -312,11 +315,11 @@ class TestJudging(BreakingTestCase):
         self.assertEqual(client.calls, MAX_JUDGMENTS_PER_STORY)
 
     def test_the_judgments_of_a_round_are_capped(self):
-        for k in range(3):
-            self.burst(3, start=k)
+        oldest = [self.burst(3, start=k) for k in range(3)][0]
         with mock.patch.object(brk, 'MAX_JUDGMENTS_PER_ROUND', 2):
             first = self.go()
             self.assertEqual((first.saved, first.skipped), (2, [ROUND_CAP_NOTE]))
+            self.assertNotIn(oldest, self.alerted())
             self.assertEqual(self.go(minute=12).saved, 1)
 
     def test_chatter_that_used_up_its_judgments_can_break_hours_later(self):

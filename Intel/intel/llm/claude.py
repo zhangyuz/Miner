@@ -46,7 +46,7 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 REQUEST_OVERHEAD_TOKENS = 64
 _REJECTED = (400, 413, 422)
-_LOST = (anthropic.APIConnectionError, ValueError, AttributeError)
+_NO_MESSAGE = (ValueError, AttributeError, TypeError)
 
 
 def _system(text: str) -> list[dict]:
@@ -167,10 +167,11 @@ class ClaudeClient:
         try:
             message = self._sdk.beta.messages.create(**params, **fallback, timeout=TIMEOUT_S[purpose])
             used = _usage_by_model(message.usage, model)
-        except _LOST as exc:
+        except (anthropic.APIConnectionError, *_NO_MESSAGE) as exc:
             usd = quota.record(self._db, purpose, model, _upper_bound_usage(params), calls=1, now=now, estimated=True)
             outcome, error = _api_failure(exc)
-            log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd)
+            log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd,
+                        exc_info=isinstance(exc, _NO_MESSAGE))
             return LlmResult(outcome, model=model, error=error, usd=usd)
         except anthropic.AnthropicError as exc:
             self._rate_limited(model, exc, now)

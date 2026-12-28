@@ -32,15 +32,20 @@ NO_NEWS_TITLE = re.compile(
     r'Stock Price & Latest News|Stock Analysis: Prediction|\| Breaking Stock Market News|^[!-~]+$')
 
 FEEDS_STATE = 'feed_times'
-_HALF_CHARACTER = re.compile(
-    rb'&#(x0*d[89a-f][0-9a-f]{2}|0*(5529[6-9]|55[3-9]\d\d|56\d{3}|57[0-2]\d\d|573[0-3]\d|5734[0-3]));', re.IGNORECASE)
+_CHARACTER = re.compile(rb'&#(?:x([0-9a-f]+)|([0-9]+));', re.IGNORECASE)
+LAST_CHARACTER, HALVES = 0x10FFFF, range(0xD800, 0xE000)
 
 _log = logging.getLogger(__name__)
 
 
+def _possible(character: re.Match[bytes]) -> bytes:
+    number = int(character[1], 16) if character[1] else int(character[2])
+    return b'&#xFFFD;' if number in HALVES or number > LAST_CHARACTER else character[0]
+
+
 def parse_feed(body: bytes, url: str = '') -> feedparser.FeedParserDict:
     headers = {'content-location': url} if url else None
-    parsed = feedparser.parse(io.BytesIO(_HALF_CHARACTER.sub(b'&#xFFFD;', body)), response_headers=headers)
+    parsed = feedparser.parse(io.BytesIO(_CHARACTER.sub(_possible, body)), response_headers=headers)
     broken = parsed.bozo and not isinstance(parsed.get('bozo_exception'), feedparser.NonXMLContentType)
     if not parsed.entries and (broken or not parsed.version):
         raise ValueError(f'not a feed: {parsed.get("bozo_exception")!r}')

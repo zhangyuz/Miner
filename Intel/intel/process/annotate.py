@@ -102,14 +102,11 @@ def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[Annotation
     return True
 
 
-def _stopped(answers: Sequence[LlmResult], result: RoundResult, answered: bool) -> bool:
+def _stopped(answers: Sequence[LlmResult], result: RoundResult) -> bool:
     limits = {a.outcome for a in answers if a.outcome in MUST_WAIT}
     for outcome in limits:
         result.skip(f'{outcome}; the rest waits for the next round')
-    outage = not limits and not answered
-    if outage:
-        result.fail(answers[0].error)
-    return bool(limits) or outage
+    return bool(limits) or not any(a.answered for a in answers)
 
 
 def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> RoundResult:
@@ -121,15 +118,16 @@ def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> Round
     end, answered = time.monotonic() + LONGEST_S, False
     with ThreadPoolExecutor(AT_ONCE) as pool:
         for items in batched(waiting, AT_ONCE):
-            answers = list(pool.map(partial(_ask, client), items))
-            answered = answered or any(a.answered for a in answers)
-            stopped = _stopped(answers, result, answered)
-            for item, answer in zip(items, answers, strict=True):
-                if answer.answered or (answer.outcome is Outcome.FAILED and not stopped):
-                    result.saved += _save(db, linker, item, answer)
-            if stopped:
-                break
             if time.monotonic() >= end:
                 result.skip(SLOW_NOTE)
                 break
+            answers = list(pool.map(partial(_ask, client), items))
+            answered = answered or any(a.answered for a in answers)
+            for item, answer in zip(items, answers, strict=True):
+                if answer.answered or (answer.outcome is Outcome.FAILED and answered):
+                    result.saved += _save(db, linker, item, answer)
+            if _stopped(answers, result):
+                break
+    if waiting and not answered and not result.skipped:
+        result.fail(answers[0].error)
     return result

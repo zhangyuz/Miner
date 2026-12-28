@@ -25,6 +25,7 @@ BURST_LAG = timedelta(minutes=10)
 JUDGED_AGAIN_AFTER = timedelta(minutes=120)
 JUDGED_AGAIN_WITH_MORE_AUTHORS = 3
 MAX_JUDGMENTS_PER_STORY = 3
+KEPT_FOR_GROWTH = 1
 MAX_JUDGMENTS_PER_ROUND = 5
 UNCONFIRMED_MIN_FAMILIES = 2
 UNCONFIRMED_MAX_PER_HOUR = 3
@@ -182,9 +183,9 @@ class _Round:
     def _to_be_judged(self, story: Story, authors: int, flash: bool) -> bool:
         if story.breaking_checked_at is None or self.now - story.breaking_checked_at >= JUDGED_AGAIN_AFTER:
             return True
-        return self._first_burst(story, authors) or (
-            story.breaking_check_requests < MAX_JUDGMENTS_PER_STORY
-            and (flash or authors >= story.breaking_checked_authors + JUDGED_AGAIN_WITH_MORE_AUTHORS))
+        left = MAX_JUDGMENTS_PER_STORY - story.breaking_check_requests
+        grown = authors >= story.breaking_checked_authors + JUDGED_AGAIN_WITH_MORE_AUTHORS
+        return self._first_burst(story, authors) or (grown and left > 0) or (flash and left > KEPT_FOR_GROWTH)
 
     def candidates(self) -> list[_Candidate]:
         burst = self.now - timedelta(minutes=self.cfg.window_minutes) - BURST_LAG

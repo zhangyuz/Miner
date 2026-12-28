@@ -537,7 +537,7 @@ class SendBriefTest(IntelDbTestCase):
 class EmailSenderTest(IntelDbTestCase):
     def send(self, mailbox, given, *to) -> bool:
         with receivers(*to):
-            return EmailSender(self.db, mailbox).send(given)
+            return EmailSender(self.db, FakeLLM(), mailbox).send(given)
 
     def test_a_refused_receiver_is_tried_again_alone(self):
         alert = payload()
@@ -562,7 +562,7 @@ class EmailSenderTest(IntelDbTestCase):
 
     def test_without_receivers_the_alert_goes_to_the_log(self):
         with receivers():
-            sender = EmailSender(self.db, mock.Mock(side_effect=AssertionError))
+            sender = EmailSender(self.db, FakeLLM(), mock.Mock(side_effect=AssertionError))
         self.assertEqual((sender.channel, sender.send(payload())), ('log', True))
 
 

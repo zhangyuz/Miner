@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
+from functools import cache, partial
 from typing import Literal
 
 from detonator import send_html_email
@@ -11,6 +12,7 @@ from pymongo.database import Database
 from intel.config import LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, Item, RoundResult, alert_id, utcnow
 from intel.deliver.brief import collect, distinct, evidence, shared_tickers
+from intel.deliver.day_summary import day_summary
 from intel.deliver.narrative import retell
 from intel.deliver.render import TEXT_CHARS, TITLE_CHARS, Rendered, Section, cut, render, tickers_line, time_et
 from intel.llm.base import LLMClient
@@ -48,7 +50,7 @@ def _headline(item: Item) -> str:
     return item.title.strip() or item.text
 
 
-def render_breaking(payload: BreakingPayload) -> Rendered:
+def render_breaking(payload: BreakingPayload, summary: Section | None = None) -> Rendered:
     story = payload.story
     alone = len({author_key(i) for i in payload.items}) == 1
     sure = '未确认' if not story.breaking_confirmed_at else '单一来源' if alone else '已确认'
@@ -58,7 +60,8 @@ def render_breaking(payload: BreakingPayload) -> Rendered:
     sources = tuple(evidence(payload.names[i.item_id], i.published_at, cut(_headline(i), TITLE_CHARS), i.url)
                     for i in posts)
     return render(story.title_zh, time_et(payload.at),
-                  [Section(rows=tuple(f for f in facts if f[1])), Section('来源', sources)], story.story_id,
+                  [Section(rows=tuple(f for f in facts if f[1])), Section('来源', sources), *filter(None, [summary])],
+                  story.story_id,
                   subject=('【突发】' if story.breaking_confirmed_at else '【突发·未确认】') + story.title_zh,
                   badge=f'突发 · {sure}', note=f'首次 {time_et(story.first_seen)} · {story.author_count} 位作者 · '
                                              f'由{_TRIGGER_ZH[payload.trigger]}触发')
@@ -73,19 +76,20 @@ def _send(sender: HtmlSend, rendered: Rendered, receiver: str) -> bool:
 
 
 class EmailSender:
-    def __init__(self, db: Database, sender: HtmlSend = send_html_email):
+    def __init__(self, db: Database, client: LLMClient, sender: HtmlSend = send_html_email):
         self._db, self._sender = db, sender
+        self._summary = cache(partial(day_summary, db, client))
         self._receivers = mail_receivers()
         self.channel = EMAIL_CHANNEL if self._receivers else LOG_CHANNEL
 
     def send(self, payload: BreakingPayload) -> bool:
-        rendered = render_breaking(payload)
         if not self._receivers:
-            log.warning('no INTEL_MAIL_RECEIVERS; breaking alert logged only:\n%s', rendered.text)
+            log.warning('no INTEL_MAIL_RECEIVERS; breaking alert logged only:\n%s', render_breaking(payload).text)
             return True
         alert = get(self._db, Alert, alert_id=payload.alert_id)
         if alert is not None and EMAIL_CHANNEL in alert.channels:
             return True
+        rendered = render_breaking(payload, self._summary(payload.at))
         return mail_each(self._db, payload.alert_id, self._receivers, lambda to: _send(self._sender, rendered, to))
 
 
@@ -173,6 +177,9 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
     sections, written = retell(heading, collect(db, settings, start, now), client)
     if not written:
         result.skip(NARRATIVE_NOTE)
+    summary = day_summary(db, client, now) if kind == 'close' else None
+    if summary:
+        sections = [summary, *(s for s in sections if not s.boxed)]
     rendered = render(heading, _window(start, now), sections, f'brief:{kind}:{day}')
     upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text))
     if _claim(db, Alert(alert_id=aid, kind=AlertKind.BRIEF, ref_id=f'{kind}:{day}', created_at=now), now):

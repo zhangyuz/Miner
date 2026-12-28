@@ -1,4 +1,3 @@
-"""Package code gets the current time only from intel.contracts.utcnow (naive UTC)."""
 import re
 import unittest
 from pathlib import Path

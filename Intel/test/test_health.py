@@ -1,4 +1,3 @@
-"""Stage health: one alert per outage, one recovery, never two emails for one event."""
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -31,8 +30,6 @@ class FakeSend:
 
 
 class Clock:
-    """``monotonic`` that moves only when a mail is sent through ``slow``."""
-
     def __init__(self):
         self.seconds = 0.0
 
@@ -65,7 +62,6 @@ class HealthTest(IntelDbTestCase):
         return find(self.db, Alert, {'kind': 'health'}, sort=[('created_at', 1)])
 
     def stop_x_for(self, total_minutes, step=3):
-        """X ok at T0, then every ``step`` minutes a failed round and a health check."""
         record_ok(self.db, 'x', now=T0)
         sent = []
         for m in range(step, total_minutes + 1, step):
@@ -73,7 +69,6 @@ class HealthTest(IntelDbTestCase):
             sent += self.check(minutes(m))
         return sent
 
-    # ------------------------------------------------------------ recording
 
     def test_record_ok_and_error_keep_other_fields(self):
         record_ok(self.db, 'x', now=T0)
@@ -86,7 +81,6 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(len(s.last_error), DEFAULTS.runtime.error_chars)
 
     def test_stored_and_mailed_errors_carry_no_url_secrets(self):
-        """A paid feed URL may carry a token in its query or credentials in its authority."""
         err = requests.HTTPError('403 Client Error: Forbidden for url: '
                                  'https://feeds.example.com/rss?key=SECRET1&x=1#frag')
         record_ok(self.db, 'news', now=T0)
@@ -104,7 +98,6 @@ class HealthTest(IntelDbTestCase):
         record_error(self.db, 'news', TimeoutError(), now=T0)
         self.assertEqual(self.state('news').last_error, 'TimeoutError')
 
-    # ------------------------------------------------------------ acceptance #10
 
     def test_acceptance_10_stop_x_for_31_minutes_alerts_once(self):
         alerts = self.stop_x_for(33)
@@ -115,7 +108,6 @@ class HealthTest(IntelDbTestCase):
         self.assertIn('timeline empty', body)
         self.assertEqual(receivers, RECEIVERS)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
-        # still down: further checks send nothing
         self.assertEqual(self.check(minutes(60)), [])
         self.assertEqual(len(self.send.calls), 1)
 
@@ -134,7 +126,6 @@ class HealthTest(IntelDbTestCase):
         self.stop_x_for(30)
         self.assertEqual(self.send.calls, [])
 
-    # ------------------------------------------------------------ what counts as down
 
     def test_worker_stopped_without_errors_still_alerts(self):
         record_ok(self.db, 'news', now=T0)
@@ -168,7 +159,7 @@ class HealthTest(IntelDbTestCase):
             self.assertEqual([a.ref_id for a in self.check(long_silent)], ['discord_bot:down'])
 
     def test_scoring_that_fails_all_evening_is_alerted(self):
-        for name in ('after_close', 'grade_calls'):                       # T0 is a Monday, 10:00 ET
+        for name in ('after_close', 'grade_calls'):
             record_ok(self.db, name, now=T0)
             record_error(self.db, name, 'mongo', now=minutes(8 * 60))
         self.assertEqual(self.check(minutes(14 * 60 + 40)), [])
@@ -238,7 +229,7 @@ class HealthTest(IntelDbTestCase):
                         receivers=RECEIVERS)
         self.assertEqual({a.ref_id for a in self.health_alerts()}, {'x:down', 'news:down'})
         self.check(minutes(36))
-        self.assertEqual([c[0] for c in self.send.calls], ['Intel: news down'])     # x may still be in flight
+        self.assertEqual([c[0] for c in self.send.calls], ['Intel: news down'])
 
     def test_mail_stops_at_the_time_budget_and_goes_on_in_the_next_round(self):
         for name in ('x', 'news', 'enrich'):
@@ -313,7 +304,7 @@ class HealthTest(IntelDbTestCase):
     def test_the_last_evening_run_counts_when_the_window_is_no_multiple_of_the_interval(self):
         settings = DEFAULTS.model_copy(update={
             'after_close': DEFAULTS.after_close.model_copy(update={'last_run_time': '22:05'})})
-        record_ok(self.db, 'after_close', now=minutes(12 * 60 + 6))                    # 22:06 ET, T0 is 10:00 ET
+        record_ok(self.db, 'after_close', now=minutes(12 * 60 + 6))
         self.assertEqual(self.check(minutes(16 * 60), settings), [])
         self.db.intel_state.delete_many({})
         record_ok(self.db, 'after_close', now=minutes(11 * 60 + 46))
@@ -367,11 +358,10 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.send.calls[1][0], 'Intel: x down')
 
     def test_stage_without_threshold_is_ignored(self):
-        record_error(self.db, 'themes', 'quota', now=T0)      # no stale_minutes entry
+        record_error(self.db, 'themes', 'quota', now=T0)
         self.check(minutes(500))
         self.assertEqual(self.send.calls, [])
 
-    # ------------------------------------------------------------ delivery
 
     def test_no_receivers_logs_only(self):
         record_ok(self.db, 'x', now=T0)
@@ -392,31 +382,28 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.health_alerts()[0].status, 'sent')
 
     def test_fresh_pending_claim_not_resent_stale_one_is(self):
-        """A crash between claim and send leaves a pending alert. While it may still be in flight
-        it is not resent; older than 2 health-check intervals it counts as failed (at least once)."""
         record_ok(self.db, 'x', now=T0)
         insert_new(self.db, [Alert(alert_id=f'health:x:{T0.isoformat()}', kind='health',
                                    ref_id='x:down', created_at=minutes(31),
                                    updates=[AlertUpdate(at=minutes(31), text='attempt via email')])])
         self.check(minutes(34))
-        self.check(minutes(51))                    # 20 min after the claim: still in flight
+        self.check(minutes(51))
         self.assertEqual(self.send.calls, [])
-        self.check(minutes(52))                    # 21 min: stale -> resend
+        self.check(minutes(52))
         self.check(minutes(55))
         self.assertEqual(len(self.send.calls), 1)
         self.assertEqual(self.health_alerts()[0].status, 'sent')
 
     def test_retry_claim_ages_from_the_retry(self):
-        """A failed send re-claimed later is in flight from that retry, not from its creation."""
         record_ok(self.db, 'x', now=T0)
         self.send.result = False
-        self.check(minutes(31))                    # attempt 1 fails
+        self.check(minutes(31))
         self.send.result = RuntimeError('worker killed mid-send')
         with self.assertRaises(RuntimeError):
-            self.check(minutes(41))                # attempt 2 crashes: left pending
+            self.check(minutes(41))
         self.assertEqual([u.at for u in self.health_alerts()[0].updates], [minutes(31), minutes(41)])
         self.send.result = True
-        self.check(minutes(61))                    # 20 min after the retry: not resent
+        self.check(minutes(61))
         self.assertEqual(len(self.send.calls), 2)
         self.check(minutes(62))
         self.assertEqual(len(self.send.calls), 3)
@@ -436,7 +423,7 @@ class HealthTest(IntelDbTestCase):
         self.stop_x_for(33)
         record_ok(self.db, 'x', now=minutes(40))
         self.send.result = False
-        self.check(minutes(40))                    # recovery mail fails
+        self.check(minutes(40))
         self.send.result = True
         record_error(self.db, 'x', RuntimeError('all lists failing'), now=minutes(75))
         alerts = self.check(minutes(75))
@@ -454,7 +441,6 @@ class HealthTest(IntelDbTestCase):
 
 
 def et(day, hhmm):
-    """Naive UTC of ``hhmm`` New York time on 2026-12-``day`` (Fri 11, Sat 12, Mon 14)."""
     hour, minute = map(int, hhmm.split(':'))
     local = datetime(2026, 12, day, hour, minute, tzinfo=ZoneInfo('America/New_York'))
     return local.astimezone(timezone.utc).replace(tzinfo=None)
@@ -472,9 +458,6 @@ class SkipNoteKeyTest(unittest.TestCase):
 
 
 class DailyStageHealthTest(IntelDbTestCase):
-    """Brief and close report run once a weekday: down when the last weekday slot passed its
-    grace (last retry + expiry + time limit) without a successful round; weekends never alarm."""
-
     def setUp(self):
         super().setUp()
         self.send = FakeSend()

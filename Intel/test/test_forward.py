@@ -1,4 +1,3 @@
-"""WP6.1 forward grading of calls: 5/20 sessions, bars strictly after the call date, idempotent."""
 import unittest
 from datetime import date, datetime, timedelta
 
@@ -30,7 +29,6 @@ class GradeTest(IntelDbTestCase):
         self.n_after = 0
 
     def market(self, sessions_after: int, skip_end_for=None):
-        """SPY +0.1%/session; AAA and BBB jump 10% on the call day (look-ahead trap), then +1%/session."""
         days = [d for d in DAYS if d <= CALL_DAY] + AFTER[:sessions_after]
         self.db['ticker_daily_info'].delete_many({})
         insert_bars(self.db, 'SPY', days, [100 * 1.001 ** i for i in range(len(days))])

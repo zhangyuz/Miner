@@ -1,4 +1,3 @@
-"""FakeLLM: fixture replay with scripted failure modes, for other lanes and the e2e."""
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -54,8 +53,8 @@ class FakeLLMTest(unittest.TestCase):
         self.assertTrue(res['x:1001'].annotation.breaking_candidate)
         self.assertEqual(res[RSS].annotation.event_type, 'macro_data')
         self.assertEqual(res['x:404'].outcome, Outcome.FAILED)
-        self.assertEqual(fake.in_flight(), {'x:1001', RSS, 'x:404'})    # delivered, not acked
-        again, = fake.collect_annotations()                              # at-least-once
+        self.assertEqual(fake.in_flight(), {'x:1001', RSS, 'x:404'})
+        again, = fake.collect_annotations()
         self.assertEqual((again.batch_id, again.status), (sub.batch_id, 'ended'))
         self.assertTrue(fake.ack(sub.batch_id))
         self.assertFalse(fake.ack(sub.batch_id))
@@ -77,8 +76,8 @@ class FakeLLMTest(unittest.TestCase):
         self.assertEqual(fake.generate('breaking_confirm', Verdict, 'x', system='s').outcome,
                          Outcome.RATE_LIMITED)
         self.assertEqual(fake.calls, 2)
-        self.assertEqual(set(_collect_all(fake)), {'x:1001'})      # submitted work still lands
-        fake.rate_limit_after = None                                # quota back next run
+        self.assertEqual(set(_collect_all(fake)), {'x:1001'})
+        fake.rate_limit_after = None
         self.assertEqual(fake.submit_annotations([_item(RSS)]).outcome, Outcome.OK)
 
     def test_fake_refuse_and_truncate(self):

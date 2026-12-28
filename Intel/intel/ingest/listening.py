@@ -1,10 +1,3 @@
-"""Speech recognition of YouTube videos that have no subtitles.
-
-``intel.ingest.youtube`` hands a video over (``to_listen``) that is still without subtitles ``speech.wait_hours`` after
-its publication; until it is handed back only this round writes it. A round listens to one video: it downloads the
-audio track, writes down what is said with a local Whisper model and deletes the audio. A video that gets no transcript
-goes back to ``pending``: its subtitles may still come, and only ``intel.ingest.youtube`` gives a video up.
-"""
 from __future__ import annotations
 
 import logging
@@ -38,15 +31,15 @@ LISTEN_FAILED_NOTE = 'youtube: speech recognition of a video failed; see the log
 
 
 class AudioRefused(Exception):
-    """YouTube refuses the download: asking again soon makes it worse."""
+    pass
 
 
 class NotRecordedYet(Exception):
-    """A stream that still runs or is still being processed."""
+    pass
 
 
 class UnfitAudio(Exception):
-    """Too long, or nobody speaks: another attempt would find the same."""
+    pass
 
 
 AudioFetch = Callable[[str, Path], Path]
@@ -54,7 +47,6 @@ Recognize = Callable[[Path, list[str]], Transcript]
 
 
 def download_audio(video_id: str, folder: Path, cfg: YoutubeCfg) -> Path:
-    """The smallest audio track, never the picture; whole or not at all."""
     import yt_dlp  # pylint: disable=import-outside-toplevel
 
     speech = cfg.speech
@@ -81,7 +73,6 @@ def download_audio(video_id: str, folder: Path, cfg: YoutubeCfg) -> Path:
 
 
 def _check_fit(speech: SpeechCfg, info: dict, *, incomplete: Any) -> None:  # pylint: disable=unused-argument
-    """yt-dlp's ``match_filter``: called before the download, and None lets it go on."""
     seconds = info.get('duration')
     if seconds is None or info.get('live_status') in ('is_live', 'post_live'):
         raise NotRecordedYet(f'live status {info.get("live_status")}, duration {seconds}')
@@ -90,15 +81,12 @@ def _check_fit(speech: SpeechCfg, info: dict, *, incomplete: Any) -> None:  # py
 
 
 def whisper(cfg: SpeechCfg) -> Recognize:
-    """The local model, downloaded on first use into the Hugging Face cache (``HF_HOME``)."""
     from faster_whisper import WhisperModel, decode_audio  # pylint: disable=import-outside-toplevel
     model = WhisperModel(cfg.model, revision=cfg.revision, device='cpu', compute_type='int8', cpu_threads=cfg.threads)
     return lambda audio, languages: hear(model, decode_audio(str(audio), sampling_rate=SAMPLE_RATE), languages, cfg)
 
 
 def hear(model: Any, samples: Any, languages: list[str], cfg: SpeechCfg) -> Transcript:
-    """What is said in ``samples``. The model's memory grows with the length of what it gets at once, so it gets
-    ``chunk_minutes`` at a time. The language is guessed for each chunk: silence and music look like English."""
     size = cfg.chunk_minutes * 60 * SAMPLE_RATE
     lines, spoken = [], Counter()
     for start in range(0, len(samples), size):
@@ -112,7 +100,7 @@ def hear(model: Any, samples: Any, languages: list[str], cfg: SpeechCfg) -> Tran
 
 
 def _spoken_language(model: Any, chunk: Any, languages: list[str]) -> str:
-    """The likeliest of the channel's languages: a guess among all of the model's would now and then be a wrong one."""
+    """Only the channel's languages are compared: a guess among all of the model's is now and then wrong."""
     expected = list(dict.fromkeys(code.split('-')[0].lower() for code in languages))
     if len(expected) == 1:
         return expected[0]
@@ -123,7 +111,6 @@ def _spoken_language(model: Any, chunk: Any, languages: list[str]) -> str:
 
 @contextmanager
 def _empty_folder(path: str) -> Iterator[Path]:
-    """A folder of its own for one download, emptied first: a killed round could not delete its audio."""
     folder = Path(path).expanduser()
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -141,8 +128,6 @@ def _refused_lately(db: Database, cfg: SpeechCfg, now: datetime) -> bool:
 def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: AudioFetch | None = None,
                         load_recognizer: Callable[[SpeechCfg], Recognize] | None = None,
                         now: datetime | None = None) -> RoundResult:
-    """Listen to the video that waits longest; those that cannot be listened to now are handed back. ``saved``:
-    transcribed videos. A model that does not load fails the round; what goes wrong with one video is a note."""
     cfg, now, result = settings.youtube, now or utcnow(), RoundResult()
     channels = {channel_id_of(source): source for source in enabled_sources(db, SourceKind.YOUTUBE)}
     waiting = find(db, YoutubeVideo, {'status': YoutubeStatus.TO_LISTEN.value, 'channel_id': {'$in': list(channels)}},
@@ -172,7 +157,7 @@ def _hand_back(db: Database, video: YoutubeVideo, **fields) -> None:
 
 def _listen(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, fetch: AudioFetch,
             recognize: Recognize, now: datetime, result: RoundResult) -> None:
-    """One attempt. It counts before it starts, so that a video that kills the process uses its attempts up too."""
+    """The attempt is counted before it starts, so that a video that kills the process uses its attempts up too."""
     def hand_back(exc: Exception, **fields) -> None:
         _hand_back(db, video, last_error=short_error(exc, cfg.error_max_chars), **fields)
 

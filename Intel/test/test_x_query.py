@@ -1,7 +1,3 @@
-"""The X list query id: X's current one from the public table, the one in use, and the weekly check.
-
-No network: the table download and twscrape's transport are faked. Ids are synthetic.
-"""
 import asyncio
 import json
 import os

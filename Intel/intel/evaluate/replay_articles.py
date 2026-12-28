@@ -1,12 +1,3 @@
-"""Replay attention counted from GDELT's Article List (GAL) instead of its search API, which refuses most requests.
-
-GAL lists every article GDELT saw (title, summary, language, URL) as one static file a minute, back to 2020. A day is
-about 1440 requests and 150 MB. A theme's ``value`` is the number of the day's distinct English articles whose title or
-summary has one of its keywords, ``norm`` the number of distinct English articles. The search API reads whole
-articles, so its values are higher: never mix the two in one points file.
-
-Each counted day is one small JSON file, so an interrupted run continues where it stopped.
-"""
 from __future__ import annotations
 
 import fcntl
@@ -51,15 +42,15 @@ _WORD = re.compile(r'[^\W_]+')
 
 
 class Refused(Exception):
-    """GDELT refused a file; asking on would only make it worse, so nothing more is asked."""
+    pass
 
 
 class AlreadyRunning(Exception):
-    """Another run is using the directory."""
+    pass
 
 
 class DayIncomplete(Exception):
-    """A file of the day could not be downloaded or read, so the day was not counted."""
+    pass
 
 
 def _spaced_words(text: str) -> str:
@@ -68,18 +59,14 @@ def _spaced_words(text: str) -> str:
 
 @dataclass(frozen=True)
 class Matcher:
-    """``narrow``: theme key → the terms of its GDELT query; ``wide``: all its keywords, the dropped ones too."""
     narrow: dict[str, tuple[str, ...]]
     wide: dict[str, tuple[str, ...]]
 
     @property
     def fingerprint(self) -> str:
-        """Stored with a count. Raise ``COUNTING_RULES`` when the matching or ``count_file`` changes, so that the
-        counts made before are made again."""
         return hashlib.sha256(json.dumps([COUNTING_RULES, asdict(self)], sort_keys=True).encode()).hexdigest()[:16]
 
     def counted(self, title: str, summary: str) -> Iterator[tuple[str, bool]]:
-        """(theme key, whether its narrow terms match) of every theme the article belongs to."""
         texts = _spaced_words(title), _spaced_words(summary)
         for key, terms in self.wide.items():
             if any(term in text for term in terms for text in texts):
@@ -96,14 +83,12 @@ def matcher_for(plan: ReplayPlan, settings: IntelSettings) -> Matcher:
 
 @dataclass(frozen=True)
 class DayCount:
-    """``counts``: theme key → [narrow, wide]; ``unreadable``: lines that are not an article."""
     articles: int
     unreadable: int
     counts: dict[str, list[int]]
 
 
 def count_file(path: Path, matcher: Matcher) -> DayCount:
-    """An article listed more than once counts once, for the themes of all its listings."""
     articles, unreadable = set(), 0
     matched: dict[str, tuple[set[str], set[str]]] = {key: (set(), set()) for key in matcher.wide}
     with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as lines:
@@ -126,7 +111,6 @@ def count_file(path: Path, matcher: Matcher) -> DayCount:
 
 
 def _article_lines(body: bytes) -> bytes:
-    """``body``, one minute's gzip file, with its last line ended; ``ValueError`` when it is something else."""
     text = gzip.decompress(body)
     if not body or text[:1] not in (b'', b'{'):
         raise ValueError(f'{len(body)} bytes that are not an article list')
@@ -135,12 +119,10 @@ def _article_lines(body: bytes) -> bytes:
 
 @dataclass
 class _Downloader:
-    """The connections of one day share it: ``refusal`` is GDELT's first one, and after it none asks again."""
     session: requests.Session
     refusal: str = ''
 
     def get(self, url: str) -> bytes | None:
-        """The whole file at ``url``, its last line ended; None when GDELT has none for that minute."""
         for wait in (*RETRY_WAITS_S, None):
             if self.refusal:
                 raise Refused(self.refusal)
@@ -163,7 +145,6 @@ class _Downloader:
 
 @contextmanager
 def only_run(root: Path) -> Iterator[None]:
-    """Keep other runs out of ``root`` until this one ends or dies: two would write into the same file."""
     directory = os.open(root, os.O_RDONLY)
     try:
         try:
@@ -185,8 +166,6 @@ def _is_whole(path: Path) -> bool:
 
 @dataclass(frozen=True)
 class ArticleFiles:
-    """One file a day in ``root``: the day's minute files joined, then ``END_OF_DAY``, an empty gzip member without
-    which the file was cut off. ``keep``: leave it there after counting."""
     root: Path
     connections: int
     keep: bool
@@ -234,7 +213,6 @@ def _count_path(counts: Path, day: date) -> Path:
 
 
 def _read_count(counts: Path, day: date, matcher: Matcher) -> DayCount | None:
-    """None when the day has no count for these keywords, or one that cannot be read."""
     path = _count_path(counts, day)
     if not path.exists():
         return None
@@ -268,9 +246,6 @@ def _pool(workers: int) -> Executor:
 
 
 def count_days(plan: ReplayPlan, matcher: Matcher, files: ArticleFiles, counts: Path, workers: int) -> list[date]:
-    """Download one day after the other and count them in ``workers`` processes, skipping the days that have a count
-    for these keywords. Returns the days still without one. ``MAX_INCOMPLETE_IN_A_ROW`` days that cannot be
-    downloaded end the run; so does ``Refused``, raised once the downloaded days are counted."""
     counts.mkdir(exist_ok=True)
     waiting = deque(day for day in _days(plan) if _read_count(counts, day, matcher) is None)
     incomplete, in_a_row, counting = [], 0, deque()
@@ -306,7 +281,6 @@ def count_days(plan: ReplayPlan, matcher: Matcher, files: ArticleFiles, counts: 
 
 
 def article_points(plan: ReplayPlan, matcher: Matcher, counts: Path, *, wide: bool) -> Fetched:
-    """Every theme's daily points; a day without English articles has none, like a day GDELT has no data for."""
     out = Fetched(points={theme.key: [] for theme in plan.themes}, source='articles-wide' if wide else 'articles')
     for day in _days(plan):
         got = _read_count(counts, day, matcher)

@@ -1,4 +1,3 @@
-"""WP5.1 hourly theme metrics round against the test Mongo."""
 import math
 import unittest
 from datetime import date, datetime, timedelta
@@ -23,7 +22,6 @@ T1 = hexid('th', 1)
 
 
 def weekend_hours(start, end):
-    """The quiet hours of a test without benchmark bars: New York weekends."""
     days = quiet_dates(start.date() - timedelta(days=1), end.date() + timedelta(days=1), ())
     return quiet_hours(start, end, days, DEFAULTS.lifecycle.market_tz)
 

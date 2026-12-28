@@ -1,5 +1,3 @@
-"""The numpy HDBSCAN of theme discovery (WP4.2): clusters, noise, edge cases; parity with
-scikit-learn when it is installed (it is not in the conda test env)."""
 import importlib.util
 import unittest
 
@@ -47,7 +45,6 @@ class HdbscanTest(unittest.TestCase):
         self.assertEqual(hdbscan_labels(np.zeros((0, 3)), 5, 3).tolist(), [])
 
     def test_no_single_root_cluster(self):
-        # one blob alone is the root: without allow_single_cluster it is not selected
         rng = np.random.default_rng(1)
         self.assertEqual(set(hdbscan_labels(rng.normal(0, 0.1, (30, 4)), 5, 3).tolist()), {-1})
 
@@ -77,7 +74,7 @@ class SklearnParityTest(unittest.TestCase):
             ours = hdbscan_labels(x, 5, 3)
             ref = HDBSCAN(min_cluster_size=5, min_samples=3).fit(x).labels_
             pairs = {(int(a), int(b)) for a, b in zip(ours, ref)}
-            self.assertEqual(len(pairs), len({a for a, _ in pairs}), seed)   # same partition
+            self.assertEqual(len(pairs), len({a for a, _ in pairs}), seed)
             self.assertEqual(len(pairs), len({b for _, b in pairs}), seed)
             self.assertEqual(ours.tolist().count(-1), ref.tolist().count(-1), seed)
 

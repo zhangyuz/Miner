@@ -1,4 +1,3 @@
-"""The runner behind every intel task: connect, load settings, run one round, record health."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -23,7 +22,7 @@ _indexed = False
 
 
 class NotWired(NotImplementedError):
-    """A placeholder whose lane function the integrator has not connected yet."""
+    pass
 
 
 def hard_time_limit_s(stage: str) -> int:
@@ -31,17 +30,12 @@ def hard_time_limit_s(stage: str) -> int:
 
 
 def time_limits(stage: str) -> dict[str, int]:
-    """Celery task options: the stage's hard limit and a soft limit ``SOFT_TIME_LIMIT_MARGIN_S``
-    earlier, so ``run_stage`` records the failure and releases the lease before the kill.
-
-    Module constants, not ``IntelSettings``: Celery reads a task's limits once, when the worker
-    starts, so a stored override could never apply to them."""
+    """Constants, not settings: Celery reads the limits once, when the worker starts."""
     hard = hard_time_limit_s(stage)
     return {'time_limit': hard, 'soft_time_limit': hard - SOFT_TIME_LIMIT_MARGIN_S}
 
 
 def stage_db() -> Database:
-    """The production intel database (mongoengine default connection), indexed once per process."""
     global _indexed  # pylint: disable=global-statement
     make_db_connection()
     db = intel_db()
@@ -52,8 +46,6 @@ def stage_db() -> Database:
 
 
 def settings_or_defaults(db: Database) -> IntelSettings:
-    """The stored settings, or ``DEFAULTS`` when the override no longer validates: a stale
-    override must not stop every stage (the health round mails it, ``check_settings``)."""
     try:
         return load_settings(db)
     except InvalidOverrides:
@@ -62,7 +54,6 @@ def settings_or_defaults(db: Database) -> IntelSettings:
 
 
 def _acquire(leases: Leases, name: str, ttl_s: int) -> tuple[bool, str | None]:
-    """(run?, token). A lease store that is down does not stop collection: run unguarded."""
     try:
         token = leases.acquire(name, ttl_s)
     except Exception:  # pylint: disable=broad-exception-caught
@@ -83,17 +74,8 @@ def _release(leases: Leases, name: str, token: str | None) -> None:
 def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database | None = None,
               settings: IntelSettings | None = None,
               leases: Leases | None = None) -> RoundResult | None:
-    """Run one round of stage ``name`` under its lease and record its health.
-
-    The lease lasts the stage's hard time limit: never shorter than the task can run, and a
-    task killed at that limit (or by a container restart) blocks its stage no longer.
-
-    Returns None when the stage is unwired or its previous round still runs (nothing recorded),
-    else the round's result; an exception becomes a failed result. ``then`` runs after a recorded
-    round (its errors are only logged).
-
-    Skipped notes must be stable text (no error messages; ids and numbers are folded out of the
-    alert key): each distinct note is mailed once, capped per round (``note_skipped``).
+    """The lease lasts as long as the hard time limit, so a killed task blocks its stage no longer than it could have
+    run.
     """
     leases = default_leases() if leases is None else leases
     try:
@@ -125,8 +107,6 @@ def _failed(name: str, exc: Exception, db: Database | None, limit: int) -> Round
 
 def _run_round(name: str, fn: Round, then: After | None, db: Database,
                settings: IntelSettings) -> RoundResult | None:
-    """Run one round and record its health. A failure to announce skipped notes is logged and never
-    fails the stage."""
     limit = settings.runtime.error_chars
     try:
         result = fn(db, settings)
@@ -157,5 +137,4 @@ def _run_round(name: str, fn: Round, then: After | None, db: Database,
 
 
 def outcome(result: RoundResult | None) -> bool | None:
-    """Task return value: None when unwired, else whether the round succeeded."""
     return None if result is None else result.ok

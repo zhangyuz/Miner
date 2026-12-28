@@ -1,4 +1,3 @@
-"""NewsCfg: the verified default feeds and validated overrides."""
 import unittest
 
 from intel.config import DEFAULTS, load_settings, save_overrides
@@ -15,7 +14,7 @@ class NewsDefaultsTest(unittest.TestCase):
                          'https://www.bloomberg.com/feeds/markets/news.rss')
         for slug, feed in feeds.items():
             self.assertTrue(feed.name and feed.url.startswith('https://'), slug)
-            self.assertFalse(feed.flash, slug)          # the user marks 快讯源 (spec J7)
+            self.assertFalse(feed.flash, slug)
 
     def test_official_feeds_have_a_longer_stale_limit_than_the_press(self):
         feeds, usual = DEFAULTS.news.default_feeds, DEFAULTS.news.stale_feed_hours

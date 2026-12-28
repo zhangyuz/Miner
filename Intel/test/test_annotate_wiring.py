@@ -1,5 +1,3 @@
-"""The annotate hooks in intel.tasks.process call WP2.3 with the configured client and the
-process-wide ticker linker; no API key means no annotate runs are chained."""
 import unittest
 from unittest.mock import patch
 

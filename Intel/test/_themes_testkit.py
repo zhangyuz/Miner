@@ -1,7 +1,3 @@
-"""Shared builders for the theme assignment (WP4.1) and maintenance (WP4.3) tests.
-
-Vectors are crafted (``e``/``mix``/``unit``) and written straight into the test Qdrant, so every cosine
-is exact; stories are written the way WP3.1 writes them (members first, then recomputed stats)."""
 from __future__ import annotations
 
 import math
@@ -18,7 +14,7 @@ from _intel_testqdrant import IntelQdrantTestCase
 
 DIM = 16
 NOW = utcnow()
-T0 = NOW - timedelta(hours=2)        # recent event time: within the dormancy window
+T0 = NOW - timedelta(hours=2)
 
 
 def e(i):
@@ -28,7 +24,6 @@ def e(i):
 
 
 def unit(*parts):
-    """Normalised sum of coefficient * basis vector, e.g. unit((0, 0.8), (1, 0.6))."""
     v = [0.0] * DIM
     for i, c in parts:
         v[i] += c
@@ -41,7 +36,6 @@ def cos(a, b):
 
 
 def anchored(seed, *story_vecs, w=None):
-    """The centroid a theme with ``seed`` and these window story vectors gets (seed-anchored mean)."""
     w = DEFAULTS.theme_assign.seed_weight if w is None else w
     total = [w * x for x in seed]
     for vec in story_vecs:
@@ -51,13 +45,10 @@ def anchored(seed, *story_vecs, w=None):
 
 
 def at_cos(i, j, c):
-    """Unit vector with cosine ``c`` to e(i), the rest on e(j)."""
     return unit((i, c), (j, math.sqrt(1 - c * c)))
 
 
 class JumpClock:
-    """A round's wall clock: 0 when the round starts, then far past any time budget."""
-
     def __init__(self):
         self.calls = 0
 
@@ -88,11 +79,9 @@ class ThemeDbTest(IntelDbTestCase, IntelQdrantTestCase):
         self.settings = settings()
         self._item_seq = 0
 
-    # ------------------------------------------------------------ builders
 
     def item(self, story, vec, *, minutes=0, author=None, tickers=(), retweet_of=None, text=None,
              clustered_at=None):
-        """One clustered member of ``story`` with its point (``vec`` None: no point)."""
         self._item_seq += 1
         n = self._item_seq
         t = T0 + timedelta(minutes=minutes)
@@ -108,7 +97,6 @@ class ThemeDbTest(IntelDbTestCase, IntelQdrantTestCase):
         return item
 
     def story(self, n, *vecs, minutes=0, tickers=(), **fields):
-        """Story ``sid(n)`` with one member per vector (each a minute apart); extra Story fields set."""
         for k, vec in enumerate(vecs or [None]):
             self.item(sid(n), vec, minutes=minutes + k, tickers=tickers)
         write_story(self.db, sid(n), story_members(self.db, sid(n)))
@@ -129,7 +117,6 @@ class ThemeDbTest(IntelDbTestCase, IntelQdrantTestCase):
                                       status=status, last_active=last_active)
         return tid(n)
 
-    # ------------------------------------------------------------ reads
 
     def get_story(self, n_or_id):
         return get(self.db, Story, story_id=n_or_id if isinstance(n_or_id, str) else sid(n_or_id))

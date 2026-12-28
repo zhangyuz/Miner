@@ -1,4 +1,3 @@
-"""WP5.3 lifecycle stage rules: one synthetic profile per stage, boundaries on every threshold."""
 import unittest
 from dataclasses import replace
 

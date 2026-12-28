@@ -1,4 +1,3 @@
-"""WP2.3 LLM annotator: collect/save/ack, submit queue, ticker validation, backlog."""
 import json
 import unittest
 from datetime import timedelta
@@ -23,7 +22,7 @@ from _intel_testdb import IntelDbTestCase
 from test_llm_claude import ANN, StubSdk, _batch, _entry, _msg
 
 UNIVERSE = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2' / 'universe.json'
-SMALL_UNIVERSE = {'tickers': {'min_universe': 100}}     # the 164-row fixture universe
+SMALL_UNIVERSE = {'tickers': {'min_universe': 100}}
 
 
 def _linker():
@@ -31,13 +30,11 @@ def _linker():
 
 
 def _snapshot_linker():
-    """The 2026-12-13 ticker collection (public symbol/name pairs, 3,497 rows)."""
     rows = json.loads((UNIVERSE.parent / 'universe_snapshot.json').read_text())['rows']
     return build_dictionary([{'ticker': t, 'name': n} for t, n in rows], DEFAULTS.tickers)
 
 
 def _out(**kw):
-    """One AnnotationOut fixture (synthetic)."""
     base = {'lang': 'en', 'market_relevant': True, 'event_type': 'product', 'stance': 'bullish',
             'is_fact': True, 'breaking_candidate': False, 'summary_zh': '合成：示例摘要。',
             'entities': [], 'tickers': []}
@@ -56,7 +53,6 @@ def _item(item_id, minutes_ago=0, text='Synthetic post about chips', title='', t
 
 
 class FailingFake(FakeLLM):
-    """FakeLLM that can give up every open batch on the next collect (expired / not found)."""
     fail_next = False
 
     def collect_annotations(self):
@@ -94,7 +90,7 @@ class HelpersTest(unittest.TestCase):
         self.assertNotIn('字' * 6001, got.text)
         self.assertIn('[cut: first 6000 of 10000 characters]', got.text)
         self.assertEqual((got.item_id, got.title), ('yt:v1', 'Video'))
-        self.assertEqual(len(item.text), 10_000)                  # stored item untouched
+        self.assertEqual(len(item.text), 10_000)
 
     def test_annotation_input_keeps_short_text(self):
         item = _item('x:1', text='short')
@@ -128,9 +124,6 @@ class HelpersTest(unittest.TestCase):
 
 
 class HintStoplistTest(unittest.TestCase):
-    """Ticker hints on the real universe: names written as symbols obey the stoplist, and stoplisted
-    or crypto-colliding symbols need the rule linker to have found them on the item too."""
-
     @classmethod
     def setUpClass(cls):
         cls.linker = _snapshot_linker()
@@ -142,14 +135,13 @@ class HintStoplistTest(unittest.TestCase):
         return [m.symbol for m in validate_tickers(ann, self.linker, rule_tickers)]
 
     def test_index_and_people_hints_dropped(self):
-        # WILLIAMS (8 letters) never gets here: the Symbol type drops it in to_annotation
         self.assertEqual(self._hints('SPX', 'NASDAQ', 'TRUMP', 'POWELL'), [])
 
     def test_name_hints_resolve(self):
         self.assertEqual(self._hints('GOOGLE', 'TESLA', 'NVDA'), ['GOOGL', 'TSLA', 'NVDA'])
 
     def test_crypto_collision_needs_rule_linker(self):
-        self.assertEqual(self._hints('SUI'), [])                       # "$SUI" on a crypto post
+        self.assertEqual(self._hints('SUI'), [])
         self.assertEqual(self._hints('SUI', rule_tickers=['SUI']), ['SUI'])
 
     def test_symbol_stoplist_needs_rule_linker(self):
@@ -176,7 +168,6 @@ class RoundTest(IntelDbTestCase):
     def _get(self, item_id):
         return get(self.db, Item, item_id=item_id)
 
-    # ---------------------------------------------------------------- collect
 
     def test_llm_tickers_reach_the_items_story(self):
         save_items(self.db, [_item('x:1', text='chip names', tickers=['TSLA']).model_copy(
@@ -209,29 +200,29 @@ class RoundTest(IntelDbTestCase):
                          [('NVDA', 'llm', 'bullish'), ('AAPL', 'llm', None)])
         self.assertEqual(set(item.tickers), {'TSLA', 'NVDA', 'AAPL'})
         self.assertEqual(item.ann_error, '')
-        self.assertEqual(fake.in_flight(), set())                  # acked
+        self.assertEqual(fake.in_flight(), set())
         self.assertEqual(fake.collect_annotations(), [])
 
     def test_replay_after_crash_before_ack(self):
         save_items(self.db, [_item('x:1', tickers=['TSLA']), _item('x:2', minutes_ago=1)])
         fake = FakeLLM({'annotate': {'x:1': _out(tickers=[{'symbol': 'NVDA', 'stance': None}])}},
                        refuse={'x:2'})
-        self._run(fake)                                            # submit
+        self._run(fake)
         with mock.patch.object(fake, 'ack', side_effect=RuntimeError('worker killed')):
             crashed = self._run(fake)
         self.assertFalse(crashed.ok)
         self.assertEqual(crashed.saved, 1)
-        self.assertEqual(fake.in_flight(), {'x:1', 'x:2'})         # not acked
+        self.assertEqual(fake.in_flight(), {'x:1', 'x:2'})
         first = self._get('x:1')
         self.assertEqual(self._get('x:2').ann_attempts, 1)
         replay = self._run(fake)
         self.assertTrue(replay.ok, replay.errors)
-        self.assertEqual(fake.in_flight(), {'x:2'})               # acked; the refused one retried
+        self.assertEqual(fake.in_flight(), {'x:2'})
         again = self._get('x:1')
         self.assertEqual(again.ann.model_dump(), first.ann.model_dump())
-        self.assertEqual(again.tickers, ['TSLA', 'NVDA'])          # union, no duplicates
-        self.assertEqual(self._get('x:2').ann_attempts, 1)         # replay does not count again
-        self.assertEqual((replay.failed_items, replay.saved), (0, 0))    # replays are not new saves
+        self.assertEqual(again.tickers, ['TSLA', 'NVDA'])
+        self.assertEqual(self._get('x:2').ann_attempts, 1)
+        self.assertEqual((replay.failed_items, replay.saved), (0, 0))
 
     def test_write_error_leaves_batch_unacked(self):
         save_items(self.db, [_item('x:1')])
@@ -259,7 +250,7 @@ class RoundTest(IntelDbTestCase):
         save_items(self.db, [_item('x:1')])
         fake = FakeLLM(refuse={'x:1'})
         self._run(fake)
-        res = self._run(fake)                       # collect refusal, then resubmit the item
+        res = self._run(fake)
         item = self._get('x:1')
         self.assertEqual((item.ann_attempts, item.ann), (1, None))
         self.assertIn('refused', item.ann_error)
@@ -279,7 +270,7 @@ class RoundTest(IntelDbTestCase):
 
     def test_invalid_output_counts_attempt(self):
         save_items(self.db, [_item('x:1')])
-        fake = FakeLLM({'annotate': {'x:1': _out(summary_zh='   ')}})   # unusable: empty summary
+        fake = FakeLLM({'annotate': {'x:1': _out(summary_zh='   ')}})
         self._run(fake)
         self._run(fake)
         item = self._get('x:1')
@@ -323,7 +314,7 @@ class RoundTest(IntelDbTestCase):
         fake.fail_next = True
         res = self._run(fake)
         self.assertTrue(res.ok, res.errors)
-        self.assertEqual(res.submitted, 2)                         # back in a new batch
+        self.assertEqual(res.submitted, 2)
         for item_id in ('x:1', 'x:2'):
             item = self._get(item_id)
             self.assertEqual(item.ann_attempts, 0)
@@ -355,7 +346,7 @@ class RoundTest(IntelDbTestCase):
         res = self._run(fake, settings)
         self.assertFalse(res.ok)
         self.assertIn('universe', res.errors[0])
-        self.assertEqual(fake.in_flight(), {'x:1'})                # nothing consumed
+        self.assertEqual(fake.in_flight(), {'x:1'})
 
     def test_unavailable_client_skips(self):
         save_items(self.db, [_item('x:1')])
@@ -366,7 +357,6 @@ class RoundTest(IntelDbTestCase):
         self.assertTrue(res.skipped)
         self.assertEqual(annotation_backlog(self.db, self.settings), 1)
 
-    # ---------------------------------------------------------------- submit
 
     def test_submit_newest_first_and_batch_size(self):
         save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(5)])
@@ -393,23 +383,21 @@ class RoundTest(IntelDbTestCase):
         set_fields(self.db, Item, {'item_id': 'x:maxed'}, ann_attempts=3)
         fake = FakeLLM(synthesize_missing=True)
         fake.submit_annotations([self._get('x:flying')])
-        self.assertEqual(annotation_backlog(self.db, self.settings), 3)    # ok, titled, flying
+        self.assertEqual(annotation_backlog(self.db, self.settings), 3)
         self.assertEqual(annotation_backlog(self.db, self.settings, fake), 2)
-        fake.collect_delay = 10                                     # keep it flying this round
+        fake.collect_delay = 10
         res = self._run(fake)
         self.assertEqual(res.submitted, 2)
         self.assertEqual(fake.in_flight(), {'x:ok', 'rss:titled', 'x:flying'})
 
     def test_in_flight_cap_stops_submitting(self):
-        # Spend is booked only at collection: cap what may be outstanding so the daily USD cap
-        # cannot be overshot by many submits before the first batch is collected.
         save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(6)])
         fake = FakeLLM(synthesize_missing=True, collect_delay=10)
         settings = self._settings(llm={'batch_size': 2},
                                   annotate={'batches_per_round': 5, 'max_in_flight_items': 3})
         with self.assertLogs('intel.process.annotate', level='INFO') as logs:
             res = self._run(fake, settings)
-        self.assertEqual(res.submitted, 4)                  # 0 -> 2 -> 4 in flight, then stop
+        self.assertEqual(res.submitted, 4)
         self.assertTrue(any('in flight' in line for line in logs.output))
         res = self._run(fake, settings)
         self.assertEqual((res.submitted, res.ok, res.skipped), (0, True, []))
@@ -456,12 +444,12 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(res.submitted, 2)
         self.assertIn('rate_limited', ' '.join(res.skipped))
         self.assertEqual(annotation_backlog(self.db, settings), 4)
-        res = self._run(fake, settings)                 # still limited: collects, submits nothing
+        res = self._run(fake, settings)
         self.assertTrue(res.ok, res.errors)
         self.assertEqual((res.saved, res.submitted), (2, 0))
         for i in (2, 3):
             self.assertEqual(self._get(f'x:{i}').ann_attempts, 0)
-        fake.rate_limit_after = None                    # quota back
+        fake.rate_limit_after = None
         self._run(fake, settings)
         self._run(fake, settings)
         self.assertEqual(annotation_backlog(self.db, settings), 0)
@@ -472,7 +460,7 @@ class RoundTest(IntelDbTestCase):
         with self.assertLogs('intel.process.annotate', level='WARNING') as logs:
             res = self._run(FakeLLM(over_budget={'annotate'}))
         self.assertTrue(res.ok)
-        self.assertEqual(res.skipped, ['annotate submit: over_budget; backlog kept'])   # stable
+        self.assertEqual(res.skipped, ['annotate submit: over_budget; backlog kept'])
         self.assertTrue(any('over_budget' in line for line in logs.output))
         fake = FakeLLM()
         with mock.patch.object(fake, 'submit_annotations', return_value=BatchSubmit(
@@ -483,7 +471,7 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(self._get('x:1').ann_attempts, 0)
 
     def test_unsubmittable_item_counts_attempts_then_gives_up(self):
-        long_id = 'x:' + '9' * 60                     # base64 custom_id would exceed 64 chars
+        long_id = 'x:' + '9' * 60
         save_items(self.db, [_item(long_id), _item('x:1', minutes_ago=1)])
         fake = FakeLLM(synthesize_missing=True)
         settings = self._settings(annotate={'batches_per_round': 3})
@@ -495,11 +483,7 @@ class RoundTest(IntelDbTestCase):
         self.assertIsNotNone(self._get('x:1').ann)
 
 
-
 class ClaudeClientRoundTest(IntelDbTestCase):
-    """The round on the real ``ClaudeClient`` (stub SDK): its batch states ended -> collected and
-    in_progress -> failed, at-least-once delivery and usage booked once."""
-
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -536,12 +520,12 @@ class ClaudeClientRoundTest(IntelDbTestCase):
             crashed = self._run()
         self.assertFalse(crashed.ok)
         self.assertEqual(crashed.saved, 1)
-        self.assertEqual(self._batch_rec('msgbatch_1').status, 'ended')      # not collected
+        self.assertEqual(self._batch_rec('msgbatch_1').status, 'ended')
         self.assertEqual(self._get_ids(), {'x:ok': (True, 0), 'x:ref': (False, 1),
                                            'x:exp': (False, 0)})
-        self.assertEqual(len(self.sdk.named('batch_create')), 1)            # all still in flight
+        self.assertEqual(len(self.sdk.named('batch_create')), 1)
 
-        self.sdk.results_replies.append(iter(entries))                     # delivered again
+        self.sdk.results_replies.append(iter(entries))
         self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_2'))
         replay = self._run()
         self.assertTrue(replay.ok, replay.errors)
@@ -553,13 +537,13 @@ class ClaudeClientRoundTest(IntelDbTestCase):
         self.assertEqual((item.ann.summary_zh, item.tickers), ('英伟达上调指引。', ['NVDA']))
         self.assertEqual(self.client.in_flight(), {'x:ref', 'x:exp'})
         row, = find(self.db, LlmUsage, {})
-        self.assertEqual(row.calls, 2)                                     # booked once
+        self.assertEqual(row.calls, 2)
 
     def test_given_up_batch_requeues_without_attempt(self):
         save_items(self.db, [_item('x:a')])
         self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_1'))
         self._run()
-        self._age('msgbatch_1', timedelta(hours=31))                       # past batch_give_up_hours
+        self._age('msgbatch_1', timedelta(hours=31))
         self.sdk.retrieve_replies.append(_batch('in_progress'))
         self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_2'))
         res = self._run()

@@ -1,20 +1,3 @@
-"""``FakeLLM``: an in-memory ``LLMClient`` that replays fixture JSON, for tests and the offline e2e.
-
-Fixture shape::
-
-    {"annotate": {"<item_id>": <AnnotationOut fields>},
-     "generate": {"<purpose>": [{"match": "<substring of the prompt, '' = any>",
-                                 "output": <fields of the requested schema>}]}}
-
-Scripted failures: ``rate_limit_after`` (requests after the first N return RATE_LIMITED; set it to
-None to lift), ``refuse`` / ``truncate`` (item ids or purposes), ``over_budget`` (purposes),
-``available=False``, ``collect_delay`` (collect runs a batch stays open), ``synthesize_missing``
-(annotate items without a fixture from their own text instead of failing them).
-
-Recorded for assertions: ``calls`` counts requests that "reached the API"; ``requests`` lists
-(purpose, prompt or item id). An invalid annotation fixture fails its item (``ValueError`` also
-covers pydantic's ``ValidationError``).
-"""
 from __future__ import annotations
 
 import json
@@ -107,7 +90,6 @@ class FakeLLM:
         return next((batch['submitted_at'] for batch in self._batches.values()), None)
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
-        """Nothing to send is not a request: it does not count toward ``rate_limit_after``."""
         flying = self.in_flight()
         todo, skipped, failed = [], [], []
         for item in items:
@@ -133,7 +115,6 @@ class FakeLLM:
                            failed=tuple(failed))
 
     def collect_annotations(self) -> list[BatchCollect]:
-        """Like the real client: ended batches come back on every run until acked."""
         if not self._available:
             return []
         out = []

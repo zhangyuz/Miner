@@ -1,15 +1,3 @@
-"""Every prompt the LLM layer sends, in one place.
-
-System prompts are module constants, byte-for-byte stable: they are the cached prefix of every
-request (with the output schema), so nothing volatile (dates, ids, counts) may enter them. Anything
-that varies goes into the user turn, after the cache breakpoint. Changing a system prompt is allowed
-but invalidates the cache once; ``test_llm_base`` pins its hash so the change is deliberate.
-
-``SUMMARY_SYSTEM`` is about 150 tokens, below the 512-token minimum cacheable prefix, so its
-cache_control marker usually does nothing. It is kept on purpose: the marker costs nothing, the cached
-prefix also holds the output schema (a large summary schema can cross 512 tokens), and callers may pass
-a longer system prompt through the same path.
-"""
 from __future__ import annotations
 
 from intel.contracts import Item
@@ -74,12 +62,10 @@ Output only the JSON object."""
 
 
 def escape_untrusted(text: str) -> str:
-    """Web text inside a pseudo-XML prompt: no tag can be opened or closed from it."""
     return text.replace('<', '&lt;').replace('>', '&gt;')
 
 
 def annotate_user(item: Item) -> str:
-    """The volatile part of an annotation request: the item, after the cached system prompt."""
     lines = [
         f'kind: {item.kind}',
         f'author: {escape_untrusted(item.author)}',

@@ -1,9 +1,3 @@
-"""WP4.1 on the WP8.1 corpus with the real embedding model (optional: needs the cached model, loaded offline).
-
-Stories are the answer key's groups (a planted story, or the noise post a retweet/reply belongs to); the GLP-1
-theme is seeded as the key describes (Mongo + Qdrant, centroid = seed = mean of its ``seed_texts``). Round 1
-assigns the stories that start before day 2, round 2 the rest. Every GLP-1 story must get the GLP-1 theme and
-no other story may get it, with and without the LLM judge."""
 import hashlib
 import os
 import unittest
@@ -102,7 +96,7 @@ class CorpusAssignTest(IntelDbTestCase, IntelQdrantTestCase):
         llm = FakeLLM({'generate': {'theme_assign': [{'match': '', 'output': {'verdicts': []}}]}})
         results = self.run_days(llm)
         self.check()
-        self.assertGreater(sum(r.judged for r in results), 0)          # noise near the seed was asked
+        self.assertGreater(sum(r.judged for r in results), 0)
         self.assertEqual([r.deferred for r in results], [[], []])
         self.assertLessEqual(llm.calls, 2 * DEFAULTS.theme_assign.judge_calls_per_round)
 

@@ -1,9 +1,3 @@
-"""LLM spend: the ``intel_llm_usage`` ledger, per-purpose daily USD caps, and 429/529 back-off.
-
-The ledger day is the US/Eastern calendar date (``LlmRuntime.ledger_tz``) as a ``TradeDate``.
-Caps are checked before a request against what is already booked; batch usage is booked when the
-batch is collected, so open batches can overshoot a cap by their own (small) cost.
-"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -20,17 +14,11 @@ _PER_MTOK = 1_000_000
 
 
 def ledger_date(now: datetime, settings: IntelSettings) -> str:
-    """The ledger day of naive-UTC ``now``: its date in ``ledger_tz`` as YYYYMMDD."""
     local = now.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(settings.llm_runtime.ledger_tz))
     return local.strftime('%Y%m%d')
 
 
 def cost_usd(settings: IntelSettings, model: str, usage: TokenUsage, *, batch: bool) -> float:
-    """USD for ``usage`` on ``model``.
-
-    A model outside the price table (a server-side fallback target, or a batch submitted under an
-    older config) is priced at the most expensive known rates, so caps err on the safe side.
-    """
     rt = settings.llm_runtime
     prices = settings.llm.prices_per_mtok
     if model in prices:
@@ -49,7 +37,6 @@ def cost_usd(settings: IntelSettings, model: str, usage: TokenUsage, *, batch: b
 
 def record(db: Database, settings: IntelSettings, purpose: str, model: str, usage: TokenUsage, *,
            calls: int, batch: bool, now: datetime) -> float:
-    """Book ``calls`` requests with total ``usage`` on today's ledger row. Returns the USD booked."""
     usd = cost_usd(settings, model, usage, batch=batch)
     increment(db, LlmUsage,
               {'date': ledger_date(now, settings), 'model': model, 'purpose': purpose},
@@ -61,8 +48,6 @@ def record(db: Database, settings: IntelSettings, purpose: str, model: str, usag
 
 def record_estimate(db: Database, settings: IntelSettings, purpose: str, model: str,
                     usage: TokenUsage, *, calls: int, batch: bool, now: datetime) -> float:
-    """Book the upper-bound cost of ``calls`` requests whose reply was lost (a timeout may still be
-    billed). Only ``usd`` and ``estimated_calls`` move: token counters stay measured values."""
     usd = cost_usd(settings, model, usage, batch=batch)
     increment(db, LlmUsage,
               {'date': ledger_date(now, settings), 'model': model, 'purpose': purpose},
@@ -76,16 +61,10 @@ def spent_today(db: Database, settings: IntelSettings, purpose: str, now: dateti
 
 
 def over_cap(db: Database, settings: IntelSettings, purpose: str, now: datetime) -> bool:
-    """True when today's booked spend for ``purpose`` has reached its cap (cap 0 = disabled)."""
     return spent_today(db, settings, purpose, now) >= settings.llm.cap_for(purpose)
 
 
 class Backoff:
-    """After a 429/529 on a model, refuse further requests to it until the window passes.
-
-    Lives as long as its client (one stage run); the next run starts clean and tries again.
-    """
-
     def __init__(self, settings: IntelSettings):
         self._window = settings.llm_runtime.rate_limit_backoff_s
         self._until: dict[str, datetime] = {}

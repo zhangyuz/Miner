@@ -1,21 +1,3 @@
-"""Keywords of a candidate theme: class-based TF-IDF over zh/en tokens (spec §9.2, §9.7; plan WP4.2
-Decision 9).
-
-Tokens, without a segmenter dependency: URLs and @mentions are removed; Latin words become lower-case
-terms, except cashtags (``$oklo`` -> ``OKLO``) and ALL-CAPS acronyms of 2-6 letters (``PPA``,
-``HALEU``, ``US``), which keep their upper-case form; a bare word naming a ticker (one of the item's
-tickers, or a cashtag in the same text) is that ticker, so ``$OKLO``, ``OKLO`` and ``Oklo`` count once.
-English function words, newswire/social filler (``said``, ``firm``, ``plan``, ``signed``, ...) and pure
-numbers are dropped (a cashtag is always kept). Chinese text becomes the character bigrams of each run of
-CJK ideographs (``核电站`` -> ``核电``, ``电站``), minus a short list of function-word bigrams.
-
-c-TF-IDF (BERTopic's formula, ``ClassTfidfTransformer`` without BM25): per class (a cluster, or the
-noise stories as one more class) term counts are *story presence* counts — a story votes once per term,
-so one long transcript or a copy-pasted spam burst cannot dominate — then
-``tf = count / class total`` and ``idf = log(1 + mean class total / term total over all classes)``.
-Chinese bigrams of a class that chain (``数据`` + ``据中`` + ``中心``) and occur in exactly the same
-documents are merged into the longer phrase (``数据中心``), ranked where its best part ranked.
-"""
 from __future__ import annotations
 
 import math
@@ -68,8 +50,6 @@ def _latin_term(word: str, symbols: frozenset[str], drop: frozenset[str]) -> str
 
 
 def tokens(text: str, extra_stop: Iterable[str] = (), tickers: Iterable[str] = ()) -> set[str]:
-    """Distinct terms of ``text`` (see module doc). ``extra_stop`` is matched case-insensitively;
-    ``tickers``: symbols the text is known to mention (the item's tickers)."""
     drop = frozenset(w.lower() for w in extra_stop)
     text = _MENTION.sub(' ', _URL.sub(' ', text))
     words = _LATIN.findall(text)
@@ -93,8 +73,6 @@ def _is_zh_bigram(term: str) -> bool:
 
 
 def _merge_zh(ranked: list[str], docs: Sequence[set[str]]) -> list[str]:
-    """``ranked`` with chains of Chinese bigrams that share their documents merged into phrases. A
-    bigram inside a simple chain is reached from the chain's start."""
     zh = [t for t in ranked if _is_zh_bigram(t)]
     where = {t: frozenset(i for i, d in enumerate(docs) if t in d) for t in zh}
     nxt = {a: [b for b in zh if b != a and b[0] == a[1] and where[b] == where[a]] for a in zh}
@@ -120,8 +98,6 @@ def _merge_zh(ranked: list[str], docs: Sequence[set[str]]) -> list[str]:
 
 
 def ctfidf(class_docs: Sequence[Sequence[set[str]]], top: int, min_docs: int) -> list[list[str]]:
-    """Top ``top`` terms per class, best first (ties by term), among terms present in at least
-    ``min_docs`` of that class's documents. ``class_docs[c]`` = the term sets of class c's documents."""
     counts = [Counter(term for doc in docs for term in doc) for docs in class_docs]
     totals = [sum(c.values()) for c in counts]
     term_total: Counter[str] = Counter()

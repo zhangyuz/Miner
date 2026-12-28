@@ -1,4 +1,3 @@
-"""WP1.4 GDELT DOC 2.0 client: query builder, limiter, disk cache, fetch/retry/parse, chunking. No network."""
 import json
 import tempfile
 import threading
@@ -28,9 +27,9 @@ class ConfigTest(unittest.TestCase):
 
     def test_chunk_hours_validated(self):
         from intel.config.defaults import GdeltClient as Cfg
-        for bad in ({'day': 8760, 'hour': 168, '15min': 48},      # a week asks GDELT for days
+        for bad in ({'day': 8760, 'hour': 168, '15min': 48},
                     {'day': 8760, 'hour': 144, '15min': 72},
-                    {'day': 100, 'hour': 144, '15min': 48},       # daily chunks must be whole days
+                    {'day': 100, 'hour': 144, '15min': 48},
                     {'day': 8760, 'hour': 144}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 Cfg(chunk_hours=bad)
@@ -99,8 +98,6 @@ class QueryTest(unittest.TestCase):
 
 
 class FakeClock:
-    """Monotonic clock + sleep + utcnow that only move when slept or advanced."""
-
     def __init__(self, now=datetime(2026, 12, 13, 12, 0)):
         self.t = 1000.0
         self.now = now
@@ -175,7 +172,7 @@ class LimiterTest(unittest.TestCase):
         for t in threads:
             t.join()
         stamps.sort()
-        self.assertGreaterEqual(stamps[2] - stamps[0], 0.09)   # three starts span two intervals
+        self.assertGreaterEqual(stamps[2] - stamps[0], 0.09)
 
 
 class CacheTest(unittest.TestCase):
@@ -234,8 +231,6 @@ class FakeResponse:
 
 
 class FakeSession:
-    """Replays queued responses (or raises queued exceptions); records every request."""
-
     def __init__(self, *replies):
         self.replies = list(replies)
         self.calls: list[dict] = []
@@ -275,7 +270,6 @@ class FetchTest(ClientTestBase):
     def test_year_of_daily_points_naive_utc(self):
         points = self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json'))).timeline(
             'nvidia sourcelang:english', *YEAR, Resolution.DAY)
-        # 338 rows in the response; the row for 2026-12-13 lies outside [start, end)
         self.assertEqual(len(points), 337)
         self.assertEqual(points[0], VolumePoint(datetime(2025, 12, 13), 192, 135001))
         self.assertEqual(points[-1], VolumePoint(datetime(2026, 12, 12), 4, 1545))
@@ -286,8 +280,8 @@ class FetchTest(ClientTestBase):
         points = self.client(ok(fixture('nvidia_daily_2025-12-13_2026-12-13.json'))).timeline(
             'nvidia sourcelang:english', *YEAR, Resolution.DAY)
         days = {p.ts for p in points}
-        self.assertNotIn(datetime(2026, 7, 1), days)        # GDELT outage: no row at all
-        self.assertIn(datetime(2026, 2, 28), days)          # a real zero-match day
+        self.assertNotIn(datetime(2026, 7, 1), days)
+        self.assertIn(datetime(2026, 2, 28), days)
         self.assertEqual(next(p for p in points if p.ts == datetime(2026, 2, 28)).value, 0)
 
     def test_request_parameters(self):
@@ -314,7 +308,7 @@ class FetchTest(ClientTestBase):
         self.assertEqual(raw[0], (datetime(2025, 12, 13), 192))
         share = client.timeline_volume('nvidia sourcelang:english', *YEAR, Resolution.DAY, normalized=True)
         self.assertAlmostEqual(share[0][1], 192 / 135001)
-        self.assertEqual(len(self.session.calls), 1)         # second call served from cache
+        self.assertEqual(len(self.session.calls), 1)
 
     def test_no_match_is_empty(self):
         for body in ('{}', '{"query_details": {"title": "x", "date_resolution": "day"}, "timeline": []}',
@@ -340,7 +334,7 @@ class FetchTest(ClientTestBase):
             points = client.timeline('nvidia sourcelang:english', *YEAR)
         self.assertEqual(len(points), 337)
         self.assertEqual(self.clock.slept, [DEFAULTS.gdelt_client.backoff_base_s])
-        self.assertNotIn('redacted', ''.join(logs.output))   # body (with its contact address) never logged
+        self.assertNotIn('redacted', ''.join(logs.output))
 
     def test_rate_limit_text_in_200_is_retried(self):
         client = self.client(ok(fixture('rate_limited_429.txt')),
@@ -396,7 +390,7 @@ class FetchTest(ClientTestBase):
     def test_deadline_stops_backoff_instead_of_sleeping(self):
         client = self.client(FakeResponse(429, 'x'))
         with self.assertRaises(GdeltDeadlineExceeded):
-            client.timeline('nvidia', *YEAR, deadline=self.clock.now + timedelta(seconds=10))  # backoff 30 s
+            client.timeline('nvidia', *YEAR, deadline=self.clock.now + timedelta(seconds=10))
         self.assertEqual(len(self.session.calls), 1)
         self.assertEqual(self.clock.slept, [])
 
@@ -446,7 +440,6 @@ class FetchTest(ClientTestBase):
 
 
 def synthetic(params: dict, label: str | None = 'hour', step=timedelta(hours=1)) -> FakeResponse:
-    """A TimelineVolRaw body with one row per ``step`` over the requested (inclusive) window."""
     ts = datetime.strptime(params['startdatetime'], '%Y%m%d%H%M%S')
     end = datetime.strptime(params['enddatetime'], '%Y%m%d%H%M%S')
     rows = []
@@ -466,9 +459,9 @@ class ChunkTest(ClientTestBase):
         chunk = timedelta(hours=DEFAULTS.gdelt_client.chunk_hours['hour'])
         starts = [datetime.strptime(c['params']['startdatetime'], '%Y%m%d%H%M%S') for c in self.session.calls]
         ends = [datetime.strptime(c['params']['enddatetime'], '%Y%m%d%H%M%S') for c in self.session.calls]
-        self.assertTrue(all((ts - datetime.min) % chunk == timedelta(0) for ts in starts))   # fixed grid
+        self.assertTrue(all((ts - datetime.min) % chunk == timedelta(0) for ts in starts))
         self.assertLessEqual(starts[0], datetime(2026, 11, 1))
-        self.assertEqual([e + timedelta(seconds=1) for e in ends[:-1]], starts[1:])        # chunks abut
+        self.assertEqual([e + timedelta(seconds=1) for e in ends[:-1]], starts[1:])
         self.assertEqual(ends[-1], datetime(2026, 11, 30, 23, 59, 59))
         self.assertLessEqual(len(self.session.calls), 6)
 
@@ -480,7 +473,7 @@ class ChunkTest(ClientTestBase):
         client.timeline('uranium', now - timedelta(days=7), now, Resolution.HOUR)
         first = len(self.session.calls)
         self.clock.advance(3600)
-        later = now + timedelta(hours=1)          # the clock also moved by the limiter's sleeps
+        later = now + timedelta(hours=1)
         points = client.timeline('uranium', later - timedelta(days=7), later, Resolution.HOUR)
         self.assertEqual(len(self.session.calls) - first, 1)
         self.assertEqual(len(points), 7 * 24)
@@ -501,10 +494,10 @@ class ChunkTest(ClientTestBase):
     def test_real_hourly_response(self):
         body = fixture('nvidia_hourly_2026-11-01_2026-11-07.json')
         client = self.client(ok(body), ok(body))
-        with self.assertNoLogs('intel.ingest.gdelt', 'WARNING'):      # 'hour' is a known label
+        with self.assertNoLogs('intel.ingest.gdelt', 'WARNING'):
             points = client.timeline('nvidia sourcelang:english', datetime(2026, 11, 1), datetime(2026, 11, 7),
                                      Resolution.HOUR)
-        self.assertEqual(len(points), 20)                 # GDELT is sparse: 20 of 144 hours have data
+        self.assertEqual(len(points), 20)
         self.assertEqual(points[0], VolumePoint(datetime(2026, 11, 3, 2), 3, 1652))
         self.assertEqual(sum(p.value for p in points), 319)
 
@@ -551,7 +544,7 @@ class ChunkTest(ClientTestBase):
         self.assertEqual(len(self.session.calls), 1)
 
     def test_chunk_fetched_before_it_settled_is_refetched_later(self):
-        def partial(params):          # GDELT had ingested only the first hour when we asked
+        def partial(params):
             body = json.loads(synthetic(params).text)
             body['timeline'][0]['data'] = [r for r in body['timeline'][0]['data']
                                            if r['date'] == '20261209T000000Z']
@@ -564,13 +557,13 @@ class ChunkTest(ClientTestBase):
         self.clock.advance(2 * 86400)
         self.assertEqual(len(client.timeline('uranium', *window, Resolution.HOUR)), 24)
         self.assertEqual(len(self.session.calls), 2)
-        self.clock.advance(30 * 86400)               # fetched after it settled: final, never refetched
+        self.clock.advance(30 * 86400)
         self.assertEqual(len(client.timeline('uranium', *window, Resolution.HOUR)), 24)
         self.assertEqual(len(self.session.calls), 2)
 
     def test_recent_window_reused_only_for_ttl(self):
         client = self.client(synthetic, synthetic)
-        window = (datetime(2026, 12, 13, 12), datetime(2026, 12, 13, 18))     # ends "now"
+        window = (datetime(2026, 12, 13, 12), datetime(2026, 12, 13, 18))
         client.timeline('uranium', *window, Resolution.HOUR)
         self.clock.advance(DEFAULTS.gdelt_client.recent_ttl_s - 1)
         client.timeline('uranium', *window, Resolution.HOUR)
@@ -584,14 +577,14 @@ class ChunkTest(ClientTestBase):
             update={'cache_dir': str(Path(self.tmp.name) / 'from-settings')})})
         client = GdeltClient(settings, session=FakeSession(ok('{}')), limiter=self.limiter,
                              now=self.clock.utcnow)
-        client.timeline('uranium', datetime(2025, 11, 1), datetime(2026, 11, 1))     # settled: on disk
+        client.timeline('uranium', datetime(2025, 11, 1), datetime(2026, 11, 1))
         self.assertEqual(len(list((Path(self.tmp.name) / 'from-settings').rglob('*.json'))), 1)
 
     def test_cache_key_includes_base_url_and_schema(self):
         from unittest import mock
 
         import intel.ingest.gdelt as gdelt
-        window = (datetime(2025, 11, 1), datetime(2026, 11, 1))                 # settled: on disk
+        window = (datetime(2025, 11, 1), datetime(2026, 11, 1))
         self.client(ok('{}')).timeline('uranium', *window)
         other = DEFAULTS.model_copy(update={'gdelt_client': DEFAULTS.gdelt_client.model_copy(
             update={'base_url': 'https://mirror.example.org/api/v2/doc/doc'})})
@@ -603,14 +596,14 @@ class ChunkTest(ClientTestBase):
             client = self.client(ok('{}'))
             client.timeline('uranium', *window)
         self.assertEqual(len(self.session.calls), 1)
-        self.assertEqual(self.session.calls[0]['params']['query'], 'uranium')    # GDELT sees bare params
+        self.assertEqual(self.session.calls[0]['params']['query'], 'uranium')
 
     def test_non_final_chunk_kept_in_memory_only(self):
         client = self.client(synthetic, synthetic)
         window = (datetime(2026, 12, 13, 12), datetime(2026, 12, 13, 18))
         client.timeline('uranium', *window, Resolution.HOUR)
         self.assertEqual(list(Path(self.tmp.name).rglob('*.json')), [])
-        client.timeline('uranium', *window, Resolution.HOUR)                  # served from memory
+        client.timeline('uranium', *window, Resolution.HOUR)
         self.assertEqual(len(self.session.calls), 1)
         self.clock.advance(DEFAULTS.gdelt_client.recent_ttl_s + 1)
         client.timeline('uranium', *window, Resolution.HOUR)

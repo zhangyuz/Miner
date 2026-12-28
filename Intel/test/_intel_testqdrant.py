@@ -30,7 +30,6 @@ PING_TIMEOUT_S = 10
 
 
 def test_qdrant_url() -> str:
-    """The test server URL; anything other than 127.0.0.1:6343 is refused."""
     url = os.environ.get('INTEL_TEST_QDRANT_URL', DEFAULT_URL)
     parsed = urlparse(url)
     if (parsed.hostname, parsed.port) != _ALLOWED:
@@ -40,9 +39,6 @@ def test_qdrant_url() -> str:
 
 
 def qdrant_test_client(timeout: int = 60) -> QdrantClient:
-    """A client on the test server that keeps its connection. For 127.0.0.1 qdrant_client opens a connection per
-    request, and the whole suite's connections then use up the host's ports until Docker's port forward drops
-    them ("Server disconnected without sending a response")."""
     return QdrantClient(url=test_qdrant_url(), timeout=timeout, check_compatibility=False,
                         transport=QdrantTransport())
 
@@ -60,8 +56,6 @@ def _available() -> bool:
 
 
 class IntelQdrantTestCase(unittest.TestCase):
-    """Per-test collection prefix on the test Qdrant; collections dropped in tearDown."""
-
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

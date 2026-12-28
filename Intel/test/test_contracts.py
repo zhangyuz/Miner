@@ -1,4 +1,3 @@
-"""Invariants of the layer contracts: illegal shapes cannot be constructed."""
 import unittest
 from datetime import datetime
 
@@ -154,7 +153,7 @@ class ContractsTest(unittest.TestCase):
 
     def test_briefs_have_their_own_alert_kind(self):
         from intel.contracts import AlertKind
-        self.assertEqual(AlertKind('brief'), AlertKind.BRIEF)     # not counted as health alerts
+        self.assertEqual(AlertKind('brief'), AlertKind.BRIEF)
 
     def test_story_remembers_breaking_judgments(self):
         s = story()
@@ -175,7 +174,7 @@ class ContractsTest(unittest.TestCase):
 
     def test_story_assigned_at_marks_the_unassigned_pool(self):
         self.assertIsNone(story().assigned_at)
-        pooled = story(assigned_at=T0)          # assignment ran, no theme fitted
+        pooled = story(assigned_at=T0)
         self.assertIsNone(pooled.primary_theme_id)
         self.assertEqual(pooled.assigned_at, T0)
 
@@ -185,9 +184,9 @@ class ContractsTest(unittest.TestCase):
         gone = story(item_count=0, author_count=0, merged_into='st_aaaaaaaaaaaa')
         self.assertEqual(gone.merged_into, 'st_aaaaaaaaaaaa')
         with self.assertRaises(ValidationError):
-            story(item_count=0, author_count=0)          # only a merged story may be empty
+            story(item_count=0, author_count=0)
         with self.assertRaises(ValidationError):
-            story(story_id=live.story_id, merged_into=live.story_id)   # never into itself
+            story(story_id=live.story_id, merged_into=live.story_id)
 
     def test_round_result_fail(self):
         r = RoundResult()

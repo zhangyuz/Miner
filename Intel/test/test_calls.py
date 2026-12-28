@@ -1,4 +1,3 @@
-"""WP5.4 call decisions (pure)."""
 import unittest
 from datetime import datetime
 

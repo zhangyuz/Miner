@@ -1,7 +1,3 @@
-"""Story clustering (WP3.1): config, stats helpers, cluster_pending on test Mongo + test Qdrant.
-
-Most cases write crafted unit vectors straight into the test Qdrant, so every cosine is exact;
-one case runs embed_pending + cluster_pending end to end with the fake embedder."""
 import math
 import unittest
 from datetime import datetime, timedelta
@@ -35,7 +31,6 @@ def e(i):
 
 
 def mix(*parts):
-    """sum of coefficient * basis vector, e.g. mix((0, 0.3), (1, 0.69))."""
     v = [0.0] * DIM
     for i, c in parts:
         v[i] += c
@@ -43,7 +38,6 @@ def mix(*parts):
 
 
 def rest(*parts):
-    """``parts`` plus the component on e15 that makes the vector unit length."""
     norm2 = sum(c * c for _, c in parts)
     return mix(*parts, (15, math.sqrt(max(0.0, 1 - norm2))))
 
@@ -99,15 +93,14 @@ class HelpersTest(unittest.TestCase):
             return Member(f'x:{n}', author, 'x_account', T0 + timedelta(minutes=minutes))
         ms = [m(1, 'a', 0), m(2, 'a', 5), m(3, 'b', 20), m(4, 'c', 30), m(5, 'd', 34),
               m(6, 'b', 35)]
-        self.assertEqual(peak_authors(ms, 15), 3)          # b, c, d within [20, 35)
-        self.assertEqual(peak_authors(ms, 6), 3)           # c, d, b within [30, 36)
-        self.assertEqual(peak_authors(ms, 5), 2)           # [30, 35) excludes 35
+        self.assertEqual(peak_authors(ms, 15), 3)
+        self.assertEqual(peak_authors(ms, 6), 3)
+        self.assertEqual(peak_authors(ms, 5), 2)
         self.assertEqual(peak_authors(ms[:2], 15), 1)
         self.assertEqual(peak_authors([], 15), 0)
         self.assertEqual(authors_between(ms, T0, T0 + timedelta(minutes=30)), {'a', 'b'})
 
     def test_retweets_are_not_independent_authors(self):
-        # 1 tweet + 2 retweets in 15 min is one independent author, not three
         ms = [Member('x:1', 'a', 'x_account', T0),
               Member('x:2', 'b', 'x_account', T0 + timedelta(minutes=1), retweet_of='x:1'),
               Member('x:3', 'c', 'x_account', T0 + timedelta(minutes=2), retweet_of='x:1')]
@@ -116,7 +109,7 @@ class HelpersTest(unittest.TestCase):
         end = T0 + timedelta(minutes=15)
         self.assertEqual(authors_between(ms, T0, end), {'a'})
         self.assertEqual(authors_between(ms, T0, end, independent_only=False), {'a', 'b', 'c'})
-        self.assertEqual(story_stats(ms)['author_count'], 3)       # spread keeps retweeters
+        self.assertEqual(story_stats(ms)['author_count'], 3)
 
     def test_story_stats(self):
         ms = [Member('x:1', 'a', 'x_account', T0 + timedelta(minutes=5), ('NVDA',)),
@@ -139,7 +132,6 @@ class StoryDbTest(IntelDbTestCase, IntelQdrantTestCase):
         self.settings = settings()
 
     def add(self, item, vec=None):
-        """Store ``item`` and, when ``vec`` is given, its point (as embed_pending would)."""
         save_items(self.db, [item])
         if vec is not None:
             self.vectors.upsert_items([ItemPoint(item.item_id, vec, item.published_at, item.kind,
@@ -187,7 +179,7 @@ class ClusterPendingTest(StoryDbTest):
     def test_backlog_only_embedded_linked_unclustered(self):
         self.add(tweet(1), e(0))
         self.add(tweet(2, embedded=False), e(0))
-        self.add(tweet(4, linked=False), e(0))              # tickers not linked yet
+        self.add(tweet(4, linked=False), e(0))
         done = self.add(tweet(3), e(0))
         set_fields(self.db, Item, {'item_id': done.item_id}, clustered_at=T0)
         res = self.run_round()
@@ -223,7 +215,7 @@ class ClusterPendingTest(StoryDbTest):
 
     def test_below_threshold_new_story(self):
         self.add(tweet(1), e(0))
-        self.add(tweet(2, minutes=5), rest((0, 0.6)))          # threshold 0.62
+        self.add(tweet(2, minutes=5), rest((0, 0.6)))
         self.run_round()
         self.assertEqual(self.story_of('x:2'), story_id_for('x:2'))
         self.assertEqual(self.story(story_id_for('x:1')).item_count, 1)
@@ -237,7 +229,7 @@ class ClusterPendingTest(StoryDbTest):
     def test_older_late_item_joins_newer_story(self):
         self.add(tweet(2, minutes=60), e(0))
         self.run_round()
-        self.add(tweet(1, minutes=0), e(0))                    # published earlier, arrives later
+        self.add(tweet(1, minutes=0), e(0))
         self.run_round()
         self.assertEqual(self.story_of('x:1'), story_id_for('x:2'))
         self.assertEqual(self.story(story_id_for('x:2')).first_seen, T0)
@@ -245,7 +237,7 @@ class ClusterPendingTest(StoryDbTest):
     def test_span_cap(self):
         self.add(tweet(1), e(0))
         self.add(tweet(2, minutes=30 * 60), e(0))
-        self.add(tweet(3, minutes=50 * 60), e(0))              # within 48 h of x:2, not of x:1
+        self.add(tweet(3, minutes=50 * 60), e(0))
         self.run_round()
         self.assertEqual(self.story_of('x:2'), story_id_for('x:1'))
         self.assertEqual(self.story_of('x:3'), story_id_for('x:3'))
@@ -261,7 +253,6 @@ class ClusterPendingTest(StoryDbTest):
         self.run_round()
         self.assertEqual(self.story_of('x:2'), story_id_for('x:1'))
         self.assertEqual(self.story_of('x:3'), story_id_for('x:3'))
-        # without the guard it would have chained
         self.vectors.set_item_payload(['x:3'], story_id=None)
         self.db.intel_item.update_one({'item_id': 'x:3'},
                                       {'$set': {'story_id': None, 'clustered_at': None}})
@@ -294,7 +285,6 @@ class ClusterPendingTest(StoryDbTest):
         self.assertEqual(self.story_of('x:5'), story_id_for('x:4'))
 
     def merge_setup(self):
-        """S1 = {x:1 (e0, T0)}, S6 = {x:6 (e1, T0+5m), x:7 retweet of x:6}; returns their ids."""
         self.add(tweet(1), e(0))
         self.add(tweet(6, minutes=5), e(1))
         self.add(tweet(7, minutes=6, retweeted_id='x:6'), e(1))
@@ -327,7 +317,6 @@ class ClusterPendingTest(StoryDbTest):
         s1, s6 = self.merge_setup()
         self.add(tweet(8, minutes=7), rest((0, 0.65), (1, 0.75)))
         self.run_round()
-        # a stale payload still naming the merged story must lead to its survivor
         self.vectors.set_item_payload(['x:6'], story_id=s6)
         self.add(tweet(9, minutes=8), e(1))
         res = self.run_round()
@@ -342,7 +331,7 @@ class ClusterPendingTest(StoryDbTest):
         self.run_round()
         self.add(tweet(3, minutes=30 * 60), rest((0, 0.65), (1, 0.75)))
         res = self.run_round()
-        self.assertEqual(self.story_of('x:3'), story_id_for('x:1'))     # the oldest candidate
+        self.assertEqual(self.story_of('x:3'), story_id_for('x:1'))
         self.assertEqual(self.story_of('x:2'), story_id_for('x:2'))
         self.assertEqual(res.merged, [])
 
@@ -350,25 +339,25 @@ class ClusterPendingTest(StoryDbTest):
         self.add(tweet(1), e(0))
         self.run_round()
         self.add(tweet(2, minutes=60 * 40, retweeted_id='x:1', text='RT @a1: tweet 1'), e(5))
-        self.add(tweet(3, minutes=60 * 47, retweeted_id='x:1', text=''))  # blank, no point
+        self.add(tweet(3, minutes=60 * 47, retweeted_id='x:1', text=''))
         res = self.run_round()
         sid = story_id_for('x:1')
         self.assertEqual((self.story_of('x:2'), self.story_of('x:3')), (sid, sid))
         self.assertEqual(res.skipped, [])
-        self.assertEqual(self.story(sid).author_count, 3)                # retweeters count
+        self.assertEqual(self.story(sid).author_count, 3)
         self.assertEqual(self.payload_story('x:2'), sid)
 
     def test_late_retweet_outside_span_takes_vector_path(self):
         # original at T0, retweet at T0+72h: joining would stretch the story to 3 days
         self.add(tweet(1), e(0))
-        self.add(tweet(4, minutes=60 * 71), e(0))       # an unrelated-in-time story near the retweet
+        self.add(tweet(4, minutes=60 * 71), e(0))
         self.run_round()
         self.add(tweet(2, minutes=60 * 72, retweeted_id='x:1'), e(0))
-        self.add(tweet(3, minutes=60 * 73, retweeted_id='x:1', text=''))  # blank, no point
+        self.add(tweet(3, minutes=60 * 73, retweeted_id='x:1', text=''))
         self.run_round()
         sid = story_id_for('x:1')
-        self.assertEqual(self.story_of('x:2'), story_id_for('x:4'))    # joined by vector
-        self.assertIsNone(self.story_of('x:3'))                         # no vector, no story
+        self.assertEqual(self.story_of('x:2'), story_id_for('x:4'))
+        self.assertIsNone(self.story_of('x:3'))
         st = self.story(sid)
         self.assertEqual((st.item_count, st.last_seen), (1, T0))
 
@@ -379,7 +368,6 @@ class ClusterPendingTest(StoryDbTest):
         self.assertEqual(self.story_of('x:2'), story_id_for('x:2'))
 
     def test_retweet_excluded_from_centroid(self):
-        # story {A, 5 retweets of A, B}: centroid is (A + B) normalised, not pulled to A
         self.add(tweet(1), e(0))
         self.add(tweet(2, minutes=1), mix((0, 0.7), (1, math.sqrt(0.51))))
         for n in range(10, 15):
@@ -408,20 +396,19 @@ class ClusterPendingTest(StoryDbTest):
         self.assertEqual(self.run_round().skipped, [])
 
     def test_blank_item_marked_no_story(self):
-        self.add(tweet(1, text='https://t.co/x'))                         # blank: no point
-        self.add(tweet(2, text='real words here'))                        # point lost
-        self.add(tweet(3, minutes=1, text='more real words'))             # point lost
+        self.add(tweet(1, text='https://t.co/x'))
+        self.add(tweet(2, text='real words here'))
+        self.add(tweet(3, minutes=1, text='more real words'))
         with self.assertLogs(stories_mod.log, 'WARNING') as logs:
             res = self.run_round()
         self.assertTrue(res.ok)
         self.assertEqual((res.saved, self.pending()), (0, []))
         self.assertIsNotNone(get(self.db, Item, item_id='x:1').embedded_at)
-        for n in (2, 3):                                                  # embedded again, then clustered
+        for n in (2, 3):
             lost = get(self.db, Item, item_id=f'x:{n}')
             self.assertEqual((lost.embedded_at, lost.clustered_at), (None, None))
         for n in (1, 2, 3):
             self.assertIsNone(self.story_of(f'x:{n}'))
-        # one stable note per round (health mails each distinct note once); ids go to the log
         self.assertEqual(res.skipped, [stories_mod.NO_VECTOR_NOTE])
         self.assertEqual(len(logs.output), 1)
         self.assertIn('2 ', logs.output[0])
@@ -452,7 +439,6 @@ class ClusterPendingTest(StoryDbTest):
                          (4, 3, ['x_account', 'youtube', 'rss'], ['AMD', 'NVDA']))
 
     def test_stats_recomputed_from_mongo_at_write_time(self):
-        # x:1's tickers change mid-round (another writer); x:3's write must see them
         self.add(tweet(1), e(0))
         self.run_round()
         self.add(tweet(2, minutes=1), e(0))
@@ -518,17 +504,15 @@ class ClusterPendingTest(StoryDbTest):
 
 
 class ReplayTest(StoryDbTest):
-    """A crash at any write, then a clean replay, ends exactly where a clean run ends."""
-
     def scenario(self):
         self.add(tweet(1, author='a', tickers=['NVDA']), e(0))
         self.add(tweet(2, minutes=1, author='b'), rest((0, 0.9)))
         self.add(tweet(3, minutes=2, author='c', retweeted_id='x:1'), e(0))
         self.add(tweet(4, minutes=3, author='a'), e(4))
-        self.add(tweet(5, minutes=4, text=''))                             # blank
-        self.add(tweet(6, minutes=5, author='d'), e(1))                    # own story ...
+        self.add(tweet(5, minutes=4, text=''))
+        self.add(tweet(6, minutes=5, author='d'), e(1))
         self.add(tweet(7, minutes=6, author='e', retweeted_id='x:6'), e(1))
-        self.add(tweet(8, minutes=7, author='f'), rest((0, 0.65), (1, 0.75)))  # ... merged
+        self.add(tweet(8, minutes=7, author='f'), rest((0, 0.65), (1, 0.75)))
 
     def snapshot(self):
         items = {i.item_id: (i.story_id, i.clustered_at is not None)
@@ -543,7 +527,6 @@ class ReplayTest(StoryDbTest):
         self.vectors.delete_items([f'x:{n}' for n in range(1, 9)])
 
     def crashing(self, crash_at):
-        """Patch every write; the ``crash_at``-th (1-based) raises. Returns the call counter."""
         calls = [0]
 
         def wrap(fn):
@@ -560,8 +543,6 @@ class ReplayTest(StoryDbTest):
         return calls, patches
 
     def test_replay_keeps_committed_decision(self):
-        # a crash after Item.story_id was written: the replay keeps that story even though the
-        # index now has a closer one (the decision is committed once written)
         self.add(tweet(9), e(3))
         self.add(tweet(1, minutes=1), e(0))
         self.run_round()

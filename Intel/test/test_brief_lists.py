@@ -1,4 +1,3 @@
-"""WP7.1 brief / close report lists from intel_theme_metric and intel_call (real-shaped rows)."""
 from dataclasses import fields, replace
 from datetime import datetime, timedelta
 

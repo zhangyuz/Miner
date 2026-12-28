@@ -1,21 +1,3 @@
-"""Discord posts (WP7.2): breaking alerts, briefs, video summaries, theme changes and calls, each to its own
-channel of the owner's private server.
-
-Configuration is the environment only: ``INTEL_DISCORD_BOT_TOKEN`` (none: everything here is off),
-``INTEL_DISCORD_GUILD_ID`` and ``INTEL_DISCORD_CHANNELS`` (``breaking=<id>,brief=<id>,youtube=<id>,themes=<id>,
-calls=<id>``; a channel left out gets no posts). The Discord application is intel's own, never the Kell bot.
-
-Breaking alerts go out at once through ``DiscordSender`` (the ``Sender`` protocol of ``intel.process.breaking``,
-which owns the claim and the retries). The rest is a round over what appeared in the last
-``discord.lookback_hours``: each thing is claimed as ``Alert('discord:…')`` before it is posted, so it is posted
-once; an unsent claim is tried again by the next rounds (the stage lease keeps two rounds apart, so a pending
-claim is one a crash lost). A long post that was cut off goes on after the parts that arrived, with the text it
-had. A post whose answer was lost is sent again under the same nonce, which Discord recognises for a few minutes;
-only when no answer came for longer, or after a crash, can a post show twice.
-
-Posts use the REST API. Text from the web or a model is escaped (``plain``): it cannot format, disguise a link or
-mention anyone.
-"""
 from __future__ import annotations
 
 import logging
@@ -55,8 +37,6 @@ _MARKDOWN = re.compile(r'([\\*_~`|<>\[\]#])')
 
 
 class Post(Protocol):
-    """Posts ``text`` to a named channel. ``once``: the message's identity; ``parts_done``: how many of its parts
-    arrived before."""
     def __call__(self, channel: str, text: str, once: str, parts_done: int = 0) -> DiscordSendResult: ...
 
 
@@ -68,7 +48,6 @@ class DiscordConfig:
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> DiscordConfig | None:
-        """None without a token; ValueError naming the variable when another one is wrong."""
         environ = os.environ if environ is None else environ
         token = environ.get(TOKEN_ENV, '').strip()
         if not token:
@@ -90,9 +69,6 @@ def _parse_channels(raw: str) -> dict[str, str]:
 
 
 def plain(text: str) -> str:
-    """``text`` shown literally by Discord: markdown escaped, URLs kept and without a preview. A URL ends where
-    Chinese text begins; one longer than ``MAX_LINK_CHARS`` could be cut in two by a message's limit, so it is
-    escaped like any text."""
     out, end = [], 0
     for url in _URL.finditer(text):
         if len(url.group()) > MAX_LINK_CHARS:
@@ -103,7 +79,6 @@ def plain(text: str) -> str:
 
 
 def poster(config: DiscordConfig) -> Post:
-    """Posts to a named channel; a channel that is not configured counts as settled."""
     def post(channel: str, text: str, once: str, parts_done: int = 0) -> DiscordSendResult:
         if channel not in config.channels:
             return DiscordSendResult(ok=True)
@@ -129,8 +104,6 @@ class DiscordSender:
 
 @dataclass(frozen=True)
 class Message:
-    """One thing to post; ``ref``: its identity, so it is posted once; ``parts_done``: how many of its parts an
-    earlier round posted."""
     channel: str
     kind: AlertKind
     ref: str
@@ -206,8 +179,6 @@ def _post_once(db: Database, message: Message, post: Post, now: datetime) -> boo
 
 def run_discord_round(db: Database, settings: IntelSettings, *, config: DiscordConfig | None = None,
                       post: Post | None = None, now: datetime | None = None) -> RoundResult:
-    """Post what is new (module docstring). ``saved`` = posts made. A channel that refuses a post is left alone
-    for the rest of the round."""
     result, now = RoundResult(), now or utcnow()
     try:
         config = config or DiscordConfig.from_env()

@@ -1,5 +1,3 @@
-"""Answers of the Discord slash commands (WP7.2) as plain zh text, read from Mongo. ``source`` is the only one
-that writes. Escaping and splitting into messages is the bot's job."""
 from __future__ import annotations
 
 import re
@@ -95,7 +93,6 @@ def ticker(db: Database, settings: IntelSettings, symbol: str, now: datetime | N
 
 
 def search(db: Database, settings: IntelSettings, query: str, now: datetime | None = None) -> str:
-    """Items of the last ``discord.search_days`` containing every word of ``query``."""
     cfg, words = settings.discord, query.split()
     if len(words) > cfg.search_max_words:
         return f'最多用 {cfg.search_max_words} 个词搜索。'
@@ -115,7 +112,6 @@ def search(db: Database, settings: IntelSettings, query: str, now: datetime | No
 
 
 def calls(db: Database, settings: IntelSettings) -> str:
-    """The newest calls, and how all graded ones turned out."""
     newest = find(db, Call, {}, sort=[('trade_date', -1), ('theme_id', 1)], limit=settings.discord.list_limit)
     if not newest:
         return '还没有判断记录。'
@@ -138,7 +134,6 @@ SOURCE_KINDS = {'x': 'x_account', 'xlist': 'x_list', 'youtube': 'youtube', 'rss'
 
 
 def source(db: Database, settings: IntelSettings, action: str, kind: str, ident: str, url: str = '') -> str:
-    """Add a source or switch its flash mark / collection on or off."""
     try:
         key = sources.source_key(SOURCE_KINDS[kind], ident)
         if action == 'add':

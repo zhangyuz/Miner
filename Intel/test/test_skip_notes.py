@@ -1,4 +1,3 @@
-"""WP-I: skipped notes (X disabled, page overflow) are announced once a day and never fail health."""
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -47,28 +46,26 @@ class NoteSkippedTest(IntelDbTestCase):
         self.assertEqual(alert.status, 'sent')
 
     def test_recurring_note_announced_again_each_utc_day(self):
-        """LLM over budget / unavailable recurs: mailed at most once a day, not once ever."""
         note = 'breaking: LLM over its daily budget; multi-author bursts alert unconfirmed'
-        for hours in (0, 3, 8):                                 # 15:00, 18:00, 23:00 UTC
+        for hours in (0, 3, 8):
             self.note('enrich', [note], now=T0 + timedelta(hours=hours))
         self.assertEqual(len(self.send.calls), 1)
-        self.note('enrich', [note], now=T0 + timedelta(hours=9))    # 00:00 UTC next day
+        self.note('enrich', [note], now=T0 + timedelta(hours=9))
         self.note('enrich', [note], now=T0 + timedelta(hours=10))
         self.assertEqual(len(self.send.calls), 2)
         self.assertIn('at most once a day', self.send.calls[0][1])
 
     def test_distinct_notes_and_stages_announced_separately(self):
         self.note('x', ['xlist:1: page limit 400 reached', DISABLED,
-                        'xlist:2: page limit 400 reached'])     # same note for another list
+                        'xlist:2: page limit 400 reached'])
         self.note('youtube', ['xlist:1: page limit 400 reached'])
         self.assertEqual(len(self.send.calls), 3)
-        self.assertIn('xlist:1:', self.send.calls[0][1])       # the first variant is the one sent
+        self.assertIn('xlist:1:', self.send.calls[0][1])
 
     def resend(self, now, send=None, settings=DEFAULTS):
         return resend_skip_notes(self.db, settings, now, send=send or self.send, receivers=RECEIVERS)
 
     def test_a_note_reported_once_while_the_mail_server_was_down_is_mailed_later(self):
-        """The health round sends it again; the stage never repeats it and a failing server is not hit every round."""
         self.note('x', [DISABLED], send=Send(ok=False))
         self.note('x', [DISABLED], now=T0 + BACKOFF + timedelta(minutes=1))
         self.assertEqual(self.resend(T0 + BACKOFF), [])
@@ -116,7 +113,6 @@ class NoteSkippedTest(IntelDbTestCase):
         self.assertEqual(self.resend(T0 + timedelta(hours=1)), [])
 
     def test_item_ids_and_numbers_do_not_make_new_notes(self):
-        """Per-item notes ('x:123 embedded but no vector') must not mail per item per round."""
         self.note('embed', ['x:1001 has no text; no vector', 'rss:9f3a77 has no text; no vector'])
         self.note('embed', ['x:1002 has no text; no vector'], now=T0 + timedelta(minutes=5))
         self.assertEqual(len(self.send.calls), 1)
@@ -129,12 +125,9 @@ class NoteSkippedTest(IntelDbTestCase):
         subjects = [c[0] for c in self.send.calls]
         self.assertEqual(subjects, ['Intel: x skipped'] * cap + ['Intel: x skipped (more notes)'])
         self.assertIn('4 more', self.send.calls[-1][1])
-        # the summarized notes are never mailed one by one; a second burst the same day is
-        # announced up to the cap but gets no second summary
         more = [f'other {chr(97 + i)} varies' for i in range(cap + 2)]
         self.note('x', notes + more, now=T0 + timedelta(minutes=5))
         self.assertEqual(len(self.send.calls), cap + 1 + cap)
-        # next day: a new summary is allowed
         later = [f'later {chr(97 + i)} varies' for i in range(cap + 1)]
         self.note('x', later, now=T0 + timedelta(days=1))
         self.assertEqual(self.send.calls[-1][0], 'Intel: x skipped (more notes)')
@@ -161,7 +154,6 @@ class DisabledXHealthTest(IntelDbTestCase):
                 self.assertTrue(result.ok)
         self.assertEqual(len(send.calls), 1)
         self.assertIsNotNone(get(self.db, StageState, name='x').last_ok_at)
-        # a health check an hour later finds nothing stale
         check_send = Send()
         alerts = check_stale(self.db, DEFAULTS, get(self.db, StageState, name='x').last_ok_at
                              + timedelta(minutes=DEFAULTS.health.stale_minutes.x - 1),

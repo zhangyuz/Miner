@@ -1,4 +1,3 @@
-"""Builders of real-shaped intel documents for the scoring tests (synthetic ids and handles)."""
 from __future__ import annotations
 
 import itertools

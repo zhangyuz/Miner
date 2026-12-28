@@ -1,4 +1,3 @@
-"""Celery routing for the intel queues (no broker connection needed)."""
 import unittest
 
 from minerworkers import app
@@ -21,8 +20,6 @@ class QueueRoutingTest(unittest.TestCase):
         self.assertEqual(queue_of('intel.tasks.collect_x'), 'intel_process')
 
     def test_the_broker_waits_longer_for_the_media_worker_than_its_longest_task(self):
-        """RabbitMQ closes a connection that leaves a message unacknowledged for 30 minutes, and a worker holds the next
-        message while it works on one."""
         queue = app.amqp.queues['intel_media']
         longest = max(hard_time_limit_s(stage) for stage in ('video_speech', 'video_summaries'))
         self.assertGreater(queue.queue_arguments['x-consumer-timeout'], longest * 1000)

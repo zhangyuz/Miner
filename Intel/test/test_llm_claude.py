@@ -1,4 +1,3 @@
-"""Claude adapter against a stub SDK that returns real SDK types. No network, no key."""
 import json
 import os
 import random
@@ -51,7 +50,7 @@ def _beta_msg(content, stop='end_turn', model=OPUS, category=None, usage=None):
         'stop_reason': stop, 'stop_details': details, 'usage': usage or _usage()})
 
 
-THINKING = {'type': 'thinking', 'thinking': '', 'signature': 'sig'}   # 5.5 default: omitted
+THINKING = {'type': 'thinking', 'thinking': '', 'signature': 'sig'}
 
 
 def _msg(content, stop='end_turn', model=HAIKU, usage=None):
@@ -86,16 +85,14 @@ def _http_error(cls, status, kind, retry_after=None, message='x'):
 
 
 class StubSdk:
-    """Records every call; replies from queues (an exception in a queue is raised)."""
-
     def __init__(self):
         self.calls = []
-        self.replies = []            # beta.messages.create
-        self.batch_replies = []      # messages.batches.create
+        self.replies = []
+        self.batch_replies = []
         self.retrieve_replies = []
         self.results_replies = []
-        self.list_replies = []       # messages.batches.list (one page each)
-        self.options = []            # with_options kwargs
+        self.list_replies = []
+        self.options = []
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._call('create', self.replies)))
         self.messages = SimpleNamespace(batches=SimpleNamespace(
             create=self._call('batch_create', self.batch_replies),
@@ -153,7 +150,6 @@ class AvailabilityTest(ClaudeTestCase):
         self.assertTrue(client.available)
 
     def test_sdk_client_has_a_short_timeout_and_few_retries(self):
-        # synchronous judgments run on the single-writer enrich path: a hung API must not stall it
         with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
                 mock.patch.object(claude.anthropic, 'Anthropic') as built:
             claude.ClaudeClient(self.db, DEFAULTS)
@@ -210,7 +206,7 @@ class GenerateTest(ClaudeTestCase):
         self.assertEqual(res.outcome, Outcome.REFUSED)
         self.assertEqual(res.refusal_category, 'cyber')
         self.assertIsNone(res.value)
-        self.assertEqual(len(self.usage_rows()), 1)         # refused calls are still billed
+        self.assertEqual(len(self.usage_rows()), 1)
 
     def test_truncated(self):
         self.sdk.replies.append(_beta_msg('{"new_event": tr', stop='max_tokens'))
@@ -249,7 +245,7 @@ class GenerateTest(ClaudeTestCase):
         self.assertEqual(res.outcome, Outcome.OK)
         self.assertEqual(res.value.reason, 'old news')
         self.assertEqual(res.model, 'claude-opus-4-8')
-        self.assertEqual(self.usage_rows()[0].model, OPUS)  # priced at the requested model
+        self.assertEqual(self.usage_rows()[0].model, OPUS)
 
     def test_fallback_iterations_booked_per_model(self):
         content = [{'type': 'fallback', 'from': {'model': OPUS}, 'to': {'model': 'claude-opus-4-8'},
@@ -288,7 +284,7 @@ class GenerateTest(ClaudeTestCase):
     def test_rate_limited_backs_off(self):
         self.sdk.replies.append(_http_error(anthropic.RateLimitError, 429, 'rate_limit_error', 120))
         first = self.client.generate('brief', Verdict, 'p', system='s')
-        second = self.client.generate('theme_name', Verdict, 'p', system='s')   # same model
+        second = self.client.generate('theme_name', Verdict, 'p', system='s')
         self.assertEqual(first.outcome, Outcome.RATE_LIMITED)
         self.assertEqual(second.outcome, Outcome.RATE_LIMITED)
         self.assertIn('backing off', second.error)
@@ -308,7 +304,7 @@ class GenerateTest(ClaudeTestCase):
         self.assertEqual(res.outcome, Outcome.FAILED)
         self.assertIn('400 invalid_request_error', res.error)
         res = self.client.generate('brief', Verdict, 'p', system='s')
-        self.assertEqual(res.outcome, Outcome.FAILED)          # no back-off after a 400
+        self.assertEqual(res.outcome, Outcome.FAILED)
         self.assertIn('connection', res.error)
 
 
@@ -317,8 +313,6 @@ def _timeout():
 
 
 class _Listing(list):
-    """A ``batches.list`` reply: iterating walks every page, ``data`` is the first one."""
-
     @property
     def data(self):
         return self[:20]
@@ -333,8 +327,6 @@ def _listed(batch_id, *, created_at, processing):
 
 
 class CostSafetyTest(ClaudeTestCase):
-    """Requests that cost money are sent once (no SDK resend), and a lost reply is booked."""
-
     def _built_client(self):
         with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
                 mock.patch.object(claude.anthropic, 'Anthropic') as built:
@@ -626,7 +618,6 @@ class SubmitTest(ClaudeTestCase):
         self.assertEqual(params['messages'][0]['content'], prompts.annotate_user(items[0]))
         for forbidden in ('fallbacks', 'betas', 'thinking', 'stream'):
             self.assertNotIn(forbidden, params)
-        # the cached prefix is byte-identical across requests
         self.assertEqual(json.dumps(requests[0]['params']['system']),
                          json.dumps(requests[1]['params']['system']))
         rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
@@ -739,15 +730,14 @@ class CollectTest(ClaudeTestCase):
         self.assertIsNone(by_id['x:refused'].annotation)
         self.assertEqual(by_id['x:exp'].error, 'expired')
         rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
-        self.assertEqual(rec.status, 'ended')                   # delivered, not yet acked
+        self.assertEqual(rec.status, 'ended')
         self.assertIsNotNone(rec.usage_booked_at)
         self.assertEqual(rec.ended_at, datetime(2026, 12, 13, 15, 0))
         row, = self.usage_rows()
         self.assertEqual((row.purpose, row.calls, row.input_tokens), ('annotate', 4, 400))
         self.assertAlmostEqual(row.usd, 4 * (100 * 0.1 + 50 * 0.5) / 1e6 * 0.5)
-        self.assertEqual(self.client.in_flight(), set(ids))      # until the caller acks
+        self.assertEqual(self.client.in_flight(), set(ids))
 
-        # Caller crashed before saving: the next run re-reads the same results, books nothing.
         self.sdk.results_replies.append(iter(entries))
         again, = self.client.collect_annotations()
         self.assertEqual({r.item_id: r.outcome for r in again.results},
@@ -759,8 +749,8 @@ class CollectTest(ClaudeTestCase):
         self.assertEqual(rec.status, 'collected')
         self.assertIsNotNone(rec.collected_at)
         self.assertEqual(self.client.in_flight(), set())
-        self.assertEqual(self.client.collect_annotations(), [])     # nothing left
-        self.assertFalse(self.client.ack('msgbatch_1'))             # already acked
+        self.assertEqual(self.client.collect_annotations(), [])
+        self.assertFalse(self.client.ack('msgbatch_1'))
         self.assertFalse(self.client.ack('no_such_batch'))
 
     def test_batch_stop_reason_wins_and_thinking_block_skipped(self):
@@ -853,7 +843,7 @@ class CollectTest(ClaudeTestCase):
             _entry('x:ok', {'type': 'succeeded', 'message': _msg(json.dumps(ANN))})]))
         collected, = self.client.collect_annotations()
         self.assertEqual(collected.results[0].outcome, Outcome.OK)
-        self.assertEqual(self.sdk.named('retrieve'), [])                # already known ended
+        self.assertEqual(self.sdk.named('retrieve'), [])
 
 
     def test_failing_results_do_not_block_newer_batches(self):
@@ -892,7 +882,7 @@ class CollectTest(ClaudeTestCase):
 
 
     def test_just_ended_but_results_fail_stays_ended(self):
-        self._open(['x:a'], age=timedelta(hours=40))          # long queue, ended just now
+        self._open(['x:a'], age=timedelta(hours=40))
         just_now = utcnow().replace(microsecond=0)
         self.sdk.retrieve_replies.append(_batch('ended', ended_at=just_now))
         self.sdk.results_replies.append(_http_error(anthropic.InternalServerError, 500, 'api_error'))
@@ -933,7 +923,6 @@ class CollectTest(ClaudeTestCase):
         first = get(self.db, LlmBatch, batch_id='first')
         self.assertEqual((first.status, first.usage_booked_at), ('ended', None))
         self.assertIn('mongo hiccup', first.last_error)
-        # next run delivers the first batch and books it once
         self.sdk.results_replies.extend([ok('x:a'), ok('x:ok')])
         self.assertEqual(len(self.client.collect_annotations()), 2)
         self.assertEqual(sum(r.calls for r in self.usage_rows()), 2)

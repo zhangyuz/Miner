@@ -1,19 +1,3 @@
-"""Qdrant adapter: the only code that talks to the vector index (spec §5.2).
-
-Collections (cosine): ``intel_items`` (one point per embedded item) and ``intel_themes`` (one point
-per theme with two named vectors, ``centroid`` and ``seed``, spec §9.2). Both names are aliases over
-versioned collections (``intel_items_<version>``), so a rebuild fills new versions and switches the
-aliases atomically (``staging``/``swap_in``). Point ids are UUIDv5 of the natural key, so every write
-is an idempotent upsert; the natural key is also in the payload and comes back in ``Hit.key``. Mongo
-stays the source of truth: ``python -m intel.store.rebuild_vectors`` rebuilds both from it.
-
-Datetimes in and out are naive UTC (the contracts' convention); payloads store RFC 3339 ``...Z``.
-
-Vectors and payloads live on disk (page cache, not the container's RAM limit), and item points older
-than ``embed.item_retention_days`` are pruned (``prune_items``), so the index stays bounded.
-
-``QDRANT_URL_ENV`` is set by compose and wins over the configured URL.
-"""
 from __future__ import annotations
 
 import logging
@@ -59,18 +43,13 @@ QDRANT_URL_ENV = 'INTEL_QDRANT_URL'
 
 
 def qdrant_url(configured: str, environ: Mapping[str, str] | None = None) -> str:
-    """The Qdrant URL to use: env ``INTEL_QDRANT_URL`` if set and not blank, else ``configured``."""
     env = (os.environ if environ is None else environ).get(QDRANT_URL_ENV, '').strip()
     return env or configured
 
 
 class QdrantTransport(httpx.HTTPTransport):
-    """Keeps connections, and sends a request that got no answer once more, on a new one.
-
-    Qdrant closes a connection that is idle for 5 s and loses a request sent at that moment, so one that is idle for
-    2 s is not used again. After a stall of its machine for longer than 5 s it also drops the connections whose
-    requests waited meanwhile. Every request of this module may be repeated; only a repeated ``create_collection`` is
-    refused (409) if the first one arrived.
+    """Qdrant closes a connection that is idle for 5 s and loses a request sent at that moment, so an older one is not
+    used again and a request without an answer is sent once more. Every request here may be repeated.
     """
 
     def __init__(self):
@@ -103,7 +82,6 @@ def _rfc3339(value: datetime) -> str:
 
 
 def _aware(value: datetime) -> datetime:
-    """Naive UTC -> aware UTC, so the filter is serialised with an explicit ``Z``."""
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
@@ -139,16 +117,12 @@ class ItemPoint:
 
 @dataclass(frozen=True)
 class Hit:
-    """A search hit: ``key`` is the item_id or theme_id, ``score`` the cosine similarity."""
     key: str
     score: float
     payload: dict[str, Any] = field(default_factory=dict)
 
 
 class VectorStore:
-    """Both intel collections on one Qdrant. ``prefix`` exists for tests only. ``version`` '' is the
-    live store, read and written through aliases."""
-
     def __init__(self, client: QdrantClient, dim: int, prefix: str = '', *, version: str = ''):
         self.client = client
         self.dim = dim
@@ -167,7 +141,6 @@ class VectorStore:
         return {n: params for n in THEME_VECTORS} if named else params
 
     def _move_to_disk(self, name: str, stored: Any, named: bool) -> None:
-        """Switch a collection created with in-memory vectors to on-disk storage, in place."""
         vectors = stored if named else {'': stored}
         in_memory = {n: qm.VectorParamsDiff(on_disk=True) for n, v in vectors.items() if not v.on_disk}
         if in_memory:
@@ -176,7 +149,6 @@ class VectorStore:
                 collection_params=qm.CollectionParamsDiff(on_disk_payload=True))
 
     def _check_schema(self, name: str, stored: Any, named: bool) -> None:
-        """Refuse a stored layout that differs from the configured one (model or schema change)."""
         want = self._vectors_config(named)
         if named:
             ok = isinstance(stored, dict) and set(stored) == set(want) and all(
@@ -189,10 +161,6 @@ class VectorStore:
                                f'{want!r}; run `python -m intel.store.rebuild_vectors --yes`')
 
     def ensure_collections(self) -> None:
-        """Create missing collections and payload indexes; refuse a stored vector layout (size,
-        distance, named vectors) that differs from the configured one. The live store serves a
-        versioned collection through an alias, so a rebuild can fill a new version and switch the alias
-        atomically (``swap_in``)."""
         for name, indexes, named in ((self.items, _ITEM_INDEXES, False),
                                      (self.themes, _THEME_INDEXES, True)):
             if self.client.collection_exists(name):
@@ -221,17 +189,11 @@ class VectorStore:
                 if a.alias_name in (self.items, self.themes)}
 
     def staging(self) -> VectorStore:
-        """A store over new versioned collections (``intel_items_<version>``, ...) for a rebuild;
-        call ``ensure_collections`` on it, fill it, then ``swap_in`` (or ``drop_collections``)."""
         if self.version:
             raise ValueError('staging() is called on the live store')
         return VectorStore(self.client, self.dim, self.prefix, version=_new_version())
 
     def swap_in(self, staging: VectorStore) -> None:
-        """Point both live aliases at ``staging``'s collections in one atomic alias update, then
-        delete the collections they pointed at before (a failure there is only logged: the new index is
-        live by then). A live name that is still a plain
-        collection (created before aliases) is deleted first: only that one-off switch has a gap."""
         if self.version or not staging.version or staging.prefix != self.prefix:
             raise ValueError('swap_in(staging) is called on the live store with its staging()')
         old = self._alias_targets()
@@ -252,11 +214,9 @@ class VectorStore:
                     log.exception('the replaced collection %s could not be deleted; delete it by hand', target)
 
     def is_served_by(self, staging: VectorStore) -> bool:
-        """Whether a live alias points at ``staging``'s collections (they must not be dropped then)."""
         return bool({staging.items, staging.themes} & set(self._alias_targets().values()))
 
     def drop_collections(self) -> None:
-        """Delete this store's collections (for the live store: the ones behind its aliases)."""
         for target in self._alias_targets().values():
             self.client.delete_collection(target)
         for name in (self.items, self.themes):
@@ -278,10 +238,6 @@ class VectorStore:
         return len(points)
 
     def set_item_payload(self, item_ids: Sequence[str], **fields: Any) -> None:
-        """Update ``story_id`` / ``theme_ids`` of stored item points (the only mutable payload).
-
-        Selects by an ``item_id`` filter, so ids without a point (not embedded yet, or blank) are
-        skipped instead of failing the whole call."""
         bad = set(fields) - _MUTABLE_ITEM_FIELDS
         if bad or not fields:
             raise ValueError(f'only {sorted(_MUTABLE_ITEM_FIELDS)} can be set, got {sorted(fields)}')
@@ -293,8 +249,6 @@ class VectorStore:
                     key='item_id', match=qm.MatchAny(any=list(item_ids)))])))
 
     def item_vectors(self, item_ids: Sequence[str]) -> dict[str, list[float]]:
-        """Stored vectors by item id (missing ids left out). Qdrant normalises vectors of a cosine
-        collection on write, so these are unit length whatever the embedder returned."""
         if not item_ids:
             return {}
         recs = self.client.retrieve(self.items, ids=[item_point_id(i) for i in item_ids],
@@ -307,7 +261,6 @@ class VectorStore:
                 points=[item_point_id(i) for i in item_ids]))
 
     def delete_items_published_before(self, cutoff: datetime) -> int:
-        """Delete every item point published before ``cutoff`` (naive UTC). Returns how many."""
         flt = self._item_filter(until=cutoff)
         doomed = self.client.count(self.items, count_filter=flt, exact=True).count
         if doomed:
@@ -347,8 +300,6 @@ class VectorStore:
                      tickers: Sequence[str] | None = None, kinds: Sequence[str] | None = None,
                      with_story: bool | None = None, exclude_ids: Sequence[str] = (),
                      score_threshold: float | None = None) -> list[Hit]:
-        """Nearest items by cosine. ``since`` inclusive, ``until`` exclusive (naive UTC);
-        ``tickers``/``kinds`` match any; ``with_story`` True/False keeps only clustered/unclustered."""
         res = self.client.query_points(
             self.items, query=self._check(vector), limit=limit, with_payload=True,
             score_threshold=score_threshold,
@@ -359,7 +310,6 @@ class VectorStore:
     def scroll_items(self, *, theme_id: str | None = None, since: datetime | None = None,
                      until: datetime | None = None, with_vectors: bool = False
                      ) -> Iterator[tuple[str, dict[str, Any], list[float] | None]]:
-        """Every matching item point as ``(item_id, payload, vector or None)``."""
         flt = self._item_filter(theme_id=theme_id, since=since, until=until)
         offset = None
         while True:
@@ -379,7 +329,6 @@ class VectorStore:
 
     def upsert_theme(self, theme_id: str, *, centroid: Sequence[float], seed: Sequence[float],
                      status: str, last_active: datetime) -> None:
-        """Write a theme's whole point: both named vectors (spec §9.2) and its payload."""
         self.client.upsert(self.themes, points=[qm.PointStruct(
             id=theme_point_id(theme_id),
             vector={'centroid': self._check(centroid), 'seed': self._check(seed)},
@@ -388,8 +337,6 @@ class VectorStore:
 
     def update_theme(self, theme_id: str, *, centroid: Sequence[float] | None = None,
                      status: str | None = None, last_active: datetime | None = None) -> None:
-        """Move a stored theme's centroid and/or change its payload; the seed is never changed.
-        A theme without a point is skipped."""
         if centroid is not None and self.theme_vector(theme_id) is not None:
             self.client.update_vectors(self.themes, points=[qm.PointVectors(
                 id=theme_point_id(theme_id), vector={'centroid': self._check(centroid)})])
@@ -411,7 +358,6 @@ class VectorStore:
     def search_themes(self, vector: Sequence[float], *, limit: int, using: str = 'centroid',
                       statuses: Sequence[str] | None = None,
                       score_threshold: float | None = None) -> list[Hit]:
-        """Nearest themes by the ``using`` vector (``centroid`` or ``seed``)."""
         flt = qm.Filter(must=[qm.FieldCondition(key='status', match=qm.MatchAny(any=list(statuses)))]) \
             if statuses else None
         res = self.client.query_points(self.themes, query=self._check(vector), limit=limit,
@@ -426,5 +372,4 @@ class VectorStore:
 
 
 def prune_items(store: VectorStore, *, retention_days: int, now: datetime) -> int:
-    """Retention: delete item points published more than ``retention_days`` before ``now``."""
     return store.delete_items_published_before(now - timedelta(days=retention_days))

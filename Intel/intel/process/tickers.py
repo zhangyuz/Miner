@@ -1,10 +1,3 @@
-"""Ticker linker (WP2.2): find the US tickers an item mentions and record them on the item.
-
-Mentions come from cashtags (``$TSLA``), bare upper-case symbols when unambiguous (``NVDA``), and
-company names: English names from the ``ticker`` collection (legal suffixes stripped), curated aliases
-and a seeded Chinese table. Every symbol is validated against the universe. Decisions and their reasons
-are in ``docs/superpowers/plans/2026-12-13-intel-wp2.2.md``; curated lists in ``ticker_data``.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -34,8 +27,6 @@ def _token_key(token: str) -> str:
 
 
 def _strip_forms(tokens: list[str], strippable: frozenset[str]) -> list[str]:
-    """Every stage of dropping trailing ``strippable`` tokens, longest first; no stage ends in a
-    connector word."""
     forms = []
     while tokens:
         if _token_key(tokens[-1]) not in _CONNECTORS:
@@ -47,8 +38,6 @@ def _strip_forms(tokens: list[str], strippable: frozenset[str]) -> list[str]:
 
 
 def name_forms(raw: str | None, cfg: TickerCfg) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Aliases of one company name: (forms with legal suffixes stripped stage by stage, shorter
-    forms with trailing descriptors such as ``Technologies`` also stripped). Longest first."""
     if not raw or not any(c.isalpha() for c in raw) or raw.strip().upper() == 'N/A':
         return (), ()
     name = raw
@@ -91,7 +80,6 @@ _FOLD = {'\u2019': "'", '\u2018': "'", '\u02bc': "'"}
 
 
 def _fold(text: str) -> str:
-    """Lower-case without changing the length (positions stay valid). Applied to normalised text."""
     out = []
     for c in text:
         low = c.lower()
@@ -100,8 +88,6 @@ def _fold(text: str) -> str:
 
 
 def _normalize(text: str) -> tuple[str, list[int]]:
-    """NFKC (full-width letters, ligatures), curly apostrophes to ``'``, every run of whitespace to one
-    space. Returns the text and, for each of its characters plus the end, the original position."""
     chars: list[str] = []
     pos: list[int] = []
     for i, c in enumerate(text):
@@ -123,7 +109,6 @@ def _alias_key(form: str) -> str:
 
 
 def _is_word_char(c: str) -> bool:
-    """Latin letters, digits and ``_``. CJK characters are not: no spaces separate them from names."""
     return c == '_' or (c.isalnum() and ord(c) < 0x2E80)
 
 
@@ -133,8 +118,6 @@ def _is_acronym(form: str, acronym_max_len: int) -> bool:
 
 
 def _case_ok(span: str, form: str, acronym_max_len: int) -> bool:
-    """A name match must look like a name: each word capitalised where the alias word is. A short
-    acronym matches only in its exact spelling."""
     if span == form:
         return True
     if _is_acronym(form, acronym_max_len):
@@ -156,10 +139,6 @@ _PREFERRED_SERIES = re.compile(r'-P[A-Z]', re.IGNORECASE)
 
 
 def _us_root(token: str) -> str | None:
-    """The symbol before the qualifier of a cashtag that is not listed as written, when it still means the US
-    company: a share class (``GEF.A``), warrants (``GME.WS``) or a preferred series (``BAC-PL``), a US listing
-    (``AAPL.US``, ``AAPL.O``), or the next sentence run on (``AAPL.It``, ``AMD.I think``). None for another
-    exchange's listing (``SHOP.TO``, ``SAP.DE``)."""
     root, qualifier = re.split(r'[.\-]', token, maxsplit=1)
     next_sentence = qualifier == 'I' or (len(qualifier) == 2 and qualifier.istitle())
     of_the_company = qualifier.upper() in _SHARE_CLASSES | _US_LISTINGS | _WARRANTS
@@ -167,20 +146,15 @@ def _us_root(token: str) -> str | None:
 
 
 def _is_nasdaq_warrant_right_or_unit(symbol: str) -> bool:
-    """Nasdaq's fifth letter W/R/U marks warrants, rights and units: they carry the company's name
-    but are not a share class."""
     return len(symbol) == 5 and symbol[-1] in 'WRU'
 
 
 def _one_company(symbols: Iterable[str]) -> bool:
-    """Symbols that share their root before ``.``/``-`` (GEF and GEF.B) are one company."""
     return len({re.split(r'[.\-]', s)[0] for s in symbols}) == 1
 
 
 @dataclass(frozen=True)
 class Match:
-    """A hit in normalised text, ``end`` exclusive. Kinds ``block`` and ``weak`` are internal only;
-    ``symbol`` is None only for block hits."""
     symbol: str | None
     kind: Literal['cashtag', 'symbol', 'name', 'block', 'weak']
     start: int
@@ -194,8 +168,6 @@ _SOURCE = {'cashtag': MentionSource.CASHTAG, 'symbol': MentionSource.SYMBOL,
 
 
 def _class_variants(a: str, b: str) -> bool:
-    """GOOG/GOOGL, FOX/FOXA, LEN/LEN.B (one adds a class letter) or FWONA/FWONK (class letters
-    differ); not MPT/MPW or CCC/CCCS."""
     a, b = (x.replace('.', '').replace('-', '') for x in (a, b))
     short, long_ = sorted((a, b), key=len)
     if len(long_) == len(short) + 1 and long_.startswith(short):
@@ -228,8 +200,6 @@ def _data_digest() -> str:
 
 
 class Linker:
-    """An immutable snapshot of the ticker dictionary. Build with ``build_dictionary``."""
-
     def __init__(self, rows: list[tuple[str, str]], cfg: TickerCfg, universe_hash: str):
         self.cfg = cfg
         self.universe_hash = universe_hash
@@ -246,9 +216,6 @@ class Linker:
             self._automaton.make_automaton()
 
     def _share_classes(self, rows: list[tuple[str, str]]) -> dict[str, str]:
-        """Every listed symbol -> the symbol reported for its company. One listing written two ways
-        (BRK-B, BRK.B, name-less BRKB) and share classes of one company (GOOG/GOOGL, FOX/FOXA,
-        LEN/LEN.B, FWONA/FWONK) fold to one primary. Renamed tickers do not fold."""
         listed = {symbol for symbol, _ in rows}
         parent = {s: s for s in listed}
 
@@ -292,8 +259,6 @@ class Linker:
         return min(preferred or symbols, key=lambda s: (len(s), s))
 
     def _build_aliases(self, rows: list[tuple[str, str]]) -> dict[str, tuple[str, str]]:
-        """Alias key -> (form, symbol). A derived alias two companies share is ambiguous and
-        dropped; curated aliases override derived ones and are never stoplisted."""
         companies: dict[str, set[str]] = {}
         for symbol, name in rows:
             if name and not _is_nasdaq_warrant_right_or_unit(symbol):
@@ -334,7 +299,6 @@ class Linker:
         return aliases
 
     def canonical(self, symbol: str) -> str | None:
-        """The listed form of ``symbol`` (``$brk-b`` -> ``BRK.B``), or None if not listed."""
         sym = symbol.strip().lstrip('$').upper()
         for candidate in (sym, sym.replace('-', '.'), sym.replace('.', '-')):
             if candidate in self._canon:
@@ -342,10 +306,6 @@ class Linker:
         return None
 
     def lookup_name(self, name: str, ignore_stoplist: bool = False) -> str | None:
-        """The symbol of a company name or alias (any case, Chinese included), or None. Tries the
-        name as given and every form ``name_forms`` derives from it (``Tesla, Inc.`` -> ``Tesla``).
-        ``ignore_stoplist``: also accept stoplisted names (``Target``) — for names an LLM has
-        already judged to be the company (WP2.3)."""
         name = name.strip()
         base, short = name_forms(name, self.cfg)
         for candidate in (name, *base, *short):
@@ -357,8 +317,6 @@ class Linker:
         return None
 
     def find(self, text: str) -> list[Match]:
-        """Every non-overlapping mention in ``text``, in order of position. A guarded Chinese name
-        without a stock cue (a ``weak`` hit) counts only beside another company mention."""
         norm, pos = _normalize(text[:self.cfg.max_text_chars])
         shouting = self._shouting(norm)
         candidates = (self._cashtags(norm) + self._bare_symbols(norm, shouting)
@@ -379,8 +337,6 @@ class Linker:
                 for m in out if another_company_mentioned or m.kind != 'weak']
 
     def link(self, text: str) -> list[TickerMention]:
-        """One mention per symbol, in order of first appearance; the strongest source wins
-        (cashtag, then bare symbol, then name)."""
         strongest_kind_by_symbol: dict[str, str] = {}
         for m in self.find(text):
             current = strongest_kind_by_symbol.get(m.symbol, 'name')
@@ -418,7 +374,6 @@ class Linker:
         return out
 
     def _bare_ok(self, token: str) -> bool:
-        """An upper-case token that may stand for its listed symbol without a ``$``."""
         return (len(token) >= self.cfg.bare_symbol_min_len and token[0].isalpha()
                 and token.isupper() and token in self._canon
                 and token not in ticker_data.SYMBOL_STOPLIST)
@@ -441,7 +396,6 @@ class Linker:
         return out
 
     def _stock_context(self, text: str, start: int, end: int, symbol: str) -> bool:
-        """A stock cue near ``text[start:end]``, or ``symbol`` written anywhere in the text."""
         w = self.cfg.zh_cue_window
         near = text[max(0, start - w):start] + ' ' + text[end:end + w]
         if any(cue in near for cue in ticker_data.ZH_STOCK_CUES):
@@ -449,8 +403,6 @@ class Linker:
         return re.search(rf'(?<![A-Za-z0-9]){re.escape(symbol)}(?![A-Za-z0-9])', text) is not None
 
     def _names(self, text: str, shouting: bool) -> list[Match]:
-        """Alias hits. In shouting text case says nothing: only exact, non-acronym spellings
-        (Chinese names, NVIDIA) count; acronyms are treated like bare symbols."""
         if not len(self._automaton):
             return []
         out = []
@@ -478,9 +430,6 @@ _cache: dict[str, Linker] = {}
 
 def build_dictionary(source: Database | Collection | Iterable[Mapping],
                      cfg: TickerCfg | None = None) -> Linker:
-    """The dictionary snapshot for a ticker universe (a database, its ticker collection, or rows with
-    ``ticker`` and ``name``). Cached by a hash of the rows, the curated data and the config, so calling
-    it every round rebuilds only when the universe changes."""
     cfg = cfg or DEFAULTS.tickers
     rows = _rows(source, cfg)
     digest = hashlib.sha256(json.dumps([rows, cfg.model_dump(mode='json'), _data_digest()],
@@ -494,12 +443,6 @@ def build_dictionary(source: Database | Collection | Iterable[Mapping],
 
 
 def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> dict[str, list]:
-    """Candidates to review after the universe changes (``words``: lower-case dictionary words;
-    ``acronyms``: upper-case acronyms common in market text):
-    ``single_word_names`` derived one-word aliases that are dictionary words and not stoplisted;
-    ``multi_word_names`` derived aliases made only of dictionary words (generic phrases);
-    ``bare_symbols`` symbols that would match without ``$`` and are words or acronyms;
-    ``curated_missing`` curated aliases dropped because their symbol is not in the universe."""
     return {
         'single_word_names': sorted(
             (form, symbol) for key, (form, symbol) in linker._aliases.items()
@@ -516,18 +459,12 @@ def audit(linker: Linker, words: set[str], acronyms: set[str] = frozenset()) -> 
 
 @dataclass
 class LinkResult(RoundResult):
-    """A linking round; ``mentions`` maps each linked item to its mentions (cashtag or name)."""
     mentions: dict[str, list[TickerMention]] = field(default_factory=dict)
 
 
 def link_items(db: Database, settings: IntelSettings | None = None,
                linker: Linker | None = None) -> LinkResult:
-    """Link items whose ``linked_at`` is null: add found symbols to ``Item.tickers`` (existing ones
-    kept) and stamp ``linked_at``. The universe is read from ``db`` unless ``linker`` is given.
-
-    Linking is deterministic: a text that fails fails every round, so its item is stamped anyway and
-    one poison item cannot fail every run (the error is in this round's result). A write failure is
-    transient: ``linked_at`` stays null so the next run retries."""
+    """An item that fails is stamped anyway: it would fail in every round."""
     cfg = (settings or load_settings(db)).tickers
     result = LinkResult()
     linker = linker or build_dictionary(db, cfg)
@@ -571,8 +508,6 @@ def link_items(db: Database, settings: IntelSettings | None = None,
 
 
 def _main(argv: list[str] | None = None) -> None:
-    """``python -m intel.process.tickers audit --mongo-uri URI --db NAME --words FILE
-    [--acronyms FILE]``: print review candidates from a ticker universe (read-only)."""
     import argparse
 
     from pymongo import MongoClient

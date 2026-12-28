@@ -1,8 +1,5 @@
-"""Market intel: sources -> items -> stories -> themes -> metrics -> calls.
-
-Layers talk only through Mongo documents shaped by ``intel.contracts``.
-``intel.app`` (the Celery app, for ``celery --app=intel``) is loaded lazily: importing any other
-intel module never wires Celery signals or schedules.
+"""The Celery app is loaded lazily: importing ``intel.contracts`` in another service must not register intel schedules
+there.
 """
 from ._version import version as __version__
 

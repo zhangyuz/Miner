@@ -1,37 +1,3 @@
-"""Email delivery (WP7.1): breaking alerts and their updates, the pre-market brief (08:30 ET) and the
-close report (once the day is scored, near 20:45 ET), as Chinese HTML with a plain-text alternative, sent only to
-``INTEL_MAIL_RECEIVERS`` (plan docs/superpowers/plans/2026-12-13-intel-wp7.1.md).
-
-Breaking: the breaking emitter (WP3.2) owns the once-per-event claim (``Alert('breaking:<story_id>')``)
-and its retries, and calls ``EmailSender.send`` (its ``Sender`` protocol) or ``send_breaking`` with its
-payload (``BreakingPayloadLike``: the field names of WP3.2's ``intel.process.breaking.BreakingPayload`` /
-``PayloadItem``, read structurally: this module never imports that one); it renders and sends and writes no alert
-of its own. Without receivers the sender's channel is ``log`` (logged, settled, never recorded as email).
-
-Briefs: ``run_premarket_brief`` / ``run_close_report`` claim ``alert_id('brief', '<kind>:<ET date>')`` in
-``intel_alert`` before sending (pending → sent / failed), so each is sent at most once per ET day.
-The close report runs after every after-close round and waits until the day is scored (``_waits_for_scoring``).
-Retries come from extra beat entries (the integrator schedules the same task again, e.g. +30 and +60 min):
-a re-run after ``sent`` is a no-op (no collection, no LLM call); after ``failed``, or a claim left pending
-by a crash for longer than ``email.pending_resend_minutes``, it collects, renders and sends again.
-Re-claiming a failed/stale claim is a read-then-write: it relies on the stage lease (Redis, ``run_stage``)
-so that two runs of one brief never overlap. The key is the ET date of the run. A run outside the brief's
-send window (``in_send_window``: weekdays, first send time to last retry plus a margin) sends and claims nothing,
-so neither a slot beat replays after a restart nor a manual run can block that day's real brief.
-
-Their content is a ``BriefInput`` read from Mongo (``collect_premarket`` / ``collect_close``): breaking, top
-stories and videos; the rise / fade / active-theme lists from the newest after-close daily rows
-(``intel_theme_metric``, at or before the window end; reasons rebuilt from each row by
-``intel.scoring.scores.reasons``) and the calls created or graded in the window (``intel_call``). Until the
-after-close round has written a daily row the theme sections are ``None`` (not available). Videos are listed when
-their zh summary became available (annotation time), not when published. A short zh narrative comes from the
-``brief`` LLM purpose, with a deterministic fallback whenever the LLM does not answer (any non-OK outcome or an exception).
-
-Every user or LLM string is HTML-escaped and stripped of control/invisible/bidi characters; links are
-rendered only for printable http(s) URLs; fields, lists and the whole HTML are size-capped. Runs on
-``intel_process``. Skip notes (``*_NOTE``) are fixed text: health mails each distinct note once. An
-``HtmlSend`` sender takes (subject, text, html, receivers) and returns whether the mail was accepted.
-"""
 from __future__ import annotations
 
 import html
@@ -88,8 +54,6 @@ _SPACE = re.compile(r'\s+')
 
 
 class PayloadItemLike(Protocol):
-    """One item of a breaking payload: ``kind`` is 'tweet', 'news' or 'video'; ``published_at`` is
-    naive UTC."""
     @property
     def item_id(self) -> str: ...
     @property
@@ -111,11 +75,6 @@ class PayloadItemLike(Protocol):
 
 
 class BreakingPayloadLike(Protocol):
-    """What ``send_breaking`` reads: WP3.2's ``BreakingPayload``. Datetimes are naive UTC.
-
-    ``kind`` is 'alert' or 'update'; ``confirmed`` False means the rule fired but the LLM could not
-    judge (未确认); ``trigger`` is 'authors' or 'flash'; ``update_text`` is set for updates only and may
-    start with WP3.2 tags ('[authors>=N]', '[related st_..]')."""
     @property
     def alert_id(self) -> str: ...
     @property
@@ -150,7 +109,6 @@ class BreakingPayloadLike(Protocol):
 
 @dataclass(frozen=True)
 class ItemLine:
-    """One item under a story; ``source_name`` (feed, list or channel) is shown before the author."""
     author: str
     source_kind: str
     published_at: datetime
@@ -186,7 +144,6 @@ class VideoLine:
 
 @dataclass(frozen=True)
 class ReasonTerm:
-    """One term of a rise/fade score: ``term`` is the metric name, ``text`` the zh explanation."""
     term: str
     text: str
     contribution: float | None = None
@@ -217,11 +174,6 @@ class CallLine:
 
 @dataclass(frozen=True)
 class BriefInput:
-    """Everything a brief shows. A ``None`` section is not available (not rendered); an empty tuple
-    is available and empty (rendered as 无). ``themes`` / ``rising`` / ``fading`` / ``calls`` come from the
-    after-close round of ``scored_date`` (shown in their headings: it can be an earlier session than
-    ``day``). ``calls_total``: how many calls there are, listed or not. ``day`` is the ET date (the
-    once-per-day key); the window ``start``..``end`` is naive UTC."""
     kind: BriefKind
     day: date
     start: datetime
@@ -251,7 +203,6 @@ class Rendered:
 
 @dataclass(frozen=True)
 class Delivery:
-    """``ok``: settled (sent, or nothing to send); ``sent``: an email went out in this call."""
     ok: bool
     subject: str
     sent: bool = False
@@ -259,7 +210,6 @@ class Delivery:
 
 
 class BriefOut(BaseModel):
-    """``brief`` purpose output. Length is enforced after the response (``email.narrative_chars``)."""
     model_config = ConfigDict(extra='forbid')
     summary_zh: str = Field(description='简体中文要点，3 句以内，不超过 200 字，不能为空')
 
@@ -271,16 +221,12 @@ BRIEF_SYSTEM = """\
 
 
 def cut(value: str, limit: int) -> str:
-    """Whitespace collapsed, control/invisible/bidi characters removed, at most ``limit`` characters
-    (… when cut). Every rendered string and the subject pass through here."""
     visible = _C1_ZERO_WIDTH_BIDI_AND_BOM.sub('', value or '')
     text = _SPACE.sub(' ', _CONTROL_OR_LINE_BREAK.sub(' ', visible)).strip()
     return text if len(text) <= limit else text[:max(limit - 1, 0)].rstrip() + '…'
 
 
 def safe_url(url: str) -> str:
-    """``url`` if it is an absolute http(s) URL with a host and only printable, non-space characters
-    (no control, format/bidi or Unicode space characters), else ''."""
     url = (url or '').strip()
     if not url or len(url) > _MAX_URL or not url.isprintable() or any(c.isspace() for c in url):
         return ''
@@ -355,7 +301,6 @@ def _items_text(items: Sequence[ItemLine], settings: IntelSettings) -> list[str]
 
 
 def _payload_line(i: PayloadItemLike, settings: IntelSettings) -> ItemLine:
-    """A WP3.2 item as a line: news shows its headline, others their (cut) text."""
     return ItemLine(author=i.author, source_kind=_ITEM_KIND_SOURCE.get(i.kind, i.kind),
                     published_at=i.published_at,
                     text=cut(i.title if i.kind == 'news' and i.title.strip() else i.text or i.title,
@@ -364,7 +309,6 @@ def _payload_line(i: PayloadItemLike, settings: IntelSettings) -> ItemLine:
 
 
 def update_text(raw: str) -> str:
-    """WP3.2's update text without its internal tags ('[authors>=8] 已有…' → '已有…')."""
     return _LEADING_UPDATE_TAGS.sub('', raw or '')
 
 
@@ -455,8 +399,6 @@ def _footer(ref: str) -> str:
 
 
 def render_breaking(payload: BreakingPayloadLike, settings: IntelSettings) -> Rendered:
-    """The email of a breaking alert (``kind`` 'alert') or of one of its updates. An unconfirmed
-    alert (the LLM could not judge) is labelled 未确认 and its time is the detection time."""
     cfg = settings.email
     update = payload.kind == 'update'
     label = '【突发' + ('' if payload.confirmed else '·未确认') + ('·更新' if update else '') + '】'
@@ -500,12 +442,10 @@ def render_breaking(payload: BreakingPayloadLike, settings: IntelSettings) -> Re
 
 
 def scored_label(scored: date | None) -> str:
-    """The after-close session the theme sections come from, e.g. ``（基于 12月11日收盘）``."""
     return '' if scored is None else f'（基于 {scored.month}月{scored.day}日收盘）'
 
 
 def _sections(brief: BriefInput, settings: IntelSettings) -> list[tuple[str, list[str], list[str]]]:
-    """(heading, html blocks, text lines) per rendered section, in display order."""
     out: list[tuple[str, list[str], list[str]]] = []
     scored = scored_label(brief.scored_date)
 
@@ -590,8 +530,6 @@ def _cap_lists(brief: BriefInput, settings: IntelSettings) -> BriefInput:
 
 
 def render_brief(brief: BriefInput, settings: IntelSettings) -> Rendered:
-    """The brief/report email; until the HTML fits ``email.max_html_bytes`` the points of the videos are halved, then
-    all lists."""
     limit = settings.email.max_html_bytes
     brief = _cap_lists(brief, settings)
     out = _render_brief_once(brief, settings, '')
@@ -623,8 +561,6 @@ def _brief_alert_id(kind: BriefKind, day: date) -> str:
 
 def brief_window(kind: BriefKind, settings: IntelSettings, now: datetime,
                  last_close_mail: datetime | None = None) -> tuple[date, datetime, datetime]:
-    """(ET day, start, end) in naive UTC. Pre-market: ``last_close_mail`` (when the previous weekday's close report
-    was sent), else that day's first after-close run → now; close: today's brief time → now."""
     tz = _tz(settings)
     day = _local(now, settings).date()
     if kind == 'close':
@@ -636,7 +572,6 @@ def brief_window(kind: BriefKind, settings: IntelSettings, now: datetime,
 
 
 def _last_close_mail(db: Database, settings: IntelSettings, now: datetime) -> datetime | None:
-    """When the previous weekday's close report went out: the first mail that reached some of its receivers."""
     day = _previous_weekday(_local(now, settings).date())
     alert = get(db, Alert, alert_id=_brief_alert_id('close', day))
     if alert is None or alert.sent_at is None:
@@ -645,15 +580,12 @@ def _last_close_mail(db: Database, settings: IntelSettings, now: datetime) -> da
 
 
 def _send_times(kind: BriefKind, settings: IntelSettings) -> tuple[time, time]:
-    """The first and the last planned send time (ET), before any retry."""
     if kind == 'close':
         return _hhmm(settings.cadence.after_close_time), _hhmm(settings.after_close.last_run_time)
     return (_hhmm(settings.cadence.brief_time),) * 2
 
 
 def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:
-    """Whether ``now`` (naive UTC) is a weekday (ET) between the brief's first send time and its last retry plus
-    ``email.send_window_margin_minutes``."""
     local = _local(now, settings)
     if local.weekday() >= 5:
         return False
@@ -663,7 +595,6 @@ def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> b
 
 
 def _waits_for_scoring(kind: BriefKind, db: Database, settings: IntelSettings, now: datetime) -> bool:
-    """The close report waits for the day's scores until the last evening run (a holiday never gets any)."""
     local = _local(now, settings)
     return (kind == 'close' and local.time() < _send_times(kind, settings)[1]
             and local.strftime('%Y%m%d') not in scored_dates(db))
@@ -676,7 +607,6 @@ def _item_text(item: Item) -> str:
 
 
 def _members_from(db: Database, story: Story, since: datetime, limit: int) -> list[Item]:
-    """The story's items published from ``since`` on, then its earlier ones; each part oldest first."""
     out: list[Item] = []
     for published in ({'$gte': since}, {'$lt': since}):
         if len(out) < limit:
@@ -686,7 +616,6 @@ def _members_from(db: Database, story: Story, since: datetime, limit: int) -> li
 
 
 def story_line(db: Database, settings: IntelSettings, story: Story, since: datetime) -> StoryLine:
-    """``since``: the story's evidence starts here (a story can have run for days before the brief)."""
     cfg = settings.email
     members = _members_from(db, story, since, cfg.items_scan)
     picked: list[ItemLine] = []
@@ -717,7 +646,6 @@ def _item_kind(item: Item) -> str:
 
 
 def _live(db: Database, story_id: str) -> Story | None:
-    """The story, or the story it was merged into (merges can chain)."""
     seen: set[str] = set()
     story = get(db, Story, story_id=story_id)
     while story is not None and story.merged_into and story.story_id not in seen:
@@ -728,14 +656,6 @@ def _live(db: Database, story_id: str) -> Story | None:
 
 def _breaking(db: Database, settings: IntelSettings, start: datetime,
               end: datetime) -> list[tuple[datetime, Story]]:
-    """(when it broke, story) of the window's breaking stories: confirmed in it, or alerted in it (unconfirmed
-    alerts too), merged ones followed to the survivor, which then shows the first time of the story the earliest
-    alert was for; the newest ``email.max_breaking``, in time order.
-
-    Both reads are bounded and use an index: stories by ``last_seen`` (a story is confirmed within
-    ``story.window_hours`` of its first item, so its last_seen is at least start minus that), alerts by
-    the ``breaking:`` prefix of the unique ``alert_id``.
-    """
     limit = settings.email.max_breaking
     window = {'$gte': start, '$lt': end}
     flagged = find(db, Story, {'last_seen': {'$gte': start - timedelta(hours=settings.story.window_hours)},
@@ -764,13 +684,6 @@ def _view_line(view: VideoView) -> str:
 
 def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: datetime,
                   limit: int) -> list[VideoLine]:
-    """Videos whose zh summary became available in the window, newest first (bounded reads): a video published at
-    16:00 ET and summarized at 19:00 ET belongs in the next pre-market brief.
-
-    Listed with the full summary once ``summarized_at`` is in the window. A video without one is listed with its
-    annotation (``ann.annotated_at``, published within ``email.video_lookback_hours`` before the window); if its full
-    summary follows later, it is listed again with that.
-    """
     cfg = settings.email
     oldest = start - timedelta(hours=cfg.video_lookback_hours)
     out: dict[str, tuple[datetime, VideoLine]] = {}
@@ -798,8 +711,6 @@ def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: d
 
 
 class _Themes:
-    """Live themes by id (merged ids followed to the survivor), read once per brief."""
-
     def __init__(self, db: Database):
         self._db = db
         self._cache: dict[str, Theme | None] = {}
@@ -816,8 +727,6 @@ class _Themes:
 
 
 def _latest_day_rows(db: Database, end: datetime) -> list[tuple[Theme, ThemeMetric]]:
-    """The live themes' daily rows of the newest trade date at or before ``end`` whose round went through
-    every theme (one indexed read per live theme: the metric collection is keyed by theme, period, ts)."""
     newest = max((ts for d in scored_dates(db) if (ts := day_ts(d)) <= end), default=None)
     if newest is None:
         return []
@@ -839,7 +748,6 @@ def theme_line(theme: Theme, row: ThemeMetric, settings: IntelSettings, directio
 
 def _score_list(rows: list[tuple[Theme, ThemeMetric]], settings: IntelSettings,
                 direction: str, called: Collection[str]) -> tuple[ThemeLine, ...]:
-    """Themes at the list score, and ``called`` ones below it (a stage change calls without the score)."""
     field = 'rise_score' if direction == Direction.RISE.value else 'fade_score'
     scored = [(score, theme, row) for theme, row in rows
               if (score := getattr(row, field) or 0.0) >= settings.scores.list_min_score
@@ -868,8 +776,6 @@ def describe_calls(db: Database, calls: Sequence[Call], settings: IntelSettings)
 
 def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime,
            end: datetime) -> tuple[tuple[CallLine, ...], int]:
-    """Calls of the scored trade date, and calls made (a session scored late) or graded in the window, newest trade
-    date first (bounded by the grading age): the first ``email.max_calls``, and how many there are."""
     window = {'$gte': start, '$lt': end}
     oldest = (start - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
     calls = find(db, Call, {'trade_date': {'$gte': oldest},
@@ -880,8 +786,6 @@ def _calls(db: Database, settings: IntelSettings, scored: str, start: datetime,
 
 
 def theme_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> dict:
-    """``themes``/``rising``/``fading``/``calls`` and ``scored_date`` of a brief: the newest scored trade date
-    at or before the window end; all None before any daily row exists."""
     rows = _latest_day_rows(db, end)
     if not rows:
         return dict.fromkeys(('themes', 'rising', 'fading', 'calls', 'scored_date'))
@@ -914,12 +818,10 @@ def _collect(kind: BriefKind, db: Database, settings: IntelSettings, now: dateti
 
 
 def collect_premarket(db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
-    """Pre-market brief input from Mongo (theme lists from the previous after-close rows)."""
     return _collect('premarket', db, settings, now)
 
 
 def collect_close(db: Database, settings: IntelSettings, now: datetime) -> BriefInput:
-    """Close report input from Mongo (theme lists from today's after-close rows)."""
     return _collect('close', db, settings, now)
 
 
@@ -954,7 +856,6 @@ def cut_lines(text: str, limit: int) -> str:
 
 
 def fallback_narrative(brief: BriefInput) -> str:
-    """Deterministic summary used whenever the LLM does not answer."""
     label = _LABEL[brief.kind]
     if not brief.has_content():
         return f'{label}：窗口内没有重要事件。'
@@ -974,8 +875,6 @@ def fallback_narrative(brief: BriefInput) -> str:
 
 def narrative(brief: BriefInput, settings: IntelSettings,
               client: LLMClient | None) -> tuple[str, Outcome | None]:
-    """(text, outcome of the LLM call or None if none was made). Any non-OK outcome, an empty answer
-    or an exception from the client gives the fallback text (exception = FAILED)."""
     if client is None or not brief.has_content():
         return fallback_narrative(brief), None
     try:
@@ -1000,13 +899,6 @@ def _send(sender: HtmlSend, rendered: Rendered, receivers: list[str]) -> bool:
 
 def send_breaking(db: Database, settings: IntelSettings, payload: BreakingPayloadLike,
                   sender: HtmlSend = send_html_email, receivers: list[str] | None = None) -> Delivery:
-    """Render and send one breaking alert or update to ``INTEL_MAIL_RECEIVERS``.
-
-    The caller (WP3.2) owns the once-per-event claim and retries. Guard: an 'alert' payload whose
-    ``payload.alert_id`` already lists ``email`` in its channels is not sent again (WP3.2 retries the
-    channels that failed; after a merge the alert id stays the founder's while story_id moves). An update
-    goes only to the receivers who have the alert.
-    """
     receivers = mail_receivers() if receivers is None else receivers
     rendered = render_breaking(payload, settings)
     alert = get(db, Alert, alert_id=payload.alert_id)
@@ -1030,13 +922,6 @@ LOG_CHANNEL = 'log'
 
 
 class EmailSender:
-    """WP3.2 ``Sender`` for email: ``channel`` + ``send(payload) -> bool``.
-
-    Receivers are read once, at construction (env ``INTEL_MAIL_RECEIVERS`` unless given). Without any,
-    ``channel`` is ``'log'``: ``send`` logs the message and returns True, so the breaking alert is
-    settled (no retry loop) and its ``Alert.channels`` honestly say ``log``, never ``email``.
-    """
-
     def __init__(self, db: Database, settings: IntelSettings, sender: HtmlSend = send_html_email,
                  receivers: list[str] | None = None):
         self._db, self._settings, self._sender = db, settings, sender
@@ -1048,7 +933,6 @@ class EmailSender:
 
 
 def _due(alert: Alert, now: datetime, settings: IntelSettings) -> bool:
-    """Whether a claimed brief must be (re)sent: failed, or pending past the resend delay (crash)."""
     if alert.status == 'sent':
         return False
     if alert.status == 'failed':
@@ -1058,7 +942,6 @@ def _due(alert: Alert, now: datetime, settings: IntelSettings) -> bool:
 
 
 def _claim(db: Database, aid: str, ref_id: str, now: datetime, settings: IntelSettings) -> bool:
-    """Take the brief's claim (new, failed or lost). False if it is sent or another run holds it."""
     if insert_new(db, [Alert(alert_id=aid, kind=BRIEF_ALERT_KIND, ref_id=ref_id, created_at=now)]):
         return True
     existing = get(db, Alert, alert_id=aid)
@@ -1119,13 +1002,10 @@ def _run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: L
 def run_premarket_brief(db: Database, settings: IntelSettings, client: LLMClient | None,
                         sender: HtmlSend = send_html_email, now: datetime | None = None,
                         receivers: list[str] | None = None) -> RoundResult:
-    """Send today's (ET) pre-market brief once. ``saved`` = 1 when it was sent by this run."""
     return _run_brief('premarket', db, settings, client, sender, now, receivers)
 
 
 def run_close_report(db: Database, settings: IntelSettings, client: LLMClient | None,
                      sender: HtmlSend = send_html_email, now: datetime | None = None,
                      receivers: list[str] | None = None) -> RoundResult:
-    """Send today's (ET) close report once, when the day is scored or the evening's last run is over. ``saved`` = 1
-    when it was sent by this run."""
     return _run_brief('close', db, settings, client, sender, now, receivers)

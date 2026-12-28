@@ -1,28 +1,3 @@
-"""HDBSCAN in numpy for theme discovery (spec §9.3 step 3; plan WP4.2 Decision 1).
-
-The same definitions as scikit-learn 1.10 ``sklearn.cluster.HDBSCAN`` with its defaults (euclidean,
-``cluster_selection_method='eom'``, ``allow_single_cluster=False``, no epsilon), on a dense distance
-matrix, so it suits the few thousand points of one discovery round (one n x n float64 matrix,
-72 MB at 3000 points):
-
-1. core distance of a point = distance to its ``min_samples``-th nearest neighbour, the point itself
-   counted first; mutual reachability = max(core(a), core(b), d(a, b));
-2. minimum spanning tree of the mutual reachability graph (Prim), sorted into a single-linkage tree;
-3. condensed tree: walking down from the root, a split where both sides have ``min_cluster_size``
-   points makes two child clusters at lambda = 1 / distance; a smaller side's points fall out of the
-   parent at that lambda; when only one side is big, the parent carries on as that side;
-4. stability of a cluster = sum over its points and child clusters of (lambda out - lambda birth) x size;
-5. excess of mass: bottom-up, a cluster is kept if its stability is at least the sum of its kept
-   children's, else it is replaced by them; the root is never a cluster;
-6. a point gets the label of the kept cluster it fell out of or below; none = noise (-1).
-
-Deviation: a zero distance gives lambda ``_LAMBDA_MAX`` instead of infinity, so stabilities stay finite.
-Labels are renumbered 0..k-1 by each cluster's first point (deterministic for equal input).
-
-Node numbering: in the single-linkage tree the leaves are 0..n-1 and merge i makes node n + i; a
-condensed tree row is (parent cluster, child cluster or point, lambda, size), with cluster labels >= n;
-a child cluster always has a larger label than its parent, so descending labels run bottom-up.
-"""
 from __future__ import annotations
 
 import logging
@@ -37,7 +12,6 @@ _CORE_DISTANCE_ROWS_PER_BLOCK = 256
 
 
 def _mutual_reachability(x: np.ndarray, min_samples: int) -> np.ndarray:
-    """One n x n matrix, built in place (memory: 8 n^2 bytes, plus one row block)."""
     sq = np.einsum('ij,ij->i', x, x)
     graph = x @ x.T
     graph *= -2.0
@@ -57,7 +31,6 @@ def _mutual_reachability(x: np.ndarray, min_samples: int) -> np.ndarray:
 
 
 def _mst(graph: np.ndarray) -> list[tuple[int, int, float]]:
-    """Prim on a dense graph: n - 1 edges (a, b, weight), sorted by weight (stable)."""
     n = len(graph)
     in_tree = np.zeros(n, dtype=bool)
     in_tree[0] = True
@@ -77,8 +50,6 @@ def _mst(graph: np.ndarray) -> list[tuple[int, int, float]]:
 
 
 def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np.ndarray:
-    """Cluster labels of the rows of ``x`` (-1 = noise; clusters 0..k-1 by first row). Rows with a
-    non-finite value are noise (logged); the others are clustered without them."""
     x = np.asarray(x, dtype=float)
     n = len(x)
     labels = np.full(n, -1, dtype=int)

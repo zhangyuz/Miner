@@ -1,4 +1,3 @@
-"""WP2.2 ticker linker: name cleaning, matching rules, item linking, precision/recall."""
 import json
 import unittest
 from unittest import mock
@@ -23,7 +22,6 @@ def universe_rows() -> list[dict]:
 
 
 def snapshot_rows() -> list[dict]:
-    """The 2026-12-13 ticker collection: public symbol/name pairs."""
     return [{'ticker': t, 'name': n}
             for t, n in json.loads((FIXTURES / 'universe_snapshot.json').read_text())['rows']]
 
@@ -31,7 +29,7 @@ def snapshot_rows() -> list[dict]:
 class ConfigTest(IntelDbTestCase):
     def test_defaults_section(self):
         self.assertEqual(CFG.universe_collection, 'ticker')
-        self.assertIn('tickers', type(DEFAULTS).model_fields)  # order is an integration detail
+        self.assertIn('tickers', type(DEFAULTS).model_fields)
         save_overrides(self.db, {'tickers': {'min_alias_len': 4}})
         self.assertEqual(load_settings(self.db).tickers.min_alias_len, 4)
 
@@ -153,7 +151,7 @@ class LinkerTest(unittest.TestCase):
             'buy LOW sell high': [],
             'LNG exports': [],
             'BREAKING: NVDA HALTED AFTER HEADLINE': [],
-            'ALL IN NOW ON NVDA': [],                    # stoplisted symbols count as shouting
+            'ALL IN NOW ON NVDA': [],
         })
         self.assertEqual([m.source for m in self.linker.link('NVDA up')], ['symbol'])
         self.assertEqual([(m.symbol, m.source) for m in self.linker.link('Nvidia, NVDA, then $NVDA')],
@@ -224,7 +222,7 @@ class LinkerTest(unittest.TestCase):
     def test_warrants_and_class_names(self):
         linker = build_dictionary(universe_rows() + [
             {'ticker': 'CLSK', 'name': 'CleanSpark, Inc.'},
-            {'ticker': 'CLSKW', 'name': 'CleanSpark Inc'},          # warrant: name not used
+            {'ticker': 'CLSKW', 'name': 'CleanSpark Inc'},
             {'ticker': 'GEF', 'name': 'Greif, Inc.'},
             {'ticker': 'GEF.B', 'name': 'Greif, Inc. Corporation'}], CFG)
         self.assertEqual(symbols(linker, 'CleanSpark and Greif'), ['CLSK', 'GEF'])
@@ -302,8 +300,6 @@ class LinkerTest(unittest.TestCase):
 
 
 class SnapshotLinkerTest(unittest.TestCase):
-    """Rules that need the full universe (generic Title-Case names live there)."""
-
     @classmethod
     def setUpClass(cls):
         cls.linker = build_dictionary(snapshot_rows(), CFG)
@@ -370,7 +366,7 @@ class SnapshotLinkerTest(unittest.TestCase):
             'Walgreens, Colgate and Emerson': ['WBA', 'CL', 'EMR'], 'Booking.com bookings': ['BKNG'],
             'Equity Residential and AvalonBay': ['EQR', 'AVB'], 'Las Vegas Sands and Wynn': ['LVS', 'WYNN'],
             'Pepsi; General Electric': ['PEP', 'GE'],
-            'raised $3M; 3M users; Colgate University': [],   # 3M stays $MMM only: '$3M' is money
+            'raised $3M; 3M users; Colgate University': [],
         })
 
     def test_generic_title_case_names(self):
@@ -389,16 +385,15 @@ class AuditTest(unittest.TestCase):
         linker = build_dictionary(universe_rows(), CFG)
         words = {'apple', 'oracle', 'target', 'ford', 'lucid', 'zzz', 'snow', 'hood'}
         report = audit(linker, words, acronyms={'IBM', 'CEO'})
-        # Target is stoplisted, Ford is a curated alias (a deliberate choice): neither is reported.
         self.assertEqual(report['single_word_names'], [('Apple', 'AAPL'), ('Lucid', 'LCID'),
                                                        ('Oracle', 'ORCL')])
         self.assertEqual(report['bare_symbols'], ['HOOD', 'IBM', 'SNOW'])
-        self.assertIn(('Lockheed', 'LMT'), report['curated_missing'])   # LMT not in the fixture
+        self.assertIn(('Lockheed', 'LMT'), report['curated_missing'])
         self.assertNotIn(('Google', 'GOOGL'), report['curated_missing'])
         multi = audit(linker, {'bank', 'of', 'america', 'home', 'depot', 'morgan', 'stanley'})
         self.assertIn(('Bank of America', 'BAC'), multi['multi_word_names'])
         self.assertIn(('Home Depot', 'HD'), multi['multi_word_names'])
-        self.assertNotIn(('Morgan Stanley', 'MS'), multi['multi_word_names'])   # curated
+        self.assertNotIn(('Morgan Stanley', 'MS'), multi['multi_word_names'])
 
 
 class DictionaryCacheTest(IntelDbTestCase):
@@ -478,7 +473,7 @@ class LinkItemsTest(IntelDbTestCase):
         self.assertFalse(first.ok)
         self.assertIn('x:2', first.errors[0])
         self.assertEqual(first.saved, 2)
-        self.assertIsNotNone(get(self.db, Item, item_id='x:2').linked_at)   # not retried forever
+        self.assertIsNotNone(get(self.db, Item, item_id='x:2').linked_at)
         self.assertEqual(get(self.db, Item, item_id='x:3').tickers, ['AAPL'])
         again = link_items(self.db, SMALL)
         self.assertEqual((again.ok, again.saved), (True, 0))
@@ -501,7 +496,7 @@ class LinkItemsTest(IntelDbTestCase):
 
     def test_small_universe_fails_without_marking(self):
         save_items(self.db, [item(1, '$NVDA')])
-        result = link_items(self.db, DEFAULTS)            # 160 symbols < min_universe 500
+        result = link_items(self.db, DEFAULTS)
         self.assertFalse(result.ok)
         self.assertIn('universe', result.errors[0])
         self.assertEqual(result.saved, 0)
@@ -509,8 +504,6 @@ class LinkItemsTest(IntelDbTestCase):
 
 
 class PrecisionRecallTest(unittest.TestCase):
-    """Micro precision/recall over the hand-labelled sample (labels fixed before tuning)."""
-
     def test_precision_recall(self):
         linker = build_dictionary(universe_rows(), CFG)
         samples = json.loads((FIXTURES / 'labeled_sample.json').read_text())['samples']
@@ -527,14 +520,8 @@ class PrecisionRecallTest(unittest.TestCase):
 
 
 class PrecisionGateTest(unittest.TestCase):
-    """The real precision gate: the full 2026-12-13 universe snapshot against adversarial lines
-    (review corpora: macro, crypto, code, Chinese, Title-Case, acronym traps), labelled before the
-    fixes. Each class has an FP budget; the budgets are today's residue, named in FP_ACCEPTED."""
-
-    # Accepted residue: 'Red Cat Signals Bearish Reversal' (RCAT, a real Title-Case name),
-    # 'Intel: the Fed is about to pivot' (INTC), 'APP of the day' (APP kept bare for AppLovin).
     FP_BUDGET = {'titlecase': 2, 'bare_traps': 1}
-    MIN_TP = 130                       # of 139 labelled mentions; today 133
+    MIN_TP = 130
 
     def setUp(self):
         tickers._cache.clear()

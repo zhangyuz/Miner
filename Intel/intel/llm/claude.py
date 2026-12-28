@@ -1,27 +1,9 @@
-"""Claude adapter for ``LLMClient`` on the official ``anthropic`` SDK.
-
-- Credentials: the zero-arg ``anthropic.Anthropic()`` when ``ANTHROPIC_API_KEY`` is set; otherwise the
-  client is unavailable and every call returns ``Outcome.UNAVAILABLE`` without touching the network.
-- Structured output: ``output_config.format`` built by the SDK's own ``transform_schema`` (the body
-  ``messages.parse()`` sends). Not ``parse()`` itself: it validates text inside its response parser, so
-  a refusal or a ``max_tokens`` cut would raise before ``stop_reason`` could be read and its usage would
-  be lost. Here ``stop_reason`` is checked first, then the final text is validated.
-- Synchronous calls go through the beta endpoint with the server-side refusal fallback
-  (``fallbacks="default"``); the Batches API rejects ``fallbacks`` so batch requests never carry it.
-- Thinking: never sent (adaptive by default on Haiku/Opus 5.5; ``budget_tokens`` and ``disabled`` are
-  400s there); depth comes from ``output_config.effort`` per purpose.
-- The stable system prompt carries the cache breakpoint; the volatile item/prompt is the user turn.
-- Requests that cost money (messages, batch create) are sent once: the API takes no idempotency key,
-  so an SDK resend after a timeout could be billed twice. Reads (retrieve, results, list) keep the SDK
-  retries. 429/529 surface as ``rate_limited``; this client then backs off that model for its life.
-- A lost reply (timeout, dropped connection) may still be billed: a conservative estimate is booked so
-  the daily caps keep binding.
-- A batch create is recorded before it is sent (``LlmBatch`` status ``submitting``), so a lost reply, a server
-  error or a crash leaves its items in flight; only a refusal (4xx, 529) frees them at once. The batch the
-  server may have made is looked for among the batches created since that we have no record of, by creation
-  time and request count, at once and on every collect run. It is adopted only when it fits one such
-  submission and that one fits nothing else; when no batch fits and none can appear any more, the items go
-  back to the queue.
+"""- Not ``messages.parse()``: it raises on a refusal or a cut answer before ``stop_reason`` and the usage can be read.
+- Requests that cost money are sent once, because the API has no idempotency key. After a lost reply a conservative
+  estimate is booked, so that the daily caps keep binding.
+- A batch is recorded before it is sent. After a lost reply it is looked for by creation time and request count, and
+  adopted only when it fits exactly one submission.
+- The Batches API rejects ``fallbacks``; ``budget_tokens`` and disabled thinking are 400s on Haiku and Opus 5.5.
 """
 from __future__ import annotations
 
@@ -76,8 +58,6 @@ def _usage(usage: Any) -> TokenUsage:
 
 
 def _usage_by_model(usage: Any, requested: str) -> dict[str, TokenUsage]:
-    """Usage per model that ran. With ``usage.iterations`` (e.g. a server-side fallback) every
-    entry is counted under its own model (the requested one when it names none)."""
     iterations = getattr(usage, 'iterations', None)
     if not iterations:
         return {requested: _usage(usage)}
@@ -89,7 +69,6 @@ def _usage_by_model(usage: Any, requested: str) -> dict[str, TokenUsage]:
 
 
 def _final_text(content: Sequence[Any]) -> str:
-    """Text of the model that finished: everything after the last ``fallback`` block."""
     start = 0
     for i, block in enumerate(content):
         if block.type == 'fallback':
@@ -98,7 +77,6 @@ def _final_text(content: Sequence[Any]) -> str:
 
 
 def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str, str | None]:
-    """(outcome, value, error, refusal category) of one response; stop_reason before content."""
     stop = message.stop_reason
     if stop == 'refusal':
         details = getattr(message, 'stop_details', None)
@@ -113,8 +91,6 @@ def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str, st
 
 
 def _upper_bound_usage(params: dict) -> TokenUsage:
-    """Conservative token estimate of one request: a token covers at least one byte of the request
-    body, and output (thinking included) stops at ``max_tokens``."""
     body = json.dumps(params, ensure_ascii=False, default=str).encode()
     return TokenUsage(input_tokens=len(body) + REQUEST_OVERHEAD_TOKENS,
                       output_tokens=params['max_tokens'])
@@ -152,14 +128,11 @@ def _api_failure(exc: anthropic.AnthropicError) -> tuple[Outcome, str]:
 
 
 def _refused(exc: anthropic.AnthropicError) -> bool:
-    """Whether the server certainly did not do what was asked."""
     return isinstance(exc, anthropic.APIStatusError) and (
         exc.status_code < 500 or isinstance(exc, anthropic.OverloadedError))
 
 
 class ClaudeClient:
-    """``LLMClient`` on Claude. ``sdk`` is injected in tests; production builds it from the env."""
-
     def __init__(self, db: Database, settings: IntelSettings, sdk: Any | None = None):
         if sdk is None and os.environ.get(API_KEY_ENV):
             runtime = settings.llm_runtime
@@ -176,7 +149,6 @@ class ClaudeClient:
         return self._sdk is not None
 
     def _gate(self, purpose: str, now: datetime) -> tuple[Outcome, str] | None:
-        """Why no request may be sent now, or None. Purpose errors are programming errors."""
         if purpose not in PURPOSES:
             raise ValueError(f'unknown LLM purpose {purpose!r}')
         if not self.available:
@@ -248,7 +220,6 @@ class ClaudeClient:
         return next((batch.submitted_at for batch in self._open_batches()), None)
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
-        """Filter first, then gate: nothing to send is OK whatever the budget (same as FakeLLM)."""
         now = utcnow()
         model = self._settings.llm.model_for(ANNOTATE)
         flying = self.in_flight()
@@ -302,9 +273,6 @@ class ClaudeClient:
 
     def _lost_submit(self, submission: LlmBatch, requests: list[dict], item_ids: list[str], skipped: list[str],
                      failed: list[ItemAnnotation], exc: anthropic.AnthropicError) -> BatchSubmit:
-        """A batch create that may have made a batch we were not told about: look for it, so its items are not
-        sent (and billed) twice. With no reply at all its estimate is booked; after a server error the batch
-        books its real usage if it turns up."""
         if isinstance(exc, anthropic.APIConnectionError):
             sent_at = submission.submitted_at
             estimate = sum((_upper_bound_usage(r['params']) for r in requests), TokenUsage())
@@ -319,11 +287,6 @@ class ClaudeClient:
                            error=_api_failure(exc)[1])
 
     def _resolve_submissions(self) -> tuple[dict[str, str], str]:
-        """Settle the submissions whose batch id we never learned. Returns those that found their batch (submission
-        id -> batch id) and why the batch list could not be read ('' when it was).
-        One that no batch fits is forgotten (its items are free again) once the server can no longer
-        make its batch. The others stay open: the batch list could not be read, the batch may still appear, or
-        more than one batch or submission fits."""
         lost = find(self._db, LlmBatch, {'purpose': ANNOTATE, 'status': 'submitting'}, sort=[('submitted_at', 1)])
         if not lost:
             return {}, ''
@@ -357,7 +320,6 @@ class ClaudeClient:
         return out, ''
 
     def _creation_window(self) -> timedelta:
-        """How long after its submission a batch can still be created, by the server's clock."""
         return timedelta(seconds=self._settings.llm_runtime.request_timeout_s) + BATCH_CLOCK_SKEW
 
     def _fits(self, submission: LlmBatch, batch: Any) -> bool:
@@ -366,12 +328,6 @@ class ClaudeClient:
                 and -BATCH_CLOCK_SKEW <= after <= self._creation_window())
 
     def collect_annotations(self) -> list[BatchCollect]:
-        """Deliver every ended, un-acked batch (at least once) and poll running ones.
-
-        Each batch is handled on its own: an unexpected error (Mongo, an unpriced model) is logged
-        on that batch, which stays open and is retried next run, and the run moves on; only a 429/529
-        ends the run early. Submissions that should be settled by now and cannot be come first.
-        """
         if not self.available:
             return []
         now = utcnow()
@@ -416,7 +372,6 @@ class ClaudeClient:
             log.exception('llm batch %s: could not record error', rec.batch_id)
 
     def _collect_one(self, rec: LlmBatch, now: datetime) -> tuple[BatchCollect | None, bool]:
-        """(result to deliver or None, stop the run) for one open batch."""
         rt = self._settings.llm_runtime
         age_s = (now - rec.submitted_at).total_seconds()
         if rec.status == 'submitting':
@@ -466,18 +421,10 @@ class ClaudeClient:
         return BatchCollect(rec.batch_id, 'failed', results, error)
 
     def _read_results(self, rec: LlmBatch) -> dict[str, Any]:
-        """An ended batch's results keyed by custom_id. Raises the SDK's errors."""
         return {entry.custom_id: entry.result
                 for entry in self._sdk.messages.batches.results(rec.batch_id)}
 
     def _collect_ended(self, rec: LlmBatch, by_id: dict[str, Any], now: datetime) -> BatchCollect:
-        """Map an ended batch's results and book its usage once; it stays open until acked.
-
-        Item errors of a capacity or server type are reported RATE_LIMITED so callers do not count
-        them as a failed attempt; the other result types (expired, canceled) are FAILED with the type
-        as their error. Usage is booked, then marked booked: a crash between the two re-books
-        on the next read (an over-count, the safe side for caps); the store has no conditional set to
-        make the pair atomic."""
         results: list[ItemAnnotation] = []
         usage = TokenUsage()
         billed = 0

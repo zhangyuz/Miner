@@ -1,10 +1,3 @@
-"""Intel Celery tasks and the spec §3.3 schedule table (ET; Celery timezone America/Toronto).
-
-``ingest`` tasks run on queue ``intel_ingest``, ``process`` tasks on ``intel_process``, ``media`` tasks on
-``intel_media`` (routes in ``minerworkers.celeryconfig``). The table is built from ``settings.cadence``/
-``settings.runtime`` when the intel beat starts; US market holidays count as weekdays (the stages
-themselves find no new bars).
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,12 +15,6 @@ WEEKEND = 'sat,sun'
 
 
 class UtcCrontab(crontab):
-    """A crontab read in UTC, whatever the Celery app's timezone (America/Toronto).
-
-    Beat passes ``now`` and ``last_run_at`` aware in the app timezone. celery 5.7 converts them
-    to ``tz``; 5.6.3 (pinned in uv.lock for the container) matches the fields against whatever
-    timezone they carry, so both are converted to UTC here before the crontab arithmetic.
-    """
     tz = timezone.utc
 
     def now(self) -> datetime:
@@ -43,7 +30,6 @@ Schedule = crontab | timedelta
 
 @dataclass(frozen=True)
 class Entry:
-    """One beat entry; a run still queued ``expires_s`` after its slot is dropped (the next one is due)."""
     name: str
     task: Task
     schedule: Schedule
@@ -61,7 +47,6 @@ def _hours(hours) -> str:
 
 
 def _every(minutes: int) -> Schedule:
-    """Aligned crontab when ``minutes`` divides the hour or the day, else a plain interval."""
     if minutes < 60 and 60 % minutes == 0:
         return crontab(minute=f'*/{minutes}')
     if minutes % 60 == 0 and 24 % (minutes // 60) == 0:
@@ -88,7 +73,6 @@ def _daily_utc(hhmm: str) -> UtcCrontab:
 
 
 def _x_entries(settings: IntelSettings, expires) -> list[Entry]:
-    """X: every ``x_peak_minutes`` in [start, end) ET on weekdays, every ``x_offpeak_minutes`` otherwise."""
     c = settings.cadence
     if c.x_peak_start_hour >= c.x_peak_end_hour:
         raise ValueError(f'X peak hours {c.x_peak_start_hour}-{c.x_peak_end_hour} are empty')
@@ -109,9 +93,6 @@ def _x_entries(settings: IntelSettings, expires) -> list[Entry]:
 
 
 def build_schedules(settings: IntelSettings) -> list[Entry]:
-    """The §3.3 schedule table. Enrichment is chained after each ingest round that saved items,
-    with ``intel-enrich`` as a backstop; the close report is chained after each after-close round, with retries after
-    the last one; GDELT runs once a day at a UTC time."""
     c, r = settings.cadence, settings.runtime
 
     def expires(minutes: int) -> int:
@@ -154,7 +135,6 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
 
 
 def register_schedules(sender, settings: IntelSettings) -> int:
-    """Add every entry to the Celery app's beat schedule. Returns the number added."""
     entries = build_schedules(settings)
     for e in entries:
         sender.add_periodic_task(e.schedule, e.task.s(), name=e.name, expires=e.expires_s)

@@ -1,4 +1,3 @@
-"""Per-source outcomes of one collector round."""
 from __future__ import annotations
 
 import logging
@@ -10,10 +9,6 @@ from intel.redact import redact_urls
 
 @dataclass
 class SourceTally:
-    """A collector round is ok when any source succeeded: then the failed sources become one
-    fixed-text skipped ``note`` (their keys and errors go to ``logger`` only), so one dead feed
-    neither marks the collector down nor mails per-source text. A round where every source
-    failed fails with each source's error."""
     note: str
     logger: logging.Logger
     successes: int = 0
@@ -23,7 +18,6 @@ class SourceTally:
         self.successes += 1
 
     def failure(self, error: str) -> None:
-        """``error`` names the source (``<key>: <cause>``); URL secrets are removed."""
         error = redact_urls(error)
         self.logger.warning('source failed: %s', error)
         self.failures.append(error)

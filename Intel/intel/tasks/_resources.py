@@ -1,17 +1,3 @@
-"""Heavy objects of the enrich worker, one each per process (``intel_process``, prefork child).
-
-Nothing is built at import or in the prefork parent: each getter builds on first use, in the
-process that calls it. Every cached object remembers the pid that built it; a different pid (an
-object inherited across a fork) is discarded and rebuilt, so no ONNX session, Qdrant connection
-or dictionary is ever shared between processes. A changed config builds a new one as well.
-
-- ``embedder``: ``FastEmbedder`` (the model itself loads on its first ``embed`` call), with
-  onnxruntime's CPU memory arena off by default (``runtime.embed_mem_arena``).
-- ``vector_store``: ``VectorStore`` on ``qdrant_url(cfg.qdrant_url)`` (env ``INTEL_QDRANT_URL``
-  wins), ``ensure_collections()`` once; a failure is not cached, the next round retries.
-- ``linker``: the ticker ``Linker``, rebuilt when older than ``runtime.linker_max_age_hours``; a
-  rebuild below ``tickers.min_universe`` symbols is not kept (the previous one stays in use).
-"""
 from __future__ import annotations
 
 import functools
@@ -40,7 +26,6 @@ _held: dict[str, _Held] = {}
 
 
 def reset() -> None:
-    """Forget every cached object (tests)."""
     _held.clear()
 
 
@@ -68,8 +53,6 @@ def _fast_embedder(cfg: EmbedCfg, mem_arena: bool = False):
 
 def embedder(cfg: EmbedCfg, mem_arena: bool = False,
              factory: Callable[[EmbedCfg], Any] | None = None):
-    """This process's embedder for ``cfg``; ``mem_arena`` = onnxruntime's CPU memory arena
-    (``runtime.embed_mem_arena``). Per-call values (batch_size) follow the config without a reload."""
     key = (tuple(getattr(cfg, f) for f in _EMBED_FIELDS_THAT_RELOAD_THE_MODEL), mem_arena)
     held = _current('embedder', key)
     if held:
@@ -85,7 +68,6 @@ def _connect(url: str, dim: int, timeout: int):
 
 
 def vector_store(cfg: EmbedCfg, connect: Callable[[str, int, int], Any] | None = None):
-    """This process's vector store, collections ensured. Raises when Qdrant is unreachable."""
     from intel.store.vectors import qdrant_url   # pylint: disable=import-outside-toplevel
     key = (qdrant_url(cfg.qdrant_url), cfg.dim, cfg.qdrant_timeout_s)
     held = _current('vector_store', key)
@@ -101,8 +83,6 @@ def vector_store(cfg: EmbedCfg, connect: Callable[[str, int, int], Any] | None =
 
 
 def drop_vector_store() -> None:
-    """Forget (and close) this process's store, e.g. after a failed embed round: the next round
-    reconnects and ensures the collections again (Qdrant restarted, alias swapped)."""
     held = _held.pop('vector_store', None)
     if held is not None and held.pid == os.getpid():
         _close(held.obj)
@@ -122,9 +102,6 @@ def _build_dictionary(db: Database, cfg):
 
 def linker(db: Database, settings: IntelSettings, now: datetime | None = None,
            build: Callable[[Database, Any], Any] | None = None):
-    """This process's ticker linker, rebuilt from ``db`` when older than the configured age. A rebuild
-    from an empty or partial ticker collection (being refilled) is not kept: linking goes on with the
-    previous dictionary, or ``link_items`` fails without one; either way the next round rebuilds."""
     now = now or utcnow()
     cfg = settings.tickers
     held = _current('linker', cfg)

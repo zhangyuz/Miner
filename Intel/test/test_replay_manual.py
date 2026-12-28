@@ -1,4 +1,3 @@
-"""Replay themes saved by hand from a browser: the URLs to open and the import into the GDELT cache (no network)."""
 import io
 import json
 import os

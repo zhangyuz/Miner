@@ -1,4 +1,3 @@
-"""dataminer.intel_read on synthetic data written through intel.store (WP7.3/7.4 read layer)."""
 from __future__ import annotations
 
 import inspect
@@ -43,7 +42,6 @@ class IntelReadTest(IntelDbTestCase):
         self.assertEqual([i.item_id for i in ir.latest_items(self.db, kind='news').items], ['rss:feed-a:abc'])
         self.assertEqual([i.item_id for i in ir.latest_items(self.db, ticker='$nvda').items], ['x:1002', 'x:1001'])
         self.assertEqual([i.item_id for i in ir.latest_items(self.db, ticker='BRK-B').items], ['rss:feed-a:abc'])
-        # since is exclusive; an aware bound is converted to UTC.
         since = (S.BASE + timedelta(minutes=30)).replace(tzinfo=UTC).astimezone(timezone(timedelta(hours=-5)))
         self.assertEqual([i.item_id for i in ir.latest_items(self.db, since=since).items],
                          ['yt:vid0001', 'rss:feed-a:abc'])
@@ -130,10 +128,9 @@ class IntelReadTest(IntelDbTestCase):
         self.assertEqual([s.story_id for s in view.stories], [S.ST_AI])
         self.assertEqual([t.theme_id for t in view.themes], [S.TH_AI])
         brk = ir.ticker_view(self.db, 'BRK-B')
-        self.assertEqual(brk.symbol, 'BRK.B')            # the form the pipeline stored
+        self.assertEqual(brk.symbol, 'BRK.B')
         self.assertEqual(([s.story_id for s in brk.stories], [t.theme_id for t in brk.themes]),
                          ([S.ST_INS], [S.TH_INS]))
-        # TSM is only in the merged theme's basket: the answer is its survivor, not the merged theme.
         self.assertEqual([t.theme_id for t in ir.ticker_view(self.db, 'tsm').themes], [S.TH_AI])
         empty = ir.ticker_view(self.db, 'ZZZZ')
         self.assertEqual((empty.symbol, empty.items, empty.stories, empty.themes), ('ZZZZ', [], [], []))
@@ -142,7 +139,7 @@ class IntelReadTest(IntelDbTestCase):
         self.db.intel_theme.update_one({'theme_id': S.TH_AI}, {'$set': {'status': 'merged', 'merged_into': S.TH_INS}})
         self.assertEqual([t.theme_id for t in ir.ticker_view(self.db, 'TSM').themes], [S.TH_INS])
         self.db.intel_theme.update_one({'theme_id': S.TH_INS}, {'$set': {'status': 'merged', 'merged_into': S.TH_OLD}})
-        self.assertEqual(ir.ticker_view(self.db, 'TSM').themes, [])     # a cycle has no survivor
+        self.assertEqual(ir.ticker_view(self.db, 'TSM').themes, [])
 
     def test_calls_filters(self):
         self.assertEqual([c.trade_date for c in ir.list_calls(self.db)], ['20261210', '20261209', '20261201'])
@@ -159,17 +156,14 @@ class IntelReadTest(IntelDbTestCase):
 
         result = ir.search(self.db, 'datacenter', now=S.NOW)
         self.assertEqual(result.mode, 'keyword')
-        # The 40-day-old item is outside the default 30-day window.
         self.assertEqual(ids(result), (['yt:vid0001', 'x:1001'], [], [S.TH_AI]))
         self.assertIn('x:1003', ids(ir.search(self.db, 'datacenter', days=60, now=S.NOW))[0])
         self.assertEqual(ids(ir.search(self.db, 'DATACENTER guidance', now=S.NOW)), (['x:1001'], [], []))
         self.assertEqual(ids(ir.search(self.db, '算力', now=S.NOW)), (['x:1002'], [], [S.TH_AI]))
         self.assertEqual(ids(ir.search(self.db, '伯克希尔', now=S.NOW)),
                          (['rss:feed-a:abc'], [S.ST_INS], []))
-        # Metacharacters are literal: "(S&P" matches the tweet, ".*" matches nothing.
         self.assertEqual(ids(ir.search(self.db, '(S&P 500)', now=S.NOW))[0], ['x:1002'])
         self.assertEqual(ids(ir.search(self.db, '.*', now=S.NOW)), ([], [], []))
-        # A cashtag also matches linked tickers (the news text never says "BRK").
         self.assertEqual(ids(ir.search(self.db, '$BRK.B', now=S.NOW)),
                          (['rss:feed-a:abc'], [S.ST_INS], [S.TH_INS]))
         aware_now = S.NOW.replace(tzinfo=UTC)
@@ -199,14 +193,13 @@ class IntelReadTest(IntelDbTestCase):
             ir.latest_items(self.db, limit=ir.limits.MAX_LIMIT + 1)
 
     def _undated_round(self, fetched_at, n=5, prefix='rss:feed-b:'):
-        """One RSS round without usable dates: every item shares published_at (= fetch time)."""
         items = [Item(item_id=f'{prefix}{i}', kind='news', source_key='rss:feed-b', published_at=fetched_at,
                       fetched_at=fetched_at, text=f'undated {i}', date_estimated=True) for i in range(n)]
         save_items(self.db, items)
         return [i.item_id for i in items]
 
     def test_browse_pages_split_a_timestamp_tie(self):
-        ids = self._undated_round(S.BASE + timedelta(minutes=45))     # between x:1002 and rss:feed-a:abc
+        ids = self._undated_round(S.BASE + timedelta(minutes=45))
         seen, cursor = [], None
         while True:
             page = ir.latest_items(self.db, limit=2, before=cursor and cursor.at,
@@ -218,7 +211,7 @@ class IntelReadTest(IntelDbTestCase):
         everything = [i.item_id for i in ir.latest_items(self.db, limit=ir.limits.MAX_LIMIT).items]
         self.assertEqual(seen, everything)
         self.assertEqual(len(seen), len(set(seen)))
-        self.assertEqual(seen[2:7], sorted(ids, reverse=True))      # tie broken by item_id, newest first
+        self.assertEqual(seen[2:7], sorted(ids, reverse=True))
         with self.assertRaises(ir.InvalidQuery) as ctx:
             ir.latest_items(self.db, before_id='x:1')
         self.assertEqual(ctx.exception.field, 'before_id')
@@ -227,15 +220,13 @@ class IntelReadTest(IntelDbTestCase):
         now = S.NOW
         first = ir.items_fetched_since(self.db, fetched_since=S.BASE, limit=3, now=now)
         self.assertEqual(first.order, 'fetched_asc')
-        # x:1001 was fetched at BASE+1min, so it is after BASE; the 40-day-old tweet is not.
         self.assertEqual([i.item_id for i in first.items], ['x:1001', 'x:1002', 'rss:feed-a:abc'])
         cursor = first.next_cursor
-        # A late arrival: published long ago (outside any `since` window), fetched now; plus a tied round.
         late = Item(item_id='x:2001', kind='tweet', source_key='x:list-synthetic', published_at=S.BASE - timedelta(days=3),
                     fetched_at=now - timedelta(minutes=10), text='late backfill')
         save_items(self.db, [late])
         tied = self._undated_round(now - timedelta(minutes=10), n=3, prefix='rss:feed-c:')
-        fresh = self._undated_round(now - timedelta(seconds=5), n=1, prefix='rss:feed-d:')   # not settled yet
+        fresh = self._undated_round(now - timedelta(seconds=5), n=1, prefix='rss:feed-d:')
         seen = []
         while True:
             page = ir.items_fetched_since(self.db, fetched_since=cursor.at, fetched_since_id=cursor.item_id,
@@ -268,7 +259,7 @@ class IntelReadTest(IntelDbTestCase):
             with self.subTest(q=repr(q)), self.assertRaises(ir.InvalidQuery) as ctx:
                 ir.search(self.db, q, now=S.NOW)
             self.assertEqual(ctx.exception.field, 'q')
-        far = datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=5)))     # UTC would be year 0
+        far = datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=5)))
         for field, call in {'since': lambda: ir.latest_items(self.db, since=far),
                             'before': lambda: ir.latest_items(self.db, before=far),
                             'since ': lambda: ir.list_stories(self.db, since=far),
@@ -300,8 +291,6 @@ class _ReplySizes(monitoring.CommandListener):
 
 
 class LargeTextTest(IntelDbTestCase):
-    """Item lists cut text in MongoDB: a transcript never travels to the reader whole."""
-
     BIG = '英伟达' * 200_000
 
     def setUp(self):
@@ -344,8 +333,6 @@ class LargeTextTest(IntelDbTestCase):
 
 
 class _SlowCursor:
-    """Stands in for a pymongo cursor whose documents take a while to arrive."""
-
     def __init__(self, gauge):
         self.gauge = gauge
 
@@ -369,8 +356,6 @@ class _SlowCursor:
 
 
 class ConcurrencyGateTest(IntelDbTestCase):
-    """Intel reads share the production MongoDB with the daily chain: at most two queries at once."""
-
     def test_at_most_two_queries_run_at_once(self):
         gauge = {'lock': threading.Lock(), 'now': 0, 'peak': 0}
         db = mock.MagicMock()

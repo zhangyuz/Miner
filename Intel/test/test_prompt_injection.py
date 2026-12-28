@@ -1,5 +1,3 @@
-"""Web text pasted into prompts cannot open or close the prompt's tags, and every system prompt that
-receives web text says it is data, never instructions (review_C M6, review_B M6)."""
 import unittest
 from datetime import datetime
 

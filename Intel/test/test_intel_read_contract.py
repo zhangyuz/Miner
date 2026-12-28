@@ -1,11 +1,3 @@
-"""Guards of the read-only intel access (WP7.3/7.4).
-
-1. Every view of ``dataminer.intel_read`` agrees with its ``intel.contracts`` model: same field names
-   (except the declared OMITTED/DERIVED ones), same values after a round trip of fully populated
-   contracts, optional where the contract is optional, same enum value sets and symbol rules.
-2. minerservice and MinerMCP never import ``intel`` and the read modules never write.
-3. The GitHub Pages export (Maintainer) cannot carry intel data.
-"""
 from __future__ import annotations
 
 import ast
@@ -44,7 +36,6 @@ WRITE_METHODS = frozenset({
 
 
 def _full_contracts() -> list[BaseModel]:
-    """The seed documents whose every optional field is populated."""
     docs = S.documents()
     pick = lambda name, key, value: next(d for d in docs[name] if d[key] == value)  # noqa: E731
     item = C.Item.model_validate(pick('intel_item', 'item_id', 'x:1001'))
@@ -61,8 +52,6 @@ _CONTRACT_OF = {view: contract for view, contract in VIEWS.items()}
 
 
 def _shape(tp: Any) -> Any:
-    """A comparable type shape: enums and literals are str, UtcDatetime/UtcTime are datetime, constrained
-    aliases are their base type, views stand for the contract they mirror."""
     origin = get_origin(tp)
     if origin is Annotated:
         return _shape(get_args(tp)[0])
@@ -82,7 +71,6 @@ def _shape(tp: Any) -> Any:
 
 
 def _plain(value: Any) -> Any:
-    """Comparable form: models to dicts, datetimes to naive UTC."""
     if isinstance(value, BaseModel):
         return {k: _plain(getattr(value, k)) for k in type(value).model_fields}
     if isinstance(value, datetime):
@@ -95,7 +83,6 @@ def _plain(value: Any) -> Any:
 
 
 def _same(view_value: Any, contract_value: Any) -> bool:
-    """Equal on every key the view keeps (nested views may omit contract keys)."""
     if isinstance(view_value, dict) and isinstance(contract_value, dict):
         return all(k in contract_value and _same(v, contract_value[k]) for k, v in view_value.items())
     if isinstance(view_value, list) and isinstance(contract_value, list):
@@ -138,7 +125,7 @@ class ViewContractTest(unittest.TestCase):
         for obj in full:
             view = next(v for v, c in VIEWS.items() if c is type(obj))
             with self.subTest(view=view.__name__):
-                stored = obj.model_dump(mode='python')          # what intel.store writes (enum values)
+                stored = obj.model_dump(mode='python')
                 stored['_id'] = 'mongo-object-id'
                 parsed = view.model_validate(stored)
                 for name in set(view.model_fields) - view.DERIVED:
@@ -199,7 +186,6 @@ class DependencyAndWriteGuardTest(unittest.TestCase):
                          else [node.module or ''] if isinstance(node, ast.ImportFrom) and not node.level else [])
                 for name in names:
                     self.assertFalse(name == 'intel' or name.startswith('intel.'), f'{path.name} imports {name}')
-        # Import every service module with ``intel`` unimportable.
         code = ('import importlib.abc, sys\n'
                 'class Block(importlib.abc.MetaPathFinder):\n'
                 '    def find_spec(self, name, path=None, target=None):\n'
@@ -224,7 +210,6 @@ class DependencyAndWriteGuardTest(unittest.TestCase):
 
 
 class PagesExportTest(unittest.TestCase):
-    """Maintainer pushes ``StkGuru/public/api/v1/data`` to the public repo hourly (GitHub Pages)."""
     EXPORTERS = {'_export_market_pe', '_export_market_breadth', '_export_ohlcvw', '_export_static_json'}
     DATA_DIRS = {'market_pe', 'mbs', 'ohlcvw', 'wedge_pop'}
 

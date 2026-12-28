@@ -1,5 +1,3 @@
-"""WP8.1: the offline end-to-end corpus is complete, parseable by the real adapters and agrees
-with its answer key (``fixtures/wp8.1/key.json``)."""
 from __future__ import annotations
 
 import asyncio
@@ -39,7 +37,7 @@ from _intel_testdb import IntelDbTestCase
 HERE = Path(__file__).resolve().parent
 CORPUS = HERE / 'fixtures' / 'wp8.1'
 GENERATOR = CORPUS / 'generate.py'
-INPUTS = {'generate.py', 'noise_lines.txt'}          # generator inputs, not outputs
+INPUTS = {'generate.py', 'noise_lines.txt'}
 MODELS = Path(os.path.expanduser(DEFAULTS.embed.cache_dir))
 
 
@@ -67,8 +65,6 @@ def _at(value: str) -> datetime:
 
 
 class _FakeTimeline:
-    """twscrape API stand-in: ``list_timeline_raw`` yields one round's recorded pages."""
-
     def __init__(self, pages: list[dict]):
         self.pages = pages
 
@@ -79,7 +75,6 @@ class _FakeTimeline:
 
 @cache
 def x_replay() -> dict:
-    """Replay every round through the real ``collect_list`` with a cursor, like the collector."""
     items: dict[str, Item] = {}
     authors: set[str] = set()
     per_round: dict[str, int] = defaultdict(int)
@@ -101,7 +96,6 @@ def x_replay() -> dict:
                         items[item.item_id] = item
                         per_round[rnd['id']] += 1
                 authors.update(a.username for a in tweet_authors(tweet, now))
-    # A repeated last round (second e2e run) finds nothing new.
     last = manifest()['rounds'][-1]
     repeat = {lid: asyncio.run(collect_list(_FakeTimeline(_json(rel)['pages']), lid, cursors[lid],
                                             DEFAULTS.x.page_limit)).new
@@ -124,7 +118,6 @@ def news_replay() -> dict[str, Item]:
 
 @cache
 def youtube_items() -> dict[str, Item]:
-    """Final video items: transcript when there is one, else the description (no_transcript)."""
     videos: dict[str, YoutubeVideo] = {}
     transcripts = _json(manifest()['transcripts'])
     for rnd in manifest()['rounds']:
@@ -190,7 +183,6 @@ class TestGenerator(unittest.TestCase):
         self.assertLess(total, 3_000_000)
 
     def test_nothing_private(self):
-        """Invented identities only: syn_ handles, 7000... list ids, UCsyn channels, example hosts."""
         for s in sources().values():
             kind, ident = s.key.split(':', 1)
             if kind == 'xlist':
@@ -234,7 +226,6 @@ class TestRawFormats(unittest.TestCase):
         self.assertEqual(replay['authors'], {it['author'] for it in tweets.values()})
 
     def test_x_layouts_covered(self):
-        """Both tweet layouts (legacy and legacy=null) and both overlap placements occur."""
         layouts = x_replay()['layouts']
         self.assertTrue({True, False} <= {v2 for v2, _ in layouts})
         self.assertTrue({'mixed', 'separate'} <= {o for _, o in layouts})
@@ -308,8 +299,6 @@ class TestRawFormats(unittest.TestCase):
 
 
 class _Transcripts:
-    """youtube-transcript-api stand-in serving transcripts.json at the replay clock."""
-
     def __init__(self, data: dict):
         self.data = data
         self.now = datetime.min
@@ -330,7 +319,6 @@ class _Transcripts:
 
 
 def without_speech(settings):
-    """The corpus has no sound: its videos wait for their subtitles, however late."""
     speech = settings.youtube.speech.model_copy(update={'enabled': False})
     return settings.model_copy(update={'youtube': settings.youtube.model_copy(update={'speech': speech})})
 
@@ -428,7 +416,6 @@ class TestKey(unittest.TestCase):
         self.assertTrue(all(key()['items'][b['item_id']]['story'] == k['story'] for b in k['burst']))
 
     def test_no_other_breaking_bursts(self):
-        """Apart from the planted story, no story or noise group reaches the author rule."""
         cfg = DEFAULTS.story
         groups: dict[str, list] = defaultdict(list)
         for it in key()['items'].values():
@@ -447,7 +434,7 @@ class TestKey(unittest.TestCase):
         day2 = [it for it in items if _day(it) == 'day2']
         self.assertTrue(all(it.get('list') == '7000000000000000002' or it.get('feed') == 'rss:syn_power'
                             for it in day1))
-        self.assertGreaterEqual(len({it['story'] for it in day1}), 8)    # 5 = discovery minimum
+        self.assertGreaterEqual(len({it['story'] for it in day1}), 8)
         self.assertGreaterEqual(len({it['author'] for it in day1}), DEFAULTS.theme.min_authors)
         self.assertGreater(len(day2), 1.5 * len(day1))
         self.assertTrue(any(it.get('list') == '7000000000000000001' for it in day2))
@@ -526,7 +513,6 @@ class TestRecordedLlm(unittest.TestCase):
         self.assertEqual({r.outcome for r in results}, {Outcome.OK})
 
     def test_llm_only_hints(self):
-        """Some hints the linker cannot see (Chinese names), some it must reject (NVO)."""
         lk = linker()
         extra = {s for it in key()['items'].values() for s in set(it['tickers_llm']) - set(it['tickers'])}
         self.assertIn('NVO', extra)
@@ -614,7 +600,7 @@ class TestPriceStory(IntelDbTestCase):
         self.assertLess(fading.rs_spy_5d, 0)
         self.assertLess(fading.rs_change, 0)
         early = price_confirmation(self.db, self._basket('ai_nuclear'), '20261124', DEFAULTS.price)
-        self.assertLess(early.rs_spy_20d, 0)          # ten sessions earlier it still lagged SPY
+        self.assertLess(early.rs_spy_20d, 0)
 
     def test_forward_excess_matches_key_and_ignores_the_call_day(self):
         exp = key()['price_expectations']
@@ -631,11 +617,7 @@ class TestPriceStory(IntelDbTestCase):
 
 @unittest.skipUnless(any(MODELS.glob('models--*')), f'no embedding model in {MODELS}')
 class TestEmbeddingHygiene(unittest.TestCase):
-    """Optional (needs the cached model, loaded offline): cluster every item the way WP3.1 does
-    (nearest clustered item >= embed.same_story_threshold within 48 h, then a centroid guard) and
-    check that only the planted breaking story, or bursts the key lists, reach the author rule."""
-
-    CENTROID_MIN = 0.55                  # WP3.1 StoryClusterCfg.centroid_min
+    CENTROID_MIN = 0.55
 
     @classmethod
     def setUpClass(cls):

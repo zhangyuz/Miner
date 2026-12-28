@@ -1,4 +1,3 @@
-"""WP5.3/5.4 after-close round: daily rows, stage, scores, calls (test Mongo, synthetic bars)."""
 import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
@@ -241,8 +240,6 @@ class AfterCloseTest(IntelDbTestCase):
 
 
 class EveningTest(IntelDbTestCase):
-    """Bars land through the evening (MinerService chain from 17:00 ET); the round reruns until scored."""
-
     def setUp(self):
         super().setUp()
         bars(self.db, last=date(2026, 12, 9))
@@ -367,13 +364,10 @@ class EveningTest(IntelDbTestCase):
 
 
 def edt(month_day: int, hour: int, minute: int = 0) -> datetime:
-    """A July New York time (UTC-4) as naive UTC."""
     return datetime(2026, 7, month_day, hour, minute) + timedelta(hours=4)
 
 
 class SummerEveningTest(IntelDbTestCase):
-    """New York is UTC-4 in July: the evening path keeps its New York times (review m5)."""
-
     def setUp(self):
         super().setUp()
         self.days = weekdays(date(2026, 3, 2), 95)
@@ -408,7 +402,7 @@ class SummerEveningTest(IntelDbTestCase):
 
 
 class Killed(BaseException):
-    """A worker killed mid-round (hard time limit): nothing after it runs."""
+    pass
 
 
 class CompletionTest(IntelDbTestCase):

@@ -1,4 +1,3 @@
-"""WP5.1 GDELT daily breadth: the norm rule and the daily round (fake client, no network)."""
 import unittest
 from datetime import datetime, timedelta
 

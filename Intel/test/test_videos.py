@@ -1,4 +1,3 @@
-"""Chinese summaries of videos with a transcript (``intel.process.videos``)."""
 import unittest
 from datetime import timedelta
 from types import SimpleNamespace
@@ -27,7 +26,6 @@ ANSWER = {'summary_zh': '作者认为核电会受益于数据中心缺电。', '
 
 
 class Client:
-    """Answers ``summarize`` with the given results in turn, the last one again and again."""
     available = True
 
     def __init__(self, *results):

@@ -1,4 +1,3 @@
-"""Settings = defaults (``defaults.py``) deep-merged with the one ``intel_setting`` document."""
 from __future__ import annotations
 
 from pydantic import ValidationError
@@ -21,7 +20,7 @@ def _merge(base: dict, overrides: dict) -> dict:
 
 
 class InvalidOverrides(ValueError):
-    """The stored overrides no longer validate (e.g. a field a later release renamed)."""
+    pass
 
 
 def _apply(overrides: dict) -> IntelSettings:
@@ -37,13 +36,11 @@ def stored_overrides(db: Database) -> dict | None:
 
 
 def load_settings(db: Database) -> IntelSettings:
-    """Defaults deep-merged with the stored overrides; ``InvalidOverrides`` if they do not validate."""
     overrides = stored_overrides(db)
     return DEFAULTS if overrides is None else _apply(overrides)
 
 
 def save_overrides(db: Database, overrides: dict) -> IntelSettings:
-    """Validate, then store ``overrides`` (replacing earlier ones). Returns the new settings."""
     settings = _apply(overrides)
     db[SETTINGS_COLLECTION].replace_one({'_id': _DOC_ID}, {'_id': _DOC_ID, 'overrides': overrides},
                                         upsert=True)

@@ -1,4 +1,3 @@
-"""Replay fetch over several machines: one shared pace, rests after rate limits, stop on a block (no network)."""
 import json
 import os
 import shutil

@@ -1,6 +1,3 @@
-"""WP7.1: email delivery (breaking alerts, pre-market brief, close report). Never sends mail: the
-sender is a recording fake; the LLM is FakeLLM. Snapshot inputs are derived from the WP8.1 corpus
-(regenerate the expected files with INTEL_UPDATE_SNAPSHOTS=1 after an intended rendering change)."""
 from __future__ import annotations
 
 import email
@@ -68,7 +65,6 @@ def _kind(item_id: str) -> str:
 
 @dataclass(frozen=True)
 class PayloadItem:
-    """Exactly WP3.2's ``intel.process.breaking.PayloadItem`` fields (not imported: parallel lane)."""
     item_id: str
     kind: str
     source_key: str
@@ -82,7 +78,6 @@ class PayloadItem:
 
 @dataclass(frozen=True)
 class BreakingPayload:
-    """Exactly WP3.2's ``intel.process.breaking.BreakingPayload`` fields."""
     alert_id: str
     story_id: str
     kind: str
@@ -110,7 +105,6 @@ def _payload_item(item_id: str, author: str, at: str, text: str, title: str = ''
 
 
 def fed_cut_payload(**overrides) -> BreakingPayload:
-    """The WP8.1 planted breaking event (Fed emergency cut) as WP3.2 would send it."""
     key, ann = _key(), _ann()
     story, burst = key['stories']['brk_fed_cut'], key['breaking']['burst']
     items = tuple(_payload_item(b['item_id'], b['author'], b['published_at'], ann[b['item_id']]['summary_zh'],
@@ -152,7 +146,6 @@ def _theme(name: str, stage: str, score: float, reasons: list[tuple[str, float, 
 
 
 def close_report_input() -> BriefInput:
-    """Day 2 close report of the WP8.1 corpus with every section filled (Wave 5 shapes)."""
     slots = _slots()
     judge = {e.get('theme'): e['output']['reason'] for e in slots['theme_judge']}
     fed = fed_cut_payload()
@@ -192,8 +185,6 @@ def close_report_input() -> BriefInput:
 
 
 class Recorder:
-    """Fake ``HtmlSend``: records calls, returns ``ok``; never touches SMTP."""
-
     def __init__(self, ok: bool = True, raises: bool = False):
         self.ok, self.raises, self.calls = ok, raises, []
 
@@ -220,13 +211,11 @@ def _visible(html: str) -> str:
     return htmllib.unescape(re.sub(r'<[^>]+>', ' ', html))
 
 
-# ---------------------------------------------------------------- config
-
 class ConfigTest(unittest.TestCase):
     def test_email_section_present(self):
         cfg = DEFAULTS.email
         self.assertGreater(cfg.max_html_bytes, 10_000)
-        self.assertLessEqual(cfg.max_html_bytes, 102_000)        # Gmail clips larger messages
+        self.assertLessEqual(cfg.max_html_bytes, 102_000)
         self.assertGreaterEqual(cfg.pending_resend_minutes, 1)
         self.assertEqual(cfg.tz, 'America/New_York')
 
@@ -235,8 +224,6 @@ class ConfigTest(unittest.TestCase):
             IntelSettings.model_validate({'email': {'tz': 'Mars/Olympus'}})
 
 
-# ---------------------------------------------------------------- rendering
-
 EVIL = '<script>alert(1)</script>"><img src=x onerror=alert(2)>&'
 
 
@@ -244,7 +231,7 @@ class RenderTest(unittest.TestCase):
     def test_breaking_snapshot(self):
         out = em.render_breaking(fed_cut_payload(), S)
         self.assertEqual(out.subject, '【突发】美联储在非例行会议上紧急降息50个基点，市场剧烈波动。')
-        self.assertIn('首次 12-09 08:31 ET', out.text)                  # 13:31 UTC in ET
+        self.assertIn('首次 12-09 08:31 ET', out.text)
         self.assertIn('https://x.com/syn_fedwatcher/status/2130656458306486686', out.html)
         _snapshot(self, 'breaking.html', out.html)
         _snapshot(self, 'breaking.txt', out.text)
@@ -280,7 +267,6 @@ class RenderTest(unittest.TestCase):
 
     def test_item_lines(self):
         text = em.render_breaking(fed_cut_payload(), S).text
-        # news: feed name and its title; tweet: list name, author and the (summary) text
         self.assertIn('Synthetic Flash Wire · 新闻 · 12-09 08:33 ET: Fed emergency 50 bp cut', text)
         self.assertIn('Synthetic Macro List · syn_fedwatcher · X · 12-09 08:31 ET: 美联储', text)
         video = _payload_item('yt:vid1', 'chan', '2026-12-09T14:00:00', 'x' * 2000, '')
@@ -305,7 +291,7 @@ class RenderTest(unittest.TestCase):
         visible = _visible(out.html)
         for heading in ('要点', '突发', '热门事件', '即将上涨', '即将向下', '活跃主题', '视频摘要', '判断记录'):
             self.assertIn(heading, visible)
-        self.assertIn('（+0.31）', out.text)         # per-term reasons
+        self.assertIn('（+0.31）', out.text)
         self.assertIn('Hims &amp; Hers', out.html)
         _snapshot(self, 'close.html', out.html)
         _snapshot(self, 'close.txt', out.text)
@@ -374,7 +360,7 @@ class RenderTest(unittest.TestCase):
         visible = _visible(out.html)
         self.assertIn('突发', visible)
         self.assertIn('无', visible)
-        for absent in ('即将上涨', '即将向下', '活跃主题', '判断记录'):     # Wave-5 sections: None
+        for absent in ('即将上涨', '即将向下', '活跃主题', '判断记录'):
             self.assertNotIn(absent, visible)
         self.assertIn('突发：\n  无', out.text)
 
@@ -432,10 +418,8 @@ def replace(obj, **fields):
     return _replace(obj, **fields)
 
 
-# ---------------------------------------------------------------- collect (test Mongo)
-
-CLOSE_NOW = _at('2026-12-09T22:30:00')        # Wed 17:30 ET
-PRE_NOW = _at('2026-12-09T13:30:00')          # Wed 08:30 ET
+CLOSE_NOW = _at('2026-12-09T22:30:00')
+PRE_NOW = _at('2026-12-09T13:30:00')
 
 
 def _ann_of(summary: str) -> Annotation:
@@ -462,7 +446,7 @@ class WindowTest(unittest.TestCase):
                          (date(2026, 12, 9), _at('2026-12-08T22:15:00'), PRE_NOW))
         monday = _at('2026-12-14T13:30:00')
         self.assertEqual(em.brief_window('premarket', S, monday)[1], _at('2026-12-11T22:15:00'))
-        summer_monday = _at('2026-07-06T12:30:00')                   # 08:30 EDT
+        summer_monday = _at('2026-07-06T12:30:00')
         self.assertEqual(em.brief_window('premarket', S, summer_monday),
                          (date(2026, 7, 6), _at('2026-07-03T21:15:00'), summer_monday))
 
@@ -481,7 +465,7 @@ class WindowTest(unittest.TestCase):
     def test_close_starts_at_brief_time(self):
         self.assertEqual(em.brief_window('close', S, CLOSE_NOW),
                          (date(2026, 12, 9), _at('2026-12-09T13:30:00'), CLOSE_NOW))
-        early = _at('2026-12-09T12:00:00')                          # before 08:30 ET: empty window
+        early = _at('2026-12-09T12:00:00')
         self.assertEqual(em.brief_window('close', S, early)[1:], (early, early))
 
 
@@ -491,12 +475,12 @@ class CollectTest(IntelDbTestCase):
         t = _at('2026-12-09T15:00:00')
         insert_new(self.db, [
             _story('st_00000000000a', t, t + timedelta(hours=1), 5, title_zh='标题甲'),
-            _story('st_00000000000b', t, t + timedelta(hours=1), 3),               # untitled
-            _story('st_00000000000c', t, t, 1),                                    # one author
-            _story('st_00000000000d', t - timedelta(days=2), t - timedelta(days=2), 9),   # old
-            _story('st_00000000000e', t, t, 0, 0, merged_into='st_00000000000a'),  # merged
+            _story('st_00000000000b', t, t + timedelta(hours=1), 3),
+            _story('st_00000000000c', t, t, 1),
+            _story('st_00000000000d', t - timedelta(days=2), t - timedelta(days=2), 9),
+            _story('st_00000000000e', t, t, 0, 0, merged_into='st_00000000000a'),
             _story('st_00000000000f', t, t, 4, breaking=True, breaking_confirmed_at=t, title_zh='突发甲'),
-            _story('st_000000000010', t, t, 2, title_zh='突发乙'),                  # breaking by alert
+            _story('st_000000000010', t, t, 2, title_zh='突发乙'),
         ])
         insert_new(self.db, [Alert(alert_id=alert_id(AlertKind.BREAKING, 'st_000000000010'),
                                    kind=AlertKind.BREAKING, ref_id='st_000000000010', created_at=t,
@@ -526,7 +510,7 @@ class CollectTest(IntelDbTestCase):
         top = brief.top_stories[0]
         self.assertEqual([(i.author, i.text, i.url) for i in top.items],
                          [('alice', '甲摘要', 'https://x.com/alice/status/1'), ('carol', 'carol text', '')])
-        self.assertEqual(brief.top_stories[1].title, '乙的摘要')            # untitled: member summary
+        self.assertEqual(brief.top_stories[1].title, '乙的摘要')
         self.assertEqual([(v.title, v.summary) for v in brief.videos], [('视频甲', '长摘要'), ('视频乙', '注释摘要')])
         self.assertIsNone(brief.themes)
         self.assertIsNone(brief.rising)
@@ -561,12 +545,12 @@ class CollectTest(IntelDbTestCase):
                 self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], [title])
 
     def test_late_summarized_video_appears_in_next_brief(self):
-        published = _at('2026-12-09T21:00:00')                     # 16:00 ET, before the 17:30 cut
+        published = _at('2026-12-09T21:00:00')
         item = _item('yt:late1', published, None, '频道', kind='video', title='晚到的视频')
         item = item.model_copy(update={'ann': _ann_of('晚到摘要').model_copy(
-            update={'annotated_at': _at('2026-12-10T00:00:00')})})  # summarized 19:00 ET
+            update={'annotated_at': _at('2026-12-10T00:00:00')})})
         save_items(self.db, [item])
-        close = em.collect_close(self.db, S, CLOSE_NOW)              # Dec 9 report: not yet summarized
+        close = em.collect_close(self.db, S, CLOSE_NOW)
         self.assertNotIn('晚到的视频', [v.title for v in close.videos])
         brief = em.collect_premarket(self.db, S, _at('2026-12-10T13:30:00'))
         self.assertIn(('晚到的视频', '晚到摘要'), [(v.title, v.summary) for v in brief.videos])
@@ -603,20 +587,20 @@ class CollectTest(IntelDbTestCase):
 
         with patch.object(em, 'find', spy):
             brief = em.collect_close(self.db, settings, CLOSE_NOW)
-        self.assertEqual([s.title for s in brief.breaking], ['突发17', '突发18'])   # newest, in time order
+        self.assertEqual([s.title for s in brief.breaking], ['突发17', '突发18'])
         reads = [(m, f, lim) for m, f, lim in calls if m in ('Story', 'Alert') and
                  ('breaking' in f or 'alert_id' in f)]
         self.assertEqual(len(reads), 2)
         for model, filter_, limit in reads:
             self.assertGreater(limit, 0, model)
         story_filter = next(f for m, f, _ in reads if m == 'Story')
-        self.assertIn('last_seen', story_filter)                    # indexed bound
+        self.assertIn('last_seen', story_filter)
         alert_filter = next(f for m, f, _ in reads if m == 'Alert')
-        self.assertEqual(alert_filter['alert_id'], {'$regex': '^breaking:'})   # unique-index prefix
+        self.assertEqual(alert_filter['alert_id'], {'$regex': '^breaking:'})
         self.assertEqual(omitted['YoutubeVideo'], ['transcript'])
 
     def test_window_excludes_other_times(self):
-        brief = em.collect_premarket(self.db, S, PRE_NOW)                  # window ends 13:30 UTC
+        brief = em.collect_premarket(self.db, S, PRE_NOW)
         self.assertEqual((brief.breaking, brief.top_stories, brief.videos), ((), (), ()))
 
     def test_breaking_alert_of_merged_story_follows_survivor(self):
@@ -694,8 +678,6 @@ class CollectTest(IntelDbTestCase):
         self.assertEqual(brief.rising, ())
 
 
-# ---------------------------------------------------------------- narrative
-
 def _brief(kind: str = 'close', **fields) -> BriefInput:
     return BriefInput(kind=kind, day=date(2026, 12, 9), start=_at('2026-12-09T13:30:00'),
                       end=CLOSE_NOW, **fields)
@@ -760,8 +742,6 @@ class NarrativeTest(unittest.TestCase):
         self.assertIn('AI 数据中心核电', text)
 
 
-# ---------------------------------------------------------------- sending (test Mongo, fake sender)
-
 class SendBriefTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
@@ -774,7 +754,7 @@ class SendBriefTest(IntelDbTestCase):
         self.db.intel_state.delete_many({})
         mark_scored(self.db, '20261208')
         sender, llm = Recorder(), brief_llm()
-        for now in (CLOSE_NOW, _at('2026-12-10T03:14:59')):                # 17:30 and 22:14:59 ET
+        for now in (CLOSE_NOW, _at('2026-12-10T03:14:59')):
             waiting = em.run_close_report(self.db, S, llm, sender, now=now, receivers=RECEIVERS)
             self.assertEqual((waiting.ok, waiting.saved, waiting.skipped), (True, 0, []))
         self.assertEqual((sender.calls, llm.requests, self._alert(), find(self.db, Brief, {})), ([], [], None, []))
@@ -836,10 +816,9 @@ class SendBriefTest(IntelDbTestCase):
                                     receivers=RECEIVERS)
         self.assertEqual((again.ok, again.saved), (True, 0))
         self.assertEqual(len(sender.calls), 2)
-        self.assertEqual(len(llm.requests), 1)                   # no LLM call once sent
+        self.assertEqual(len(llm.requests), 1)
 
     def test_catch_up_run_outside_the_slot_neither_sends_nor_claims(self):
-        """Review A I1 (probe A/probe_brief.py): beat replays Monday's missed evening slot on Tuesday 08:00."""
         sender = Recorder()
         early = em.run_close_report(self.db, S, brief_llm(), sender, now=_at('2026-12-15T13:00:00'),
                                     receivers=RECEIVERS)
@@ -907,7 +886,7 @@ class SendBriefTest(IntelDbTestCase):
                                    updates=[AlertUpdate(at=claimed, text='attempt via email')])])
         sender = Recorder()
         fresh = em.run_close_report(self.db, S, brief_llm(), sender, now=CLOSE_NOW, receivers=RECEIVERS)
-        self.assertEqual((fresh.ok, fresh.saved, sender.calls), (True, 0, []))   # maybe still sending
+        self.assertEqual((fresh.ok, fresh.saved, sender.calls), (True, 0, []))
 
         later = claimed + timedelta(minutes=S.email.pending_resend_minutes + 1)
         stale = em.run_close_report(self.db, S, brief_llm(), sender, now=later, receivers=RECEIVERS)
@@ -959,7 +938,7 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertEqual(receivers, ['me@example.com'])
         self.assertEqual(subject, got.subject)
         self.assertTrue(subject.startswith('【突发】'))
-        self.assertEqual(find(self.db, Alert, {}), [])          # the breaking emitter owns the claim
+        self.assertEqual(find(self.db, Alert, {}), [])
 
     def test_failure_is_reported(self):
         for sender in (Recorder(ok=False), Recorder(raises=True)):
@@ -972,7 +951,6 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertEqual((got.ok, got.sent, got.note, sender.calls), (True, False, 'no receivers', []))
 
     def test_new_alert_already_emailed_is_not_resent(self):
-        # keyed on payload.alert_id: after a merge the payload's story_id is the survivor's
         payload = fed_cut_payload(alert_id='breaking:st_00000000cafe', story_id='st_0123456789ab')
         t = _at('2026-12-09T13:36:00')
         insert_new(self.db, [Alert(alert_id=payload.alert_id, kind=AlertKind.BREAKING,
@@ -983,7 +961,7 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertEqual((got.ok, got.sent, got.note, sender.calls), (True, False, 'already sent', []))
         update = em.send_breaking(self.db, S, fed_cut_payload(kind='update', update_text='进展'),
                                   sender, receivers=RECEIVERS)
-        self.assertTrue(update.sent)                             # updates: the caller deduplicates
+        self.assertTrue(update.sent)
         self.assertTrue(sender.calls[0][0].startswith('【突发·更新】'))
 
     def test_a_refused_receiver_is_retried_alone_and_the_first_one_still_gets_updates(self):
@@ -999,7 +977,7 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertEqual(get(self.db, Alert, alert_id=payload.alert_id).reached(), ['email'])
         early = fed_cut_payload(alert_id=payload.alert_id, kind='update', update_text='进展')
         self.assertTrue(em.send_breaking(self.db, S, early, sender, receivers=both).ok)
-        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'a@x.com'])           # b has no alert to update yet
+        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'a@x.com'])
         del mailed[2:]
         self.assertTrue(em.send_breaking(self.db, S, payload, sender, receivers=both).ok)
         self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
@@ -1007,7 +985,7 @@ class SendBreakingTest(IntelDbTestCase):
         self.assertEqual(mailed[3:], both)
         set_fields(self.db, Alert, {'alert_id': payload.alert_id}, channels=['email'])
         em.send_breaking(self.db, S, early, sender, receivers=[*both, 'new@x.com'])
-        self.assertEqual(mailed[5:], both)                     # added later: has no alert to update
+        self.assertEqual(mailed[5:], both)
 
     def test_accepts_any_payload_of_the_agreed_shape(self):
         from types import SimpleNamespace
@@ -1021,8 +999,6 @@ class SendBreakingTest(IntelDbTestCase):
 
 
 class MimeTest(unittest.TestCase):
-    """The real Detonator sender builds a valid multipart message from a rendered brief (SMTP mocked)."""
-
     @patch.dict(os.environ, {'MAIL_SENDER': 'bot@example.com', 'MAIL_SENDER_PWD': 'x'}, clear=True)
     @patch('detonator._mail.smtplib.SMTP_SSL')
     def test_rendered_brief_through_send_html_email(self, ssl_cls):
@@ -1044,8 +1020,6 @@ if __name__ == '__main__':
 
 
 class EmailSenderTest(IntelDbTestCase):
-    """The WP3.2 ``Sender`` adapter (``channel`` + ``send(payload) -> bool``)."""
-
     def test_sends_with_receivers(self):
         sender = Recorder()
         channel = em.EmailSender(self.db, S, sender, receivers=RECEIVERS)
@@ -1066,6 +1040,6 @@ class EmailSenderTest(IntelDbTestCase):
         sender = Recorder()
         with patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ''}):
             channel = em.EmailSender(self.db, S, sender)
-        self.assertEqual(channel.channel, 'log')          # never recorded as an email delivery
-        self.assertTrue(channel.send(fed_cut_payload()))  # settled: no 30-minute retry loop
+        self.assertEqual(channel.channel, 'log')
+        self.assertTrue(channel.send(fed_cut_payload()))
         self.assertEqual(sender.calls, [])

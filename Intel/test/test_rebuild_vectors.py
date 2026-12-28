@@ -1,4 +1,3 @@
-"""rebuild_vectors: a complete new index from Mongo, swapped in atomically; live index safe."""
 import io
 import math
 import os
@@ -78,7 +77,7 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
 
         class Probe(FakeEmbedder):
             def embed(inner, texts):
-                seen_during.append(self.live_ids())        # live index while building
+                seen_during.append(self.live_ids())
                 return super().embed(texts)
 
         res = self.rebuild(Probe(DIM))
@@ -86,11 +85,10 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertEqual(res.saved, 2)
         self.assertEqual(seen_during[0], ['x:stale'])
         self.assertEqual(self.live_ids(), ['x:1', 'x:2'])
-        self.assertEqual(get(self.db, Item, item_id='x:1').embedded_at, T0)     # untouched
-        self.assertIsNone(get(self.db, Item, item_id='x:4').embedded_at)       # still pending
-        self.assertFalse(set(before) & set(self.physical()))                    # old dropped
+        self.assertEqual(get(self.db, Item, item_id='x:1').embedded_at, T0)
+        self.assertIsNone(get(self.db, Item, item_id='x:4').embedded_at)
+        self.assertFalse(set(before) & set(self.physical()))
         self.assertFalse(rebuild_running(self.db, DEFAULTS))
-        # the regular task then embeds the pending item into the new index
         embed_pending(self.db, DEFAULTS, self.embedder, self.vectors)
         self.assertEqual(self.live_ids(), ['x:1', 'x:2', 'x:4'])
 
@@ -101,7 +99,7 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertEqual((res.ok, res.saved), (False, 0))
         self.assertIn('live index unchanged', res.errors[0])
         self.assertEqual(self.live_ids(), ['x:stale'])
-        self.assertEqual(self.physical(), before)                               # staging dropped
+        self.assertEqual(self.physical(), before)
         self.assertFalse(rebuild_running(self.db, DEFAULTS))
         self.assertEqual(get(self.db, Item, item_id='x:1').embedded_at, T0)
 
@@ -133,21 +131,19 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertFalse(res.ok)
         self.assertIn('lease', res.errors[0])
         self.assertEqual(self.live_ids(), ['x:stale'])
-        # a lease not renewed for rebuild_lease_hours is stale and no longer blocks
         set_fields(self.db, StageState, {'name': REBUILD_LEASE},
                    watermark=T0 - timedelta(hours=DEFAULTS.embed.rebuild_lease_hours + 1))
         self.assertFalse(rebuild_running(self.db, DEFAULTS))
         self.assertTrue(embed_pending(self.db, DEFAULTS, self.embedder, self.vectors).saved)
 
     def test_item_marked_by_an_inflight_round_is_caught_up(self):
-        # x:2 sorts before x:1, so the paged pass has already moved past it when it is marked
         save_items(self.db, [tweet(1, 'first'),
                              tweet(2, 'late', at=T0 - timedelta(hours=1), embedded_at=None)])
         db = self.db
 
         class InFlight(FakeEmbedder):
             def embed(inner, texts):
-                if not inner.calls:   # an embed round that started before the lease marks x:2
+                if not inner.calls:
                     from intel.contracts import utcnow
                     set_fields(db, Item, {'item_id': 'x:2'}, embedded_at=utcnow())
                 return super().embed(texts)
@@ -161,7 +157,7 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         early = story(th, first=T0 - timedelta(days=59), last=T0 - timedelta(days=58))
         recent1 = story(th, first=T0 - timedelta(days=1), last=T0)
         recent2 = story(th, first=T0 - timedelta(days=3), last=T0 - timedelta(days=1))
-        side = story(new_theme_id(), secondary=[th])          # secondary only: not used
+        side = story(new_theme_id(), secondary=[th])
         insert_new(self.db, [early, recent1, recent2, side, theme(th), theme(th_empty),
                              theme(th_m, status='merged', merged_into=th)])
         texts = {early.story_id: ['seed one', 'seed two', 'seed three'],
@@ -173,7 +169,6 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         res = self.rebuild()
         self.assertTrue(res.ok, res.errors)
         story_mean = {sid: mean([self.embedder.vector(t) for t in ts]) for sid, ts in texts.items()}
-        # centroid anchored to the seed: seed_weight stories' worth of seed + the recent story means
         w = DEFAULTS.theme_assign.seed_weight
         anchored = [w * a + b + c for a, b, c in zip(story_mean[early.story_id],
                                                      story_mean[recent1.story_id],
@@ -192,16 +187,16 @@ class RebuildTest(IntelDbTestCase, IntelQdrantTestCase):
         stories = {a.story_id: a, b.story_id: b}
         means = {a.story_id: [1.0, 0.0], b.story_id: [0.0, 1.0]}
         plain = rebuild_vectors.theme_vectors(t, stories, means, DAYS, seed_weight=0)
-        self.assertClose(plain[0], [0.0, 1.0])                     # only b is recent
-        self.assertClose(plain[1], [1.0, 0.0])                     # only a is early
+        self.assertClose(plain[0], [0.0, 1.0])
+        self.assertClose(plain[1], [1.0, 0.0])
         anchored = rebuild_vectors.theme_vectors(t, stories, means, DAYS, seed_weight=3)
-        self.assertClose(anchored[0], mean([[3.0, 1.0]]))          # 3 x seed + b
+        self.assertClose(anchored[0], mean([[3.0, 1.0]]))
         given = rebuild_vectors.theme_vectors(t, stories, means, DAYS, seed_weight=1,
                                               seed=[0.6, 0.8])
         self.assertClose(given[0], mean([[0.6, 1.8]]))
         self.assertClose(given[1], [0.6, 0.8])
         alone = rebuild_vectors.theme_vectors(t, {}, {}, DAYS, seed_weight=3, seed=[0.6, 0.8])
-        self.assertClose(alone[0], [0.6, 0.8])                     # no story: the seed
+        self.assertClose(alone[0], [0.6, 0.8])
         self.assertIsNone(rebuild_vectors.theme_vectors(t, {}, {}, DAYS, seed_weight=3))
 
     def test_rebuild_twice_same_counts(self):

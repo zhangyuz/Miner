@@ -1,9 +1,3 @@
-"""The Discord slash commands (WP7.2): ``python -m intel.deliver.discord_bot``, one process in ``miner-intel``.
-
-Commands are registered in the configured server only, and an interaction from anywhere else is refused. Changing
-sources also needs the Manage Server permission. Without a token the process logs that and exits 0; a wrong
-setting, a refused token or a server the bot may not enter exits 2; the container's loop then leaves it off.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -42,7 +36,6 @@ def record_heartbeat(db: Database) -> None:
 
 
 def messages(text: str, limit: int) -> list[str]:
-    """``text`` as at most ``limit`` Discord messages; the last one says so when it was cut."""
     chunks = chunk_discord_content(plain(text))
     if len(chunks) <= limit:
         return chunks
@@ -77,7 +70,6 @@ class IntelBot(discord.Client):
 
     @tasks.loop(minutes=5)
     async def heartbeat(self) -> None:
-        """``is_ready`` stays true while discord.py reconnects, so the connection is tracked by its events."""
         if not self._gateway_connected:
             return
         try:
@@ -91,7 +83,6 @@ class IntelBot(discord.Client):
 
     async def reply(self, interaction: discord.Interaction, answer: Callable[..., str], *args,
                     manager: bool = False) -> None:
-        """Run ``answer(db, settings, *args)`` off the event loop and send its text."""
         if interaction.guild_id != self.guild.id or (manager and not interaction.permissions.manage_guild):
             await interaction.response.send_message('无权使用。', ephemeral=True)
             return

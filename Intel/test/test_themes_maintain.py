@@ -1,4 +1,3 @@
-"""Theme maintenance (WP4.3): dormancy, reactivation, merges, baskets, split flags on test Mongo + Qdrant."""
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -25,11 +24,10 @@ class MaintainTest(ThemeDbTest):
     def assign(self, n, primary, secondary=()):
         set_story_themes(self.db, self.vectors, sid(n), primary, list(secondary), NOW)
 
-    # ------------------------------------------------------------ dormancy
 
     def setUp(self):
         super().setUp()
-        self.item(sid(999), None)                     # collection is alive: an item fetched 2 h ago
+        self.item(sid(999), None)
 
     def test_dormant_after_72h(self):
         old = self.theme(1, e(0), last_active=NOW - timedelta(hours=80), stage='mainstream')
@@ -37,7 +35,7 @@ class MaintainTest(ThemeDbTest):
         res = self.run_round()
         self.assertEqual(res.dormant, [old])
         got = self.get_theme(1)
-        self.assertEqual((got.status, got.stage), ('dormant', 'mainstream'))   # stage: WP5.3's
+        self.assertEqual((got.status, got.stage), ('dormant', 'mainstream'))
         self.assertEqual([ev.op for ev in got.lineage], ['dormant'])
         self.assertEqual(self.theme_payload(1)['status'], 'dormant')
         self.assertEqual(self.get_theme(fresh).status, 'active')
@@ -47,12 +45,12 @@ class MaintainTest(ThemeDbTest):
 
     def test_no_dormancy_while_collection_is_down(self):
         self.db.intel_item.delete_many({})
-        self.item(sid(999), None, minutes=-60 * 10)        # last fetch 12 h ago: collection is down
+        self.item(sid(999), None, minutes=-60 * 10)
         self.theme(1, e(0), last_active=NOW - timedelta(hours=80))
         res = self.run_round()
         self.assertEqual((res.dormant, res.skipped), ([], [DORMANCY_PAUSED_NOTE]))
         self.assertEqual(self.get_theme(1).status, 'active')
-        self.item(sid(998), None)                          # collection is back
+        self.item(sid(998), None)
         self.assertEqual(self.run_round().dormant, [tid(1)])
 
     def test_replay_clock(self):
@@ -75,8 +73,6 @@ class MaintainTest(ThemeDbTest):
         self.assertIsNotNone(got.reactivated_at)
 
     def test_time_budget_rotates_the_refresh_through_every_theme(self):
-        """Each round refreshes at least one theme within its budget and starts after the last
-        one refreshed, so a long theme list is covered over rounds instead of its head only."""
         themes = []
         for n in (1, 2, 3):
             th = self.theme(n, e(n), status='dormant', stage='dormant',
@@ -91,7 +87,6 @@ class MaintainTest(ThemeDbTest):
             reactivated += res.reactivated
         self.assertEqual(reactivated, themes)
 
-    # ------------------------------------------------------------ merges
 
     def merge_fixture(self):
         big = self.theme(1, e(0))
@@ -114,13 +109,13 @@ class MaintainTest(ThemeDbTest):
         self.assertEqual((loser.status, loser.merged_into), ('merged', big))
         self.assertEqual([(ev.op, ev.other_id) for ev in loser.lineage], [('merged_into', big)])
         self.assertEqual([(ev.op, ev.other_id) for ev in survivor.lineage], [('merge_in', small)])
-        self.assertEqual(survivor.first_seen, loser.first_seen)          # the older history
+        self.assertEqual(survivor.first_seen, loser.first_seen)
         self.assertEqual(self.get_story(3).primary_theme_id, big)
         self.assertEqual((self.get_story(4).primary_theme_id, self.get_story(4).secondary_theme_ids),
                          (other, [big]))
         payloads = set(map(tuple, self.payload_themes().values()))
         self.assertEqual(payloads, {(big,), (other, big)})
-        self.assertIsNone(self.vectors.theme_vector(small))              # loser point gone
+        self.assertIsNone(self.vectors.theme_vector(small))
         self.assertEqual(self.get_theme(other).status, 'active')
         again = self.run_round()
         self.assertEqual(again.merged, [])
@@ -129,7 +124,6 @@ class MaintainTest(ThemeDbTest):
 
     def test_merge_repair_after_crash(self):
         big, small, other = self.merge_fixture()
-        # crash right after the commit point: loser marked, nothing else done
         set_fields(self.db, Theme, {'theme_id': small}, status='merged', merged_into=big)
         res = self.run_round()
         self.assertEqual(res.repaired, [small])
@@ -145,23 +139,21 @@ class MaintainTest(ThemeDbTest):
         self.theme(2, at_cos(0, 5, 0.8))
         self.assertEqual(self.run_round().merged, [])
 
-    # ------------------------------------------------------------ baskets
 
     def test_basket_from_window_stories(self):
         th = self.theme(1, e(0))
         self.story(1, e(0), tickers=['NVDA', 'AMD'], primary_theme_id=th)
-        self.story(2, e(0), e(0), tickers=['NVDA'], primary_theme_id=th)       # one vote per story
+        self.story(2, e(0), e(0), tickers=['NVDA'], primary_theme_id=th)
         self.story(3, e(0), minutes=-60 * 24 * 30, tickers=['OLD'], primary_theme_id=th)
         self.story(4, e(1), tickers=['XYZ'], primary_theme_id=tid(9), secondary_theme_ids=[th])
         res = self.run_round()
         self.assertEqual(res.baskets, [th])
-        # AMD has one vote: below theme_assign.basket_min_stories (2)
         want = basket_weights({'NVDA': 2}, max_weight=self.settings.theme.basket_max_weight,
                               min_members=self.settings.price.basket_min_members,
                               max_members=self.settings.price.basket_max_members)
         self.assertEqual(self.get_theme(1).basket, want)
         self.assertEqual({m.symbol for m in want}, {'NVDA'})
-        self.assertEqual(self.run_round().baskets, [])                         # unchanged: not rewritten
+        self.assertEqual(self.run_round().baskets, [])
 
     def test_basket_weights_follow_mentions(self):
         th = self.theme(1, e(0))
@@ -170,7 +162,7 @@ class MaintainTest(ThemeDbTest):
             self.story(n, e(0), tickers=[sym], primary_theme_id=th)
         self.run_round()
         weights = {m.symbol: m.weight for m in self.get_theme(1).basket}
-        self.assertEqual(weights, {'AAA': 0.25, 'BBB': 0.25})       # single mentions left out
+        self.assertEqual(weights, {'AAA': 0.25, 'BBB': 0.25})
 
     def test_seeded_basket_kept_until_enough_stories(self):
         th = self.theme(1, e(0), basket=[BasketMember(symbol='LLY', weight=0.2)])
@@ -189,26 +181,24 @@ class MaintainTest(ThemeDbTest):
         self.assertEqual(self.run_round().baskets, [])
         self.assertEqual([m.symbol for m in self.get_theme(1).basket], ['LLY'])
 
-    # ------------------------------------------------------------ split flag
 
     def test_split_candidate_flag(self):
         drifted = self.theme(1, e(0), seed=e(0))
         steady = self.theme(2, e(2), seed=e(2), split_candidate=True)
-        for n in range(8):                                   # many stories at e(1): far from the seed
+        for n in range(8):
             self.story(10 + n, e(1), primary_theme_id=drifted)
         self.story(2, at_cos(2, 6, 0.9), primary_theme_id=steady)
         res = self.run_round()
         self.assertEqual(res.split_flagged, [drifted])
         self.assertTrue(self.get_theme(1).split_candidate)
-        self.assertFalse(self.get_theme(2).split_candidate)                     # cleared
+        self.assertFalse(self.get_theme(2).split_candidate)
         self.assertEqual(self.run_round().split_flagged, [])
 
     def test_one_story_does_not_flag_a_split(self):
         th = self.theme(1, e(0), seed=e(0))
-        self.story(1, at_cos(0, 1, 0.3), primary_theme_id=th)   # a far story alone
+        self.story(1, at_cos(0, 1, 0.3), primary_theme_id=th)
         self.assertEqual(self.run_round().split_flagged, [])
 
-    # ------------------------------------------------------------ guards
 
     def test_rebuild_lease_skips_maintenance(self):
         self.theme(1, e(0), last_active=NOW - timedelta(hours=80))

@@ -1,5 +1,3 @@
-"""Breaking detection runs after story clustering with the configured client and the email channel,
-and WP7.1 renders the payload WP3.2 actually produces."""
 import unittest
 from datetime import datetime
 from unittest.mock import patch

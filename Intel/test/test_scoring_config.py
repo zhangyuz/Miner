@@ -1,4 +1,3 @@
-"""Scoring Epic config: sections exist, weights are well formed, every section says it is uncalibrated."""
 import unittest
 
 from pydantic import ValidationError

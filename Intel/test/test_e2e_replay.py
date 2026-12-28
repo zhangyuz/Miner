@@ -1,7 +1,3 @@
-"""WP8.2: the recorded two-day corpus through the real task bodies, from collector to inbox, API and MCP.
-
-Each test is one line of the master plan's acceptance list. Nothing leaves the machine: see ``_e2e_world``.
-"""
 from __future__ import annotations
 
 import importlib.util
@@ -23,7 +19,6 @@ GRADE_DAY = date(2026, 12, 16)
 
 
 def _load_mcp_test_server():
-    """MinerMCP's own in-process server helpers."""
     spec = importlib.util.spec_from_file_location('mcp_test_server', REPO / 'MinerMCP/test/test_server.py')
     module = importlib.util.module_from_spec(spec)
     with test_mongo_env():
@@ -32,8 +27,6 @@ def _load_mcp_test_server():
 
 
 class TwoDaysTest(TestCase):
-    """The whole period once, then the same feeds again, then five more sessions of bars."""
-
     @classmethod
     def setUpClass(cls):
         require_services()
@@ -224,8 +217,6 @@ class TwoDaysTest(TestCase):
 
 
 class OutageTest(TestCase):
-    """The first rounds with one outside service failing part of the way."""
-
     @classmethod
     def setUpClass(cls):
         require_services()

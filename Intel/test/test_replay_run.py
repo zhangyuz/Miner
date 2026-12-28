@@ -1,4 +1,3 @@
-"""WP6.2 replay engine, grading and report: look-ahead, call dedup, grading (synthetic data, no network)."""
 import csv
 import json
 import math
@@ -355,7 +354,6 @@ def graded(trade_date, excess, baseline=0.0, key='alpha', horizon=5, base_hit=0.
 
 
 def null_calls(seed, horizon, themes=3, n_sessions=660):
-    """Calls every session on ``themes`` themes whose daily excess is i.i.d. with mean 0 (overlapping windows)."""
     rng = random.Random(seed)
     days = [ymd(d) for d in weekdays(date(2024, 1, 1), n_sessions)]
     values, dates = [], []
@@ -610,7 +608,7 @@ class RunReplayTest(unittest.TestCase):
         self.assertEqual(got.grid_points, {'rise': 2, 'fade': 1})
         rises = [p.windows[SELECT][5] for p in got.sweep if p.direction == 'rise' and p.windows[SELECT][5]]
         self.assertEqual({r.blocks for r in rises}, {1})
-        self.assertIsNone(got.suggested['rise'])              # one surge is one observation: nothing to suggest
+        self.assertIsNone(got.suggested['rise'])
         self.assertEqual(set(got.norm_by_month), {f'2023-{m:02d}' for m in range(9, 13)} |
                          {f'2024-{m:02d}' for m in range(1, 10)})
 

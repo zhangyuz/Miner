@@ -1,4 +1,3 @@
-"""WP-I: per-process embedder, vector store and ticker linker of the enrich worker."""
 import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -54,20 +53,19 @@ class ResourcesTest(unittest.TestCase):
             return object()
 
         first = res.embedder(DEFAULTS.embed, factory=factory)
-        with patch.object(res.os, 'getpid', return_value=-1):      # another process
+        with patch.object(res.os, 'getpid', return_value=-1):
             self.assertIsNot(res.embedder(DEFAULTS.embed, factory=factory), first)
         other = DEFAULTS.embed.model_copy(update={'cache_dir': '/elsewhere'})
         res.embedder(other, factory=factory)
         self.assertEqual(len(made), 3)
 
     def test_embedder_kept_when_only_non_model_fields_change(self):
-        """A settings reload that changes e.g. same_story_threshold must not reload the model."""
         first = res.embedder(DEFAULTS.embed)
         for field, value in (('same_story_threshold', 0.7), ('batch_size', 16),
                              ('max_per_round', 50), ('qdrant_url', 'http://other:6333')):
             cfg = DEFAULTS.embed.model_copy(update={field: value})
             self.assertIs(res.embedder(cfg), first, field)
-            self.assertEqual(first.cfg, cfg)         # per-call values (batch size) follow config
+            self.assertEqual(first.cfg, cfg)
         for field, value in (('model', 'other/model'), ('cache_dir', '/x'), ('threads', 2),
                              ('max_tokens', 256), ('dim', 384)):
             res.reset()
@@ -77,10 +75,9 @@ class ResourcesTest(unittest.TestCase):
 
     def test_real_embedder_does_not_load_a_model_when_created(self):
         emb = res.embedder(DEFAULTS.embed)
-        self.assertIsNone(emb._model)          # loaded on the first embed call, in the worker child
+        self.assertIsNone(emb._model)
 
     def test_memory_arena_setting_reaches_onnxruntime(self):
-        """fastembed hands enable_cpu_mem_arena to the ONNX session (measured: -150 MB RSS)."""
         from fastembed import TextEmbedding
         for arena in (False, True):
             res.reset()
@@ -133,8 +130,6 @@ class ResourcesTest(unittest.TestCase):
         self.assertEqual(built, [DEFAULTS.tickers, DEFAULTS.tickers])
 
     def test_too_small_universe_not_kept(self):
-        """A dictionary built while the ticker collection is empty or partial is not cached for
-        a day: the next round rebuilds it (link_items fails that round on its own)."""
         sizes = [3, DEFAULTS.tickers.min_universe]
         built = []
 
@@ -153,7 +148,6 @@ class ResourcesTest(unittest.TestCase):
         self.assertEqual(len(built), 2)
 
     def test_previous_linker_kept_when_rebuild_is_partial(self):
-        """The ticker collection being refilled at rebuild time must not stop linking."""
         class Small:
             symbols = {'A'}
 
@@ -167,7 +161,6 @@ class ResourcesTest(unittest.TestCase):
         age = timedelta(hours=DEFAULTS.runtime.linker_max_age_hours, seconds=1)
         good = res.linker('db', DEFAULTS, now=NOW, build=build)
         self.assertIs(res.linker('db', DEFAULTS, now=NOW + age, build=build), good)
-        # the partial rebuild did not reset the age: the next round tries again
         fresh = res.linker('db', DEFAULTS, now=NOW + age, build=build)
         self.assertIs(fresh, builds[2])
         self.assertEqual(len(calls), 3)

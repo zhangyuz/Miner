@@ -1,4 +1,3 @@
-"""LlmRuntime: per-purpose effort/max_tokens and the LLM layer's intervals, validated."""
 import unittest
 
 from intel.config import DEFAULTS, PURPOSES, load_settings, save_overrides
@@ -20,8 +19,6 @@ class LlmRuntimeDefaultsTest(unittest.TestCase):
         self.assertEqual(rt.cache_read_multiplier['claude-haiku-5-5'], 0.1)
 
     def test_theme_assignment_has_its_own_purpose_within_the_same_total_cap(self):
-        # WP4.1 band judgments are frequent; WP5's stage/direction judge is daily. Separate caps
-        # stop one starving the other; the total daily cap is unchanged (user plan B budget).
         self.assertIn('theme_assign', PURPOSES)
         caps = DEFAULTS.llm.daily_usd_caps
         self.assertEqual(DEFAULTS.llm.model_for('theme_assign'), 'claude-opus-5-5')
@@ -29,7 +26,6 @@ class LlmRuntimeDefaultsTest(unittest.TestCase):
         self.assertEqual(DEFAULTS.llm_runtime.effort['theme_assign'], 'medium')
 
     def test_runtime_is_a_settings_field(self):
-        # Field order is an integration detail (each lane appended its own section).
         self.assertIn('llm_runtime', type(DEFAULTS).model_fields)
 
 

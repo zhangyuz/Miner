@@ -1,4 +1,3 @@
-"""The scoring task hooks run the scoring rounds: rows written, a session scored, a call graded."""
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 

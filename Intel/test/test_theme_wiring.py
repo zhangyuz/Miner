@@ -1,5 +1,3 @@
-"""Theme stages: assignment every cadence.assign interval; discovery then maintenance every
-cadence.discover interval, with the process-wide vector store and the configured LLM client."""
 import unittest
 from unittest.mock import patch
 

@@ -1,4 +1,3 @@
-"""LLM layer shapes: purposes, custom_id codec, byte-stable prompts, annotation schema mapping."""
 import hashlib
 import re
 import unittest
@@ -72,7 +71,6 @@ class PromptTest(unittest.TestCase):
     def test_system_prompt_pinned(self):
         digest = hashlib.sha256(prompts.ANNOTATE_SYSTEM.encode()).hexdigest()
         self.assertEqual(digest, ANNOTATE_SYSTEM_SHA256)
-        # Haiku 5.5 caches prefixes of >= 512 tokens; ~4 chars per token with margin.
         self.assertGreaterEqual(len(prompts.ANNOTATE_SYSTEM), 2400)
 
     def test_prompts_have_no_volatile_parts(self):

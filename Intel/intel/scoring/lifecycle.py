@@ -1,16 +1,3 @@
-"""Theme lifecycle stage after the close (WP5.3; spec §2.3, §1 goal 3; plan ruling 10).
-
-Rules in order, first match wins; a rule whose input is None never matches; thresholds in
-``settings.lifecycle`` (hand-set, uncalibrated):
-
-- dormant: the theme's status is dormant (WP4.3 owns dormancy);
-- fading: the recent daily peak reached a high level and attention fell (short/long EWMA ratio low, or
-  today far below the peak);
-- crowded: an old, mainstream theme with one-sided bullish talk;
-- emerging: attention accelerating, enough authors, spreading beyond niche voices;
-- mainstream: broad voices and many authors;
-- otherwise the previous stage (nascent when there is none or it was dormant).
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,8 +8,6 @@ from intel.contracts import ThemeStage, ThemeStatus
 
 @dataclass(frozen=True)
 class StageInputs:
-    """Daily inputs of the rules. ``peak_mentions``: the highest daily ``mentions_w`` of the recent daily
-    rows including today; ``previous``: the stage of the previous daily row (else the theme's stored one)."""
     status: str
     age_days: float | None
     mentions_w: float | None
@@ -43,7 +28,6 @@ def _at_most(value: float | None, threshold: float) -> bool:
 
 
 def peak_share(mentions_w: float | None, peak: float | None) -> float | None:
-    """Today's weighted mentions as a share of the recent peak; None without both or a zero peak."""
     if mentions_w is None or peak is None or peak <= 0:
         return None
     return mentions_w / peak

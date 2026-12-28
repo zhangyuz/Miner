@@ -1,15 +1,3 @@
-"""The provider-neutral LLM interface every intel stage uses.
-
-Expected failures are values, not exceptions: each call returns an ``Outcome`` so a stage can tell a
-refusal from a truncation, a rate limit, an exhausted daily budget or a missing API key, and carry on
-with its local work. Exceptions mean programming errors (unknown purpose, wrong schema type).
-
-Annotation is two-phase because Message Batches finish minutes to hours later: a stage submits
-un-annotated items, and a later run collects the results (keyed by ``item_id``, never by position).
-
-The ``Purpose`` values are the field names of config ``LlmModels`` (each has a model, cap, effort and
-max_tokens).
-"""
 from __future__ import annotations
 
 import base64
@@ -34,15 +22,6 @@ T = TypeVar('T', bound=BaseModel)
 
 
 class Outcome(StrEnum):
-    """How an LLM call ended.
-
-    ``REFUSED``: stop_reason "refusal" (after any server-side fallback).
-    ``TRUNCATED``: stop_reason "max_tokens" / context window exceeded.
-    ``RATE_LIMITED``: 429/529 (or a transient 5xx batch item): retry later.
-    ``OVER_BUDGET``: purpose's daily USD cap reached; no request was sent.
-    ``FAILED``: other API error, invalid output, batch item errored/expired.
-    ``UNAVAILABLE``: no API key: skip LLM stages.
-    """
     OK = 'ok'
     REFUSED = 'refused'
     TRUNCATED = 'truncated'
@@ -68,7 +47,6 @@ class TokenUsage:
 
 @dataclass(frozen=True)
 class LlmResult(Generic[T]):
-    """One synchronous call. ``value`` is set exactly when ``outcome`` is OK."""
     outcome: Outcome
     value: T | None = None
     model: str = ''
@@ -84,7 +62,6 @@ class LlmResult(Generic[T]):
 
 @dataclass(frozen=True)
 class ItemAnnotation:
-    """One item's annotation result. ``annotation`` is set exactly when ``outcome`` is OK."""
     item_id: str
     outcome: Outcome
     annotation: Annotation | None = None
@@ -93,12 +70,6 @@ class ItemAnnotation:
 
 @dataclass(frozen=True)
 class BatchSubmit:
-    """Result of submitting items for annotation.
-
-    ``item_ids`` went into batch ``batch_id``; ``in_flight`` are held by an open batch or by a
-    submission whose fate is unknown, possibly this one; ``failed`` could not be submitted at all
-    (count them as an attempt).
-    """
     outcome: Outcome
     batch_id: str | None = None
     item_ids: tuple[str, ...] = ()
@@ -109,12 +80,8 @@ class BatchSubmit:
 
 @dataclass(frozen=True)
 class BatchCollect:
-    """One batch's results from a collect run.
-
-    ``ended``: the results are delivered at least once: the same batch comes back on every collect
-    run until the caller saves its results and calls ``ack(batch_id)``. ``failed``: the batch was
-    given up (every item failed); it needs no ack. ``unsettled``: a submission without a reply whose
-    batch cannot be looked up, although it must exist by now or never will; its items stay in flight.
+    """Results come back on every collect run until ``ack``. ``unsettled``: submissions without a reply whose batch
+    cannot be looked up; their items stay in flight.
     """
     batch_id: str
     status: Literal['ended', 'failed', 'unsettled']
@@ -126,37 +93,36 @@ class BatchCollect:
 class LLMClient(Protocol):
     @property
     def available(self) -> bool:
-        """False when no credentials are configured; every call then returns UNAVAILABLE."""
+        ...
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
-        """Queue items for annotation (one request per item). Items already in flight are skipped."""
+        ...
 
     def collect_annotations(self) -> list[BatchCollect]:
-        """Results of every ended, un-acked annotation batch; running ones wait for a later run."""
+        ...
 
     def ack(self, batch_id: str) -> bool:
-        """The caller saved this batch's results: stop delivering it. False if not ended/unknown."""
+        ...
 
     def in_flight(self) -> set[str]:
-        """Item ids in annotation batches that are not collected yet."""
+        ...
 
     def in_flight_since(self) -> datetime | None:
-        """When the oldest of those batches was submitted; None without one."""
+        ...
 
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
                  system: str) -> LlmResult[T]:
-        """One structured generation: ``system`` (cached) + ``prompt`` -> an instance of ``schema``."""
+        ...
 
     def summarize(self, purpose: Purpose, schema: type[T], text: str, *,
                   system: str = ...) -> LlmResult[T]:
-        """Structured summary of a long text (video transcript, article)."""
+        ...
 
 
 _API_CUSTOM_ID = re.compile(r'[a-zA-Z0-9_-]{1,64}')
 
 
 def encode_custom_id(item_id: str) -> str | None:
-    """Unpadded base64url of ``item_id`` (exactly the API's alphabet), or None if it would exceed 64."""
     cid = base64.urlsafe_b64encode(item_id.encode()).rstrip(b'=').decode()
     return cid if _API_CUSTOM_ID.fullmatch(cid) else None
 

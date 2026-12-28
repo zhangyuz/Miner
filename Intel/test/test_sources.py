@@ -1,4 +1,3 @@
-"""Source management functions and the ``python -m intel.sources`` CLI."""
 import contextlib
 import io
 import os
@@ -14,7 +13,7 @@ from intel.store import get
 
 from _intel_testdb import IntelDbTestCase
 
-UC = 'UC' + 'a1B2c3D4e5F6g7H8i9J0k_'   # synthetic, 24 chars
+UC = 'UC' + 'a1B2c3D4e5F6g7H8i9J0k_'
 
 
 class SourceKeyTest(unittest.TestCase):
@@ -57,8 +56,6 @@ class SourceKeyTest(unittest.TestCase):
 
 
 class ConnectTest(unittest.TestCase):
-    """The CLI's database target: never the production server by accident."""
-
     def _connect(self, environ, write=True):
         err = io.StringIO()
         with mock.patch.dict(os.environ, environ, clear=True), \

@@ -1,26 +1,3 @@
-"""Per-stage health in ``intel_state``; one alert per outage and one on recovery.
-
-A stage listed in ``settings.health.stale_minutes`` is *down* when it has run at least once
-(a ``StageState`` exists) and has had no successful round for longer than its threshold: errors,
-a stopped worker and a stopped beat all look the same. A stage that has never succeeded is measured from
-its first recorded round (``since``). The once-a-weekday premarket_brief and close_report are down
-when their last weekday slot is ``health.daily_stale_minutes`` past without a successful round.
-
-Every message is claimed in ``intel_alert`` before it is sent (``insert_new``, status pending) and
-marked sent/failed afterwards, so a crash or a second check never sends one event twice:
-- down     ``health:<stage>:<last_ok_at ISO | never>``   ref_id ``<stage>:down``
-- recovery ``<down alert id>:recovered``                  ref_id ``<stage>:up``
-- skipped ``health:<stage>:skip:<UTC date>:<note>``       ref_id ``<stage>:skipped``
-A failed send is retried by the next check; a claim left pending by a crash mid-send is resent once
-it is older than ``runtime.pending_resend_after_checks`` check intervals. All mail of one health round shares one
-``RoundMail``: what it puts off (a receiver that just failed, no time left) is no attempt.
-
-Skipped notes (``RoundResult.skipped``: X disabled, page overflow) leave the round ok, so they never
-make a stage stale; each distinct note of a stage is announced at most once per UTC day
-(``note_skipped``), so a recurring condition (LLM over budget, unavailable) is announced again. The health round
-sends a failed announcement again (``resend_skip_notes``): the stage may never report the note a second time.
-Receivers come from env ``INTEL_MAIL_RECEIVERS`` (comma list); without any, alerts are logged only.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -58,7 +35,6 @@ def _key(name: str) -> dict:
 
 
 def record_ok(db: Database, name: str, now: datetime | None = None) -> None:
-    """A successful round of stage ``name``."""
     now = now or utcnow()
     insert_new(db, [StageState(name=name, since=now)])
     set_fields(db, StageState, _key(name), last_ok_at=now)
@@ -66,8 +42,6 @@ def record_ok(db: Database, name: str, now: datetime | None = None) -> None:
 
 def record_error(db: Database, name: str, err: BaseException | str, now: datetime | None = None,
                  limit: int = DEFAULTS.runtime.error_chars) -> None:
-    """A failed round of stage ``name``; ``err`` is stored without URL secrets (``redact_urls``),
-    truncated to ``limit`` characters."""
     text = redact_urls(str(err) or (type(err).__name__ if isinstance(err, BaseException) else 'error'))
     now = now or utcnow()
     insert_new(db, [StageState(name=name, since=now)])
@@ -75,13 +49,10 @@ def record_error(db: Database, name: str, err: BaseException | str, now: datetim
 
 
 def receiver_mark(receiver: str) -> str:
-    """How ``Alert.mailed_to`` names a receiver: a hash, no address."""
     return hashlib.sha256(receiver.encode()).hexdigest()[:16]
 
 
 def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[list[str]], bool]) -> bool:
-    """Send alert ``aid`` to each receiver who does not have it yet, one message each, and record who got it
-    (``Alert.mailed_to``: hashes, no addresses). True once all have it, so a retry reaches only the others."""
     alert = get(db, Alert, alert_id=aid)
     mailed = set(alert.mailed_to) if alert else set()
     outstanding = 0
@@ -97,9 +68,6 @@ def mail_each(db: Database, aid: str, receivers: list[str], send_to: Callable[[l
 
 
 class RoundMail:
-    """``send`` for one round: it stops trying a receiver after one failure, and everyone once ``budget_s``
-    has passed, so a round with many alerts ends within its time limit. The next round sends the rest."""
-
     def __init__(self, send: Send, budget_s: float):
         self._send = send
         self._failed: set[str] = set()
@@ -113,7 +81,6 @@ class RoundMail:
         return not self._failed.isdisjoint(receivers)
 
     def puts_off(self, receivers: list[str]) -> bool:
-        """Nobody of ``receivers`` would be tried now."""
         return monotonic() >= self._deadline or self._failed.issuperset(receivers)
 
     def __call__(self, subject: str, body: str, receivers: list[str]) -> bool:
@@ -132,11 +99,8 @@ def _resend_after(settings: IntelSettings) -> timedelta:
 
 def _deliver(db: Database, aid: str, ref_id: str, subject: str, body: str, now: datetime,
              receivers: list[str], send: RoundMail, stale_after: timedelta) -> Alert | None:
-    """Claim and send one alert. Returns the alert when it was sent or attempted in this call.
-
-    Every attempt is appended to ``updates`` first, so a claim without one was never tried and is sent now. A
-    claim still pending ``stale_after`` past its last attempt was lost in a crash and is sent again (at least
-    once; SMTP has a timeout). A failed or lost claim is re-claimed as pending before the resend.
+    """Every attempt is appended to ``updates`` before it is made: a claim without one was never tried, one still
+    pending after ``stale_after`` was lost in a crash.
     """
     key = {'alert_id': aid}
     insert_new(db, [Alert(alert_id=aid, kind=AlertKind.HEALTH, ref_id=ref_id, created_at=now,
@@ -192,7 +156,6 @@ def _up_message(state: StageState, reported: datetime, now: datetime) -> tuple[s
 
 
 def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta) -> datetime:
-    """The latest weekday ``hhmm`` (in ``tz``) whose grace has passed by ``now``; naive UTC."""
     hour, minute = map(int, hhmm.split(':'))
     today = now.replace(tzinfo=timezone.utc).astimezone(tz).date()
     for back in range(8):
@@ -207,8 +170,6 @@ def _last_weekday_slot(now: datetime, hhmm: str, tz: ZoneInfo, grace: timedelta)
 
 
 def daily_slots(settings: IntelSettings) -> dict[str, str]:
-    """The weekday stages and the time (``email.tz``) a success is due: the evening stages' last run, since an
-    earlier one may only have waited for the day's bars or scores."""
     last_evening_run = settings.evening_runs()[-1]
     return {'after_close': last_evening_run,
             'grade_calls': last_evening_run,
@@ -218,7 +179,6 @@ def daily_slots(settings: IntelSettings) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class _Threshold:
-    """When a stage counts as down: no successful round after ``deadline``."""
     deadline: datetime
     text: str
 
@@ -245,16 +205,12 @@ def _discord_is_on() -> bool:
 
 
 def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:
-    """Give every scheduled stage a row, so that one which never starts (its worker is down since the
-    deployment) counts as down after its threshold. The Discord bot exists only once it has connected."""
     insert_new(db, [StageState(name=name, since=now) for name in _thresholds(settings, now)
                     if name not in _OPTIONAL_STAGES])
 
 
 def _recoveries(db: Database, state: StageState, current: str | None, now: datetime, receivers: list[str],
                 send: RoundMail, stale_after: timedelta) -> list[Alert]:
-    """Mail the end of each of the stage's outages but the ``current`` one, oldest first, once: also of an
-    outage whose own mail never left. The outage's alert row says one is due."""
     kind = AlertKind.HEALTH.value
     told = {a.alert_id for a in find(db, Alert, {'kind': kind, 'ref_id': f'{state.name}:up', 'status': 'sent'})}
     outages = find(db, Alert, {'kind': kind, 'ref_id': f'{state.name}:down'}, sort=[('created_at', 1)])
@@ -269,15 +225,6 @@ def _recoveries(db: Database, state: StageState, current: str | None, now: datet
 
 def check_stale(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                 receivers: list[str] | None = None) -> list[Alert]:
-    """Alert stages down past their threshold (once per outage) and recovered ones (once).
-
-    Interval stages (``health.stale_minutes``) are down after that many minutes without a
-    successful round; the daily and evening weekday stages (``daily_slots``) when their last weekday slot
-    is ``health.daily_stale_minutes`` past without one, so a weekend never alarms. The bot's stage counts only
-    while Discord is switched on.
-    The down alert is keyed by the outage (``last_ok_at``). Every outage is recorded before any mail goes out.
-    Returns the alerts sent or attempted by this call.
-    """
     receivers = mail_receivers() if receivers is None else receivers
     send, stale_after = RoundMail.of(send, settings), _resend_after(settings)
     checked: list[tuple[StageState, str, bool, str]] = []
@@ -313,8 +260,6 @@ def _settings_message(error: str, now: datetime) -> tuple[str, str]:
 def check_settings(db: Database, settings: IntelSettings, now: datetime,
                    send: Send = send_plain_email,
                    receivers: list[str] | None = None) -> list[Alert]:
-    """Mail once per stored override that no longer validates (keyed by its content).
-    Returns the alert sent or attempted by this call."""
     try:
         load_settings(db)
         return []
@@ -340,9 +285,6 @@ def _x_table_message(since: datetime, table_url: str, now: datetime) -> tuple[st
 
 def check_x_query(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                   receivers: list[str] | None = None) -> list[Alert]:
-    """Mail once per time the table of X's query ids cannot be read for a whole check interval. No network here: a
-    failed mail is sent again in the next rounds. Returns the alert sent or attempted. A new id at X needs no mail:
-    the collector switches by itself when X refuses the old one, and its skipped note tells that."""
     from intel.ingest import x_query  # pylint: disable=import-outside-toplevel
     unreadable_since = x_query.table_unreadable_since(db, settings)
     if unreadable_since is None:
@@ -362,8 +304,6 @@ _SKIP_NOTE_RESEND_FOR = timedelta(days=7)
 
 
 def skip_note_key(note: str) -> str:
-    """The alert key of a skipped note: ids (x:123, rss:9f3a.., xlist:42) and numbers removed, so
-    per-item or per-count variants of one note are one announcement. A number inside a name (fed2) stays."""
     return _NUMBER.sub('#', _PREFIXED_ID.sub('<id>', note))[:_KEY_CHARS]
 
 
@@ -396,16 +336,6 @@ def _claim_silently(db: Database, aid: str, ref_id: str, now: datetime) -> None:
 def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[str],
                  now: datetime | None = None, send: Send | None = None,
                  receivers: list[str] | None = None) -> list[Alert]:
-    """Announce stage ``name``'s skipped ``notes`` once each per UTC day (``health.notify_skipped``).
-
-    Skipped notes must be stable text: the alert key is ``skip_note_key(note)`` (ids and numbers
-    removed), so a note that embeds item ids or counts is still one announcement, but other
-    variable text (error messages) would announce each variant. At most
-    ``health.max_skip_notes_per_round`` new notes are mailed per call; further new notes are
-    recorded without a mail and summarised in one message per stage and UTC day.
-    A mail that does not get out is sent again by ``resend_skip_notes``, not here.
-    Returns the alerts sent or attempted by this call.
-    """
     if not settings.health.notify_skipped:
         return []
     now = now or utcnow()
@@ -444,8 +374,6 @@ def note_skipped(db: Database, settings: IntelSettings, name: str, notes: list[s
 
 def resend_skip_notes(db: Database, settings: IntelSettings, now: datetime, send: Send = send_plain_email,
                       receivers: list[str] | None = None) -> list[Alert]:
-    """Send every announcement of the last week that did not get out again, oldest first, each at most once per
-    ``pending_resend_after_checks`` check intervals. Returns the alerts sent or attempted by this call."""
     if not settings.health.notify_skipped:
         return []
     receivers = mail_receivers() if receivers is None else receivers

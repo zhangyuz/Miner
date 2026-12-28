@@ -1,12 +1,3 @@
-"""X list collector on twscrape 0.21.1: burner cookie accounts, one int cursor per list.
-
-Burner cookies come only from env ``INTEL_X_ACCOUNTS`` (a JSON list of {"username": ...,
-"cookies": ...}) and go only into twscrape's SQLite account pool (env ``INTEL_X_POOL_DB`` overrides
-``settings.x.pool_db``); they are never logged, stored in Mongo or put into error texts. Without a
-burner account the round only notes ``DISABLED`` as skipped and stays ok (the master plan's "X collector disabled, others
-run"), so health does not alert on a deliberate setup. When X refuses twscrape's list query id, the round
-switches to X's current one (``x_query``) and stays there: the refused one cannot read the other lists either.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -62,7 +53,6 @@ def _handle(tweet: Tweet) -> str:
 
 
 def _with_originals(tweet: Tweet) -> list[Tweet]:
-    """The tweet, then the retweeted and quoted tweets inside it (recursively), each once."""
     out: list[Tweet] = []
     seen: set[str] = set()
     stack = [tweet]
@@ -91,18 +81,10 @@ def _item(tweet: Tweet, list_id: str, list_key: str, now: datetime) -> Item:
 
 
 def tweet_to_items(tweet: Tweet, list_id: str, list_key: str, now: datetime) -> list[Item]:
-    """The tweet's item first, then items for the originals it retweets or quotes."""
     return [_item(t, list_id, list_key, now) for t in _with_originals(tweet)]
 
 
 def tweet_authors(tweet: Tweet, now: datetime) -> list[XAuthor]:
-    """Authors of the tweet and its originals that have a valid handle and a real profile,
-    each once.
-
-    twscrape stands in a placeholder user (counts 0, no avatar URL; X sends every real user
-    with one) for an author X sent without a profile; upserting it would overwrite the
-    stored reach with zeros, so it is skipped.
-    """
     out: dict[str, XAuthor] = {}
     for t in _with_originals(tweet):
         handle = _handle(t)
@@ -115,8 +97,6 @@ def tweet_authors(tweet: Tweet, now: datetime) -> list[XAuthor]:
 
 
 def _bottom_entry_id(page) -> int | None:
-    """Newest tweet id of the page's last timeline entry (a conversation module counts as its
-    newest reply, as X orders it), or None when no entry names a tweet id."""
     res = page if isinstance(page, dict) else page.json()
     for entry in reversed(get_by_path(res, 'entries') or []):
         if not isinstance(entry, dict):
@@ -133,9 +113,6 @@ def _bottom_entry_id(page) -> int | None:
 
 
 class Collected(NamedTuple):
-    """One list read: ``new`` tweets (newer than the cursor, newest first); ``seen`` distinct tweets
-    parsed, old ones included; ``newest`` id seen as a string, or the old cursor; ``overflow`` when
-    page_limit was reached before the cursor (older new tweets skipped)."""
     new: list[Tweet]
     seen: int
     newest: str | None
@@ -144,15 +121,6 @@ class Collected(NamedTuple):
 
 async def collect_list(api, list_id: str, cursor: str | None, page_limit: int,
                        query_id: str = x_query.PINNED) -> Collected:
-    """Read the list timeline page by page until the page that reaches ``cursor`` (ints).
-
-    Within a page twscrape does not yield newest first (a quoted older list tweet or a
-    conversation's old parent comes early), so every tweet with id > cursor on a page is
-    kept, and paging stops after a page whose last entry is at or below the cursor, or that
-    had nothing newer than it, or once ``page_limit`` new tweets are kept.
-
-    A first run (no cursor) simply stops at ``page_limit``; with a cursor that is an overflow.
-    """
     floor = int(cursor) if cursor is not None else None
     kept: dict[int, Tweet] = {}
     parsed: set[int] = set()
@@ -180,8 +148,7 @@ async def collect_list(api, list_id: str, cursor: str | None, page_limit: int,
 
 
 def _entry_cookies(entry: object) -> tuple[str, dict[str, str]]:
-    """(username, cookies) of one env entry; ValueError texts never contain the values (a cookie
-    parser's own message may echo them, so it is dropped)."""
+    """A cookie parser's message may contain the cookies, so it is never passed on."""
     if not isinstance(entry, dict):
         raise ValueError('not an object with username and cookies')
     username = entry.get('username')
@@ -202,10 +169,6 @@ def _entry_cookies(entry: object) -> tuple[str, dict[str, str]]:
 
 
 def parse_accounts(raw: str | None) -> tuple[dict[str, dict[str, str]], list[str]]:
-    """Burner accounts from the ``INTEL_X_ACCOUNTS`` JSON: ({username: cookies}, errors).
-
-    A bad entry is skipped and named by its index; valid entries are still returned.
-    """
     if raw is None or not raw.strip():
         return {}, []
     try:
@@ -229,12 +192,6 @@ def parse_accounts(raw: str | None) -> tuple[dict[str, dict[str, str]], list[str
 
 
 async def sync_accounts(pool: AccountsPool, accounts: Mapping[str, dict[str, str]]) -> None:
-    """Make the pool hold exactly ``accounts``.
-
-    New accounts and changed cookies are written (which marks them active); an unchanged
-    account keeps twscrape's state, so one it marked inactive stays off until the user
-    supplies fresh cookies. Pool accounts missing from ``accounts`` are deleted.
-    """
     for username, cookies in accounts.items():
         stored = await pool.get_account(username)
         if stored is None or stored.cookies != cookies:
@@ -245,30 +202,22 @@ async def sync_accounts(pool: AccountsPool, accounts: Mapping[str, dict[str, str
 
 
 def pool_db_path(settings: IntelSettings, environ: Mapping[str, str] = os.environ) -> str:
-    """twscrape's account pool file: env ``INTEL_X_POOL_DB`` if set, else the config value."""
     path = (environ.get(POOL_DB_ENV) or '').strip() or settings.x.pool_db
     return os.path.expanduser(path)
 
 
 def make_api(pool_db: str) -> API:
-    """twscrape API on ``pool_db`` that raises ``NoAccountError`` instead of waiting when
-    every account is rate-limited or inactive (a blocked worker would stall the queue)."""
     os.makedirs(os.path.dirname(os.path.abspath(pool_db)), exist_ok=True)
     return API(pool_db, raise_when_no_account=True)
 
 
 class _ListError(Exception):
-    """A list-level failure whose message is complete as it is."""
+    pass
 
 
 async def _collect_and_save(db: Database, settings: IntelSettings, api, source: Source,
                             query_id: str) -> tuple[int, list[str], str]:
-    """One list: read to the cursor, save items and authors, then advance the cursor.
-
-    Returns (items inserted, one note per tweet that could not be mapped, overflow note or
-    ''). An unmappable tweet is skipped rather than failing the list, or it would block the
-    cursor on every round.
-    """
+    """A tweet that cannot be mapped is skipped: failing the list would block its cursor for good."""
     list_id = source.key.split(':', 1)[1]
     if not _LIST_ID.fullmatch(list_id):
         raise _ListError('list id is not numeric')
@@ -306,9 +255,6 @@ async def _collect_and_save(db: Database, settings: IntelSettings, api, source: 
 
 
 class _QueryId:
-    """The list query id of one round. When X refuses it, X's current id is looked up once per round and,
-    once X accepts it, remembered; ``note`` then tells the switch."""
-
     def __init__(self, db: Database, settings: IntelSettings, fetch: x_query.Fetch):
         self.db, self.settings, self.fetch = db, settings, fetch
         self.id = x_query.query_id_in_use(db)
@@ -341,7 +287,6 @@ class _QueryId:
             raise _ListError(self.failure) from exc
 
     def _replace(self) -> str:
-        """Look up X's current id and switch to it. Returns why the round cannot read, or ''."""
         old = self.id
         try:
             current = x_query.published_query_id(self.settings, self.fetch)
@@ -359,11 +304,6 @@ class _QueryId:
         return ''
 
     def weekly_check(self) -> None:
-        """Every ``x.query_check_days``: look up X's current id, so that an unreadable table is known before the id
-        is needed. A lookup after a refusal counts as the check, found or not.
-
-        The table is read in the round's own thread, where Celery's soft time limit can stop a slow download.
-        """
         now = utcnow()
         if not x_query.check_due(self.db, self.settings, now):
             return
@@ -379,14 +319,11 @@ class _QueryId:
         x_query.record_check(self.db, published, now)
 
     def accepted(self) -> None:
-        """A list was read under ``id``: keep it if it is a newly found one."""
         if self.note:
             x_query.remember_query_id(self.db, self.id, utcnow())
 
 
 async def _no_account_message(pool: AccountsPool) -> str:
-    """Why twscrape had no account, from the pool's per-account state (usernames, never
-    cookies): all inactive -> the user must paste fresh cookies; else they are rate-limited."""
     try:
         accounts = await pool.get_all()
     except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -407,7 +344,6 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
                             sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
                             rng: random.Random | None = None,
                             fetch: x_query.Fetch = fetch_feed) -> RoundResult:
-    """Collect every enabled X list once. See ``run_x_round``."""
     cfg = settings.x
     rng = rng or random.Random()
     result = RoundResult()
@@ -474,12 +410,4 @@ async def run_x_round_async(db: Database, settings: IntelSettings,
 
 def run_x_round(db: Database, settings: IntelSettings,
                 api_factory: Callable[[str], API] = make_api, **kwargs) -> RoundResult:
-    """One collection round over every enabled ``x_list`` source (sync entry for Celery).
-
-    No enabled list -> ok, nothing done. No burner account in ``INTEL_X_ACCOUNTS`` -> ok with
-    the ``DISABLED`` skipped note. A list that fails (empty timeline, X error, bad id) is logged and
-    the next list still runs: ``LIST_FAILED_NOTE`` while any list works, a failed round when none
-    does (``SourceTally``); no available account (all rate-limited or inactive) stops and fails the
-    round. Keyword arguments go to ``run_x_round_async`` (``environ``, ``sleep``, ``rng``).
-    """
     return asyncio.run(run_x_round_async(db, settings, api_factory, **kwargs))

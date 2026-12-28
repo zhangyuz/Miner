@@ -1,9 +1,3 @@
-"""Shared helpers of the WP7.3/7.4 tests: the synthetic seed and a safe import of the services' modules.
-
-dataminer opens a Mongo connection at import time (``make_db_connection()`` in several modules). The
-imports below run with ``RUNTIME_ENV=TEST`` pointed at the test server, so that connection never goes
-to port 27017; the previous environment is restored afterwards.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -49,7 +43,6 @@ def import_safely(name: str):
 
 
 def seed_through_store(db, seed) -> None:
-    """Every seed document validated by its contract and written through ``intel.store``."""
     from intel.contracts import Call, Item, Story, Theme, ThemeMetric
     models = {'intel_item': Item, 'intel_story': Story, 'intel_theme': Theme,
               'intel_theme_metric': ThemeMetric, 'intel_call': Call}

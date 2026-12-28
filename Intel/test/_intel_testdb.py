@@ -58,8 +58,6 @@ def _available() -> bool:
 
 
 class IntelDbTestCase(unittest.TestCase):
-    """Each test gets ``self.db``: a fresh, indexed database dropped afterwards."""
-
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

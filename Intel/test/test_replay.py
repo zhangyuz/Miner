@@ -1,4 +1,3 @@
-"""WP6.2 GDELT historical replay: theme file, GDELT fetch, daily replay, grading (synthetic data, no network)."""
 import json
 import tempfile
 import unittest
@@ -12,8 +11,6 @@ from intel.ingest.gdelt import GdeltError, GdeltRateLimited, VolumePoint, build_
 
 
 class FakeTimeline:
-    """Answers ``timeline`` from a share function of the day; records every window asked."""
-
     def __init__(self, share=lambda day: 0.001, norm=100_000, fail_on=(), error=None, rate_limits=()):
         self.share, self.norm, self.fail_on = share, norm, set(fail_on)
         self.error = error or GdeltRateLimited('429')

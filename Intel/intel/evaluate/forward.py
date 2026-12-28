@@ -1,16 +1,3 @@
-"""Forward grading of calls (WP6.1; spec §6 前瞻记录; plan ruling 14).
-
-Each call is graded 5 and 20 trading sessions after its trade date: basket return minus benchmark return
-from the call-date close (``scoring.price.forward_excess``: the end bar is strictly after the call date, so
-nothing the call could not know is used as its base; a window not yet elapsed, or whose benchmark bar is still
-missing on its first or last session, is not graded). A catch-up
-call is graded from the close of the market date it was created on (``grade_base_date``). A grade
-is stored when every member is priced, or, once the benchmark has ``calls.grade_grace_sessions`` more
-sessions after the window end, with partial coverage (fixed skip note, never silently). A call still below
-``price.min_coverage`` by then can never be graded: its grade time is stored with the excess None and a fixed
-skip note (calib plan ruling 14). Graded calls are never graded again; calls older than
-``calls.max_grade_age_days`` are left.
-"""
 from __future__ import annotations
 
 import logging
@@ -45,8 +32,6 @@ def _grace_passed(db: Database, fx: ForwardExcess, settings: IntelSettings) -> b
 
 
 def grade_base_date(call: Call, settings: IntelSettings) -> str:
-    """The date whose close a call is graded from: its trade date, or for a catch-up call the market date it
-    was created on (what the owner could act on; calib plan ruling 3)."""
     return max(call.trade_date, trade_date_of(call.created_at, settings))
 
 
@@ -83,7 +68,6 @@ def _grade(db: Database, settings: IntelSettings, call: Call, horizon: int, now:
 
 
 def run_grade_calls_round(db: Database, settings: IntelSettings, now: datetime | None = None) -> RoundResult:
-    """Grade every due horizon of the recent ungraded calls. ``saved`` = grades stored."""
     now = now or utcnow()
     oldest = (now - timedelta(days=settings.calls.max_grade_age_days)).strftime('%Y%m%d')
     ungraded = [{at_field: None} for _, at_field in HORIZONS.values()]
@@ -96,7 +80,6 @@ def run_grade_calls_round(db: Database, settings: IntelSettings, now: datetime |
 
 @dataclass(frozen=True)
 class HitRate:
-    """Graded calls, those that went the called way (rise: excess > 0; fade: excess < 0), mean excess."""
     calls: int
     hits: int
     mean_excess: float | None
@@ -111,7 +94,6 @@ def _hit(direction: str, excess: float) -> bool:
 
 
 def hit_rates(calls: Iterable[Call], horizon: int) -> dict[tuple[str, str], HitRate]:
-    """Hit rates of graded calls at ``horizon`` by (direction, stage) and (direction, 'all')."""
     if horizon not in HORIZONS:
         raise ValueError(f'calls are graded at {sorted(HORIZONS)} sessions, not {horizon}')
     value_field = HORIZONS[horizon][0]

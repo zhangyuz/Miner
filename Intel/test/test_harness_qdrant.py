@@ -1,4 +1,3 @@
-"""The shared test-Qdrant harness must not let a busy or missing server pass silently."""
 import os
 import unittest
 from unittest import mock
@@ -15,7 +14,6 @@ class _Probe(IntelQdrantTestCase):
 class QdrantHarnessTest(unittest.TestCase):
 
     def setUp(self):
-        # nothing listens on 127.0.0.1:6343 in these tests: availability is patched off
         patcher = mock.patch.object(_intel_testqdrant, '_available', return_value=False)
         patcher.start()
         self.addCleanup(patcher.stop)

@@ -1,4 +1,3 @@
-"""WP-I: container paths from env (volumes in production, config values elsewhere)."""
 import unittest
 from unittest.mock import patch
 
@@ -21,7 +20,6 @@ class EnvPathsTest(unittest.TestCase):
                                         X_POOL_DB_ENV: '/v/x.db'})
         self.assertEqual((got.embed.cache_dir, got.gdelt_client.cache_dir, got.x.pool_db),
                          ('/v/models', '/v/gdelt', '/v/x.db'))
-        # everything else untouched
         self.assertEqual(got.embed.model_copy(update={'cache_dir': DEFAULTS.embed.cache_dir}),
                          DEFAULTS.embed)
         self.assertEqual(got.cadence, DEFAULTS.cadence)

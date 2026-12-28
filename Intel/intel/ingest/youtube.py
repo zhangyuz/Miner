@@ -1,12 +1,4 @@
-"""YouTube collector: channel RSS feeds -> videos -> transcripts -> one item per video.
-
-A round (``run_youtube_round``) polls every enabled ``youtube`` source's RSS feed and records
-new videos as ``YoutubeVideo`` (pending), then works on a few pending videos: transcript via
-youtube-transcript-api, yt-dlp auto-subtitles as fallback when the first finds none. A video still
-without subtitles after ``speech.wait_hours`` is handed to speech recognition (``to_listen``,
-``intel.ingest.listening``). A video gets its ``yt:<video_id>`` item only once its state is final
-(transcribed / no_transcript), because items are append-only and could never receive a later transcript.
-"""
+"""A video gets its item only in its final state: items are append-only and could not receive a later transcript."""
 from __future__ import annotations
 
 import json
@@ -53,8 +45,6 @@ class Transcript:
 
 
 def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list[YoutubeVideo]:
-    """Videos of one channel's Atom feed, linked to their source by ``channel_id``. ``ValueError`` if
-    the feed is unreadable. feedparser keeps media:description in ``summary``."""
     feed = feedparser.parse(xml)
     if feed.bozo and not feed.entries:
         raise ValueError(f'unreadable channel feed: {feed.get("bozo_exception")!r}')
@@ -76,7 +66,6 @@ def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list
 
 
 def resolve_languages(source_langs: list[str], cfg: YoutubeCfg) -> list[str]:
-    """A source's languages -> ordered, de-duplicated transcript language codes."""
     out: list[str] = []
     for entry in source_langs or [cfg.default_language_set]:
         for code in cfg.language_sets.get(entry, [entry]):
@@ -90,11 +79,6 @@ def _json3_url(formats: list[dict]) -> str | None:
 
 
 def pick_subtitle_track(info: dict, languages: list[str]) -> tuple[str, str, bool] | None:
-    """(json3 url, language, generated) from a yt-dlp info dict, or None.
-
-    Preference: manual subtitles, then original-language ASR (``<lang>-orig``), then
-    machine-translated ASR, each in language order.
-    """
     manual = info.get('subtitles') or {}
     auto = info.get('automatic_captions') or {}
     candidates = ([(manual, lang, lang, False) for lang in languages]
@@ -108,7 +92,6 @@ def pick_subtitle_track(info: dict, languages: list[str]) -> tuple[str, str, boo
 
 
 def parse_json3(data: bytes | str) -> str:
-    """YouTube json3 subtitles -> one line per caption event, blank lines dropped."""
     lines = []
     for event in json.loads(data).get('events') or []:
         line = ''.join(seg.get('utf8', '') for seg in event.get('segs') or []).strip()
@@ -118,7 +101,6 @@ def parse_json3(data: bytes | str) -> str:
 
 
 def short_error(exc: BaseException, limit: int) -> str:
-    """Class name + first line of the cause; library messages carry long advice text."""
     cause = getattr(exc, 'cause', None)
     text = cause if isinstance(cause, str) and cause.strip() else str(exc)
     first = next((ln.strip() for ln in text.splitlines() if ln.strip()), '')
@@ -130,8 +112,6 @@ FeedFetch = Callable[[str], bytes]
 
 def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fetch: FeedFetch,
                   now: datetime) -> RoundResult:
-    """Record each enabled channel's new videos as pending. One channel failing skips only it
-    (``CHANNEL_FAILED_NOTE`` while any channel works; every channel failing fails)."""
     result = RoundResult()
     tally = SourceTally(CHANNEL_FAILED_NOTE, log)
     for source in sources:
@@ -153,24 +133,23 @@ def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fet
 
 
 class SubtitlesNotFound(Exception):
-    """yt-dlp found no usable subtitles (counts as a failed attempt)."""
+    pass
 
 
 class SubtitlesBlocked(Exception):
-    """yt-dlp was refused by YouTube (bot check, 429): back off, count no attempt."""
+    pass
 
 
 class TranscriptEmpty(SubtitlesNotFound):
-    """youtube-transcript-api returned only blank snippets: missing, try the fallback."""
+    pass
 
 
 class YoutubeUnavailable(Exception):
-    """Transient: network failure or HTTP 5xx. Back off the round, count no attempt, so a
-    503 window cannot finalise a backlog."""
+    """Counts no attempt, so that an outage of YouTube cannot give up a whole backlog."""
 
 
 class _BothMissing(SubtitlesNotFound):
-    """Neither library found a transcript; the message already names both causes."""
+    pass
 
 
 YtdlpFetch = Callable[[str, list[str]], Transcript]
@@ -185,11 +164,6 @@ _HTTP_STATUS = re.compile(r'(\d{3}) ')
 
 
 def fetch_transcript(api: Any, video_id: str, languages: list[str]) -> Transcript:
-    """Language order first, manual before generated (the library's ``find_transcript``).
-
-    ``YouTubeRequestFailed`` keeps only the text of requests' HTTPError, which starts with the
-    status ("503 Server Error: ..."); 5xx becomes ``YoutubeUnavailable``, 4xx stays as is.
-    """
     try:
         fetched = api.list(video_id).find_transcript(languages).fetch()
     except YouTubeRequestFailed as exc:
@@ -204,8 +178,6 @@ def fetch_transcript(api: Any, video_id: str, languages: list[str]) -> Transcrip
 
 
 def _causes(exc: BaseException):
-    """``exc`` and what it wraps: DownloadError.exc_info, ExtractorError/RequestError.cause,
-    ``__cause__``/``__context__``."""
     seen: set[int] = set()
     todo: list[Any] = [exc]
     while todo:
@@ -220,7 +192,6 @@ def _causes(exc: BaseException):
 
 
 def ytdlp_transient(exc: BaseException) -> bool:
-    """A yt-dlp network failure or HTTP 5xx anywhere in the error chain."""
     # pylint: disable-next=import-outside-toplevel
     from yt_dlp.networking.exceptions import HTTPError, TransportError
     return any(isinstance(e, TransportError) or (isinstance(e, HTTPError) and e.status >= 500)
@@ -228,8 +199,6 @@ def ytdlp_transient(exc: BaseException) -> bool:
 
 
 def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Transcript:
-    """Subtitles through yt-dlp (info extraction + one subtitle request; never media). yt_dlp is
-    imported here: it is heavy and only this fallback needs it."""
     import yt_dlp  # pylint: disable=import-outside-toplevel
 
     opts = {'skip_download': True, 'quiet': True, 'no_warnings': True, 'noprogress': True,
@@ -275,7 +244,6 @@ def _transcript(api: Any, ytdlp: YtdlpFetch, cfg: YoutubeCfg, video_id: str,
 
 
 def video_item(video: YoutubeVideo, source: Source, fetched_at: datetime) -> Item:
-    """The append-only item of a video whose transcript state is final."""
     return Item(item_id=f'yt:{video.video_id}', kind=ItemKind.VIDEO, source_key=source.key,
                 author=source.name, published_at=video.published_at, fetched_at=fetched_at,
                 title=video.title, text=video.transcript or video.description or video.title,
@@ -284,8 +252,6 @@ def video_item(video: YoutubeVideo, source: Source, fetched_at: datetime) -> Ite
 
 
 def finish_video(db: Database, video: YoutubeVideo, source: Source, **fields) -> int:
-    """Item first, then the state: a crash in between only repeats an idempotent item write.
-    The item's ``fetched_at`` is the save time, not the round start (pollers)."""
     final = video.model_copy(update=fields)
     saved = save_items(db, [video_item(final, source, utcnow())])
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
@@ -300,7 +266,6 @@ def worth_listening(cfg: SpeechCfg, video: YoutubeVideo, now: datetime) -> bool:
 
 def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, now: datetime,
             error: str, *, none_there: bool) -> int:
-    """``none_there``: YouTube said so; after another error only ``min_attempts`` make it likely."""
     attempts = video.attempts + 1
     fields = {'attempts': attempts, 'last_attempt_at': now, 'last_error': error}
     if worth_listening(cfg.speech, video, now) and (none_there or attempts >= cfg.min_attempts):
@@ -314,7 +279,6 @@ def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, 
 
 def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source,
                 now: datetime, error: str) -> int:
-    """Not yet airing (or private): note it, count no attempt; give up after days."""
     fields = {'last_attempt_at': now, 'last_error': error}
     if now - video.published_at >= timedelta(days=cfg.unplayable_give_up_days):
         return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
@@ -324,12 +288,6 @@ def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Sour
 
 def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], transcript_api: Any,
                        ytdlp: YtdlpFetch, now: datetime) -> RoundResult:
-    """Try a few pending videos of enabled channels: never-tried first (newest first), then
-    least recently tried. A block (the IP is blocked or the network is down: not the video's fault)
-    stops the step without counting an attempt. A write that fails counts an attempt, so one that
-    always fails (e.g. DocumentTooLarge) cannot wedge every round: the video drops in priority and can
-    still be given up. Never fails the round (the channel feeds decide that): blocks and per-video
-    failures are fixed notes."""
     result = RoundResult()
     by_channel = {channel_id_of(s): s for s in sources}
     pending = find(db, YoutubeVideo,
@@ -379,8 +337,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
 
 
 class _TimeoutSession(requests.Session):
-    """youtube-transcript-api calls get/post without a timeout; a half-open connection would
-    block the worker forever. Requests without one get ``timeout``."""
+    """Without a timeout a half-open connection blocks the worker for good."""
 
     def __init__(self, timeout: float):
         super().__init__()
@@ -393,7 +350,6 @@ class _TimeoutSession(requests.Session):
 
 
 def transcript_client(cfg: YoutubeCfg) -> YouTubeTranscriptApi:
-    """The default transcript client: every request has ``cfg.http_timeout_s``."""
     return YouTubeTranscriptApi(http_client=_TimeoutSession(cfg.http_timeout_s))
 
 
@@ -409,11 +365,6 @@ def _http_fetch(cfg: YoutubeCfg) -> FeedFetch:
 def run_youtube_round(db: Database, settings: IntelSettings, feed_fetch: FeedFetch | None = None,
                       transcript_api: Any = None, ytdlp: YtdlpFetch | None = None,
                       now: datetime | None = None) -> RoundResult:
-    """Poll every enabled channel, then transcribe a few pending videos. Clients injectable.
-
-    ``now`` (tests only) must be naive UTC like every stored datetime; it defaults to
-    ``utcnow()``. An aware value would break the age arithmetic against ``published_at``.
-    """
     cfg = settings.youtube
     now = now or utcnow()
     sources = find(db, Source, {'kind': SourceKind.YOUTUBE.value, 'enabled': True},

@@ -1,4 +1,3 @@
-"""WP5.1 attention metrics: pure functions (explicit as_of, no Mongo)."""
 import math
 import unittest
 from statistics import fmean, pstdev
@@ -151,12 +150,10 @@ class NewsShareTest(unittest.TestCase):
 
 
 def series(values, end=AS_OF):
-    """Hourly rows ending at ``end`` (the last value is the hour before ``end``)."""
     return {end - timedelta(hours=len(values) - i): float(v) for i, v in enumerate(values)}
 
 
 def weekday_only_rows(end, days=40):
-    """1 mention every hour of a New York weekday, none on weekends."""
     out, hour = {}, end - timedelta(days=days)
     while hour < end:
         out[hour] = 1.0 if (hour - timedelta(hours=5)).weekday() < 5 else 0.0

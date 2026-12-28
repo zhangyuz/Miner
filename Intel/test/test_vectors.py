@@ -1,4 +1,3 @@
-"""Qdrant adapter against the test Qdrant (127.0.0.1:6343), per-test collection prefix."""
 import math
 import socket
 import struct
@@ -52,8 +51,6 @@ class HarnessTest(unittest.TestCase):
 class HarnessConnectionTest(IntelQdrantTestCase):
 
     def test_the_test_client_keeps_its_connection(self):
-        """qdrant_client opens a connection per request to 127.0.0.1; the whole suite then uses up the
-        host's ports and Docker's port forward drops connections."""
         opened = []
         real = httpcore.HTTPConnection.__init__
 
@@ -67,8 +64,6 @@ class HarnessConnectionTest(IntelQdrantTestCase):
 
 
 class _Collections(BaseHTTPRequestHandler):
-    """A Qdrant without collections that never closes a connection on its own, but ends it without an answer for
-    each of ``server.losses``: closed, or reset."""
     protocol_version = 'HTTP/1.1'
 
     def do_GET(self):  # pylint: disable=invalid-name
@@ -114,7 +109,6 @@ class ConnectionTest(unittest.TestCase):
                     client.get_collections()
 
     def test_a_connection_is_used_again_but_not_when_the_server_may_be_closing_it(self):
-        """The client's version check connects from a thread of its own and is not counted."""
         now, opened, connect = [time.monotonic()], [], socket.create_connection
 
         def counting(*args, **kwargs):
@@ -138,7 +132,7 @@ class HarnessCleanupTest(IntelQdrantTestCase):
         store.ensure_collections()
         aliases = {a.alias_name for a in self.qdrant.get_aliases().aliases}
         self.assertTrue({self.qprefix + ITEMS, self.qprefix + THEMES} <= aliases)
-        self.doCleanups()          # runs the harness cleanup now
+        self.doCleanups()
         client = _intel_testqdrant.qdrant_test_client()
         try:
             left = [c.name for c in client.get_collections().collections
@@ -176,7 +170,7 @@ class VectorStoreTest(IntelQdrantTestCase):
             for params in vectors.values() if isinstance(vectors, dict) else [vectors]:
                 self.assertEqual((params.size, params.distance), (DIM, qm.Distance.COSINE))
             self.assertEqual(set(info.payload_schema), fields)
-        self.store.ensure_collections()      # idempotent
+        self.store.ensure_collections()
 
     def test_collections_keep_vectors_and_payload_on_disk(self):
         for name in (self.store.items, self.store.themes):
@@ -242,11 +236,9 @@ class VectorStoreTest(IntelQdrantTestCase):
         hits = self.store.search_items(v, limit=10, since=T0 + timedelta(hours=1),
                                        until=T0 + timedelta(hours=3))
         self.assertEqual([h.key for h in hits], ['x:12'])
-        # since inclusive, until exclusive
         hits = self.store.search_items(v, limit=10, since=T0 + timedelta(hours=2),
                                        until=T0 + timedelta(hours=4))
         self.assertEqual([h.key for h in hits], ['x:12'])
-        # an aware bound means the same instant
         aware = (T0 + timedelta(hours=1)).replace(tzinfo=timezone.utc).astimezone(
             timezone(timedelta(hours=-5)))
         hits = self.store.search_items(v, limit=10, since=aware)
@@ -272,7 +264,7 @@ class VectorStoreTest(IntelQdrantTestCase):
         self.assertIn('status', self.qdrant.get_collection(self.store.themes).payload_schema)
 
     def test_scroll_pages_past_one_page(self):
-        n = 300                                   # scroll pages hold 256 points
+        n = 300
         self.store.upsert_items([point(f'x:{i}', unit(1, i, 0, 0)) for i in range(n)])
         self.assertEqual(len({k for k, _, _ in self.store.scroll_items()}), n)
 
@@ -305,7 +297,7 @@ class VectorStoreTest(IntelQdrantTestCase):
         hits = self.store.search_items(unit(1, 0, 0, 0), limit=9, with_story=True)
         self.assertEqual(len(hits), 2)
         self.assertEqual(hits[0].payload['theme_ids'], ['th_0123456789ab'])
-        self.assertEqual(hits[0].payload['kind'], 'tweet')         # other fields kept
+        self.assertEqual(hits[0].payload['kind'], 'tweet')
         with self.assertRaises(ValueError):
             self.store.set_item_payload(['x:1'], tickers=['AMD'])
         with self.assertRaises(ValueError):
@@ -344,7 +336,7 @@ class VectorStoreTest(IntelQdrantTestCase):
                                 status='dormant', last_active=T0)
         self.store.upsert_theme(a, centroid=unit(1, 0, 0, 0), seed=unit(0, 1, 0, 0), status='active',
                                 last_active=T0)
-        hits = self.store.search_themes(unit(1, 0, 0, 0), limit=5)            # centroid by default
+        hits = self.store.search_themes(unit(1, 0, 0, 0), limit=5)
         self.assertEqual([h.key for h in hits], [a, b])
         self.assertEqual(hits[0].payload['last_active'], T0)
         self.assertEqual([h.key for h in self.store.search_themes(unit(0, 1, 0, 0), limit=1,
@@ -362,7 +354,7 @@ class VectorStoreTest(IntelQdrantTestCase):
                                 last_active=T0)
         self.store.update_theme(a, centroid=unit(0, 0, 1, 0), status='dormant',
                                 last_active=T0 + timedelta(hours=1))
-        self.store.update_theme('th_missing0000', status='dormant')            # no point: no error
+        self.store.update_theme('th_missing0000', status='dormant')
         self.assertAlmostEqual(self.store.theme_vector(a)[2], 1.0, places=5)
         self.assertAlmostEqual(self.store.theme_vector(a, using='seed')[1], 1.0, places=5)
         hit, = self.store.search_themes(unit(0, 0, 1, 0), limit=1)
@@ -394,7 +386,7 @@ class VectorStoreTest(IntelQdrantTestCase):
         for alias, target in aliases.items():
             self.assertRegex(target, '^' + alias + r'_\d{20}$')
         self.store.ensure_collections()
-        self.assertEqual(self.aliases(), aliases)          # idempotent
+        self.assertEqual(self.aliases(), aliases)
 
     def test_staging_swap_is_atomic_for_readers_and_drops_old(self):
         self.store.upsert_items([point('x:old', unit(1, 0, 0, 0))])
@@ -407,7 +399,6 @@ class VectorStoreTest(IntelQdrantTestCase):
         for live, other in ((self.store, self.store), (staging, staging)):
             with self.assertRaises(ValueError):
                 live.swap_in(other)
-        # live readers still see the old index until the swap
         self.assertEqual([h.key for h in self.store.search_items(unit(1, 0, 0, 0), limit=9)],
                          ['x:old'])
         self.store.swap_in(staging)
@@ -431,7 +422,7 @@ class VectorStoreTest(IntelQdrantTestCase):
         legacy = VectorStore(self.qdrant, DIM, prefix=self.qprefix + 'legacy_')
         self.qdrant.create_collection(legacy.items, vectors_config=qm.VectorParams(
             size=DIM, distance=qm.Distance.COSINE))
-        legacy.ensure_collections()                 # plain items collection is accepted as is
+        legacy.ensure_collections()
         staging = legacy.staging()
         staging.ensure_collections()
         staging.upsert_items([point('x:new', unit(1, 0, 0, 0))])

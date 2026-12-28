@@ -1,4 +1,3 @@
-"""WP5.3 rise/fade scores: contributions sum to the score, None contributes 0, zh reasons."""
 import random
 import unittest
 from dataclasses import fields, replace
@@ -156,7 +155,6 @@ class ReasonTest(unittest.TestCase):
         self.assertIn('相对 SPY 强弱改善（+3.0%，20 日 +1.0%）', texts)
 
     def test_the_rs_text_gives_both_measures_and_claims_no_crossing(self):
-        """The change and the level can cover different basket members, so their difference says nothing."""
         all_terms = ScoreCfg(max_reasons=7, min_reason_contribution=0.0)
         for rs_20d, rs_change, text in ((0.03, 0.03, '相对 SPY 强弱改善（+3.0%，20 日 +3.0%）'),
                                         (-0.02, 0.01, '相对 SPY 强弱改善（+1.0%，20 日 -2.0%）')):

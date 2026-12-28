@@ -1,13 +1,3 @@
-"""GDELT daily news breadth per theme (WP5.1 secondary feature; plan ruling 8).
-
-The share (matching / monitored articles) of one UTC day is valid only when that day's ``norm`` is at least
-``attention.gdelt_min_norm_ratio`` times the median norm of the days like it (weekend days, or the others: fewer
-articles appear on a weekend) among the ``gdelt_baseline_days`` before it; otherwise,
-or when GDELT has no point for the day, it is None (never 0 as a stand-in). Shares live in the ``intel_state``
-row ``gdelt_breadth`` (``data['days'][YYYYMMDD][theme_id]``) for ``gdelt_keep_days`` days; metric rows copy
-the share of the UTC day before their ``as_of``, and rows written before their day's share existed get it when
-it is stored.
-"""
 from __future__ import annotations
 
 import logging
@@ -47,7 +37,6 @@ def day_key(day: datetime) -> str:
 
 
 def share_for(state: StageState | None, theme_id: str, as_of: datetime) -> float | None:
-    """The stored share of ``theme_id`` for the UTC day before ``as_of``'s date (complete by ``as_of``)."""
     if state is None:
         return None
     days: Mapping[str, Mapping[str, float | None]] = state.data.get(DAYS_KEY, {})
@@ -60,7 +49,6 @@ def _on_weekend(day: datetime) -> bool:
 
 
 def gated_share(points: Sequence[VolumePoint], day: datetime, cfg: AttentionCfg) -> float | None:
-    """``value / norm`` of ``day`` when its norm passes the rule (module docstring), else None."""
     point = next((p for p in points if p.ts == day), None)
     if point is None or point.norm <= 0:
         return None
@@ -80,8 +68,6 @@ def _save(db: Database, days: dict, failed_runs: dict[str, int], keep: int) -> N
 
 
 def fill_rows(db: Database, theme_id: str, day: datetime, share: float) -> int:
-    """Copy ``share`` into the theme's metric rows that read ``day`` and still hold None: hourly rows whose
-    ``as_of`` falls on the next UTC day, and the daily row of that date (its ``as_of`` is that evening)."""
     reader_start = day + timedelta(days=1)
     hourly = {'period': Period.HOUR.value, 'ts': {'$gte': reader_start - timedelta(hours=1),
                                                   '$lt': reader_start + timedelta(hours=23)}}
@@ -99,9 +85,6 @@ def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[dat
 
 def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
                   result: RoundResult, failed_runs: dict[str, int]) -> list[VolumePoint] | None:
-    """The theme's daily points: none without a usable keyword or when GDELT will never answer the query. None after
-    a failure that may pass, so that the next run asks again. ``failed_runs`` counts a theme's failures in a row: only
-    the first ``attention.gdelt_failed_runs_noted`` are noted. A rate limit, block or deadline propagates."""
     try:
         query = build_query(theme.keywords, settings.gdelt_client)
     except ValueError:
@@ -133,12 +116,6 @@ def _store_days(db: Database, days: dict, theme_id: str, missing: Sequence[datet
 
 def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timeline,
                             now: datetime | None = None) -> RoundResult:
-    """Each active theme's share of the last ``attention.gdelt_catch_up_days`` UTC days that it misses (spec
-    §3.3 GDELT row: once a day, D-1; a stopped run's days are caught up the next run), with one request per
-    theme covering all of them; themes without a usable English keyword get None. Each share is also copied
-    into the metric rows that read its day and still hold None. Progress is saved after each theme; a rate
-    limit, block or deadline stops the run (``ok`` False). So does not a failed query, but a run in which several
-    failed and none was answered fails too."""
     cfg = settings.attention
     today = (now or utcnow()).replace(hour=0, minute=0, second=0, microsecond=0)
     wanted = [today - timedelta(days=n) for n in range(cfg.gdelt_catch_up_days, 0, -1)]

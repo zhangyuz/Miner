@@ -1,29 +1,3 @@
-"""Theme maintenance (spec §9.3 step 4; plan docs/superpowers/plans/2026-12-13-intel-wp4.1-4.3.md, WP4.3).
-
-``run_maintain_round`` (daily, or after discovery), in this order:
-
-1. **Repair merges** a crash interrupted: stories still pointing at a merged theme are repointed to its live root,
-   the survivor gets its ``merge_in`` lineage event, the loser's Qdrant point is deleted.
-2. **Refresh** every live (active/dormant) theme from its stories (``assign.refresh_theme``): ``last_active``,
-   reactivation of a dormant theme with a recent story, centroid over the sliding window.
-3. **Dormancy**: an active theme without a new story for ``theme.dormant_after_hours`` → status dormant (``stage``
-   is WP5.3's and never written here), lineage ``dormant``, Qdrant payload. It stays searchable, so a new story
-   reactivates it. Paused (fixed note) while no item was fetched in ``theme_assign.dormancy_fetch_hours``: a
-   collection outage is not silence.
-4. **Merges**: live themes whose centroids have cosine ≥ ``theme_assign.merge_threshold``, best pair first, each
-   theme at most once per round. The smaller (fewer live primary stories, then younger, then larger id) is merged
-   into the other: loser ``status``/``merged_into``/lineage (the commit point) → survivor lineage, ``first_seen``,
-   ``last_active`` → stories repointed (payloads first) → loser point deleted → survivor refreshed. Ids are never
-   deleted or reused. No LLM confirmation (the entry has no client): the threshold is set high instead.
-5. **Baskets**: tickers of the live primary stories in ``theme.basket_window_days`` before ``last_active``, one vote
-   per story, symbols with at least ``theme_assign.basket_min_stories`` votes, weighted by
-   ``scoring.price.basket_weights``. An existing (e.g. seeded) basket stays until the window holds
-   ``basket_seed_min_stories`` stories; an empty result keeps the current basket.
-6. **Split flag**: ``split_candidate`` = cosine(centroid, seed) < ``theme_assign.split_drift`` (written on change).
-
-Every step recomputes from Mongo, so a rerun or a replay after a crash converges. Single writer (``intel_process``,
-concurrency 1) with assignment and discovery. Skipped while ``rebuild_vectors`` holds its lease.
-"""
 from __future__ import annotations
 
 import logging
@@ -56,8 +30,6 @@ REFRESH_CURSOR = 'maintain_refresh_cursor'
 
 @dataclass
 class MaintainResult(RoundResult):
-    """``saved`` = themes changed. ``merged``: ``(loser, survivor)``; ``repaired``: merged themes whose
-    unfinished merge was completed; the other lists name the themes each step changed."""
     dormant: list[str] = field(default_factory=list)
     reactivated: list[str] = field(default_factory=list)
     merged: list[tuple[str, str]] = field(default_factory=list)
@@ -78,7 +50,6 @@ def _pointing_at(db: Database, theme_id: str) -> list[Story]:
 
 
 def repoint_stories(db: Database, vectors: VectorStore, loser: str, survivor: str, now: datetime) -> int:
-    """Rewrite the live stories naming ``loser`` (primary or secondary) to ``survivor``. Returns how many."""
     stories = _pointing_at(db, loser)
     for story in stories:
         primary = survivor if story.primary_theme_id == loser else story.primary_theme_id
@@ -89,7 +60,6 @@ def repoint_stories(db: Database, vectors: VectorStore, loser: str, survivor: st
 
 def _finish_merge(db: Database, settings: IntelSettings, vectors: VectorStore, loser: Theme,
                   now: datetime) -> None:
-    """Everything after a merge's commit point (idempotent)."""
     target = get(db, Theme, theme_id=loser.merged_into)
     root = live_theme(db, loser.merged_into)
     if target is not None and not any(ev.op == 'merge_in' and ev.other_id == loser.theme_id
@@ -112,8 +82,6 @@ def _finish_merge(db: Database, settings: IntelSettings, vectors: VectorStore, l
 
 def merge_themes(db: Database, settings: IntelSettings, vectors: VectorStore, loser_id: str,
                  survivor_id: str, now: datetime) -> None:
-    """Merge ``loser_id`` into ``survivor_id`` (both live). The loser's id stays, pointing at the survivor;
-    the write of its ``merged_into`` is the commit point."""
     loser = get(db, Theme, theme_id=loser_id)
     if loser is None or loser_id == survivor_id:
         raise ValueError(f'cannot merge {loser_id} into {survivor_id}')
@@ -134,7 +102,6 @@ class _Round:
         self.budget = budget
 
     def each(self, step: str, themes: list[Theme], fn: Callable[[Theme], bool]) -> None:
-        """Run ``fn`` per theme; a failing theme is reported and the others still run."""
         for theme in themes:
             try:
                 if fn(theme):
@@ -159,8 +126,6 @@ class _Round:
         return unfinished
 
     def refresh_in_turn(self) -> None:
-        """Refresh live themes, starting after the one the last round refreshed last, until the
-        budget is spent (at least one per round): a long theme list is covered over rounds."""
         state = get(self.db, StageState, name=REFRESH_CURSOR)
         after = state.data.get('after', '') if state else ''
         live = self.live()
@@ -193,13 +158,11 @@ class _Round:
         return True
 
     def collecting(self) -> bool:
-        """True when an item was fetched within ``dormancy_fetch_hours`` (collection is not down)."""
         newest = find(self.db, Item, {}, sort=[('fetched_at', -1)], limit=1)
         return bool(newest) and \
             self.now - newest[0].fetched_at <= timedelta(hours=self.cfg.dormancy_fetch_hours)
 
     def _size(self, theme: Theme) -> tuple:
-        """Merge order: the smallest tuple (most stories, then oldest, then id) survives."""
         stories = len(find(self.db, Story, {'primary_theme_id': theme.theme_id, 'merged_into': None}))
         return (-stories, theme.first_seen, theme.theme_id)
 
@@ -273,10 +236,6 @@ class _Round:
 def run_maintain_round(db: Database, settings: IntelSettings, vectors: VectorStore, *,
                        now: datetime | None = None,
                        clock: Clock = time.monotonic) -> MaintainResult:
-    """One maintenance round over every theme (module doc). ``now`` replaces the clock (replays).
-    The refresh step stops once ``theme_assign.maintain_budget_s`` of wall clock (``clock``) is
-    spent and the next round continues after the last theme refreshed; the other steps are cheap
-    and always run. A vector rebuild that starts mid-round stops the remaining steps."""
     result = MaintainResult()
     budget = RoundBudget(settings.theme_assign.maintain_budget_s, clock)
     rnd = _Round(db, settings, vectors, result, now or utcnow(), budget)

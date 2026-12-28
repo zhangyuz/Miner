@@ -1,9 +1,3 @@
-"""Email skeletons (``string.Template``). Every substituted value is escaped by the caller
-(``intel.deliver.email``); these strings hold no user text. Inline styles only: mail clients drop
-``<style>`` blocks and external CSS.
-
-Kept as Python constants (not .html files) so they ship with the package without package-data config.
-"""
 from __future__ import annotations
 
 from string import Template

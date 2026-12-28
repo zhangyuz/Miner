@@ -1,9 +1,3 @@
-"""Chinese summaries of videos with a transcript, for the briefs and Discord.
-
-The annotation of a video is one sentence from the beginning of its transcript. This stage has the ``video_summary``
-model read (nearly) all of it once and stores the result in ``YoutubeVideo.summary_*``. The daily cap of that purpose
-bounds the cost; a video over it waits for a later round as long as it is younger than ``videos.max_age_days``.
-"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -66,7 +60,6 @@ def _summary_fields(out: VideoSummaryOut, cfg: VideosCfg) -> dict:
 
 
 def _waiting(db: Database, cfg: VideosCfg, channels: dict[str, str], now: datetime) -> list[YoutubeVideo]:
-    """Newest first. ``$not`` also finds videos stored before ``summary_attempts`` existed."""
     long_enough = {'$expr': {'$gte': [{'$strLenCP': '$transcript'}, cfg.min_transcript_chars]}}
     return find(db, YoutubeVideo, {'status': YoutubeStatus.TRANSCRIBED.value, 'summarized_at': None,
                                    'channel_id': {'$in': list(channels)},
@@ -76,13 +69,10 @@ def _waiting(db: Database, cfg: VideosCfg, channels: dict[str, str], now: dateti
 
 
 def _model_answered(result: LlmResult) -> bool:
-    """If not, the failure says nothing about the video. ``usd`` does not tell: a lost connection books an estimate."""
     return result.usage is not None
 
 
 def summarize_videos(db: Database, settings: IntelSettings, client: LLMClient) -> RoundResult:
-    """Summarize a few videos; ``saved`` counts them. A video whose answers are unusable ``max_attempts`` times is given
-    up with a note. A request without an answer fails the round."""
     cfg, result = settings.videos, RoundResult()
     if not client.available:
         result.skip(f'videos: summaries wait: {Outcome.UNAVAILABLE}')

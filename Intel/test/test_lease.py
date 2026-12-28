@@ -1,4 +1,3 @@
-"""A stage never overlaps itself: the second run is skipped and records nothing."""
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -13,7 +12,6 @@ from _intel_testdb import IntelDbTestCase
 
 
 class FakeRedis:
-    """SET NX EX and the compare-and-delete script, as Redis does them."""
     def __init__(self):
         self.data = {}
 
@@ -37,11 +35,11 @@ class LeaseTest(TestCase):
         token = leases.acquire('x', 60)
         self.assertIsNotNone(token)
         self.assertIsNone(leases.acquire('x', 60))
-        self.assertIsNotNone(leases.acquire('news', 60))     # other stages unaffected
+        self.assertIsNotNone(leases.acquire('news', 60))
         leases.release('x', 'not-my-token')
         self.assertIsNone(leases.acquire('x', 60))
         now[0] += 61
-        self.assertIsNotNone(leases.acquire('x', 60))       # a killed holder's lease expires
+        self.assertIsNotNone(leases.acquire('x', 60))
 
     def test_redis_lease_uses_set_nx_with_ttl_and_owner_release(self):
         fake = FakeRedis()
@@ -49,7 +47,7 @@ class LeaseTest(TestCase):
         token = leases.acquire('x', 900)
         self.assertEqual(fake.data['intel:lease:x'], (token, 900))
         self.assertIsNone(leases.acquire('x', 900))
-        leases.release('x', 'stale-token')                  # an expired holder cannot free a new lease
+        leases.release('x', 'stale-token')
         self.assertIn('intel:lease:x', fake.data)
         leases.release('x', token)
         self.assertNotIn('intel:lease:x', fake.data)
@@ -78,7 +76,7 @@ class StageLeaseTest(IntelDbTestCase):
         self.assertTrue(self.stage('x', outer).ok)
         self.assertEqual(inner_calls, [])
         self.assertIsNotNone(get(self.db, StageState, name='x').last_ok_at)
-        self.assertTrue(self.stage('x', inner).ok)          # released afterwards
+        self.assertTrue(self.stage('x', inner).ok)
 
     def test_lease_released_after_a_failed_round(self):
         def boom(db, s):
@@ -87,8 +85,6 @@ class StageLeaseTest(IntelDbTestCase):
         self.assertTrue(self.stage('news', lambda db, s: RoundResult()).ok)
 
     def test_lease_expires_with_the_tasks_hard_time_limit(self):
-        """A task killed at its hard limit (or by a restart) leaves a lease that ends no later
-        than the task could have run, and never ends while the task can still run."""
         for task, stage in ((ingest.collect_youtube, 'youtube'), (process.discover_themes,
                                                                   'discover_themes'),
                             (process.check_health, 'health')):

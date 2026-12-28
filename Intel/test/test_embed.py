@@ -1,4 +1,3 @@
-"""Batch embedder: text prep, pending backlog -> Qdrant points -> embedded_at, idempotent re-runs."""
 import unittest
 from datetime import datetime, timedelta
 from unittest import mock
@@ -80,8 +79,6 @@ class ItemPointTest(unittest.TestCase):
 
 
 class FakeTokenizer:
-    """The part of ``tokenizers.Tokenizer`` FastEmbedder touches: fastembed loads it capped at 512."""
-
     def __init__(self, obey=True):
         self.obey = obey
         self.truncation = {'max_length': 512, 'stride': 0, 'strategy': 'longest_first',
@@ -94,8 +91,6 @@ class FakeTokenizer:
 
 
 class FastEmbedderTest(unittest.TestCase):
-    """No model is loaded: the fastembed class is replaced by a stub."""
-
     def _stub(self, size, tokenizer=None):
         model = mock.Mock(embedding_size=size)
         model.embed.side_effect = lambda texts, batch_size: (np.ones(size) for _ in texts)
@@ -107,7 +102,7 @@ class FastEmbedderTest(unittest.TestCase):
         emb = FastEmbedder(DEFAULTS.embed, factory=self._stub(768, tok))
         emb.embed(['a'])
         self.assertEqual(tok.truncation['max_length'], DEFAULTS.embed.max_tokens)
-        self.assertEqual(tok.truncation['direction'], 'right')      # kept, not reset
+        self.assertEqual(tok.truncation['direction'], 'right')
 
     def test_refuses_a_tokenizer_that_ignores_the_cap(self):
         emb = FastEmbedder(DEFAULTS.embed, factory=self._stub(768, FakeTokenizer(obey=False)))
@@ -156,7 +151,7 @@ class EmbedPendingTest(IntelDbTestCase, IntelQdrantTestCase):
         self.assertEqual(res.saved, 3)
         self.assertEqual(self.vectors.count_items(), 3)
         self.assertEqual(self.pending(), [])
-        self.assertEqual(get(self.db, Item, item_id='x:4').embedded_at, T0)      # untouched
+        self.assertEqual(get(self.db, Item, item_id='x:4').embedded_at, T0)
         self.assertIsNotNone(get(self.db, Item, item_id='x:1').embedded_at)
         hits = self.vectors.search_items(self.embedder.vector('Fed holds\nrates steady'), limit=1)
         self.assertEqual(hits[0].key, 'rss:3')

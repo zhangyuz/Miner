@@ -1,4 +1,3 @@
-"""WP0.3 config section: cadences outside Cadence and run expiry."""
 from intel.config import DEFAULTS, load_settings, save_overrides
 
 from _intel_testdb import IntelDbTestCase

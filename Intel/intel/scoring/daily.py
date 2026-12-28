@@ -1,27 +1,3 @@
-"""After-close scoring round (spec §3.3; plan rulings 9-13; review C1).
-
-The day's bars land over the evening (MinerService chain from 17:00 ET), so the round reruns every
-``after_close.retry_minutes`` and scores each trade date once, when it is ready. The dates it considers are
-the benchmark's sessions within ``after_close.catch_up_sessions`` whose ``as_of`` has passed, that are
-not scored yet and that come after the oldest recorded scored date (with nothing scored yet: the newest session
-only), oldest first; so a session whose benchmark bar lands after a later session was scored is still scored.
-A date is
-scored once its round went through every live theme (``intel_state`` row ``after_close_scored``): a run
-killed partway, or with a theme that failed, leaves it due, and the rerun rewrites the rows and adds no call
-twice. From the date's last evening run on it counts as scored without the failed themes (with a note), so
-one broken theme cannot block every later date. A date is ready
-when, of the live baskets' symbols that had a bar on the previous session, ``after_close.min_bar_coverage``
-have one for it; before ``after_close.final_time`` an un-ready date is left for the next run (a logged wait,
-not a skip note), from then on it is scored with the bars that exist (with a note). A date without a
-benchmark bar is not a session: a wait until the last evening run (``after_close.last_run_time``) or until a
-later session proves the holiday, then a holiday note.
-
-Per live theme, for one trade date: the hourly rows up to ``as_of`` are completed, then one daily
-``ThemeMetric`` (attention over the 24 h before ``as_of``, trend from the hourly series, price confirmation
-of the basket up to the trade date, lifecycle stage, rise/fade scores with contributions) is upserted, the
-calls it warrants are inserted, and last the theme's ``stage`` is set (unless a newer daily row exists). A
-forced rerun of a date rewrites the same rows and adds no call.
-"""
 from __future__ import annotations
 
 import logging
@@ -64,10 +40,6 @@ THEME_FAILED = 'after_close: a theme failed; see the log'
 
 @dataclass
 class AfterCloseResult(RoundResult):
-    """``saved`` = daily rows written. ``scored``: trade dates scored, oldest first; ``waiting``: the
-    expected evening waits of this run (logged, not skip notes: they are the normal case and must not
-    alert); ``coverage``: trade date → share of the live baskets' symbols with a bar that day; ``calls``:
-    ``<theme_id>:<direction>`` inserted by this run; ``stages``: theme id → last stage written."""
     scored: list[str] = field(default_factory=list)
     waiting: list[str] = field(default_factory=list)
     coverage: dict[str, float] = field(default_factory=dict)
@@ -76,7 +48,6 @@ class AfterCloseResult(RoundResult):
 
 
 def market_time(trade_date: str, hhmm: str, settings: IntelSettings) -> datetime:
-    """``hhmm`` on the trade date in the market zone, naive UTC."""
     hour, minute = map(int, hhmm.split(':'))
     local = datetime.combine(datetime.strptime(trade_date, '%Y%m%d').date(), time(hour, minute),
                              ZoneInfo(settings.lifecycle.market_tz))
@@ -84,32 +55,26 @@ def market_time(trade_date: str, hhmm: str, settings: IntelSettings) -> datetime
 
 
 def close_as_of(trade_date: str, settings: IntelSettings) -> datetime:
-    """The trade date at ``cadence.after_close_time`` in the market zone, floored to the hour, naive UTC."""
     return floor_hour(market_time(trade_date, settings.cadence.after_close_time, settings))
 
 
 def sessions(db: Database, until: str, count: int, settings: IntelSettings) -> list[str]:
-    """The benchmark's newest ``count`` session dates on or before ``until``, oldest first."""
     benchmark = settings.price.benchmark
     return [bar.date for bar in load_bars(db, [benchmark], until, count).get(benchmark, [])]
 
 
 def scored_dates(db: Database) -> list[str]:
-    """Trade dates whose round finished (module docstring), oldest first."""
     state = get(db, StageState, name=SCORED_STATE)
     return list(state.data.get(DATES_KEY, [])) if state else []
 
 
 def mark_scored(db: Database, trade_date: str, settings: IntelSettings = DEFAULTS) -> None:
-    """Record that ``trade_date``'s round finished; the newest ``catch_up_sessions * 4`` dates are kept."""
     keep = settings.after_close.catch_up_sessions * 4
     dates = sorted({*scored_dates(db), trade_date})[-keep:]
     upsert(db, StageState(name=SCORED_STATE, data={DATES_KEY: dates}))
 
 
 def bar_coverage(db: Database, trade_date: str, as_of: datetime, settings: IntelSettings) -> float:
-    """Share of the live active themes' basket symbols with a bar dated ``trade_date``, among those that had
-    a bar on the benchmark's previous session (symbols no longer trading do not count; 1 when none)."""
     previous = [d for d in sessions(db, trade_date, 2, settings) if d < trade_date]
     if not previous:
         return 1.0
@@ -123,13 +88,11 @@ def bar_coverage(db: Database, trade_date: str, as_of: datetime, settings: Intel
 
 
 def recent_peak(today: float | None, previous: Sequence[ThemeMetric], days: int) -> float | None:
-    """Highest ``mentions_w`` over today and the ``days - 1`` daily rows before it (newest first)."""
     known = [v for v in (today, *(r.mentions_w for r in previous[:days - 1])) if v is not None]
     return max(known) if known else None
 
 
 def lagged_diffusion(previous: Sequence[ThemeMetric], lag: int) -> float | None:
-    """``diffusion`` of the daily row ``lag`` trade dates back (previous rows newest first)."""
     return previous[lag - 1].diffusion if len(previous) >= lag else None
 
 
@@ -138,8 +101,6 @@ def day_ts(trade_date: str) -> datetime:
 
 
 class DayScorer:
-    """Scores the live themes for one trade date, theme by theme."""
-
     def __init__(self, db: Database, settings: IntelSettings, trade_date: str, as_of: datetime,
                  now: datetime, result: AfterCloseResult):
         self.db, self.settings, self.trade_date, self.as_of, self.now = db, settings, trade_date, as_of, now
@@ -148,7 +109,6 @@ class DayScorer:
         self.ctx = RoundContext(db, settings)
 
     def previous_rows(self, theme: Theme) -> list[ThemeMetric]:
-        """The theme's earlier daily rows, newest first (enough for the peak and the diffusion lag)."""
         depth = max(self.settings.lifecycle.peak_lookback_days, self.settings.scores.diffusion_lag_days)
         return find(self.db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value,
                                            'ts': {'$lt': self.ts}}, sort=[('ts', -1)], limit=depth)
@@ -198,8 +158,6 @@ class DayScorer:
         self.set_stage(theme, stage)
 
     def cooled(self, theme: Theme) -> frozenset[str]:
-        """Directions the theme was called in on the ``calls.stage_call_cooldown_sessions`` sessions before
-        the trade date, or on a later one (a trade date scored late: the stage change was called already)."""
         window = self.settings.calls.stage_call_cooldown_sessions
         if not window:
             return frozenset()
@@ -226,13 +184,11 @@ class DayScorer:
                                                 'ts': {'$gt': self.ts}}, limit=1))
 
     def set_stage(self, theme: Theme, stage: str) -> None:
-        """The theme's stage follows its newest daily row: a rerun of an older date leaves it."""
         self.result.stages[theme.theme_id] = stage
         if theme.stage != stage and not self.newer_row_exists(theme):
             set_fields(self.db, Theme, {'theme_id': theme.theme_id}, stage=stage)
 
     def dormant(self, theme: Theme) -> None:
-        """One daily row with stage dormant on the day the theme is first seen dormant (ruling 2)."""
         if theme.stage == ThemeStage.DORMANT.value:
             return
         upsert(self.db, ThemeMetric(
@@ -279,9 +235,6 @@ def _wait(result: AfterCloseResult, note: str) -> None:
 
 def _no_benchmark_bar(db: Database, settings: IntelSettings, trade_date: str, now: datetime,
                       result: AfterCloseResult) -> None:
-    """A date without a benchmark bar is a holiday once a later session proves it or the last evening run
-    has come (``after_close.last_run_time``); before that the bar may still land (a wait). On a date the
-    exchange calendar lists as open the missing bar is a failure instead."""
     benchmark = settings.price.benchmark
     proven = bool(load_bars_after(db, [benchmark], trade_date, 1).get(benchmark))
     if proven or now >= market_time(trade_date, settings.after_close.last_run_time, settings):
@@ -302,7 +255,6 @@ def _note_today(db: Database, today: str, session_dates: list[str], now: datetim
 
 
 def due_dates(db: Database, settings: IntelSettings, now: datetime, result: AfterCloseResult) -> list[str]:
-    """Sessions to score, oldest first (module docstring); notes why today is not among them."""
     today = trade_date_of(now, settings)
     found = sessions(db, today, settings.after_close.catch_up_sessions, settings)
     _note_today(db, today, found, now, settings, result)
@@ -328,8 +280,6 @@ def _ready(db: Database, settings: IntelSettings, trade_date: str, now: datetime
 
 def run_after_close_round(db: Database, settings: IntelSettings, now: datetime | None = None,
                           trade_date: str | None = None) -> AfterCloseResult:
-    """Score the due trade dates (module docstring), or only ``trade_date`` when given (forced: it is
-    scored again even when it already has rows, still only once it is a session past its ``as_of``)."""
     now = now or utcnow()
     result = AfterCloseResult()
     if trade_date is None:

@@ -1,4 +1,3 @@
-"""WP3.2 breaking detection: rule, LLM confirm, fallback, exactly-once alert, delivery, updates."""
 from __future__ import annotations
 
 import unittest
@@ -26,7 +25,7 @@ NO = {'new_event': False, 'market_relevant': False, 'title_zh': '例行公告',
 
 
 class _Crash(BaseException):
-    """A process dying mid-round (not an Exception: nothing in the round may swallow it)."""
+    pass
 
 
 class FakeSender:
@@ -76,7 +75,7 @@ class _Base(IntelDbTestCase):
     def story(self, items: list[Item], sid: str | None = None) -> str:
         sid = sid or story_id_for(items[0].item_id)
         save_items(self.db, [i.model_copy(update={'story_id': sid}) for i in items])
-        for i in items:     # stored before: move it
+        for i in items:
             set_fields(self.db, Item, {'item_id': i.item_id}, story_id=sid)
         write_story(self.db, sid, [member(i) for i in find(self.db, Item, {'story_id': sid})])
         return sid
@@ -149,7 +148,7 @@ class TestRule(_Base):
         self.assertEqual(res.saved, 1)
 
     def test_spread_authors_or_retweets_do_not_trigger(self):
-        self.burst(3, step=10)                                      # 0, 10, 20 min: max 2 in 15 min
+        self.burst(3, step=10)
         orig = self.item('a', 30)
         rts = [self.item(f'r{k}', 31 + k, retweet_of=orig.item_id) for k in range(3)]
         self.story([orig, self.item('b', 32)] + rts)
@@ -194,14 +193,13 @@ class TestRule(_Base):
         self.assertEqual((res.alerted, client.calls), ([], 0))
 
     def test_burst_inside_an_older_story_alerts(self):
-        """FOMC/CPI/earnings: chatter founds the story hours before the real burst joins it."""
         chatter = self.item('preview', -180, text='FOMC preview: no change expected')
         sid = self.story([chatter] + [self.item(f'live{k}', k) for k in range(4)])
         client = fake(('', YES))
         res = self.go(client, minute=6)
         self.assertEqual(res.alerted, [sid])
         prompt = client.requests[0][1]
-        self.assertLess(prompt.index('live0'), prompt.index('preview'))      # the burst first
+        self.assertLess(prompt.index('live0'), prompt.index('preview'))
 
     def test_rejected_story_asked_again_on_a_later_burst(self):
         sid = self.burst(3)
@@ -283,7 +281,7 @@ class TestConfirm(_Base):
         res = self.go(client, minute=12)
         self.assertEqual((res.saved, client.calls, len(self.alerts()), len(self.sender.sent)), (0, 1, 1, 1))
         res = run_breaking_round(self.db, DEFAULTS, client, [self.sender], now=T0 + timedelta(minutes=14),
-                                 memory=BreakingMemory())                     # fresh process
+                                 memory=BreakingMemory())
         self.assertEqual((res.saved, client.calls, len(self.sender.sent)), (0, 1, 1))
 
     def test_rejected_not_asked_again_until_it_grows(self):
@@ -295,8 +293,8 @@ class TestConfirm(_Base):
                                side_effect=brk._Round.items_of) as loaded:
             self.go(client, minute=11)
         self.assertEqual(client.calls, 1)
-        self.assertFalse(any(sid in call.args[1] for call in loaded.call_args_list))   # not even loaded
-        self.story([self.item(f'more{k}', 8 + k) for k in range(3)], sid=sid)    # peak 3 -> 6
+        self.assertFalse(any(sid in call.args[1] for call in loaded.call_args_list))
+        self.story([self.item(f'more{k}', 8 + k) for k in range(3)], sid=sid)
         self.go(client, minute=12)
         self.assertEqual(client.calls, 2)
         self.assertEqual(self.alerts(), [])
@@ -308,7 +306,7 @@ class TestConfirm(_Base):
         story = get(self.db, Story, story_id=sid)
         self.assertEqual((story.breaking_checked_at, story.breaking_checked_authors,
                           story.breaking_check_requests), (T0 + timedelta(minutes=10), 3, 1))
-        self.memory = BreakingMemory()                                   # a new worker process
+        self.memory = BreakingMemory()
         self.go(client, minute=11)
         self.assertEqual(client.calls, 1)
 
@@ -326,7 +324,7 @@ class TestConfirm(_Base):
         sid = self.burst(3)
         client = fake(('', NO))
         self.go(client)
-        self.story([self.item(f'old{k}', -100 + 20 * k) for k in range(3)], sid=sid)   # spread out
+        self.story([self.item(f'old{k}', -100 + 20 * k) for k in range(3)], sid=sid)
         self.assertEqual(get(self.db, Story, story_id=sid).author_count, 6)
         self.go(client, minute=11)
         self.assertEqual(client.calls, 1)
@@ -350,7 +348,7 @@ class TestConfirm(_Base):
                             text='other') for k in range(3)]
         self.story(partly)
         self.go(client, minute=25)
-        self.assertEqual(client.calls, 1)                       # not every item annotated: ask
+        self.assertEqual(client.calls, 1)
 
     def test_duplicate_of_appends_related_update(self):
         first = self.burst(3)
@@ -359,7 +357,7 @@ class TestConfirm(_Base):
         dup = dict(NO, market_relevant=True, duplicate_of=first)
         client = fake(('', dup))
         res = self.go(client, minute=12)
-        self.assertIn(first, client.requests[0][1])             # alerted story shown for dedup
+        self.assertIn(first, client.requests[0][1])
         self.assertEqual(res.rejected, [second])
         [alert] = self.alerts()
         self.assertEqual(len([u for u in alert.updates if u.text.startswith(f'[related {second}]')]), 1)
@@ -386,7 +384,7 @@ class TestConfirm(_Base):
         clock = [1000.0]
         inner = fake(('', YES))
 
-        class Slow:                               # every request takes 50 s of wall clock
+        class Slow:
             available = True
 
             def generate(self, purpose, schema, prompt, *, system):
@@ -395,7 +393,7 @@ class TestConfirm(_Base):
 
         with mock.patch.object(brk, '_monotonic', lambda: clock[0]):
             res = self.go(Slow(), minute=12)
-            self.assertEqual((inner.calls, res.saved), (2, 2))          # 100 s >= 90 s budget
+            self.assertEqual((inner.calls, res.saved), (2, 2))
             self.assertIn(NOTE_BUDGET, res.skipped)
             self.assertEqual(self.go(Slow(), minute=13).saved, 1)
 
@@ -410,7 +408,7 @@ class TestConfirm(_Base):
         self.assertTrue(any(u.text.startswith(f'[related {second}]') for u in alert.updates))
         self.assertFalse(get(self.db, Story, story_id=second).breaking)
         third = self.story([self.item(f'y{k}', 6 + k, text='Oil spikes') for k in range(3)])
-        res = self.go(fake(('', dict(YES, duplicate_of='st_999999999999'))), minute=13)   # not alerted
+        res = self.go(fake(('', dict(YES, duplicate_of='st_999999999999'))), minute=13)
         self.assertEqual(res.alerted, [third])
 
     def test_confirm_cap_per_round(self):
@@ -426,8 +424,6 @@ class TestConfirm(_Base):
 
 
 class TestJudgingEpisodes(_Base):
-    """Review B C1: pre-event chatter must not use up the LLM checks the real event needs."""
-
     PREVIEW = 'FOMC preview: Fed expected to hold'
 
     def chatter_spends_the_cap(self, client) -> str:
@@ -478,13 +474,13 @@ class TestLlmDown(_Base):
 
     def test_unconfirmed_needs_a_stronger_burst(self):
         cfg = DEFAULTS.breaking
-        weak = self.burst(cfg.min_authors, step=1)                        # 3 X authors: wait for the LLM
+        weak = self.burst(cfg.min_authors, step=1)
         res = self.go(fake(('', YES), available=False))
         self.assertEqual((res.held, res.unconfirmed), ([weak], []))
         mixed = self.story([self.item('a1', 1, text='two families'), self.item('a2', 2, text='two families'),
                             self.item('slow.example.com', 3, source='rss:slow', text='two families')])
         res = self.go(fake(('', YES), available=False), minute=11)
-        self.assertEqual(res.unconfirmed, [mixed])                          # X + news families
+        self.assertEqual(res.unconfirmed, [mixed])
         strong = self.burst(cfg.unconfirmed_min_authors, step=1, text='five authors')
         res = self.go(fake(('', YES), available=False), minute=12)
         self.assertEqual(res.unconfirmed, [strong])
@@ -527,8 +523,6 @@ class TestLlmDown(_Base):
         self.assertEqual(res.unconfirmed, [sid])
 
     def test_local_backoff_is_not_a_judgement(self):
-        """The client's own back-off gate sends no request: it neither counts toward
-        max_judgments_per_story nor drops a flash candidate (they expire by age only)."""
         sid = self.story([self.item('flash.example.com', 0, source='rss:flash')])
         client = fake(('', YES), rate_limit_after=0)
         for minute in (1, 4, 7, 10):
@@ -543,7 +537,7 @@ class TestLlmDown(_Base):
         inner = fake(('', YES))
         blocked = []
 
-        class OneBlocked:                        # the first request is refused by the local gate
+        class OneBlocked:
             available = True
 
             def generate(self, purpose, schema, prompt, *, system):
@@ -590,7 +584,7 @@ class TestDelivery(_Base):
         discord = FakeSender('discord', ok=False)
         sid = self.burst(3)
         self.go(fake(('', YES)), senders=[self.sender, discord])
-        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)      # 7 authors
+        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)
         self.go(fake(('', YES)), minute=12, senders=[self.sender, discord])
         self.assertEqual([p.kind for p in self.sender.sent], ['alert', 'update'])
         self.assertEqual(discord.sent, [])
@@ -673,7 +667,6 @@ class TestDelivery(_Base):
         return window
 
     def test_abandoned_alert_is_a_skip_note_while_in_the_scan(self):
-        """Review B I4: the one-round failure never makes enrich stale, so health must hear of it."""
         window = self.abandon_one()
         noted = [brk.NOTE_ABANDONED in self.go(fake(('', YES)), minute=m).skipped
                  for m in (11 + window, 12 + window, 11 + 2 * window)]
@@ -795,7 +788,6 @@ class TestDelivery(_Base):
         self.assertEqual(len(self.sender.sent), 1)
 
     def test_crash_resend_after_a_fold_keeps_confirmed_state_and_reason(self):
-        """Review B M3: the resend is built from the merge survivor, which must carry the flag first."""
         loser = self.burst(3, start=4)
         self.sender.ok = _Crash()
         with self.assertRaises(_Crash):
@@ -862,7 +854,6 @@ class TestFollow(_Base):
     def test_alerted_story_folded_into_survivor_moves_flag(self):
         loser = self.burst(3, start=4)
         self.go(fake(('', YES)))
-        # clustering folds the alerted story into an older one (members move, loser zeroed)
         old = self.story([self.item('early', -30)])
         for i in find(self.db, Item, {'story_id': loser}):
             set_fields(self.db, Item, {'item_id': i.item_id}, story_id=old)
@@ -886,7 +877,6 @@ class TestFollow(_Base):
                    source_kinds=[], tickers=[])
 
     def test_survivor_active_a_day_later_is_not_alerted_again(self):
-        """Review B I1: the family's alert sits on the folded story; the survivor lives for story.window_hours."""
         loser = self.burst(3, start=4)
         self.go(fake(('', YES)))
         old = self.story([self.item('early', -30)])
@@ -928,7 +918,7 @@ class TestFollow(_Base):
     def test_author_milestone_updates_bounded(self):
         sid = self.burst(3)
         self.go(fake(('', YES)))
-        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)      # 7 authors
+        self.story([self.item(f'm{k}', 7 + k % 5) for k in range(4)], sid=sid)
         res = self.go(fake(('', YES)), minute=12)
         [alert] = self.alerts()
         self.assertEqual(res.updated, [alert.alert_id])
@@ -937,7 +927,7 @@ class TestFollow(_Base):
         self.assertEqual(self.sender.sent[1].update_text, alert.updates[0].text)
         self.go(fake(('', YES)), minute=13)
         self.assertEqual(len(get(self.db, Alert, alert_id=alert.alert_id).updates), 1)
-        self.story([self.item(f'n{k}', 9) for k in range(20)], sid=sid)              # 27 authors
+        self.story([self.item(f'n{k}', 9) for k in range(20)], sid=sid)
         self.go(fake(('', YES)), minute=14)
         tags = [u.text.split(']')[0] for u in get(self.db, Alert, alert_id=alert.alert_id).updates]
         self.assertEqual(tags, ['[authors>=6', '[authors>=24'])
@@ -989,7 +979,7 @@ class TestFollow(_Base):
         write_story(self.db, old, [member(i) for i in find(self.db, Item, {'story_id': old})])
         set_fields(self.db, Story, {'story_id': loser}, merged_into=old, item_count=0, author_count=0,
                    source_kinds=[], tickers=[])
-        res = self.go(fake(('', YES)), minute=12)                 # the survivor has 13 authors
+        res = self.go(fake(('', YES)), minute=12)
         self.assertEqual(res.updated, [])
         self.assertEqual([p.kind for p in self.sender.sent], ['alert'])
         self.assertTrue(all('独立作者' in u.text for u in self.alerts()[0].updates))

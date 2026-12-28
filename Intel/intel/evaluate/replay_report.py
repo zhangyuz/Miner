@@ -1,5 +1,3 @@
-"""The replay run end to end: replay every theme, grade, sweep the GDELT-adapted thresholds and render the
-result (WP6.2; calib plan rulings 17-20)."""
 from __future__ import annotations
 
 import csv
@@ -43,7 +41,6 @@ def period_of(trade_date: str, plan: ReplayPlan) -> str:
 
 
 def replay_dates(bars: BarIndex, plan: ReplayPlan, settings: IntelSettings) -> list[str]:
-    """The benchmark's sessions in ``[fetch_start, end)``."""
     first, end = _ymd(plan.fetch_start), _ymd(plan.end)
     return [d for d in bars.dates(settings.price.benchmark) if first <= d < end]
 
@@ -80,13 +77,10 @@ def all_calls(plan: ReplayPlan, days: Mapping[str, Sequence[Day]], settings: Int
 
 def graded_signals(starts: Sequence[ReplayCall], table: ExcessTable, keys: Sequence[str],
                    settings: IntelSettings) -> list[Graded]:
-    """Streak starts graded at every horizon."""
     return [g for horizon in settings.replay.horizons for g in grade(starts, table, keys, horizon)]
 
 
 def with_thresholds(settings: IntelSettings, direction: str, ratio: float, min_score: float) -> IntelSettings:
-    """``settings`` with one direction's stage threshold (emerging_min_ratio / fading_max_ratio) and minimum
-    call score replaced."""
     if direction == RISE:
         lifecycle, calls = {'emerging_min_ratio': ratio}, {'rise_min_score': min_score}
     else:
@@ -97,11 +91,6 @@ def with_thresholds(settings: IntelSettings, direction: str, ratio: float, min_s
 
 @dataclass(frozen=True)
 class Attrition:
-    """What became of one window's streak starts at one horizon; each start is in exactly one of the counts after
-    ``starts``. ``embargoed``: the forward window reaches the next window; ``unfinished``: the bars end before
-    the horizon; ``unpriced``: too few basket members have prices for a grade; ``partial``: graded without some
-    members; ``complete``: graded with all. ``members``: basket members left out of the unpriced and partial
-    ones, by reason (``price.ForwardExcess``)."""
     starts: int
     embargoed: int
     unfinished: int
@@ -127,7 +116,6 @@ def _grid(settings: IntelSettings) -> list[tuple[str, float, float]]:
 
 
 def horizon_end(trade_date: str, horizon: int, trade_dates: Sequence[str]) -> str | None:
-    """The session a call's forward window ends on (``horizon`` sessions after it), or None past the dates."""
     after = bisect_right(trade_dates, trade_date) + horizon - 1
     return trade_dates[after] if after < len(trade_dates) else None
 
@@ -137,8 +125,6 @@ Windows = Mapping[str, Window]
 
 
 def sweep_windows(plan: ReplayPlan) -> dict[str, Window]:
-    """Each sweep window's periods and the date its calls' forward windows must end before (an embargo: a
-    selection call is never graded on check-window prices, nor a fit call on coverage-break prices)."""
     return {SELECT: ((SELECT,), plan.check_start), CHECK: ((CHECK,), plan.break_start), 'fit': (FIT, plan.break_start)}
 
 
@@ -159,7 +145,6 @@ def _outcome(forward: ForwardExcess) -> str:
 
 def attrition(starts: Sequence[ReplayCall], table: ExcessTable, plan: ReplayPlan, horizons: Sequence[int],
               windows: Windows, trade_dates: Sequence[str]) -> dict[str, dict[int, Attrition]]:
-    """Per window and horizon, how many streak starts were graded and why the others were not."""
     out: dict[str, dict[int, Attrition]] = {}
     for name, (periods, embargo) in windows.items():
         inside = [c for c in starts if period_of(c.trade_date, plan) in periods]
@@ -202,11 +187,6 @@ def sweep(plan: ReplayPlan, days: Mapping[str, Sequence[Day]], table: ExcessTabl
 
 
 def suggest(points: Sequence[SweepPoint], settings: IntelSettings) -> dict[str, SweepPoint | None]:
-    """Per direction, the grid point with the highest lower bound of selection-window lift at
-    ``replay.suggest_horizon`` among those with at least ``replay.min_suggest_calls`` selection calls in at least
-    ``replay.min_suggest_blocks`` blocks and a bounded interval (many calls in a few weeks are few observations,
-    and an interval over few blocks is too narrow). The pick is the best of ``grid_points`` tries (a multiple comparison): read its check-window result, not its own
-    bound."""
     cfg = settings.replay
     out: dict[str, SweepPoint | None] = {RISE: None, FADE: None}
     for point in points:
@@ -222,8 +202,6 @@ def suggest(points: Sequence[SweepPoint], settings: IntelSettings) -> dict[str, 
 
 def weekday_profile(days: Mapping[str, Sequence[Day]], calls: Sequence[ReplayCall],
                     plan: ReplayPlan) -> dict[str, dict[str, float]]:
-    """Per weekday of the fit window: mean ``attn_ratio`` and calls per 100 theme-days (a Monday reads
-    Sunday's news share)."""
     ratios: dict[str, list[float]] = defaultdict(list)
     theme_days: dict[str, int] = defaultdict(int)
     for seq in days.values():
@@ -242,9 +220,6 @@ def weekday_profile(days: Mapping[str, Sequence[Day]], calls: Sequence[ReplayCal
 
 
 def level_counts(days: Mapping[str, Sequence[Day]], plan: ReplayPlan, settings: IntelSettings) -> dict[str, int]:
-    """Fit-window theme-days whose GDELT level saturates a production level rule: ``mentions_w`` at or above
-    ``scores.high_level_mentions`` (rise damping full), a recent peak below ``lifecycle.fading_min_peak_mentions``
-    (fading closed), and a known level without ``attn_ratio`` (below ``attention.min_long_ewma``)."""
     fit = [d for seq in days.values() for d in seq if period_of(d.trade_date, plan) in FIT]
     high, gate = settings.scores.high_level_mentions, settings.lifecycle.fading_min_peak_mentions
     return {'theme_days': len(fit),
@@ -255,8 +230,6 @@ def level_counts(days: Mapping[str, Sequence[Day]], plan: ReplayPlan, settings: 
 
 @dataclass(frozen=True)
 class ThemeLevel:
-    """One theme's fit days: ``no_share`` without a gated share, ``ratio_days`` with an ``attn_ratio``;
-    ``max_peak``: the highest recent peak (articles per ``replay.share_scale``)."""
     days: int
     no_share: int
     ratio_days: int
@@ -275,16 +248,12 @@ def theme_levels(days: Mapping[str, Sequence[Day]], plan: ReplayPlan,
 
 
 def quiet_themes(levels: Mapping[str, ThemeLevel], settings: IntelSettings) -> dict[str, list[str]]:
-    """The themes with too few articles to say anything, per direction: no rise without an ``attn_ratio`` (known on
-    fewer than ``replay.min_ratio_days`` of the days), no fade when the peak never reached
-    ``lifecycle.fading_min_peak_mentions``."""
     share, gate = settings.replay.min_ratio_days, settings.lifecycle.fading_min_peak_mentions
     return {RISE: sorted(k for k, lv in levels.items() if not lv.days or lv.ratio_days < share * lv.days),
             FADE: sorted(k for k, lv in levels.items() if lv.max_peak < gate)}
 
 
 def monthly_norm(points: Mapping[str, Sequence[VolumePoint]]) -> dict[str, float]:
-    """Median daily ``norm`` (articles GDELT monitored) per month across themes: the coverage break."""
     months: dict[str, list[int]] = defaultdict(list)
     for seq in points.values():
         for p in seq:
@@ -370,7 +339,6 @@ def _jsonable(value):
 
 
 def write_outputs(out_dir: Path | str, result: ReplayResult, source: PointSource) -> None:
-    """``source``: where the points came from; results of different sources are not comparable."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     summary = {'source': source} | {k: v for k, v in asdict(result).items() if k != 'calls'}

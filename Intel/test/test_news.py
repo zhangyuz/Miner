@@ -1,4 +1,3 @@
-"""News RSS collector: feed -> news items, per-source isolation, idempotent rounds."""
 import contextlib
 import gzip
 import hashlib
@@ -75,12 +74,12 @@ class MappingTest(unittest.TestCase):
                     '<pubDate>Sun, 13 Dec 2026 14:00:00 GMT</pubDate>')
         got = news.entries_to_items(news.parse_feed(body), source(), CFG, NOW)
         self.assertEqual([i.title for i in got], ['Kept entry'])
-        self.assertEqual(got[0].author, 'Example Markets')    # no link host -> source name
+        self.assertEqual(got[0].author, 'Example Markets')
         self.assertEqual(got[0].lang, '')
 
     def test_google_news_title_author_text(self):
         items = items_of('google_news.xml', src=source('rss:wire', 'Wire Markets'))
-        self.assertEqual(len(items), 1)          # quote page and bare RIC dropped
+        self.assertEqual(len(items), 1)
         fed = items[0]
         self.assertEqual(fed.title, 'Fed holds rates steady, signals patience')
         self.assertEqual(fed.text, fed.title)
@@ -141,14 +140,12 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(items['No date at all'].published_at, NOW)
         self.assertEqual(items['From the future'].published_at, NOW)
         self.assertIsNone(items['Offset dated'].published_at.tzinfo)
-        # fetch time stands in for the missing or future date: marked estimated
         self.assertEqual({t: i.date_estimated for t, i in items.items()},
                          {'Offset dated': False, 'No date at all': True, 'From the future': True})
 
     def test_slightly_future_date_is_clock_skew_not_estimated(self):
-        """A feed clock a few minutes ahead keeps its date (clamped to fetch time), not estimated."""
         tol = CFG.future_tolerance_minutes
-        future = datetime(2026, 12, 14, 12, 0)                  # 'From the future' in the fixture
+        future = datetime(2026, 12, 14, 12, 0)
         for now, estimated in ((future - timedelta(minutes=tol), False),
                                (future - timedelta(minutes=tol, seconds=1), True)):
             items = {i.title: i for i in items_of('undated_offsets.xml', now=now)}
@@ -213,7 +210,7 @@ class MappingTest(unittest.TestCase):
 
     def test_stale_feed_fails_source(self):
         with self.assertRaisesRegex(ValueError, 'stale'):
-            items_of('rss_basic.xml', now=datetime(2026, 12, 17, 14, 0))   # 96 h 19 min later
+            items_of('rss_basic.xml', now=datetime(2026, 12, 17, 14, 0))
         self.assertEqual(len(items_of('rss_basic.xml', now=datetime(2026, 12, 17, 13, 0))), 3)
         newest = max(i.published_at for i in items_of('rss_basic.xml'))
         self.assertEqual(len(items_of('rss_basic.xml', now=newest + timedelta(hours=CFG.stale_feed_hours))), 3)
@@ -292,7 +289,7 @@ class MappingTest(unittest.TestCase):
     def test_fetch_feed_total_deadline_stops_a_trickle(self):
         cfg = CFG.model_copy(update={'total_timeout_s': 30})
         patcher, resp = self._get([b'a'] * 100)
-        clock = iter(range(0, 1000, 10))          # every read takes 10 s
+        clock = iter(range(0, 1000, 10))
         with patcher, mock.patch.object(news.time, 'monotonic', side_effect=lambda: next(clock)), \
                 self.assertRaisesRegex(TimeoutError, '30'):
             news.fetch_feed('https://www.example.com/rss', cfg)
@@ -333,7 +330,6 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual({i.source_key for i in stored}, {'rss:basic'})
 
     def test_a_failing_feed_is_a_fixed_note_while_others_work(self):
-        """One dead feed must not mark news down (review A I2); its key goes to the log."""
         self.add('down', requests.ConnectionError('connection refused'))
         self.add('basic', fixture('rss_basic.xml'))
         with self.assertLogs(news.__name__, level='WARNING') as logs:
@@ -668,8 +664,6 @@ class RoundTest(IntelDbTestCase):
 
 
 class PartialOutageHealthTest(IntelDbTestCase):
-    """probe_health.py: one of two feeds down must not alert, and the later total outage must."""
-
     def test_partial_failure_stays_healthy_total_outage_alerts(self):
         from intel.contracts import StageState, utcnow
         from intel.health import check_stale

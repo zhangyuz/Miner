@@ -1,13 +1,3 @@
-"""Embed stored items into Qdrant ``intel_items`` (spec §4.2, §5.2).
-
-``embed_pending`` takes items whose ``embedded_at`` is null (oldest first, at most
-``EmbedCfg.max_per_round``), embeds them in batches, upserts the vectors, and only then sets
-``embedded_at``. A crash in between re-embeds the same items next round; deterministic point ids
-make that an overwrite, not a duplicate.
-
-``REBUILD_LEASE`` names the intel_state row of the vector rebuild lease; its watermark is the lease
-start or last renewal.
-"""
 from __future__ import annotations
 
 import logging
@@ -38,8 +28,6 @@ class Embedder(Protocol):
 
 
 class FastEmbedder:
-    """fastembed (ONNX, CPU) model named by ``EmbedCfg.model``; loaded on first use."""
-
     def __init__(self, cfg: EmbedCfg, factory: Callable[..., Any] | None = None):
         self.cfg = cfg
         self.dim = cfg.dim
@@ -47,8 +35,6 @@ class FastEmbedder:
         self._model = None
 
     def _load(self):
-        """The model, loaded on first use; fastembed is imported only here, in the worker, because the
-        import is heavy."""
         if self._model is None:
             factory = self._factory
             if factory is None:
@@ -64,8 +50,6 @@ class FastEmbedder:
         return self._model
 
     def _cap_tokens(self, model) -> None:
-        """Truncate at ``EmbedCfg.max_tokens``: fastembed re-enables truncation at the model's
-        ``model_max_length`` (512) when it loads, which dilutes long items. Verified, not assumed."""
         tokenizer = getattr(getattr(model, 'model', None), 'tokenizer', None)
         if tokenizer is None:
             raise RuntimeError(f'{self.cfg.model}: no tokenizer to apply max_tokens to')
@@ -86,13 +70,6 @@ def _clean(text: str) -> str:
 
 
 def item_text(item: Item, cfg: EmbedCfg) -> str:
-    """The text embedded for ``item``; '' when there is nothing to embed.
-
-    Tweets: text without the ``RT @user:`` marker. News and videos: title, newline, text (the title
-    is dropped when the text already starts with it). URLs and runs of whitespace removed; cut to
-    ``max_chars`` (coarse); ``text_prefix`` prepended. The tokenizer then keeps the first
-    ``max_tokens`` tokens, so a long article is embedded as its title and lead.
-    """
     body = _clean(_RT.sub('', item.text))
     title = _clean(item.title)
     if title and not body.startswith(title):
@@ -118,8 +95,6 @@ def _stories(db: Database, items: Sequence[Item]) -> dict[str, Story]:
 
 def write_vectors(db: Database, cfg: EmbedCfg, embedder: Embedder, vectors: VectorStore,
                   items: Sequence[Item]) -> int:
-    """Embed ``items`` and upsert their points into ``vectors`` without touching Mongo.
-    Items with blank text get no point. Returns the number of points written; raises on error."""
     stories = _stories(db, items)
     texts = [item_text(item, cfg) for item in items]
     todo = [(item, text) for item, text in zip(items, texts) if text]
@@ -135,8 +110,6 @@ def write_vectors(db: Database, cfg: EmbedCfg, embedder: Embedder, vectors: Vect
 
 def embed_items(db: Database, settings: IntelSettings, embedder: Embedder, vectors: VectorStore,
                 items: Sequence[Item]) -> RoundResult:
-    """Embed ``items`` batch by batch, marking each batch ``embedded_at`` after its upsert; stop
-    at the first failing batch (its items stay pending)."""
     cfg = settings.embed
     result = RoundResult()
     if embedder.dim != vectors.dim:
@@ -160,7 +133,6 @@ REBUILD_LEASE = 'vectors_rebuild'
 
 
 def rebuild_running(db: Database, settings: IntelSettings, now: datetime | None = None) -> bool:
-    """True while a rebuild holds a lease renewed within ``EmbedCfg.rebuild_lease_hours``."""
     state = get(db, StageState, name=REBUILD_LEASE)
     if state is None or state.watermark is None:
         return False
@@ -185,9 +157,6 @@ def release_rebuild_lease(db: Database) -> None:
 
 def embed_pending(db: Database, settings: IntelSettings, embedder: Embedder,
                   vectors: VectorStore) -> RoundResult:
-    """One round over the backlog (items with ``embedded_at`` null), oldest first. Skipped while
-    ``rebuild_vectors`` holds its lease: the rebuild swaps in a new index built from the items
-    marked embedded, and pending items are embedded into it afterwards."""
     if rebuild_running(db, settings):
         log.info('vector rebuild in progress; embed round skipped')
         return RoundResult()

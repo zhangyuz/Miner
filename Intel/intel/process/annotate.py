@@ -1,23 +1,3 @@
-"""LLM annotator (WP2.3): annotate new items through the LLM layer's two-phase Message Batches.
-
-One round = collect, then submit.
-
-Collect: every ``BatchCollect`` the client delivers is written item by item through the store — the
-``Annotation`` with its LLM tickers validated against the universe (``Linker``) and merged into
-``Item.tickers``, or the failure on ``ann_attempts``/``ann_error`` — and only then acked. Delivery is
-at least once, so every write is a replay-safe overwrite or union, and a counted attempt carries the
-batch id (``ann_error`` starts with ``[batch_id]``) so a replayed batch does not count it again. A
-batch whose save fails is not acked: it is delivered again next round and its writes are replayed. A
-failed batch (expired, lost), transient item errors and requests the batch expired (24 h) or canceled
-are not the item's fault: they requeue it without an attempt (``ClaudeClient`` reports the latter as
-FAILED with exactly the errors ``expired`` and ``canceled``).
-
-Submit: the newest eligible items (un-annotated, non-blank, published within ``max_age_days``, fewer
-than ``max_ann_attempts`` failures, not in flight), text cut to ``max_text_chars``. Quota, budget and
-missing-key outcomes end the round quietly; the queue is simply the item collection, so it survives
-and resumes next round. Skip notes are stable texts (health mails each distinct note once); the
-details go to the log. Decisions: ``docs/superpowers/plans/2026-12-13-intel-wp2.3.md``.
-"""
 from __future__ import annotations
 
 import logging
@@ -43,13 +23,6 @@ _BATCH_EXPIRED_OR_CANCELED_ERRORS = ('expired', 'canceled')
 
 @dataclass
 class AnnotateResult(RoundResult):
-    """``saved`` = items annotated for the first time this round (a replayed batch adds none).
-
-    ``submitted``: items sent in new batches.
-    ``batches``: ids of the new batches.
-    ``failed_items``: results that cost an attempt.
-    ``gave_up``: items that reached max_ann_attempts.
-    """
     submitted: int = 0
     batches: list[str] = field(default_factory=list)
     failed_items: int = 0
@@ -57,8 +30,6 @@ class AnnotateResult(RoundResult):
 
 
 def annotation_input(item: Item, cfg: AnnotateCfg) -> Item:
-    """The copy of ``item`` that is submitted: text cut to ``max_text_chars`` with a marker saying so.
-    The stored item is never changed."""
     if len(item.text) <= cfg.max_text_chars:
         return item
     cut = (f'{item.text[:cfg.max_text_chars]}\n'
@@ -68,15 +39,7 @@ def annotation_input(item: Item, cfg: AnnotateCfg) -> Item:
 
 def validate_tickers(ann: Annotation, linker: Linker,
                      rule_tickers: Collection[str] = ()) -> list[TickerMention]:
-    """The annotation's tickers that are in the universe, one per symbol, source ``llm``.
-
-    Ticker hints: a listed symbol, else a name the model wrote as a symbol (``GOOGLE``), both with the
-    stoplist respected (``SPX``, ``NASDAQ``, ``TRUMP``, ``POWELL`` would otherwise become SPXC, NDAQ,
-    DJT, POWL). A symbol that is an English word or acronym (``SYMBOL_STOPLIST``) or a crypto token
-    (``CRYPTO_COLLISIONS``: ``$SUI``) counts only if ``rule_tickers`` (the rule linker's result on the
-    item) has it too. Entities (people, places, indexes and companies, Chinese names included): looked
-    up with the stoplist respected, and only for market-relevant items.
-    """
+    """The stoplist comes first: ``SPX``, ``NASDAQ``, ``TRUMP`` and ``POWELL`` would become SPXC, NDAQ, DJT and POWL."""
     out: dict[str, TickerMention] = {}
     rule = set(rule_tickers)
     for hint in ann.tickers:
@@ -96,8 +59,6 @@ def validate_tickers(ann: Annotation, linker: Linker,
 
 
 def _eligible(settings: IntelSettings, now: datetime) -> dict:
-    """Items waiting for annotation (in flight included). Only linked items qualify: the prompt lists
-    the rule linker's tickers."""
     return {'ann': None,
             'linked_at': {'$ne': None},
             'ann_attempts': {'$lt': settings.llm_runtime.max_ann_attempts},
@@ -106,9 +67,6 @@ def _eligible(settings: IntelSettings, now: datetime) -> dict:
 
 
 def annotation_backlog(db: Database, settings: IntelSettings, client: LLMClient | None = None) -> int:
-    """Items waiting for annotation. Without ``client``: all of them, in flight included (health).
-    With ``client``: only those not in one of its open batches (the enrich chain's trigger). A raw count:
-    the store has no count helper, and ``find()`` would load every transcript."""
     query = _eligible(settings, utcnow())
     if client is not None:
         flying = client.in_flight()
@@ -119,8 +77,6 @@ def annotation_backlog(db: Database, settings: IntelSettings, client: LLMClient 
 
 def _record_failure(db: Database, settings: IntelSettings, item: Item, error: str, *,
                     counts: bool, marker: str, result: AnnotateResult) -> None:
-    """Note a failed try on an un-annotated item; ``counts`` adds an attempt unless ``marker`` (the
-    batch) already did. One atomic write of both fields. A failure never touches a stored annotation."""
     if item.ann is not None:
         return
     replayed_batch_already_recorded = marker and item.ann_error.startswith(marker)
@@ -140,8 +96,6 @@ def _record_failure(db: Database, settings: IntelSettings, item: Item, error: st
 
 
 def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) -> None:
-    """Tickers first, then the annotation: a stored ``ann`` implies its tickers are merged. The item's
-    story is refreshed too: story tickers are the union of its items'."""
     mentions = validate_tickers(ann, linker, item.tickers)
     key = {'item_id': item.item_id}
     if mentions:
@@ -154,7 +108,6 @@ def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) 
 
 def _save_batch(db: Database, settings: IntelSettings, linker: Linker, batch: BatchCollect,
                 result: AnnotateResult) -> None:
-    """Write every result of one batch. Raises on a store error (the batch is then not acked)."""
     ids = sorted({r.item_id for r in batch.results})
     items = {it.item_id: it for it in find(db, Item, {'item_id': {'$in': ids}})}
     marker = f'[{batch.batch_id}]'
@@ -245,9 +198,6 @@ def _submit(db: Database, settings: IntelSettings, client: LLMClient, result: An
 
 def run_annotate_round(db: Database, settings: IntelSettings, client: LLMClient,
                        linker: Linker) -> AnnotateResult:
-    """Collect finished batches (save, then ack), then submit the next batch(es) of the queue. Below
-    ``tickers.min_universe`` symbols nothing runs: collecting would ack batches whose tickers all fail
-    validation."""
     result = AnnotateResult()
     if len(linker.symbols) < settings.tickers.min_universe:
         result.fail(f'ticker universe has {len(linker.symbols)} symbols '

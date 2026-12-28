@@ -1,16 +1,3 @@
-"""GDELT historical replay (WP6.2; spec §6 历史回放; plan docs/superpowers/plans/2026-12-14-intel-calib.md,
-rulings 17-20).
-
-A versioned list of curated past themes (``replay_themes.json``: GDELT keywords, a US basket, polarity) is
-replayed day by day: GDELT's daily news share is the only attention input, price confirmation and forward
-excess come from daily bars, and stages, scores and calls come from the WP5.1-5.3 functions. Research only:
-nothing here writes to Mongo.
-
-``fetch`` caches every theme's GDELT points and writes them to a file; ``urls`` and ``import`` do the same by hand
-when GDELT refuses our requests (``replay_manual``); ``articles`` counts them from GDELT's Article List files
-(``replay_articles``); ``run`` replays from that file and bars read from a Mongo ``ticker_daily_info`` collection
-(read-only) and writes its results to a directory.
-"""
 from __future__ import annotations
 
 import argparse
@@ -85,8 +72,6 @@ REFUSED_EXIT = 3
 
 
 def _articles(args: argparse.Namespace) -> int:
-    """0: the points are written; 1: run it again once what the log names is fixed; ``REFUSED_EXIT``: GDELT refused,
-    so wait before another run."""
     plan, raw, counts = load_plan(args.themes), Path(args.raw), Path(args.counts)
     if not raw.is_dir():
         log.error('%s is not a directory; is the disk connected?', raw)
@@ -120,8 +105,6 @@ BAR_TAIL_DAYS = 60
 
 
 def replay_bars(db: Database, plan: ReplayPlan, settings: IntelSettings) -> BarIndex:
-    """Every theme symbol's and the benchmark's bars from ``BAR_LEAD_DAYS`` before ``fetch_start`` (price
-    confirmation history) to ``BAR_TAIL_DAYS`` after ``end`` (forward horizons); read-only."""
     symbols = {s for t in plan.themes for s in t.basket} | {settings.price.benchmark}
     first = (plan.fetch_start - timedelta(days=BAR_LEAD_DAYS)).strftime('%Y%m%d')
     last = (plan.end + timedelta(days=BAR_TAIL_DAYS)).strftime('%Y%m%d')
@@ -144,7 +127,6 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _utc(text: str) -> datetime:
-    """An ISO time (naive: already UTC) as naive UTC."""
     value = datetime.fromisoformat(text)
     return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
 
@@ -157,7 +139,7 @@ def _spacing(text: str) -> float:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog='python -m intel.evaluate.replay', description=__doc__.split('\n')[0])
+    parser = argparse.ArgumentParser(prog='python -m intel.evaluate.replay', description='Replay the theme calls on past sessions.')
     sub = parser.add_subparsers(dest='command', required=True)
     fetch = sub.add_parser('fetch', help='fetch (and cache) every theme\'s GDELT daily points')
     fetch.add_argument('--themes', default=str(REPLAY_THEMES))

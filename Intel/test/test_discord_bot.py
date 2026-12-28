@@ -1,4 +1,3 @@
-"""WP7.2 slash commands: the answers, and who may ask. No gateway connection is made."""
 from __future__ import annotations
 
 import asyncio
@@ -241,7 +240,6 @@ class BotTest(unittest.TestCase):
         inter.response.send_message.assert_awaited_once()
 
     def use(self, command, inter, *args):
-        """The command as a server member runs it; True when its answer was looked up."""
         callback = self.bot.tree.get_command(command, guild=discord.Object(id=99)).callback
         with patch.object(self.bot, '_answer', return_value=['ok']) as looked_up:
             asyncio.run(callback(inter, *args))
@@ -268,8 +266,6 @@ class BotTest(unittest.TestCase):
 
 
 class MainTest(unittest.TestCase):
-    """Exit codes: 0 and 2 are final for the container's loop, anything else is started again."""
-
     def exit_code(self, failure=None, **env):
         ready = {} if 'INTEL_DISCORD_BOT_TOKEN' in env and not env['INTEL_DISCORD_BOT_TOKEN'] else ENV
         with patch.dict(os.environ, {**ready, **env}), patch.object(IntelBot, 'run', side_effect=failure) as run, \

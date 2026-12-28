@@ -1,5 +1,3 @@
-"""A simulated two days for the offline end-to-end test: the real Celery task bodies run against test Mongo
-and test Qdrant while the clock, the network, SMTP and the LLM are replaced at their outermost edge."""
 from __future__ import annotations
 
 import contextlib
@@ -53,7 +51,6 @@ COLLECTION_STARTED = timedelta(days=40)
 
 
 def require_services() -> None:
-    """Skip without the test servers or the model; a server an integration run requires is a failure."""
     mongo, qdrant = test_mongo_uri(), _intel_testqdrant.test_qdrant_url()
     needs = (('INTEL_TEST_REQUIRE_MONGO', mongo, _intel_testdb._available()),
              ('INTEL_TEST_REQUIRE_QDRANT', qdrant, _intel_testqdrant._available()),
@@ -66,7 +63,6 @@ def require_services() -> None:
 
 
 def every_intel_module() -> list:
-    """All intel modules, loaded before the clock is patched so none keeps the patched one afterwards."""
     for info in pkgutil.walk_packages(intel.__path__, 'intel.'):
         if info.name not in CELERY_APP_MODULES and not info.name.endswith('__main__'):
             importlib.import_module(info.name)
@@ -78,7 +74,6 @@ def _bar_date(bar: dict) -> str:
 
 
 class CorpusVectors:
-    """The real model's vectors of every corpus text, computed once per test process."""
     _table: dict[str, list[float]] = {}
     _model: FastEmbedder | None = None
 
@@ -108,8 +103,6 @@ class AccountPool:
 
 
 class FakeX:
-    """twscrape's API serving the current round's recorded pages; ``down`` makes every list fail."""
-
     def __init__(self, world):
         self.world, self.pool = world, AccountPool()
 
@@ -121,8 +114,6 @@ class FakeX:
 
 
 class Smtp:
-    """``smtplib.SMTP_SSL`` that keeps every message."""
-
     def __init__(self, sent, clock):
         self.sent, self.clock = sent, clock
 
@@ -160,8 +151,6 @@ def llm_fixtures() -> dict:
 
 
 class ReadingLLM(FakeLLM):
-    """``FakeLLM`` whose theme judge reads the stories: the candidate whose keywords a story mentions."""
-
     def generate(self, purpose, schema, prompt, *, system):
         if purpose == 'theme_assign':
             self.generations[purpose] = [{'output': {'verdicts': self._verdicts(prompt)}}]
@@ -182,9 +171,6 @@ class ReadingLLM(FakeLLM):
 
 
 class World:
-    """One isolated simulation. ``run(task)`` calls a Celery task body at the current time and then whatever it
-    chained."""
-
     def __init__(self):
         self.now = datetime(2026, 12, 8)
         self.round = corpus.manifest()['rounds'][0]
@@ -288,8 +274,6 @@ class World:
         self._seed_history()
 
     def _seed_history(self) -> None:
-        """What a collector running for weeks would already hold: an old item, the known accounts' sizes, the
-        established GLP-1 theme with its hourly attention, and daily bars."""
         started = self.now - COLLECTION_STARTED
         save_items(self.db, [Item(item_id='x:1', kind='tweet', source_key='xlist:7000000000000000001',
                                   author='syn_first', published_at=started, fetched_at=started, text='first',
@@ -327,7 +311,6 @@ class World:
         return ok
 
     def collect(self, rnd: dict) -> None:
-        """One round of the corpus through every collector, then the processing cadence behind them."""
         self.round = rnd
         self.at(datetime.fromisoformat(rnd['at']))
         self.collect_x()
@@ -338,14 +321,12 @@ class World:
         self.run(ingest.collect_x)
 
     def everything_but_x(self) -> None:
-        """The other collectors and the processing stages. Annotation runs twice: submit, then collect."""
         from intel.tasks import ingest, process
         for task in (ingest.collect_news, ingest.collect_youtube, process.enrich, process.annotate,
                      process.annotate, process.assign_themes, process.discover_themes, process.theme_metrics):
             self.run(task)
 
     def replay_feeds(self) -> None:
-        """Every recorded response once more, now, through the collectors; then one processing pass."""
         from intel.tasks import ingest
         for rnd in corpus.manifest()['rounds']:
             self.round = rnd
@@ -375,14 +356,12 @@ class World:
         return find(self.db, Source, {'kind': 'x_list'})
 
     def footprint(self) -> dict:
-        """What a repeated round must leave alone."""
         counted = {name: self.db[name].count_documents({}) for name in
                    ('intel_item', 'intel_story', 'intel_theme', 'intel_call', 'intel_alert')}
         return {**counted, 'mails': len(self.mails), 'posts': len(self.posts),
                 'cursors': {s.key: s.cursor for s in self.x_sources()}}
 
     def evening(self, day: date, previous: str) -> str:
-        """The after-close hours of ``day``: its bars land, then scoring, the report that follows it, and grading."""
         from intel.tasks import process
         today = f'{day:%Y%m%d}'
         self.land_bars(after=previous, until=today)
@@ -400,7 +379,6 @@ class World:
         self.discord_posts()
 
     def two_days(self) -> None:
-        """Every corpus round in order with the briefs and the evening scoring at their times."""
         bars_until = '20261207'
         events = [(datetime.fromisoformat(r['at']), 1, r) for r in corpus.manifest()['rounds']]
         for day in (DAY1, DAY2):

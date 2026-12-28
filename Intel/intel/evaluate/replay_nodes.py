@@ -1,10 +1,3 @@
-"""Replay fetch from several machines at one shared, slow pace.
-
-This machine coordinates. Each request runs on one node (over ssh, or here) in a throwaway ``python3`` that
-needs no packages and leaves nothing behind. More nodes never mean more requests: one request is in flight at a
-time, all nodes share one spacing, and a rate limit on any node pauses them all. A 401/403 is a decision by
-GDELT, so it ends the fetch instead of moving on to another node.
-"""
 from __future__ import annotations
 
 import fcntl
@@ -58,19 +51,18 @@ print('\\n' + {mark!r} + json.dumps('ok'))
 
 
 class NodeUnreachable(RuntimeError):
-    """The node could not start the request, so GDELT never saw it."""
+    pass
 
 
 class ReplyLost(RuntimeError):
-    """The request ran but its answer cannot be read, so it may have been a block."""
+    pass
 
 
 class PoolBusy(RuntimeError):
-    """Another fetch already uses this state file."""
+    pass
 
 
 class Node(BaseModel):
-    """``ssh``: a host alias or ``user@host`` that works without a password; None is this machine."""
     model_config = ConfigDict(extra='forbid', frozen=True)
     name: str = Field(pattern=r'^[\w.-]+$')
     ssh: str | None = Field(None, pattern=r'^[A-Za-z0-9_][\w.@-]*$')
@@ -85,13 +77,11 @@ def load_nodes(path: Path | str) -> list[Node]:
 
 @dataclass(frozen=True)
 class Reply:
-    """The part of ``requests.Response`` that ``GdeltClient`` reads."""
     status_code: int
     text: str
 
 
 def _run_on(node: Node, script: str, payload: object, timeout: float) -> object:
-    """What ``script`` prints behind ``MARK``; a login banner around it is ignored."""
     command = [sys.executable, '-I', '-'] if node.ssh is None else [*SSH, '--', node.ssh, 'python3 -I -']
     try:
         done = subprocess.run(command, input=script.format(payload=json.dumps(payload), mark=MARK), text=True,
@@ -110,7 +100,6 @@ def _run_on(node: Node, script: str, payload: object, timeout: float) -> object:
 
 
 def send_from(node: Node, url: str, params: dict, headers: dict, timeout: float) -> Reply:
-    """One GET sent by ``node``, which ends itself before this side stops waiting."""
     lifetime = math.ceil(timeout) + ANSWER_GRACE_S
     body = _run_on(node, _GET, [url, params, headers, timeout, lifetime], lifetime)
     try:
@@ -120,7 +109,6 @@ def send_from(node: Node, url: str, params: dict, headers: dict, timeout: float)
 
 
 def check_node(node: Node, url: str) -> str:
-    """``ok`` when the node runs python3 and can open a connection to ``url``'s host; sends no HTTP request."""
     try:
         return str(_run_on(node, _CONNECT, url, 15))
     except (NodeUnreachable, ReplyLost, requests.ConnectionError) as exc:
@@ -134,9 +122,6 @@ class NodeState(BaseModel):
 
 
 class PoolState(BaseModel):
-    """Saved before and after every request, so a restart never shortens a wait. ``blocked``: why
-    everything stopped (a 401/403, or an answer nobody could read); a person has to look at it and delete the
-    state file before anything is sent again."""
     next_request_at: datetime = datetime.min
     rate_limits: int = 0
     blocked: str = ''
@@ -148,9 +133,6 @@ def _step(minutes: Sequence[float], count: int) -> timedelta:
 
 
 class NodePool:
-    """A ``requests.Session`` stand-in for ``GdeltClient``: each ``get`` waits for the shared pace, then runs on
-    the rested node used longest ago."""
-
     def __init__(self, nodes: Sequence[Node], state_path: Path | str, settings: IntelSettings, *,
                  until: datetime | None = None, send: Callable[..., Reply] = send_from,
                  clock: Callable[[], datetime] = utcnow, sleep: Callable[[float], None] = time.sleep,
@@ -196,7 +178,6 @@ class NodePool:
         return self._state.nodes.setdefault(node.name, NodeState())
 
     def _next_node(self) -> Node:
-        """The node that may send first; among equals the one used longest ago."""
         earliest = max(self._clock(), self._state.next_request_at)
         node = min(self._nodes.values(), key=lambda n: (max(earliest, self._of(n).rest_until), self._of(n).last_used))
         at = max(earliest, self._of(node).rest_until)

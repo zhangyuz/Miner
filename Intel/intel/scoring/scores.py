@@ -1,10 +1,4 @@
-"""Rise and fade scores with per-term contributions and zh reasons (WP5.3; spec §2.3; plan rulings 11-12).
-
-A score is the sum of ``weight x term`` over its terms; every term is clipped to [0, 1] and is 0 when any of
-its inputs is None, so a missing input never pushes a score and is never named as a reason. Weights and
-normalization points come from ``settings.scores`` (hand-set, uncalibrated). Reasons are rebuilt from a
-stored ``ThemeMetric`` row alone, so a brief can show them without recomputing anything.
-"""
+"""A term whose input is None is 0: a missing input never pushes a score and is never named as a reason."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -17,8 +11,6 @@ from intel.scoring.lifecycle import peak_share
 
 @dataclass(frozen=True)
 class ScoreInputs:
-    """One theme's daily values; ``diffusion_before``: diffusion ``diffusion_lag_days`` daily rows earlier;
-    ``peak_mentions``: the highest daily ``mentions_w`` of the recent rows including today."""
     mentions_w: float | None
     authors: float | None
     new_authors: float | None
@@ -55,7 +47,6 @@ def clip01(value: float) -> float:
 
 
 def ramp(value: float, start: float, full: float) -> float:
-    """0 at ``start`` or below, 1 at ``full`` or above, linear between."""
     return clip01((value - start) / (full - start))
 
 
@@ -134,12 +125,10 @@ def _weighted(terms: Mapping[str, float], weights: Mapping[str, float]) -> Score
 
 
 def score_both(x: ScoreInputs, cfg: ScoreCfg) -> tuple[Score, Score]:
-    """(rise, fade)."""
     return _weighted(_rise_terms(x, cfg), cfg.rise_weights), _weighted(_fade_terms(x, cfg), cfg.fade_weights)
 
 
 def metric_contributions(rise: Score, fade: Score) -> dict[str, float]:
-    """``ThemeMetric.contributions``: ``rise:<term>`` and ``fade:<term>``."""
     return {**{f'{Direction.RISE.value}:{t}': v for t, v in rise.contributions.items()},
             **{f'{Direction.FADE.value}:{t}': v for t, v in fade.contributions.items()}}
 
@@ -187,8 +176,6 @@ _TEXT: dict[str, Callable[[ThemeMetric], str]] = {
 
 
 def reasons(row: ThemeMetric, direction: str, cfg: ScoreCfg) -> list[Reason]:
-    """The ``max_reasons`` largest positive contributions of ``direction`` that reach
-    ``min_reason_contribution``, largest first, each with its zh text."""
     ranked = sorted(direction_contributions(row.contributions, direction).items(),
                     key=lambda kv: (-kv[1], kv[0]))
     picked = [(term, value) for term, value in ranked

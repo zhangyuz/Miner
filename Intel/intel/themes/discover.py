@@ -1,39 +1,5 @@
-"""Theme discovery and naming (spec §9.3 step 3, §9.4; plan docs/superpowers/plans/2026-12-13-intel-wp4.2.md).
-
-``run_discover_round`` (every 2 h, after WP4.1's assignment round, on ``intel_process``):
-
-1. **repair** an unfinished creation of an earlier round (below);
-2. **pool**: live stories (``merged_into`` null) that assignment saw (``assigned_at`` set) and left without a
-   primary theme, last seen within ``theme.discover_window_days``; at most ``discover.max_pool``, newest first;
-3. **story vectors**: normalised mean of the stored item vectors (float32) of its newest
-   ``discover.story_items`` items, retweets left out (a story of retweets only uses them); stories without any
-   vector are left out;
-4. **clusters**: ``hdbscan_labels`` (numpy HDBSCAN, euclidean on unit vectors);
-5. **gates** per cluster: ≥ ``theme.min_events`` stories, ≥ ``theme.min_authors`` distinct independent authors
-   (non-retweet items), ≥ ``theme.min_source_kinds`` source families (X lists/accounts = x, RSS/GDELT = news,
-   YouTube), cohesion (mean cosine of member stories to the centroid) ≥ ``discover.min_cohesion``; a cluster
-   whose stories were mostly (``discover.reject_overlap``) judged not market relevant within
-   ``discover.reject_ttl_hours``, or failed naming within ``discover.fail_ttl_hours``, waits;
-6. **naming**: c-TF-IDF keywords, representative items and the nearest existing themes go to the LLM
-   (purpose ``theme_name``), biggest clusters first, at most ``discover.max_named_per_round`` calls; then
-   - not market relevant → each story remembered (``Story.discover_rejected_at``);
-   - duplicate of an existing theme (followed through merges) → the stories are attached to it;
-   - else a new theme (stage nascent) is created;
-   - no usable answer (refused, truncated, failed, empty name) → each story's ``discover_failed_at``, so the
-     cluster waits ``discover.fail_ttl_hours`` instead of taking a call every round.
-
-Never an unnamed theme: without a usable LLM (no key, over budget, rate limited) naming waits for a later round.
-
-Creating a theme writes, in this order: member stories' ``primary_theme_id`` (the claim) → their items'
-Qdrant payload ``theme_ids`` → the Qdrant theme point (centroid = seed) → the Mongo theme (the commit point).
-``repair`` finds stories whose primary theme is not in Mongo (themes are never deleted, so only an unfinished
-creation leaves them), puts them back in the pool and deletes the Qdrant point, and deletes any other Qdrant theme
-point without a Mongo theme: a crash therefore never leaves a second theme, the cluster is simply proposed again.
-Attaching to an existing theme writes per story its items' payload first, then the story (the commit point; WP4.1
-``set_story_themes``' order). Single writer: the round runs on ``intel_process`` (concurrency 1), never beside
-story clustering, theme assignment or any other theme creator.
-
-Skip notes (``*_NOTE``) are fixed strings: health mails each distinct note once; ids and counts go to the log.
+"""A theme reaches Mongo last. ``repair`` puts stories of an unfinished one back in the pool and deletes its Qdrant
+point.
 """
 from __future__ import annotations
 
@@ -82,7 +48,6 @@ _OPEN = [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]
 
 
 class ThemeNameOut(BaseModel):
-    """What the model returns for one candidate cluster (every field required; limits enforced after)."""
     model_config = ConfigDict(extra='forbid')
     name_zh: str = Field(description='Simplified Chinese theme name, at most 20 characters')
     name_en: str = Field(description='English theme name, at most 8 words')
@@ -131,10 +96,6 @@ Output only the JSON object."""
 
 @dataclass
 class DiscoverResult(RoundResult):
-    """``saved`` = clusters turned into a new theme or attached to an existing one. ``created``: new theme
-    ids; ``attached``: existing theme id -> stories attached as duplicates; ``rejected``: clusters judged
-    not market relevant; ``repaired``: stories put back in the pool after an unfinished creation;
-    ``candidates``: clusters that passed the gates."""
     created: list[str] = field(default_factory=list)
     attached: dict[str, list[str]] = field(default_factory=dict)
     rejected: int = 0
@@ -146,7 +107,6 @@ _QUOTE = str.maketrans({'<': '‹', '>': '›'})
 
 
 def _quoted(text: str) -> str:
-    """Text placed inside the prompt's tags, unable to open or close one."""
     return text.translate(_QUOTE)
 
 
@@ -156,8 +116,6 @@ def _unit(vec: np.ndarray) -> np.ndarray:
 
 
 def load_pool(db: Database, settings: IntelSettings, now: datetime) -> tuple[list[Story], bool]:
-    """The unassigned pool (module doc step 2), ordered by (first_seen, story_id), and whether the
-    ``discover.max_pool`` cap left stories out."""
     since = now - timedelta(days=settings.theme.discover_window_days)
     cap = settings.discover.max_pool
     stories = find(db, Story, {'merged_into': None, 'assigned_at': {'$ne': None},
@@ -168,8 +126,6 @@ def load_pool(db: Database, settings: IntelSettings, now: datetime) -> tuple[lis
 
 
 def _story_items(db: Database, stories: Sequence[Story], cap: int) -> dict[str, list[Item]]:
-    """Each story's newest ``cap`` items, oldest first: stories within the cap in batched queries, each
-    bigger one in its own newest-first query (a folded story can hold thousands of items)."""
     out: dict[str, list[Item]] = {s.story_id: [] for s in stories}
     small = [s.story_id for s in stories if s.item_count <= cap]
     for start in range(0, len(small), 500):
@@ -185,7 +141,6 @@ def _story_items(db: Database, stories: Sequence[Story], cap: int) -> dict[str, 
 
 
 def _own_items(items: Sequence[Item]) -> list[Item]:
-    """Items that are not retweets (all of them when the story has nothing else)."""
     own = [i for i in items if not i.retweeted_id]
     return own or list(items)
 
@@ -200,8 +155,6 @@ def _item_vectors(vectors: VectorStore, item_ids: Sequence[str], batch: int) -> 
 
 @dataclass
 class Candidate:
-    """A cluster proposed as a theme: ``vecs`` are its unit story vectors (rows in ``stories``
-    order), ``centroid`` their normalised mean."""
     stories: list[Story]
     vecs: np.ndarray
     centroid: np.ndarray
@@ -237,7 +190,6 @@ class _Round:
         self.item_vecs: dict[str, np.ndarray] = {}
 
     def _theme_point_ids(self) -> set[str]:
-        """Theme ids of every Qdrant theme point (the theme collection is small: one point per theme)."""
         out: set[str] = set()
         offset = None
         while True:
@@ -248,8 +200,6 @@ class _Round:
                 return out
 
     def repair(self) -> None:
-        """Put stories claimed by a theme that never reached Mongo back in the pool and delete Qdrant
-        theme points without a Mongo theme (module doc)."""
         since = self.now - timedelta(days=2 * self.settings.theme.discover_window_days)
         claimed = find(self.db, Story, {'merged_into': None, 'primary_theme_id': {'$ne': None},
                                         'last_seen': {'$gte': since}})
@@ -331,10 +281,6 @@ class _Round:
         return len(marked) / len(cand.stories)
 
     def waits(self, cand: Candidate) -> str | None:
-        """Why the candidate is not asked this round: most (``discover.reject_overlap``) of its stories
-        were judged not market relevant within ``discover.reject_ttl_hours`` (an early wrong verdict must
-        not hide a rising theme for the whole window), or the LLM failed to name them within
-        ``discover.fail_ttl_hours`` (clusters it cannot name must not take every call of every round)."""
         cfg = self.cfg
         if self._recent_share(cand, 'discover_rejected_at', cfg.reject_ttl_hours) >= cfg.reject_overlap:
             return 'rejected'
@@ -354,8 +300,6 @@ class _Round:
         return _quoted(text[:chars])
 
     def nearest(self, cand: Candidate) -> list[Theme]:
-        """The nearest open themes, each merged one replaced by its survivor (deduplicated, in hit order:
-        a Qdrant payload may lag behind a merge)."""
         hits = self.vectors.search_themes(cand.centroid.tolist(), limit=self.cfg.nearest_themes,
                                           statuses=_OPEN)
         out: dict[str, Theme] = {}
@@ -399,20 +343,16 @@ class _Round:
         return '\n'.join(lines)
 
     def _story_write(self, story: Story, theme_id: str) -> None:
-        """Primary theme, secondaries without it and ``assigned_at`` = now (WP4.1 then does not re-decide
-        a story clustered after its last assignment)."""
         set_fields(self.db, Story, {'story_id': story.story_id}, primary_theme_id=theme_id,
                    secondary_theme_ids=[t for t in story.secondary_theme_ids if t != theme_id],
                    assigned_at=self.now)
 
     def _payload_write(self, story: Story, theme_id: str) -> None:
-        """Every item of the story (``self.items`` holds only the newest ``discover.story_items``)."""
         secondary = [t for t in story.secondary_theme_ids if t != theme_id]
         item_ids = [i.item_id for i in find(self.db, Item, {'story_id': story.story_id})]
         self.vectors.set_item_payload(item_ids, theme_ids=[theme_id, *secondary])
 
     def _claim(self, cand: Candidate, theme_id: str) -> None:
-        """New theme: the stories first (the claim ``repair`` undoes), then their items' payload."""
         for story in cand.stories:
             self._story_write(story, theme_id)
             self._payload_write(story, theme_id)
@@ -439,9 +379,6 @@ class _Round:
         return theme.theme_id
 
     def attach(self, cand: Candidate, theme: Theme) -> None:
-        """Existing theme: per story its items' payload first, then the story (the commit point), as
-        WP4.1's ``set_story_themes``: a crash leaves the story in the pool, never a committed story with
-        stale payloads."""
         for story in cand.stories:
             self._payload_write(story, theme.theme_id)
             self._story_write(story, theme.theme_id)
@@ -452,13 +389,11 @@ class _Round:
                  ', '.join(cand.story_ids), theme.theme_id)
 
     def reject(self, cand: Candidate) -> None:
-        """Remember the verdict on each story (``discover_rejected_at``; a repeated verdict renews it)."""
         for sid in cand.story_ids:
             set_fields(self.db, Story, {'story_id': sid}, discover_rejected_at=self.now)
         log.info('discover: cluster not market relevant, remembered: %s', ', '.join(cand.story_ids))
 
     def resolve(self, theme_id: str | None, *, quiet: bool = False) -> Theme | None:
-        """The live theme ``theme_id`` names, through merges; None if unknown."""
         seen: set[str] = set()
         current = (theme_id or '').strip()
         while current and current not in seen:
@@ -475,7 +410,6 @@ class _Round:
         return None
 
     def name(self, cand: Candidate) -> bool:
-        """Ask the LLM about one candidate and act on it. False: stop naming this round."""
         nearest = self.nearest(cand)
         res = self.client.generate(PURPOSE, ThemeNameOut, self.prompt(cand, nearest), system=SYSTEM)
         if res.outcome in _STOP_NOTES:
@@ -512,9 +446,6 @@ class _Round:
 def run_discover_round(db: Database, settings: IntelSettings, vectors: VectorStore,
                        client: LLMClient, *, now: datetime | None = None,
                        clock: Clock = time.monotonic) -> DiscoverResult:
-    """One discovery round (module doc). ``now`` defaults to ``utcnow()`` (tests pass a fixed time).
-    Naming stops once ``discover.round_budget_s`` of wall clock (``clock``) is spent; the clusters
-    left are found again next round."""
     budget = RoundBudget(settings.discover.round_budget_s, clock)
     now = now or utcnow()
     result = DiscoverResult()

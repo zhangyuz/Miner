@@ -1,4 +1,3 @@
-"""Secrets that URLs can carry, removed from error texts before they are stored, logged or mailed."""
 from __future__ import annotations
 
 import re
@@ -10,7 +9,5 @@ REDACTED = '<redacted>'
 
 
 def redact_urls(text: str) -> str:
-    """Every http(s) URL in ``text`` without its query, fragment and user:password@ part
-    (a paid feed's token lives there); scheme, host and path stay for diagnosis."""
     text = _QUERY.sub(rf'\1?{REDACTED}', text)
     return _USERINFO.sub(rf'\1{REDACTED}@', text)

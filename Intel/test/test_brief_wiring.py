@@ -1,6 +1,3 @@
-"""The brief/report hooks call WP7.1 with the configured client and the HTML mail sender, and each
-has retry runs: a sent brief makes a re-run a no-op, a failed or lost one is resent. The close report follows each
-after-close round of the evening."""
 import unittest
 from unittest.mock import patch
 

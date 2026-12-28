@@ -1,4 +1,3 @@
-"""Nasdaq trade halts: one news item per halt that concerns a company."""
 import unittest
 from datetime import datetime
 

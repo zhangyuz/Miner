@@ -1,4 +1,3 @@
-"""WP-I: the enrich round (ticker linking, then embedding) and the wired collector rounds."""
 import json
 import os
 import subprocess
@@ -89,7 +88,6 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
         self.connects = []
 
     def connect(self, url, dim, timeout):
-        """A store with its own client (a dropped store closes it), on the test collections."""
         self.connects.append((url, dim))
         return VectorStore(qdrant_test_client(), DIM, prefix=self.qprefix)
 
@@ -108,12 +106,11 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
                  title='Apple unveils new chips', text='Apple said on Monday ...')])
         got = self.run_round()
         self.assertTrue(got.ok, got.errors)
-        self.assertEqual(got.saved, 6)                     # 2 linked + 2 points + 2 clustered
+        self.assertEqual(got.saved, 6)
         self.assertEqual(find(self.db, Item, {'$or': [{'linked_at': None}, {'embedded_at': None},
                                                       {'clustered_at': None}]}), [])
         self.assertEqual(self.vectors.count_items(), 2)
         self.assertEqual(get(self.db, Item, item_id='x:1').tickers, ['NVDA'])
-        # tickers were linked before the point was written: the payload carries them
         point = self.qdrant.scroll(self.vectors.items, with_payload=True)[0]
         tickers = {p.payload['item_id']: p.payload['tickers'] for p in point}
         self.assertEqual(tickers['x:1'], ['NVDA'])
@@ -123,7 +120,7 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
         self.run_round()
         self.run_round()
         self.assertEqual(len(self.connects), 1)
-        self.assertEqual(self.made, 0)                     # built in the first round only
+        self.assertEqual(self.made, 0)
 
     def test_failed_embed_drops_the_store_so_the_next_round_reconnects(self):
         failed = RoundResult()
@@ -151,8 +148,6 @@ class EnrichIntegrationTest(IntelDbTestCase, IntelQdrantTestCase):
 
 class LightImportTest(unittest.TestCase):
     def test_task_modules_do_not_import_heavy_libraries(self):
-        """Beat and the ingest worker import the task modules; only the stage that needs a
-        library imports it (the model only ever loads in the intel_process child)."""
         code = ('import sys, intel.runtime, intel.tasks; '
                 'print(sorted(m for m in ("fastembed", "onnxruntime", "qdrant_client", "twscrape",'
                 ' "feedparser", "yt_dlp", "intel.process.embed") if m in sys.modules))')

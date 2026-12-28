@@ -1,17 +1,3 @@
-"""Processing tasks (queue ``intel_process``, concurrency 1; ``check_health`` on ``intel_ingest``).
-Thin: each runs one round and records health.
-
-The embedding model, Qdrant store and ticker dictionary are per-process objects
-(``intel.tasks._resources``), built lazily in the ``intel_process`` worker child on first use.
-
-The ``run_*`` placeholders are where the integrator connects the lane functions; each takes
-``(db, settings)`` and returns a ``RoundResult``.
-
-``ENRICH_STAGES`` run in order, each over its own backlog marker: tickers come first so a point's Qdrant
-payload carries them; stories need the vectors. ``THEME_STAGES`` fill the discovery slot
-(``cadence.discover``): assignment runs on its own cadence before it on the same single-writer queue,
-and stories that discovery attaches are refreshed by assignment's next repair.
-"""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -34,14 +20,11 @@ _logger = get_logger('Intel.tasks.process')
 
 
 def link_tickers_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.2: items with ``linked_at`` null, with this process's ticker dictionary."""
     from intel.process.tickers import link_items  # pylint: disable=import-outside-toplevel
     return link_items(db, settings, linker=_resources.linker(db, settings))
 
 
 def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.1: items with ``embedded_at`` null into Qdrant, with this process's model and store. A
-    failed round drops the store, so the next round reconnects and re-ensures the collections."""
     from intel.process.embed import embed_pending  # pylint: disable=import-outside-toplevel
     embedder = _resources.embedder(settings.embed, settings.runtime.embed_mem_arena)
     try:
@@ -55,14 +38,11 @@ def embed_stage(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def stories_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP3.1: embedded, linked, unclustered items into stories (single writer: intel_process)."""
     from intel.process.stories import cluster_pending  # pylint: disable=import-outside-toplevel
     return cluster_pending(db, settings, _resources.vector_store(settings.embed))
 
 
 def breaking_senders(db: Database, settings: IntelSettings) -> list:
-    """Email, and Discord when a breaking channel is configured. A wrong Discord setting leaves the email alone:
-    the ``discord_posts`` round is the one that reports it."""
     # pylint: disable=import-outside-toplevel
     from intel.deliver.discord import DiscordConfig, DiscordSender
     from intel.deliver.email import EmailSender
@@ -78,8 +58,6 @@ def breaking_senders(db: Database, settings: IntelSettings) -> list:
 
 
 def breaking_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP3.2: breaking rule + LLM confirm over recently active stories; alerts by email (WP7.1) and
-    Discord (WP7.2). The senders are built per round, so their environment is read then."""
     # pylint: disable=import-outside-toplevel
     from intel.llm import make_client
     from intel.process import breaking
@@ -97,10 +75,6 @@ ENRICH_STAGES: list[tuple[str, Stage]] = [
 
 def _run_stages(db: Database, settings: IntelSettings, chain: str,
                 stages: list[tuple[str, Stage]]) -> RoundResult:
-    """Every stage in order. A failing or raising stage fails the round but the later stages still
-    run (each works on its own backlog); errors and skipped notes are prefixed with the stage name;
-    ``saved`` is the sum. A stage raising ``NotWired`` is left out; the task's soft time limit
-    ends the whole chain (``run_stage`` records it)."""
     out = RoundResult()
     for name, stage in stages:
         try:
@@ -123,16 +97,10 @@ def _run_stages(db: Database, settings: IntelSettings, chain: str,
 
 
 def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """Every ``ENRICH_STAGES`` entry in order (see ``_run_stages``)."""
     return _run_stages(db, settings, 'enrich', ENRICH_STAGES)
 
 
 def count_annotation_backlog(db: Database, settings: IntelSettings) -> int:
-    """WP2.3 hook: items waiting for annotation and not in an in-flight batch (else every enrich
-    round would enqueue another annotate while a batch runs). Until wired, ``_chain_annotate``
-    raises NotWired, which ``run_stage`` logs; enrich health is recorded before it runs.
-    Without a usable client (no API key) nothing is chained: the scheduled annotate round still
-    runs and reports the missing key."""
     from intel.llm import make_client
     from intel.process.annotate import annotation_backlog
     client = make_client(db, settings)
@@ -142,8 +110,6 @@ def count_annotation_backlog(db: Database, settings: IntelSettings) -> int:
 
 
 def run_annotate_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP2.3 ``intel.process.annotate``: submit/collect Message Batches of un-annotated items,
-    with the process-wide ticker linker."""
     from intel.llm import make_client
     from intel.process import annotate as _annotate
     from intel.tasks import _resources
@@ -152,8 +118,6 @@ def run_annotate_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_assign_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP4.1: (re)assign stories to themes, with this process's vector store and the LLM client
-    for the ambiguous band; refreshes the themes it touched."""
     # pylint: disable=import-outside-toplevel
     from intel.llm import make_client
     from intel.themes import assign
@@ -162,7 +126,6 @@ def run_assign_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def discover_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP4.2: new themes from the unassigned pool (named by the LLM)."""
     # pylint: disable=import-outside-toplevel
     from intel.llm import make_client
     from intel.themes import discover
@@ -171,13 +134,11 @@ def discover_stage(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def maintain_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP4.3: dormancy, merges, baskets, split flags."""
     from intel.themes import maintain  # pylint: disable=import-outside-toplevel
     return maintain.run_maintain_round(db, settings, _resources.vector_store(settings.embed))
 
 
 def vector_retention_stage(db: Database, settings: IntelSettings) -> RoundResult:
-    """Item points older than ``embed.item_retention_days`` leave Qdrant (nothing is saved)."""
     from intel.store import vectors  # pylint: disable=import-outside-toplevel
     deleted = vectors.prune_items(_resources.vector_store(settings.embed),
                                   retention_days=settings.embed.item_retention_days, now=utcnow())
@@ -193,31 +154,25 @@ THEME_STAGES: list[tuple[str, Stage]] = [
 
 
 def run_discover_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """Every ``THEME_STAGES`` entry in order (see ``_run_stages``)."""
     return _run_stages(db, settings, 'themes', THEME_STAGES)
 
 
 def run_theme_metrics_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP5.1 ``intel.scoring.attention``: hourly theme metrics up to the last completed hour."""
     from intel.scoring import attention
     return attention.run_theme_metrics_round(db, settings)
 
 
 def run_after_close_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP5.2–5.4 ``intel.scoring.daily``: price confirmation, lifecycle stage, rise/fade scores, calls for
-    today's trade date (a no-op on non-trading days)."""
     from intel.scoring import daily
     return daily.run_after_close_round(db, settings)
 
 
 def run_grade_calls_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP6.1 ``intel.evaluate.forward``: 5/20-day excess returns of past calls."""
     from intel.evaluate import forward
     return forward.run_grade_calls_round(db, settings)
 
 
 def run_premarket_brief(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP7.1 ``intel.deliver.email``: pre-market brief."""
     from detonator import send_html_email  # pylint: disable=import-outside-toplevel
     from intel.deliver import email  # pylint: disable=import-outside-toplevel
     from intel.llm import make_client  # pylint: disable=import-outside-toplevel
@@ -225,7 +180,6 @@ def run_premarket_brief(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP7.1 ``intel.deliver.email``: close report."""
     from detonator import send_html_email  # pylint: disable=import-outside-toplevel
     from intel.deliver import email  # pylint: disable=import-outside-toplevel
     from intel.llm import make_client  # pylint: disable=import-outside-toplevel
@@ -233,7 +187,6 @@ def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
-    """Every health mail of one round under one time budget, outages first."""
     now, receivers, send = utcnow(), mail_receivers(), RoundMail.of(send_plain_email, settings)
     expect_stages(db, settings, now)
     alerts = [alert for check in (check_stale, check_settings, check_x_query, resend_skip_notes)
@@ -242,19 +195,16 @@ def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_discord_posts(db: Database, settings: IntelSettings) -> RoundResult:
-    """WP7.2 ``intel.deliver.discord``: briefs, videos, themes and calls to their channels."""
     from intel.deliver import discord  # pylint: disable=import-outside-toplevel
     return discord.run_discord_round(db, settings)
 
 
 def _chain_annotate(db: Database, settings: IntelSettings, result: RoundResult) -> None:
-    """Spec §3.3: annotate every 15 minutes, or at once when the backlog reaches the batch size."""
     if count_annotation_backlog(db, settings) >= settings.cadence.annotate_backlog:
         annotate.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
 
 
 def _chain_close_report(_db: Database, settings: IntelSettings, _result: RoundResult) -> None:
-    """The close report itself decides whether the day is ready."""
     close_report.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
 
 
@@ -305,12 +255,9 @@ def close_report() -> bool | None:
 
 @app.task(ignore_result=True, **time_limits('discord_posts'))
 def discord_posts() -> bool | None:
-    """Routed to ``intel_ingest``: short, and not held up by a long scoring round."""
     return outcome(run_stage('discord_posts', run_discord_posts))
 
 
 @app.task(ignore_result=True, **time_limits('health'))
 def check_health() -> bool | None:
-    """Routed to ``intel_ingest`` (``minerworkers.celeryconfig``): a wedged or backlogged
-    ``intel_process`` worker cannot hold up the check that reports it."""
     return outcome(run_stage('health', run_health_round))

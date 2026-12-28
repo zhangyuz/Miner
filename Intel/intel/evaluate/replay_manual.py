@@ -1,9 +1,3 @@
-"""Replay themes whose GDELT answer the owner saves by hand from a browser (GDELT refuses our requests).
-
-``manual_urls`` gives the one URL to open for each theme that the disk cache lacks; the answer is saved as
-``<theme key>.json``. ``import_manual`` checks each saved file and passes it through ``GdeltClient``, so it lands in
-the same cache, under the same key, as a downloaded one. Nothing here sends a request.
-"""
 from __future__ import annotations
 
 import json
@@ -22,20 +16,16 @@ MAX_EDGE_GAP = timedelta(days=14)
 
 
 class FileRefused(ValueError):
-    """The saved file is not GDELT's answer to this theme's URL."""
+    pass
 
 
 class NotSaved(Exception):
-    """The cache lacks this answer and no file was saved for it; ``url`` gives it."""
-
     def __init__(self, url: str):
         super().__init__(url)
         self.url = url
 
 
 def _checked(text: str, params: dict) -> str:
-    """``text`` when it answers the request ``params``: its query, daily rows, and its whole window up to
-    ``MAX_EDGE_GAP`` at either end (GDELT has gaps of its own)."""
     if is_rate_limited(200, text):
         raise FileRefused("GDELT's rate limit notice, not data; open the URL again later")
     try:
@@ -58,8 +48,6 @@ def _checked(text: str, params: dict) -> str:
 
 
 class _SavedAnswer:
-    """The ``GdeltClient`` session that answers from one file."""
-
     def __init__(self, path: Path | None):
         self._path = path
 
@@ -70,7 +58,6 @@ class _SavedAnswer:
 
 
 def manual_settings(plan: ReplayPlan, cache: Path | str) -> IntelSettings:
-    """One request spans the whole plan, so each theme is one URL and one file."""
     return settings_with_cache(str(cache), window_days=(plan.end - plan.fetch_start).days)
 
 
@@ -80,7 +67,6 @@ def _points(theme: ReplayTheme, plan: ReplayPlan, settings: IntelSettings, path:
 
 
 def manual_urls(plan: ReplayPlan, cache: Path | str) -> dict[str, str]:
-    """Theme key → the URL to open, for every theme that is not in the cache."""
     settings, urls = manual_settings(plan, cache), {}
     for theme in plan.themes:
         try:
@@ -92,14 +78,11 @@ def manual_urls(plan: ReplayPlan, cache: Path | str) -> dict[str, str]:
 
 @dataclass
 class Imported:
-    """``fetched``: the points of every cached theme, those from before included; ``refused``: file name without
-    ``.json`` → why it was not used."""
     fetched: Fetched = field(default_factory=Fetched)
     refused: dict[str, str] = field(default_factory=dict)
 
 
 def import_manual(plan: ReplayPlan, saved: Path | str, cache: Path | str) -> Imported:
-    """Put every good ``<saved>/<theme key>.json`` into the cache. A cached theme does not read its file again."""
     settings, out = manual_settings(plan, cache), Imported()
     for theme in plan.themes:
         try:

@@ -1,14 +1,3 @@
-"""Idempotent reads and writes of contracts. Callers pass the database explicitly.
-
-Write paths:
-- ``upsert``      whole-document replace (not for append-only specs such as items);
-- ``insert_new``  insert if the key is missing, never touch an existing document;
-- ``save_items``  insert new items, merge ``list_ids`` into stored ones;
-- ``set_fields``  validated ``$set`` of named mutable fields (annotation, story, cursor, ...);
-- ``increment``   atomic ``$inc`` of numeric fields, creating the document if missing;
-- ``add_to_set``  atomic merge into list fields.
-Every write first checks that the collection's unique key index exists (``ensure_indexes``).
-"""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -29,7 +18,6 @@ _indexed: set[tuple[str, str, str]] = set()
 
 
 def _spec(db: Database, model: type[BaseModel]) -> Spec:
-    """The model's spec, after checking (once per process) that its key index exists."""
     spec = SPECS[model]
     marker = (repr(db.client.address), db.name, spec.name)
     if marker not in _indexed:
@@ -41,7 +29,6 @@ def _spec(db: Database, model: type[BaseModel]) -> Spec:
 
 
 def _plain(value: Any) -> Any:
-    """Enums to their values, recursively, so documents hold plain BSON types."""
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, dict):
@@ -91,7 +78,6 @@ def _key(spec: Spec, key: dict[str, Any]) -> dict[str, Any]:
 
 
 def upsert(db: Database, obj: BaseModel) -> bool:
-    """Write ``obj`` as the document for its key. Returns True if it was inserted."""
     spec = _spec(db, type(obj))
     if spec.immutable:
         raise ValueError(f'{spec.name} is append-only; use insert_new/save_items/set_fields')
@@ -100,7 +86,6 @@ def upsert(db: Database, obj: BaseModel) -> bool:
 
 
 def insert_new(db: Database, objs: Sequence[BaseModel]) -> int:
-    """Insert objects whose key is not stored yet; existing documents are left untouched."""
     if not objs:
         return 0
     by_collection: dict[str, list[UpdateOne]] = {}
@@ -113,7 +98,6 @@ def insert_new(db: Database, objs: Sequence[BaseModel]) -> int:
 
 
 def save_items(db: Database, items: Sequence[Item]) -> int:
-    """Store new items; for stored ones only merge ``list_ids``. Returns the number inserted."""
     if not items:
         return 0
     spec = _spec(db, Item)
@@ -131,11 +115,6 @@ def save_items(db: Database, items: Sequence[Item]) -> int:
 
 
 def set_fields(db: Database, model: type[BaseModel], /, key: dict[str, Any], **fields) -> bool:
-    """Validated ``$set`` of mutable fields on one stored document. Returns True if it exists.
-
-    Field values are validated one by one; cross-field rules of the model are not re-checked,
-    so callers changing related fields set them together and stay consistent.
-    """
     spec = _spec(db, model)
     if not fields:
         raise ValueError('set_fields needs at least one field')
@@ -144,7 +123,6 @@ def set_fields(db: Database, model: type[BaseModel], /, key: dict[str, Any], **f
 
 
 def increment(db: Database, model: type[BaseModel], /, key: dict[str, Any], **deltas) -> None:
-    """Atomically add ``deltas`` to numeric fields, creating the document if missing."""
     spec = _spec(db, model)
     for name, value in deltas.items():
         if name not in spec.model.model_fields or name in spec.key or name in spec.immutable:
@@ -156,7 +134,6 @@ def increment(db: Database, model: type[BaseModel], /, key: dict[str, Any], **de
 
 
 def add_to_set(db: Database, model: type[BaseModel], /, key: dict[str, Any], **lists) -> bool:
-    """Atomically merge values into list fields. Returns True if the document exists."""
     spec = _spec(db, model)
     values = _validated(spec, lists)
     if any(not isinstance(v, list) for v in values.values()):
@@ -173,8 +150,7 @@ def get(db: Database, model: type[M], /, **key) -> M | None:
 
 def find(db: Database, model: type[M], filter: dict, sort=None, limit: int = 0,
          max_time_ms: int | None = None, omit: Sequence[str] = ()) -> list[M]:
-    """Past ``max_time_ms`` the server stops and pymongo raises ``ExecutionTimeout``. ``omit``: heavy fields that
-    are not read; the objects have their defaults instead, so they must not be written back."""
+    """Omitted fields have their defaults in the result: never write such an object back."""
     cursor = db[SPECS[model].name].find(filter, dict.fromkeys(omit, 0) or None, sort=sort, limit=limit,
                                         max_time_ms=max_time_ms)
     return [_load(model, raw) for raw in cursor]

@@ -1,4 +1,3 @@
-"""Replay attention counted from GDELT's Article List: matching, download, resuming and the command (no network)."""
 import errno
 import gzip
 import io
@@ -43,9 +42,6 @@ def packed(*articles):
 
 
 class Server:
-    """Answers ``requests.Session.get``. ``files``: 'YYYYMMDDHHMM' → body, or a list of answers given in turn;
-    an answer is bytes, a status code, an exception or a function giving one. Every other minute is a 404."""
-
     def __init__(self, files=None):
         self.files, self.asked, self._lock = dict(files or {}), Counter(), threading.Lock()
         self.timeouts = set()

@@ -1,4 +1,3 @@
-"""Usage ledger, USD pricing, per-purpose daily caps and 429 back-off."""
 import unittest
 from datetime import datetime, timedelta
 
@@ -10,7 +9,7 @@ from intel.store import find
 
 from _intel_testdb import IntelDbTestCase
 
-NOW = datetime(2026, 12, 13, 15, 0)          # 10:00 ET
+NOW = datetime(2026, 12, 13, 15, 0)
 HAIKU, OPUS = 'claude-haiku-5-5', 'claude-opus-5-5'
 
 
@@ -19,21 +18,18 @@ class PricingTest(unittest.TestCase):
         self.assertEqual(quota.ledger_date(NOW, DEFAULTS), '20261213')
         self.assertEqual(quota.ledger_date(datetime(2026, 12, 14, 3, 0), DEFAULTS), '20261213')
         self.assertEqual(quota.ledger_date(datetime(2026, 12, 14, 5, 0), DEFAULTS), '20261214')
-        self.assertEqual(quota.ledger_date(datetime(2026, 7, 2, 3, 30), DEFAULTS), '20260701')  # EDT
+        self.assertEqual(quota.ledger_date(datetime(2026, 7, 2, 3, 30), DEFAULTS), '20260701')
 
     def test_cost_formula(self):
         usage = TokenUsage(input_tokens=1_000_000, output_tokens=1_000_000,
                            cache_read_tokens=1_000_000, cache_write_tokens=1_000_000)
-        # opus 5.5: 4 in + 20 out + 4*0.05 read + 4*1.25 write
         self.assertAlmostEqual(quota.cost_usd(DEFAULTS, OPUS, usage, batch=False), 29.2)
         self.assertAlmostEqual(quota.cost_usd(DEFAULTS, OPUS, usage, batch=True), 14.6)
-        # haiku 5.5: 0.1 + 0.5 + 0.1*0.1 + 0.1*1.25
         self.assertAlmostEqual(quota.cost_usd(DEFAULTS, HAIKU, usage, batch=False), 0.735)
 
     def test_unpriced_model_priced_at_most_expensive(self):
         usage = TokenUsage(input_tokens=1_000_000, output_tokens=1_000_000,
                            cache_read_tokens=1_000_000)
-        # max input 4, max output 20, max read multiplier 0.1
         self.assertAlmostEqual(quota.cost_usd(DEFAULTS, 'claude-opus-4-8', usage, batch=False),
                                24.4)
 
@@ -54,15 +50,15 @@ class LedgerTest(IntelDbTestCase):
         self.assertGreater(usd1, 0)
 
     def test_over_cap_sums_models_of_purpose_today(self):
-        cap = DEFAULTS.llm.cap_for('brief')                       # 1.5
-        big = TokenUsage(input_tokens=200_000)                    # 0.8 USD on opus
+        cap = DEFAULTS.llm.cap_for('brief')
+        big = TokenUsage(input_tokens=200_000)
         quota.record(self.db, DEFAULTS, 'brief', OPUS, big, calls=1, batch=False, now=NOW)
         self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'brief', NOW))
         quota.record(self.db, DEFAULTS, 'brief', HAIKU, TokenUsage(output_tokens=1_000_000),
-                     calls=1, batch=False, now=NOW)               # +0.5
+                     calls=1, batch=False, now=NOW)
         self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'brief', NOW))
         quota.record(self.db, DEFAULTS, 'brief', OPUS, TokenUsage(input_tokens=60_000), calls=1,
-                     batch=False, now=NOW)                        # +0.24 -> 1.54
+                     batch=False, now=NOW)
         self.assertGreaterEqual(quota.spent_today(self.db, DEFAULTS, 'brief', NOW), cap)
         self.assertTrue(quota.over_cap(self.db, DEFAULTS, 'brief', NOW))
         self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'theme_name', NOW))

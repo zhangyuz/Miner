@@ -1,10 +1,3 @@
-"""GDELT DOC 2.0 API client (free, no key): news-volume timelines for theme attention and replay.
-
-``build_query`` turns theme keywords into a GDELT query; ``GdeltClient.timeline`` returns per-bucket
-article counts (``value``) and GDELT's total monitored articles (``norm``) for a half-open window
-``[start, end)`` at day, hour or 15-minute resolution. Everything is naive UTC. No Mongo: settled
-responses are cached on disk (one JSON file per request), recent ones in memory for a short TTL. Plan: docs/superpowers/plans/2026-12-13-intel-wp1.4.md.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -36,20 +29,11 @@ _BARE_WORDS_READ_AS_OPERATORS = frozenset({'AND', 'OR', 'NOT'})
 
 
 def _clean(keyword: str) -> str:
-    """``keyword`` without quotes, parentheses, colons or other query syntax."""
     words = _SPACES.sub(' ', _QUERY_SYNTAX_OR_OTHER.sub(' ', keyword)).split(' ')
     return ' '.join(w.strip(".-'") for w in words if w.strip(".-'"))
 
 
 def query_terms(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool = True) -> list[str]:
-    """The usable keywords as GDELT query terms; ``ValueError`` if none is usable.
-
-    Non-ASCII keywords are dropped (they cannot match English sources), single words shorter than
-    ``min_keyword_chars`` (GDELT rejects them) and bare AND/OR/NOT are dropped, phrases and words with
-    punctuation (GLP-1, AT&T) are quoted so GDELT reads them as one term, duplicates are removed
-    case-insensitively, and terms stop at ``max_terms`` or before the query passes ``max_query_chars``.
-    GDELT allows one flat OR group in parentheses and no parentheses around a single term.
-    """
     suffix = f' {ENGLISH}' if english else ''
     terms: list[str] = []
     seen: set[str] = set()
@@ -75,7 +59,6 @@ def query_terms(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool =
 
 
 def build_query(keywords: Iterable[str], cfg: GdeltClientCfg, *, english: bool = True) -> str:
-    """One GDELT query OR-ing ``query_terms``."""
     return _join(query_terms(keywords, cfg, english=english)) + (f' {ENGLISH}' if english else '')
 
 
@@ -84,12 +67,6 @@ def _join(terms: list[str]) -> str:
 
 
 class RateLimiter:
-    """Strict spacing between request starts, shared by every caller holding this instance.
-
-    ``wait`` holds the lock while sleeping so concurrent callers queue one interval apart;
-    ``defer`` (after a 429 or a failure) pushes the next allowed start out for everyone.
-    """
-
     def __init__(self, monotonic: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep):
         self._monotonic = monotonic
@@ -98,8 +75,6 @@ class RateLimiter:
         self._next: float | None = None
 
     def wait(self, min_interval_s: float, max_wait_s: float | None = None) -> bool:
-        """Sleep until this caller may start a request and reserve the slot. If that would take longer
-        than ``max_wait_s``, return False at once without sleeping or reserving."""
         with self._lock:
             now = self._monotonic()
             if self._next is not None and now < self._next:
@@ -120,8 +95,6 @@ LIMITER = RateLimiter()
 
 
 class DiskCache:
-    """One JSON file per request: ``<root>/<key[:2]>/<key>.json`` = {params, fetched_at, body}."""
-
     def __init__(self, root: Path | str, now: Callable[[], datetime] = utcnow):
         self.root = Path(root).expanduser()
         self._now = now
@@ -136,8 +109,6 @@ class DiskCache:
 
     def get(self, params: dict, max_age_s: float | None,
             final_after: datetime | None = None) -> dict | None:
-        """The cached body, or None if absent, unreadable or for other params. An entry fetched at or
-        after ``final_after`` is final (served forever); any other is served for ``max_age_s``."""
         path = self.path(params)
         try:
             entry = json.loads(path.read_text())
@@ -187,9 +158,6 @@ _EMAIL = re.compile(r'\S+@\S+')
 
 @dataclass(frozen=True)
 class VolumePoint:
-    """One bucket: ``value`` matching articles, ``norm`` all articles GDELT monitored then (as GDELT
-    reports it; the replay's own count of the article lists: all English ones). Compare across time with ``share``: GDELT's coverage fell ~15x during late 2026.
-    ``ts`` is the bucket start, naive UTC."""
     ts: datetime
     value: int
     norm: int
@@ -200,34 +168,33 @@ class VolumePoint:
 
 
 class GdeltError(RuntimeError):
-    """GDELT did not give a usable answer (after retries, or a response of an unexpected shape)."""
+    pass
 
 
 class GdeltQueryError(GdeltError):
-    """GDELT rejected the query itself; retrying cannot help."""
+    pass
 
 
 class GdeltRateLimited(GdeltError):
-    """Retries ran out on GDELT's rate limit. Callers should stop the run, not try the next query."""
+    pass
 
 
 class GdeltBlocked(GdeltError):
-    """GDELT refuses this client (401/403), or nothing is left to ask with. Stop; asking again makes it worse."""
+    pass
 
 
 class GdeltCoarseResolution(GdeltError):
-    """GDELT answered with buckets longer than asked for; the same window will always do so."""
+    pass
 
 
 class GdeltDeadlineExceeded(GdeltError):
-    """The caller's deadline passed (or the next wait would pass it); nothing was slept or sent."""
+    pass
 
 
 BLOCKED_STATUSES = (401, 403)
 
 
 def is_rate_limited(status: int, text: str) -> bool:
-    """A 429, or GDELT's limit notice sent as plain text with another status."""
     return status == 429 or (not text.lstrip().startswith('{') and 'limit requests' in text.lower())
 
 
@@ -246,7 +213,6 @@ def _naive_utc(value: datetime) -> datetime:
 
 
 def gdelt_time(text: str) -> datetime:
-    """A ``startdatetime`` / ``enddatetime`` request parameter as naive UTC."""
     return datetime.strptime(text, GDELT_TIME)
 
 
@@ -260,14 +226,8 @@ def _ceil(value: datetime, step: timedelta) -> datetime:
 
 
 class GdeltClient:
-    """DOC 2.0 ``TimelineVolRaw`` client. Shares ``LIMITER`` with every client in the process.
-
-    A chunk is final once GDELT had ``settle_hours`` to fill it, judged by the fetch time of the cache
-    entry itself, so a chunk fetched while still filling is never promoted by today's clock. Final
-    chunks go to the disk cache; chunks fetched before they settled are kept for ``recent_ttl_s`` in
-    memory only, so the disk does not grow with every hourly run. ``CACHE_SCHEMA`` is part of every
-    cache key: bump it when the meaning of a cached body changes (mode, parsing assumptions), so old
-    entries miss. A fetched body is parsed (validated) before it is cached.
+    """A chunk is cached for good only when it was fetched ``settle_hours`` after its end: GDELT still fills younger
+    ones. Raise ``CACHE_SCHEMA`` when the meaning of a cached body changes.
     """
 
     MODE = 'TimelineVolRaw'
@@ -287,16 +247,6 @@ class GdeltClient:
     def timeline(self, query: str, start: datetime, end: datetime,
                  resolution: Resolution | str = Resolution.DAY, *,
                  deadline: datetime | None = None) -> list[VolumePoint]:
-        """Buckets of ``[start, end)`` at ``resolution``, oldest first. Buckets GDELT has no data for are
-        absent (not zero). ``start`` is floored and ``end`` ceiled to the bucket size; a bucket that
-        contains "now" is partial.
-
-        ``deadline`` (naive UTC) bounds the run: a request or wait that would start or end after it
-        raises ``GdeltDeadlineExceeded`` instead; cached chunks are still served.
-
-        Hour/15-min chunks sit on a fixed grid so a sliding window (the hourly theme run) asks the same
-        settled chunks again and finds them cached. Daily chunks start at the window instead: extending
-        back to a grid point could cross GDELT's one-year horizon."""
         resolution = Resolution(resolution)
         step = _STEP[resolution]
         start, end = _naive_utc(start), _naive_utc(end)
@@ -321,8 +271,6 @@ class GdeltClient:
     def timeline_volume(self, query: str, start: datetime, end: datetime,
                         resolution: Resolution | str = Resolution.DAY, *, normalized: bool = False,
                         deadline: datetime | None = None) -> list[tuple[datetime, float]]:
-        """``(bucket start, article count)``, or with ``normalized`` the share of all monitored
-        articles (``value / norm``; use it to compare across time, GDELT's coverage varies a lot)."""
         points = self.timeline(query, start, end, resolution, deadline=deadline)
         if normalized:
             return [(p.ts, p.share) for p in points if p.share is not None]
@@ -387,7 +335,6 @@ class GdeltClient:
         raise error(f'GDELT failed after {cfg.max_attempts} attempts: {last}')
 
     def _request(self, params: dict) -> dict:
-        """One GET. A rate-limit error carries no body text: GDELT's body has a contact address."""
         try:
             resp = self._session.get(self._cfg.base_url, params=params, timeout=self._cfg.timeout_s,
                                      headers={'User-Agent': self._cfg.user_agent})
@@ -418,10 +365,6 @@ class GdeltClient:
 
 
 def parse_timeline(body: dict, wanted: Resolution) -> list[tuple[datetime, int, int]]:
-    """Rows of a ``TimelineVolRaw`` JSON body; ``GdeltError`` on any unexpected shape or a resolution
-    coarser than ``wanted`` (finer rows are summed up by the caller). ``_GDELT_LABELS`` holds the
-    ``query_details.date_resolution`` labels seen live 2026-12-13; other resolutions are inferred from
-    the timestamps."""
     try:
         series = body.get('timeline') or []
         data = series[0]['data'] if series else []
@@ -443,12 +386,10 @@ def parse_timeline(body: dict, wanted: Resolution) -> list[tuple[datetime, int, 
 
 
 def _longer_than_daily(stamps: list[datetime]) -> bool:
-    """No two neighbours within a day: single missing days cannot explain that over several rows."""
     return len(stamps) > 2 and min(b - a for a, b in zip(stamps, stamps[1:])) > _STEP[Resolution.DAY]
 
 
 def _infer_resolution(stamps: list[datetime]) -> Resolution:
-    """The finest bucket size the timestamps prove. All-midnight rows count as daily (the safe side)."""
     if any(ts.minute for ts in stamps):
         return Resolution.MIN15
     if any(ts.hour for ts in stamps):

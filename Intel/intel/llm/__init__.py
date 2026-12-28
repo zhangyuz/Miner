@@ -1,7 +1,3 @@
-"""LLM layer: provider-neutral protocol, Claude adapter, quota ledger, scripted fake.
-
-Stages depend on ``LLMClient`` only and get one from ``make_client``; tests pass a ``FakeLLM``.
-"""
 from __future__ import annotations
 
 from pymongo.database import Database
@@ -12,7 +8,6 @@ from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LLMClient
 
 
 def make_client(db: Database, settings: IntelSettings) -> LLMClient:
-    """The configured provider's client (``settings.llm.provider``)."""
     if settings.llm.provider == 'claude':
         from intel.llm.claude import ClaudeClient
         return ClaudeClient(db, settings)

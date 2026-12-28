@@ -1,4 +1,3 @@
-"""Speech recognition of videos without subtitles (``intel.ingest.listening``)."""
 import tempfile
 import unittest
 import wave
@@ -294,8 +293,6 @@ class ListenTest(ListeningCase):
 
 
 class FakeModel:
-    """Hears text in every chunk but silence (zeros), which it guesses to be English, as Whisper does."""
-
     def __init__(self):
         self.guesses, self.asked, self.skips_silence = 0, [], None
 
@@ -324,7 +321,6 @@ class HearTest(unittest.TestCase):
         self.assertEqual(model.asked[2][1], {'language': 'zh', 'beam_size': CFG.beam_size, 'vad_filter': True})
 
     def test_a_silent_beginning_does_not_decide_the_language(self):
-        """Whisper takes silence and music for English and would translate the speech that follows."""
         minute = 60 * listening.SAMPLE_RATE
         model = FakeModel()
         got = hear(model, np.repeat(np.float32([0, 1, 1]), minute), ['zh', 'en'], self.cfg)
@@ -368,7 +364,6 @@ class HearTest(unittest.TestCase):
 
 
 class FakeDownloader:
-    """Patched in for ``yt_dlp.YoutubeDL``: ``info`` describes the video, ``failure`` ends the download."""
     info: dict = {}
     failure: Exception | None = None
     writes = True
@@ -412,7 +407,6 @@ class DownloadTest(unittest.TestCase):
                          [False, True, 1, 1, DEFAULTS.youtube.http_timeout_s])
 
     def test_the_segmented_track_comes_first_and_is_never_saved_with_gaps(self):
-        """YouTube often refuses (403) a whole file, and a segment that fails is skipped by default."""
         self.assertEqual(self.download(), 'audio.m4a')
         opts = FakeDownloader.used[0].opts
         self.assertEqual(opts['format'].split('/')[0], '233')

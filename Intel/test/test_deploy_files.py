@@ -1,4 +1,3 @@
-"""Deploy files that intel depends on: compose services, the env template, the operator README."""
 import json
 import re
 import subprocess
@@ -42,7 +41,6 @@ def env_names() -> dict[str, str]:
 
 
 def sourced(line: str) -> str:
-    """INTEL_X_ACCOUNTS as deploy.sh sees it after ``set -o allexport; source "$MINER_ENV"``."""
     with tempfile.NamedTemporaryFile('w', suffix='.env', delete=False) as env_file:
         env_file.write(line + '\n')
     try:
@@ -55,7 +53,6 @@ def sourced(line: str) -> str:
 class DeployScriptTest(unittest.TestCase):
 
     def last_steps(self, failing: str) -> subprocess.CompletedProcess:
-        """deploy.sh from its main ``compose up`` on, with a ``docker`` that fails when its arguments hold ``failing``."""
         script = (DEPLOY / 'deploy.sh').read_text(encoding='utf-8')
         steps = script[script.index('COMPOSE_BAKE=true docker compose --project-name miner up --build -d'):]
         docker = f'docker() {{ echo "docker $*"; case "$*" in *"{failing}"*) return 17;; esac; }}'
@@ -79,7 +76,6 @@ class DiscordDeployTest(unittest.TestCase):
             self.assertIn(f'{name}=${{{name}:-}}', env)
 
     def bot_loop(self, exits: str) -> str:
-        """Output of the entry script's bot loop with a fake bot ending with each of ``exits`` in turn."""
         entry = (DEPLOY / 'intel' / 'docker_entry.sh').read_text(encoding='utf-8')
         loop = re.search(r'^run_discord_bot\(\) \{.*?^\}', entry, re.S | re.M).group(0)
         fake = 'python() { read -r code < codes; sed 1d codes > rest; mv rest codes; return "$code"; }'

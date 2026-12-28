@@ -1,8 +1,5 @@
-"""Per-stage leases: a task never overlaps itself (``intel_ingest`` runs two at once, and a slow
-round can outlive its schedule interval). Production uses Redis (the Celery result backend's
-server); elsewhere a process-local lease, so tests and dev never reach a shared Redis. A release
-deletes the key only while the token still owns it: an expired holder must not free its successor's
-lease.
+"""Tests and dev use a local lease and never reach a shared Redis. A release deletes the key only while its token still
+owns it: an expired holder must not free its successor's lease.
 """
 from __future__ import annotations
 

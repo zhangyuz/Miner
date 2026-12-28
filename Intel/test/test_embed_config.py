@@ -1,4 +1,3 @@
-"""EmbedCfg: defaults from the WP2.1 spike, overridable from Mongo, validated."""
 import unittest
 
 from pydantic import ValidationError
@@ -12,7 +11,6 @@ from _intel_testdb import IntelDbTestCase
 class EmbedCfgDefaultsTest(unittest.TestCase):
 
     def test_defaults_match_spike_pick(self):
-        # docs/superpowers/specs/2026-12-13-intel-embedding-spike.md
         cfg = DEFAULTS.embed
         self.assertEqual(cfg.model, 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2')
         self.assertEqual(cfg.dim, 768)
@@ -20,7 +18,7 @@ class EmbedCfgDefaultsTest(unittest.TestCase):
         self.assertEqual(cfg.same_story_threshold, 0.62)
         self.assertEqual(cfg.qdrant_url, 'http://qdrant:6333')
         self.assertEqual(cfg.batch_size, 32)
-        self.assertEqual(cfg.max_chars, 1000)          # coarse pre-cut; the token cap decides
+        self.assertEqual(cfg.max_chars, 1000)
         self.assertEqual(cfg.max_tokens, 128)
         self.assertEqual(cfg.max_per_round, 300)
 

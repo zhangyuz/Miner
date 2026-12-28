@@ -1,6 +1,3 @@
-"""Theme assignment (WP4.1): config, story vectors, centroids, run_assign_round on test Mongo + test Qdrant.
-
-Vectors are crafted unit vectors written straight into the test Qdrant, so every cosine is exact."""
 import unittest
 import weakref
 from datetime import timedelta
@@ -31,7 +28,6 @@ class ThemeAssignCfgTest(unittest.TestCase):
         self.assertGreaterEqual(cfg.max_per_round, 1)
 
     def test_judge_call_stays_small(self):
-        # spec/review: one theme_assign call well under ~$0.05 (estimate in the plan)
         cfg = DEFAULTS.theme_assign
         self.assertLessEqual(cfg.judge_max_stories * cfg.judge_items_per_story * cfg.judge_item_chars, 2400)
         self.assertLessEqual(cfg.judge_theme_chars, 200)
@@ -48,7 +44,6 @@ class ThemeAssignCfgTest(unittest.TestCase):
 
 
 def judge_llm(*verdicts, **kw):
-    """FakeLLM answering theme_assign with ``verdicts`` = (label, theme_id or None) pairs."""
     out = {'verdicts': [{'story': label, 'theme_id': theme, 'reason': 'r'} for label, theme in verdicts]}
     return FakeLLM({'generate': {'theme_assign': [{'match': '', 'output': out}]}}, **kw)
 
@@ -62,16 +57,16 @@ class HelpersTest(ThemeDbTest):
 
     def test_story_vector_skips_retweets_of_members(self):
         orig = self.item(sid(1), e(0))
-        self.item(sid(1), e(0), retweet_of=orig.item_id)       # duplicate of a member
+        self.item(sid(1), e(0), retweet_of=orig.item_id)
         self.item(sid(1), e(1))
-        self.item(sid(2), e(2), retweet_of='x:elsewhere')       # original not in the story: kept
-        self.item(sid(3), None)                                 # no point: no vector
+        self.item(sid(2), e(2), retweet_of='x:elsewhere')
+        self.item(sid(3), None)
         got = story_vectors(self.db, self.vectors, [sid(1), sid(2), sid(3)], max_items=10)
         self.assertVec(got[sid(1)], unit((0, 1), (1, 1)))
         self.assertVec(got[sid(2)], e(2))
         self.assertNotIn(sid(3), got)
         capped = story_vectors(self.db, self.vectors, [sid(1)], max_items=1)
-        self.assertVec(capped[sid(1)], e(1))                    # the newest items
+        self.assertVec(capped[sid(1)], e(1))
 
     def test_story_vectors_hold_one_batch_of_item_vectors_at_a_time(self):
         class Vector(list):
@@ -105,8 +100,8 @@ class HelpersTest(ThemeDbTest):
         th = self.theme(1, e(0))
         self.story(1, unit((0, 1), (1, 0.5)), e(0), primary_theme_id=th)
         self.story(2, unit((0, 1), (2, 0.8)), primary_theme_id=th)
-        old = self.story(3, e(3), minutes=-60 * 24 * 30, primary_theme_id=th)   # outside the window
-        self.story(4, e(4), primary_theme_id=tid(2), secondary_theme_ids=[th])  # secondary only
+        old = self.story(3, e(3), minutes=-60 * 24 * 30, primary_theme_id=th)
+        self.story(4, e(4), primary_theme_id=tid(2), secondary_theme_ids=[th])
         for s in (sid(1), sid(2), old, sid(4)):
             set_story_themes(self.db, self.vectors, s, self.get_story(s).primary_theme_id,
                              self.get_story(s).secondary_theme_ids, NOW)
@@ -133,13 +128,12 @@ class HelpersTest(ThemeDbTest):
         now = utcnow()
         self.assertTrue(refresh_theme(self.db, self.settings, self.vectors, th, now))
         got = self.get_theme(1)
-        # stage belongs to WP5.3: reactivation leaves it alone
         self.assertEqual((got.status, got.stage, got.reactivated_at), ('active', 'dormant', now))
         self.assertEqual(got.last_active, self.get_story(1).last_seen)
         self.assertEqual([ev.op for ev in got.lineage], ['reactivate'])
         self.assertEqual(self.theme_payload(1)['status'], 'active')
-        self.assertVec(self.vectors.theme_vector(th), anchored(e(0), e(1)))   # one step to its story
-        self.assertVec(self.vectors.theme_vector(th, 'seed'), e(0))      # seed never moves
+        self.assertVec(self.vectors.theme_vector(th), anchored(e(0), e(1)))
+        self.assertVec(self.vectors.theme_vector(th, 'seed'), e(0))
         self.assertFalse(refresh_theme(self.db, self.settings, self.vectors, th, utcnow()))
         self.assertEqual(len(self.get_theme(1).lineage), 1)
 
@@ -149,7 +143,7 @@ class HelpersTest(ThemeDbTest):
         self.assertFalse(refresh_theme(self.db, self.settings, self.vectors, th, utcnow()))
         got = self.get_theme(1)
         self.assertEqual(got.status, 'dormant')
-        self.assertEqual(got.last_active, self.get_story(1).last_seen)  # moved forward, still old
+        self.assertEqual(got.last_active, self.get_story(1).last_seen)
 
     def test_refresh_ignores_merged_and_missing(self):
         self.theme(2, e(1))
@@ -197,7 +191,7 @@ class AssignRoundTest(RoundBase):
         self.assertEqual(self.get_theme(1).last_active, got.last_seen)
         self.assertEqual(self.theme_payload(1)['last_active'],
                          got.last_seen.isoformat(timespec='microseconds') + 'Z')
-        self.assertVec(self.vectors.theme_vector(a), anchored(e(0), vec))  # seed-anchored step
+        self.assertVec(self.vectors.theme_vector(a), anchored(e(0), vec))
         self.assertEqual(res.themes, [a])
         self.assertIsNotNone(self.cursor())
 
@@ -205,13 +199,13 @@ class AssignRoundTest(RoundBase):
         a, b = self.theme(1, e(0)), self.theme(2, e(1))
         self.theme(3, e(2))
         self.theme(4, e(3))
-        vec = unit((0, 0.65), (1, 0.55), (2, 0.52), (5, 0.068))      # 0.65 / 0.55 / 0.52 / 0
+        vec = unit((0, 0.65), (1, 0.55), (2, 0.52), (5, 0.068))
         self.story(1, vec)
         self.run_round(s=settings(secondary_threshold=0.5, max_secondary=1))
         got = self.get_story(1)
         self.assertEqual((got.primary_theme_id, got.secondary_theme_ids), (a, [b]))
-        self.assertEqual(self.get_theme(2).last_active, got.last_seen)   # secondary counts as active
-        self.assertVec(self.vectors.theme_vector(b), e(1))               # centroid: primary stories only
+        self.assertEqual(self.get_theme(2).last_active, got.last_seen)
+        self.assertVec(self.vectors.theme_vector(b), e(1))
 
     def test_below_band_goes_to_pool(self):
         self.theme(1, e(0))
@@ -231,7 +225,6 @@ class AssignRoundTest(RoundBase):
         self.assertEqual((self.get_theme(1).status, self.theme_payload(1)['status']), ('active', 'active'))
 
     def test_replay_clock(self):
-        # a replay of old days passes its own clock: the old story is recent at that time
         th = self.theme(1, e(0), status='dormant', last_active=NOW - timedelta(days=12))
         self.story(1, e(0), minutes=-60 * 24 * 10)
         then = self.get_story(1).last_seen + timedelta(hours=1)
@@ -240,8 +233,6 @@ class AssignRoundTest(RoundBase):
         self.assertEqual((self.get_story(1).assigned_at, self.get_theme(1).reactivated_at), (then, then))
 
     def test_borderline_story_does_not_drag_the_centroid(self):
-        # spec §9.3 "small step": the centroid stays anchored to the seed, so one borderline story
-        # (0.6 to the seed) does not pull in a story at 0.36 to the seed (0.96 to that story)
         th = self.theme(1, e(0))
         self.story(1, at_cos(0, 1, 0.6))
         self.assertEqual(self.run_round().assigned, [sid(1)])
@@ -261,7 +252,6 @@ class AssignRoundTest(RoundBase):
     def test_hit_on_merged_theme_follows_survivor(self):
         survivor = self.theme(2, e(1))
         self.theme(1, e(0), status='merged', merged_into=survivor)
-        # the merged theme's point still says active (stale payload): followed to the survivor
         self.vectors.update_theme(tid(1), status='active')
         self.story(1, at_cos(0, 5, 0.9))
         self.run_round()
@@ -294,20 +284,19 @@ class AssignRoundTest(RoundBase):
         self.story(2, e(5))
         self.run_round()
         self.assertEqual(self.get_story(1).primary_theme_id, tid(2))
-        # two new members pull story 1 towards theme 1; story 2 is untouched
         self.item(sid(1), e(0), minutes=5)
         self.item(sid(1), e(0), minutes=6)
         res = self.run_round()
         self.assertEqual(res.assigned, [sid(1)])
         self.assertEqual(self.get_story(1).primary_theme_id, tid(1))
-        self.assertEqual(sorted(res.themes), [tid(1), tid(2)])          # old theme refreshed too
+        self.assertEqual(sorted(res.themes), [tid(1), tid(2)])
         self.assertEqual(set(map(tuple, self.payload_themes().values())) - {()}, {(tid(1),)})
 
     def test_touch_found_through_a_merged_story(self):
         self.theme(1, e(0))
         self.story(1, e(0))
         self.run_round()
-        self.story(2, e(0), merged_into=sid(1), item_count=0, author_count=0)  # item clustered later
+        self.story(2, e(0), merged_into=sid(1), item_count=0, author_count=0)
         res = self.run_round()
         self.assertEqual(res.assigned, [sid(1)])
 
@@ -317,13 +306,13 @@ class AssignRoundTest(RoundBase):
         self.story(1, unit((0, 0.80), (1, 0.79)), primary_theme_id=tid(2))
         self.story(2, unit((0, 0.80), (1, 0.70)), primary_theme_id=tid(2))
         self.run_round()
-        self.assertEqual(self.get_story(1).primary_theme_id, tid(2))      # within keep_margin
+        self.assertEqual(self.get_story(1).primary_theme_id, tid(2))
         self.assertEqual(self.get_story(1).secondary_theme_ids, [tid(1)])
-        self.assertEqual(self.get_story(2).primary_theme_id, tid(1))      # beyond the margin
+        self.assertEqual(self.get_story(2).primary_theme_id, tid(1))
 
     def test_story_without_vectors_pool_and_note(self):
         self.theme(1, e(0))
-        self.story(1)                                    # member without a point
+        self.story(1)
         res = self.run_round()
         self.assertEqual((res.pooled, res.skipped), ([sid(1)], [NO_VECTOR_NOTE]))
         self.assertIsNotNone(self.get_story(1).assigned_at)
@@ -344,8 +333,8 @@ class AssignRoundTest(RoundBase):
             res = self.run_round()
         self.assertFalse(res.ok)
         self.assertEqual(self.get_story(1).primary_theme_id, tid(1))
-        self.assertIsNotNone(self.cursor())          # the story was written: the refresh is owed instead
-        self.assertVec(self.vectors.theme_vector(tid(1)), e(0))         # not refreshed yet
+        self.assertIsNotNone(self.cursor())
+        self.assertVec(self.vectors.theme_vector(tid(1)), e(0))
         res = self.run_round()
         self.assertTrue(res.ok, res.errors)
         self.assertEqual((res.assigned, res.themes), ([], [tid(1)]))
@@ -359,13 +348,13 @@ class AssignRoundTest(RoundBase):
         self.run_round()
         self.assertEqual(self.get_story(1).primary_theme_id, tid(2))
         for minutes in (5, 6, 7, 8):
-            self.item(sid(1), e(0), minutes=minutes)          # the story moves to theme 1
+            self.item(sid(1), e(0), minutes=minutes)
         with mock.patch.object(assign_mod, 'refresh_theme', side_effect=RuntimeError('boom')):
             self.assertFalse(self.run_round().ok)
         self.assertEqual(self.get_story(1).primary_theme_id, tid(1))
         res = self.run_round()
         self.assertTrue(res.ok, res.errors)
-        self.assertEqual(sorted(res.themes), [tid(1), tid(2)])    # the theme it left too
+        self.assertEqual(sorted(res.themes), [tid(1), tid(2)])
         self.assertEqual(self.run_round().themes, [])
 
     def test_failed_story_write_does_not_stop_the_others(self):
@@ -410,7 +399,7 @@ class AssignRoundTest(RoundBase):
         capped = settings(max_per_round=1)
         res = self.run_round(s=capped)
         self.assertEqual(len(res.assigned), 1)
-        self.assertEqual(self.cursor(), first)                           # one touched story left
+        self.assertEqual(self.cursor(), first)
         res = self.run_round(s=capped)
         self.assertEqual(len(res.assigned), 1)
         self.assertGreater(self.cursor(), first)
@@ -423,16 +412,14 @@ class AssignRoundTest(RoundBase):
         s = settings(max_per_round=2)
         self.run_round(s=s)
         for n in range(3):
-            self.item(sid(1), e(0), minutes=10 + n)           # both touched every round
+            self.item(sid(1), e(0), minutes=10 + n)
             self.item(sid(2), e(0), minutes=10 + n)
-            self.story(10 + n, e(0), minutes=n)                # and one new story
+            self.story(10 + n, e(0), minutes=n)
             res = self.run_round(s=s)
             self.assertIn(sid(10 + n), res.assigned)
-        self.assertTrue(self.run_round(s=settings(max_per_round=5)).assigned)   # the touched backlog
+        self.assertTrue(self.run_round(s=settings(max_per_round=5)).assigned)
 
     def test_time_budget_stops_the_round_and_the_next_round_continues(self):
-        """Theme rounds share the single process worker with breaking: they stop at their
-        wall-clock budget (after at least one story) and the rest waits for the next round."""
         self.theme(1, e(0))
         self.theme(2, e(1))
         for n, vec in ((1, e(0)), (2, e(0)), (3, e(1))):
@@ -461,7 +448,7 @@ class RoundMemoryTest(ThemeDbTest):
         memory.remember(sid(1), [tid(1), tid(2)], tid(1))
         memory.save(self.db, NOW, keep=10)
         row = get(self.db, StageState, name=assign_mod.MEMORY)
-        self.assertEqual(row.last_error, '')                   # not an error, never alerted on
+        self.assertEqual(row.last_error, '')
         self.assertEqual(row.data['refresh'], [tid(1)])
         again = assign_mod._Memory.load(self.db)  # pylint: disable=protected-access
         self.assertEqual((again.refresh, again.judged[sid(1)]['v']), ({tid(1)}, tid(1)))
@@ -473,7 +460,7 @@ class JudgeTest(RoundBase):
         super().setUp()
         self.a = self.theme(1, e(0))
         self.b = self.theme(2, e(1))
-        self.band = unit((0, 0.5), (1, 0.49), (5, 0.71))          # 0.5 / 0.49: band for both
+        self.band = unit((0, 0.5), (1, 0.49), (5, 0.71))
 
     def test_schema_is_strict(self):
         schema = ThemeJudgeOut.model_json_schema()
@@ -497,7 +484,7 @@ class JudgeTest(RoundBase):
         self.theme(3, e(2))
         self.story(1, self.band)
         self.story(2, self.band)
-        res = self.run_round(judge_llm(('S1', tid(3)), ('S9', self.a)))   # S2 gets no verdict
+        res = self.run_round(judge_llm(('S1', tid(3)), ('S9', self.a)))
         self.assertEqual(sorted(res.pooled), [sid(1), sid(2)])
         self.assertEqual(self.get_story(1).primary_theme_id, None)
         self.assertIsNotNone(self.get_story(2).assigned_at)
@@ -525,7 +512,7 @@ class JudgeTest(RoundBase):
                 self.assertTrue(res.ok)
                 self.assertEqual(sorted(res.pooled), [sid(1), sid(2)])
                 self.assertEqual(res.skipped, [JUDGE_DOWN_NOTE])
-                self.assertLessEqual(len(llm.requests), 1)                # no second call
+                self.assertLessEqual(len(llm.requests), 1)
 
     def test_band_beyond_budget_is_deferred(self):
         self.story(1, self.band)
@@ -535,7 +522,7 @@ class JudgeTest(RoundBase):
         res = self.run_round(llm, s)
         self.assertEqual((res.assigned, res.deferred), ([sid(1)], [sid(2)]))
         self.assertIsNone(self.get_story(2).assigned_at)
-        self.assertEqual(self.run_round(llm, s).assigned, [])      # sits out one window
+        self.assertEqual(self.run_round(llm, s).assigned, [])
         self.assertEqual(self.run_round(llm, s).assigned, [sid(2)])
 
     def test_band_keeps_current_primary_without_a_call(self):
@@ -543,7 +530,7 @@ class JudgeTest(RoundBase):
         llm = judge_llm(('S1', self.b))
         self.run_round(llm)
         self.assertEqual(self.get_story(1).primary_theme_id, self.a)
-        for minutes in (5, 6, 7):                              # cosine to A falls into the band (0.55)
+        for minutes in (5, 6, 7):
             self.item(sid(1), at_cos(0, 5, 0.3), minutes=minutes)
         res = self.run_round(llm)
         self.assertEqual((res.assigned, llm.calls), ([sid(1)], 0))
@@ -559,17 +546,17 @@ class JudgeTest(RoundBase):
                 self.run_round(client)
                 self.assertEqual(self.get_story(1).primary_theme_id, self.a)
                 v = unit((1, 0.5), (5, 0.866))
-                for minutes in (5, 6, 7, 8):                   # now only B is near, in the band
+                for minutes in (5, 6, 7, 8):
                     self.item(sid(1), v, minutes=minutes)
                 res = self.run_round(client)
                 self.assertTrue(res.ok, res.errors)
                 self.assertEqual((res.assigned, res.pooled), ([sid(1)], []))
-                self.assertEqual(self.get_story(1).primary_theme_id, self.a)    # not un-assigned
+                self.assertEqual(self.get_story(1).primary_theme_id, self.a)
                 self.assertEqual(res.skipped, [JUDGE_DOWN_NOTE])
 
     def test_touches_with_unchanged_candidates_are_not_rejudged(self):
         self.story(1, self.band)
-        llm = judge_llm()                                       # declines every story
+        llm = judge_llm()
         self.assertEqual(self.run_round(llm).pooled, [sid(1)])
         self.assertEqual(llm.calls, 1)
         for n in range(3):
@@ -577,20 +564,18 @@ class JudgeTest(RoundBase):
             res = self.run_round(llm)
             self.assertEqual(res.pooled, [sid(1)])
         self.assertEqual(llm.calls, 1)
-        self.theme(3, unit((5, 0.7), (2, 0.714)))               # a new band candidate: judged again
+        self.theme(3, unit((5, 0.7), (2, 0.714)))
         self.item(sid(1), self.band, minutes=20)
         self.run_round(llm)
         self.assertEqual(llm.calls, 2)
 
     def test_band_backlog_does_not_block_a_clear_story(self):
-        # a band backlog (6) larger than the window (3) and a judge draining 1 a round: stories deferred
-        # last round leave the window, so a newer clear story gets in by the second round
         s = settings(max_per_round=3, judge_max_stories=1, judge_calls_per_round=1)
         llm = judge_llm()
         for n in range(6):
             self.story(100 + n, self.band, minutes=n)
         self.run_round(llm, s)
-        self.story(1, e(0), minutes=50)                         # clear for theme 1, newest
+        self.story(1, e(0), minutes=50)
         rounds = 0
         while sid(1) not in self.run_round(llm, s).assigned and rounds < 5:
             rounds += 1
@@ -604,11 +589,11 @@ class JudgeTest(RoundBase):
         llm = judge_llm()
         res = self.run_round(llm, s)
         self.assertEqual((res.pooled, res.deferred), ([sid(1)], [sid(2), sid(3)]))
-        res = self.run_round(llm, s)                         # deferred last round: out of the window
+        res = self.run_round(llm, s)
         self.assertEqual((res.pooled, res.deferred), ([], []))
         res = self.run_round(llm, s)
         self.assertEqual((sorted(res.pooled), res.deferred), ([sid(2), sid(3)], []))
-        self.assertEqual(llm.calls, 2)                       # story 3 pooled without a call
+        self.assertEqual(llm.calls, 2)
 
     def test_judge_off_pools_the_band(self):
         self.story(1, self.band)

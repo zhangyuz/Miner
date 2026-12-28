@@ -1,4 +1,3 @@
-"""WP1.3 YouTube collector: feed polling, transcripts, yt-dlp fallback, items."""
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -68,7 +67,7 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(first.url, 'https://www.youtube.com/watch?v=vidAAAA0001')
         self.assertEqual(first.published_at, datetime(2026, 12, 13, 16, 30, 58))
         self.assertEqual(first.status, YoutubeStatus.PENDING)
-        self.assertEqual(second.published_at, datetime(2026, 12, 12, 13, 0))   # -05:00 -> UTC
+        self.assertEqual(second.published_at, datetime(2026, 12, 12, 13, 0))
         self.assertEqual(second.description, '')
 
     def test_parse_garbage_raises(self):
@@ -106,7 +105,6 @@ class HelpersTest(unittest.TestCase):
         self.assertTrue(msg.startswith('IpBlocked: '), msg)
         self.assertLessEqual(len(msg), 120)
         self.assertNotIn('\n', msg)
-
 
 
 def make_source(db, channel_id: str = CHANNEL, *, enabled: bool = True,
@@ -163,13 +161,7 @@ class PollTest(IntelDbTestCase):
         self.assertIn(broken.key, result.errors[0])
 
 
-
 class FakeApi:
-    """Stands in for YouTubeTranscriptApi: ``list(id).find_transcript(langs).fetch()``.
-
-    ``outcome(video_id)`` returns (text, language_code, is_generated) or raises.
-    """
-
     def __init__(self, outcome=None):
         self.outcome = outcome or (lambda vid: (f'{vid} line1\n{vid} line2', 'zh-Hans', False))
         self.calls: list[tuple[str, list[str]]] = []
@@ -218,7 +210,6 @@ def no_transcript(vid):
 
 
 def request_failed(status: int) -> YouTubeRequestFailed:
-    """What youtube-transcript-api raises for an HTTP error status (``raise_for_status``)."""
     reason = {403: 'Forbidden', 503: 'Service Unavailable'}[status]
     kind = 'Server' if status >= 500 else 'Client'
     return YouTubeRequestFailed('x', requests.exceptions.HTTPError(
@@ -252,8 +243,6 @@ class TranscribeTest(IntelDbTestCase):
         return transcribe_pending(self.db, cfg, [self.source], api, ytdlp or FakeYtdlp(), now)
 
     def test_transcript_success_marks_transcribed_and_writes_item(self):
-        """The item's fetched_at is its save time, not the round start: a poller already past
-        the round start (items_fetched_since holds back 120 s) would never see it."""
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
         api = FakeApi()
         saved_at = NOW + timedelta(minutes=3)
@@ -280,7 +269,7 @@ class TranscribeTest(IntelDbTestCase):
         seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
         self.run_round(FakeApi())
         first_text = self.items()[0].text
-        self.db.intel_youtube.update_one({'video_id': 'vidA'},     # status write "lost"
+        self.db.intel_youtube.update_one({'video_id': 'vidA'},
                                          {'$set': {'status': 'pending'}})
         result = self.run_round(FakeApi(lambda vid: ('other words', 'en', True)),
                                 now=NOW + timedelta(minutes=30))
@@ -310,14 +299,14 @@ class TranscribeTest(IntelDbTestCase):
         ytdlp = FakeYtdlp(raise_(SubtitlesNotFound('none')))
         result = self.run_round(FakeApi(lambda vid: ('  \n \n', 'en', True)), ytdlp)
         self.assertTrue(result.ok, result.errors)
-        self.assertEqual(ytdlp.calls, [('vidA', ZH)])          # same path as "not found"
+        self.assertEqual(ytdlp.calls, [('vidA', ZH)])
         video = self.video('vidA')
         self.assertEqual((video.status, video.attempts), (YoutubeStatus.PENDING, 1))
         self.assertIn('TranscriptEmpty', video.last_error)
         self.assertEqual(self.items(), [])
 
     def test_store_failure_records_attempt_and_round_continues(self):
-        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))   # newest: tried first
+        seed_video(self.db, 'vidA', NOW - timedelta(hours=1))
         seed_video(self.db, 'vidB', NOW - timedelta(hours=2))
 
         def save(db, items):
@@ -361,7 +350,7 @@ class TranscribeTest(IntelDbTestCase):
         ytdlp = FakeYtdlp(raise_(SubtitlesNotFound('no subtitles')))
         first = self.run_round(api, ytdlp, now=t0 + timedelta(hours=1), cfg=NOT_LISTENING)
         self.assertTrue(first.ok, first.errors)
-        old = self.video('vidOld')                    # 30 h old but only 1 attempt: keep trying
+        old = self.video('vidOld')
         self.assertEqual((old.status, old.attempts), (YoutubeStatus.PENDING, 1))
         self.run_round(api, ytdlp, now=t0 + timedelta(hours=2), cfg=NOT_LISTENING)
         new = self.video('vidNew')
@@ -379,7 +368,7 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual(items['yt:vidNew'].text, 'about vidNew')
         self.assertEqual(items['yt:vidNew'].lang, '')
         self.run_round(api, ytdlp, now=t0 + timedelta(hours=26), cfg=NOT_LISTENING)
-        self.assertEqual(len(api.calls), 6)           # given-up videos are not retried
+        self.assertEqual(len(api.calls), 6)
 
     def test_text_falls_back_to_title_without_description(self):
         seed_video(self.db, 'vidA', NOW - timedelta(days=3), attempts=2,
@@ -426,7 +415,6 @@ class TranscribeTest(IntelDbTestCase):
         self.assertIn('403', self.video('vidA').last_error)
 
     def test_unplayable_records_error_without_attempt_or_fallback(self):
-        # A scheduled livestream/premiere is unplayable until it airs: not a failed attempt.
         seed_video(self.db, 'vidA', NOW - timedelta(hours=30), attempts=3,
                    last_attempt_at=NOW - timedelta(hours=2))
         ytdlp = FakeYtdlp()
@@ -441,7 +429,6 @@ class TranscribeTest(IntelDbTestCase):
         self.assertEqual(self.items(), [])
 
     def test_unplayable_gives_up_after_days(self):
-        # Private / members-only videos stay unplayable: they finish after unplayable_give_up_days.
         days = CFG.unplayable_give_up_days
         seed_video(self.db, 'vidA', NOW - timedelta(days=days + 1))
         seed_video(self.db, 'vidB', NOW - timedelta(days=days - 1))
@@ -471,13 +458,13 @@ class TranscribeTest(IntelDbTestCase):
     def test_uses_channel_languages_limit_and_order(self):
         upsert(self.db, self.source.model_copy(update={'languages': ['en']}))
         self.source = get(self.db, Source, key=self.source.key)
-        for i in range(7):                             # vid0 newest
+        for i in range(7):
             seed_video(self.db, f'vid{i}', NOW - timedelta(hours=i))
-        for vid in ('vid0', 'vid1'):                   # tried before: go after the untried ones
+        for vid in ('vid0', 'vid1'):
             self.db.intel_youtube.update_one(
                 {'video_id': vid}, {'$set': {'attempts': 1,
                                              'last_attempt_at': NOW - timedelta(hours=1)}})
-        other = 'UCsynthChannel0000000002'             # not an enabled source: left alone
+        other = 'UCsynthChannel0000000002'
         seed_video(self.db, 'vidOther', NOW, channel_id=other)
         api = FakeApi()
         result = self.run_round(api)
@@ -552,7 +539,6 @@ class RunRoundTest(IntelDbTestCase):
 
 
 class FakeYDL:
-    """Patched in for ``yt_dlp.YoutubeDL``."""
     instances: list['FakeYDL'] = []
     info: dict | Exception = {}
     body: bytes | Exception = b''
@@ -599,7 +585,7 @@ class LibraryAdaptersTest(unittest.TestCase):
         self.assertEqual(got, Transcript('Chip stocks rallied\non export news', 'zh-Hans', True))
         [ydl] = FakeYDL.instances
         self.assertTrue(ydl.opts['skip_download'])
-        self.assertIs(ydl.opts.get('cachedir'), False)          # writes no cache files
+        self.assertIs(ydl.opts.get('cachedir'), False)
         self.assertEqual(ydl.extracted, [(CFG.watch_url.format(video_id='vidA'), False, False)])
         self.assertEqual(ydl.opened, ['https://subs.example/zh-Hans-orig/json3'])
 
@@ -613,7 +599,7 @@ class LibraryAdaptersTest(unittest.TestCase):
             return mock.Mock(status_code=200)
 
         with mock.patch.object(requests.Session, 'request', fake_request):
-            session.get('https://www.youtube.com/watch?v=vidA')        # library passes none
+            session.get('https://www.youtube.com/watch?v=vidA')
             session.post('https://www.youtube.com/x', json={}, timeout=3)
         self.assertEqual(seen, [('GET', 'https://www.youtube.com/watch?v=vidA',
                                  CFG.http_timeout_s),
@@ -634,7 +620,7 @@ class LibraryAdaptersTest(unittest.TestCase):
             self.ytdlp(DownloadError('ERROR: [youtube] vidA: Video unavailable'))
 
     def test_ytdlp_transient_errors_mean_unavailable(self):
-        def wrapped(cause):                    # how YoutubeDL reports an extractor failure
+        def wrapped(cause):
             try:
                 raise ExtractorError('Unable to download webpage', cause=cause)
             except ExtractorError as exc:

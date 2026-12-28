@@ -1,4 +1,3 @@
-"""WP7.2 posts: what reaches which Discord channel, once, and what happens when it cannot."""
 from __future__ import annotations
 
 import os
@@ -79,8 +78,6 @@ class MarkdownTest(unittest.TestCase):
 
 
 class Outbox:
-    """A poster that records posts; ``down`` channels refuse."""
-
     def __init__(self, down=()):
         self.down, self.posts = set(down), []
 

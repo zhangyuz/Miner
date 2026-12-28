@@ -1,4 +1,3 @@
-"""Settings: frozen defaults, validated Mongo overrides that fail loudly."""
 import unittest
 
 from pydantic import ValidationError

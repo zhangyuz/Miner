@@ -1,7 +1,3 @@
-"""X list collector (WP1.1). No network: twscrape is faked, its account pool is a temp SQLite file.
-
-All ids, handles and cookies below are synthetic.
-"""
 import asyncio
 import json
 import os
@@ -79,7 +75,6 @@ def make_tweet(tweet_id: int, handle='Synth_Alpha', text=None, *, links=(), phot
         inReplyToTweetId=int(reply_to) if reply_to else None,
         inReplyToTweetIdStr=str(reply_to) if reply_to else None)
 
-# Synthetic burner accounts; the cookie values are markers the tests search error texts for.
 SECRET_A, SECRET_B = 'tok_secret_aaaa', 'tok_secret_bbbb'
 ACCOUNTS = json.dumps([
     {'username': 'burner_one', 'cookies': f'auth_token={SECRET_A}; ct0=ct0_secret_aaaa'},
@@ -88,8 +83,6 @@ ACCOUNTS = json.dumps([
 
 
 class TempPoolMixin:
-    """``self.pool_db``: a twscrape account pool file in a temp dir removed after the test."""
-
     def setUp(self):
         super().setUp()
         self._tmp = tempfile.TemporaryDirectory()
@@ -101,16 +94,6 @@ class TempPoolMixin:
 
 
 class FakeApi:
-    """``list_timeline_raw`` like twscrape's: an async generator of GraphQL pages, which the
-    collector parses with twscrape's real ``parse_tweets``.
-
-    ``timelines`` maps list id -> list of page dicts, a list of tweet ids (one page of plain
-    tweets in that order), or an exception raised after yielding ``fail_after`` pages.
-    ``pool`` is set by tests that need account syncing.
-    ``refused`` holds query ids X answers 'not found' (twscrape's pin among them: ``PINNED``); ``ops`` records
-    the operation of every read past the pin.
-    """
-
     def __init__(self, timelines=None, pool=None, fail_after=0, refused=()):
         self.timelines = timelines or {}
         self.pool = pool
@@ -165,8 +148,6 @@ def load_fixture(name: str) -> list[dict]:
 
 class TelemetryTest(unittest.TestCase):
     def test_importing_the_collector_turns_twscrape_telemetry_off(self):
-        """twscrape posts usage events to PostHog unless TWS_TELEMETRY=0; the compose env sets
-        it, but a dev or spike run outside the container must not report either."""
         env = {k: v for k, v in os.environ.items() if k not in ('TWS_TELEMETRY', 'DO_NOT_TRACK')}
         code = ('import os, intel.ingest.x; from twscrape import telemetry; '
                 'print(os.environ.get("TWS_TELEMETRY"), telemetry._is_disabled())')
@@ -239,7 +220,6 @@ class MappingTest(unittest.TestCase):
         self.assertEqual(authors[0].updated_at, NOW)
 
     def test_placeholder_author_is_not_an_xauthor(self):
-        # twscrape's placeholder for an author X sent without a profile: counts 0, no avatar.
         placeholder = make_user('Synth_Gamma', followers=0, avatar='')
         tweet = make_tweet(200, quoted=make_tweet(100, user=placeholder))
         self.assertEqual([a.username for a in tweet_authors(tweet, NOW)], ['synth_alpha'])
@@ -258,7 +238,7 @@ class CollectTest(unittest.TestCase):
             {LIST_ID: [gql.ids_page([1000, 999, 998]), gql.ids_page([997])]}, '999')
         self.assertEqual(new, [1000])
         self.assertEqual((seen, newest), (3, '1000'))
-        self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)     # never asks for page 2
+        self.assertEqual(api.pages_yielded[int(LIST_ID)], 1)
         self.assertTrue(api.closed[int(LIST_ID)])
 
     def test_collect_pages_until_the_cursor(self):
@@ -299,9 +279,9 @@ class CollectTest(unittest.TestCase):
         api, new, _, newest = self.collect({LIST_ID: pages}, '1000', page_limit=3)
         self.assertEqual((new, newest, self.overflow), ([1010, 1009, 1008, 1007], '1010', True))
         self.assertEqual(api.pages_yielded[int(LIST_ID)], 2)
-        self.collect({LIST_ID: pages}, '1008', page_limit=3)       # cursor reached on page 2
+        self.collect({LIST_ID: pages}, '1008', page_limit=3)
         self.assertFalse(self.overflow)
-        self.collect({LIST_ID: pages}, None, page_limit=3)         # first run: limit expected
+        self.collect({LIST_ID: pages}, None, page_limit=3)
         self.assertFalse(self.overflow)
 
     def test_tweets_repeated_across_pages_counted_once(self):
@@ -368,19 +348,16 @@ class AccountsTest(TempPoolMixin, unittest.TestCase):
             self.assertTrue(all(a.active for a in got.values()))
             self.assertEqual(got['burner_two'].cookies['auth_token'], SECRET_B)
 
-            # twscrape marked it inactive (banned/expired): the same cookies must not revive it.
             await pool.mark_inactive('burner_one', '(32) Could not authenticate you')
             await sync_accounts(pool, accounts)
             self.assertFalse((await pool.get('burner_one')).active)
 
-            # The user pastes fresh cookies: reactivated.
             fresh = dict(accounts, burner_one={'auth_token': 'tok_new', 'ct0': 'ct0_new'})
             await sync_accounts(pool, fresh)
             one = await pool.get('burner_one')
             self.assertTrue(one.active)
             self.assertEqual(one.cookies['auth_token'], 'tok_new')
 
-            # Removed from the env: removed from the pool.
             await sync_accounts(pool, {'burner_one': fresh['burner_one']})
             self.assertEqual([a.username for a in await pool.get_all()], ['burner_one'])
 
@@ -443,7 +420,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
             gql.entry(gql.tweet(11, 'synth_beta')), gql.entry(gql.tweet(10))])]})
         result = self.run_round(api)
         self.assertTrue(result.ok, result.errors)
-        self.assertEqual(result.saved, 3)                       # 12, its quoted 5, 11
+        self.assertEqual(result.saved, 3)
         self.assertEqual(self.cursor(LIST_KEY), '12')
         items = store.find(self.db, Item, {}, sort=[('item_id', 1)])
         self.assertEqual([i.item_id for i in items], ['x:11', 'x:12', 'x:5'])
@@ -457,7 +434,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
         self.add_list(LIST_KEY)
         store.upsert(self.db, XAuthor(username='synth_gamma', display_name='Gamma',
                                       followers=5000, verified=True, updated_at=NOW))
-        quoted = gql.tweet(990, 'synth_gamma', profile=False)     # placeholder via permalink
+        quoted = gql.tweet(990, 'synth_gamma', profile=False)
         api = self.fake_api({LIST_ID: [gql.page([gql.entry(gql.tweet(1005, quoted=quoted))])]})
         result = self.run_round(api)
         self.assertTrue(result.ok, result.errors)
@@ -534,7 +511,7 @@ class RoundTest(TempPoolMixin, IntelDbTestCase):
 
         asyncio.run(dead_pool())
         api = self.fake_api({LIST_ID: NoAccountError('No account available for queue x')})
-        result = self.run_round(api)                      # same cookies: stay inactive
+        result = self.run_round(api)
         self.assertFalse(result.ok)
         [msg] = result.errors
         self.assertIn('0 of 2 accounts active', msg)

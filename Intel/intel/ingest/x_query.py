@@ -1,12 +1,3 @@
-"""The persisted-query id the X list reader sends, and X's current one.
-
-twscrape pins the id of ``ListLatestTweetsTimeline``. X retires ids when it ships a new web client and answers a
-retired one with 404, which twscrape reports as a failure to get its XClIdGen. X's current id comes from a public
-table extracted daily from x.com's own bundles (``x.query_table_url``). An id found there and accepted by X is
-remembered until twscrape pins another (``StageState`` ``STATE_NAME``). The X round also reads the table every
-``x.query_check_days`` and keeps what it found (``CHECK_STATE``), or since when the table cannot be read, which the
-health round mails.
-"""
 from __future__ import annotations
 
 import json
@@ -38,11 +29,10 @@ Fetch = Callable[[str, NewsCfg], bytes]
 
 
 class QueryTableError(Exception):
-    """The public table could not give one current id for ``OPERATION``."""
+    pass
 
 
 def published_query_id(settings: IntelSettings, fetch: Fetch = fetch_feed) -> str:
-    """X's current id of ``OPERATION``, from the public table (downloaded within ``news`` limits)."""
     try:
         entries = json.loads(fetch(settings.x.query_table_url, settings.news))
     except SoftTimeLimitExceeded:
@@ -64,7 +54,6 @@ def published_query_id(settings: IntelSettings, fetch: Fetch = fetch_feed) -> st
 
 
 def query_id_in_use(db: Database) -> str:
-    """The remembered id while twscrape still pins the one it replaced, else twscrape's pin."""
     state = get(db, StageState, name=STATE_NAME)
     if state is None or state.data.get('pinned') != PINNED:
         return PINNED
@@ -83,7 +72,6 @@ def check_due(db: Database, settings: IntelSettings, now: datetime) -> bool:
 
 
 def record_check(db: Database, published: str | None, now: datetime) -> None:
-    """Keep X's current id (None: the table could not be read) and when it was looked up."""
     data = {'published': published}
     if published is None:
         state = get(db, StageState, name=CHECK_STATE)
@@ -92,7 +80,6 @@ def record_check(db: Database, published: str | None, now: datetime) -> None:
 
 
 def table_unreadable_since(db: Database, settings: IntelSettings) -> datetime | None:
-    """The first of the failed lookups in a row, once they span ``x.query_check_days``; else None."""
     state = get(db, StageState, name=CHECK_STATE)
     if state is None or UNREADABLE_SINCE not in state.data:
         return None
@@ -101,12 +88,10 @@ def table_unreadable_since(db: Database, settings: IntelSettings) -> datetime | 
 
 
 def is_refused(exc: BaseException) -> bool:
-    """twscrape gave up after X answered 404 to every try of the request."""
     return isinstance(exc, AbortReqError) and 'XClIdGen' in str(exc)
 
 
 def list_pages(api, list_id: int, query_id: str):
-    """The list timeline pages, through twscrape's pager, under ``query_id``."""
     if query_id == PINNED:
         return api.list_timeline_raw(list_id)
     return api._gql_items(f'{query_id}/{OPERATION}', {'listId': str(list_id), 'count': 20},

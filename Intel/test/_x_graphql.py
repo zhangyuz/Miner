@@ -1,8 +1,3 @@
-"""Synthetic ListLatestTweetsTimeline GraphQL pages for twscrape's real parser (WP1.1 tests).
-
-Shapes follow what ``twscrape.models.parse_tweets`` reads (legacy tweet/user objects inside
-``data.list.tweets_timeline.timeline.instructions[].entries``). Ids and handles are synthetic.
-"""
 from __future__ import annotations
 
 _USER_IDS: dict[str, str] = {}
@@ -19,8 +14,6 @@ def user(handle: str) -> dict:
 
 def tweet(i: int, handle: str = 'synth_alpha', *, quoted: dict | None = None,
           reply_to: int | None = None, profile: bool = True) -> dict:
-    """A tweet result. ``profile=False``: X sent no profile for its author (twscrape then
-    builds a placeholder user when a referencing tweet names the handle)."""
     author = user(handle)
     legacy = {'id_str': str(i), 'created_at': 'Fri Dec 11 14:30:00 +0000 2026',
               'full_text': f'synthetic tweet {i}', 'lang': 'en', 'reply_count': 0,
@@ -70,5 +63,4 @@ def page(entries: list[dict], bottom: str = 'synthetic-bottom') -> dict:
 
 
 def ids_page(ids, handle: str = 'synth_alpha') -> dict:
-    """A page of plain tweets, one entry each, in the given order."""
     return page([entry(tweet(i, handle)) for i in ids])

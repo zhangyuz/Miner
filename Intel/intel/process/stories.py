@@ -1,37 +1,5 @@
-"""Story clustering: every embedded item joins the story (one event, at most 48 h wide) it belongs to
-(spec §2, §9.3 step 1; plan docs/superpowers/plans/2026-12-13-intel-wp3.1.md).
-
-``cluster_pending`` takes the backlog (``embedded_at`` and ``linked_at`` set, so story tickers include
-the linked ones; ``clustered_at`` null; oldest first, at most ``StoryClusterCfg.max_per_round``).
-Per item:
-
-- an X retweet whose original already has a story joins that story (no vector needed) when the
-  story stays within ``story.window_hours`` with it; a later retweet takes the vector path;
-- otherwise the item's stored vector searches the nearest already-clustered items within
-  ``story.window_hours`` either side, at or above ``embed.same_story_threshold`` (item-to-item, the
-  scale the WP2.1 spike calibrated). Candidate stories are tried best hit first; one is accepted when
-  joining keeps its span within the window and the item's cosine to the story's normalised centroid
-  is at least ``StoryClusterCfg.centroid_min`` (anti-chaining: an item that resembles one member but
-  not the story's bulk founds its own story). Every accepted candidate is collected: the oldest
-  (``first_seen``, then id) is joined and the others are folded into it while the union stays within
-  the window (merge: a mixed-language event often starts as two stories, e.g. zh article vs en tweet
-  0.47-0.58). Merged stories keep ``merged_into`` and zero counts and are never candidates again. No
-  accepted candidate: a new story whose id is derived from the founding item (``story_id_for``);
-- an item with no vector (blank text) is marked clustered without a story.
-
-Writes per item, in this order: ``Item.story_id`` (the decision's commit point: a replay keeps it) →
-the story's stats, recomputed from its members (never incremented) → Qdrant payload ``story_id`` →
-``Item.clustered_at``. A merge writes ``merged_into`` on the losers first (its commit point), then
-the item's ``story_id``, then per loser: Qdrant payloads of its members → their ``story_id`` → the
-survivor's stats → the loser's zero counts; each round first finishes any fold a crash left
-(``merged_into`` set, counts above zero). A crash anywhere replays to the same state: no double
-counts, no duplicate stories. Story fields owned by later stages (breaking, title, themes) are never written here.
-
-Single writer: one ``cluster_pending`` at a time (the enrich chain on the ``intel_process`` queue,
-concurrency 1). Decisions read a per-round in-memory view of the stories they touch (members, vectors
-for centroids); stats are always recomputed from the members in Mongo at write time.
-
-Skip notes (``*_NOTE``) are fixed strings: health mails each distinct note once, so ids go to the log only.
+"""Order of writes, so that a crash only repeats idempotent work: story, its stats recomputed from the members, Qdrant
+payload, ``Item.clustered_at``.
 """
 from __future__ import annotations
 
@@ -65,30 +33,20 @@ REBUILD_NOTE = 'stories: vector rebuild in progress; clustering skipped'
 
 
 def author_key(item: Item) -> str:
-    """Who posted ``item``, for distinct-author counts: the lower-cased author, else the source key
-    (a feed without bylines counts as one author)."""
     return item.author.strip().lower() or item.source_key
 
 
 def source_kind(item: Item) -> SourceKind:
-    """Source type from the ``source_key`` prefix (``Source.key`` convention), else from the kind."""
     prefix = item.source_key.split(':', 1)[0]
     return _KIND_BY_PREFIX.get(prefix) or _KIND_BY_ITEM[ItemKind(item.kind)]
 
 
 def story_id_for(item_id: str) -> str:
-    """The id of the story ``item_id`` founds: a pure function of the item id, so a replay after a
-    crash founds the same story again rather than a second one."""
     return 'st_' + hashlib.sha1(('intel:story:' + item_id).encode()).hexdigest()[:12]
 
 
 @dataclass(frozen=True)
 class Member:
-    """What story stats and the breaking rule (WP3.2) read of a member item.
-
-    ``author``: author_key(item).
-    ``retweet_of``: item id of the retweeted original.
-    """
     item_id: str
     author: str
     source_kind: str
@@ -103,23 +61,18 @@ def member(item: Item) -> Member:
 
 
 def story_members(db: Database, story_id: str) -> list[Member]:
-    """The story's members from Mongo, oldest first."""
     items = find(db, Item, {'story_id': story_id}, sort=[('published_at', 1), ('item_id', 1)])
     return [member(i) for i in items]
 
 
 def authors_between(members: Iterable[Member], start: datetime, end: datetime, *,
                     independent_only: bool = True) -> set[str]:
-    """Distinct authors of members published in ``[start, end)``. ``independent_only`` (default)
-    leaves retweets out: for the breaking rule a retweet is not an independent report."""
     return {m.author for m in members if start <= m.published_at < end
             and not (independent_only and m.retweet_of)}
 
 
 def peak_authors(members: Sequence[Member], minutes: int, *,
                  independent_only: bool = True) -> int:
-    """Most distinct authors within any ``minutes``-wide window ``[t, t + minutes)``;
-    retweets left out unless ``independent_only`` is False."""
     ordered = sorted((m for m in members if not (independent_only and m.retweet_of)),
                      key=lambda m: m.published_at)
     width = timedelta(minutes=minutes)
@@ -137,7 +90,6 @@ def peak_authors(members: Sequence[Member], minutes: int, *,
 
 
 def story_stats(members: Iterable[Member]) -> dict:
-    """The stat fields of a story with these members (at least one)."""
     ms = list(members)
     if not ms:
         raise ValueError('a story needs at least one member')
@@ -151,15 +103,12 @@ def story_stats(members: Iterable[Member]) -> dict:
 
 
 def write_story(db: Database, story_id: str, members: Iterable[Member]) -> None:
-    """Create the story or set its stat fields to those of ``members``; other fields are kept."""
     stats = story_stats(members)
     if not insert_new(db, [Story(story_id=story_id, **stats)]):
         set_fields(db, Story, {'story_id': story_id}, **stats)
 
 
 def refresh_story(db: Database, story_id: str) -> Story | None:
-    """Recompute a story's stats from Mongo (e.g. after its items' tickers changed). None if it has
-    no members."""
     members = story_members(db, story_id)
     if not members:
         return None
@@ -169,10 +118,6 @@ def refresh_story(db: Database, story_id: str) -> Story | None:
 
 @dataclass
 class ClusterResult(RoundResult):
-    """``saved`` = items given a story. ``touched``: live stories changed this round (first-touch
-    order); ``created``: those founded this round — a hint only (a replay after a crash may not list
-    a story it founded), so WP3.2 judges newness by ``Story.first_seen``; ``merged``:
-    ``(loser, survivor)`` folds done this round (the loser is no longer in ``touched``)."""
     touched: list[str] = field(default_factory=list)
     created: list[str] = field(default_factory=list)
     merged: list[tuple[str, str]] = field(default_factory=list)
@@ -185,8 +130,6 @@ def _unit(vec: Sequence[float]) -> np.ndarray:
 
 
 class _StoryState:
-    """One story within a round: its members and their vectors (loaded once, updated in memory)."""
-
     def __init__(self, members: list[Member], vecs: dict[str, np.ndarray]):
         self.members = {m.item_id: m for m in members}
         self.vecs = vecs
@@ -205,7 +148,6 @@ class _StoryState:
         return max(m.published_at for m in self.members.values())
 
     def centroid(self) -> np.ndarray | None:
-        """Normalised mean of distinct members' vectors (a retweet of a member is a duplicate)."""
         ids = [i for i, m in self.members.items()
                if i in self.vecs and m.retweet_of not in self.members]
         if not ids:
@@ -235,7 +177,6 @@ class _Round:
         return self.states[story_id]
 
     def root(self, story_id: str) -> str:
-        """The live story ``story_id`` was (transitively) merged into; itself when live."""
         seen = {story_id}
         while True:
             if story_id not in self.merged_into_of:
@@ -257,8 +198,6 @@ class _Round:
         return story_id if self._fits(story_id, item) else None
 
     def _fits(self, story_id: str, item: Item) -> bool:
-        """The story has members (a stale payload may name one without any in Mongo) and stays
-        within the window with ``item`` in it."""
         st = self.state(story_id)
         if not st.members:
             return False
@@ -273,10 +212,6 @@ class _Round:
             float(centroid @ vec) >= self.settings.stories.centroid_min
 
     def decide(self, item: Item, vec: np.ndarray | None) -> tuple[str | None, list[str]]:
-        """``(story, stories to fold into it)`` for ``item``; story None when it has no vector and
-        no retweeted story. Every accepted candidate story is collected; the oldest (first_seen,
-        then id) survives and the others are folded into it while the union stays within the
-        window. Merged stories are never candidates: a hit on one counts for its survivor."""
         story_id = self._retweet_story(item)
         if story_id is not None:
             return story_id, []
@@ -314,10 +249,6 @@ class _Round:
         return survivor, losers
 
     def fold(self, loser: str, survivor: str) -> None:
-        """Move the loser's members into the survivor. The caller has already set
-        ``loser.merged_into``; the loser's zero counts are written last, so a story still marked
-        merged with members left is an unfinished fold (``repair`` completes it). Qdrant payloads
-        move before Mongo, so an interrupted fold stays re-findable."""
         ids = [m.item_id for m in story_members(self.db, loser)]
         if ids:
             self.vectors.set_item_payload(ids, story_id=survivor)
@@ -338,8 +269,6 @@ class _Round:
         self.result.merged.append((loser, survivor))
 
     def repair(self) -> None:
-        """Finish folds a crash interrupted (merged_into set, members or counts left). A story never
-        folds into itself (``root`` stops at a merge cycle)."""
         for story in find(self.db, Story, {'merged_into': {'$ne': None}, 'item_count': {'$gt': 0}}):
             survivor = self.root(story.story_id)
             if survivor != story.story_id:
@@ -384,9 +313,6 @@ class _Round:
 
 
 def cluster_pending(db: Database, settings: IntelSettings, vectors: VectorStore) -> ClusterResult:
-    """One round over the clustering backlog, oldest first; stops at the first failing item (it and
-    the rest stay pending). Skipped, or stopped before the next item, while ``rebuild_vectors``
-    holds its lease (payloads written during a rebuild would be lost at the swap)."""
     result = ClusterResult()
     if rebuild_running(db, settings):
         result.skip(REBUILD_NOTE)

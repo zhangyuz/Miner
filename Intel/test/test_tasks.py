@@ -1,4 +1,3 @@
-"""Schedule table, queue routing and the stage runner behind every intel task."""
 import os
 import re
 import subprocess
@@ -39,7 +38,7 @@ class ScheduleTest(unittest.TestCase):
         for e in entries:
             self.assertIsInstance(e.schedule, crontab, e.name)
             self.assertIs(e.task, ingest.collect_x)
-        for dow in range(7):                      # celery crontab: 0 = Sunday
+        for dow in range(7):
             for hour in range(24):
                 hits = [e.name for e in entries
                         if dow in e.schedule.day_of_week and hour in e.schedule.hour]
@@ -110,8 +109,6 @@ class ScheduleTest(unittest.TestCase):
         self.assertIsInstance(s, UtcCrontab)
         self.assertEqual((s.hour, s.minute, s.day_of_week), ({6}, {0}, set(range(7))))
         self.assertEqual(gdelt.expires_s, DEFAULTS.runtime.daily_expires_minutes * 60)
-        # due at 06:00 UTC in winter (01:00 Toronto) and in summer (02:00 Toronto): no DST drift.
-        # Beat passes Toronto-aware times; CeleryVersionsTest repeats this under uv.lock's celery.
         et = ZoneInfo('America/Toronto')
         for utc in (datetime(2026, 12, 14, 6, 0, 30, tzinfo=timezone.utc),
                     datetime(2026, 7, 14, 6, 0, 30, tzinfo=timezone.utc)):
@@ -119,7 +116,7 @@ class ScheduleTest(unittest.TestCase):
             sched = UtcCrontab(minute=0, hour=6, app=app, nowfun=lambda now=now: now)
             due, _ = sched.is_due(now - timedelta(days=1))
             self.assertTrue(due, now)
-            due, _ = sched.is_due(now - timedelta(seconds=30))     # ran at 06:00 today
+            due, _ = sched.is_due(now - timedelta(seconds=30))
             self.assertFalse(due, now)
             self.assertEqual(sched.remaining_estimate(now - timedelta(hours=1)),
                              timedelta(seconds=-30))
@@ -161,7 +158,6 @@ def locked_celery_version() -> str:
 
 
 def cached_celery(version: str) -> Path | None:
-    """A celery ``version`` unpacked in the local uv cache (production pins it; conda may differ)."""
     for info in sorted(Path.home().glob(f'.cache/uv/archive-v0/*/celery-{version}.dist-info')):
         if (info.parent / 'celery' / 'schedules.py').exists():
             return info.parent
@@ -169,9 +165,6 @@ def cached_celery(version: str) -> Path | None:
 
 
 class CeleryVersionsTest(unittest.TestCase):
-    """Due times as beat computes them (Toronto-aware now and last_run_at), under the installed
-    celery and under the version uv.lock pins for the container (their crontab code differs)."""
-
     def run_check(self, celery_dir: Path | None):
         paths = [str(celery_dir)] if celery_dir else []
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(
@@ -200,7 +193,6 @@ class RoutingTest(unittest.TestCase):
             self.assertTrue(queue_of(name).startswith('intel_'), name)
 
     def test_intel_tasks_store_no_results(self):
-        """Nobody reads intel task results; storing them only fills the Redis backend."""
         names = [n for n in app.tasks if n.startswith('intel.')]
         self.assertTrue(names)
         for name in names:
@@ -214,7 +206,6 @@ class RoutingTest(unittest.TestCase):
             self.assertEqual(queue_of(task.name), 'intel_process')
 
     def test_long_video_work_has_a_worker_of_its_own(self):
-        """A summary takes minutes: neither the collectors nor breaking news may wait behind it."""
         for task in (media.summarize_videos, media.listen_to_videos):
             self.assertEqual(queue_of(task.name), 'intel_media')
         entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
@@ -232,12 +223,9 @@ class RoutingTest(unittest.TestCase):
         self.assertLess(names.index('intel-video-summaries'), names.index('intel-video-speech'))
 
     def test_health_check_runs_outside_the_queue_it_watches(self):
-        """A wedged or backlogged intel_process worker must not hold up the check that reports it."""
         self.assertEqual(queue_of(process.check_health.name), 'intel_ingest')
 
     def test_process_worker_reserves_one_task_at_a_time(self):
-        """Prefetch 1: no run is reserved by the worker behind a long round; each is taken
-        from the queue when the single slot frees (and dropped there if it has expired)."""
         entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
         worker = re.search(r'celery --app=intel worker -Q intel_process[^&]*', entry).group(0)
         self.assertIn('--prefetch-multiplier=1', worker)
@@ -248,8 +236,6 @@ class RoutingTest(unittest.TestCase):
 
 
 class TimeLimitTest(unittest.TestCase):
-    """Every intel task has a soft and a hard Celery time limit: nothing may hang forever."""
-
     def intel_tasks(self):
         names = [n for n in app.tasks if n.startswith('intel.')]
         self.assertGreaterEqual(len(names), 14)
@@ -268,8 +254,6 @@ class TimeLimitTest(unittest.TestCase):
 
 
 class SoftTimeLimitTest(IntelDbTestCase):
-    """A soft time limit ends the whole round: recorded as a failure, lease released."""
-
     def test_soft_limit_in_a_chain_stage_stops_the_chain_and_is_recorded(self):
         from celery.exceptions import SoftTimeLimitExceeded
         from intel.tasks._lease import LocalLeases
@@ -315,7 +299,6 @@ class StageRunnerTest(IntelDbTestCase):
         self.assertIn('network unreachable', get(self.db, StageState, name='x').last_error)
 
     def test_gdelt_lease_outlives_a_slow_daily_run(self):
-        """GDELT spaces requests 30 s+ apart: its lease must not expire mid-run (WP5.1)."""
         ttls = {}
 
         class Leases:
@@ -386,7 +369,6 @@ class StageRunnerTest(IntelDbTestCase):
             upsert=True)
 
     def test_invalid_stored_override_runs_every_stage_on_defaults(self):
-        """A field a later release renamed must not stop every stage silently (probe_health)."""
         self.store_bad_override()
         seen = []
         with self.assertLogs('Intel.tasks', level='ERROR'):

@@ -1,38 +1,5 @@
-"""Breaking detection (spec J1, §4.2 突发判定; plan docs/superpowers/plans/2026-12-13-intel-wp3.2.md).
-
-``run_breaking_round`` is the last enrich stage (after ``stories``). Each round, in order:
-
-1. **deliver** — breaking alerts still ``pending`` (a crashed round's claim) or ``failed`` within
-   ``breaking.send_retry_minutes`` of their claim go to the senders whose channel is not yet in
-   ``Alert.channels``; older ones, whatever their age, are abandoned and reported (``NOTE_ABANDONED``);
-2. **repair** — a recent story flagged ``breaking`` whose family has no alert (crash between the flag and the
-   claim) gets its alert claimed and delivered; found too late to be news, its alert is stored as abandoned;
-3. **follow** — for every recent breaking alert: if its story was folded into another, the flag moves to the
-   survivor; the highest author milestone reached without an update appends one ``AlertUpdate`` (sent to the
-   senders as an ``update`` payload, best effort);
-4. **detect** — live, unflagged stories with a *recent burst* (>= ``min_authors`` independent authors
-   within ``window_minutes``, all published in the last ``window_minutes + burst_lag_minutes``) or a flash-source
-   item at most ``flash_max_age_minutes`` old — whatever the story's ``first_seen`` (plus the
-   ``ClusterResult.touched`` hint) — are judged: annotation prefilter, then the LLM
-   (``breaking_confirm``). Confirmed: ``Story.breaking`` (+ ``breaking_confirmed_at``, ``title_zh`` if empty) →
-   claim ``Alert('breaking:<story_id>')`` with ``insert_new`` → deliver.
-
-A story's *family* is itself plus the stories folded into it; a family holding an alert never claims another, so
-an event alerts once however clustering splits and merges it. When the LLM cannot judge (no key, over budget,
-or failing past ``hold_minutes``) a strong burst (``unconfirmed_min_authors`` authors or
-``unconfirmed_min_families`` source families) still alerts, marked unconfirmed, at most
-``unconfirmed_max_per_hour``; a flash-only candidate does not. LLM judging stops for the round after
-``max_confirms_per_round`` requests or ``round_budget_s`` seconds. Judgements are kept on the story (``breaking_checked_at``/``_authors``/``_check_requests``,
-``breaking_reason``), so a rejected story is asked again only when it grows, also after a restart. The
-request cap ``max_judgments_per_story`` holds per judging episode: a burst ``rejudge_after_minutes`` after the
-last judgement starts a new one (FOMC chatter cannot use up the checks the decision needs), and a burst
-``much_larger_burst_factor`` times the last judged one alerts unconfirmed when the episode's requests are spent.
-
-Single writer: runs in the enrich chain on ``intel_process`` (concurrency 1); a ``pending`` alert seen at the
-start of a round is a crashed round's claim and is resent at once (at-least-once per channel).
-
-Skip notes (``NOTE_*``) and the RoundResult error ``ABANDONED`` are fixed strings: health mails each
-distinct note once. ``_monotonic`` is the round budget's elapsed-time source (tests replace it).
+"""A story's family is itself plus the stories folded into it. A family that holds an alert never claims another, so an
+event alerts once however clustering splits and merges it.
 """
 from __future__ import annotations
 
@@ -78,8 +45,6 @@ _monotonic = time.monotonic
 
 
 def _reached_the_api(res: LlmResult) -> bool:
-    """A result without a model never reached the API (no key, over budget, the client's own back-off
-    gate): it cost nothing, so it counts neither toward the round cap nor the story's requests."""
     return bool(res.ok or res.model)
 
 _FAMILY = {SourceKind.X_LIST.value: 'x', SourceKind.X_ACCOUNT.value: 'x', SourceKind.RSS.value: 'news',
@@ -89,7 +54,6 @@ _MILESTONE = re.compile(r'^\[authors>=(\d+)\]')
 
 
 class BreakingVerdict(BaseModel):
-    """What ``breaking_confirm`` returns. Every field required (strict structured output)."""
     model_config = ConfigDict(extra='forbid')
 
     new_event: bool = Field(description='a new, specific development that just happened; false for '
@@ -137,14 +101,12 @@ def _clip(text: str, limit: int) -> str:
 
 @dataclass(frozen=True)
 class RecentAlert:
-    """An alerted story shown to the LLM for rehash detection."""
     story_id: str
     title: str
     alerted_at: datetime
 
 
 def _esc(text: str) -> str:
-    """Untrusted text inside the pseudo-XML prompt: no tag can be opened or closed from it."""
     return text.replace('<', '&lt;').replace('>', '&gt;')
 
 
@@ -153,14 +115,11 @@ def _attr(text: str) -> str:
 
 
 def burst_first(items: Sequence[Item], since: datetime) -> list[Item]:
-    """Items published at/after ``since`` (the burst) first, then the older ones; each part oldest first."""
     return [i for i in items if i.published_at >= since] + [i for i in items if i.published_at < since]
 
 
 def build_prompt(story: Story, items: Sequence[Item], peak: int, trigger: str,
                  recent: Sequence[RecentAlert], cfg: BreakingCfg, since: datetime | None = None) -> str:
-    """The user turn of a ``breaking_confirm`` request (everything volatile; the system prompt is fixed).
-    Items published at/after ``since`` are the burst: shown first and marked ``recent="true"``."""
     since = since or story.first_seen
     head = (f'<candidate story_id="{story.story_id}" trigger="{trigger}" '
             f'first_seen="{story.first_seen.isoformat()}Z" burst_since="{since.isoformat()}Z" '
@@ -196,7 +155,6 @@ def build_prompt(story: Story, items: Sequence[Item], peak: int, trigger: str,
 
 @dataclass(frozen=True)
 class PayloadItem:
-    """One item shown in an alert; ``text`` is cut to ``breaking.prompt_item_chars``."""
     item_id: str
     kind: str
     source_key: str
@@ -210,16 +168,6 @@ class PayloadItem:
 
 @dataclass(frozen=True)
 class BreakingPayload:
-    """Channel-neutral content of one breaking message; senders (email, Discord) render it.
-
-    Every text field (titles, reasons, item titles/texts, authors, source names, urls, ``update_text``) is
-    untrusted web or LLM content: renderers must escape it (HTML), and Discord must neutralise mentions
-    (``@everyone``, ``@here``, user/role mentions) and markdown.
-
-    ``kind`` 'alert' is the one message per event; 'update' a follow-up appended to it (``update_text``).
-    ``confirmed`` False = the rule fired but the LLM could not judge (render it as 未确认).
-    Datetimes are naive UTC.
-    """
     alert_id: str
     story_id: str
     kind: Literal['alert', 'update']
@@ -239,17 +187,12 @@ class BreakingPayload:
 
 @runtime_checkable
 class Sender(Protocol):
-    """One delivery channel. ``send`` returns False (or raises) when the message did not go out."""
     channel: str
 
     def send(self, payload: BreakingPayload) -> bool: ...
 
 
 class BreakingMemory:
-    """Per-process hold clocks: when the LLM first failed on a candidate (keyed by database and story).
-    Everything else a judgement leaves is on the story (``breaking_checked_*``); a restart only restarts
-    a hold, i.e. delays an unconfirmed fallback by at most ``hold_minutes``."""
-
     def __init__(self) -> None:
         self._held: dict[tuple[str, str], datetime] = {}
 
@@ -272,7 +215,6 @@ _MEMORY = BreakingMemory()
 
 @dataclass
 class BreakingResult(RoundResult):
-    """``saved`` = alerts claimed this round. Lists hold story ids (``updated``/``delivered``: alert ids)."""
     alerted: list[str] = field(default_factory=list)
     unconfirmed: list[str] = field(default_factory=list)
     rejected: list[str] = field(default_factory=list)
@@ -283,7 +225,6 @@ class BreakingResult(RoundResult):
 
 @dataclass
 class _Candidate:
-    """A story to judge; items published at/after ``since`` (the burst start) are the burst."""
     story: Story
     items: list[Item]
     peak: int
@@ -322,7 +263,6 @@ class _Round:
             self.result.skip(msg)
 
     def root(self, story_id: str) -> str:
-        """The live story ``story_id`` was (transitively) folded into; itself when live."""
         if story_id in self.roots:
             return self.roots[story_id]
         seen, cur = {story_id}, story_id
@@ -342,8 +282,6 @@ class _Round:
         return self._sources
 
     def flash_filter(self) -> dict | None:
-        """Item filter for flash-source items (enabled sources only; a retweet is not a flash report): the
-        source itself, or a flagged X list it came through."""
         flash = [s for s in self.sources().values() if s.flash and s.enabled]
         if not flash:
             return None
@@ -400,8 +338,6 @@ class _Round:
             update_text=update_text)
 
     def deliver(self, alert: Alert, payload: BreakingPayload) -> bool:
-        """Send to every channel not yet delivered; mark the alert sent or failed. A raising channel
-        counts as a failed send and the other channels are still tried."""
         key = {'alert_id': alert.alert_id}
         if not self.senders:
             log.warning('breaking alert %s (no senders): %s', alert.alert_id, payload.title_zh)
@@ -434,7 +370,6 @@ class _Round:
         return True
 
     def send_update(self, payload: BreakingPayload, channels: Sequence[str]) -> None:
-        """Best effort, on the channels that have the alert: a failed update is logged, not retried."""
         for sender in self.senders:
             if sender.channel not in channels:
                 continue
@@ -445,7 +380,6 @@ class _Round:
                 log.exception('breaking update %s via %s failed', payload.alert_id, sender.channel)
 
     def load_alerts(self) -> None:
-        """Every breaking alert whose family can still be active: a story takes items for ``story_span``."""
         cfg = self.cfg
         lookback = max(timedelta(hours=max(cfg.update_hours, cfg.dedup_hours)), self.story_span)
         horizon = min(self.now - lookback, self.candidate_item_since) - timedelta(minutes=cfg.send_retry_minutes)
@@ -454,10 +388,6 @@ class _Round:
             self.earliest_alert_by_root.setdefault(self.root(alert.ref_id), alert)
 
     def deliver_pending(self) -> None:
-        """Retry unsent alerts claimed within ``send_retry_minutes``; an older one (also one a long stop of the
-        worker left behind) is given up: marked failed and reported as ``NOTE_PARTLY_SENT`` when someone has it;
-        otherwise the round fails once with ``ABANDONED`` and reports ``NOTE_ABANDONED``. Health mails the note. An
-        alert just past the window is noted again for as long once more."""
         window = timedelta(minutes=self.cfg.send_retry_minutes)
         unreported = {'$or': [{'last_error': {'$ne': _GAVE_UP}}, {'created_at': {'$gte': self.now - 2 * window}}]}
         for alert in find(self.db, Alert, {'kind': _KIND, 'status': {'$in': ['pending', 'failed']}, **unreported},
@@ -493,8 +423,7 @@ class _Round:
         self.note(NOTE_ABANDONED)
 
     def claim_abandoned(self, story: Story) -> None:
-        """Store the alert of a story flagged too long ago to be news, unsent and reported. It is dated when the
-        story broke: dated now, the story would be news again for the brief, the LLM and the hourly cap."""
+        """Dated back: with the time of now the story would be news again for the brief, the LLM and the hourly cap."""
         aid = alert_id(_KIND, story.story_id)
         if self.family_alert(story.story_id) is None and insert_new(self.db, [Alert(
                 alert_id=aid, kind=AlertKind.BREAKING, ref_id=story.story_id,
@@ -502,8 +431,6 @@ class _Round:
             self.abandoned(aid)
 
     def repair(self) -> None:
-        """Stories flagged breaking whose family has no alert: a crash between flag and claim. A flagged
-        story folded into another since then hands its flag to the live survivor, which is claimed."""
         cutoff = self.candidate_item_since - timedelta(minutes=self.cfg.send_retry_minutes)
         for story in find(self.db, Story, {'last_seen': {'$gte': min(cutoff, self.now - self.story_span)},
                                            'breaking': True}):
@@ -527,7 +454,6 @@ class _Round:
                 self.result.fail(f'repair {story.story_id}: {type(exc).__name__}: {exc}')
 
     def follow(self) -> None:
-        """Move flags to merge survivors; append author-milestone updates."""
         cfg = self.cfg
         for root_id, alert in list(self.earliest_alert_by_root.items()):
             try:
@@ -561,13 +487,10 @@ class _Round:
                 self.result.fail(f'follow {alert.alert_id}: {type(exc).__name__}: {exc}')
 
     def authors_since(self, items: Sequence[Item], alerted_at: datetime) -> int:
-        """Distinct independent authors (no retweeters) who posted since the alerted burst began. Older
-        posts a fold brings in (chatter of an older survivor) never cross a milestone."""
         since = alerted_at - timedelta(minutes=self.cfg.window_minutes + self.cfg.burst_lag_minutes)
         return len({member(i).author for i in _independent(items) if i.published_at >= since})
 
     def move_flag(self, loser_id: str, root: Story) -> Story:
-        """The flagged story ``loser_id`` was folded into ``root``: one live story carries the flag."""
         loser = get(self.db, Story, story_id=loser_id)
         if not root.breaking and loser is not None:
             fields = {'breaking': True, 'breaking_confirmed_at': loser.breaking_confirmed_at,
@@ -581,8 +504,6 @@ class _Round:
         return get(self.db, Story, story_id=root.story_id)
 
     def candidates(self, hint: Sequence[str]) -> list[_Candidate]:
-        """Live, unflagged stories with a recent burst or a fresh flash item, strongest first. The story's
-        ``first_seen`` does not matter: an old story can carry the news (the LLM judges novelty)."""
         cfg = self.cfg
         live = {'merged_into': None, 'breaking': False}
         stories = {s.story_id: s for s in find(self.db, Story, {
@@ -634,8 +555,6 @@ class _Round:
                 self.result.fail(f'judge {cand.sid}: {type(exc).__name__}: {exc}')
 
     def _settled(self, story: Story) -> bool:
-        """A rejected story that cannot have grown enough to be asked again (``peak <= author_count``),
-        so its items (transcripts can be large) are not loaded every round."""
         cfg = self.cfg
         if story.breaking_checked_at is None or self._episode_over(story):
             return False
@@ -646,8 +565,6 @@ class _Round:
         return not upgrade and story.author_count < checked + cfg.rejudge_author_step
 
     def _regrown(self, story: Story, peak: int) -> bool:
-        """A rejected story may be asked again: flash-only then, an author burst now; a bigger burst; or
-        any burst ``rejudge_after_minutes`` after the last judgement."""
         cfg, checked = self.cfg, story.breaking_checked_authors
         return checked < cfg.min_authors <= peak or peak >= checked + cfg.rejudge_author_step or \
             self.now - story.breaking_checked_at >= timedelta(minutes=cfg.rejudge_after_minutes)
@@ -660,13 +577,11 @@ class _Round:
         return story.breaking_check_requests >= self.cfg.max_judgments_per_story
 
     def _much_larger(self, story: Story, peak: int) -> bool:
-        """A burst far above the last judged one: judged again whatever the step, alerted even when spent."""
         cfg = self.cfg
         return story.breaking_checked_at is not None and \
             peak >= cfg.much_larger_burst_factor * max(story.breaking_checked_authors, cfg.min_authors)
 
     def _new_episode(self, cand: _Candidate) -> None:
-        """The last judgement is old news: this burst is judged as if the story were new."""
         fresh = {'breaking_checked_at': None, 'breaking_checked_authors': 0, 'breaking_check_requests': 0}
         set_fields(self.db, Story, {'story_id': cand.sid}, **fresh)
         cand.story = cand.story.model_copy(update=fresh)
@@ -678,7 +593,6 @@ class _Round:
         return n
 
     def _reject(self, cand: _Candidate) -> None:
-        """Persist the rejection: the story is asked again only when ``_regrown``."""
         set_fields(self.db, Story, {'story_id': cand.sid}, breaking_checked_at=self.now,
                    breaking_checked_authors=cand.peak)
         self.memory.release(self.db, cand.sid)
@@ -759,7 +673,6 @@ class _Round:
             self._hold(cand, held_since)
 
     def fallback(self, cand: _Candidate, held_since: datetime) -> None:
-        """The LLM cannot judge: a multi-author burst alerts unconfirmed; a flash-only one waits."""
         anns = [i.ann for i in cand.items if i.ann is not None]
         if anns and not any(a.market_relevant for a in anns):
             self._reject(cand)
@@ -773,7 +686,6 @@ class _Round:
         self._hold(cand, held_since)
 
     def _strong(self, cand: _Candidate) -> bool:
-        """Rule-only alerts need more: enough independent authors or several source families."""
         burst = [i for i in _independent(cand.items) if cand.since <= i.published_at <= self.now]
         families = {_FAMILY[source_kind(i).value] for i in burst}
         return cand.peak >= self.cfg.unconfirmed_min_authors or \
@@ -789,8 +701,6 @@ class _Round:
         return count
 
     def related(self, story_id: str, cand: _Candidate) -> None:
-        """A story the LLM matched to an alerted one is the same event family: a bounded 'related
-        coverage' update, never an alert."""
         alert = self.earliest_alert_by_root.get(self.root(story_id))
         if alert is None:
             return
@@ -808,7 +718,6 @@ class _Round:
                                           kind='update', update_text=text), current.reached())
 
     def alert(self, cand: _Candidate, verdict: BreakingVerdict | None) -> None:
-        """Flag the story (the verdict's commit point), then claim and deliver its one alert."""
         story = cand.story
         fields: dict = {'breaking': True, 'breaking_confirmed_at': self.now if verdict else None,
                         'breaking_reason': _clip(verdict.reason, self.cfg.reason_max_chars)
@@ -823,7 +732,6 @@ class _Round:
         self.claim(story, cand.items, trigger=cand.trigger)
 
     def family_alert(self, root_id: str) -> Alert | None:
-        """The earliest breaking alert of ``root_id`` or of any story (transitively) folded into it."""
         family, frontier = {root_id}, [root_id]
         while frontier:
             frontier = [s.story_id for s in find(self.db, Story, {'merged_into': {'$in': frontier}})
@@ -862,8 +770,6 @@ def run_breaking_round(db: Database, settings: IntelSettings, client: LLMClient,
                        senders: Sequence[Sender], cluster: ClusterResult | None = None, *,
                        now: datetime | None = None,
                        memory: BreakingMemory | None = None) -> BreakingResult:
-    """One breaking round (see the module docstring). ``cluster`` is the stories round's result, a hint
-    only: the scan of recent stories finds the same candidates without it."""
     result = BreakingResult()
     round_now = _AS_MONGO_STORES_IT_NAIVE_UTC_MS.validate_python(now) if now else utcnow()
     rnd = _Round(db, settings, client, senders, round_now,

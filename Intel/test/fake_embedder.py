@@ -1,8 +1,3 @@
-"""Deterministic stand-in for the real embedding model: hashed bag of words, L2-normalised.
-
-Texts sharing words get similar vectors, so similarity-based code behaves sensibly in tests,
-and nothing is downloaded or loaded.
-"""
 from __future__ import annotations
 
 import hashlib

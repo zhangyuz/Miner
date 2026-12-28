@@ -1,38 +1,6 @@
-"""Rebuild the Qdrant index from Mongo (spec §5.2): ``python -m intel.store.rebuild_vectors --yes``.
-
-Where to run it: the rebuild loads the embedding model (about 1 GB resident). It must not run
-beside a live process worker that holds the model in the same 3 GB container. Stop the process
-worker first, or run it in a one-off container (see Deploy/intel/README.md):
-``docker compose --env-file "$MINER_ENV" --profile intel run --rm --no-deps --entrypoint python
-intel -m intel.store.rebuild_vectors --yes`` (``--entrypoint python``: the entry script would
-otherwise start workers and beat).
-
-How it stays safe:
-- **Live index untouched until complete.** Everything is built into new versioned collections
-  (``intel_items_<version>``, ``intel_themes_<version>``). One atomic alias update then points
-  ``intel_items``/``intel_themes`` at them, and the old collections are deleted after the switch.
-  On failure the new collections are dropped and the live index is unchanged. The live index may be missing or
-  hold another vector size (a model change): only the new collections have to fit the configured one.
-- **Mongo is never rewritten.** Invariant: every item whose ``embedded_at`` is set has a point in
-  the live index. The rebuild embeds exactly those items (plus, in a catch-up pass, any marked
-  while it ran), so the invariant holds before and after the swap. Pending items stay pending and
-  the regular embed task embeds them into the new index afterwards.
-- **One rebuild at a time, no concurrent embedding.** A lease in ``intel_state``
-  (``vectors_rebuild``) is claimed first, renewed per page and released at the end (also on
-  failure). ``embed_pending`` skips its rounds while the lease is held. Story and theme stages
-  that write payloads (``set_item_payload``/``update_theme``) should be stopped too: changes they
-  make to the old index during the rebuild are not copied.
-- **Theme vectors are recomputed (spec §9.2, §5.2).** Each non-merged theme gets a ``seed``: the
-  normalised mean of its stories' mean vectors (equal weight per story, primary theme only) over
-  stories with ``first_seen`` in the ``centroid_days`` after the theme's ``first_seen``; and a
-  ``centroid``: normalise(``theme_assign.seed_weight`` x seed + the sum of the story means with
-  ``last_seen`` in the ``centroid_days`` before its ``last_active``), the same rule theme assignment
-  applies (``theme_vectors``). Either window falls back to all of the theme's stories when empty.
-  A theme without embedded items gets no point.
-
-The CLI prints the Mongo database and Qdrant URL it will use, with counts, before doing anything.
-Outside ``RUNTIME_ENV=PROD`` it refuses Mongo port 27017 (the production server on the host)
-unless ``MONGO_HOST`` or ``MONGO_PORT`` is set explicitly.
+"""Rebuilds the Qdrant index from Mongo in new collections and switches the aliases at the end; Deploy/intel/README.md
+says how to run it. Stop the process worker first: the model needs about 1 GB, and payloads that the stages write
+meanwhile are lost.
 """
 from __future__ import annotations
 
@@ -58,7 +26,6 @@ log = logging.getLogger(__name__)
 
 
 def _mean(vecs: Sequence[Sequence[float]]) -> list[float] | None:
-    """Normalised mean, or None when there is nothing (or it cancels out)."""
     if not vecs:
         return None
     mean = [sum(col) / len(vecs) for col in zip(*vecs)]
@@ -68,8 +35,6 @@ def _mean(vecs: Sequence[Sequence[float]]) -> list[float] | None:
 
 def _embed_all(db: Database, settings: IntelSettings, embedder: Embedder, staging: VectorStore,
                extra: dict | None = None) -> int:
-    """Embed every item marked embedded (and matching ``extra``) into ``staging``, page by page in
-    (published_at, item_id) order, renewing the lease per page. Returns points written."""
     page = settings.embed.max_per_round
     written = 0
     after: tuple[datetime, str] | None = None
@@ -91,7 +56,6 @@ def _embed_all(db: Database, settings: IntelSettings, embedder: Embedder, stagin
 
 def _story_means(store: VectorStore, theme_id: str, stories: dict[str, Story]
                  ) -> dict[str, list[float]]:
-    """Normalised mean item vector per story of ``stories`` (the theme's primary stories)."""
     by_story: dict[str, list[list[float]]] = defaultdict(list)
     for _, payload, vec in store.scroll_items(theme_id=theme_id, with_vectors=True):
         if payload.get('story_id') in stories and vec is not None:
@@ -102,12 +66,6 @@ def _story_means(store: VectorStore, theme_id: str, stories: dict[str, Story]
 def theme_vectors(theme: Theme, stories: dict[str, Story], means: dict[str, list[float]],
                   days: int, *, seed_weight: float = 0.0, seed: Sequence[float] | None = None
                   ) -> tuple[list[float] | None, list[float] | None] | None:
-    """(centroid, seed) of one theme from its stories' mean vectors; None without stories or seed.
-
-    ``seed``: the given one (theme assignment passes the stored seed), else the normalised mean of the
-    early stories. ``centroid`` = normalise(``seed_weight`` x seed + the sum of the recent story means):
-    anchored to the seed so it moves in small steps (spec §9.3); ``seed_weight`` 0 = their plain mean.
-    Shared by the rebuild and ``intel.themes.assign`` so both compute the same centroid."""
     if seed is not None:
         seed = _mean([list(seed)])
     if not means:
@@ -128,7 +86,6 @@ def theme_vectors(theme: Theme, stories: dict[str, Story], means: dict[str, list
 
 
 def rebuild_themes(db: Database, settings: IntelSettings, store: VectorStore) -> int:
-    """Write centroid and seed of every non-merged theme into ``store``. Returns the number written."""
     written = 0
     for theme in find(db, Theme, {'status': {'$ne': ThemeStatus.MERGED.value}}):
         stories = {s.story_id: s for s in find(db, Story, {'primary_theme_id': theme.theme_id})}
@@ -146,8 +103,6 @@ def rebuild_themes(db: Database, settings: IntelSettings, store: VectorStore) ->
 
 def rebuild(db: Database, settings: IntelSettings, embedder: Embedder,
             vectors: VectorStore) -> RoundResult:
-    """Build a complete new index from Mongo and switch the live aliases to it (module doc). A second
-    pass embeds the items an embed round already in flight marked after the first pass saw their page."""
     result = RoundResult()
     if embedder.dim != vectors.dim:
         result.fail(f'embedder gives {embedder.dim}-d vectors, vector store expects {vectors.dim}')
@@ -183,8 +138,6 @@ def rebuild(db: Database, settings: IntelSettings, embedder: Embedder,
 
 
 def _mongo_target() -> tuple[str, str, int]:
-    """Where the environment points, refusing a DEV/TEST run that lands on 27017 by default.
-    ``detonator`` is imported here: it is heavy and only the CLI needs it."""
     import detonator
     name, host, port = detonator.resolve_mongo_connection()
     explicit = 'MONGO_HOST' in os.environ or 'MONGO_PORT' in os.environ
@@ -195,7 +148,6 @@ def _mongo_target() -> tuple[str, str, int]:
 
 
 def cli_settings(db):
-    """Settings as the workers see them: Mongo overrides plus the container's volume paths."""
     from intel.config import load_settings
     from intel.tasks._env import with_env_paths
     return with_env_paths(load_settings(db))

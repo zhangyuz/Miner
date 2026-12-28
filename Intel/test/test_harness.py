@@ -1,4 +1,3 @@
-"""The shared test-Mongo harness must not let a busy or missing server pass silently."""
 import os
 import unittest
 from unittest import mock
@@ -16,7 +15,6 @@ class _Probe(IntelDbTestCase):
 
 class HarnessTest(unittest.TestCase):
     def setUp(self):
-        # The unreachable server answers nothing; don't wait the full production timeout.
         patcher = mock.patch.object(_intel_testdb, 'PING_TIMEOUT_MS', 300)
         patcher.start()
         self.addCleanup(patcher.stop)

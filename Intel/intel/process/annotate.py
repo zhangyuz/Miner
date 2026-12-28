@@ -10,7 +10,7 @@ from itertools import batched
 from pymongo.database import Database
 
 from intel.contracts import Annotation, Item, MentionSource, RoundResult, TickerMention, utcnow
-from intel.llm.base import LLMClient, LlmResult, Outcome
+from intel.llm.base import MUST_WAIT, LLMClient, LlmResult, Outcome
 from intel.llm.prompts import ANNOTATE_SYSTEM, annotate_user
 from intel.llm.schemas import AnnotationOut, to_annotation
 from intel.process import ticker_data
@@ -26,8 +26,6 @@ MAX_ATTEMPTS = 3
 MAX_TEXT_CHARS = 6000
 MAX_AGE_DAYS = 14
 ERROR_CHARS = 300
-
-_WAIT = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
 
 
 def annotation_input(item: Item) -> Item:
@@ -102,7 +100,7 @@ def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[Annotation
 
 
 def _stopped(answers: Sequence[LlmResult], result: RoundResult) -> bool:
-    limits = {a.outcome for a in answers if a.outcome in _WAIT}
+    limits = {a.outcome for a in answers if a.outcome in MUST_WAIT}
     for outcome in limits:
         result.skip(f'{outcome}; the rest waits for the next round')
     outage = not limits and not any(a.answered for a in answers)
@@ -122,7 +120,7 @@ def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> Round
             answers = list(pool.map(partial(_ask, client), items))
             stopped = _stopped(answers, result)
             for item, answer in zip(items, answers, strict=True):
-                if answer.answered or not stopped:
+                if answer.answered or (answer.outcome is Outcome.FAILED and not stopped):
                     result.saved += _save(db, linker, item, answer)
             if stopped:
                 break

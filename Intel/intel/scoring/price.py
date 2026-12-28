@@ -141,9 +141,6 @@ def suspect_split(bars: Sequence[Bar]) -> bool:
     return False
 
 
-Closes = Mapping[str, Mapping[str, float]]
-
-
 class _Basket:
     def __init__(self, basket: Sequence[BasketMember], bars: Mapping[str, Sequence[Bar]], sessions: Sequence[str]):
         self.weights = {m.symbol: m.weight for m in basket}

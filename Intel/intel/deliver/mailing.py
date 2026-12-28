@@ -43,13 +43,11 @@ def _claim(db: Database, alert: Alert) -> bool:
         return True
     if finished_or_running(get(db, Alert, alert_id=alert.alert_id), alert.created_at):
         return False
-    set_fields(db, Alert, {'alert_id': alert.alert_id}, status='pending', body=alert.body)
+    set_fields(db, Alert, {'alert_id': alert.alert_id}, status='pending')
     return True
 
 
-def mail_once(db: Database, alert: Alert, rendered: Rendered, sender: HtmlSend, result: RoundResult) -> None:
-    if not _claim(db, alert):
-        return
+def deliver(db: Database, alert: Alert, rendered: Rendered, sender: HtmlSend, result: RoundResult) -> None:
     now, key = alert.created_at, {'alert_id': alert.alert_id}
     receivers = mail_receivers()
     channel = EMAIL_CHANNEL if receivers else LOG_CHANNEL
@@ -65,3 +63,8 @@ def mail_once(db: Database, alert: Alert, rendered: Rendered, sender: HtmlSend, 
         add_to_set(db, Alert, key, updates=[AlertUpdate(at=now, text=REACHED_SOME)])
     set_fields(db, Alert, key, status='failed', channels=[channel], last_error='send failed')
     result.fail(SEND_FAILED)
+
+
+def mail_once(db: Database, alert: Alert, rendered: Rendered, sender: HtmlSend, result: RoundResult) -> None:
+    if _claim(db, alert):
+        deliver(db, alert, rendered, sender, result)

@@ -12,7 +12,7 @@ from intel.contracts import Item, ItemKind
 from intel.deliver.brief import item_text
 from intel.deliver.narrative import ask
 from intel.deliver.render import Section, cut
-from intel.llm.base import LLMClient
+from intel.llm.base import LLMClient, Purpose
 from intel.market_time import new_york, utc_at
 from intel.process.stories import author_key
 from intel.store import find
@@ -49,6 +49,8 @@ topics：一件事一条，最多 {MAX_NEWS} 条，对美股影响大的在前�
 
 已经发过的事不再写；只有出现了新的进展才写，并且只写新进展。几组消息说的是同一件事时合成一条，{_RULES}"""
 
+_PROMPTS = {'day_summary': (DAY, MAX_TOPICS), 'digest': (RECENT, MAX_NEWS)}
+
 
 class NoText(Exception):
     pass
@@ -83,27 +85,30 @@ def _news_lines(db: Database, now: datetime, **learnt) -> str:
     return '\n'.join(f'{authors} 位作者：{"；".join(map(told, items))}' for authors, items in stories)
 
 
-def _section(client: LLMClient, prompt: str, system: str, limit: int, section: Section) -> Section | None:
-    answer = ask(client, 'day_summary', SummaryOut, prompt, system)
+def _section(client: LLMClient, purpose: Purpose, prompt: str, empty: Section) -> Section | None:
+    system, limit = _PROMPTS[purpose]
+    answer = ask(client, purpose, SummaryOut, prompt, system)
     if answer is None:
-        raise NoText(section.heading)
+        raise NoText(empty.heading)
     rows = [(cut(t.topic_zh, TOPIC_CHARS), cut(t.text_zh, TEXT_CHARS)) for t in answer.topics]
     told = tuple([row for row in rows if all(row)][:limit])
-    return replace(section, rows=told) if told else None
+    return replace(empty, rows=told) if told else None
 
 
-def recent_news(db: Database, client: LLMClient, since: datetime, now: datetime, told: str) -> Section | None:
-    news = _news_lines(db, now, **{'ann.annotated_at': {'$gt': since}, 'published_at': {
+def news_since(db: Database, since: datetime, now: datetime) -> str:
+    return _news_lines(db, now, **{'ann.annotated_at': {'$gt': since}, 'published_at': {
         '$gte': since - PUBLISHED_BEFORE_THE_LAST_MAIL, '$lte': now}})
-    prompt = f'已经发过的：\n{told or "无"}\n\n新闻清单：\n{news}'
-    return _section(client, prompt, RECENT, MAX_NEWS, Section('这段时间的新闻')) if news else None
+
+
+def new_events(client: LLMClient, news: str, told: str) -> Section | None:
+    return _section(client, 'digest', f'已经发过的：\n{told or "无"}\n\n新闻清单：\n{news}', Section('这段时间的新闻'))
 
 
 def _summarise(db: Database, client: LLMClient, now: datetime) -> Section | None:
     end = new_york(now)
     news = _news_lines(db, now, published_at={'$gte': utc_at(end.date()), '$lte': now})
     empty = Section('今日总结', note=f'{end.month}月{end.day}日 00:00–{end:%H:%M}（美东时间）', boxed=True)
-    return _section(client, news, DAY, MAX_TOPICS, empty) if news else None
+    return _section(client, 'day_summary', news, empty) if news else None
 
 
 def day_summary(db: Database, client: LLMClient, now: datetime) -> Section | None:

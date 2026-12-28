@@ -130,7 +130,6 @@ def calls(db: Database, _settings: IntelSettings) -> str:
 
 _SWITCHES = {'flag': (sources.set_flash, True), 'unflag': (sources.set_flash, False),
              'enable': (sources.set_enabled, True), 'disable': (sources.set_enabled, False)}
-SOURCE_ACTIONS = ('add', *_SWITCHES)
 SOURCE_KINDS = {'x': 'x_account', 'xlist': 'x_list', 'youtube': 'youtube', 'rss': 'rss'}
 
 

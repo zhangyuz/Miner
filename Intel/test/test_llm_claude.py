@@ -19,7 +19,7 @@ from intel.store import find
 from _intel_testdb import IntelDbTestCase
 
 OPUS, HAIKU, FALLBACK = 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-opus-4-8'
-OK, FAILED, RATE_LIMITED = Outcome.OK, Outcome.FAILED, Outcome.RATE_LIMITED
+OK, FAILED, RATE_LIMITED, NO_ANSWER = Outcome.OK, Outcome.FAILED, Outcome.RATE_LIMITED, Outcome.NO_ANSWER
 
 
 class Verdict(BaseModel):
@@ -126,7 +126,7 @@ class GenerateTest(ClaudeTestCase):
         self.create.side_effect = TIMEOUT
         prompt = '英伟达' * 500
         got = self.generate(prompt=prompt)
-        self.assertEqual((got.outcome, got.error), (FAILED, 'connection error: APITimeoutError'))
+        self.assertEqual((got.outcome, got.error), (NO_ANSWER, 'connection error: APITimeoutError'))
         self.assertGreaterEqual(got.usd, (len(prompt.encode()) * 4 + claude.MAX_TOKENS['brief'] * 20) / 1e6)
         self.assertEqual([(r.calls, r.estimated_calls, r.usd) for r in self.booked()], [(0, 1, got.usd)])
         self.generate()
@@ -134,14 +134,18 @@ class GenerateTest(ClaudeTestCase):
 
     def test_a_refused_request_costs_nothing(self):
         credit = 'Your credit balance is too low to access the Anthropic API.'
-        for error, part in ((http_error(anthropic.BadRequestError, 400, 'invalid_request_error'),
-                             '400 invalid_request_error'),
-                            (http_error(anthropic.BadRequestError, 400, 'invalid_request_error', credit),
-                             'no API credits'),
-                            (http_error(anthropic.APIStatusError, 402, 'billing_error'), 'no API credits')):
+        for error, outcome, part in (
+                (http_error(anthropic.BadRequestError, 400, 'invalid_request_error'), FAILED,
+                 '400 invalid_request_error'),
+                (http_error(anthropic.RequestTooLargeError, 413, 'request_too_large'), FAILED, '413'),
+                (http_error(anthropic.BadRequestError, 400, 'invalid_request_error', credit), NO_ANSWER,
+                 'no API credits'),
+                (http_error(anthropic.APIStatusError, 402, 'billing_error'), NO_ANSWER, 'no API credits'),
+                (http_error(anthropic.AuthenticationError, 401, 'authentication_error'), NO_ANSWER, '401'),
+                (http_error(anthropic.InternalServerError, 500, 'api_error'), NO_ANSWER, '500 api_error')):
             self.create.side_effect = error
             got = self.generate()
-            self.assertEqual((got.outcome, self.booked()), (FAILED, []))
+            self.assertEqual((got.outcome, self.booked()), (outcome, []))
             self.assertIn(part, got.error)
 
     def test_a_rate_limit_holds_back_every_request_to_the_model(self):

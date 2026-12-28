@@ -164,7 +164,7 @@ def theme_table(heading: str, rows: Iterable[tuple[Theme, ThemeMetric]], setting
                 direction: Direction | None = None) -> Section:
     def block(theme: Theme, row: ThemeMetric) -> Block:
         score = {Direction.RISE: row.rise_score, Direction.FADE: row.fade_score}.get(direction)
-        why = reasons(row, direction.value, settings.scores) if direction else []
+        why = reasons(row, direction.value) if direction else []
         return Block(f'{cut(theme.name_zh, TITLE_CHARS)}（{cut(theme.name_en, TITLE_CHARS)}）',
                      tickers=tuple(m.symbol for m in row.basket),
                      cells=(STAGE_ZH.get(row.stage, row.stage) or '—',

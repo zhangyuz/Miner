@@ -97,11 +97,20 @@ class RoundTest(IntelDbTestCase):
             with self.subTest(name):
                 self.db.intel_item.delete_many({})
                 save_items(self.db, [item('x:1')])
-                self.assertTrue(all(self.run_round(client).ok for _ in range(MAX_ATTEMPTS + 2)))
+                rounds = [self.run_round(client) for _ in range(MAX_ATTEMPTS + 2)]
+                self.assertEqual({(r.ok, r.saved) for r in rounds}, {(True, 0)})
                 self.assertEqual((self.item('x:1').ann_attempts, len(client.requests)), (MAX_ATTEMPTS, MAX_ATTEMPTS))
                 self.assertIn(name, self.item('x:1').ann_error)
 
-    def test_an_item_without_an_answer_loses_an_attempt_only_when_others_are_answered(self):
+    def test_a_lost_answer_costs_no_attempt(self):
+        save_items(self.db, [item('x:lost', text='lost'), item('x:good', 1, text='good')])
+        for _ in range(MAX_ATTEMPTS + 1):
+            self.assertTrue(self.run_round(llm(lost=['lost'])).ok)
+            save_items(self.db, [item(f'x:{self.db.intel_item.count_documents({})}', text='good')])
+        self.assertEqual(self.attempts()['x:lost'], 0)
+        self.assertEqual((self.run_round(llm()).ok, self.item('x:lost').ann is None), (True, False))
+
+    def test_a_rejected_request_costs_an_attempt_only_when_others_are_answered(self):
         save_items(self.db, [item('x:bad', text='bad'), item('x:good', 1, text='good')])
         client = llm(match='good')
         self.assertEqual((self.run_round(client).ok, self.attempts()), (True, {'x:bad': 1, 'x:good': 0}))

@@ -85,7 +85,7 @@ class ScoreSumTest(unittest.TestCase):
 class ReasonTest(unittest.TestCase):
     def test_top_terms_in_zh_in_contribution_order(self):
         rise, fade = score_both(RISING, C)
-        got = reasons(row(RISING, rise, fade), 'rise', C)
+        got = reasons(row(RISING, rise, fade), 'rise')
         self.assertEqual(len(got), scores.MAX_REASONS)
         self.assertEqual([r.contribution for r in got],
                          sorted((r.contribution for r in got), reverse=True))
@@ -96,7 +96,7 @@ class ReasonTest(unittest.TestCase):
     def test_fade_reasons(self):
         rise, fade = score_both(FADING, C)
         with mock.patch.object(scores, 'MAX_REASONS', 5):
-            texts = [r.text for r in reasons(row(FADING, rise, fade), 'fade', C)]
+            texts = [r.text for r in reasons(row(FADING, rise, fade), 'fade')]
         self.assertIn('关注度从高位回落（短/长 0.55）', texts)
         self.assertIn('观点一边倒看多（看多 95%）', texts)
         self.assertIn('相对 SPY 强弱转弱（-4.0%）', texts)
@@ -107,7 +107,7 @@ class ReasonTest(unittest.TestCase):
         x = replace(RISING, reactivated=True)
         rise, fade = score_both(x, C)
         with mock.patch.multiple(scores, MAX_REASONS=12, MIN_REASON_CONTRIBUTION=0.0):
-            texts = {r.term: r.text for r in reasons(row(x, rise, fade), 'rise', C)}
+            texts = {r.term: r.text for r in reasons(row(x, rise, fade), 'rise')}
         self.assertEqual(set(texts), set(C.rise_weights))
         self.assertEqual(texts['novelty'], '沉寂后重新激活')
         self.assertEqual(texts['new_authors'], '新作者 6 位（占 60%）')

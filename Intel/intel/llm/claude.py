@@ -28,20 +28,23 @@ log = logging.getLogger(__name__)
 EFFORT = {
     'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
     'theme_assign': 'medium', 'brief': 'medium', 'video_summary': 'medium', 'day_summary': 'medium',
+    'digest': 'medium',
 }
 MAX_TOKENS = {
     'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
     'theme_assign': 8192, 'brief': 16000, 'video_summary': 16000, 'day_summary': 16000,
+    'digest': 16000,
 }
 TIMEOUT_S = {
     'annotate': 60.0, 'breaking_confirm': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
-    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0,
+    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0, 'digest': 90.0,
 }
 
 API_KEY_ENV = 'ANTHROPIC_API_KEY'
 FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 REQUEST_OVERHEAD_TOKENS = 64
+_REJECTED = (400, 413, 422)
 
 
 def _system(text: str) -> list[dict]:
@@ -112,11 +115,13 @@ def _api_failure(exc: anthropic.AnthropicError) -> tuple[Outcome, str]:
     if isinstance(exc, (anthropic.RateLimitError, anthropic.OverloadedError)):
         return Outcome.RATE_LIMITED, f'{exc.status_code} {exc.type or ""}'.strip()
     if isinstance(exc, anthropic.APIStatusError):
-        advice = ': no API credits left; add some under Billing in the Claude Console' if _without_credits(exc) else ''
-        return Outcome.FAILED, f'{exc.status_code} {exc.type or ""}'.strip() + advice
+        error = f'{exc.status_code} {exc.type or ""}'.strip()
+        if _without_credits(exc):
+            return Outcome.NO_ANSWER, f'{error}: no API credits left; add some under Billing in the Claude Console'
+        return Outcome.FAILED if exc.status_code in _REJECTED else Outcome.NO_ANSWER, error
     if isinstance(exc, anthropic.APIConnectionError):
-        return Outcome.FAILED, f'connection error: {type(exc).__name__}'
-    return Outcome.FAILED, f'client error: {type(exc).__name__}'
+        return Outcome.NO_ANSWER, f'connection error: {type(exc).__name__}'
+    return Outcome.NO_ANSWER, f'client error: {type(exc).__name__}'
 
 
 class ClaudeClient:
@@ -162,9 +167,9 @@ class ClaudeClient:
             message = self._sdk.beta.messages.create(**params, **fallback, timeout=TIMEOUT_S[purpose])
         except anthropic.APIConnectionError as exc:
             usd = quota.record(self._db, purpose, model, _upper_bound_usage(params), calls=1, now=now, estimated=True)
-            _, error = _api_failure(exc)
+            outcome, error = _api_failure(exc)
             log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd)
-            return LlmResult(Outcome.FAILED, model=model, error=error, usd=usd)
+            return LlmResult(outcome, model=model, error=error, usd=usd)
         except anthropic.AnthropicError as exc:
             self._rate_limited(model, exc, now)
             outcome, error = _api_failure(exc)

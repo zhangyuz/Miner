@@ -143,7 +143,8 @@ def llm_fixtures() -> dict:
     nuclear = [named['ai_nuclear'], {**named['ai_nuclear'], 'match': 'nuclear'}]
     return {'generate': {'breaking_confirm': confirm, 'theme_name': [*nuclear, named['glp1'], named['default']],
                          'brief': slots['brief'],
-                         'day_summary': [{'output': {'topics': [{'topic_zh': '要闻', 'text_zh': '合成新闻。'}]}}],
+                         **dict.fromkeys(('day_summary', 'digest'), [
+                             {'output': {'topics': [{'topic_zh': '要闻', 'text_zh': '合成新闻。'}]}}]),
                          'video_summary': [{**s, 'output': {'points_zh': [VIDEO_POINT], 'views': [], **s['output']}}
                                            for s in slots['video_summary']]}}
 

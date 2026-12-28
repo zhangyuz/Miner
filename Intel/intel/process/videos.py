@@ -8,7 +8,7 @@ from pymongo.database import Database
 
 from intel.contracts import RoundResult, SourceKind, Stance, VideoView, YoutubeStatus, YoutubeVideo, utcnow
 from intel.llm import prompts
-from intel.llm.base import LLMClient, LlmResult, Outcome
+from intel.llm.base import MUST_WAIT, LLMClient, Outcome
 from intel.sources import channel_id_of, enabled_sources
 from intel.store import find, set_fields
 
@@ -23,7 +23,6 @@ POINT_CHARS = 200
 SUMMARY_CHARS = 500
 
 GIVEN_UP_NOTE = 'videos: a video could not be summarized and was given up; see the log'
-_WAIT = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
 
 _log = get_logger('Intel.videos')
 
@@ -78,10 +77,6 @@ def _waiting(db: Database, channels: dict[str, str], now: datetime) -> list[Yout
                 sort=[('published_at', -1)], limit=SUMMARIES_PER_ROUND)
 
 
-def _model_answered(result: LlmResult) -> bool:
-    return result.usage is not None
-
-
 def summarize_videos(db: Database, client: LLMClient) -> RoundResult:
     result = RoundResult()
     if not client.available:
@@ -92,10 +87,10 @@ def summarize_videos(db: Database, client: LLMClient) -> RoundResult:
         answer = client.generate('video_summary', VideoSummaryOut,
                                  prompts.summarize_user(_document(video, channels[video.channel_id])),
                                  system=prompts.SUMMARY_SYSTEM)
-        if answer.outcome in _WAIT:
+        if answer.outcome in MUST_WAIT:
             result.skip(f'videos: summaries wait: {answer.outcome}')
             break
-        if not _model_answered(answer):
+        if not answer.answered:
             result.fail(f'video summary: {answer.error}')
             break
         attempts = video.summary_attempts + 1

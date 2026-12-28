@@ -14,13 +14,14 @@ class FakeLLM:
     def __init__(self, fixtures: dict | None = None, *, model: str = 'fake-llm',
                  available: bool = True, rate_limit_after: int | None = None,
                  refuse: Iterable[str] = (), truncate: Iterable[str] = (),
-                 over_budget: Iterable[str] = ()):
+                 over_budget: Iterable[str] = (), lost: Iterable[str] = ()):
         self.generations: dict[str, list[dict]] = dict((fixtures or {}).get('generate', {}))
         self.model = model
         self.rate_limit_after = rate_limit_after
         self.refuse = set(refuse)
         self.truncate = set(truncate)
         self.over_budget = set(over_budget)
+        self.lost = set(lost)
         self.calls = 0
         self.requests: list[tuple[str, str]] = []
         self._available = available
@@ -52,6 +53,8 @@ class FakeLLM:
             if blocked:
                 return LlmResult(blocked, error=f'fake: {blocked}')
             self.requests.append((purpose, prompt))
+        if any(part in prompt for part in self.lost):
+            return LlmResult(Outcome.NO_ANSWER, model=self.model, error='fake: no answer')
         answer = partial(LlmResult, model=self.model, usage=TokenUsage())
         if purpose in self.refuse:
             return answer(Outcome.REFUSED, error='fake refusal')

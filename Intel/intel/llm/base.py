@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from intel.config import PURPOSES
 
 Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_assign', 'brief',
-                  'video_summary', 'day_summary']
+                  'video_summary', 'day_summary', 'digest']
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
 
 T = TypeVar('T', bound=BaseModel)
@@ -23,6 +23,10 @@ class Outcome(StrEnum):
     OVER_BUDGET = 'over_budget'
     FAILED = 'failed'
     UNAVAILABLE = 'unavailable'
+    NO_ANSWER = 'no_answer'
+
+
+MUST_WAIT = (Outcome.OVER_BUDGET, Outcome.RATE_LIMITED, Outcome.UNAVAILABLE)
 
 
 @dataclass(frozen=True)

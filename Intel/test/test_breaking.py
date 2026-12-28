@@ -401,7 +401,7 @@ class TestOneMailPerEvent(BreakingTestCase):
         payload, = self.sender.sent
         self.assertEqual((payload.story.story_id, payload.story.breaking_reason, payload.story.title_zh),
                          (old, YES['reason'], YES['title_zh']))
-        self.assertEqual([i.author for i in payload.items], ['user0', 'user1', 'user2', 'early'])
+        self.assertEqual([i.author for i in payload.items], ['user0', 'user1', 'user2'])
         self.assertEqual(payload.story.first_seen, T0 + timedelta(minutes=4))
 
 

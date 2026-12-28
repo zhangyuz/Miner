@@ -214,7 +214,8 @@ class CollectTest(IntelDbTestCase):
             ('chat1', T, 'gold'), ('chat2', T + timedelta(hours=1), 'oil'), ('flash', burst, 'rate cut'),
             ('wire', burst + timedelta(minutes=1), 'dollar falls')])])
         greeting = annotation('圣诞快乐').model_copy(update={'market_relevant': False})
-        save_items(self.db, [item('x:90', '1', 'joker', burst).model_copy(update={'ann': greeting})])
+        save_items(self.db, [item('x:90', '1', 'joker', burst).model_copy(update={'ann': greeting}),
+                             item('x:91', '1', 'echo', burst, text='yen soars', retweeted_id='x:82')])
         early, cut_ = self.sections()['突发']
         self.assertEqual((early.title, cut_.title), ('未确认', '降息'))
         self.assertIn(f'首次 {render.time_et(burst)}', cut_.meta)
@@ -234,11 +235,16 @@ class CollectTest(IntelDbTestCase):
                 self.assertIn('1 位作者 · 1 条', block.meta)
                 self.assertEqual((block.title, block.url), ('降息', 'https://wire.example.com/1'))
 
+    def test_a_breaking_event_without_known_words_in_its_title_is_no_top_story_too(self):
+        insert_new(self.db, [story('1', 3, title_zh='🔥', breaking=True, breaking_confirmed_at=T)])
+        save_items(self.db, [item(f'x:{n}', '1', f'who{n}') for n in range(3)])
+        self.assertEqual((self.titles('突发'), self.titles('热门事件（按作者数）')), (['🔥'], []))
+
     def test_an_event_that_fell_into_two_stories_is_listed_once(self):
         insert_new(self.db, [story('1', 3, title_zh='美国对古巴发动精确打击', breaking=True, breaking_confirmed_at=T),
                              *(story(n, 3) for n in 'abcd')])
         save_items(self.db, [item(f'x:{k}{n}', s, f'who{n}', summary=text) for k, (s, text) in enumerate((
-            ('a', '星座能源宣布核电供电大单'), ('b', '星座能源宣布核电供电大单。'), ('c', '美国对古巴发动精确打击'),
+            ('a', '星座能源宣布核电供电大单'), ('b', '星座能源宣布与云厂商签订核电供电协议'), ('c', '美国对古巴发动精确打击'),
             ('d', '星座能源股价大跌'))) for n in range(5 - k)])
         self.assertEqual(self.titles('热门事件（按作者数）'), ['星座能源宣布核电供电大单', '星座能源股价大跌'])
 

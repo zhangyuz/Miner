@@ -78,8 +78,9 @@ def peak_authors(items: Iterable[Item], minutes: int) -> int:
                 for last in own), default=0)
 
 
-def _burst_first(items: Sequence[Item], since: datetime) -> list[Item]:
-    return sorted(items, key=lambda i: i.published_at < since)
+def burst_posts(items: Sequence[Item], since: datetime) -> Sequence[Item]:
+    posts = independent(items) or items
+    return [i for i in posts if i.published_at >= since and (not i.ann or i.ann.market_relevant)] or posts
 
 
 def _title(story: Story, items: Sequence[Item]) -> str:
@@ -123,7 +124,7 @@ class _Round:
         alerted = get(self.db, Story, story_id=alert.ref_id)
         story = survivor(self.db, Story, story_id=alert.ref_id)
         items = story_items(self.db, story.story_id)
-        shown = _burst_first(independent(items) or items, alert.created_at - self.burst)
+        shown = burst_posts(items, alert.created_at - self.burst)
         by_authors = peak_authors(items, self.cfg.window_minutes) >= self.cfg.min_authors
         return BreakingPayload(
             alert.alert_id,
@@ -193,7 +194,8 @@ class _Round:
             many = peak >= self.cfg.min_authors
             if (many or story.story_id in flash) and self._to_be_judged(story, peak):
                 since = self.now - (self.burst if many else FLASH_MAX_AGE)
-                out.append(_Candidate(story, _burst_first(items, since), peak, AUTHORS if many else FLASH, since))
+                burst_first = sorted(items, key=lambda i: i.published_at < since)
+                out.append(_Candidate(story, burst_first, peak, AUTHORS if many else FLASH, since))
         return sorted(out, key=lambda c: (c.trigger != AUTHORS, -c.peak, -c.story.last_seen.timestamp()))
 
     def _known_events(self) -> list[tuple[datetime, Story]]:

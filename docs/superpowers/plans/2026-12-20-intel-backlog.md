@@ -26,6 +26,8 @@ of it.
 - Posts count as the same news when they share a quarter of the words of the shorter one. On 1,023 pairs of real
   summaries this finds 88 % of the repeats and wrongly drops 15 % of the pairs of different news. A contradiction with
   the same words ("raises" / "cuts") is dropped too.
+- Events of one brief count as the same when half of the words of the shorter title are the same. Short headlines of one
+  pattern ("<company> beats estimates") could be taken for one event: check it in the earnings season (January 2027).
 - An event with one author before a brief and one after it is in no brief.
 
 ## Minors: delivery

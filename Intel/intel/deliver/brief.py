@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime, timedelta
-from itertools import starmap
 
 from pymongo.database import Database
 
@@ -12,7 +11,7 @@ from intel.contracts import (Alert, AlertKind, Call, Direction, Item, ItemKind, 
                              ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.render import TEXT_CHARS, TITLE_CHARS, Block, Section, cut, kinds_zh, repeats, tickers_line, time_et
-from intel.process.breaking import BURST_LAG, independent
+from intel.process.breaking import BURST_LAG, burst_posts
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
@@ -85,11 +84,6 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datet
     return newest[::-1]
 
 
-def _since_burst(db: Database, story: Story, since: datetime) -> list[Item]:
-    posts = independent(story_items(db, story.story_id))
-    return [i for i in posts if i.published_at >= since and (not i.ann or i.ann.market_relevant)] or posts
-
-
 def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Story, list[Item]]]:
     by_story: dict[str, list[Item]] = defaultdict(list)
     for item in find(db, Item, {'clustered_at': {'$gte': start, '$lt': end}, 'published_at': {'$gte': start - LOOKBACK},
@@ -104,10 +98,14 @@ def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Sto
 
 def story_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
     burst = timedelta(minutes=settings.breaking.window_minutes) + BURST_LAG
-    breaking = [story_block(s, _since_burst(db, s, at - burst)) for at, s in _breaking(db, settings, start, end)]
+    found = _breaking(db, settings, start, end)
+    listed = {s.story_id for _, s in found}
+    breaking = [story_block(s, burst_posts(story_items(db, s.story_id), at - burst)) for at, s in found]
     top: list[Block] = []
-    for block in starmap(story_block, _top_stories(db, start, end)):
-        if not repeats(block.title, (b.title for b in (*breaking, *top)), SAME_EVENT_OVERLAP):
+    for story, items in _top_stories(db, start, end):
+        block = story_block(story, items)
+        told = repeats(block.title, (b.title for b in (*breaking, *top)), SAME_EVENT_OVERLAP)
+        if story.story_id not in listed and not told:
             top.append(block)
     return [Section('突发', tuple(breaking)), Section('热门事件（按作者数）', tuple(top[:MAX_TOP_STORIES]))]
 

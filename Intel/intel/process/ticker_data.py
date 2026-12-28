@@ -1,4 +1,4 @@
-"""Curated lists; ``python -m intel.process.tickers audit`` checks them after the universe changes.
+"""Curated lists.
 
 - ``NAME_STOPLIST``: match only as a cashtag or symbol, their name mostly means something else.
 - ``BLOCK_PHRASES``: contain an alias but are not the company (提高通胀, 美国银行业).
@@ -8,6 +8,20 @@
 - ``PREFERRED``: the symbol to report among share classes.
 """
 from __future__ import annotations
+
+LEGAL_SUFFIXES = (
+    'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'companies', 'ltd',
+    'limited', 'plc', 'llc', 'lp', 'l.p', 'n.v', 'nv', 's.a', 'sa', 'ag', 'se', 'holdings',
+    'holding', 'group', 'reit', 'new', 'common', 'stock', 'class', 'a', 'b', 'c', 'and', 'of',
+    '&', 'the')
+DESCRIPTORS = (
+    'technologies', 'technology', 'pharmaceuticals', 'pharmaceutical', 'therapeutics',
+    'biosciences', 'bioscience', 'biotherapeutics', 'biopharma', 'pharma', 'sciences',
+    'systems', 'solutions', 'software', 'semiconductor', 'semiconductors', 'networks',
+    'entertainment', 'communications', 'industries', 'enterprises', 'enterprise', 'brands',
+    'international', 'worldwide', 'global', 'automotive', 'laboratories', 'labs',
+    'interactive', 'platforms', 'media', 'motor', 'motors', 'robotics', 'transportation',
+    'markets', 'computing', 'quantum')
 
 
 def _lines(block: str) -> list[str]:

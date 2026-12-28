@@ -81,13 +81,15 @@ class ClientTest(unittest.TestCase):
                 self.assertEqual(self.slept, [gdelt.SECONDS_BEFORE_RETRIES[0]])
 
     def test_what_a_lasting_failure_means(self):
-        weekly = {'timeline': [{'data': [{'date': (START + timedelta(weeks=n)).strftime('%Y%m%dT%H%M%SZ'),
-                                          'value': 1, 'norm': 9} for n in range(4)]}]}
+        def every(step: timedelta) -> str:
+            return json.dumps({'timeline': [{'data': [{'date': (START + n * step).strftime('%Y%m%dT%H%M%SZ'),
+                                                       'value': 1, 'norm': 9} for n in range(4)]}]})
         for answers, error in (([reply('busy', 503)] * 4, GdeltError), ([reply(RATE_LIMITED, 429)] * 4, GdeltRefused),
                                ([reply('no', 403)], GdeltRefused), ([reply('bad', 400)], GdeltQueryError),
                                ([reply('Your keyword is too short, me@example.com')], GdeltQueryError),
                                ([reply('{"timeline": "x"}')], GdeltError),
-                               ([reply(json.dumps(weekly))], GdeltQueryError)):
+                               ([reply(every(timedelta(weeks=1)))], GdeltQueryError),
+                               ([reply(every(timedelta(hours=1)))], GdeltQueryError)):
             with self.subTest(answer=answers[0].text), self.assertRaises(GdeltError) as caught:
                 self.ask(*answers)
             self.assertIs(type(caught.exception), error)

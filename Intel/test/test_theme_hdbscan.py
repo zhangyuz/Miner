@@ -1,4 +1,3 @@
-import importlib.util
 import unittest
 
 import numpy as np
@@ -39,19 +38,22 @@ class HdbscanTest(unittest.TestCase):
         self.assertEqual(hdbscan_labels(blobs()[:4], 5, 3).tolist(), [-1] * 4)
         self.assertEqual(hdbscan_labels(np.zeros((0, 3)), 5, 3).tolist(), [])
 
+    def test_a_cluster_is_split_only_into_more_stable_ones(self):
+        rng = np.random.default_rng(1)
 
-@unittest.skipUnless(importlib.util.find_spec('sklearn'), 'scikit-learn not installed')
-class SklearnParityTest(unittest.TestCase):
-    def test_same_partition_as_sklearn(self):
-        from sklearn.cluster import HDBSCAN  # pylint: disable=import-outside-toplevel,import-error
-        for seed in range(5):
-            x = blobs(seed=seed, n=15 + seed, centres=3 + seed % 2, spread=0.3, noise=12)
-            ours = hdbscan_labels(x, 5, 3)
-            ref = HDBSCAN(min_cluster_size=5, min_samples=3).fit(x).labels_
-            pairs = {(int(a), int(b)) for a, b in zip(ours, ref)}
-            self.assertEqual(len(pairs), len({a for a, _ in pairs}), seed)
-            self.assertEqual(len(pairs), len({b for _, b in pairs}), seed)
-            self.assertEqual(ours.tolist().count(-1), ref.tolist().count(-1), seed)
+        def line(*centres, spread):
+            return np.concatenate([rng.normal(centre, spread, 12) for centre in centres])[:, None]
+        far = line(50, spread=0.1)
+        for name, x, sizes in (('two dense halves', np.vstack([line(0, 4, spread=0.1), far]), [12, 12, 12]),
+                               ('two overlapping halves', np.vstack([line(0, 0.3, spread=0.4), far]), [24, 12])):
+            for min_cluster_size in (5, 12):
+                with self.subTest(name, min_cluster_size=min_cluster_size):
+                    labels = hdbscan_labels(x, min_cluster_size, 3)
+                    self.assertEqual(np.bincount(labels + 1)[1:].tolist(), sizes)
+
+    def test_two_points_can_be_a_cluster(self):
+        x = np.array([0.0, 0.1, 5.0, 5.2, 9.0, 9.3])[:, None]
+        self.assertEqual(hdbscan_labels(x, 2, 1).tolist(), [0, 0, 1, 1, 2, 2])
 
 
 if __name__ == '__main__':

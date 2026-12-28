@@ -14,13 +14,20 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import (Alert, AlertKind, Brief, Call, Period, RoundResult, Theme, ThemeMetric, ThemeStatus,
                              utcnow)
-from intel.deliver.email import DIRECTION_ZH, BreakingPayloadLike, recent_videos, render_breaking, video_text
+from intel.deliver.brief import DIRECTION_ZH, recent_videos
+from intel.deliver.email import render_breaking
+from intel.deliver.render import block_text
+from intel.health import BOT_TOKEN_ENV as TOKEN_ENV
+from intel.process.breaking import BreakingPayload
 from intel.scoring.calls import STAGE_ZH
 from intel.store import find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)
 
-TOKEN_ENV = 'INTEL_DISCORD_BOT_TOKEN'
+LOOKBACK_HOURS = 24
+MAX_POSTS_PER_ROUND = 20
+VIDEOS_SCANNED = 200
+
 GUILD_ENV = 'INTEL_DISCORD_GUILD_ID'
 CHANNELS_ENV = 'INTEL_DISCORD_CHANNELS'
 CHANNELS = ('breaking', 'brief', 'youtube', 'themes', 'calls')
@@ -92,14 +99,12 @@ def poster(config: DiscordConfig) -> Post:
 class DiscordSender:
     channel = CHANNEL
 
-    def __init__(self, settings: IntelSettings, config: DiscordConfig, post: Post | None = None):
-        self._settings = settings
+    def __init__(self, config: DiscordConfig, post: Post | None = None):
         self._post = post or poster(config)
 
-    def send(self, payload: BreakingPayloadLike) -> bool:
-        rendered = render_breaking(payload, self._settings)
-        return self._post('breaking', plain(rendered.text),
-                          f'{payload.alert_id}:{payload.kind}:{payload.update_text}').ok
+    def send(self, payload: BreakingPayload) -> bool:
+        return self._post('breaking',
+                          plain(render_breaking(payload).text), f'{payload.alert_id}:{payload.update_text}').ok
 
 
 @dataclass(frozen=True)
@@ -124,17 +129,17 @@ def _briefs(db: Database, since: datetime) -> Iterator[Message]:
         yield Message('brief', AlertKind.BRIEF, f'{brief.kind}:{brief.day}', brief.text)
 
 
-def _videos(db: Database, settings: IntelSettings, since: datetime, now: datetime) -> Iterator[Message]:
-    for video in recent_videos(db, settings, since, now, settings.discord.videos_scan):
-        ref = f'{video.video_id}:full' if video.is_full else video.video_id
-        yield Message('youtube', AlertKind.VIDEO, ref, '\n'.join([*video_text(video, settings), video.url]))
+def _videos(db: Database, since: datetime, now: datetime) -> Iterator[Message]:
+    for ref, block in recent_videos(db, since, now, VIDEOS_SCANNED).items():
+        yield Message('youtube', AlertKind.VIDEO, ref, '\n'.join(block_text(block)))
 
 
 def _theme_changes(db: Database, since: datetime) -> Iterator[Message]:
     for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('created_at', 1)]):
         if theme.created_at and theme.created_at >= since:
             yield Message('themes', AlertKind.NEW_THEME, theme.theme_id,
-                          f'新主题：{theme.name_zh}（{theme.name_en}）\n{theme.description}\n篮子 {_tickers(theme.basket)}')
+                          f'新主题：{theme.name_zh}（{theme.name_en}）\n{theme.description}\n'
+                          f'篮子 {_tickers(theme.basket)}')
         days = find(db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value},
                     sort=[('ts', -1)], limit=2)
         if len(days) == 2 and days[0].stage != days[1].stage and days[0].ts >= since - timedelta(days=1):
@@ -152,10 +157,10 @@ def _calls(db: Database, since: datetime) -> Iterator[Message]:
         yield Message('calls', AlertKind(call.direction), f'{call.theme_id}:{call.trade_date}', '\n'.join(lines))
 
 
-def _due(db: Database, settings: IntelSettings, now: datetime) -> Iterator[Message]:
-    since = now - timedelta(hours=settings.discord.lookback_hours)
+def _due(db: Database, now: datetime) -> Iterator[Message]:
+    since = now - timedelta(hours=LOOKBACK_HOURS)
     for messages in (_briefs(db, since), _calls(db, since), _theme_changes(db, since),
-                     _videos(db, settings, since, now)):
+                     _videos(db, since, now)):
         for message in messages:
             claim = get(db, Alert, alert_id=message.alert_id)
             if claim is None:
@@ -177,7 +182,7 @@ def _post_once(db: Database, message: Message, post: Post, now: datetime) -> boo
     return posted.ok
 
 
-def run_discord_round(db: Database, settings: IntelSettings, *, config: DiscordConfig | None = None,
+def run_discord_round(db: Database, _settings: IntelSettings, *, config: DiscordConfig | None = None,
                       post: Post | None = None, now: datetime | None = None) -> RoundResult:
     result, now = RoundResult(), now or utcnow()
     try:
@@ -189,8 +194,8 @@ def run_discord_round(db: Database, settings: IntelSettings, *, config: DiscordC
         return result
     post = post or poster(config)
     refused: set[str] = set()
-    for message in _due(db, settings, now):
-        if result.saved >= settings.discord.max_posts_per_round:
+    for message in _due(db, now):
+        if result.saved >= MAX_POSTS_PER_ROUND:
             break
         if message.channel in refused or message.channel not in config.channels:
             continue

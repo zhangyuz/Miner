@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-import re
 from typing import Annotated, Literal
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from intel.contracts import FetchMinutes, StaleHours, Symbol, ThemeStage
-
-Minutes = Annotated[int, Field(gt=0)]
+Minutes = Annotated[int, Field(gt=0, le=24 * 60)]
 Count = Annotated[int, Field(ge=1)]
 HHMM = Annotated[str, Field(pattern=r'^([01]\d|2[0-3]):[0-5]\d$')]
+Usd = Annotated[float, Field(ge=0)]
+Positive = Annotated[float, Field(gt=0)]
+Unit = Annotated[float, Field(ge=0, le=1)]
+StageName = Literal['nascent', 'emerging', 'mainstream', 'crowded', 'fading', 'dormant']
 
 
 class Section(BaseModel):
@@ -18,642 +18,81 @@ class Section(BaseModel):
 
 
 class Cadence(Section):
-    x_peak_minutes: Minutes = 3
-    x_offpeak_minutes: Minutes = 10
+    x_peak_minutes: Annotated[int, Field(gt=0, le=60)] = 3
+    x_offpeak_minutes: Annotated[int, Field(gt=0, le=60)] = 10
     x_peak_start_hour: Annotated[int, Field(ge=0, le=23)] = 4
     x_peak_end_hour: Annotated[int, Field(ge=1, le=24)] = 20
     news_minutes: Minutes = 5
     youtube_minutes: Minutes = 30
     enrich_minutes: Minutes = 15
     annotate_minutes: Minutes = 15
-    annotate_backlog: Count = 100
     assign_minutes: Minutes = 30
     discover_minutes: Minutes = 120
     after_close_time: HHMM = '17:15'
     brief_time: HHMM = '08:30'
 
-    @model_validator(mode='after')
-    def _schedulable(self) -> Cadence:
-        if self.x_peak_start_hour >= self.x_peak_end_hour:
-            raise ValueError('x_peak_start_hour must be before x_peak_end_hour')
-        if max(self.x_peak_minutes, self.x_offpeak_minutes) > 60:
-            raise ValueError('X cadence must be at most 60 minutes')
-        too_long = [name for name, value in self.model_dump().items()
-                    if name.endswith('_minutes') and value > 24 * 60]
-        if too_long:
-            raise ValueError(f'cadence above one day: {too_long}')
-        return self
+
+LAST_EVENING_RUN = '22:15'
 
 
-_JUDGE = 'claude-opus-5-5'
-
-KNOWN_MODELS = frozenset({'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'})
+OPUS, HAIKU = 'claude-opus-5-5', 'claude-haiku-5-5'
 
 
 class LlmModels(Section):
-    annotate: str = 'claude-haiku-5-5'
-    breaking_confirm: str = _JUDGE
-    theme_name: str = _JUDGE
-    theme_assign: str = _JUDGE
-    theme_judge: str = _JUDGE
-    brief: str = _JUDGE
-    video_summary: str = _JUDGE
+    annotate: str = HAIKU
+    breaking_confirm: str = OPUS
+    theme_name: str = OPUS
+    theme_assign: str = OPUS
+    brief: str = OPUS
+    video_summary: str = OPUS
 
 
-UsdCap = Annotated[float, Field(ge=0)]
-
-
-class LlmCaps(Section):
-    annotate: UsdCap = 1.0
-    breaking_confirm: UsdCap = 2.0
-    theme_name: UsdCap = 1.0
-    theme_assign: UsdCap = 0.7
-    theme_judge: UsdCap = 0.3
-    brief: UsdCap = 1.5
-    video_summary: UsdCap = 2.0
-
-
-assert set(LlmModels.model_fields) == set(LlmCaps.model_fields), 'purposes differ'
 PURPOSES = tuple(LlmModels.model_fields)
 
 
+class LlmCaps(Section):
+    annotate: Usd = 1.0
+    breaking_confirm: Usd = 2.0
+    theme_name: Usd = 1.0
+    theme_assign: Usd = 0.7
+    brief: Usd = 1.5
+    video_summary: Usd = 2.0
+
+
 class Llm(Section):
-    provider: str = 'claude'
     models: LlmModels = LlmModels()
     daily_usd_caps: LlmCaps = LlmCaps()
-    batch_size: Count = 100
-    prices_per_mtok: dict[str, tuple[float, float]] = {
-        'claude-haiku-5-5': (0.10, 0.50),
-        'claude-sonnet-5-5': (2.0, 10.0),
-        'claude-opus-5-5': (4.0, 20.0),
-    }
-    batch_discount: Annotated[float, Field(gt=0, le=1)] = 0.5
 
-    def model_for(self, purpose: str) -> str:
-        return getattr(self.models, purpose)
 
-    def cap_for(self, purpose: str) -> float:
-        return getattr(self.daily_usd_caps, purpose)
-
-    @model_validator(mode='after')
-    def _known_and_priced(self) -> Llm:
-        unknown = sorted(set(self.prices_per_mtok) - KNOWN_MODELS)
-        if unknown:
-            raise ValueError(f'prices for unknown models: {unknown}')
-        unpriced = sorted({self.model_for(p) for p in PURPOSES} - set(self.prices_per_mtok))
-        if unpriced:
-            raise ValueError(f'models without a price: {unpriced}')
-        return self
+class SpeechCfg(Section):
+    enabled: bool = True
 
 
 class StoryCfg(Section):
     window_hours: Count = 48
-
-
-class ThemeCfg(Section):
-    discover_window_days: Count = 7
-    min_events: Count = 5
-    min_authors: Count = 3
-    min_source_kinds: Count = 2
-    dormant_after_hours: Count = 72
-    basket_window_days: Count = 14
-    basket_max_weight: Annotated[float, Field(gt=0, le=0.25)] = 0.25
-
-
-class StaleMinutes(Section):
-    x: Minutes = 30
-    news: Minutes = 30
-    youtube: Minutes = 120
-    enrich: Minutes = 60
-    annotate: Minutes = 120
-    assign_themes: Minutes = 150
-    discover_themes: Minutes = 480
-    discord_posts: Minutes = 60
-    discord_bot: Minutes = 30
-    gdelt: Minutes = 2160
-    theme_metrics: Minutes = 240
-    video_summaries: Minutes = 240
-    video_speech: Minutes = 240
-
-
-class Health(Section):
-    stale_minutes: StaleMinutes = StaleMinutes()
-    notify_skipped: bool = True
-    max_skip_notes_per_round: Count = 3
-    daily_stale_minutes: Minutes = 150
-
-
-_RSS_SLUG = re.compile(r'[a-z0-9_-]+')
-
-
-class DefaultFeed(Section):
-    name: str
-    url: str
-    flash: bool = False
-    fetch_minutes: FetchMinutes | None = None
-    stale_hours: StaleHours | None = None
-
-
-_TWO_WEEKS_H = 14 * 24
-_MONTH_H = 30 * 24
-
-
-class NewsCfg(Section):
-    """``reuters_markets`` spans 3 days because ``when:1d`` is empty on a Sunday. Google News answers 429 to a request
-    every 5 minutes.
-    """
-    timeout_s: Annotated[float, Field(gt=0)] = 20.0
-    total_timeout_s: Annotated[float, Field(gt=0)] = 60.0
-    max_body_bytes: Count = 5_000_000
-    user_agent: str = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 '
-                       '(KHTML, like Gecko) Chrome/131.0 Safari/537.36')
-    max_entries_per_feed: Count = 100
-    max_title_chars: Count = 500
-    max_text_chars: Count = 2000
-    stale_feed_hours: Count = 96
-    max_entry_age_days: Count = 14
-    failing_note_hours: Count = 6
-    future_tolerance_minutes: Annotated[int, Field(ge=0)] = 10
-    exclude_title_patterns: list[str] = [r'Stock Price & Latest News', r'Stock Analysis: Prediction',
-                                         r'\| Breaking Stock Market News',
-                                         r'^[!-~]+$']
-    rss_flash_default: bool = False
-    youtube_handle_url: str = 'https://www.youtube.com/@{}'
-    default_feeds: dict[str, DefaultFeed] = {
-        'cnbc_top': DefaultFeed(name='CNBC Top News', url='https://www.cnbc.com/id/100003114/device/rss/rss.html'),
-        'cnbc_markets': DefaultFeed(name='CNBC Economy', url='https://www.cnbc.com/id/20910258/device/rss/rss.html'),
-        'cnbc_tech': DefaultFeed(name='CNBC Technology', url='https://www.cnbc.com/id/19854910/device/rss/rss.html'),
-        'marketwatch_top': DefaultFeed(name='MarketWatch Top Stories',
-                                       url='https://feeds.content.dowjones.io/public/rss/mw_topstories'),
-        'wsj_markets': DefaultFeed(name='WSJ Markets',
-                                   url='https://feeds.content.dowjones.io/public/rss/RSSMarketsMain'),
-        'wsj_tech': DefaultFeed(name='WSJ Technology', url='https://feeds.content.dowjones.io/public/rss/RSSWSJD'),
-        'ft_markets': DefaultFeed(name='FT Markets', url='https://www.ft.com/markets?format=rss'),
-        'nyt_business': DefaultFeed(name='NYT Business',
-                                    url='https://rss.nytimes.com/services/xml/rss/nyt/Business.xml'),
-        'bloomberg_markets': DefaultFeed(name='Bloomberg Markets',
-                                         url='https://www.bloomberg.com/feeds/markets/news.rss'),
-        'bloomberg_economics': DefaultFeed(name='Bloomberg Economics',
-                                           url='https://www.bloomberg.com/feeds/economics/news.rss'),
-        'bloomberg_technology': DefaultFeed(name='Bloomberg Technology',
-                                            url='https://www.bloomberg.com/feeds/technology/news.rss'),
-        'reuters_markets': DefaultFeed(
-            name='Reuters Markets', fetch_minutes=15,
-            url='https://news.google.com/rss/search?q=site:reuters.com/markets+-%22Stock+Price%22'
-                '+-%22Stock+Analysis%22+when:3d&hl=en-US&gl=US&ceid=US:en'),
-        'reuters_business': DefaultFeed(
-            name='Reuters Business', fetch_minutes=15,
-            url='https://news.google.com/rss/search?q=site:reuters.com/business+when:1d&hl=en-US&gl=US&ceid=US:en'),
-        'fed_press': DefaultFeed(name='Federal Reserve', stale_hours=_TWO_WEEKS_H,
-                                 url='https://www.federalreserve.gov/feeds/press_all.xml'),
-        'fed_speeches': DefaultFeed(name='Fed Speeches', fetch_minutes=30, stale_hours=_MONTH_H,
-                                    url='https://www.federalreserve.gov/feeds/speeches.xml'),
-        'bea': DefaultFeed(name='BEA', fetch_minutes=10, stale_hours=_MONTH_H,
-                           url='https://apps.bea.gov/rss/rss.xml'),
-        'whitehouse_actions': DefaultFeed(name='White House Presidential Actions', fetch_minutes=15,
-                                          stale_hours=_TWO_WEEKS_H,
-                                          url='https://www.whitehouse.gov/presidential-actions/feed/'),
-        'ustr': DefaultFeed(name='USTR', fetch_minutes=30, stale_hours=_TWO_WEEKS_H, url='https://ustr.gov/rss.xml'),
-        'sec_press': DefaultFeed(name='SEC', fetch_minutes=15, stale_hours=_TWO_WEEKS_H,
-                                 url='https://www.sec.gov/news/pressreleases.rss'),
-        'fda_press': DefaultFeed(name='FDA', fetch_minutes=15, stale_hours=_MONTH_H,
-                                 url='https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/'
-                                     'press-releases/rss.xml'),
-        'nasdaq_halts': DefaultFeed(name='Nasdaq Trade Halts', stale_hours=7 * 24,
-                                    url='https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts'),
-    }
-
-    @model_validator(mode='after')
-    def _valid(self) -> NewsCfg:
-        for pattern in self.exclude_title_patterns:
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                raise ValueError(f'bad exclude_title_patterns entry {pattern!r}: {exc}') from exc
-        for slug, feed in self.default_feeds.items():
-            if not _RSS_SLUG.fullmatch(slug):
-                raise ValueError(f'feed slug {slug!r} must match [a-z0-9_-]+')
-            if not feed.url.startswith(('http://', 'https://')):
-                raise ValueError(f'feed {slug!r} url must be http(s)')
-        return self
-
-
-class SpeechCfg(Section):
-    """``audio_formats``: YouTube refused the whole files in 7 of 17 tries, the segmented 233 never (2026-12-27). yt-dlp
-    gives the original sound the language preference 10 and the default track, which may be a dub, 5.
-    """
-    enabled: bool = True
-    model: str = 'Systran/faster-whisper-small'
-    revision: str = '536b0662742c02347bc0e980a01041f333bce120'
-    threads: Count = 4
-    beam_size: Count = 5
-    chunk_minutes: Count = 5
-    wait_hours: Count = 3
-    max_age_days: Count = 7
-    max_minutes: Count = 120
-    max_attempts: Count = 3
-    refused_pause_hours: Count = 6
-    audio_formats: str = ('233/139/249/worstaudio[language_preference>=10]/worstaudio[language_preference>=5]/'
-                          'worstaudio')
-    max_audio_mb: Count = 100
-    refusal_markers: list[str] = ['HTTP Error 403', 'HTTP Error 429', 'Too Many Requests', 'not a bot']
-    audio_dir: str = '~/.cache/miner-intel/audio'
-
-
-class YoutubeCfg(Section):
-    feed_url: str = 'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
-    watch_url: str = 'https://www.youtube.com/watch?v={video_id}'
-    user_agent: str = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
-                       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
-    http_timeout_s: Annotated[float, Field(gt=0)] = 20.0
-    transcripts_per_round: Count = 5
-    give_up_hours: Count = 24
-    min_attempts: Count = 3
-    unplayable_give_up_days: Count = 7
-    language_sets: dict[str, list[str]] = {
-        'zh': ['zh-Hans', 'zh-CN', 'zh', 'zh-Hant', 'zh-TW', 'en'],
-        'en': ['en', 'en-US', 'en-GB'],
-    }
-    default_language_set: str = 'zh'
-    ytdlp_fallback: bool = True
-    ytdlp_block_markers: list[str] = ["not a bot", 'HTTP Error 429', 'Too Many Requests']
-    error_max_chars: Count = 300
-    transcript_max_chars: Count = 2_000_000
-    speech: SpeechCfg = SpeechCfg()
-
-    @model_validator(mode='after')
-    def _default_set_exists(self) -> YoutubeCfg:
-        if self.default_language_set not in self.language_sets:
-            raise ValueError(f'default_language_set {self.default_language_set!r} '
-                             'is not a key of language_sets')
-        return self
-
-
-class VideosCfg(Section):
-    summaries_per_round: Count = 3
-    max_age_days: Count = 7
-    max_attempts: Count = 3
-    min_transcript_chars: Count = 200
-    max_transcript_chars: Count = 60_000
-    summary_chars: Count = 500
-    max_points: Count = 10
-    max_views: Count = 12
-    point_chars: Count = 200
-
-
-def _ordered_range(value: tuple[float, float]) -> tuple[float, float]:
-    low, high = value
-    if not 0 <= low <= high:
-        raise ValueError(f'need 0 <= low <= high, got {value}')
-    return value
-
-
-SecondsRange = Annotated[tuple[float, float], AfterValidator(_ordered_range)]
-
-
-class XCfg(Section):
-    page_limit: Count = 400
-    start_jitter_s: SecondsRange = (0.0, 20.0)
-    list_jitter_s: SecondsRange = (2.0, 6.0)
-    pool_db: str = '~/intel/x_accounts.db'
-    max_error_chars: Count = 300
-    query_table_url: str = ('https://raw.githubusercontent.com/fa0311/TwitterInternalAPIDocument/develop/'
-                            'docs/json/GraphQL.json')
-    query_check_days: Count = 7
-
-
-Seconds = Annotated[float, Field(gt=0)]
-
-
-class PriceCfg(Section):
-    """``split_ratios`` leaves out 3:2 and 4:3: earnings days of +50% and -33% look like them."""
-    benchmark: Symbol = 'SPY'
-    short_window: Count = 5
-    long_window: Count = 20
-    change_lag: Count = 5
-    ma_short: Count = 20
-    ma_long: Count = 50
-    volume_recent: Count = 5
-    volume_baseline: Count = 50
-    min_coverage: Annotated[float, Field(gt=0, le=1)] = 0.5
-    rs_basis: Literal['weighted', 'equal'] = 'weighted'
-    basket_min_members: Count = 1
-    basket_max_members: Count = 10
-    split_ratios: tuple[Annotated[float, Field(gt=1)], ...] = (2.0, 3.0, 4.0, 5.0, 10.0)
-    split_tolerance: Annotated[float, Field(gt=0, lt=0.2)] = 0.03
-    split_band: Annotated[float, Field(gt=1)] = 1.4
-    split_recorded_min: Annotated[float, Field(gt=0, lt=1)] = 0.2
-
-    @model_validator(mode='after')
-    def _ordered(self) -> PriceCfg:
-        if self.short_window >= self.long_window:
-            raise ValueError('short_window must be below long_window')
-        if self.ma_short >= self.ma_long:
-            raise ValueError('ma_short must be below ma_long')
-        if self.basket_min_members > self.basket_max_members:
-            raise ValueError('basket_min_members must not exceed basket_max_members')
-        return self
-
-
-Effort = Literal['low', 'medium', 'high', 'xhigh', 'max']
-NonStreamingMaxTokens = Annotated[int, Field(ge=1, le=21_000)]
-
-
-class LlmRuntime(Section):
-    effort: dict[str, Effort] = {
-        'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
-        'theme_assign': 'medium', 'theme_judge': 'high', 'brief': 'medium', 'video_summary': 'medium',
-    }
-    max_tokens: dict[str, NonStreamingMaxTokens] = {
-        'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
-        'theme_assign': 8192, 'theme_judge': 8192, 'brief': 16000, 'video_summary': 16000,
-    }
-    batch_poll_minutes: Minutes = 5
-    batch_give_up_hours: Count = 30
-    batch_results_give_up_hours: Count = 72
-    max_ann_attempts: Count = 3
-    rate_limit_backoff_s: Annotated[float, Field(gt=0)] = 60.0
-    request_timeout_s: Annotated[float, Field(gt=0)] = 60.0
-    sdk_max_retries: Annotated[int, Field(ge=0, le=3)] = 1
-    cache_write_multiplier: Annotated[float, Field(gt=0)] = 1.25
-    cache_read_multiplier: dict[str, Annotated[float, Field(gt=0, le=1)]] = {
-        'claude-haiku-5-5': 0.1, 'claude-sonnet-5-5': 0.05, 'claude-opus-5-5': 0.05,
-    }
-    ledger_tz: str = 'America/New_York'
-    timeout_s: dict[str, Annotated[float, Field(gt=0, le=600)]] = {
-        'annotate': 60.0, 'breaking_confirm': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
-        'theme_judge': 180.0, 'brief': 420.0, 'video_summary': 420.0,
-    }
-
-    @model_validator(mode='after')
-    def _complete(self) -> LlmRuntime:
-        for name in ('effort', 'max_tokens', 'timeout_s'):
-            keys = set(getattr(self, name))
-            if keys != set(PURPOSES):
-                raise ValueError(f'llm_runtime.{name} keys {sorted(keys)} != purposes {sorted(PURPOSES)}')
-        unknown = sorted(set(self.cache_read_multiplier) - KNOWN_MODELS)
-        if unknown:
-            raise ValueError(f'cache multipliers for unknown models: {unknown}')
-        try:
-            ZoneInfo(self.ledger_tz)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise ValueError(f'unknown ledger_tz {self.ledger_tz!r}') from exc
-        return self
-
-
-class Runtime(Section):
-    gdelt_time_utc: HHMM = '06:00'
-    theme_metrics_minutes: Minutes = 60
-    health_check_minutes: Minutes = 10
-    health_mail_budget_s: Annotated[float, Field(gt=0, le=150)] = 120.0
-    expires_fraction: Annotated[float, Field(gt=0, le=1)] = 0.8
-    daily_expires_minutes: Minutes = 60
-    brief_retry_minutes: tuple[Minutes, ...] = (30, 60)
-    chain_expires_minutes: Minutes = 10
-    error_chars: Count = 500
-    pending_resend_after_checks: Count = 2
-    linker_max_age_hours: Count = 24
-    embed_mem_arena: bool = False
-
-
-STAGE_TIME_LIMIT_MINUTES: dict[str, int] = {
-    'x': 10, 'news': 15, 'youtube': 20, 'gdelt': 90,
-    'enrich': 20, 'annotate': 30, 'assign_themes': 20, 'discover_themes': 30,
-    'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30,
-    'premarket_brief': 15, 'close_report': 15, 'health': 5,
-    'discord_posts': 10, 'video_summaries': 30, 'video_speech': 90,
-}
-DEFAULT_STAGE_TIME_LIMIT_MINUTES = 15
-SOFT_TIME_LIMIT_MARGIN_S = 60
-
-class TickerCfg(Section):
-    universe_collection: str = 'ticker'
-    min_universe: Count = 500
-    batch_size: Count = 500
-    max_batches: Count = 20
-    max_text_chars: Count = 200_000
-    min_alias_len: Count = 3
-    bare_symbol_min_len: Count = 3
-    shout_upper_ratio: Annotated[float, Field(gt=0, le=1)] = 0.6
-    shout_min_words: Count = 4
-    acronym_max_len: Count = 4
-    zh_cue_window: Count = 6
-    truncated_name_len: Count = 31
-    legal_suffixes: tuple[str, ...] = (
-        'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'companies', 'ltd',
-        'limited', 'plc', 'llc', 'lp', 'l.p', 'n.v', 'nv', 's.a', 'sa', 'ag', 'se', 'holdings',
-        'holding', 'group', 'reit', 'new', 'common', 'stock', 'class', 'a', 'b', 'c', 'and', 'of',
-        '&', 'the')
-    descriptors: tuple[str, ...] = (
-        'technologies', 'technology', 'pharmaceuticals', 'pharmaceutical', 'therapeutics',
-        'biosciences', 'bioscience', 'biotherapeutics', 'biopharma', 'pharma', 'sciences',
-        'systems', 'solutions', 'software', 'semiconductor', 'semiconductors', 'networks',
-        'entertainment', 'communications', 'industries', 'enterprises', 'enterprise', 'brands',
-        'international', 'worldwide', 'global', 'automotive', 'laboratories', 'labs',
-        'interactive', 'platforms', 'media', 'motor', 'motors', 'robotics', 'transportation',
-        'markets', 'computing', 'quantum')
-
-
-class EmbedCfg(Section):
-    """A new ``model`` or ``dim`` needs ``python -m intel.store.rebuild_vectors``."""
-    model: str = 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2'
-    dim: Count = 768
-    text_prefix: str = ''
-    batch_size: Count = 32
-    max_chars: Count = 1000
-    max_tokens: Annotated[int, Field(ge=1, le=512)] = 128
-    cache_dir: str = '~/.cache/miner-intel-models'
-    threads: Annotated[int, Field(ge=0)] = 0
-    qdrant_url: str = 'http://qdrant:6333'
-    qdrant_timeout_s: Count = 30
-    same_story_threshold: Annotated[float, Field(gt=0, le=1)] = 0.62
-    max_per_round: Count = 300
-    centroid_days: Count = 14
-    rebuild_lease_hours: Count = 12
-    item_retention_days: Count = 60
-    max_vector_losses: Count = 3
-
-
-class AnnotateCfg(Section):
-    """Spend is booked when a batch is collected, so the daily cap cannot stop submits made before:
-    ``max_in_flight_items`` does.
-    """
-    max_text_chars: Count = 6000
-    max_age_days: Count = 14
-    batches_per_round: Count = 1
-    error_chars: Count = 300
-    max_in_flight_items: Count = 300
-    slow_batch_hours: Count = 6
-
-
-class StoryClusterCfg(Section):
-    max_per_round: Count = 300
-    search_limit: Count = 20
-    centroid_min: Annotated[float, Field(gt=0, le=1)] = 0.55
-
-
-class EmailCfg(Section):
-    tz: str = 'America/New_York'
-    max_breaking: Count = 10
-    max_top_stories: Count = 10
-    min_story_authors: Count = 2
-    max_videos: Count = 5
-    video_lookback_hours: Count = 48
-    max_themes: Count = 10
-    max_calls: Count = 10
-    max_reasons: Count = 5
-    items_per_story: Count = 3
-    items_scan: Count = 50
-    title_chars: Count = 120
-    text_chars: Count = 280
-    narrative_chars: Count = 600
-    subject_chars: Count = 120
-    prompt_chars: Count = 8000
-    max_html_bytes: Annotated[int, Field(ge=10_000, le=102_000)] = 95_000
-    pending_resend_minutes: Minutes = 20
-    send_window_margin_minutes: Minutes = 60
-
-    @model_validator(mode='after')
-    def _known_tz(self) -> EmailCfg:
-        try:
-            ZoneInfo(self.tz)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise ValueError(f'unknown email.tz {self.tz!r}') from exc
-        return self
-
-
-class DiscordCfg(Section):
-    post_minutes: Minutes = 5
-    lookback_hours: Count = 24
-    max_posts_per_round: Count = 20
-    videos_scan: Count = 200
-    max_messages: Count = 5
-    search_days: Count = 7
-    search_max_words: Count = 8
-    search_timeout_s: Count = 10
-    list_limit: Count = 10
-    heartbeat_minutes: Minutes = 5
+    same_story_threshold: Unit = 0.62
+    centroid_min: Unit = 0.55
 
 
 class BreakingCfg(Section):
     window_minutes: Count = 15
     min_authors: Count = 3
-    burst_lag_minutes: Annotated[int, Field(ge=0)] = 10
-    flash_max_age_minutes: Count = 60
-    rejudge_after_minutes: Count = 120
-    annotation_prefilter: bool = True
-    max_confirms_per_round: Count = 5
-    round_budget_s: Annotated[float, Field(gt=0)] = 90.0
-    rejudge_author_step: Count = 3
-    max_judgments_per_story: Count = 3
-    hold_minutes: Count = 6
-    unconfirmed_fallback: bool = True
     unconfirmed_min_authors: Count = 5
-    unconfirmed_min_families: Count = 2
-    unconfirmed_max_per_hour: Count = 3
-    dedup_hours: Count = 24
-    dedup_max_alerts: Count = 20
-    prompt_max_items: Count = 8
-    prompt_item_chars: Count = 400
-    title_max_chars: Count = 60
-    reason_max_chars: Count = 200
-    payload_max_items: Count = 5
-    update_author_milestones: tuple[Count, ...] = (6, 12, 24)
-    max_updates_per_alert: Count = 5
-    update_hours: Count = 24
-    send_retry_minutes: Count = 30
-    error_chars: Count = 300
-    much_larger_burst_factor: Annotated[float, Field(gt=1)] = 2.0
-
-    @model_validator(mode='after')
-    def _milestones(self) -> BreakingCfg:
-        ms = self.update_author_milestones
-        if list(ms) != sorted(set(ms)):
-            raise ValueError('update_author_milestones must be strictly ascending')
-        return self
 
 
-Cosine = Annotated[float, Field(gt=0, le=1)]
-
-
-class ThemeAssignCfg(Section):
-    max_per_round: Count = 500
-    touched_scan_limit: Count = 5000
-    pending_share: Annotated[float, Field(gt=0, le=1)] = 0.5
-    search_limit: Count = 5
-    assign_threshold: Cosine = 0.58
-    secondary_threshold: Cosine = 0.58
-    max_secondary: Annotated[int, Field(ge=0)] = 2
-    ambiguous_low: Cosine = 0.48
-    keep_margin: Annotated[float, Field(ge=0, lt=1)] = 0.02
-    judge_max_stories: Count = 6
-    judge_calls_per_round: Annotated[int, Field(ge=0)] = 1
-    judge_max_themes: Count = 3
-    judge_items_per_story: Count = 2
-    judge_item_chars: Count = 200
-    judge_theme_chars: Count = 160
-    judge_memory_size: Count = 2000
-    judge_max_defers: Count = 3
-    story_max_items: Count = 200
-    centroid_max_stories: Count = 300
-    seed_weight: Annotated[float, Field(ge=0)] = 3.0
-    merge_threshold: Cosine = 0.9
-    merge_search_limit: Count = 5
-    split_drift: Cosine = 0.7
-    basket_min_stories: Count = 2
-    basket_seed_min_stories: Count = 5
-    dormancy_fetch_hours: Count = 6
-    round_budget_s: Annotated[float, Field(gt=0)] = 120.0
-    maintain_budget_s: Annotated[float, Field(gt=0)] = 120.0
-
-    @model_validator(mode='after')
-    def _ordered(self) -> ThemeAssignCfg:
-        if self.ambiguous_low >= self.assign_threshold:
-            raise ValueError('ambiguous_low must be below assign_threshold')
-        if self.secondary_threshold < self.ambiguous_low:
-            raise ValueError('secondary_threshold must not be below ambiguous_low')
-        return self
-
-
-Share = Annotated[float, Field(gt=0, le=1)]
-
-
-class ThemeDiscoverCfg(Section):
+class ThemeCfg(Section):
+    min_events: Count = 5
+    min_authors: Count = 3
+    min_source_kinds: Count = 2
     min_cluster_size: Annotated[int, Field(ge=2)] = 5
-    min_samples: Count = 3
-    min_cohesion: Share = 0.65
-    max_pool: Count = 3000
-    max_named_per_round: Count = 5
-    reject_overlap: Share = 0.5
-    reject_ttl_hours: Count = 24
-    fail_ttl_hours: Count = 6
-    nearest_themes: Count = 5
-    keywords: Count = 10
-    keyword_min_stories: Count = 2
-    keyword_item_chars: Count = 2000
-    representatives: Count = 5
-    prompt_stories: Count = 20
-    item_chars: Count = 600
-    line_chars: Count = 160
-    basket_min_stories: Count = 1
-    name_max_chars: dict[str, Count] = {'zh': 40, 'en': 80}
-    description_max_chars: Count = 500
-    vector_batch: Count = 512
-    story_items: Count = 50
-    extra_stopwords: list[str] = []
-    round_budget_s: Annotated[float, Field(gt=0)] = 120.0
-
-    @model_validator(mode='after')
-    def _names(self) -> ThemeDiscoverCfg:
-        if set(self.name_max_chars) != {'zh', 'en'}:
-            raise ValueError(f'name_max_chars keys must be zh, en: {sorted(self.name_max_chars)}')
-        return self
-
-
-NonNegative = Annotated[float, Field(ge=0)]
-Positive = Annotated[float, Field(gt=0)]
-Unit = Annotated[float, Field(ge=0, le=1)]
-Hours = Annotated[int, Field(ge=1)]
+    min_cohesion: Unit = 0.65
+    assign_threshold: Unit = 0.58
+    secondary_threshold: Unit = 0.58
+    ambiguous_low: Unit = 0.48
+    merge_threshold: Unit = 0.9
+    split_drift: Unit = 0.7
+    dormant_after_hours: Count = 72
+    basket_max_weight: Annotated[float, Field(gt=0, le=0.25)] = 0.25
 
 
 class AttentionCfg(Section):
@@ -661,42 +100,12 @@ class AttentionCfg(Section):
     big_account_followers: Annotated[int, Field(ge=0)] = 100_000
     short_half_life_hours: Positive = 24.0
     long_half_life_hours: Positive = 168.0
-    min_long_ewma: Positive = 0.05
-    accel_lag_hours: Hours = 24
-    baseline_days: Count = 30
-    min_baseline_days: Count = 7
-    z_std_floor: Positive = 1.0
-    new_author_days: Count = 30
-    min_directional_weight: Positive = 1.0
-    refresh_hours: Hours = 3
-    min_history_days: Annotated[int, Field(ge=0)] = 7
-    reactivated_days: Count = 7
-    gdelt_baseline_days: Count = 90
-    gdelt_min_norm_ratio: Positive = 0.5
-    gdelt_min_baseline_days: Count = 30
-    gdelt_keep_days: Count = 7
-    gdelt_catch_up_days: Count = 3
-    gdelt_failed_runs_noted: Count = 3
-    hourly_keep_days: Count = 63
-
-    @model_validator(mode='after')
-    def _half_lives_ordered(self) -> AttentionCfg:
-        if self.short_half_life_hours >= self.long_half_life_hours:
-            raise ValueError('short_half_life_hours must be below long_half_life_hours')
-        if self.min_history_days > self.baseline_days:
-            raise ValueError('min_history_days must not exceed baseline_days')
-        if self.gdelt_catch_up_days > self.gdelt_keep_days:
-            raise ValueError('gdelt_catch_up_days must not exceed gdelt_keep_days')
-        if self.hourly_keep_days <= 2 * (self.baseline_days + 1):
-            raise ValueError('hourly_keep_days must exceed two trend windows (2 x (baseline_days + 1))')
-        return self
 
 
 class LifecycleCfg(Section):
     fading_min_peak_mentions: Positive = 20.0
     fading_max_ratio: Positive = 0.8
     fading_max_peak_share: Unit = 0.5
-    peak_lookback_days: Count = 14
     crowded_min_age_days: Count = 14
     crowded_min_extreme: Unit = 0.5
     emerging_min_ratio: Positive = 1.5
@@ -704,170 +113,69 @@ class LifecycleCfg(Section):
     emerging_min_diffusion: Unit = 0.3
     mainstream_min_diffusion: Unit = 0.5
     mainstream_min_authors: Count = 10
-    market_tz: str = 'America/New_York'
-
-    @model_validator(mode='after')
-    def _known_zone(self) -> LifecycleCfg:
-        try:
-            ZoneInfo(self.market_tz)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise ValueError(f'unknown market_tz {self.market_tz!r}') from exc
-        return self
 
 
-RISE_TERMS = ('attn_ratio', 'attn_accel', 'diffusion_gain', 'new_authors', 'disagreement', 'rs_turn',
-              'novelty')
-FADE_TERMS = ('decel_from_high', 'saturation', 'bullish_crowding', 'rs_weakening', 'old_high')
+def _sums_to_one(weights: dict[str, float]) -> dict[str, float]:
+    if min(weights.values()) < 0 or abs(sum(weights.values()) - 1.0) > 1e-9:
+        raise ValueError(f'weights must not be negative and must sum to 1: {weights}')
+    return weights
 
 
-def _weights_over(terms: tuple[str, ...]):
-    def check(weights: dict[str, float]) -> dict[str, float]:
-        if set(weights) != set(terms):
-            raise ValueError(f'weights must name exactly {sorted(terms)}, got {sorted(weights)}')
-        if any(w < 0 for w in weights.values()):
-            raise ValueError('weights must not be negative')
-        if abs(sum(weights.values()) - 1.0) > 1e-9:
-            raise ValueError(f'weights must sum to 1, got {sum(weights.values())}')
-        return weights
-    return AfterValidator(check)
+Weights = Annotated[dict[str, float], AfterValidator(_sums_to_one)]
 
 
 class ScoreCfg(Section):
-    rise_weights: Annotated[dict[str, float], _weights_over(RISE_TERMS)] = {
+    rise_weights: Weights = {
         'attn_ratio': 0.25, 'attn_accel': 0.1, 'diffusion_gain': 0.15, 'new_authors': 0.1,
         'disagreement': 0.1, 'rs_turn': 0.2, 'novelty': 0.1}
-    fade_weights: Annotated[dict[str, float], _weights_over(FADE_TERMS)] = {
+    fade_weights: Weights = {
         'decel_from_high': 0.3, 'saturation': 0.2, 'bullish_crowding': 0.2, 'rs_weakening': 0.2,
         'old_high': 0.1}
     ratio_full: Annotated[float, Field(gt=1)] = 3.0
     accel_full: Positive = 1.0
     high_level_mentions: Positive = 100.0
-    diffusion_lag_days: Count = 3
     diffusion_gain_full: Positive = 0.3
     new_author_share_full: Positive = 0.5
     rs_change_full: Positive = 0.05
-    rs_overextended_from: NonNegative = 0.1
+    rs_overextended_from: Unit = 0.1
     rs_overextended_full: Positive = 0.25
     novelty_days: Count = 30
     extreme_from: Annotated[float, Field(ge=0, lt=1)] = 0.3
     decel_full_ratio: Annotated[float, Field(ge=0, lt=1)] = 0.5
     decel_full_peak_share: Annotated[float, Field(ge=0, lt=1)] = 0.3
     old_days: Count = 60
-    max_reasons: Count = 3
-    min_reason_contribution: NonNegative = 0.02
     list_min_score: Unit = 0.3
-
-    @model_validator(mode='after')
-    def _overextension_ordered(self) -> ScoreCfg:
-        if self.rs_overextended_from >= self.rs_overextended_full:
-            raise ValueError('rs_overextended_from must be below rs_overextended_full')
-        return self
-
-
-StageName = Literal['nascent', 'emerging', 'mainstream', 'crowded', 'fading', 'dormant']
 
 
 class CallCfg(Section):
     rise_min_score: Unit = 0.5
     fade_min_score: Unit = 0.5
-    rise_stages: tuple[StageName, ...] = (ThemeStage.EMERGING.value,)
-    fade_stages: tuple[StageName, ...] = (ThemeStage.CROWDED.value, ThemeStage.FADING.value)
-    grade_grace_sessions: Annotated[int, Field(ge=0)] = 2
-    max_grade_age_days: Count = 60
+    rise_stages: tuple[StageName, ...] = ('emerging',)
+    fade_stages: tuple[StageName, ...] = ('crowded', 'fading')
     stage_call_cooldown_sessions: Annotated[int, Field(ge=0)] = 5
-
-
-class AfterCloseCfg(Section):
-    retry_minutes: Minutes = 30
-    last_run_time: HHMM = '22:15'
-    min_bar_coverage: Unit = 0.95
-    final_time: HHMM = '21:45'
-    catch_up_sessions: Count = 5
-
-
-class ReplayCfg(Section):
-    share_scale: Positive = 100_000.0
-    horizons: tuple[Count, ...] = (5, 20)
-    block_horizons: Count = 2
-    confidence: Annotated[float, Field(gt=0, lt=1)] = 0.95
-    sweep_emerging_min_ratio: tuple[Positive, ...] = (1.2, 1.5, 2.0, 2.5, 3.0)
-    sweep_rise_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
-    sweep_fading_max_ratio: tuple[Positive, ...] = (0.6, 0.7, 0.8, 0.9)
-    sweep_fade_min_score: tuple[Unit, ...] = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
-    min_suggest_calls: Count = 30
-    min_suggest_blocks: Count = 6
-    min_ratio_days: Annotated[float, Field(gt=0, le=1)] = 0.5
-    streak_gap_sessions: Count = 5
-    suggest_horizon: Count = 20
-
-    @model_validator(mode='after')
-    def _suggest_horizon_graded(self) -> ReplayCfg:
-        if self.suggest_horizon not in self.horizons:
-            raise ValueError('suggest_horizon must be one of horizons')
-        return self
 
 
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
     llm: Llm = Llm()
+    speech: SpeechCfg = SpeechCfg()
     story: StoryCfg = StoryCfg()
-    theme: ThemeCfg = ThemeCfg()
-    health: Health = Health()
-    news: NewsCfg = NewsCfg()
-    youtube: YoutubeCfg = YoutubeCfg()
-    videos: VideosCfg = VideosCfg()
-    x: XCfg = XCfg()
-    price: PriceCfg = PriceCfg()
-    llm_runtime: LlmRuntime = LlmRuntime()
-    runtime: Runtime = Runtime()
-    tickers: TickerCfg = TickerCfg()
-    embed: EmbedCfg = EmbedCfg()
-    annotate: AnnotateCfg = AnnotateCfg()
-    stories: StoryClusterCfg = StoryClusterCfg()
-    email: EmailCfg = EmailCfg()
-    discord: DiscordCfg = DiscordCfg()
     breaking: BreakingCfg = BreakingCfg()
-    theme_assign: ThemeAssignCfg = ThemeAssignCfg()
-    discover: ThemeDiscoverCfg = ThemeDiscoverCfg()
+    theme: ThemeCfg = ThemeCfg()
     attention: AttentionCfg = AttentionCfg()
     lifecycle: LifecycleCfg = LifecycleCfg()
     scores: ScoreCfg = ScoreCfg()
     calls: CallCfg = CallCfg()
-    after_close: AfterCloseCfg = AfterCloseCfg()
-    replay: ReplayCfg = ReplayCfg()
-
-    def evening_runs(self) -> list[str]:
-        first, last = self.cadence.after_close_time, self.after_close.last_run_time
-        start, end = (int(t[:2]) * 60 + int(t[3:]) for t in (first, last))
-        return [*(f'{t // 60:02d}:{t % 60:02d}' for t in range(start, end, self.after_close.retry_minutes)), last]
 
     @model_validator(mode='after')
-    def _evening_in_order(self) -> IntelSettings:
-        first, final, last = self.cadence.after_close_time, self.after_close.final_time, self.after_close.last_run_time
-        if not first <= final <= last:
-            raise ValueError(f'cadence.after_close_time ({first}) <= after_close.final_time ({final}) <= '
-                             f'after_close.last_run_time ({last}) must hold')
-        return self
-
-    @model_validator(mode='after')
-    def _mail_retries_end_before_midnight(self) -> IntelSettings:
-        longest = max(self.runtime.brief_retry_minutes, default=0)
-        for name, hhmm in (('cadence.brief_time', self.cadence.brief_time),
-                           ('after_close.last_run_time', self.after_close.last_run_time)):
-            if int(hhmm[:2]) * 60 + int(hhmm[3:]) + longest >= 24 * 60:
-                raise ValueError(f'{name} ({hhmm}) + the last of runtime.brief_retry_minutes ({longest}) crosses midnight')
-        return self
-
-    @model_validator(mode='after')
-    def _item_vectors_outlive_their_readers(self) -> IntelSettings:
-        keep_hours = self.embed.item_retention_days * 24
-        readers = {'story.window_hours': self.story.window_hours,
-                   'embed.centroid_days': self.embed.centroid_days * 24,
-                   'theme.discover_window_days': self.theme.discover_window_days * 24,
-                   'theme.basket_window_days': self.theme.basket_window_days * 24}
-        too_long = sorted(name for name, hours in readers.items() if hours >= keep_hours)
-        if too_long:
-            raise ValueError(f'embed.item_retention_days must exceed {too_long}')
+    def _in_order(self) -> IntelSettings:
+        pairs = {'cadence.x_peak hours': (self.cadence.x_peak_start_hour, self.cadence.x_peak_end_hour),
+                 'theme.ambiguous_low, assign_threshold': (self.theme.ambiguous_low, self.theme.assign_threshold),
+                 'attention half lives': (self.attention.short_half_life_hours, self.attention.long_half_life_hours),
+                 'scores.rs_overextended': (self.scores.rs_overextended_from, self.scores.rs_overextended_full)}
+        wrong = [name for name, (low, high) in pairs.items() if low >= high]
+        if wrong:
+            raise ValueError(f'the first value must be below the second: {wrong}')
         return self
 
 

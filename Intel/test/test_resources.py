@@ -2,31 +2,31 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from intel.config import DEFAULTS
+from intel.contracts import RoundResult
+from intel.process.tickers import MIN_UNIVERSE
 from intel.tasks import _resources as res
+from intel.tasks import process
 
 NOW = datetime(2026, 12, 13, 15, 0)
 
 
-class FakeStore:
-    def __init__(self, fail_ensure=0):
-        self.ensured = 0
-        self.closed = False
-        self.fail_ensure = fail_ensure
-        self.client = self
+class Store:
+    closed = False
+
+    def __init__(self, broken=False):
+        self.broken = broken
 
     def ensure_collections(self):
-        if self.fail_ensure:
-            self.fail_ensure -= 1
+        if self.broken:
             raise ConnectionError('qdrant down')
-        self.ensured += 1
 
     def close(self):
         self.closed = True
 
 
-class FullLinker:
-    symbols = set(range(DEFAULTS.tickers.min_universe))
+class Linker:
+    def __init__(self, size=MIN_UNIVERSE):
+        self.symbols = set(range(size))
 
 
 class ResourcesTest(unittest.TestCase):
@@ -34,74 +34,39 @@ class ResourcesTest(unittest.TestCase):
         res.reset()
         self.addCleanup(res.reset)
 
-    def test_embedder_rebuilt_in_a_forked_child_and_on_config_change(self):
-        made = []
-
-        def factory(cfg):
-            made.append(cfg)
-            return object()
-
-        first = res.embedder(DEFAULTS.embed, factory=factory)
+    def test_a_forked_child_builds_its_own(self):
+        first = res.embedder(object)
+        self.assertIs(res.embedder(object), first)
         with patch.object(res.os, 'getpid', return_value=-1):
-            self.assertIsNot(res.embedder(DEFAULTS.embed, factory=factory), first)
-        other = DEFAULTS.embed.model_copy(update={'cache_dir': '/elsewhere'})
-        res.embedder(other, factory=factory)
-        self.assertEqual(len(made), 3)
+            self.assertIsNot(res.embedder(object), first)
 
-    def test_embedder_kept_when_only_non_model_fields_change(self):
-        first = res.embedder(DEFAULTS.embed)
-        for field, value in (('same_story_threshold', 0.7), ('batch_size', 16),
-                             ('max_per_round', 50), ('qdrant_url', 'http://other:6333')):
-            cfg = DEFAULTS.embed.model_copy(update={field: value})
-            self.assertIs(res.embedder(cfg), first, field)
-            self.assertEqual(first.cfg, cfg)
-        for field, value in (('model', 'other/model'), ('cache_dir', '/x'), ('threads', 2),
-                             ('max_tokens', 256), ('dim', 384)):
-            res.reset()
-            first = res.embedder(DEFAULTS.embed)
-            cfg = DEFAULTS.embed.model_copy(update={field: value})
-            self.assertIsNot(res.embedder(cfg), first, field)
-
-    def test_vector_store_retried_after_ensure_failure(self):
-        stores = [FakeStore(fail_ensure=1), FakeStore()]
+    def test_a_store_that_does_not_answer_is_closed_and_not_kept(self):
+        broken, good = Store(broken=True), Store()
         with self.assertRaises(ConnectionError):
-            res.vector_store(DEFAULTS.embed, connect=lambda *a: stores[0])
-        self.assertTrue(stores[0].closed)
-        got = res.vector_store(DEFAULTS.embed, connect=lambda *a: stores[1])
-        self.assertIs(got, stores[1])
-        self.assertEqual(got.ensured, 1)
+            res.vector_store(lambda: broken)
+        self.assertTrue(broken.closed)
+        self.assertIs(res.vector_store(lambda: good), good)
 
-    def test_linker_rebuilt_after_max_age(self):
-        built = []
+    def test_a_failed_embedding_round_reconnects_next_time(self):
+        for outcome in ({'return_value': RoundResult(ok=False)}, {'side_effect': ConnectionError('restarted')}):
+            store = res.vector_store(Store)
+            with patch('intel.process.embed.embed_pending', **outcome), patch.object(res, 'embedder'):
+                try:
+                    process.embed('db', None)
+                except ConnectionError:
+                    pass
+            self.assertTrue(store.closed)
+            self.assertIsNot(res.vector_store(Store), store)
 
-        def build(db, cfg):
-            built.append(cfg)
-            return FullLinker()
-
-        age = timedelta(hours=DEFAULTS.runtime.linker_max_age_hours)
-        first = res.linker('db', DEFAULTS, now=NOW, build=build)
-        self.assertIs(res.linker('db', DEFAULTS, now=NOW + age, build=build), first)
-        second = res.linker('db', DEFAULTS, now=NOW + age + timedelta(seconds=1), build=build)
-        self.assertIsNot(second, first)
-        self.assertEqual(built, [DEFAULTS.tickers, DEFAULTS.tickers])
-
-    def test_too_small_universe_not_kept(self):
-        sizes = [3, DEFAULTS.tickers.min_universe]
-        built = []
-
-        class Linker:
-            def __init__(self, n):
-                self.symbols = set(range(n))
-
-        def build(db, cfg):
-            built.append(1)
-            return Linker(sizes[len(built) - 1])
-
-        small = res.linker('db', DEFAULTS, now=NOW, build=build)
-        full = res.linker('db', DEFAULTS, now=NOW, build=build)
-        self.assertIsNot(full, small)
-        self.assertIs(res.linker('db', DEFAULTS, now=NOW, build=build), full)
-        self.assertEqual(len(built), 2)
+    def test_the_linker_is_rebuilt_daily_and_a_small_universe_is_not_kept(self):
+        def linker(at, size=MIN_UNIVERSE):
+            with patch.object(res, 'utcnow', return_value=at):
+                return res.linker('db', lambda db: Linker(size))
+        small = linker(NOW, size=3)
+        first = linker(NOW)
+        self.assertIsNot(first, small)
+        self.assertIs(linker(NOW + res.LINKER_MAX_AGE), first)
+        self.assertIsNot(linker(NOW + res.LINKER_MAX_AGE + timedelta(seconds=1)), first)
 
 
 if __name__ == '__main__':

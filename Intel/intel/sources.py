@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 from collections.abc import Callable, Sequence
@@ -9,10 +8,10 @@ from collections.abc import Callable, Sequence
 import requests
 from pymongo.database import Database
 
-from intel.config import DEFAULTS, IntelSettings, load_settings
-from intel.config.defaults import NewsCfg
 from intel.contracts import Source, SourceKind, utcnow
-from intel.store import ensure_indexes, find, get, insert_new, intel_db, set_fields
+from intel.feeds import DEFAULT_FEEDS
+from intel.fetch import fetch
+from intel.store import connect_for_command, find, get, insert_new, set_fields
 
 _PREFIX = {SourceKind.X_LIST: 'xlist', SourceKind.X_ACCOUNT: 'x', SourceKind.YOUTUBE: 'yt',
            SourceKind.RSS: 'rss'}
@@ -52,8 +51,7 @@ def source_key(kind: SourceKind | str, ident: str) -> str:
 
 
 def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = '', url: str = '',
-               flash: bool | None = None, languages: list[str] | None = None,
-               settings: IntelSettings = DEFAULTS) -> Source:
+               flash: bool = False, languages: list[str] | None = None) -> Source:
     value = _kind(kind)
     key = source_key(value, ident)
     if value == SourceKind.RSS and url and not url.startswith(('http://', 'https://')):
@@ -61,8 +59,6 @@ def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = 
     if get(db, Source, key=key) is None:
         if value == SourceKind.RSS and not url:
             raise ValueError('an rss source needs a url')
-        if flash is None:
-            flash = settings.news.rss_flash_default if value == SourceKind.RSS else False
         insert_new(db, [Source(key=key, kind=value, name=name or ident.strip(), url=url,
                                flash=flash, languages=languages or [], added_at=utcnow())])
     else:
@@ -113,10 +109,10 @@ def enabled_sources(db: Database, kind: SourceKind | str) -> list[Source]:
                 sort=[('added_at', 1), ('key', 1)])
 
 
-def seed_defaults(db: Database, settings: IntelSettings) -> list[str]:
+def seed_defaults(db: Database) -> list[str]:
     now = utcnow()
-    missing = [Source(key=source_key(SourceKind.RSS, slug), kind=SourceKind.RSS, added_at=now, **feed.model_dump())
-               for slug, feed in settings.news.default_feeds.items()
+    missing = [Source(key=source_key(SourceKind.RSS, slug), kind=SourceKind.RSS, added_at=now, **feed)
+               for slug, feed in DEFAULT_FEEDS.items()
                if get(db, Source, key=f'rss:{slug}') is None]
     insert_new(db, missing)
     return [s.key for s in missing]
@@ -127,11 +123,9 @@ def parse_channel_id(html: str) -> str | None:
     return match.group(1) if match else None
 
 
-def resolve_youtube_channel(handle: str, cfg: NewsCfg, get: Callable = requests.get) -> str:
-    resp = get(cfg.youtube_handle_url.format(handle.strip().lstrip('@')), timeout=cfg.timeout_s,
-               headers={'User-Agent': cfg.user_agent})
-    resp.raise_for_status()
-    channel_id = parse_channel_id(resp.text)
+def resolve_youtube_channel(handle: str, fetch: Callable[[str], bytes] = fetch) -> str:
+    page = fetch(f"https://www.youtube.com/@{handle.strip().lstrip('@')}")
+    channel_id = parse_channel_id(page.decode(errors='replace'))
     if channel_id is None:
         raise ValueError(f'no channel id found for {handle!r}')
     return channel_id
@@ -184,17 +178,17 @@ def _print_sources(rows: Sequence[Source]) -> None:
     print(f'{len(rows)} source(s)')
 
 
-def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int:
+def _run(args: argparse.Namespace, db: Database) -> int:
     added = None
     match args.cmd:
         case 'list':
             _print_sources(list_sources(db, args.kind))
         case 'seed':
-            keys = seed_defaults(db, settings)
+            keys = seed_defaults(db)
             print(f'seeded {len(keys)} feed(s): {", ".join(keys) or "-"}')
         case 'add-rss':
             added = add_source(db, SourceKind.RSS, args.slug, name=args.name, url=args.url,
-                               flash=True if args.flash else None, settings=settings)
+                               flash=args.flash)
         case 'add-xlist':
             added = add_source(db, SourceKind.X_LIST, args.ident, name=args.name)
         case 'add-x':
@@ -204,7 +198,7 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
             ident, name = args.ident, args.name
             if ident.startswith('@'):
                 handle = ident
-                ident = resolve_youtube_channel(handle, settings.news)
+                ident = resolve_youtube_channel(handle)
                 if not name and get(db, Source, key=source_key(SourceKind.YOUTUBE, ident)) is None:
                     name = handle
             langs = [x.strip() for x in args.lang.split(',') if x.strip()]
@@ -226,29 +220,10 @@ def _run(args: argparse.Namespace, db: Database, settings: IntelSettings) -> int
     return 0
 
 
-def _connect(write: bool) -> tuple[Database, IntelSettings]:
-    import detonator
-    name, host, port = detonator.resolve_mongo_connection()
-    print(f'intel sources: database {name}@{host}:{port}', file=sys.stderr)
-    explicit = 'MONGO_HOST' in os.environ or 'MONGO_PORT' in os.environ
-    if os.environ.get('RUNTIME_ENV', 'DEV') != 'PROD' and port == 27017 and not explicit:
-        raise ValueError('refusing port 27017 outside RUNTIME_ENV=PROD (production server); '
-                         'use docker exec miner-intel ..., or set MONGO_HOST/MONGO_PORT')
-    detonator.make_db_connection()
-    db = intel_db()
-    if write:
-        ensure_indexes(db)
-    return db, load_settings(db)
-
-
 def main(argv: Sequence[str] | None = None, db: Database | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if db is None:
-            db, settings = _connect(write=args.cmd != 'list')
-        else:
-            settings = load_settings(db)
-        return _run(args, db, settings)
+        return _run(args, connect_for_command(indexes=args.cmd != 'list') if db is None else db)
     except (ValueError, requests.RequestException) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1

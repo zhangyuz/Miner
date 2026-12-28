@@ -1,6 +1,7 @@
+from __future__ import annotations
+
 import json
 import os
-import random
 import unittest
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -13,16 +14,20 @@ from anthropic.types.beta import BetaMessage
 from anthropic.types.messages import MessageBatch, MessageBatchIndividualResponse
 from pydantic import BaseModel
 
-from intel.config import DEFAULTS, save_overrides
+from intel.config import DEFAULTS
 from intel.contracts import Item, LlmBatch, LlmUsage, utcnow
-from intel.llm import claude, make_client, prompts
-from intel.llm.base import Outcome, decode_custom_id, encode_custom_id
+from intel.llm import claude, prompts
+from intel.llm.base import Outcome, encode_custom_id
+from intel.llm.claude import BATCH_CLOCK_SKEW, BATCH_GIVE_UP_HOURS, REQUEST_TIMEOUT_S, RESULTS_GIVE_UP_HOURS
 from intel.llm.schemas import AnnotationOut
 from intel.store import find, get, insert_new
 
 from _intel_testdb import IntelDbTestCase
 
-OPUS, HAIKU = 'claude-opus-5-5', 'claude-haiku-5-5'
+OPUS, HAIKU, FALLBACK = 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-opus-4-8'
+MINUTE, HOUR = timedelta(minutes=1), timedelta(hours=1)
+CREATION_WINDOW = timedelta(seconds=REQUEST_TIMEOUT_S) + BATCH_CLOCK_SKEW
+OK, FAILED, RATE_LIMITED = Outcome.OK, Outcome.FAILED, Outcome.RATE_LIMITED
 
 
 class Verdict(BaseModel):
@@ -30,609 +35,344 @@ class Verdict(BaseModel):
     reason: str
 
 
-ANN = {'lang': 'en', 'market_relevant': True, 'event_type': 'guidance', 'stance': 'bullish',
-       'is_fact': True, 'breaking_candidate': False, 'summary_zh': '英伟达上调指引。',
-       'entities': ['Nvidia'], 'tickers': [{'symbol': 'NVDA', 'stance': 'bullish'}]}
+VERDICT = '{"new_event": true, "reason": "first report"}'
+ANNOTATION = json.dumps({'lang': 'en', 'market_relevant': True, 'event_type': 'guidance', 'stance': 'bullish',
+                         'is_fact': True, 'breaking_candidate': False, 'summary_zh': '英伟达上调指引。',
+                         'entities': ['Nvidia'], 'tickers': [{'symbol': 'NVDA', 'stance': 'bullish'}]})
 
 
-def _usage(inp=100, out=50, read=0, write=0):
-    return {'input_tokens': inp, 'output_tokens': out, 'cache_read_input_tokens': read,
-            'cache_creation_input_tokens': write}
+def tokens(given=100, written=50, read=0) -> dict:
+    return {'input_tokens': given, 'output_tokens': written, 'cache_read_input_tokens': read,
+            'cache_creation_input_tokens': 0}
 
 
-def _beta_msg(content, stop='end_turn', model=OPUS, category=None, usage=None):
-    if isinstance(content, str):
-        content = [{'type': 'text', 'text': content}]
-    details = {'type': 'refusal', 'category': category} if stop == 'refusal' else None
-    return BetaMessage.model_validate({
-        'id': 'msg_1', 'type': 'message', 'role': 'assistant', 'model': model, 'content': content,
-        'stop_reason': stop, 'stop_details': details, 'usage': usage or _usage()})
-
-
-def _msg(content, stop='end_turn', model=HAIKU, usage=None):
-    if isinstance(content, str):
-        content = [{'type': 'text', 'text': content}]
-    return {'id': 'msg_b', 'type': 'message', 'role': 'assistant', 'model': model,
-            'content': content, 'stop_reason': stop,
+def message(content, stop='end_turn', model=OPUS, usage=None) -> dict:
+    return {'id': 'msg_1', 'type': 'message', 'role': 'assistant', 'model': model, 'stop_reason': stop,
+            'content': [{'type': 'text', 'text': content}] if isinstance(content, str) else content,
             'stop_details': {'type': 'refusal', 'category': 'cyber'} if stop == 'refusal' else None,
-            'usage': usage or _usage()}
+            'usage': usage or tokens()}
 
 
-def _entry(item_id, result):
+def reply(*args, **kwargs) -> BetaMessage:
+    return BetaMessage.model_validate(message(*args, **kwargs))
+
+
+def result(item_id: str, content=ANNOTATION, stop='end_turn') -> MessageBatchIndividualResponse:
+    return MessageBatchIndividualResponse.model_validate({'custom_id': encode_custom_id(item_id), 'result': {
+        'type': 'succeeded', 'message': message(content, stop, HAIKU)}})
+
+
+def unsuccessful(item_id: str, kind: str, error: str = '') -> MessageBatchIndividualResponse:
+    detail = {'error': {'type': 'error', 'error': {'type': error, 'message': 'x'}}} if error else {}
     return MessageBatchIndividualResponse.model_validate(
-        {'custom_id': encode_custom_id(item_id), 'result': result})
+        {'custom_id': encode_custom_id(item_id), 'result': {'type': kind, **detail}})
 
 
-def _batch(status, batch_id='msgbatch_1', ended_at=datetime(2026, 12, 13, 15, 0)):
-    now = f'{ended_at.isoformat()}Z'
+def batch(batch_id: str, status='in_progress', created_at=None, size=0) -> MessageBatch:
+    at = f'{(created_at or utcnow()).isoformat()}Z'
     return MessageBatch.model_validate({
-        'id': batch_id, 'type': 'message_batch', 'processing_status': status, 'created_at': now,
-        'expires_at': '2026-12-14T15:00:00Z', 'ended_at': now if status == 'ended' else None,
-        'request_counts': {'canceled': 0, 'errored': 0, 'expired': 0, 'processing': 0,
-                           'succeeded': 0}})
+        'id': batch_id, 'type': 'message_batch', 'processing_status': status, 'created_at': at,
+        'expires_at': '2099-01-01T00:00:00Z', 'ended_at': at if status == 'ended' else None,
+        'request_counts': {'canceled': 0, 'errored': 0, 'expired': 0, 'processing': size, 'succeeded': 0}})
 
 
-def _http_error(cls, status, kind, retry_after=None, message='x'):
-    headers = {'retry-after': str(retry_after)} if retry_after else {}
+def http_error(cls, status: int, kind: str, text='x', headers=None):
     response = httpx2.Response(status, headers=headers,
                                request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
-    return cls('error', response=response, body={'type': 'error', 'error': {'type': kind,
-                                                                             'message': message}})
+    return cls('error', response=response, body={'type': 'error', 'error': {'type': kind, 'message': text}})
 
 
-class StubSdk:
-    def __init__(self):
-        self.calls = []
-        self.replies = []
-        self.batch_replies = []
-        self.retrieve_replies = []
-        self.results_replies = []
-        self.list_replies = []
-        self.options = []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._call('create', self.replies)))
-        self.messages = SimpleNamespace(batches=SimpleNamespace(
-            create=self._call('batch_create', self.batch_replies),
-            retrieve=self._call('retrieve', self.retrieve_replies),
-            results=self._call('results', self.results_replies),
-            list=self._call('list', self.list_replies)))
-
-    def with_options(self, **kwargs):
-        self.options.append(kwargs)
-        return self
-
-    def _call(self, name, queue):
-        def call(*args, **kwargs):
-            self.calls.append((name, args, kwargs))
-            reply = queue.pop(0)
-            if isinstance(reply, Exception):
-                raise reply
-            return reply
-        return call
-
-    def named(self, name):
-        return [c for c in self.calls if c[0] == name]
+TIMEOUT = anthropic.APITimeoutError(request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
+TOO_MANY = http_error(anthropic.RateLimitError, 429, 'rate_limit_error', headers={'retry-after': '120'})
+DOWN = http_error(anthropic.InternalServerError, 500, 'api_error')
+UNKNOWN = http_error(anthropic.NotFoundError, 404, 'not_found_error')
 
 
-def _item(item_id, text='$NVDA guidance raised'):
-    return Item(item_id=item_id, kind={'x': 'tweet', 'rss': 'news', 'yt': 'video'}[
-        item_id.split(':')[0]], source_key='x:someone', author='someone',
-        published_at=datetime(2026, 12, 13, 14, 30), fetched_at=datetime(2026, 12, 13, 14, 31),
-        text=text)
+def item(item_id: str) -> Item:
+    return Item(item_id=item_id, kind='tweet', source_key='x:someone', author='someone', text='$NVDA guidance raised',
+                published_at=datetime(2026, 12, 13, 14, 30), fetched_at=datetime(2026, 12, 13, 14, 31))
 
 
 class ClaudeTestCase(IntelDbTestCase):
     def setUp(self):
         super().setUp()
-        self.sdk = StubSdk()
-        self.client = claude.ClaudeClient(self.db, DEFAULTS, sdk=self.sdk)
+        self.new_client()
 
-    def usage_rows(self):
-        return find(self.db, LlmUsage, {})
-
-
-class AvailabilityTest(ClaudeTestCase):
-    def test_unavailable_without_key(self):
-        with mock.patch.dict(os.environ, {}, clear=True):
-            client = claude.ClaudeClient(self.db, DEFAULTS)
-        self.assertFalse(client.available)
-        res = client.generate('brief', Verdict, 'p', system='s')
-        self.assertEqual(res.outcome, Outcome.UNAVAILABLE)
-        self.assertEqual(client.submit_annotations([_item('x:1')]).outcome, Outcome.UNAVAILABLE)
-        self.assertEqual(client.collect_annotations(), [])
-
-    def test_sdk_client_has_a_short_timeout_and_few_retries(self):
+    def new_client(self, **caps):
+        limits = DEFAULTS.llm.daily_usd_caps.model_copy(update=caps)
+        settings = DEFAULTS.model_copy(update={'llm': DEFAULTS.llm.model_copy(update={'daily_usd_caps': limits})})
         with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
                 mock.patch.object(claude.anthropic, 'Anthropic') as built:
-            claude.ClaudeClient(self.db, DEFAULTS)
-        built.assert_called_once_with(timeout=DEFAULTS.llm_runtime.request_timeout_s,
-                                      max_retries=DEFAULTS.llm_runtime.sdk_max_retries)
-        self.assertLessEqual(DEFAULTS.llm_runtime.request_timeout_s, 90)
+            self.client = claude.ClaudeClient(self.db, settings)
+        self.assertLessEqual(built.call_args.kwargs['timeout'], 90)
+        self.sdk = built.return_value
+        self.create = self.sdk.with_options.return_value.beta.messages.create
+        self.send_batch = self.sdk.with_options.return_value.messages.batches.create
+        self.batches = self.sdk.messages.batches
+        self.batches.list.return_value = []
+        self.batches.results.return_value = []
 
-    def test_unknown_purpose_raises(self):
-        with self.assertRaises(ValueError):
-            self.client.generate('gossip', Verdict, 'p', system='s')
+    def generate(self, purpose='brief', prompt='p'):
+        return self.client.generate(purpose, Verdict, prompt, system='SYS')
 
-    def test_unknown_provider(self):
-        settings = save_overrides(self.db, {'llm': {'provider': 'gemini'}})
-        with self.assertRaises(ValueError):
-            make_client(self.db, settings)
+    def booked(self) -> list[LlmUsage]:
+        return find(self.db, LlmUsage, {})
+
+    def record(self, batch_id: str, *item_ids: str, age=10 * MINUTE, status='in_progress', ended_age=None):
+        now = utcnow()
+        insert_new(self.db, [LlmBatch(batch_id=batch_id, purpose='annotate', model=HAIKU, status=status,
+                                      custom_ids=[encode_custom_id(i) for i in item_ids], submitted_at=now - age,
+                                      ended_at=None if ended_age is None else now - ended_age)])
+
+    def recorded(self) -> dict[str, str]:
+        return {rec.batch_id.split(':')[0]: rec.status for rec in find(self.db, LlmBatch, {})}
 
 
 class GenerateTest(ClaudeTestCase):
-    def test_generate_ok_request_shape(self):
-        self.sdk.replies.append(_beta_msg('{"new_event": true, "reason": "first report"}',
-                                          usage=_usage(1000, 200, read=3000, write=0)))
-        res = self.client.generate('breaking_confirm', Verdict, 'is this new?', system='SYS')
-        self.assertEqual(res.outcome, Outcome.OK)
-        self.assertEqual(res.value, Verdict(new_event=True, reason='first report'))
-        (_, _, kw), = self.sdk.named('create')
-        self.assertEqual(kw['model'], OPUS)
-        self.assertEqual(kw['max_tokens'], DEFAULTS.llm_runtime.max_tokens['breaking_confirm'])
-        self.assertEqual(kw['system'], [{'type': 'text', 'text': 'SYS',
-                                         'cache_control': {'type': 'ephemeral'}}])
-        self.assertEqual(kw['messages'], [{'role': 'user', 'content': 'is this new?'}])
-        self.assertEqual(kw['output_config'], {
-            'effort': 'medium', 'format': {'type': 'json_schema',
-                                           'schema': transform_schema(Verdict)}})
-        self.assertEqual(kw['betas'], ['server-side-fallback-2026-07-01'])
-        self.assertEqual(kw['fallbacks'], 'default')
-        self.assertNotIn('thinking', kw)
-        self.assertNotIn('temperature', kw)
-        row, = self.usage_rows()
+    def test_an_answer_and_what_it_cost(self):
+        self.create.return_value = reply(VERDICT, usage=tokens(1000, 200, read=3000))
+        got = self.generate('breaking_confirm', 'is this new?')
+        self.assertEqual((got.outcome, got.value), (OK, Verdict(new_event=True, reason='first report')))
+        sent = self.create.call_args.kwargs
+        self.assertEqual((sent['model'], sent['fallbacks'], sent['betas'], sent['messages']),
+                         (OPUS, 'default', [claude.FALLBACK_BETA], [{'role': 'user', 'content': 'is this new?'}]))
+        self.assertEqual(sent['system'], [{'type': 'text', 'text': 'SYS', 'cache_control': {'type': 'ephemeral'}}])
+        self.assertEqual(sent['output_config'], {'effort': 'medium', 'format': {'type': 'json_schema',
+                                                                                'schema': transform_schema(Verdict)}})
+        row, = self.booked()
         self.assertEqual((row.purpose, row.model, row.calls, row.input_tokens, row.cache_read_tokens),
                          ('breaking_confirm', OPUS, 1, 1000, 3000))
-        self.assertAlmostEqual(row.usd, (1000 * 4 + 200 * 20 + 3000 * 4 * 0.05) / 1e6)
-        self.assertAlmostEqual(res.usd, row.usd)
+        self.assertAlmostEqual(row.usd, (1000 * 4 + 200 * 20 + 3000 * 0.2) / 1e6)
+        self.assertAlmostEqual(got.usd, row.usd)
 
-    def test_refusal(self):
-        self.sdk.replies.append(_beta_msg('I cannot', stop='refusal', category='cyber'))
-        res = self.client.generate('brief', Verdict, 'p', system='s')
-        self.assertEqual(res.outcome, Outcome.REFUSED)
-        self.assertEqual(res.refusal_category, 'cyber')
-        self.assertIsNone(res.value)
-        self.assertEqual(len(self.usage_rows()), 1)
+    def test_a_request_that_costs_money_is_never_repeated_by_the_sdk(self):
+        self.sdk.with_options.assert_called_once_with(max_retries=0)
 
-    def test_fallback_iterations_booked_per_model(self):
-        content = [{'type': 'fallback', 'from': {'model': OPUS}, 'to': {'model': 'claude-opus-4-8'},
-                    'trigger': {'type': 'refusal', 'category': None}},
-                   {'type': 'text', 'text': '{"new_event": false, "reason": "r"}'}]
-        usage = {**_usage(2200, 400), 'iterations': [
-            {'type': 'message', 'model': OPUS, 'input_tokens': 1000, 'output_tokens': 100,
-             'cache_read_input_tokens': 0, 'cache_creation_input_tokens': 0},
-            {'type': 'fallback_message', 'model': 'claude-opus-4-8', 'input_tokens': 1200,
-             'output_tokens': 300, 'cache_read_input_tokens': 0, 'cache_creation_input_tokens': 0}]}
-        self.sdk.replies.append(_beta_msg(content, model='claude-opus-4-8', usage=usage))
-        res = self.client.generate('brief', Verdict, 'p', system='s')
-        self.assertTrue(res.ok)
-        rows = {r.model: r for r in self.usage_rows()}
-        self.assertEqual({m: (r.input_tokens, r.output_tokens) for m, r in rows.items()},
-                         {OPUS: (1000, 100), 'claude-opus-4-8': (1200, 300)})
-        self.assertAlmostEqual(rows['claude-opus-4-8'].usd, (1200 * 4 + 300 * 20) / 1e6)
-        self.assertEqual((res.usage.input_tokens, res.usage.output_tokens), (2200, 400))
-        self.assertAlmostEqual(res.usd, sum(r.usd for r in rows.values()))
+    def test_an_unusable_answer_is_paid_for_too(self):
+        for n, (content, stop, outcome) in enumerate((('I cannot', 'refusal', Outcome.REFUSED),
+                                                      ('{"new', 'max_tokens', Outcome.TRUNCATED),
+                                                      ('{"reason": 1}', 'end_turn', FAILED)), 1):
+            self.create.return_value = reply(content, stop)
+            got = self.generate()
+            self.assertEqual((got.outcome, got.value, self.booked()[0].calls), (outcome, None, n))
 
-    def test_summarize_wraps_document(self):
-        self.sdk.replies.append(_beta_msg('{"new_event": false, "reason": "r"}'))
-        res = self.client.summarize('video_summary', Verdict, 'long transcript')
-        self.assertTrue(res.ok)
-        (_, _, kw), = self.sdk.named('create')
-        self.assertEqual(kw['system'][0]['text'], prompts.SUMMARY_SYSTEM)
-        self.assertEqual(kw['messages'][0]['content'], prompts.summarize_user('long transcript'))
+    def test_a_fallback_is_booked_for_each_model(self):
+        parts = [{'type': 'message', 'model': OPUS, **tokens(1000, 100)},
+                 {'type': 'fallback_message', 'model': FALLBACK, **tokens(1200, 300)}]
+        content = [{'type': 'text', 'text': 'I cannot'},
+                   {'type': 'fallback', 'from': {'model': OPUS}, 'to': {'model': FALLBACK},
+                    'trigger': {'type': 'refusal', 'category': None}}, {'type': 'text', 'text': VERDICT}]
+        self.create.return_value = reply(content, model=FALLBACK, usage={**tokens(2200, 400), 'iterations': parts})
+        got = self.generate()
+        self.assertEqual((got.outcome, got.model, got.usage.input_tokens), (OK, FALLBACK, 2200))
+        self.assertEqual({r.model: (r.input_tokens, r.output_tokens, r.calls) for r in self.booked()},
+                         {OPUS: (1000, 100, 1), FALLBACK: (1200, 300, 0)})
+        self.assertAlmostEqual(got.usd, sum(r.usd for r in self.booked()))
 
-    def test_over_budget_no_call(self):
-        settings = save_overrides(self.db, {'llm': {'daily_usd_caps': {'brief': 0}}})
-        client = claude.ClaudeClient(self.db, settings, sdk=self.sdk)
-        res = client.generate('brief', Verdict, 'p', system='s')
-        self.assertEqual(res.outcome, Outcome.OVER_BUDGET)
-        self.assertEqual(self.sdk.calls, [])
-
-    def test_rate_limited_backs_off(self):
-        self.sdk.replies.append(_http_error(anthropic.RateLimitError, 429, 'rate_limit_error', 120))
-        first = self.client.generate('brief', Verdict, 'p', system='s')
-        second = self.client.generate('theme_name', Verdict, 'p', system='s')
-        self.assertEqual(first.outcome, Outcome.RATE_LIMITED)
-        self.assertEqual(second.outcome, Outcome.RATE_LIMITED)
-        self.assertIn('backing off', second.error)
-        self.assertEqual(len(self.sdk.calls), 1)
-        self.assertEqual(self.usage_rows(), [])
-
-
-def _timeout():
-    return anthropic.APITimeoutError(request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
-
-
-class _Listing(list):
-    @property
-    def data(self):
-        return self[:20]
-
-
-def _listed(batch_id, *, created_at, processing):
-    return MessageBatch.model_validate({
-        'id': batch_id, 'type': 'message_batch', 'processing_status': 'in_progress',
-        'created_at': created_at.isoformat() + 'Z', 'expires_at': '2099-01-01T00:00:00Z',
-        'request_counts': {'canceled': 0, 'errored': 0, 'expired': 0, 'processing': processing,
-                           'succeeded': 0}})
-
-
-class CostSafetyTest(ClaudeTestCase):
-    def _built_client(self):
-        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
-                mock.patch.object(claude.anthropic, 'Anthropic') as built:
-            client = claude.ClaudeClient(self.db, DEFAULTS)
-        return client, built.return_value
-
-    def test_generate_is_sent_without_sdk_retries(self):
-        client, sdk = self._built_client()
-        sdk.with_options.assert_called_once_with(max_retries=0)
-        posting = sdk.with_options.return_value
-        posting.beta.messages.create.return_value = _beta_msg('{"new_event": true, "reason": "r"}')
-        self.assertTrue(client.generate('brief', Verdict, 'p', system='s').ok)
-        posting.beta.messages.create.assert_called_once()
-        sdk.beta.messages.create.assert_not_called()
-
-    def test_timeout_books_a_conservative_estimate(self):
+    def test_a_lost_answer_is_booked_at_the_most_it_can_cost(self):
+        self.new_client(brief=0.5)
+        self.create.side_effect = TIMEOUT
         prompt = '英伟达' * 500
-        self.sdk.replies.append(_timeout())
-        res = self.client.generate('brief', Verdict, prompt, system='SYS')
-        self.assertEqual(res.outcome, Outcome.FAILED)
-        self.assertIn('APITimeoutError', res.error)
-        row, = self.usage_rows()
-        self.assertEqual((row.purpose, row.model, row.calls, row.estimated_calls),
-                         ('brief', OPUS, 0, 1))
-        floor = (len(prompt.encode()) * 4 + DEFAULTS.llm_runtime.max_tokens['brief'] * 20) / 1e6
-        self.assertGreaterEqual(row.usd, floor)
-        self.assertAlmostEqual(res.usd, row.usd)
+        got = self.generate(prompt=prompt)
+        self.assertEqual((got.outcome, got.error), (FAILED, 'connection error: APITimeoutError'))
+        self.assertGreaterEqual(got.usd, (len(prompt.encode()) * 4 + claude.MAX_TOKENS['brief'] * 20) / 1e6)
+        self.assertEqual([(r.calls, r.estimated_calls, r.usd) for r in self.booked()], [(0, 1, got.usd)])
+        self.generate()
+        self.assertEqual((self.generate().outcome, self.create.call_count), (Outcome.OVER_BUDGET, 2))
 
-    def test_estimates_keep_the_cap_binding(self):
-        settings = save_overrides(self.db, {'llm': {'daily_usd_caps': {'brief': 0.5}}})
-        client = claude.ClaudeClient(self.db, settings, sdk=self.sdk)
-        self.sdk.replies.extend([_timeout(), _timeout()])
-        client.generate('brief', Verdict, 'p', system='s')
-        client.generate('brief', Verdict, 'p', system='s')
-        self.assertEqual(client.generate('brief', Verdict, 'p', system='s').outcome,
-                         Outcome.OVER_BUDGET)
-        self.assertEqual(len(self.sdk.named('create')), 2)
+    def test_a_refused_request_costs_nothing(self):
+        credit = 'Your credit balance is too low to access the Anthropic API.'
+        for error, part in ((http_error(anthropic.BadRequestError, 400, 'invalid_request_error'),
+                             '400 invalid_request_error'),
+                            (http_error(anthropic.BadRequestError, 400, 'invalid_request_error', credit),
+                             'no API credits'),
+                            (http_error(anthropic.APIStatusError, 402, 'billing_error'), 'no API credits')):
+            self.create.side_effect = error
+            got = self.generate()
+            self.assertEqual((got.outcome, self.booked()), (FAILED, []))
+            self.assertIn(part, got.error)
 
-    def test_an_account_without_credits_is_named(self):
-        too_low = 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing.'
-        for error in (_http_error(anthropic.BadRequestError, 400, 'invalid_request_error', message=too_low),
-                      _http_error(anthropic.APIStatusError, 402, 'billing_error')):
-            with self.subTest(error.status_code):
-                self.sdk.replies.append(error)
-                res = self.client.generate('brief', Verdict, 'p', system='s')
-                self.assertEqual(res.outcome, Outcome.FAILED)
-                self.assertIn('no API credits', res.error)
+    def test_a_rate_limit_holds_back_every_request_to_the_model(self):
+        self.create.side_effect = TOO_MANY
+        self.assertEqual([self.generate().outcome, self.generate('theme_name').outcome], [RATE_LIMITED] * 2)
+        self.create.assert_called_once()
 
-    def test_status_errors_book_nothing(self):
-        self.sdk.replies.append(_http_error(anthropic.BadRequestError, 400, 'invalid_request_error'))
-        self.client.generate('brief', Verdict, 'p', system='s')
-        self.assertEqual(self.usage_rows(), [])
-
-    def test_batch_create_timeout_adopts_the_batch_the_server_made(self):
-        now = utcnow()
-        insert_new(self.db, [LlmBatch(batch_id='known', purpose='annotate', model=HAIKU,
-                                      custom_ids=[encode_custom_id('x:0')], submitted_at=now)])
-        self.sdk.batch_replies.append(_timeout())
-        self.sdk.list_replies.append(_Listing([
-            _listed('known', created_at=now, processing=2),
-            _listed('other_size', created_at=now, processing=5),
-            _listed('msgbatch_9', created_at=now, processing=2),
-            _listed('too_old', created_at=now - timedelta(hours=2), processing=2)]))
-        sub = self.client.submit_annotations([_item('x:1'), _item('x:2')])
-        self.assertEqual((sub.outcome, sub.batch_id, sub.item_ids), (Outcome.OK, 'msgbatch_9',
-                                                                     ('x:1', 'x:2')))
-        rec = get(self.db, LlmBatch, batch_id='msgbatch_9')
-        self.assertEqual([decode_custom_id(c) for c in rec.custom_ids], ['x:1', 'x:2'])
-        self.assertIsNotNone(rec.usage_booked_at)
-        row, = self.usage_rows()
-        self.assertEqual((row.purpose, row.estimated_calls), ('annotate', 2))
-        self.assertEqual(self.client.in_flight(), {'x:0', 'x:1', 'x:2'})
-
-    def test_batch_create_timeout_keeps_the_items_while_the_server_may_still_make_the_batch(self):
-        self.sdk.batch_replies.append(_timeout())
-        self.sdk.list_replies.append(_Listing([]))
-        with mock.patch.object(claude.quota, 'record_estimate', wraps=claude.quota.record_estimate) as booked:
-            sub = self.client.submit_annotations([_item('x:1')])
-        self.assertTrue(booked.call_args.kwargs['batch'])
-        self.assertEqual((sub.outcome, sub.batch_id, sub.in_flight), (Outcome.FAILED, None, ('x:1',)))
-        self.assertEqual(self.usage_rows()[0].estimated_calls, 1)
-        self.sdk.list_replies.append(_Listing([
-            _listed('seconds_later', created_at=utcnow() + timedelta(seconds=5), processing=1)]))
-        self.assertEqual(self.client.collect_annotations(), [])
-        self.assertEqual([r.batch_id for r in find(self.db, LlmBatch, {})], ['seconds_later'])
-        self.assertEqual(self.client.in_flight(), {'x:1'})
-
-    def test_a_server_error_on_a_batch_create_keeps_the_items_and_books_what_the_batch_used(self):
-        for error, text in ((_http_error(anthropic.InternalServerError, 500, 'api_error'), '500 api_error'),
-                            (_http_error(anthropic.GatewayTimeoutError, 504, 'timeout_error'), '504 timeout_error')):
-            with self.subTest(text):
-                self.db.intel_llm_batch.delete_many({})
-                self.sdk.batch_replies.append(error)
-                self.sdk.list_replies.append(_timeout())
-                sub = self.client.submit_annotations([_item('x:1')])
-                self.assertEqual((sub.outcome, sub.in_flight, sub.error, self.usage_rows()),
-                                 (Outcome.FAILED, ('x:1',), text, []))
-                self.sdk.list_replies.append(_Listing([_listed('msgbatch_9', created_at=utcnow(), processing=1)]))
-                self.client.collect_annotations()
-                rec, = find(self.db, LlmBatch, {})
-                self.assertEqual((rec.batch_id, rec.usage_booked_at), ('msgbatch_9', None))
-
-    def test_a_batch_whose_record_was_lost_is_not_taken_for_a_later_one(self):
-        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_first'))
-        with mock.patch.object(claude, 'insert_new', side_effect=self.insert_only_submissions), \
-                self.assertRaises(RuntimeError):
-            self.client.submit_annotations([_item('x:1'), _item('x:2')])
-        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2'})
-        self.sdk.batch_replies.append(_timeout())
-        self.sdk.list_replies.append(_Listing([_listed('msgbatch_first', created_at=utcnow(),
-                                                                   processing=2)]))
-        sub = self.client.submit_annotations([_item('x:3'), _item('x:4')])
-        self.assertEqual((sub.outcome, sub.batch_id), (Outcome.FAILED, None))
-        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2', 'x:3', 'x:4'})
-        self.assertEqual({r.status for r in find(self.db, LlmBatch, {})}, {'submitting'})
-
-    @staticmethod
-    def insert_only_submissions(db, objs):
-        if objs[0].status != 'submitting':
-            raise RuntimeError('mongo down')
-        return insert_new(db, objs)
-
-    def lost(self, *ids, age=timedelta(0), booked=None):
-        insert_new(self.db, [LlmBatch(batch_id=f'submit:{ids[0]}', purpose='annotate', model=HAIKU,
-                                      custom_ids=[encode_custom_id(i) for i in ids], status='submitting',
-                                      submitted_at=utcnow() - age, usage_booked_at=booked)])
-
-    def test_a_lost_submission_no_batch_fits_releases_its_items_once_none_can_appear(self):
-        last_moment = timedelta(seconds=DEFAULTS.llm_runtime.request_timeout_s) + claude.BATCH_CLOCK_SKEW
-        self.lost('x:1', age=last_moment - timedelta(seconds=30))
-        self.lost('x:2', age=last_moment + timedelta(seconds=1))
-        self.sdk.list_replies.append(_Listing([_listed('other', created_at=utcnow(), processing=3)]))
-        self.assertEqual(self.client.collect_annotations(), [])
-        self.assertEqual(self.client.in_flight(), {'x:1'})
-
-    def test_an_unexpected_error_on_lost_submissions_does_not_stop_the_collect_run(self):
-        self.lost('x:1')
-        insert_new(self.db, [LlmBatch(batch_id='msgbatch_1', purpose='annotate', model=HAIKU,
-                                      custom_ids=[encode_custom_id('x:2')], submitted_at=utcnow() - timedelta(hours=1))])
-        self.sdk.list_replies.append(RuntimeError('boom'))
-        self.sdk.retrieve_replies.append(_batch('ended', 'msgbatch_1'))
-        self.sdk.results_replies.append([_entry('x:2', {'type': 'succeeded', 'message': _msg(json.dumps(ANN))})])
-        with self.assertLogs(claude.log, 'ERROR'):
-            got, = self.client.collect_annotations()
-        self.assertEqual((got.batch_id, [r.item_id for r in got.results]), ('msgbatch_1', ['x:2']))
-        self.assertEqual(self.client.in_flight(), {'x:1', 'x:2'})
+    def test_nothing_is_sent_without_a_key_or_a_budget_or_a_known_purpose(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.client = claude.ClaudeClient(self.db, DEFAULTS)
+        self.assertEqual((self.client.available, self.generate().outcome, self.client.collect_annotations(),
+                          self.client.submit_annotations([item('x:1')]).outcome),
+                         (False, Outcome.UNAVAILABLE, [], Outcome.UNAVAILABLE))
+        self.new_client(brief=0, annotate=0)
+        self.assertEqual((self.generate().outcome, self.client.submit_annotations([item('x:1')]).outcome),
+                         (Outcome.OVER_BUDGET, Outcome.OVER_BUDGET))
+        with self.assertRaises(ValueError):
+            self.generate('gossip')
+        self.create.assert_not_called()
+        self.send_batch.assert_not_called()
 
 
 class SubmitTest(ClaudeTestCase):
-    def test_submit_request_shape(self):
-        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_1'))
-        items = [_item('x:1'), _item('rss:' + 'a' * 40), _item('x:1')]
-        sub = self.client.submit_annotations(items)
-        self.assertEqual(sub.outcome, Outcome.OK)
-        self.assertEqual(sub.batch_id, 'msgbatch_1')
-        self.assertEqual(sub.item_ids, ('x:1', 'rss:' + 'a' * 40))
-        (_, _, kw), = self.sdk.named('batch_create')
-        requests = kw['requests']
-        self.assertEqual([decode_custom_id(r['custom_id']) for r in requests], list(sub.item_ids))
-        params = requests[0]['params']
-        self.assertEqual(params['model'], HAIKU)
-        self.assertEqual(params['max_tokens'], 2048)
-        self.assertEqual(params['output_config']['effort'], 'low')
-        self.assertEqual(params['output_config']['format']['schema'], transform_schema(AnnotationOut))
-        self.assertEqual(params['system'], [{'type': 'text', 'text': prompts.ANNOTATE_SYSTEM,
-                                             'cache_control': {'type': 'ephemeral'}}])
-        self.assertEqual(params['messages'][0]['content'], prompts.annotate_user(items[0]))
-        for forbidden in ('fallbacks', 'betas', 'thinking', 'stream'):
-            self.assertNotIn(forbidden, params)
-        self.assertEqual(json.dumps(requests[0]['params']['system']),
-                         json.dumps(requests[1]['params']['system']))
-        rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
-        self.assertEqual((rec.purpose, rec.model, rec.status), ('annotate', HAIKU, 'in_progress'))
-        self.assertEqual(rec.custom_ids, [r['custom_id'] for r in requests])
-        self.assertEqual(self.client.in_flight(), set(sub.item_ids))
+    def submit(self, *item_ids: str):
+        return self.client.submit_annotations([item(i) for i in item_ids])
 
-    def test_submit_skips_in_flight(self):
-        self.sdk.batch_replies.extend([SimpleNamespace(id='b1'), SimpleNamespace(id='b2')])
-        self.client.submit_annotations([_item('x:1')])
-        sub = self.client.submit_annotations([_item('x:1'), _item('x:2')])
-        self.assertEqual(sub.in_flight, ('x:1',))
-        self.assertEqual(sub.item_ids, ('x:2',))
-        again = self.client.submit_annotations([_item('x:2')])
-        self.assertEqual((again.outcome, again.batch_id, again.in_flight), (Outcome.OK, None, ('x:2',)))
-        self.assertEqual(len(self.sdk.named('batch_create')), 2)
+    def test_items_are_sent_once(self):
+        too_long = 'x:' + '9' * 60
+        self.send_batch.side_effect = [SimpleNamespace(id='b1'), SimpleNamespace(id='b2')]
+        first = self.submit('x:1', 'x:1', too_long)
+        self.assertEqual((first.outcome, first.batch_id, first.item_ids, [f.item_id for f in first.failed]),
+                         (OK, 'b1', ('x:1',), [too_long]))
+        request, = self.send_batch.call_args.kwargs['requests']
+        self.assertEqual(request, {'custom_id': encode_custom_id('x:1'), 'params': {
+            'model': HAIKU, 'max_tokens': claude.MAX_TOKENS['annotate'],
+            'system': [{'type': 'text', 'text': prompts.ANNOTATE_SYSTEM, 'cache_control': {'type': 'ephemeral'}}],
+            'messages': [{'role': 'user', 'content': prompts.annotate_user(item('x:1'))}],
+            'output_config': {'effort': 'low',
+                              'format': {'type': 'json_schema', 'schema': transform_schema(AnnotationOut)}}}})
+        second, third = self.submit('x:1', 'x:2'), self.submit('x:2')
+        self.assertEqual((second.item_ids, second.in_flight, third.batch_id, third.in_flight),
+                         (('x:2',), ('x:1',), None, ('x:2',)))
+        self.assertEqual((self.recorded(), self.client.in_flight()),
+                         ({'b1': 'in_progress', 'b2': 'in_progress'}, {'x:1', 'x:2'}))
 
-    def test_in_flight_since_the_oldest_open_batch(self):
+    def test_the_oldest_open_batch_says_since_when_items_wait(self):
         self.assertIsNone(self.client.in_flight_since())
-        now = utcnow().replace(microsecond=0)
-        for batch_id, hours, status in (('new', 1, 'in_progress'), ('old', 5, 'in_progress'), ('done', 9, 'collected')):
-            insert_new(self.db, [LlmBatch(batch_id=batch_id, purpose='annotate', model=HAIKU, status=status,
-                                          custom_ids=[encode_custom_id(f'x:{hours}')],
-                                          submitted_at=now - timedelta(hours=hours))])
-        self.assertEqual(self.client.in_flight_since(), now - timedelta(hours=5))
+        for batch_id, age, status in (('new', HOUR, 'in_progress'), ('old', 5 * HOUR, 'ended'),
+                                      ('done', 9 * HOUR, 'collected')):
+            self.record(batch_id, f'x:{batch_id}', age=age, status=status)
+        self.assertEqual(self.client.in_flight_since(), get(self.db, LlmBatch, batch_id='old').submitted_at)
 
-    def test_submit_long_id_failed(self):
-        long_id = 'x:' + '9' * 60
-        sub = self.client.submit_annotations([_item(long_id)])
-        self.assertEqual(sub.outcome, Outcome.OK)
-        self.assertIsNone(sub.batch_id)
-        self.assertEqual([(f.item_id, f.outcome) for f in sub.failed], [(long_id, Outcome.FAILED)])
-        self.assertEqual(self.sdk.calls, [])
+    def test_a_refused_batch_leaves_the_items_free(self):
+        self.send_batch.side_effect = TOO_MANY
+        self.assertEqual([self.submit('x:1').outcome, self.submit('x:1').outcome], [RATE_LIMITED] * 2)
+        self.assertEqual((self.recorded(), self.send_batch.call_count), ({}, 1))
 
-    def test_submit_over_budget(self):
-        settings = save_overrides(self.db, {'llm': {'daily_usd_caps': {'annotate': 0}}})
-        client = claude.ClaudeClient(self.db, settings, sdk=self.sdk)
-        sub = client.submit_annotations([_item('x:1')])
-        self.assertEqual(sub.outcome, Outcome.OVER_BUDGET)
-        self.assertEqual(sub.error, 'daily cap 0.0 USD reached')
-        self.assertEqual(self.sdk.calls, [])
-
-    def test_submit_rate_limited(self):
-        self.sdk.batch_replies.append(_http_error(anthropic.RateLimitError, 429, 'rate_limit_error'))
-        sub = self.client.submit_annotations([_item('x:1')])
-        self.assertEqual(sub.outcome, Outcome.RATE_LIMITED)
-        self.assertEqual(find(self.db, LlmBatch, {}), [])
-        self.assertEqual(self.client.submit_annotations([_item('x:1')]).outcome, Outcome.RATE_LIMITED)
-        self.assertEqual(len(self.sdk.calls), 1)
+    def test_nothing_is_sent_that_is_not_recorded_first(self):
+        with mock.patch.object(claude, 'insert_new',
+                               side_effect=RuntimeError('mongo down')), self.assertRaises(RuntimeError):
+            self.submit('x:1')
+        self.send_batch.assert_not_called()
 
 
-class SubmitLogTest(ClaudeTestCase):
-    def test_nothing_is_sent_when_the_submission_cannot_be_recorded(self):
-        with mock.patch.object(claude, 'insert_new', side_effect=RuntimeError('mongo down')), \
-                self.assertRaises(RuntimeError):
-            self.client.submit_annotations([_item('x:1')])
-        self.assertEqual(self.sdk.named('batch_create'), [])
+class LostSubmissionTest(ClaudeTestCase):
+    def submit(self, *item_ids: str):
+        return self.client.submit_annotations([item(i) for i in item_ids])
+
+    def test_the_batch_the_server_made_is_found_and_adopted(self):
+        now = utcnow()
+        self.record('known', 'x:0', age=0 * MINUTE)
+        self.send_batch.side_effect = TIMEOUT
+        self.batches.list.return_value = [
+            batch('known', size=2), batch('other_size', size=5), batch('b9', size=2),
+            batch('too_old', created_at=now - 2 * HOUR, size=2)]
+        got = self.submit('x:1', 'x:2')
+        self.assertEqual((got.outcome, got.batch_id, got.item_ids), (OK, 'b9', ('x:1', 'x:2')))
+        self.assertEqual((self.recorded(), self.client.in_flight()),
+                         ({'known': 'in_progress', 'b9': 'in_progress'}, {'x:0', 'x:1', 'x:2'}))
+        self.assertEqual([(r.purpose, r.estimated_calls) for r in self.booked()], [('annotate', 2)])
+        self.assertIsNotNone(get(self.db, LlmBatch, batch_id='b9').usage_booked_at)
+
+    def test_a_batch_that_appears_later_is_adopted_then(self):
+        for error, estimated in ((TIMEOUT, 1), (DOWN, 0)):
+            with self.subTest(error):
+                for name in ('intel_llm_batch', 'intel_llm_usage'):
+                    self.db[name].delete_many({})
+                self.send_batch.side_effect, self.batches.list.return_value = error, []
+                got = self.submit('x:1')
+                self.assertEqual((got.outcome, got.in_flight, len(self.booked())), (FAILED, ('x:1',), estimated))
+                self.batches.list.return_value = [batch('late', created_at=utcnow() + timedelta(seconds=5), size=1)]
+                self.client.collect_annotations()
+                self.assertEqual(self.recorded(), {'late': 'in_progress'})
+                self.assertEqual(get(self.db, LlmBatch, batch_id='late').usage_booked_at is not None, bool(estimated))
+
+    def test_a_batch_that_fits_two_submissions_is_given_to_neither(self):
+        self.record('submit:first', 'x:1', 'x:2', age=0 * MINUTE, status='submitting')
+        self.send_batch.side_effect = TIMEOUT
+        self.batches.list.return_value = [batch('b1', size=2)]
+        self.assertEqual(self.submit('x:3', 'x:4').outcome, FAILED)
+        self.assertEqual((self.recorded(), self.client.in_flight()),
+                         ({'submit': 'submitting'}, {'x:1', 'x:2', 'x:3', 'x:4'}))
+
+    def test_the_items_are_released_once_no_batch_can_appear_any_more(self):
+        self.record('submit:young', 'x:1', age=CREATION_WINDOW - MINUTE / 2, status='submitting')
+        self.record('submit:old', 'x:2', age=CREATION_WINDOW + MINUTE / 60, status='submitting')
+        self.batches.list.return_value = [batch('other', size=3)]
+        self.assertEqual((self.client.collect_annotations(), self.client.in_flight()), ([], {'x:1'}))
 
 
 class CollectTest(ClaudeTestCase):
-    def _open(self, ids, age=timedelta(minutes=10), batch_id='msgbatch_1', status='in_progress',
-              ended_age=None):
-        now = utcnow()
-        insert_new(self.db, [LlmBatch(batch_id=batch_id, purpose='annotate', model=HAIKU,
-                                      custom_ids=[encode_custom_id(i) for i in ids],
-                                      submitted_at=now - age, status=status,
-                                      ended_at=None if ended_age is None else now - ended_age)])
-
-    def test_collect_maps_by_custom_id(self):
-        ids = ['x:ok', 'x:refused', 'x:cut', 'x:err', 'x:busy', 'x:exp', 'x:cancel', 'x:missing',
-               'x:badjson']
-        self._open(ids)
-        self.sdk.retrieve_replies.append(_batch('ended'))
-        entries = [
-            _entry('x:ok', {'type': 'succeeded', 'message': _msg(json.dumps(ANN))}),
-            _entry('x:refused', {'type': 'succeeded', 'message': _msg('no', stop='refusal')}),
-            _entry('x:cut', {'type': 'succeeded', 'message': _msg('{"lang"', stop='max_tokens')}),
-            _entry('x:err', {'type': 'errored', 'error': {'type': 'error', 'error': {
-                'type': 'invalid_request_error', 'message': 'bad'}}}),
-            _entry('x:busy', {'type': 'errored', 'error': {'type': 'error', 'error': {
-                'type': 'overloaded_error', 'message': 'busy'}}}),
-            _entry('x:exp', {'type': 'expired'}),
-            _entry('x:cancel', {'type': 'canceled'}),
-            _entry('x:badjson', {'type': 'succeeded', 'message': _msg('{"lang": "en"}')}),
-        ]
-        random.Random(7).shuffle(entries)
-        self.sdk.results_replies.append(iter(entries))
-        collected, = self.client.collect_annotations()
-        self.assertEqual(collected.status, 'ended')
-        by_id = {r.item_id: r for r in collected.results}
-        self.assertEqual(list(by_id), ids)
-        self.assertEqual({k: v.outcome for k, v in by_id.items()}, {
-            'x:ok': Outcome.OK, 'x:refused': Outcome.REFUSED, 'x:cut': Outcome.TRUNCATED,
-            'x:err': Outcome.FAILED, 'x:busy': Outcome.RATE_LIMITED, 'x:exp': Outcome.FAILED,
-            'x:cancel': Outcome.FAILED, 'x:missing': Outcome.FAILED, 'x:badjson': Outcome.FAILED})
-        ann = by_id['x:ok'].annotation
-        self.assertEqual((ann.summary_zh, ann.model, ann.tickers[0].symbol),
+    def test_every_item_gets_its_own_result_until_the_batch_is_acknowledged(self):
+        outcomes = {'x:ok': OK, 'x:refused': Outcome.REFUSED, 'x:cut': Outcome.TRUNCATED, 'x:incomplete': FAILED,
+                    'x:bad': FAILED, 'x:busy': RATE_LIMITED, 'x:5xx': RATE_LIMITED, 'x:504': RATE_LIMITED,
+                    'x:expired': FAILED, 'x:canceled': FAILED, 'x:missing': FAILED}
+        self.record('b1', *outcomes)
+        self.batches.retrieve.return_value = batch('b1', 'ended')
+        self.batches.results.return_value = [
+            unsuccessful('x:canceled', 'canceled'), unsuccessful('x:expired', 'expired'),
+            unsuccessful('x:504', 'errored', 'timeout_error'), unsuccessful('x:5xx', 'errored', 'api_error'),
+            unsuccessful('x:busy', 'errored', 'overloaded_error'),
+            unsuccessful('x:bad', 'errored', 'invalid_request_error'),
+            result('x:incomplete', '{"lang": "en"}'), result('x:cut', '{"lang"', 'max_tokens'),
+            result('x:refused', 'no', 'refusal'), result('x:ok')]
+        for _ in range(2):
+            got, = self.client.collect_annotations()
+            self.assertEqual({r.item_id: r.outcome for r in got.results}, outcomes)
+            self.assertEqual((self.recorded(), self.client.in_flight()), ({'b1': 'ended'}, set(outcomes)))
+        annotation = got.results[0].annotation
+        self.assertEqual((annotation.summary_zh, annotation.model, annotation.tickers[0].symbol),
                          ('英伟达上调指引。', HAIKU, 'NVDA'))
-        self.assertIsNone(by_id['x:refused'].annotation)
-        self.assertEqual(by_id['x:exp'].error, 'expired')
-        rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
-        self.assertEqual(rec.status, 'ended')
-        self.assertIsNotNone(rec.usage_booked_at)
-        self.assertEqual(rec.ended_at, datetime(2026, 12, 13, 15, 0))
-        row, = self.usage_rows()
+        row, = self.booked()
         self.assertEqual((row.purpose, row.calls, row.input_tokens), ('annotate', 4, 400))
-        self.assertAlmostEqual(row.usd, 4 * (100 * 0.1 + 50 * 0.5) / 1e6 * 0.5)
-        self.assertEqual(self.client.in_flight(), set(ids))
-
-        self.sdk.results_replies.append(iter(entries))
-        again, = self.client.collect_annotations()
-        self.assertEqual({r.item_id: r.outcome for r in again.results},
-                         {k: v.outcome for k, v in by_id.items()})
-        self.assertEqual(self.usage_rows()[0].calls, 4)
-
-        self.assertTrue(self.client.ack('msgbatch_1'))
-        rec = get(self.db, LlmBatch, batch_id='msgbatch_1')
-        self.assertEqual(rec.status, 'collected')
-        self.assertIsNotNone(rec.collected_at)
-        self.assertEqual(self.client.in_flight(), set())
-        self.assertEqual(self.client.collect_annotations(), [])
-        self.assertFalse(self.client.ack('msgbatch_1'))
-        self.assertFalse(self.client.ack('no_such_batch'))
-
-    def test_collect_gives_up_after_hours(self):
-        self._open(['x:1', 'x:2'], age=timedelta(hours=31))
-        self.sdk.retrieve_replies.append(_batch('canceling'))
-        failed, = self.client.collect_annotations()
-        self.assertEqual(failed.status, 'failed')
-        self.assertEqual([(r.item_id, r.outcome) for r in failed.results],
-                         [('x:1', Outcome.FAILED), ('x:2', Outcome.FAILED)])
-        self.assertEqual(get(self.db, LlmBatch, batch_id='msgbatch_1').status, 'failed')
-        self.assertEqual(self.client.in_flight(), set())
+        self.assertAlmostEqual(row.usd, 4 * (100 * 0.1 + 50 * 0.5) / 1e6 / 2)
+        self.assertEqual([self.client.ack('b1'), self.client.ack('b1'), self.client.ack('unknown')],
+                         [True, False, False])
+        self.assertEqual((self.client.collect_annotations(), self.client.in_flight()), ([], set()))
 
     def test_a_batch_that_is_not_ready_or_is_given_up_does_not_hold_up_the_later_ones(self):
-        limit = timedelta(hours=DEFAULTS.llm_runtime.batch_give_up_hours)
-        minute = timedelta(minutes=1)
-        down = _http_error(anthropic.InternalServerError, 500, 'api_error')
-        unknown = _http_error(anthropic.NotFoundError, 404, 'not_found_error')
-        results_limit = timedelta(hours=DEFAULTS.llm_runtime.batch_results_give_up_hours)
-        running = _batch('in_progress', 'first')
-        cases = {'lost': ({'status': 'submitting', 'age': limit - minute}, 'list', _timeout(), 'unsettled'),
-                 'lost for too long': ({'status': 'submitting', 'age': limit + minute}, 'list', _timeout(), 'failed'),
-                 'young': ({'age': minute}, None, None, None),
-                 'running': ({'age': limit - minute}, 'retrieve', running, None),
-                 'running for too long': ({'age': limit + minute}, 'retrieve', running, 'failed'),
-                 'unreadable': ({'age': limit - minute}, 'retrieve', down, None),
-                 'unreadable for too long': ({'age': limit + minute}, 'retrieve', down, 'failed'),
-                 'not found': ({'age': limit - minute}, 'retrieve', unknown, 'failed'),
-                 'unreadable results': ({'status': 'ended', 'ended_age': minute}, 'results', down, None),
-                 'unreadable results for too long': ({'status': 'ended', 'ended_age': results_limit + minute},
-                                                     'results', down, 'failed')}
-        for name, (batch, call, reply, first) in cases.items():
+        limit, results_limit = BATCH_GIVE_UP_HOURS * HOUR, RESULTS_GIVE_UP_HOURS * HOUR
+        running = batch('first')
+        for name, given, call, answer, status in (
+                ('lost', {'status': 'submitting', 'age': limit - MINUTE}, 'list', TIMEOUT, 'unsettled'),
+                ('lost for too long', {'status': 'submitting', 'age': limit + MINUTE}, 'list', TIMEOUT, 'failed'),
+                ('lost, unexpected error', {'status': 'submitting', 'age': limit - MINUTE}, 'list', RuntimeError(),
+                 'unsettled'),
+                ('young', {'age': MINUTE}, None, None, None),
+                ('running', {'age': limit - MINUTE}, 'retrieve', running, None),
+                ('running for too long', {'age': limit + MINUTE}, 'retrieve', running, 'failed'),
+                ('unreadable', {'age': limit - MINUTE}, 'retrieve', DOWN, None),
+                ('unreadable for too long', {'age': limit + MINUTE}, 'retrieve', DOWN, 'failed'),
+                ('not found', {'age': limit - MINUTE}, 'retrieve', UNKNOWN, 'failed'),
+                ('unreadable results', {'status': 'ended', 'ended_age': MINUTE}, 'results', DOWN, None),
+                ('unreadable results for too long', {'status': 'ended', 'ended_age': results_limit + MINUTE},
+                 'results', DOWN, 'failed')):
             with self.subTest(name):
                 self.db.intel_llm_batch.delete_many({})
-                self.sdk = StubSdk()
-                self.client = claude.ClaudeClient(self.db, DEFAULTS, sdk=self.sdk)
-                self._open(['x:1'], batch_id='first', **batch)
-                self._open(['x:2'], batch_id='last', status='ended', age=timedelta(seconds=30))
+                self.new_client()
+                self.record('first', 'x:1', **given)
+                self.record('last', 'x:2', status='ended', age=MINUTE / 2)
                 if call:
-                    getattr(self.sdk, f'{call}_replies').append(reply)
-                self.sdk.results_replies.append([])
+                    getattr(self.batches, call).side_effect = [answer, []]
                 got = self.client.collect_annotations()
                 self.assertEqual([(b.batch_id, b.status) for b in got],
-                                 [*([('first', first)] if first else []), ('last', 'ended')])
+                                 [*([('first', status)] if status else []), ('last', 'ended')])
+                if status == 'failed':
+                    self.assertEqual(([(r.item_id, r.outcome) for r in got[0].results], self.recorded()['first']),
+                                     ([('x:1', FAILED)], 'failed'))
 
-    def test_rate_limited_results_stop_run(self):
-        self._open(['x:a'], batch_id='old', status='ended', age=timedelta(minutes=30))
-        self._open(['x:ok'], batch_id='new', status='ended', age=timedelta(minutes=10))
-        self.sdk.results_replies.append(
-            _http_error(anthropic.RateLimitError, 429, 'rate_limit_error'))
-        self.assertEqual(self.client.collect_annotations(), [])
-        self.assertEqual(len(self.sdk.calls), 1)
+    def test_a_rate_limit_ends_the_round(self):
+        self.record('old', 'x:1', status='ended', age=30 * MINUTE)
+        self.record('new', 'x:2', status='ended')
+        self.batches.results.side_effect = TOO_MANY
+        self.assertEqual((self.client.collect_annotations(), self.batches.results.call_count), ([], 1))
 
-    def test_transient_item_errors_are_retryable(self):
-        self._open(['x:5xx', 'x:504', 'x:bad'], status='ended')
-        err = lambda kind: {'type': 'errored', 'error': {'type': 'error', 'error': {
-            'type': kind, 'message': 'x'}}}
-        self.sdk.results_replies.append(iter([
-            _entry('x:5xx', err('api_error')), _entry('x:504', err('timeout_error')),
-            _entry('x:bad', err('invalid_request_error'))]))
-        collected, = self.client.collect_annotations()
-        self.assertEqual([r.outcome for r in collected.results],
-                         [Outcome.RATE_LIMITED, Outcome.RATE_LIMITED, Outcome.FAILED])
-
-    def test_one_batch_crashing_does_not_drop_others(self):
-        self._open(['x:a'], batch_id='first', status='ended', age=timedelta(minutes=30))
-        self._open(['x:ok'], batch_id='second', status='ended', age=timedelta(minutes=10))
-        ok = lambda item_id: iter([
-            _entry(item_id, {'type': 'succeeded', 'message': _msg(json.dumps(ANN))})])
-        self.sdk.results_replies.extend([ok('x:a'), ok('x:ok')])
-        real_record, calls = claude.quota.record, []
-
-        def flaky_record(*args, **kwargs):
-            calls.append(1)
-            if len(calls) == 1:
-                raise RuntimeError('mongo hiccup')
-            return real_record(*args, **kwargs)
-
-        with mock.patch.object(claude.quota, 'record', side_effect=flaky_record):
-            collected = self.client.collect_annotations()
-        self.assertEqual([c.batch_id for c in collected], ['second'])
-        first = get(self.db, LlmBatch, batch_id='first')
-        self.assertEqual((first.status, first.usage_booked_at), ('ended', None))
-        self.assertIn('mongo hiccup', first.last_error)
-        self.sdk.results_replies.extend([ok('x:a'), ok('x:ok')])
-        self.assertEqual(len(self.client.collect_annotations()), 2)
-        self.assertEqual(sum(r.calls for r in self.usage_rows()), 2)
+    def test_a_batch_that_could_not_be_booked_is_collected_again(self):
+        self.record('first', 'x:1', status='ended', age=30 * MINUTE)
+        self.record('second', 'x:2', status='ended')
+        self.batches.results.side_effect = lambda batch_id: [result({'first': 'x:1', 'second': 'x:2'}[batch_id])]
+        with mock.patch.object(claude.quota, 'record', side_effect=[RuntimeError('mongo hiccup'), 0.0]):
+            self.assertEqual([b.batch_id for b in self.client.collect_annotations()], ['second'])
+        self.assertIn('mongo hiccup', get(self.db, LlmBatch, batch_id='first').last_error)
+        self.assertEqual((len(self.client.collect_annotations()), self.booked()[0].calls), (2, 1))
 
 
 if __name__ == '__main__':

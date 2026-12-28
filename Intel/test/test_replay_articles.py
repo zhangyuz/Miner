@@ -16,7 +16,6 @@ from unittest.mock import patch
 
 import requests
 
-from intel.config import DEFAULTS
 from intel.evaluate import replay, replay_articles
 from intel.evaluate.replay_articles import (ArticleFiles, Refused,
                                             article_points, count_days, count_file, matcher_for, only_run)
@@ -85,7 +84,7 @@ class MatchTest(_Case):
     def count(self, *articles, theme=None):
         path = self.raw / 'day.jsonl.gz'
         path.write_bytes(packed(*articles))
-        return count_file(path, matcher_for(a_plan(theme or a_theme(keywords=('oil', 'GLP-1', 'trade war'))), DEFAULTS))
+        return count_file(path, matcher_for(a_plan(theme or a_theme(keywords=('oil', 'GLP-1', 'trade war')))))
 
     def matches(self, title, desc=''):
         return self.count(article(title, desc)).counts['alpha'][0] == 1
@@ -133,7 +132,8 @@ class DownloadTest(_Case):
         bad_stream = whole[:10] + b'\xff' * 20 + whole[30:]
         with self.assertRaises(zlib.error):
             gzip.decompress(bad_stream)
-        for failure in (503, bad_stream, requests.ConnectionError('reset'), requests.Timeout('slow'), whole[:-20], b'<html>', b'',
+        for failure in (503, bad_stream, requests.ConnectionError('reset'), requests.Timeout('slow'), whole[:-20],
+                        b'<html>', b'',
                         gzip.compress(b'<html>sorry</html>')):
             with self.subTest(failure=failure):
                 server = self.serve({'202403010001': [failure, whole]})
@@ -143,17 +143,22 @@ class DownloadTest(_Case):
                 path.unlink()
 
     def test_nothing_is_asked_after_a_refusal_while_an_earlier_file_is_still_coming(self):
-        asked_on = threading.Event()
+        refused = threading.Event()
 
-        def slow():
-            asked_on.wait(0.3)
-            return 404
+        class Downloader(replay_articles._Downloader):  # pylint: disable=protected-access
+            def get(self, url):
+                try:
+                    return super().get(url)
+                except Refused:
+                    refused.set()
+                    raise
 
-        def next_file():
-            asked_on.set()
+        def answer_after_the_refusal():
+            self.assertTrue(refused.wait(60))
             return 404
-        server = self.serve({'202403010000': slow, '202403010001': 429, '202403010002': next_file})
-        with self.assertRaisesRegex(Refused, '20240301000100.*429'):
+        server = self.serve({'202403010000': answer_after_the_refusal, '202403010001': 429})
+        with patch.object(replay_articles, '_Downloader', Downloader), \
+                self.assertRaisesRegex(Refused, '20240301000100.*429'):
             ArticleFiles(self.raw, connections=2, keep=False).fetch(DAY)
         self.assertEqual(sorted(server.asked), ['202403010000', '202403010001'])
 
@@ -188,12 +193,12 @@ class DaysTest(_Case):
 
     def run_days(self, plan=None, keep=False, workers=1):
         plan = plan or self.PLAN
-        return count_days(plan, matcher_for(plan, DEFAULTS), ArticleFiles(self.raw, connections=4, keep=keep),
+        return count_days(plan, matcher_for(plan), ArticleFiles(self.raw, connections=4, keep=keep),
                           self.counts, workers=workers)
 
     def points(self, plan=None, wide=False):
         plan = plan or self.PLAN
-        return article_points(plan, matcher_for(plan, DEFAULTS), self.counts, wide=wide)
+        return article_points(plan, matcher_for(plan), self.counts, wide=wide)
 
     def test_each_day_gives_every_theme_a_point_over_the_english_articles(self):
         self.serve({'202403010001': packed(article('Oil'), article('Rain')), '202403020001': packed(article('Gold'))})

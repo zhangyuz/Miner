@@ -1,20 +1,22 @@
+from __future__ import annotations
+
 import json
 import unittest
-from unittest import mock
-from pathlib import Path
-from intel.config import DEFAULTS
+from collections import Counter
 from datetime import datetime
+from pathlib import Path
+from unittest import mock
 
 from celery.exceptions import SoftTimeLimitExceeded
+
 from intel.contracts import Item
 from intel.process import ticker_data, tickers
-from intel.process.tickers import audit, build_dictionary, link_items
-from intel.store import find, get, save_items
+from intel.process.tickers import build_dictionary, link_items, name_forms
+from intel.store import get, save_items
 
 from _intel_testdb import IntelDbTestCase
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2'
-CFG = DEFAULTS.tickers
 
 
 def universe_rows() -> list[dict]:
@@ -33,7 +35,7 @@ def symbols(linker, text: str) -> list[str]:
 class LinkerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.linker = build_dictionary(universe_rows(), CFG)
+        cls.linker = build_dictionary(universe_rows())
 
     def check(self, cases: dict[str, list[str]]):
         for text, expected in cases.items():
@@ -64,7 +66,7 @@ class LinkerTest(unittest.TestCase):
             '$AAPL.US and $tsla.us': ['AAPL', 'TSLA'],
             '$AAPL.It rocks': ['AAPL'],
         })
-        everything = build_dictionary(snapshot_rows(), CFG)
+        everything = build_dictionary(snapshot_rows())
         for text, expected in {'$GEF.A': ['GEF'], '$BF.A': ['BF.B'], '$GEF.L': []}.items():
             with self.subTest(text=text):
                 self.assertEqual(symbols(everything, text), expected)
@@ -124,8 +126,7 @@ class LinkerTest(unittest.TestCase):
                  'DASH': 'DoorDash, Inc.', 'SNX': 'TD SYNNEX Corporation', 'ENS': 'EnerSys',
                  'PUMP': 'ProPetro Holding Corp.', 'COMP': 'Compass, Inc.', 'NEO': 'NeoGenomics, Inc.',
                  'AXS': 'AXIS Capital Holdings Limited'}
-        linker = build_dictionary(universe_rows() + [{'ticker': t, 'name': n} for t, n in extra.items()],
-                                  CFG)
+        linker = build_dictionary(universe_rows() + [{'ticker': t, 'name': n} for t, n in extra.items()])
         for text, expected in {
                 '$BTC $ETH $SOL $SUI $SEI $FET all pumping today': [],
                 'Alt season: $LTC $DASH $ATOM $STX $SNX $ENS': [],
@@ -142,6 +143,9 @@ class LinkerTest(unittest.TestCase):
             '英伟达大涨': ['NVDA'],
             '特斯拉NVDA': ['TSLA', 'NVDA'],
             '伯克希尔减持美国银行': ['BRK.B', 'BAC'],
+            '苹果很好吃': [],
+            '苹果财报': ['AAPL'],
+            '苹果和英伟达': ['AAPL', 'NVDA'],
         })
 
     def test_share_classes_and_aliases(self):
@@ -153,6 +157,24 @@ class LinkerTest(unittest.TestCase):
             'Fox Corporation': ['FOXA'],
             'BNY Mellon': ['BNY'],
         })
+
+    def test_the_listings_of_one_company_are_one_symbol(self):
+        linker = build_dictionary([{'ticker': t, 'name': n} for t, n in (
+            ('ABC.B', 'Abacus Corp'), ('ABC-B', ''), ('ABCB', ''), ('DEF.A', 'Defoe Inc'), ('DEFA', 'N/A'),
+            ('GHI.A', 'Ghibli Inc'), ('GHIA', 'Ghia Motors'), ('JKLA', 'Jackal Group'), ('JKLK', 'Jackal Group'),
+            ('MNO', 'Minnow Holdings'), ('MNOW', 'Minnow Holdings'), ('PQR', 'Piquer Ltd'), ('XYZ', 'Piquer Ltd'))])
+        expected = {'ABC-B': 'ABCB', 'ABC.B': 'ABCB', 'DEF.A': 'DEFA', 'GHI.A': 'GHI.A', 'GHIA': 'GHIA', 'JKLK': 'JKLA',
+                    'MNOW': 'MNOW', 'XYZ': 'XYZ'}
+        self.assertEqual({symbol: linker.canonical(symbol) for symbol in expected}, expected)
+        self.assertEqual([linker.lookup_name(n) for n in ('Abacus Corporation', 'Minnow', 'Nobody')],
+                         ['ABCB', 'MNO', None])
+
+    def test_a_name_cut_off_by_the_data_source_loses_its_last_word(self):
+        for raw, expected in (('Consolidated Water Desalinatio Pla', 'Consolidated Water Desalinatio'),
+                              ('Consolidated Water Desalination, In', 'Consolidated Water Desalination'),
+                              ('The Consolidated Water', 'Consolidated Water')):
+            with self.subTest(raw):
+                self.assertEqual(name_forms(raw)[0][0], expected)
 
     def test_shouting_disables_case_dependent_names(self):
         self.check({'BREAKING: APPLE TO ACQUIRE PERPLEXITY': [],
@@ -174,7 +196,7 @@ class LinkerTest(unittest.TestCase):
 class SnapshotLinkerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.linker = build_dictionary(snapshot_rows(), CFG)
+        cls.linker = build_dictionary(snapshot_rows())
 
     def check(self, cases: dict[str, list[str]]):
         for text, expected in cases.items():
@@ -183,7 +205,8 @@ class SnapshotLinkerTest(unittest.TestCase):
 
     def test_cashtag_code_and_short_lowercase(self):
         self.check({'const $var = 5; echo $PATH; $HOME/bin; ${TOTAL}': [], 'see $PATH/to/file': [],
-                    'export X=$PATH': [], 'TICKER=$TSLA python run.py': [], '$u and $f': [], '$F and $C rally': ['F', 'C'],
+                    'export X=$PATH': [], 'TICKER=$TSLA python run.py': [], '$u and $f': [],
+                    '$F and $C rally': ['F', 'C'],
                     '$PATH up 5% on earnings': ['PATH'], '$tsla squeeze': ['TSLA'], '$hd': [], '$HD': ['HD'],
                     'export X=1; $TSLA': [], 'const price = 3; $TSLA': []})
 
@@ -197,23 +220,6 @@ class SnapshotLinkerTest(unittest.TestCase):
                     'EPS $(1.08); run $(ls) $TSLA': []})
 
 
-class AuditTest(unittest.TestCase):
-    def test_audit(self):
-        linker = build_dictionary(universe_rows(), CFG)
-        words = {'apple', 'oracle', 'target', 'ford', 'lucid', 'zzz', 'snow', 'hood'}
-        report = audit(linker, words, acronyms={'IBM', 'CEO'})
-        self.assertEqual(report['single_word_names'], [('Apple', 'AAPL'), ('Lucid', 'LCID'),
-                                                       ('Oracle', 'ORCL')])
-        self.assertEqual(report['bare_symbols'], ['HOOD', 'IBM', 'SNOW'])
-        self.assertIn(('Lockheed', 'LMT'), report['curated_missing'])
-        self.assertNotIn(('Google', 'GOOGL'), report['curated_missing'])
-        multi = audit(linker, {'bank', 'of', 'america', 'home', 'depot', 'morgan', 'stanley'})
-        self.assertIn(('Bank of America', 'BAC'), multi['multi_word_names'])
-        self.assertIn(('Home Depot', 'HD'), multi['multi_word_names'])
-        self.assertNotIn(('Morgan Stanley', 'MS'), multi['multi_word_names'])
-
-
-SMALL = DEFAULTS.model_copy(update={'tickers': CFG.model_copy(update={'min_universe': 50})})
 T0 = datetime(2026, 12, 13, 15, 0)
 
 
@@ -223,153 +229,79 @@ def item(n: int, text: str, title: str = '', tickers: list[str] | None = None) -
 
 
 class LinkItemsTest(IntelDbTestCase):
-    def setUp(self):
-        super().setUp()
-        self.db['ticker'].insert_many([dict(r) for r in universe_rows()])
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.linker = build_dictionary(snapshot_rows())
 
-    def test_link_items_merges_and_marks(self):
-        save_items(self.db, [item(1, '$NVDA and Apple', tickers=['MSFT']),
-                             item(2, 'nothing to see'),
+    def get(self, n: int) -> Item:
+        return get(self.db, Item, item_id=f'x:{n}')
+
+    def test_each_item_is_linked_once(self):
+        save_items(self.db, [item(1, '$NVDA and Apple', tickers=['MSFT']), item(2, 'nothing to see'),
                              item(3, '英伟达大涨', title='Tesla news')])
-        result = link_items(self.db, SMALL)
-        self.assertTrue(result.ok, result.errors)
-        self.assertEqual(result.saved, 3)
-        self.assertEqual(get(self.db, Item, item_id='x:1').tickers, ['MSFT', 'NVDA', 'AAPL'])
-        self.assertEqual(get(self.db, Item, item_id='x:2').tickers, [])
-        self.assertEqual(get(self.db, Item, item_id='x:3').tickers, ['TSLA', 'NVDA'])
-        self.assertEqual(find(self.db, Item, {'linked_at': None}), [])
-        self.assertEqual([(m.symbol, m.source) for m in result.mentions['x:1']],
-                         [('NVDA', 'cashtag'), ('AAPL', 'name')])
-        self.assertEqual(result.mentions['x:2'], [])
-        self.assertEqual([m.symbol for m in result.mentions['x:3']], ['TSLA', 'NVDA'])
+        self.assertEqual([link_items(self.db, self.linker).saved for _ in range(2)], [3, 0])
+        self.assertEqual([self.get(n).tickers for n in (1, 2, 3)], [['MSFT', 'NVDA', 'AAPL'], [], ['TSLA', 'NVDA']])
 
-    def test_second_round_links_nothing(self):
+    def test_an_item_that_breaks_the_linker_is_not_tried_again(self):
+        save_items(self.db, [item(1, 'poison'), item(2, '$AAPL')])
+        real = self.linker.link
+        with mock.patch.object(self.linker, 'link', side_effect=lambda t: 1 / 0 if 'poison' in t else real(t)):
+            result = link_items(self.db, self.linker)
+        self.assertEqual((result.saved, result.errors), (1, ['x:1: link: ZeroDivisionError; stamped unlinked']))
+        self.assertEqual((link_items(self.db, self.linker).saved, self.get(2).tickers), (0, ['AAPL']))
+
+    def test_what_stops_a_round_leaves_the_item_for_the_next(self):
         save_items(self.db, [item(1, '$NVDA')])
-        link_items(self.db, SMALL)
-        first = get(self.db, Item, item_id='x:1')
-        again = link_items(self.db, SMALL)
-        self.assertEqual((again.ok, again.saved, again.mentions), (True, 0, {}))
-        self.assertEqual(get(self.db, Item, item_id='x:1'), first)
-
-    def test_batches_until_done(self):
-        save_items(self.db, [item(n, f'$AAPL {n}') for n in range(7)])
-        cfg = SMALL.tickers.model_copy(update={'batch_size': 2, 'max_batches': 3})
-        result = link_items(self.db, SMALL.model_copy(update={'tickers': cfg}))
-        self.assertEqual(result.saved, 6)
-        self.assertEqual(len(find(self.db, Item, {'linked_at': None})), 1)
-
-    def test_poison_item_is_stamped_once(self):
-        save_items(self.db, [item(1, '$NVDA'), item(2, 'poison'), item(3, '$AAPL')])
-        linker = build_dictionary(self.db, SMALL.tickers)
-        real = linker.link
-
-        def link(text):
-            if 'poison' in text:
-                raise ValueError('bad text')
-            return real(text)
-
-        with mock.patch.object(linker, 'link', side_effect=link):
-            first = link_items(self.db, SMALL, linker)
-        self.assertFalse(first.ok)
-        self.assertIn('x:2', first.errors[0])
-        self.assertEqual(first.saved, 2)
-        self.assertIsNotNone(get(self.db, Item, item_id='x:2').linked_at)
-        self.assertEqual(get(self.db, Item, item_id='x:3').tickers, ['AAPL'])
-        again = link_items(self.db, SMALL)
-        self.assertEqual((again.ok, again.saved), (True, 0))
-
-    def test_a_time_limit_stops_the_round_and_leaves_the_item_pending(self):
-        save_items(self.db, [item(1, '$NVDA')])
-        linker = build_dictionary(self.db, SMALL.tickers)
-        with mock.patch.object(linker, 'link', side_effect=SoftTimeLimitExceeded()):
-            with self.assertRaises(SoftTimeLimitExceeded):
-                link_items(self.db, SMALL, linker)
-        self.assertIsNone(get(self.db, Item, item_id='x:1').linked_at)
-
-    def test_write_failure_leaves_item_for_retry(self):
-        save_items(self.db, [item(1, '$NVDA')])
-        with mock.patch('intel.process.tickers.set_fields', side_effect=RuntimeError('mongo down')):
-            failed = link_items(self.db, SMALL)
-        self.assertFalse(failed.ok)
-        self.assertIsNone(get(self.db, Item, item_id='x:1').linked_at)
-        self.assertEqual(link_items(self.db, SMALL).saved, 1)
-
-    def test_small_universe_fails_without_marking(self):
-        save_items(self.db, [item(1, '$NVDA')])
-        result = link_items(self.db, DEFAULTS)
-        self.assertFalse(result.ok)
-        self.assertIn('universe', result.errors[0])
-        self.assertEqual(result.saved, 0)
-        self.assertIsNone(get(self.db, Item, item_id='x:1').linked_at)
+        for error, name in ((SoftTimeLimitExceeded(), 'Linker.link'), (RuntimeError('mongo down'), 'set_fields')):
+            with mock.patch(f'intel.process.tickers.{name}', side_effect=error), self.assertRaises(type(error)):
+                link_items(self.db, self.linker)
+        self.assertIn('universe', link_items(self.db, build_dictionary([])).errors[0])
+        self.assertIsNone(self.get(1).linked_at)
 
 
-class PrecisionRecallTest(unittest.TestCase):
-    def test_precision_recall(self):
-        linker = build_dictionary(universe_rows(), CFG)
-        samples = json.loads((FIXTURES / 'labeled_sample.json').read_text())['samples']
-        tp = fp = fn = 0
-        for sample in samples:
-            got = set(symbols(linker, sample['text']))
-            expected = set(sample['expected'])
-            tp, fp, fn = tp + len(got & expected), fp + len(got - expected), fn + len(expected - got)
-        precision, recall = tp / (tp + fp), tp / (tp + fn)
-        print(f'\nWP2.2 sample: n={len(samples)} tp={tp} fp={fp} fn={fn} '
-              f'precision={precision:.3f} recall={recall:.3f}')
-        self.assertGreaterEqual(precision, 0.95)
-        self.assertGreaterEqual(recall, 0.90)
+class LabelledPostsTest(unittest.TestCase):
+    ALLOWED_FALSE = {'titlecase': 2, 'bare_traps': 1}
+    MIN_FOUND = 130
 
+    @staticmethod
+    def counts(rows, name: str) -> tuple[Counter, int, int]:
+        linker, false, found, missed = build_dictionary(rows), Counter(), 0, 0
+        for sample in json.loads((FIXTURES / name).read_text())['samples']:
+            got, expected = set(symbols(linker, sample['text'])), set(sample['expected'])
+            false[sample.get('class', '')] += len(got - expected)
+            found += len(got & expected)
+            missed += len(expected - got)
+        return false, found, missed
 
-class PrecisionGateTest(unittest.TestCase):
-    FP_BUDGET = {'titlecase': 2, 'bare_traps': 1}
-    MIN_TP = 130
+    def problems(self) -> list[str]:
+        false, found, _ = self.counts(snapshot_rows(), 'adversarial.json')
+        everyday, _, _ = self.counts(snapshot_rows(), 'labeled_sample.json')
+        return [*(k for k, n in false.items() if n > self.ALLOWED_FALSE.get(k, 0)),
+                *(['everyday posts'] if everyday.total() else []), *(['found too few'] if found < self.MIN_FOUND
+                                                                     else [])]
 
-    def setUp(self):
-        tickers._cache.clear()
-        self.addCleanup(tickers._cache.clear)
+    def test_everyday_posts(self):
+        false, found, missed = self.counts(universe_rows(), 'labeled_sample.json')
+        self.assertGreaterEqual(found / (found + false.total()), 0.95)
+        self.assertGreaterEqual(found / (found + missed), 0.90)
 
-    def evaluate(self) -> tuple[dict[str, int], int, dict[str, int]]:
-        linker = build_dictionary(snapshot_rows(), CFG)
-        fp: dict[str, int] = {}
-        tp = 0
-        for sample in json.loads((FIXTURES / 'adversarial.json').read_text())['samples']:
-            got = {m.symbol for m in linker.link(sample['text'])}
-            expected = set(sample['expected'])
-            fp[sample['class']] = fp.get(sample['class'], 0) + len(got - expected)
-            tp += len(got & expected)
-        sample_fp = 0
-        for sample in json.loads((FIXTURES / 'labeled_sample.json').read_text())['samples']:
-            sample_fp += len({m.symbol for m in linker.link(sample['text'])} - set(sample['expected']))
-        return fp, tp, {'labeled_sample': sample_fp}
+    def test_adversarial_posts(self):
+        self.assertEqual(self.problems(), [])
 
-    def failures(self) -> list[str]:
-        fp, tp, sample = self.evaluate()
-        out = [f'{c}: fp {n} > {self.FP_BUDGET.get(c, 0)}' for c, n in sorted(fp.items())
-               if n > self.FP_BUDGET.get(c, 0)]
-        out += [f'labeled_sample on snapshot: fp {sample["labeled_sample"]} > 0'] * bool(
-            sample['labeled_sample'])
-        if tp < self.MIN_TP:
-            out.append(f'tp {tp} < {self.MIN_TP}')
-        return out
-
-    def test_gate(self):
-        fp, tp, sample = self.evaluate()
-        print(f'\nWP2.2 gate: tp={tp} fp={sum(fp.values())} {fp} sample_fp={sample}')
-        self.assertEqual(self.failures(), [])
-
-    def test_mutations_fail_the_gate(self):
-        mutations = {
-            'empty SYMBOL_STOPLIST': mock.patch.object(ticker_data, 'SYMBOL_STOPLIST', frozenset()),
-            'empty NAME_STOPLIST': mock.patch.object(ticker_data, 'NAME_STOPLIST', frozenset()),
-            'no case rule': mock.patch.object(tickers, '_case_ok', lambda *a: True),
-            'no word boundary': mock.patch.object(tickers, '_is_word_char', lambda c: False),
-            'no shouting rule': mock.patch.object(tickers.Linker, '_shouting', lambda self, t: False),
-            'no block phrases': mock.patch.object(ticker_data, 'BLOCK_PHRASES', frozenset()),
-            'no crypto rule': mock.patch.object(ticker_data, 'CRYPTO_COLLISIONS', frozenset()),
+    def test_each_rule_is_needed(self):
+        without = {
+            'symbol stoplist': mock.patch.object(ticker_data, 'SYMBOL_STOPLIST', frozenset()),
+            'name stoplist': mock.patch.object(ticker_data, 'NAME_STOPLIST', frozenset()),
+            'case rule': mock.patch.object(tickers, '_case_ok', lambda *a: True),
+            'word boundary': mock.patch.object(tickers, '_is_word_char', lambda c: False),
+            'shouting rule': mock.patch.object(tickers.Linker, '_shouting', lambda self, t: False),
+            'block phrases': mock.patch.object(ticker_data, 'BLOCK_PHRASES', frozenset()),
+            'crypto rule': mock.patch.object(ticker_data, 'CRYPTO_COLLISIONS', frozenset()),
         }
-        for name, patch in mutations.items():
-            with self.subTest(mutation=name), patch:
-                tickers._cache.clear()
-                self.assertNotEqual(self.failures(), [], f'{name} passed the gate')
+        for name, patch in without.items():
+            with self.subTest(name), patch:
+                self.assertNotEqual(self.problems(), [])
 
 
 if __name__ == '__main__':

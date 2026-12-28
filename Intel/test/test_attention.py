@@ -2,13 +2,11 @@ import unittest
 from datetime import date, datetime, timedelta
 
 from intel.config import DEFAULTS
-from intel.config.defaults import AttentionCfg
-from intel.scoring.attention import (Mention, Tier, age_days, attention_trend, ewma, is_reactivated,
-                                     news_share, quiet_dates, quiet_hours,
-                                     sentiment_measures, window_counts)
+from intel.scoring.attention import (MIN_BASELINE_DAYS, NEW_AUTHOR_DAYS, REACTIVATED_DAYS, Z_STD_FLOOR, Mention, Tier,
+                                     age_days, attention_trend, ewma, hourly_series, is_reactivated, news_share,
+                                     quiet_dates, quiet_hours, sentiment_measures, series_trend, window_counts)
 
 CFG = DEFAULTS.attention
-CFG_TZ = DEFAULTS.lifecycle.market_tz
 H0 = datetime(2026, 12, 10, 14)
 AS_OF = H0 + timedelta(hours=1)
 
@@ -20,8 +18,8 @@ def m(author, minute=0, *, hour=H0, tier=Tier.X_NICHE, weight=1.0, stance=None, 
                    published_at=at, stance=stance, rss=rss, person=person)
 
 
-def counts(mentions, start=H0, as_of=AS_OF, seen=None, cfg=CFG):
-    return window_counts(mentions, start, as_of, seen or {}, cfg)
+def counts(mentions, start=H0, as_of=AS_OF, seen=None):
+    return window_counts(mentions, start, as_of, seen or {})
 
 
 class WeightedMentionsTest(unittest.TestCase):
@@ -36,8 +34,8 @@ class WeightedMentionsTest(unittest.TestCase):
 
 class NewAuthorsTest(unittest.TestCase):
     def test_author_unseen_for_the_whole_lookback_is_new(self):
-        seen = {'old': H0 - timedelta(days=CFG.new_author_days, seconds=1),
-                'recent': H0 - timedelta(days=CFG.new_author_days) + timedelta(seconds=1)}
+        seen = {'old': H0 - timedelta(days=NEW_AUTHOR_DAYS, seconds=1),
+                'recent': H0 - timedelta(days=NEW_AUTHOR_DAYS) + timedelta(seconds=1)}
         got = counts([m('old'), m('recent'), m('fresh')], seen=seen)
         self.assertEqual(got.new_authors, 2)
 
@@ -53,15 +51,15 @@ class DiffusionTest(unittest.TestCase):
 
 class SentimentTest(unittest.TestCase):
     def test_measures_from_votes(self):
-        sentiment, disagreement, extreme = sentiment_measures(3.0, 1.0, 0.0, CFG)
+        sentiment, disagreement, extreme = sentiment_measures(3.0, 1.0, 0.0)
         self.assertAlmostEqual(sentiment, 0.75)
         self.assertAlmostEqual(disagreement, 0.5)
         self.assertAlmostEqual(extreme, 0.5)
+        self.assertAlmostEqual(sentiment_measures(3.0, 1.0, 4.0)[2], 0.25)
 
     def test_too_little_directional_weight_is_none(self):
-        cfg = AttentionCfg(min_directional_weight=2.0)
-        self.assertEqual(sentiment_measures(1.0, 0.5, 5.0, cfg), (None, None, None))
-        self.assertIsNotNone(sentiment_measures(1.0, 1.0, 0.0, cfg)[0])
+        self.assertEqual(sentiment_measures(0.5, 0.4, 5.0), (None, None, None))
+        self.assertEqual(sentiment_measures(0.5, 0.5, 0.0)[0], 0.5)
 
     def test_author_hour_votes_once_with_its_weight(self):
         got = counts([m('alice', 1, stance='bullish'), m('alice', 2, stance='bullish'),
@@ -97,7 +95,7 @@ class SessionHoursTest(unittest.TestCase):
 
     def quiet(self, end):
         days = quiet_dates(date(2026, 10, 1), date(2026, 12, 31), sessions=())
-        return quiet_hours(end - timedelta(days=70), end, days, CFG_TZ)
+        return quiet_hours(end - timedelta(days=70), end, days)
 
     def test_monday_reads_like_friday_for_weekday_only_attention(self):
         rows = weekday_only_rows(self.MONDAY)
@@ -129,7 +127,19 @@ class TrendTest(unittest.TestCase):
         got = attention_trend(rows, first_hour=AS_OF - timedelta(days=60), as_of=AS_OF, cfg=CFG)
         self.assertGreater(got.attn_ratio, 2.0)
         self.assertGreater(got.attn_accel, 0.5)
-        self.assertAlmostEqual(got.attn_z30, (240 - 24) / CFG.z_std_floor)
+        self.assertAlmostEqual(got.attn_z30, (240 - 24) / Z_STD_FLOOR)
+
+    def test_daily_steps_keep_the_half_lives_of_one_and_seven_days(self):
+        def ratio(values):
+            return ewma(values, 1) / ewma(values, 7)
+        days = [1.0, 5.0] * 16 + [11.0]
+        got = series_trend(days, seeded=False, cfg=CFG, steps_per_day=1)
+        self.assertAlmostEqual(got.attn_ratio, ratio(days))
+        self.assertAlmostEqual(got.attn_accel, ratio(days) - ratio(days[:-1]))
+        self.assertAlmostEqual(got.attn_z30, (11 - 3) / 2)
+
+    def test_the_last_day_is_compared_with_the_thirty_before_it(self):
+        self.assertEqual(len(hourly_series({}, AS_OF - timedelta(days=60), AS_OF)), 31 * 24)
 
     def test_rows_at_or_after_as_of_are_ignored(self):
         rows = series([1] * 24 * 31)
@@ -140,7 +150,7 @@ class TrendTest(unittest.TestCase):
                          base)
 
     def test_young_theme_has_no_z_until_enough_baseline_days(self):
-        days = CFG.min_baseline_days
+        days = MIN_BASELINE_DAYS
         first = AS_OF - timedelta(days=days)
         rows = series([1] * 24 * days)
         self.assertIsNone(attention_trend(rows, first_hour=first, as_of=AS_OF, cfg=CFG).attn_z30)
@@ -162,13 +172,13 @@ class NoveltyTest(unittest.TestCase):
         self.assertEqual(age_days(AS_OF + timedelta(hours=1), AS_OF), 0.0)
 
     def test_reactivated_window(self):
-        days = CFG.reactivated_days
-        self.assertFalse(is_reactivated(None, AS_OF, CFG))
-        self.assertTrue(is_reactivated(AS_OF - timedelta(days=days), AS_OF, CFG))
-        self.assertTrue(is_reactivated(AS_OF, AS_OF, CFG))
-        self.assertTrue(is_reactivated(AS_OF - timedelta(hours=1), AS_OF, CFG))
-        self.assertFalse(is_reactivated(AS_OF - timedelta(days=days, seconds=1), AS_OF, CFG))
-        self.assertFalse(is_reactivated(AS_OF + timedelta(seconds=1), AS_OF, CFG))
+        days = REACTIVATED_DAYS
+        self.assertFalse(is_reactivated(None, AS_OF))
+        self.assertTrue(is_reactivated(AS_OF - timedelta(days=days), AS_OF))
+        self.assertTrue(is_reactivated(AS_OF, AS_OF))
+        self.assertTrue(is_reactivated(AS_OF - timedelta(hours=1), AS_OF))
+        self.assertFalse(is_reactivated(AS_OF - timedelta(days=days, seconds=1), AS_OF))
+        self.assertFalse(is_reactivated(AS_OF + timedelta(seconds=1), AS_OF))
 
 
 if __name__ == '__main__':

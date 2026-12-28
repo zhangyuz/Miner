@@ -20,9 +20,6 @@ class TokensTest(unittest.TestCase):
         self.assertIn('ON', tokens('$ON rallies'))
         self.assertNotIn('ON', tokens('turn it on', tickers=('ON',)))
 
-    def test_extra_stopwords(self):
-        self.assertNotIn('reactor', tokens('reactor uprate', extra_stop=('Reactor',)))
-
 
 class CtfidfTest(unittest.TestCase):
     def test_prefers_distinctive_terms(self):

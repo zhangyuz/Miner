@@ -129,10 +129,6 @@ def new_theme_id() -> str:
     return f'th_{uuid.uuid4().hex[:12]}'
 
 
-def new_story_id() -> str:
-    return f'st_{uuid.uuid4().hex[:12]}'
-
-
 def alert_id(kind: str, ref_id: str) -> str:
     return f'{kind}:{ref_id}'
 
@@ -208,7 +204,6 @@ class Item(Contract):
     ann_attempts: int = 0
     ann_error: str = ''
     embedded_at: UtcDatetime | None = None
-    vector_losses: int = 0
     linked_at: UtcDatetime | None = None
     clustered_at: UtcDatetime | None = None
     date_estimated: bool = False
@@ -278,8 +273,7 @@ class Story(Contract):
     breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
     breaking_check_requests: Annotated[int, Field(ge=0)] = 0
     breaking_reason: str = ''
-    discover_rejected_at: UtcDatetime | None = None
-    discover_failed_at: UtcDatetime | None = None
+    discover_after: UtcDatetime | None = None
 
     @model_validator(mode='after')
     def _consistent(self) -> Story:
@@ -488,7 +482,9 @@ class RoundResult:
 
     def fail(self, msg: str) -> None:
         self.ok = False
-        self.errors.append(msg)
+        if msg not in self.errors:
+            self.errors.append(msg)
 
     def skip(self, msg: str) -> None:
-        self.skipped.append(msg)
+        if msg not in self.skipped:
+            self.skipped.append(msg)

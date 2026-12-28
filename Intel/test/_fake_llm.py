@@ -9,8 +9,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from intel.config import PURPOSES
-from intel.contracts import Item, utcnow
-from intel.llm import prompts
+from intel import contracts
+from intel.contracts import Item
 from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T, TokenUsage,
                             encode_custom_id)
 from intel.llm.schemas import AnnotationOut, to_annotation
@@ -79,10 +79,6 @@ class FakeLLM:
                     return answer(Outcome.FAILED, error=f'fixture does not fit schema: {exc.error_count()} errors')
         return LlmResult(Outcome.FAILED, model=self.model, error=f'fake: no fixture for {purpose}')
 
-    def summarize(self, purpose: Purpose, schema: type[T], text: str, *,
-                  system: str = prompts.SUMMARY_SYSTEM) -> LlmResult[T]:
-        return self.generate(purpose, schema, prompts.summarize_user(text), system=system)
-
     def in_flight(self) -> set[str]:
         return {item.item_id for batch in self._batches.values() for item in batch['items']}
 
@@ -108,7 +104,7 @@ class FakeLLM:
                                error=f'fake: {blocked}')
         self._seq += 1
         batch_id = f'fake_batch_{self._seq}'
-        self._batches[batch_id] = {'items': todo, 'polls': 0, 'submitted_at': utcnow()}
+        self._batches[batch_id] = {'items': todo, 'polls': 0, 'submitted_at': contracts.utcnow()}
         self.requests.extend((ANNOTATE, item.item_id) for item in todo)
         return BatchSubmit(Outcome.OK, batch_id=batch_id,
                            item_ids=tuple(i.item_id for i in todo), in_flight=tuple(skipped),
@@ -150,6 +146,6 @@ class FakeLLM:
         try:
             out = AnnotationOut.model_validate(raw)
             return ItemAnnotation(item.item_id, Outcome.OK,
-                                  annotation=to_annotation(out, model=self.model, now=utcnow()))
+                                  annotation=to_annotation(out, model=self.model, now=contracts.utcnow()))
         except ValueError as exc:
             return ItemAnnotation(item.item_id, Outcome.FAILED, error=f'fake fixture invalid: {exc}')

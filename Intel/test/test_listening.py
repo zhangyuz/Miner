@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import tempfile
 import unittest
 import wave
@@ -11,290 +13,179 @@ from celery.exceptions import SoftTimeLimitExceeded
 from yt_dlp.networking.exceptions import TransportError
 from yt_dlp.utils import DownloadError
 
-from intel import sources
 from intel.config import DEFAULTS
-from intel.contracts import Item, YoutubeStatus, YoutubeVideo
-from intel.ingest import listening, youtube
-from intel.ingest.listening import (AudioRefused, NotRecordedYet, UnfitAudio, download_audio, hear,
-                                    run_listening_round, whisper)
-from intel.ingest.youtube import SubtitlesNotFound, Transcript, YoutubeUnavailable, transcribe_pending
-from intel.store import find, get
+from intel.contracts import YoutubeStatus
+from intel.ingest import listening
+from intel.ingest.listening import (AUDIO_REFUSED_NOTE, AUDIO_UNAVAILABLE_NOTE, LISTEN_FAILED_NOTE, MAX_MINUTES,
+                                    PAUSE_AFTER_REFUSAL_HOURS, SAMPLE_RATE, AudioRefused, NotRecordedYet, UnfitAudio,
+                                    download_audio, hear, run_listening_round, whisper)
+from intel.ingest.youtube import GIVE_UP_HOURS, MAX_LISTEN_ATTEMPTS, MIN_ATTEMPTS, Transcript, YoutubeUnavailable
 
-from _intel_testdb import IntelDbTestCase
-from test_youtube import CHANNEL, NOW, FakeApi, FakeYtdlp, no_transcript, raise_, seed_video
+from test_youtube import NOTHING_FOUND, NOW, ZH, YoutubeTestCase, add_video
 
-CFG = DEFAULTS.youtube.speech
-WAITING = YoutubeStatus.TO_LISTEN
+PENDING, TO_LISTEN = YoutubeStatus.PENDING, YoutubeStatus.TO_LISTEN
 
 
-def with_speech(**changes):
-    cfg = DEFAULTS.youtube
-    return DEFAULTS.model_copy(update={
-        'youtube': cfg.model_copy(update={'speech': cfg.speech.model_copy(update=changes)})})
-
-
-class ListeningCase(IntelDbTestCase):
+class ListenTest(YoutubeTestCase):
     def setUp(self):
         super().setUp()
-        self.source = sources.add_source(self.db, 'youtube', CHANNEL, name='美股频道')
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.folder = Path(work.name) / 'not there yet' / 'audio'
-        self.settings = with_speech(audio_dir=str(self.folder))
-        self.downloaded, self.heard, self.loads = [], [], 0
+        self.enterContext(mock.patch.object(listening, 'AUDIO_DIR', str(self.folder)))
+        self.downloaded, self.heard = [], []
 
-    def add(self, video_id, *, hours=4, **fields):
-        seed_video(self.db, video_id, NOW - timedelta(hours=hours), **({'status': WAITING} | fields))
+    def add(self, video_id, hours=4, **fields):
+        add_video(self.db, video_id, hours, **{'status': TO_LISTEN, **fields})
 
-    def video(self, video_id) -> YoutubeVideo:
-        return get(self.db, YoutubeVideo, video_id=video_id)
-
-    def items(self) -> dict[str, Item]:
-        return {item.item_id: item for item in find(self.db, Item, {})}
-
-    def fetch(self, outcome=None):
+    def listen(self, download=None, recognize=None, text='核电是新的 AI 交易', hours=0.0):
         def fetch(video_id, folder):
             self.downloaded.append(video_id)
-            audio = folder / 'audio.m4a'
-            audio.write_bytes(b'sound')
-            if outcome:
-                raise outcome
-            return audio
-        return fetch
+            (folder / 'audio.m4a').write_bytes(b'sound')
+            if download:
+                raise download
+            return folder / 'audio.m4a'
 
-    def recognizer(self, outcome=None, text='核电是新的 AI 交易'):
-        def load(_cfg):
-            self.loads += 1
+        def hear_it(audio, languages):
+            self.heard.append((audio.read_bytes(), languages))
+            if recognize:
+                raise recognize
+            return Transcript(text, 'zh', True)
+        return run_listening_round(self.db, DEFAULTS, fetch, lambda: hear_it, NOW + timedelta(hours=hours))
 
-            def recognize(audio, languages):
-                self.heard.append((audio.read_bytes(), languages))
-                if outcome:
-                    raise outcome
-                return Transcript(text, 'zh', True)
-            return recognize
-        return load
-
-    def listen(self, *, download=None, recognize=None, text='核电是新的 AI 交易', now=NOW, settings=None):
-        return run_listening_round(self.db, settings or self.settings, fetch_audio=self.fetch(download),
-                                   load_recognizer=self.recognizer(recognize, text), now=now)
-
-
-class HandOverTest(ListeningCase):
-    def look_for_subtitles(self, now=NOW, settings=DEFAULTS):
-        return transcribe_pending(self.db, settings.youtube, [self.source], FakeApi(no_transcript),
-                                  FakeYtdlp(raise_(SubtitlesNotFound('none'))), now)
-
-    def test_a_video_without_subtitles_or_sound_is_given_up_once_after_a_day(self):
-        self.add('long', hours=0, status=YoutubeStatus.PENDING)
-        saved = []
-        for hour in range(1, 30):
-            now = NOW + timedelta(hours=hour)
-            saved += [hour] * self.look_for_subtitles(now).saved
-            self.listen(download=UnfitAudio('180 minutes long'), now=now)
-        self.assertEqual((saved, self.downloaded), ([DEFAULTS.youtube.give_up_hours], ['long']))
-        self.assertEqual((self.video('long').status, len(self.items())), (YoutubeStatus.NO_TRANSCRIPT, 1))
-
-    def test_an_error_while_looking_is_no_proof_that_there_are_no_subtitles(self):
-        self.add('one', status=YoutubeStatus.PENDING)
-        for attempt in range(1, DEFAULTS.youtube.min_attempts + 1):
-            self.assertEqual(self.video('one').status, YoutubeStatus.PENDING, attempt)
-            with self.assertLogs(youtube.log, level='ERROR'):
-                transcribe_pending(self.db, DEFAULTS.youtube, [self.source], FakeApi(raise_(ValueError('parse'))),
-                                   FakeYtdlp(), NOW + timedelta(minutes=30 * attempt))
-        self.assertEqual(self.video('one').status, YoutubeStatus.TO_LISTEN)
-
-
-class ListenTest(ListeningCase):
     def test_what_was_heard_becomes_the_transcript_and_the_item(self):
         self.add('one')
-        result = self.listen()
-        self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, []))
-        got = self.video('one')
-        self.assertEqual((got.status, got.transcript, got.transcript_lang, got.transcript_generated),
-                         (YoutubeStatus.TRANSCRIBED, '核电是新的 AI 交易', 'zh', True))
-        self.assertEqual((got.listen_attempts, got.last_attempt_at, got.last_error), (1, NOW, ''))
-        item = self.items()['yt:one']
+        self.assertEqual((self.listen().saved, self.heard), (1, [(b'sound', ZH)]))
+        got, item = self.video('one'), self.items()['yt:one']
+        self.assertEqual((got.status, got.transcript, got.transcript_lang, got.transcript_generated,
+                          got.listen_attempts),
+                         (YoutubeStatus.TRANSCRIBED, '核电是新的 AI 交易', 'zh', True, 1))
         self.assertEqual((item.text, item.lang, item.author), ('核电是新的 AI 交易', 'zh', '美股频道'))
-        self.assertEqual(self.heard, [(b'sound', DEFAULTS.youtube.language_sets['zh'])])
 
-    def test_the_audio_is_deleted_whatever_happens(self):
-        for outcome in ({}, {'recognize': RuntimeError('model failed')}, {'download': AudioRefused('403')},
-                        {'recognize': SoftTimeLimitExceeded()}):
-            self.add(f'v{len(self.downloaded)}')
-            try:
-                self.listen(now=NOW + timedelta(days=len(self.downloaded)), **outcome)
-            except SoftTimeLimitExceeded:
-                pass
-            self.assertFalse(self.folder.exists(), outcome)
-        self.assertEqual(len(self.downloaded), 4)
+    def test_a_video_is_heard_once_its_subtitles_were_sought_in_vain(self):
+        self.add('missing', 0, status=PENDING)
+        saved = []
+        for hour in range(1, 30):
+            saved += [hour] * self.round(NOTHING_FOUND, hours=hour).saved
+            self.listen(download=UnfitAudio('180 minutes long'), hours=hour)
+        self.assertEqual((saved, self.downloaded), ([GIVE_UP_HOURS], ['missing']))
+        self.add('error', status=PENDING)
+        for attempt in range(1, MIN_ATTEMPTS + 1):
+            self.assertEqual(self.video('error').status, PENDING, attempt)
+            self.round(ValueError('parse'), hours=attempt / 2)
+        self.assertEqual(self.video('error').status, TO_LISTEN)
+        self.add('late', 0, status=PENDING, attempts=MIN_ATTEMPTS)
+        self.round(NOTHING_FOUND, hours=GIVE_UP_HOURS)
+        self.assertEqual(self.video('late').status, TO_LISTEN)
 
-    def test_one_video_a_round_the_one_that_waits_longest_first(self):
+    def test_a_failure_hands_the_video_back_and_deletes_the_audio(self):
+        for name, outcome, attempts, notes in (
+                ('refused', {'download': AudioRefused('403')}, 0, [AUDIO_REFUSED_NOTE]),
+                ('offline', {'download': YoutubeUnavailable('timed out')}, 0, [AUDIO_UNAVAILABLE_NOTE]),
+                ('live', {'download': NotRecordedYet('is_live')}, 0, []),
+                ('too long', {'download': UnfitAudio('3 hours')}, MAX_LISTEN_ATTEMPTS, []),
+                ('silent', {'text': ' \n'}, MAX_LISTEN_ATTEMPTS, []),
+                ('broken', {'recognize': RuntimeError('model failed')}, 1, [LISTEN_FAILED_NOTE])):
+            with self.subTest(name):
+                self.db.intel_youtube.delete_many({})
+                self.add(name)
+                self.assertEqual(self.listen(**outcome).skipped, notes)
+                self.assertEqual((self.video(name).status, self.video(name).listen_attempts), (PENDING, attempts))
+                self.assertFalse(self.folder.exists())
+        self.add('slow')
+        with self.assertRaises(SoftTimeLimitExceeded):
+            self.listen(recognize=SoftTimeLimitExceeded())
+        self.assertEqual((self.video('slow').listen_attempts, self.folder.exists()), (1, False))
+
+    def test_the_video_that_waits_longest_goes_first(self):
         self.add('tried', last_attempt_at=NOW - timedelta(hours=1))
-        self.add('older', hours=30, last_attempt_at=NOW - timedelta(hours=2))
-        self.add('newer', hours=5, last_attempt_at=NOW - timedelta(hours=2))
+        self.add('older', 30, last_attempt_at=NOW - timedelta(hours=2))
+        self.add('newer', 5, last_attempt_at=NOW - timedelta(hours=2))
         for minute in range(4):
-            self.listen(now=NOW + timedelta(minutes=minute))
+            self.listen(hours=minute / 60)
         self.assertEqual(self.downloaded, ['newer', 'older', 'tried'])
 
-    def test_a_model_that_does_not_load_fails_the_round_and_the_videos_go_back_to_their_subtitles(self):
-        self.add('one')
+    def test_a_refusal_stops_all_downloads_for_a_while(self):
+        self.add('one', last_attempt_at=NOW)
         self.add('two')
-
-        def broken(_cfg):
-            raise OSError('model files missing')
-        with self.assertRaises(OSError):
-            run_listening_round(self.db, self.settings, self.fetch(), broken, NOW)
-        for video in map(self.video, ('one', 'two')):
-            self.assertEqual((video.status, video.listen_attempts), (YoutubeStatus.PENDING, 0))
-        self.assertEqual(self.downloaded, [])
-
-    def test_a_video_that_cannot_be_listened_to_uses_up_its_attempts_at_once(self):
-        for video_id, outcome in (('long', {'download': UnfitAudio('3 hours')}), ('music', {'text': ' \n'})):
-            with self.subTest(video_id):
-                self.downloaded.clear()
-                self.add(video_id)
-                self.assertEqual(self.listen(**outcome).saved, 0)
-                got = self.video(video_id)
-                self.assertEqual((got.status, got.listen_attempts, self.downloaded),
-                                 (YoutubeStatus.PENDING, CFG.max_attempts, [video_id]))
-                self.assertIn('UnfitAudio', got.last_error)
-
-    def test_a_refusal_stops_all_downloads_for_a_while_and_costs_no_attempt(self):
-        self.add('one', last_attempt_at=NOW - timedelta(hours=1))
-        self.add('two')
-        refused = self.listen(download=AudioRefused('HTTP Error 403'))
-        self.assertEqual((refused.ok, refused.skipped), (True, [listening.AUDIO_REFUSED_NOTE]))
-        self.assertEqual((self.video('two').listen_attempts, self.video('two').last_error),
-                         (0, 'AudioRefused: HTTP Error 403'))
-        pause = timedelta(hours=CFG.refused_pause_hours)
-        waits = self.listen(now=NOW + pause - timedelta(seconds=1))
-        self.assertEqual((waits.skipped, self.downloaded), ([listening.AUDIO_REFUSED_NOTE], ['two']))
-        self.assertEqual(self.loads, 1)
-        self.assertEqual({self.video(vid).status for vid in ('one', 'two')}, {YoutubeStatus.PENDING})
+        self.listen(download=AudioRefused('HTTP Error 403'))
+        self.assertEqual(self.listen(hours=PAUSE_AFTER_REFUSAL_HOURS - 0.01).skipped, [AUDIO_REFUSED_NOTE])
+        self.assertEqual((self.downloaded, self.video('one').status), (['two'], PENDING))
         self.add('three')
-        self.assertEqual(self.listen(now=NOW + pause).saved, 1)
-        self.assertEqual(self.downloaded, ['two', 'three'])
+        self.assertEqual(self.listen(hours=PAUSE_AFTER_REFUSAL_HOURS).saved, 1)
 
-    def test_a_network_failure_or_a_running_stream_costs_no_attempt(self):
-        for outcome, notes in ((YoutubeUnavailable('timed out'), [listening.AUDIO_UNAVAILABLE_NOTE]),
-                               (NotRecordedYet('is_live'), [])):
-            self.add(str(outcome))
-            result = self.listen(download=outcome)
-            got = self.video(str(outcome))
-            self.assertEqual((result.ok, result.skipped, got.listen_attempts, got.status),
-                             (True, notes, 0, YoutubeStatus.PENDING))
+    def test_a_model_that_does_not_load_fails_the_round(self):
+        self.add('one')
+        with self.assertRaises(OSError):
+            run_listening_round(self.db, DEFAULTS, load_recognizer=mock.Mock(side_effect=OSError('missing')), now=NOW)
+        self.assertEqual((self.video('one').status, self.video('one').listen_attempts), (PENDING, 0))
 
 
 class FakeModel:
     def __init__(self):
-        self.guesses, self.asked, self.skips_silence = 0, [], None
+        self.asked = []
 
-    def detect_language(self, audio, vad_filter, language_detection_segments):
-        self.guesses += 1
-        self.skips_silence = vad_filter
-        english = 0.1 if audio.any() else 0.5
-        return 'ja', 0.6, [('ja', 0.6 - english), ('en', english), ('zh', 0.3)]
+    def detect_language(self, _audio, **_options):
+        return 'ja', 0.5, [('ja', 0.5), ('zh', 0.3), ('en', 0.1)]
 
     def transcribe(self, audio, **options):
-        self.asked.append((len(audio), options))
-        if not audio.any():
-            return iter([]), None
+        self.asked.append((len(audio), options['language'], options['vad_filter']))
         return iter([SimpleNamespace(text=f' chunk {len(self.asked)} '), SimpleNamespace(text=' ')]), None
 
 
 class HearTest(unittest.TestCase):
-    cfg = CFG.model_copy(update={'chunk_minutes': 1})
-
-    def test_long_audio_is_heard_in_chunks(self):
-        minute = 60 * listening.SAMPLE_RATE
-        model = FakeModel()
-        got = hear(model, np.ones(2 * minute + 5, dtype=np.float32), ['zh-Hans', 'zh', 'en'], self.cfg)
+    def test_long_audio_is_heard_in_chunks_in_a_language_of_the_channel(self):
+        model, minute = FakeModel(), 60 * SAMPLE_RATE
+        with mock.patch.object(listening, 'CHUNK_MINUTES', 1):
+            got = hear(model, np.ones(2 * minute + 5, dtype=np.float32), ['zh-Hans', 'zh', 'en'])
         self.assertEqual(got, Transcript('chunk 1\nchunk 2\nchunk 3', 'zh', True))
-        self.assertEqual([length for length, _ in model.asked], [minute, minute, 5])
-        self.assertEqual(model.asked[2][1], {'language': 'zh', 'beam_size': CFG.beam_size, 'vad_filter': True})
+        self.assertEqual(model.asked, [(minute, 'zh', True), (minute, 'zh', True), (5, 'zh', True)])
 
-    def test_whisper_decodes_a_file_for_the_pinned_model(self):
+    def test_whisper_decodes_a_file(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch('faster_whisper.WhisperModel') as load:
             audio = Path(folder) / 'audio.wav'
             with wave.open(str(audio), 'wb') as out:
-                out.setnchannels(2)
-                out.setsampwidth(2)
-                out.setframerate(44_100)
+                out.setparams((2, 2, 44_100, 0, 'NONE', None))
                 out.writeframes(bytes(4 * 44_100 * 3))
             load.return_value = model = FakeModel()
-            whisper(CFG)(audio, ['zh'])
-        self.assertAlmostEqual(model.asked[0][0] / listening.SAMPLE_RATE, 3, places=1)
-        load.assert_called_once_with(CFG.model, revision=CFG.revision, device='cpu', compute_type='int8',
-                                     cpu_threads=CFG.threads)
-
-
-class FakeDownloader:
-    info: dict = {}
-    failure: Exception | None = None
-    writes = True
-    used: list['FakeDownloader'] = []
-
-    def __init__(self, opts):
-        self.opts, self.saved = opts, False
-        FakeDownloader.used.append(self)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-    def extract_info(self, url):
-        assert url == 'https://www.youtube.com/watch?v=vidA'
-        self.opts['match_filter'](self.info, incomplete={'format_id'})
-        self.saved = True
-        if self.failure:
-            raise self.failure
-        if self.writes:
-            Path(self.opts['outtmpl'] % {'ext': 'm4a'}).write_bytes(b'sound')
-        self.opts['match_filter'](self.info, incomplete=False)
-        return self.info
+            whisper()(audio, ['zh'])
+        self.assertAlmostEqual(model.asked[0][0] / SAMPLE_RATE, 3, places=1)
+        self.assertEqual(load.call_args.kwargs['revision'], listening.REVISION)
 
 
 class DownloadTest(unittest.TestCase):
-    def download(self, failure=None, writes=True, **info):
-        FakeDownloader.info = {'duration': 1200, 'live_status': 'not_live'} | info
-        FakeDownloader.failure, FakeDownloader.writes, FakeDownloader.used = failure, writes, []
-        with tempfile.TemporaryDirectory() as folder, mock.patch('yt_dlp.YoutubeDL', FakeDownloader):
-            return download_audio('vidA', Path(folder), DEFAULTS.youtube).name
+    def download(self, failure=None, writes=True, **info) -> str:
+        def extract_info(_url):
+            self.options['match_filter']({'duration': 1200, 'live_status': 'not_live', **info}, incomplete=False)
+            if failure:
+                raise failure
+            if writes:
+                Path(self.options['outtmpl'] % {'ext': 'm4a'}).write_bytes(b'sound')
+        with tempfile.TemporaryDirectory() as folder, mock.patch('yt_dlp.YoutubeDL') as youtube_dl:
+            youtube_dl.side_effect = lambda options: setattr(self, 'options', options) or mock.DEFAULT
+            youtube_dl.return_value.__enter__.return_value.extract_info = extract_info
+            youtube_dl.return_value.__exit__.return_value = False
+            return download_audio('vidA', Path(folder)).name
 
-    def test_only_a_small_audio_track_is_downloaded(self):
-        self.assertEqual(self.download(), 'audio.m4a')
-        [ydl] = FakeDownloader.used
-        self.assertEqual((ydl.opts['format'], ydl.opts['max_filesize']), (CFG.audio_formats, CFG.max_audio_mb * 10**6))
-        self.assertEqual([ydl.opts[name] for name in ('cachedir', 'noprogress', 'retries', 'fragment_retries',
-                                                      'socket_timeout')],
-                         [False, True, 1, 1, DEFAULTS.youtube.http_timeout_s])
+    def test_only_a_small_and_whole_audio_track_is_downloaded(self):
+        self.assertEqual(self.download(duration=MAX_MINUTES * 60), 'audio.m4a')
+        self.assertIn('worstaudio', self.options['format'])
+        self.assertEqual(self.options['max_filesize'], listening.MAX_AUDIO_MB * 10**6)
+        self.assertEqual((self.options['skip_unavailable_fragments'], self.options['cachedir']), (False, False))
 
-    def test_too_long_or_unfinished_videos_are_not_downloaded(self):
-        limit = CFG.max_minutes * 60
-        self.assertEqual(self.download(duration=limit), 'audio.m4a')
-        for error, info in ((UnfitAudio, {'duration': limit + 1}), (NotRecordedYet, {'live_status': 'is_live'}),
-                            (NotRecordedYet, {'live_status': 'post_live'}), (NotRecordedYet, {'duration': None})):
-            with self.subTest(info), self.assertRaises(error):
-                self.download(**info)
-            self.assertFalse(FakeDownloader.used[0].saved)
-        with self.assertRaisesRegex(UnfitAudio, '^200 minutes long, the limit is 120$'):
-            self.download(duration=200 * 60)
-
-    def test_refusals_and_network_failures_are_told_apart(self):
+    def test_what_a_failure_means(self):
         network = DownloadError('ERROR: timed out', (TransportError, TransportError('timed out'), None))
-        for error, failure in ((AudioRefused, DownloadError('unable to download: HTTP Error 403: Forbidden')),
-                               (AudioRefused, DownloadError('Sign in to confirm you’re not a bot')),
-                               (AudioRefused, DownloadError('Got error: HTTP Error 403: Forbidden')),
-                               (YoutubeUnavailable, network), (DownloadError, DownloadError('Private video')),
-                               (SoftTimeLimitExceeded, SoftTimeLimitExceeded())):
-            with self.subTest(failure), self.assertRaises(error):
-                self.download(failure)
-
-    def test_a_download_without_a_file_fails(self):
-        with self.assertRaises(FileNotFoundError):
-            self.download(writes=False)
+        for error, given in ((UnfitAudio, {'duration': MAX_MINUTES * 60 + 1}),
+                             (NotRecordedYet, {'live_status': 'is_live'}),
+                             (NotRecordedYet, {'live_status': 'post_live'}), (NotRecordedYet, {'duration': None}),
+                             (AudioRefused, {'failure': DownloadError('HTTP Error 403: Forbidden')}),
+                             (AudioRefused, {'failure': DownloadError('Sign in to confirm you’re not a bot')}),
+                             (YoutubeUnavailable, {'failure': network}),
+                             (DownloadError, {'failure': DownloadError('Private video')}),
+                             (SoftTimeLimitExceeded, {'failure': SoftTimeLimitExceeded()}),
+                             (FileNotFoundError, {'writes': False})):
+            with self.subTest(given), self.assertRaises(error):
+                self.download(**given)
 
 
 if __name__ == '__main__':

@@ -7,7 +7,6 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from functools import partial
 from typing import Any
 
 import feedparser
@@ -18,23 +17,38 @@ from youtube_transcript_api import (CouldNotRetrieveTranscript, NoTranscriptFoun
                                     TranscriptsDisabled, VideoUnplayable, YouTubeRequestFailed,
                                     YouTubeTranscriptApi)
 
-from intel.config.defaults import IntelSettings, SpeechCfg, YoutubeCfg
+from intel.config import IntelSettings
 from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, YoutubeStatus,
                              YoutubeVideo, utcnow)
+from intel.fetch import fetch
 from intel.ingest._tally import SourceTally
-from intel.sources import channel_id_of
+from intel.sources import channel_id_of, enabled_sources
 from intel.store import find, insert_new, save_items, set_fields
 
 log = logging.getLogger(__name__)
 
+LISTEN_AFTER_HOURS = 3
+MAX_LISTEN_ATTEMPTS = 3
+LISTEN_MAX_AGE_DAYS = 7
+FEED_URL = 'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
+WATCH_URL = 'https://www.youtube.com/watch?v={video_id}'
+HTTP_TIMEOUT_S = 20.0
+TRANSCRIPTS_PER_ROUND = 5
+GIVE_UP_HOURS = 24
+MIN_ATTEMPTS = 3
+UNPLAYABLE_GIVE_UP_DAYS = 7
+LANGUAGE_SETS = {
+    'zh': ['zh-Hans', 'zh-CN', 'zh', 'zh-Hant', 'zh-TW', 'en'],
+    'en': ['en', 'en-US', 'en-GB'],
+}
+DEFAULT_LANGUAGE_SET = 'zh'
+BLOCK_MARKERS = ["not a bot", 'HTTP Error 429', 'Too Many Requests']
+ERROR_CHARS = 300
+TRANSCRIPT_CHARS = 2_000_000
+
 CHANNEL_FAILED_NOTE = 'youtube: a channel feed failed (others work); see the log'
 TRANSCRIPTS_BLOCKED_NOTE = 'youtube: transcripts blocked or YouTube unavailable; backing off'
 TRANSCRIPT_FAILED_NOTE = 'youtube: a video could not be transcribed or stored; see the log'
-
-
-def _note_once(result: RoundResult, note: str) -> None:
-    if note not in result.skipped:
-        result.skip(note)
 
 
 @dataclass(frozen=True)
@@ -65,10 +79,10 @@ def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list
     return videos
 
 
-def resolve_languages(source_langs: list[str], cfg: YoutubeCfg) -> list[str]:
+def resolve_languages(source_langs: list[str]) -> list[str]:
     out: list[str] = []
-    for entry in source_langs or [cfg.default_language_set]:
-        for code in cfg.language_sets.get(entry, [entry]):
+    for entry in source_langs or [DEFAULT_LANGUAGE_SET]:
+        for code in LANGUAGE_SETS.get(entry, [entry]):
             if code not in out:
                 out.append(code)
     return out
@@ -100,30 +114,30 @@ def parse_json3(data: bytes | str) -> str:
     return '\n'.join(lines)
 
 
-def short_error(exc: BaseException, limit: int) -> str:
+def short_error(exc: BaseException) -> str:
     cause = getattr(exc, 'cause', None)
     text = cause if isinstance(cause, str) and cause.strip() else str(exc)
     first = next((ln.strip() for ln in text.splitlines() if ln.strip()), '')
-    return f'{type(exc).__name__}: {first}'[:limit]
+    return f'{type(exc).__name__}: {first}'[:ERROR_CHARS]
 
 
 FeedFetch = Callable[[str], bytes]
 
 
-def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fetch: FeedFetch,
+def poll_channels(db: Database, sources: list[Source], feed_fetch: FeedFetch,
                   now: datetime) -> RoundResult:
     result = RoundResult()
     tally = SourceTally(CHANNEL_FAILED_NOTE, log)
     for source in sources:
         channel_id = channel_id_of(source)
         try:
-            videos = parse_channel_feed(feed_fetch(cfg.feed_url.format(channel_id=channel_id)),
+            videos = parse_channel_feed(feed_fetch(FEED_URL.format(channel_id=channel_id)),
                                         channel_id, now)
             added = insert_new(db, videos)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
-            tally.failure(f'{source.key}: {short_error(exc, cfg.error_max_chars)}')
+            tally.failure(f'{source.key}: {short_error(exc)}')
             continue
         tally.success()
         if added:
@@ -146,10 +160,6 @@ class TranscriptEmpty(SubtitlesNotFound):
 
 class YoutubeUnavailable(Exception):
     """Counts no attempt, so that an outage of YouTube cannot give up a whole backlog."""
-
-
-class _BothMissing(SubtitlesNotFound):
-    pass
 
 
 YtdlpFetch = Callable[[str, list[str]], Transcript]
@@ -198,28 +208,26 @@ def ytdlp_transient(exc: BaseException) -> bool:
                for e in _causes(exc))
 
 
-def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Transcript:
+def ytdlp_subtitles(video_id: str, languages: list[str]) -> Transcript:
     import yt_dlp  # pylint: disable=import-outside-toplevel
 
     opts = {'skip_download': True, 'quiet': True, 'no_warnings': True, 'noprogress': True,
-            'noplaylist': True, 'cachedir': False, 'socket_timeout': cfg.http_timeout_s,
+            'noplaylist': True, 'cachedir': False, 'socket_timeout': HTTP_TIMEOUT_S,
             'logger': logging.getLogger(f'{__name__}.ytdlp')}
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(cfg.watch_url.format(video_id=video_id), download=False,
+            info = ydl.extract_info(WATCH_URL.format(video_id=video_id), download=False,
                                     process=False)
             picked = pick_subtitle_track(info or {}, languages)
             if picked is None:
                 raise SubtitlesNotFound(f'no subtitles in {languages}')
             url, lang, generated = picked
             text = parse_json3(ydl.urlopen(url).read())
-    except SubtitlesNotFound:
-        raise
-    except SoftTimeLimitExceeded:
+    except (SubtitlesNotFound, SoftTimeLimitExceeded):
         raise
     except Exception as exc:  # pylint: disable=broad-exception-caught
-        msg = short_error(exc, cfg.error_max_chars)
-        if any(marker in str(exc) for marker in cfg.ytdlp_block_markers):
+        msg = short_error(exc)
+        if any(marker in str(exc) for marker in BLOCK_MARKERS):
             raise SubtitlesBlocked(msg) from exc
         if ytdlp_transient(exc):
             raise YoutubeUnavailable(msg) from exc
@@ -229,18 +237,14 @@ def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Tra
     return Transcript(text, lang, generated)
 
 
-def _transcript(api: Any, ytdlp: YtdlpFetch, cfg: YoutubeCfg, video_id: str,
-                languages: list[str]) -> Transcript:
+def _transcript(api: Any, ytdlp: YtdlpFetch, video_id: str, languages: list[str]) -> Transcript:
     try:
         return fetch_transcript(api, video_id, languages)
     except _YTDLP_CAN_FIX as exc:
-        if not cfg.ytdlp_fallback:
-            raise
         try:
             return ytdlp(video_id, languages)
         except SubtitlesNotFound as fallback_exc:
-            raise _BothMissing(f'{short_error(exc, cfg.error_max_chars)}; yt-dlp: '
-                               f'{short_error(fallback_exc, cfg.error_max_chars)}') from exc
+            raise SubtitlesNotFound(f'{short_error(exc)}; yt-dlp: {short_error(fallback_exc)}') from exc
 
 
 def video_item(video: YoutubeVideo, source: Source, fetched_at: datetime) -> Item:
@@ -258,81 +262,52 @@ def finish_video(db: Database, video: YoutubeVideo, source: Source, **fields) ->
     return saved
 
 
-def worth_listening(cfg: SpeechCfg, video: YoutubeVideo, now: datetime) -> bool:
+def worth_listening(settings: IntelSettings, video: YoutubeVideo, now: datetime) -> bool:
     age = now - video.published_at
-    return (cfg.enabled and video.listen_attempts < cfg.max_attempts
-            and timedelta(hours=cfg.wait_hours) <= age <= timedelta(days=cfg.max_age_days))
+    return (settings.speech.enabled and video.listen_attempts < MAX_LISTEN_ATTEMPTS
+            and timedelta(hours=LISTEN_AFTER_HOURS) <= age <= timedelta(days=LISTEN_MAX_AGE_DAYS))
 
 
-def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, now: datetime,
-            error: str, *, none_there: bool) -> int:
-    attempts = video.attempts + 1
-    fields = {'attempts': attempts, 'last_attempt_at': now, 'last_error': error}
-    if worth_listening(cfg.speech, video, now) and (none_there or attempts >= cfg.min_attempts):
-        fields['status'] = YoutubeStatus.TO_LISTEN
-    elif attempts >= cfg.min_attempts and now - video.published_at >= timedelta(
-            hours=cfg.give_up_hours):
-        return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
-    set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
-    return 0
+def _missed(db: Database, settings: IntelSettings, video: YoutubeVideo, source: Source, now: datetime,
+            error: BaseException) -> int:
+    key, age = {'video_id': video.video_id}, now - video.published_at
+    if isinstance(error, VideoUnplayable):
+        attempts, give_up = video.attempts, age >= timedelta(days=UNPLAYABLE_GIVE_UP_DAYS)
+    else:
+        attempts = video.attempts + 1
+        give_up = attempts >= MIN_ATTEMPTS and age >= timedelta(hours=GIVE_UP_HOURS)
+        if worth_listening(settings, video, now) and (isinstance(error, _MISSING) or attempts >= MIN_ATTEMPTS):
+            set_fields(db, YoutubeVideo, key, status=YoutubeStatus.TO_LISTEN)
+            give_up = False
+    set_fields(db, YoutubeVideo, key, attempts=attempts, last_attempt_at=now, last_error=short_error(error))
+    return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT) if give_up else 0
 
 
-def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source,
-                now: datetime, error: str) -> int:
-    fields = {'last_attempt_at': now, 'last_error': error}
-    if now - video.published_at >= timedelta(days=cfg.unplayable_give_up_days):
-        return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
-    set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
-    return 0
-
-
-def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], transcript_api: Any,
+def transcribe_pending(db: Database, settings: IntelSettings, sources: list[Source], transcript_api: Any,
                        ytdlp: YtdlpFetch, now: datetime) -> RoundResult:
-    result = RoundResult()
-    by_channel = {channel_id_of(s): s for s in sources}
+    result, by_channel = RoundResult(), {channel_id_of(s): s for s in sources}
     pending = find(db, YoutubeVideo,
                    {'status': YoutubeStatus.PENDING.value, 'channel_id': {'$in': list(by_channel)}},
-                   sort=[('last_attempt_at', 1), ('published_at', -1)],
-                   limit=cfg.transcripts_per_round)
+                   sort=[('last_attempt_at', 1), ('published_at', -1)], limit=TRANSCRIPTS_PER_ROUND)
     for video in pending:
         source = by_channel[video.channel_id]
-        key = {'video_id': video.video_id}
         try:
-            got = _transcript(transcript_api, ytdlp, cfg, video.video_id,
-                              resolve_languages(source.languages, cfg))
+            got = _transcript(transcript_api, ytdlp, video.video_id, resolve_languages(source.languages))
+            result.saved += finish_video(
+                db, video, source, status=YoutubeStatus.TRANSCRIBED, transcript=got.text[:TRANSCRIPT_CHARS],
+                transcript_lang=got.lang, transcript_generated=got.generated, attempts=video.attempts + 1,
+                last_attempt_at=now, last_error='')
         except _IP_BLOCKED_OR_NETWORK_DOWN as exc:
             log.warning('youtube transcripts back off at %s: %r', video.video_id, exc)
             result.skip(TRANSCRIPTS_BLOCKED_NOTE)
             break
-        except VideoUnplayable as exc:
-            error = short_error(exc, cfg.error_max_chars)
-            write = partial(_unplayable, db, cfg, video, source, now, error)
-        except _MISSING as exc:
-            error = (str(exc)[:cfg.error_max_chars] if isinstance(exc, _BothMissing)
-                     else short_error(exc, cfg.error_max_chars))
-            write = partial(_missed, db, cfg, video, source, now, error, none_there=True)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
-            log.exception('youtube transcript %s failed', video.video_id)
-            error = short_error(exc, cfg.error_max_chars)
-            _note_once(result, TRANSCRIPT_FAILED_NOTE)
-            write = partial(_missed, db, cfg, video, source, now, error, none_there=False)
-        else:
-            write = partial(finish_video, db, video, source, status=YoutubeStatus.TRANSCRIBED,
-                            transcript=got.text[:cfg.transcript_max_chars],
-                            transcript_lang=got.lang, transcript_generated=got.generated,
-                            attempts=video.attempts + 1, last_attempt_at=now, last_error='')
-        try:
-            result.saved += write()
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            log.exception('youtube store %s failed', video.video_id)
-            error = short_error(exc, cfg.error_max_chars)
-            _note_once(result, TRANSCRIPT_FAILED_NOTE)
-            set_fields(db, YoutubeVideo, key, attempts=video.attempts + 1, last_attempt_at=now,
-                       last_error=error)
+            if not isinstance(exc, _MISSING):
+                log.exception('youtube transcript %s failed', video.video_id)
+                result.skip(TRANSCRIPT_FAILED_NOTE)
+            result.saved += _missed(db, settings, video, source, now, exc)
     return result
 
 
@@ -349,30 +324,11 @@ class _TimeoutSession(requests.Session):
         return super().request(method, url, *args, **kwargs)
 
 
-def transcript_client(cfg: YoutubeCfg) -> YouTubeTranscriptApi:
-    return YouTubeTranscriptApi(http_client=_TimeoutSession(cfg.http_timeout_s))
-
-
-def _http_fetch(cfg: YoutubeCfg) -> FeedFetch:
-    def fetch(url: str) -> bytes:
-        resp = requests.get(url, headers={'User-Agent': cfg.user_agent},
-                            timeout=cfg.http_timeout_s)
-        resp.raise_for_status()
-        return resp.content
-    return fetch
-
-
-def run_youtube_round(db: Database, settings: IntelSettings, feed_fetch: FeedFetch | None = None,
-                      transcript_api: Any = None, ytdlp: YtdlpFetch | None = None,
-                      now: datetime | None = None) -> RoundResult:
-    cfg = settings.youtube
-    now = now or utcnow()
-    sources = find(db, Source, {'kind': SourceKind.YOUTUBE.value, 'enabled': True},
-                   sort=[('added_at', 1)])
-    polled = poll_channels(db, cfg, sources, feed_fetch or _http_fetch(cfg), now)
-    transcribed = transcribe_pending(
-        db, cfg, sources, transcript_api if transcript_api is not None else transcript_client(cfg),
-        ytdlp or (lambda video_id, languages: ytdlp_subtitles(video_id, languages, cfg)), now)
+def run_youtube_round(db: Database, settings: IntelSettings, feed_fetch: FeedFetch = fetch, transcript_api: Any = None,
+                      ytdlp: YtdlpFetch | None = None, now: datetime | None = None) -> RoundResult:
+    now, sources = now or utcnow(), enabled_sources(db, SourceKind.YOUTUBE)
+    polled = poll_channels(db, sources, feed_fetch, now)
+    api = transcript_api or YouTubeTranscriptApi(http_client=_TimeoutSession(HTTP_TIMEOUT_S))
+    transcribed = transcribe_pending(db, settings, sources, api, ytdlp or ytdlp_subtitles, now)
     return RoundResult(ok=polled.ok and transcribed.ok, saved=polled.saved + transcribed.saved,
-                       errors=polled.errors + transcribed.errors,
-                       skipped=polled.skipped + transcribed.skipped)
+                       errors=polled.errors + transcribed.errors, skipped=polled.skipped + transcribed.skipped)

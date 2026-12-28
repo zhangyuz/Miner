@@ -1,46 +1,18 @@
 import os
 import unittest
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
-from unittest.mock import Mock, patch
-
-import requests
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 from intel.config import DEFAULTS
 from intel.contracts import Alert, StageState
-from intel.health import check_stale, record_error, record_ok, skip_note_key
+from intel.health import (MAIL_BUDGET_S, NOTES_MAILED_PER_STAGE_AND_DAY, check_stale, expect_stages, note_skipped,
+                          record_error, record_ok, send_outbox)
+from intel.market_time import utc_at
 from intel.store import find, get
 
 from _intel_testdb import IntelDbTestCase
 
 T0 = datetime(2026, 12, 14, 15, 0)
-RECEIVERS = ['me@example.com']
-
-
-class FakeSend:
-    def __init__(self, result=True):
-        self.result = result
-        self.calls = []
-
-    def __call__(self, subject, body, receivers):
-        self.calls.append((subject, body, receivers))
-        if isinstance(self.result, Exception):
-            raise self.result
-        return self.result
-
-
-class Clock:
-    def __init__(self):
-        self.seconds = 0.0
-
-    def __call__(self):
-        return self.seconds
-
-    def slow(self, send, seconds):
-        def sending(*args):
-            self.seconds += seconds
-            return send(*args)
-        return sending
 
 
 def minutes(n):
@@ -50,179 +22,110 @@ def minutes(n):
 class HealthTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
-        self.send = FakeSend()
+        self.mails = []
 
-    def check(self, now, settings=DEFAULTS, receivers=RECEIVERS, send=None):
-        return check_stale(self.db, settings, now, send=send or self.send, receivers=receivers)
+    def send(self, subject, body, receivers):
+        self.mails.append((subject, body, receivers[0]))
+        return True
 
-    def state(self, name='x'):
-        return get(self.db, StageState, name=name)
+    def check(self, now, send=None, receivers=('me@example.com',)):
+        check_stale(self.db, DEFAULTS, now)
+        return send_outbox(self.db, now, send or self.send, receivers)
 
-    def health_alerts(self):
-        return find(self.db, Alert, {'kind': 'health'}, sort=[('created_at', 1)])
+    def subjects(self):
+        return [subject for subject, _, _ in self.mails]
 
-    def stop_x_for(self, total_minutes, step=3):
+    def test_an_outage_and_its_end_are_mailed_once(self):
         record_ok(self.db, 'x', now=T0)
-        sent = []
-        for m in range(step, total_minutes + 1, step):
-            record_error(self.db, 'x', RuntimeError('timeline empty'), now=minutes(m))
-            sent += self.check(minutes(m))
-        return sent
+        for minute in range(3, 61, 3):
+            record_error(self.db, 'x', 'timeline empty', now=minutes(minute))
+            self.check(minutes(minute))
+        self.assertEqual(self.subjects(), ['Intel: x down'])
+        self.assertIn('timeline empty', self.mails[0][1])
+        record_ok(self.db, 'x', now=minutes(63))
+        for minute in (63, 66):
+            self.check(minutes(minute))
+        self.assertEqual(self.subjects(), ['Intel: x down', 'Intel: x recovered'])
 
-    def test_stored_and_mailed_errors_carry_no_url_secrets(self):
-        err = requests.HTTPError('403 Client Error: Forbidden for url: '
-                                 'https://feeds.example.com/rss?key=SECRET1&x=1#frag')
-        record_ok(self.db, 'news', now=T0)
-        record_error(self.db, 'news', f'rss:paid: {err!r}; https://user:SECRET2@feeds.example.com/a',
-                     now=minutes(1))
-        stored = self.state('news').last_error
-        self.assertIn('https://feeds.example.com/rss', stored)
+    def test_a_stage_that_never_ran_is_an_outage(self):
+        expect_stages(self.db, DEFAULTS, T0)
+        expect_stages(self.db, DEFAULTS, minutes(60))
+        self.check(minutes(30))
+        self.assertEqual(self.mails, [])
         self.check(minutes(31))
-        for text in (stored, self.send.calls[0][1]):
-            self.assertNotIn('SECRET1', text)
-            self.assertNotIn('SECRET2', text)
-            self.assertNotIn('x=1', text)
-
-    def test_acceptance_10_stop_x_for_31_minutes_alerts_once(self):
-        alerts = self.stop_x_for(33)
-        self.assertEqual(len(self.send.calls), 1)
-        self.assertEqual([a.alert_id for a in alerts], [f'health:x:{T0.isoformat()}'])
-        subject, body, receivers = self.send.calls[0]
-        self.assertIn('x', subject)
-        self.assertIn('timeline empty', body)
-        self.assertEqual(receivers, RECEIVERS)
-        self.assertEqual(self.health_alerts()[0].status, 'sent')
-        self.assertEqual(self.check(minutes(60)), [])
-        self.assertEqual(len(self.send.calls), 1)
-
-    def test_acceptance_10_restore_sends_one_recovery(self):
-        self.stop_x_for(33)
-        record_ok(self.db, 'x', now=minutes(36))
-        recovered = self.check(minutes(36))
-        self.check(minutes(39))
-        self.check(minutes(42))
-        self.assertEqual(len(self.send.calls), 2)
-        self.assertEqual([a.alert_id for a in recovered],
-                         [f'health:x:{T0.isoformat()}:recovered'])
-        self.assertIn('recovered', self.send.calls[1][0])
+        self.assertEqual(self.subjects(), ['Intel: x down', 'Intel: news down'])
+        self.assertIsNone(get(self.db, StageState, name='discord_bot'))
 
     def test_the_bot_is_watched_only_while_discord_is_switched_on(self):
-        long_silent = minutes(DEFAULTS.health.stale_minutes.discord_bot + 1)
         record_ok(self.db, 'discord_bot', now=T0)
-        for token in ('', ' '):
+        for token, expected in (('', []), (' ', []), ('not-a-token', ['Intel: discord_bot down'])):
             with patch.dict(os.environ, {'INTEL_DISCORD_BOT_TOKEN': token}):
-                self.assertEqual(self.check(long_silent), [])
-        with patch.dict(os.environ, {'INTEL_DISCORD_BOT_TOKEN': 'not-a-token'}):
-            self.assertEqual([a.ref_id for a in self.check(long_silent)], ['discord_bot:down'])
+                self.check(minutes(31))
+            self.assertEqual(self.subjects(), expected)
 
-    def test_every_outage_is_recorded_before_any_mail_goes_out(self):
-        for name in ('x', 'news'):
-            record_ok(self.db, name, now=T0)
-        with self.assertRaises(KeyboardInterrupt):
-            check_stale(self.db, DEFAULTS, minutes(31), send=Mock(side_effect=KeyboardInterrupt),
-                        receivers=RECEIVERS)
-        self.assertEqual({a.ref_id for a in self.health_alerts()}, {'x:down', 'news:down'})
-        self.check(minutes(36))
-        self.assertEqual([c[0] for c in self.send.calls], ['Intel: news down'])
-
-    def test_mail_stops_at_the_time_budget_and_goes_on_in_the_next_round(self):
-        for name in ('x', 'news', 'enrich'):
-            record_ok(self.db, name, now=T0)
-        clock = Clock()
-        with patch('intel.health.monotonic', clock):
-            self.check(minutes(100), send=clock.slow(self.send, DEFAULTS.runtime.health_mail_budget_s))
-        self.assertEqual([c[0] for c in self.send.calls], ['Intel: x down'])
-        self.check(minutes(105))
-        self.assertEqual([c[0] for c in self.send.calls[1:]], ['Intel: news down', 'Intel: enrich down'])
-
-    def test_a_mail_that_ran_out_of_time_between_receivers_says_so(self):
-        record_ok(self.db, 'x', now=T0)
-        clock = Clock()
-        with patch('intel.health.monotonic', clock):
-            self.check(minutes(100), receivers=['a@x.com', 'b@x.com'],
-                       send=clock.slow(self.send, DEFAULTS.runtime.health_mail_budget_s))
-        [alert] = self.health_alerts()
-        self.assertEqual((alert.status, alert.last_error), ('failed', 'no time left for every receiver'))
-        self.check(minutes(110), receivers=['a@x.com', 'b@x.com'])
-        self.assertEqual([c[2] for c in self.send.calls], [['a@x.com'], ['b@x.com']])
+    def test_a_daily_stage_is_judged_by_its_last_weekday_slot(self):
+        friday, saturday, sunday, monday = (date(2026, 12, day) for day in (11, 12, 13, 14))
+        record_ok(self.db, 'premarket_brief', now=utc_at(friday, '08:30'))
+        for now in (utc_at(saturday, '12:00'), utc_at(sunday, '23:00'), utc_at(monday, '10:59')):
+            self.check(now)
+        self.assertEqual(self.mails, [])
+        self.check(utc_at(monday, '11:01'))
+        self.assertEqual(self.subjects(), ['Intel: premarket_brief down'])
+        self.assertIn('since its 08:30 New York slot', self.mails[0][1])
 
     def test_a_refused_receiver_is_retried_without_mailing_the_others_again(self):
         record_ok(self.db, 'x', now=T0)
-        mailed = []
+        both = ('a@x.com', 'b@x.com')
+        self.assertEqual(self.check(minutes(31), lambda s, b, to: to == ['a@x.com'], both), 0)
+        self.assertEqual(self.check(minutes(41), receivers=both), 1)
+        self.assertEqual(self.check(minutes(51), receivers=both), 0)
+        self.assertEqual([to for _, _, to in self.mails], ['b@x.com'])
+        self.assertNotIn('a@x.com', str(find(self.db, Alert, {})))
 
-        def send(_subject, _body, receivers):
-            mailed.extend(receivers)
-            return receivers != ['b@x.com'] or mailed.count('b@x.com') > 1
-        for now in (minutes(31), minutes(36)):
-            check_stale(self.db, DEFAULTS, now, send=send, receivers=['a@x.com', 'b@x.com'])
-        self.assertEqual(mailed, ['a@x.com', 'b@x.com', 'b@x.com'])
-        [alert] = self.health_alerts()
-        self.assertEqual(alert.status, 'sent')
-        self.assertNotIn('a@x.com', str(alert))
-
-    def test_never_succeeded_stage_alerts_after_threshold_from_first_record(self):
-        record_error(self.db, 'youtube', 'blocked', now=T0)
-        record_error(self.db, 'youtube', 'blocked', now=minutes(60))
-        self.assertEqual(self.state('youtube').since, T0)
-        self.assertEqual(self.check(minutes(120)), [])
-        alerts = self.check(minutes(121))
-        self.assertEqual([a.alert_id for a in alerts], ['health:youtube:never'])
-
-    def test_failed_send_is_retried_then_settles(self):
-        record_ok(self.db, 'x', now=T0)
-        self.send.result = False
-        self.check(minutes(31))
-        self.assertEqual(self.health_alerts()[0].status, 'failed')
-        self.send.result = True
+    def test_a_dead_mail_server_is_tried_once_per_receiver_and_round(self):
+        for name in ('x', 'news'):
+            record_ok(self.db, name, now=T0)
+        tried = []
+        self.check(minutes(31), lambda *mail: tried.append(mail))
+        self.assertEqual(len(tried), 1)
         self.check(minutes(41))
-        self.check(minutes(51))
-        self.assertEqual(len(self.send.calls), 2)
-        self.assertEqual(self.health_alerts()[0].status, 'sent')
+        self.assertEqual(self.subjects(), ['Intel: x down', 'Intel: news down'])
+
+    def test_mail_stops_at_the_time_budget_and_goes_on_in_the_next_round(self):
+        for name in ('x', 'news'):
+            record_ok(self.db, name, now=T0)
+        with patch('intel.health.monotonic', side_effect=[0.0, 0.0, MAIL_BUDGET_S]):
+            self.assertEqual(self.check(minutes(31)), 1)
+        self.assertEqual(self.check(minutes(41)), 1)
+        self.assertEqual(self.subjects(), ['Intel: x down', 'Intel: news down'])
+
+    def test_errors_carry_no_url_secrets(self):
+        record_ok(self.db, 'news', now=T0)
+        record_error(self.db, 'news', 'for url: https://feeds.example.com/rss?key=SECRET1#f; '
+                                      'https://user:SECRET2@feeds.example.com/a', now=minutes(1))
+        self.check(minutes(31))
+        self.assertIn('https://feeds.example.com/rss', self.mails[0][1])
+        self.assertNotIn('SECRET', self.mails[0][1])
+
+    def note(self, notes, now=T0):
+        note_skipped(self.db, 'x', notes, now)
+        send_outbox(self.db, now, self.send, ['me@example.com'])
+
+    def test_a_note_is_mailed_once_a_day_whatever_its_numbers_and_ids(self):
+        self.note(['3 of 12 lists failed: xlist:42'])
+        self.note(['4 of 13 lists failed: xlist:77'], minutes(60))
+        self.assertEqual(self.subjects(), ['Intel: x skipped'])
+        self.note(['the feed fed1 has nothing'], minutes(61))
+        self.note(['the feed fed2 has nothing'], minutes(62))
+        self.assertEqual(len(self.mails), 3)
+        self.note(['3 of 12 lists failed: xlist:42'], T0 + timedelta(days=1))
+        self.assertEqual(len(self.mails), 4)
+
+    def test_notes_are_capped_per_day(self):
+        self.note([f'note {letter}' for letter in 'abcdefgh'])
+        self.note(['one more'], minutes(5))
+        self.assertEqual(len(self.mails), NOTES_MAILED_PER_STAGE_AND_DAY)
 
 
-def et(day, hhmm):
-    hour, minute = map(int, hhmm.split(':'))
-    local = datetime(2026, 12, day, hour, minute, tzinfo=ZoneInfo('America/New_York'))
-    return local.astimezone(timezone.utc).replace(tzinfo=None)
-
-
-class SkipNoteKeyTest(unittest.TestCase):
-    def test_counts_and_ids_are_one_announcement_but_names_are_not(self):
-        same = [('news: 3 of 12 failed', 'news: 4 of 13 failed'), ('x: list xlist:42 failed', 'x: list xlist:77 failed'),
-                ('scored 2026-12-13', 'scored 2026-11-09')]
-        for one, other in same:
-            self.assertEqual(skip_note_key(one), skip_note_key(other))
-        for one, other in (('the feed fed1 has', 'the feed fed2 has'), ('the feed fed12 has', 'the feed fed13 has'),
-                           ('the feed fed-1 has', 'the feed fed-2 has')):
-            self.assertNotEqual(skip_note_key(one), skip_note_key(other))
-
-
-class DailyStageHealthTest(IntelDbTestCase):
-    def setUp(self):
-        super().setUp()
-        self.send = FakeSend()
-
-    def check(self, now):
-        return check_stale(self.db, DEFAULTS, now, send=self.send, receivers=RECEIVERS)
-
-    def subjects(self):
-        return [c[0] for c in self.send.calls]
-
-    def test_friday_brief_does_not_alarm_over_the_weekend(self):
-        record_ok(self.db, 'premarket_brief', now=et(11, '08:30'))
-        for day, hhmm in ((12, '12:00'), (13, '23:00'), (14, '10:55')):
-            self.check(et(day, hhmm))
-        self.assertEqual(self.send.calls, [])
-
-    def test_failed_brief_alerts_once_its_slot_grace_is_over(self):
-        record_ok(self.db, 'premarket_brief', now=et(11, '08:30'))
-        record_error(self.db, 'premarket_brief', 'send failed', now=et(14, '09:30'))
-        self.assertEqual(self.check(et(14, '10:59')), [])
-        alerts = self.check(et(14, '11:01'))
-        self.assertEqual([a.alert_id for a in alerts],
-                         [f'health:premarket_brief:{et(11, "08:30").isoformat()}'])
-        self.assertEqual(self.subjects(), ['Intel: premarket_brief down'])
-        self.assertIn('08:30', self.send.calls[0][1])
-        self.assertIn('send failed', self.send.calls[0][1])
-        self.check(et(14, '16:00'))
-        self.assertEqual(len(self.send.calls), 1)
+if __name__ == '__main__':
+    unittest.main()

@@ -10,14 +10,13 @@ from pymongo import MongoClient
 from pymongo.database import Database
 
 from intel.config import DEFAULTS
-from intel.config.defaults import IntelSettings
 from intel.contracts import utcnow
 from intel.evaluate.replay_articles import (AlreadyRunning, ArticleFiles, Refused, article_points, count_days,
                                             matcher_for, only_run)
 from intel.evaluate.replay_data import REPLAY_THEMES, ReplayPlan, load_plan, read_points, write_points
 from intel.evaluate.replay_report import run_replay, write_outputs
 from intel.evaluate.replay_run import BarIndex
-from intel.scoring.price import load_span
+from intel.scoring.price import BENCHMARK, load_span
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +33,7 @@ def _articles(args: argparse.Namespace) -> int:
     if utcnow() < datetime(plan.end.year, plan.end.month, plan.end.day) + ARTICLE_LIST_LAG:
         log.error('the plan ends %s and its last day is not complete yet', plan.end)
         return 1
-    matcher = matcher_for(plan, DEFAULTS)
+    matcher = matcher_for(plan)
     try:
         with only_run(raw):
             left = count_days(plan, matcher, ArticleFiles(raw, args.connections, args.keep), counts, args.workers)
@@ -59,8 +58,8 @@ BAR_LEAD_DAYS = 120
 BAR_TAIL_DAYS = 60
 
 
-def replay_bars(db: Database, plan: ReplayPlan, settings: IntelSettings) -> BarIndex:
-    symbols = {s for t in plan.themes for s in t.basket} | {settings.price.benchmark}
+def replay_bars(db: Database, plan: ReplayPlan) -> BarIndex:
+    symbols = {s for t in plan.themes for s in t.basket} | {BENCHMARK}
     first = (plan.fetch_start - timedelta(days=BAR_LEAD_DAYS)).strftime('%Y%m%d')
     last = (plan.end + timedelta(days=BAR_TAIL_DAYS)).strftime('%Y%m%d')
     return BarIndex(load_span(db, symbols, first, last))
@@ -70,7 +69,7 @@ def _run(args: argparse.Namespace) -> int:
     plan = load_plan(args.themes)
     fetched = read_points(args.points)
     with MongoClient(args.bars_uri, serverSelectionTimeoutMS=5000) as client:
-        bars = replay_bars(client[args.bars_db], plan, DEFAULTS)
+        bars = replay_bars(client[args.bars_db], plan)
     result = run_replay(plan, fetched.points, bars, DEFAULTS)
     write_outputs(args.out, result, fetched.source)
     log.info('replayed %d themes over %d sessions, points from %s; missing %s', len(result.themes), result.trade_dates,

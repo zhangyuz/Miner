@@ -13,6 +13,7 @@ import unittest
 import uuid
 from collections import deque
 from datetime import date, datetime, time, timedelta
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -22,10 +23,8 @@ from pymongo import MongoClient
 import intel
 import test_corpus as corpus
 from detonator import DiscordSendResult
-from intel.config import DEFAULTS, save_overrides
 from intel.contracts import Item, Period, Source, Theme, ThemeMetric
-from intel.ingest.youtube import SubtitlesNotFound
-from intel.llm.fake import FakeLLM
+from intel.ingest.youtube import FEED_URL, SubtitlesNotFound
 from intel.process.embed import FastEmbedder
 from intel.scoring.price import DAILY_COLLECTION
 from intel.store import ensure_indexes, find, insert_new, save_items
@@ -34,6 +33,7 @@ from intel.tasks._lease import LocalLeases
 
 import _intel_testdb
 import _intel_testqdrant
+from _fake_llm import FakeLLM
 from _intel_testdb import test_mongo_uri
 from _intel_testqdrant import qdrant_test_client
 
@@ -77,13 +77,10 @@ class CorpusVectors:
     _table: dict[str, list[float]] = {}
     _model: FastEmbedder | None = None
 
-    def __init__(self):
-        self.dim = DEFAULTS.embed.dim
-
     def embed(self, texts):
         missing = sorted({t for t in texts if t not in self._table})
         if missing:
-            CorpusVectors._model = CorpusVectors._model or FastEmbedder(DEFAULTS.embed)
+            CorpusVectors._model = CorpusVectors._model or FastEmbedder()
             self._table.update(zip(missing, self._model.embed(missing)))
         return [self._table[t] for t in texts]
 
@@ -194,7 +191,7 @@ class World:
         self._cleanups.callback(client.drop_database, name)
         ensure_indexes(self.db)
         self.qdrant = qdrant_test_client()
-        self.vectors = VectorStore(self.qdrant, DEFAULTS.embed.dim, prefix=f'test_{uuid.uuid4().hex}_')
+        self.vectors = VectorStore(self.qdrant, prefix=f'test_{uuid.uuid4().hex}_')
         self._cleanups.callback(self.qdrant.close)
         self._cleanups.callback(self._drop_collections)
         self.vectors.ensure_collections()
@@ -213,7 +210,7 @@ class World:
 
     def _patches(self) -> list:
         from intel.ingest import news, x, x_query, youtube
-        from intel.tasks import _resources, _stage, ingest, media, process
+        from intel.tasks import _resources, _stage, media, process
         transcripts = corpus._Transcripts(corpus._json(corpus.manifest()['transcripts']))
 
         class Transcripts:
@@ -221,16 +218,16 @@ class World:
                 transcripts.now = self.now
                 return transcripts.list(video_id)
 
-        def no_subtitles(video_id, languages, cfg):
+        def no_subtitles(video_id, languages):
             raise SubtitlesNotFound('no subtitles')
 
         async def no_wait(seconds):
             return None
 
-        def query_table(url, cfg):
+        def query_table(url):
             return json.dumps([{'exports': {'queryId': x_query.PINNED, 'operationName': x_query.OPERATION}}]).encode()
 
-        def feed(url, cfg=None):
+        def feed(url):
             return (corpus.CORPUS / self._feeds()[url]).read_bytes()
 
         modules = every_intel_module()
@@ -239,18 +236,18 @@ class World:
             patch.dict(os.environ, {**ENV, 'HF_HUB_OFFLINE': '1'}),
             patch('detonator._mail.smtplib.SMTP_SSL', Smtp(self.mails, self.clock)),
             patch('intel.deliver.discord.send_discord_bot_messages', self._discord),
-            patch('intel.llm.make_client', lambda db, settings: self.llm),
-            patch.object(_stage, 'stage_db', lambda: self.db),
+            *(patch.object(m, 'llm_client', lambda db, settings: self.llm) for m in (_resources, process)),
+            *(patch.object(m, 'vector_store', lambda: self.vectors) for m in (_resources, process)),
+            patch.object(_stage, 'connect_db', lambda: self.db),
             patch.object(_stage, 'default_leases', lambda: self.leases),
-            patch.object(_resources, 'embedder', lambda *a, **k: self.embedder),
-            patch.object(_resources, 'vector_store', lambda *a, **k: self.vectors),
+            patch.object(_resources, 'embedder', lambda: self.embedder),
             patch.object(_resources, 'drop_vector_store', lambda: None),
-            patch.object(ingest, 'run_x_round', lambda db, settings: x.run_x_round(
-                db, settings, api_factory=lambda path: FakeX(self), sleep=no_wait, fetch=query_table)),
-            patch.object(news, 'fetch_feed', feed),
-            patch.object(youtube, '_http_fetch', lambda cfg: feed),
-            patch.object(youtube, 'transcript_client', lambda cfg: Transcripts()),
-            patch.object(youtube, 'ytdlp_subtitles', no_subtitles),
+            patch.object(x, 'run_x_round', partial(x.run_x_round, api_factory=lambda path: FakeX(self), sleep=no_wait,
+                                                   fetch=query_table)),
+            patch.object(news, 'run_news_round', partial(news.run_news_round, fetch=feed)),
+            patch.object(youtube, 'run_youtube_round', partial(youtube.run_youtube_round, feed_fetch=feed,
+                                                               transcript_api=Transcripts(), ytdlp=no_subtitles)),
+            patch.object(youtube, 'worth_listening', lambda *args: False),
             patch.object(process.enrich, 'apply_async', lambda **k: self.chained.append(process.enrich)),
             patch.object(process.annotate, 'apply_async', lambda **k: self.chained.append(process.annotate)),
             patch.object(process.close_report, 'apply_async', lambda **k: self.chained.append(process.close_report)),
@@ -260,7 +257,7 @@ class World:
 
     def _feeds(self) -> dict[str, str]:
         rss = {corpus.sources()[f'rss:{slug}'].url: rel for slug, rel in self.round['rss'].items()}
-        return rss | {DEFAULTS.youtube.feed_url.format(channel_id=c): rel
+        return rss | {FEED_URL.format(channel_id=c): rel
                       for c, rel in self.round['youtube'].items()}
 
     def _seed(self) -> None:
@@ -281,11 +278,10 @@ class World:
         key = corpus.key()
         glp1 = Theme.model_validate(key['seed_themes']['glp1']['theme'])
         insert_new(self.db, [glp1])
-        save_overrides(self.db, {'youtube': {'speech': {'enabled': False}}} | _intel_testdb.UNHURRIED_OVERRIDES)
         texts = np.array(self.embedder.embed(key['seed_themes']['glp1']['seed_texts']))
         seed = (texts / np.linalg.norm(texts, axis=1, keepdims=True)).mean(0)
         seed = (seed / np.linalg.norm(seed)).tolist()
-        self.vectors.upsert_theme(GLP1, centroid=seed, seed=seed, status=glp1.status, last_active=glp1.last_active)
+        self.vectors.upsert_theme(GLP1, centroid=seed, seed=seed, status=glp1.status)
         hours = []
         for day in key['prior_attention']['glp1']:
             start = datetime.fromisoformat(day['date'])

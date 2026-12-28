@@ -144,7 +144,7 @@ def parse_daily(body: dict) -> list[VolumePoint]:
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
         raise GdeltError(f'unexpected GDELT timeline shape: {exc!r}') from exc
     days = [p.ts for p in points]
-    one_day = timedelta(days=1)
-    if any(d.hour or d.minute for d in days) or (len(days) > 2 and min(b - a for a, b in zip(days, days[1:])) > one_day):
+    gaps = [b - a for a, b in zip(days, days[1:])]
+    if any(d.hour or d.minute for d in days) or (len(gaps) > 1 and min(gaps) > timedelta(days=1)):
         raise GdeltQueryError('GDELT did not return daily buckets')
     return points

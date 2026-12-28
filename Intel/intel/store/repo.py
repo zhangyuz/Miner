@@ -43,8 +43,7 @@ def _doc(obj: BaseModel) -> dict:
 
 
 def _load(model: type[M], raw: dict) -> M:
-    raw.pop('_id', None)
-    return model.model_validate(raw)
+    return model.model_validate({name: raw[name] for name in model.model_fields.keys() & raw.keys()})
 
 
 @cache
@@ -143,6 +142,10 @@ def add_to_set(db: Database, model: type[BaseModel], /, key: dict[str, Any], **l
     return res.matched_count == 1
 
 
+def delete(db: Database, model: type[BaseModel], /, **key) -> None:
+    db[SPECS[model].name].delete_one(key)
+
+
 def get(db: Database, model: type[M], /, **key) -> M | None:
     raw = db[SPECS[model].name].find_one(key)
     return None if raw is None else _load(model, raw)
@@ -154,3 +157,21 @@ def find(db: Database, model: type[M], filter: dict, sort=None, limit: int = 0,
     cursor = db[SPECS[model].name].find(filter, dict.fromkeys(omit, 0) or None, sort=sort, limit=limit,
                                         max_time_ms=max_time_ms)
     return [_load(model, raw) for raw in cursor]
+
+
+def count(db: Database, model: type[BaseModel], filter: dict) -> int:
+    return db[SPECS[model].name].count_documents(filter)
+
+
+def delete_where(db: Database, model: type[BaseModel], filter: dict) -> int:
+    return db[SPECS[model].name].delete_many(filter).deleted_count
+
+
+def survivor(db: Database, model: type[M], /, **key) -> M | None:
+    """Where the merges of a story or theme ended; None when the chain is broken or goes in a circle."""
+    (name,), seen = key, set()
+    obj = get(db, model, **key)
+    while obj is not None and obj.merged_into and obj.merged_into not in seen:
+        seen.add(obj.merged_into)
+        obj = get(db, model, **{name: obj.merged_into})
+    return None if obj is None or obj.merged_into else obj

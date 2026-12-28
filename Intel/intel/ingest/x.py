@@ -6,10 +6,10 @@ import logging
 import os
 import random
 import re
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
 from datetime import datetime
-from typing import NamedTuple, TypeVar
+from typing import NamedTuple
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
@@ -21,13 +21,17 @@ from twscrape.utils import get_by_path, parse_cookies
 from intel import store
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, XAuthor, utcnow
+from intel.fetch import fetch
 from intel.ingest import x_query
 from intel.ingest._tally import SourceTally
-from intel.ingest.news import fetch_feed
 
 log = logging.getLogger(__name__)
 
-T = TypeVar('T')
+PAGE_LIMIT = 400
+START_JITTER_S = (0.0, 20.0)
+LIST_JITTER_S = (2.0, 6.0)
+POOL_DB = '~/intel/x_accounts.db'
+ERROR_CHARS = 300
 
 _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 
@@ -201,9 +205,8 @@ async def sync_accounts(pool: AccountsPool, accounts: Mapping[str, dict[str, str
         await pool.delete_accounts(gone)
 
 
-def pool_db_path(settings: IntelSettings, environ: Mapping[str, str] = os.environ) -> str:
-    path = (environ.get(POOL_DB_ENV) or '').strip() or settings.x.pool_db
-    return os.path.expanduser(path)
+def pool_db_path(environ: Mapping[str, str] = os.environ) -> str:
+    return os.path.expanduser(environ.get(POOL_DB_ENV, '').strip() or POOL_DB)
 
 
 def make_api(pool_db: str) -> API:
@@ -215,112 +218,91 @@ class _ListError(Exception):
     pass
 
 
-async def _collect_and_save(db: Database, settings: IntelSettings, api, source: Source,
-                            query_id: str) -> tuple[int, list[str], str]:
-    """A tweet that cannot be mapped is skipped: failing the list would block its cursor for good."""
-    list_id = source.key.split(':', 1)[1]
-    if not _LIST_ID.fullmatch(list_id):
-        raise _ListError('list id is not numeric')
-    tweets, seen, newest, overflow = await collect_list(api, list_id, source.cursor,
-                                                        settings.x.page_limit, query_id)
-    if seen == 0:
-        raise _ListError('empty timeline (list private or deleted, or the burner session '
-                         'is broken)')
-    now = utcnow()
-    items: dict[str, Item] = {}
-    authors: dict[str, XAuthor] = {}
-    skipped: list[str] = []
-    for tweet in tweets:
+def _fail(result: RoundResult, error: str) -> None:
+    log.warning('x round: %s', error)
+    result.fail(error[:ERROR_CHARS])
+
+
+def _note(result: RoundResult, detail: str, note: str) -> None:
+    log.warning('x round: %s', detail)
+    result.skip(note[:ERROR_CHARS])
+
+
+class _Lists:
+    def __init__(self, db: Database, api: API, fetch: x_query.Fetch, result: RoundResult):
+        self.db, self.api, self.fetch, self.result = db, api, fetch, result
+        self.query_id = x_query.query_id_in_use(db)
+
+    async def read_all(self, sources: Sequence[Source], wait: Callable[[tuple[float, float]], Awaitable]) -> None:
+        tally = SourceTally(LIST_FAILED_NOTE, log)
+        for source in sources:
+            await wait(START_JITTER_S if source is sources[0] else LIST_JITTER_S)
+            try:
+                self._save(source, await self._read(source))
+            except NoAccountError:
+                _fail(self.result, f'{source.key}: {await _no_account_message(self.api.pool)}')
+                break
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                kind = '' if isinstance(exc, _ListError) else f'{type(exc).__name__}: '
+                tally.failure(f'{source.key}: {kind}{exc}'[:ERROR_CHARS])
+            else:
+                tally.success()
+        tally.settle(self.result)
+
+    async def _read(self, source: Source) -> Collected:
+        """X answers 'not found' when it has retired the query id; the current one is then looked up and remembered."""
         try:
-            tweet_items = tweet_to_items(tweet, list_id, source.key, now)
-            tweet_xauthors = tweet_authors(tweet, now)
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            first_line = str(exc).splitlines()[0] if str(exc) else ''
-            skipped.append(f'tweet {tweet.id} skipped: {type(exc).__name__}: {first_line}')
-            continue
-        for item in tweet_items:
-            items.setdefault(item.item_id, item)
-        for author in tweet_xauthors:
-            authors.setdefault(author.username, author)
-    saved = store.save_items(db, list(items.values()))
-    for author in authors.values():
-        store.upsert(db, author)
-    if newest != source.cursor:
-        store.set_fields(db, Source, {'key': source.key}, cursor=newest)
-    note = (f'page limit {settings.x.page_limit} reached before the cursor; older new tweets '
-            'skipped') if overflow else ''
-    return saved, skipped, note
-
-
-class _QueryId:
-    def __init__(self, db: Database, settings: IntelSettings, fetch: x_query.Fetch):
-        self.db, self.settings, self.fetch = db, settings, fetch
-        self.id = x_query.query_id_in_use(db)
-        self.looked_up = False
-        self.failure = ''
-        self.note = ''
-
-    async def read(self, collect: Callable[[str], Awaitable[T]]) -> T:
-        try:
-            return await collect(self.id)
+            return await self._collect(source, self.query_id)
         except Exception as exc:
             if not x_query.is_refused(exc):
                 raise
-            if self.looked_up:
-                raise _ListError(self.failure or f"X answered 'not found' to the list request under query id "
-                                                 f'{self.id}') from exc
-        self.looked_up = True
-        old = self.id
-        self.failure = self._replace()
-        if self.failure:
-            raise _ListError(self.failure)
-        try:
-            return await collect(self.id)
-        except Exception as exc:
-            if not x_query.is_refused(exc):
+            old, current = self.query_id, x_query.published_query_id(self.fetch)
+            if current == old:
+                raise _ListError(f"X answered 'not found' to the list request although {old} is X's current query id; "
+                                 'the request signing (x-client-transaction-id) may be broken') from exc
+        got = await self._collect(source, current)
+        self.query_id = current
+        x_query.remember_query_id(self.db, current, utcnow())
+        self.result.skip(f'x: X retired the list query id {old}; now {current} (twscrape pins {x_query.PINNED}; '
+                         'a newer twscrape settles it)')
+        return got
+
+    async def _collect(self, source: Source, query_id: str) -> Collected:
+        list_id = source.key.split(':', 1)[1]
+        if not _LIST_ID.fullmatch(list_id):
+            raise _ListError('list id is not numeric')
+        got = await collect_list(self.api, list_id, source.cursor, PAGE_LIMIT, query_id)
+        if got.seen == 0:
+            raise _ListError('empty timeline (list private or deleted, or the burner session is broken)')
+        return got
+
+    def _save(self, source: Source, got: Collected) -> None:
+        """A tweet that cannot be mapped is skipped: failing the list would block its cursor for good."""
+        now, list_id = utcnow(), source.key.split(':', 1)[1]
+        items: dict[str, Item] = {}
+        authors: dict[str, XAuthor] = {}
+        for tweet in got.new:
+            try:
+                mapped, known = tweet_to_items(tweet, list_id, source.key, now), tweet_authors(tweet, now)
+            except SoftTimeLimitExceeded:
                 raise
-            self.failure = (f"X answered 'not found' to the list request under query id {old} and refused "
-                            f"{self.id} as well, X's current one")
-            self.id, self.note = old, ''
-            raise _ListError(self.failure) from exc
-
-    def _replace(self) -> str:
-        old = self.id
-        try:
-            current = x_query.published_query_id(self.settings, self.fetch)
-        except x_query.QueryTableError as exc:
-            x_query.record_check(self.db, None, utcnow())
-            return (f"X answered 'not found' to the list request: query id {old} is probably retired, "
-                    f'and the current one could not be read ({exc})')
-        x_query.record_check(self.db, current, utcnow())
-        if current == old:
-            return (f"X answered 'not found' to the list request although {old} is X's current query id; "
-                    'the request signing (x-client-transaction-id) may be broken')
-        self.id = current
-        self.note = (f'x: X retired the list query id {old}; now {current} (twscrape pins '
-                     f'{x_query.PINNED}; a newer twscrape settles it)')
-        return ''
-
-    def weekly_check(self) -> None:
-        now = utcnow()
-        if not x_query.check_due(self.db, self.settings, now):
-            return
-        published = None
-        try:
-            published = x_query.published_query_id(self.settings, self.fetch)
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            log.warning('x round: weekly query id check: %s', exc)
-        if published not in (None, self.id):
-            log.info("X's current list query id is %s; lists are still read under %s", published, self.id)
-        x_query.record_check(self.db, published, now)
-
-    def accepted(self) -> None:
-        if self.note:
-            x_query.remember_query_id(self.db, self.id, utcnow())
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                _note(self.result, f'{source.key}: tweet {tweet.id} skipped: {exc!r}'[:ERROR_CHARS], TWEET_SKIPPED_NOTE)
+                continue
+            for item in mapped:
+                items.setdefault(item.item_id, item)
+            for author in known:
+                authors.setdefault(author.username, author)
+        self.result.saved += store.save_items(self.db, list(items.values()))
+        for author in authors.values():
+            store.upsert(self.db, author)
+        if got.newest != source.cursor:
+            store.set_fields(self.db, Source, {'key': source.key}, cursor=got.newest)
+        if got.overflow:
+            note = f'{source.key}: page limit {PAGE_LIMIT} reached before the cursor; older new tweets skipped'
+            _note(self.result, note, note)
 
 
 async def _no_account_message(pool: AccountsPool) -> str:
@@ -338,76 +320,35 @@ async def _no_account_message(pool: AccountsPool) -> str:
             'retried next round')
 
 
-async def run_x_round_async(db: Database, settings: IntelSettings,
-                            api_factory: Callable[[str], API] = make_api, *,
+async def run_x_round_async(db: Database, api_factory: Callable[[str], API] = make_api, *,
                             environ: Mapping[str, str] = os.environ,
                             sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
                             rng: random.Random | None = None,
-                            fetch: x_query.Fetch = fetch_feed) -> RoundResult:
-    cfg = settings.x
-    rng = rng or random.Random()
-    result = RoundResult()
-
-    def fail(msg: str) -> None:
-        msg = msg[:cfg.max_error_chars]
-        log.warning('x round: %s', msg)
-        result.fail(msg)
-
+                            fetch: x_query.Fetch = fetch) -> RoundResult:
+    rng, result = rng or random.Random(), RoundResult()
     sources = store.find(db, Source, {'kind': SourceKind.X_LIST.value, 'enabled': True},
                          sort=[('added_at', 1), ('key', 1)])
     if not sources:
         return result
     accounts, errors = parse_accounts(environ.get(ACCOUNTS_ENV))
     if not accounts:
-        for msg in errors:
-            fail(msg)
-        if result.ok:
+        for error in errors:
+            _fail(result, error)
+        if not errors:
             result.skip(DISABLED)
         return result
     if errors:
-        log.warning('x round: %s', '; '.join(errors))
-        result.skip(ACCOUNT_ENTRY_NOTE)
+        _note(result, '; '.join(errors), ACCOUNT_ENTRY_NOTE)
     try:
-        api = api_factory(pool_db_path(settings, environ))
+        api = api_factory(pool_db_path(environ))
         await sync_accounts(api.pool, accounts)
     except Exception as exc:  # pylint: disable=broad-exception-caught
-        fail(f'x account pool: {type(exc).__name__}: {exc}')
+        _fail(result, f'x account pool: {type(exc).__name__}: {exc}')
         return result
-
-    tally = SourceTally(LIST_FAILED_NOTE, log)
-    query = _QueryId(db, settings, fetch)
-    for n, source in enumerate(sources):
-        await sleep(rng.uniform(*(cfg.start_jitter_s if n == 0 else cfg.list_jitter_s)))
-        try:
-            saved, skipped, skip_note = await query.read(
-                lambda query_id, source=source: _collect_and_save(db, settings, api, source, query_id))
-            query.accepted()
-            result.saved += saved
-            tally.success()
-            if skipped:
-                log.warning('x round: %s: %s', source.key, '; '.join(skipped))
-                if TWEET_SKIPPED_NOTE not in result.skipped:
-                    result.skip(TWEET_SKIPPED_NOTE)
-            if skip_note:
-                msg = f'{source.key}: {skip_note}'[:cfg.max_error_chars]
-                log.warning('x round: %s', msg)
-                result.skip(msg)
-        except NoAccountError:
-            fail(f'{source.key}: {await _no_account_message(api.pool)}')
-            break
-        except _ListError as exc:
-            tally.failure(f'{source.key}: {exc}'[:cfg.max_error_chars])
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            tally.failure(f'{source.key}: {type(exc).__name__}: {exc}'[:cfg.max_error_chars])
-    query.weekly_check()
-    if query.note and x_query.query_id_in_use(db) == query.id:
-        result.skip(query.note)
-    tally.settle(result)
+    await _Lists(db, api, fetch, result).read_all(sources, lambda span: sleep(rng.uniform(*span)))
     return result
 
 
-def run_x_round(db: Database, settings: IntelSettings,
-                api_factory: Callable[[str], API] = make_api, **kwargs) -> RoundResult:
-    return asyncio.run(run_x_round_async(db, settings, api_factory, **kwargs))
+def run_x_round(db: Database, _settings: IntelSettings, api_factory: Callable[[str], API] = make_api,
+                **kwargs) -> RoundResult:
+    return asyncio.run(run_x_round_async(db, api_factory, **kwargs))

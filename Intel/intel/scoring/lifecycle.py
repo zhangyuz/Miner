@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from intel.config.defaults import LifecycleCfg
 from intel.contracts import ThemeStage, ThemeStatus
 
+PEAK_LOOKBACK_DAYS = 14
+
 
 @dataclass(frozen=True)
 class StageInputs:
@@ -27,15 +29,15 @@ def _at_most(value: float | None, threshold: float) -> bool:
     return value is not None and value <= threshold
 
 
-def peak_share(mentions_w: float | None, peak: float | None) -> float | None:
-    if mentions_w is None or peak is None or peak <= 0:
+def share(part: float | None, whole: float | None) -> float | None:
+    if part is None or whole is None or whole <= 0:
         return None
-    return mentions_w / peak
+    return part / whole
 
 
 def _fading(x: StageInputs, cfg: LifecycleCfg) -> bool:
     fell = _at_most(x.attn_ratio, cfg.fading_max_ratio) or \
-        _at_most(peak_share(x.mentions_w, x.peak_mentions), cfg.fading_max_peak_share)
+        _at_most(share(x.mentions_w, x.peak_mentions), cfg.fading_max_peak_share)
     return _at_least(x.peak_mentions, cfg.fading_min_peak_mentions) and fell
 
 

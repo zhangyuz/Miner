@@ -9,8 +9,6 @@ from pymongo.database import Database
 from intel.contracts import (Alert, Brief, Call, Item, LlmBatch, LlmUsage, Source, StageState, Story, Theme,
                              ThemeMetric, XAuthor, YoutubeVideo)
 
-SETTINGS_COLLECTION = 'intel_setting'
-
 
 @dataclass(frozen=True)
 class Spec:

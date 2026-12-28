@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import logging
-from collections import deque
+from collections import defaultdict, deque
+from collections.abc import Iterator
+from typing import NamedTuple
 
 import numpy as np
 
@@ -49,6 +51,91 @@ def _mst(graph: np.ndarray) -> list[tuple[int, int, float]]:
     return edges
 
 
+class _Tree:
+    """Single linkage: the leaves are the points 0 to n-1, every merge adds a node, the last one is the root."""
+
+    def __init__(self, n: int, edges: list[tuple[int, int, float]]):
+        self.n, self.root = n, 2 * n - 2
+        self.children: dict[int, tuple[int, int]] = {}
+        self.height: dict[int, float] = {}
+        self.size = dict.fromkeys(range(n), 1)
+        self._parent = list(range(2 * n - 1))
+        for node, (a, b, distance) in enumerate(edges, n):
+            left, right = self._top(a), self._top(b)
+            self.children[node], self.height[node] = (left, right), distance
+            self.size[node] = self.size[left] + self.size[right]
+            self._parent[left] = self._parent[right] = node
+
+    def _top(self, node: int) -> int:
+        while self._parent[node] != node:
+            self._parent[node] = self._parent[self._parent[node]]
+            node = self._parent[node]
+        return node
+
+    def points(self, node: int) -> Iterator[int]:
+        stack = [node]
+        while stack:
+            node = stack.pop()
+            if node < self.n:
+                yield node
+            else:
+                stack.extend(self.children[node])
+
+
+class _Leaving(NamedTuple):
+    cluster: int
+    child: int
+    density: float
+    size: int
+
+
+def _condensed(tree: _Tree, min_cluster_size: int) -> list[_Leaving]:
+    """What leaves each cluster as the density grows: single points, or two clusters where it splits."""
+    out: list[_Leaving] = []
+    cluster_of, next_cluster, queue = {tree.root: tree.n}, tree.n + 1, deque([tree.root])
+    while queue:
+        node = queue.popleft()
+        cluster, height = cluster_of[node], tree.height[node]
+        density = 1.0 / height if height > 1.0 / _LAMBDA_MAX else _LAMBDA_MAX
+        big = [side for side in tree.children[node] if tree.size[side] >= min_cluster_size]
+        for side in tree.children[node]:
+            if side not in big:
+                out.extend(_Leaving(cluster, point, density, 1) for point in tree.points(side))
+                continue
+            cluster_of[side] = cluster
+            if len(big) == 2:
+                cluster_of[side] = next_cluster
+                out.append(_Leaving(cluster, next_cluster, density, tree.size[side]))
+                next_cluster += 1
+            if side >= tree.n:
+                queue.append(side)
+    return out
+
+
+def _stable_clusters(rows: list[_Leaving], root: int) -> set[int]:
+    birth, inner = {root: 0.0}, defaultdict(list)
+    for row in rows:
+        if row.child >= root:
+            birth[row.child] = row.density
+            inner[row.cluster].append(row.child)
+    stability = dict.fromkeys(birth, 0.0)
+    for row in rows:
+        stability[row.cluster] += (row.density - birth[row.cluster]) * row.size
+    kept: set[int] = set()
+    for cluster in sorted(birth, reverse=True):
+        below = sum(stability[child] for child in inner[cluster])
+        if cluster == root or below > stability[cluster]:
+            stability[cluster] = below
+            continue
+        stack = list(inner[cluster])
+        while stack:
+            child = stack.pop()
+            kept.discard(child)
+            stack.extend(inner[child])
+        kept.add(cluster)
+    return kept
+
+
 def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np.ndarray:
     x = np.asarray(x, dtype=float)
     n = len(x)
@@ -61,96 +148,13 @@ def hdbscan_labels(x: np.ndarray, min_cluster_size: int, min_samples: int) -> np
         return labels
     if n < max(min_cluster_size, 2):
         return labels
-
-    parent = list(range(2 * n - 1))
-
-    def find(a: int) -> int:
-        while parent[a] != a:
-            parent[a] = parent[parent[a]]
-            a = parent[a]
-        return a
-
-    children: dict[int, tuple[int, int]] = {}
-    height: dict[int, float] = {}
-    size = [1] * n + [0] * (n - 1)
-    for i, (a, b, w) in enumerate(_mst(_mutual_reachability(x, min_samples))):
-        ra, rb, node = find(a), find(b), n + i
-        children[node], height[node], size[node] = (ra, rb), w, size[ra] + size[rb]
-        parent[ra] = parent[rb] = node
-    root = 2 * n - 2
-
-    def points(node: int) -> list[int]:
-        stack, out = [node], []
-        while stack:
-            cur = stack.pop()
-            if cur < n:
-                out.append(cur)
-            else:
-                stack.extend(children[cur])
-        return out
-
-    condensed_rows: list[tuple[int, int, float, int]] = []
-    cluster_of = {root: n}
-    next_label = n + 1
-    queue = deque([root])
-    while queue:
-        node = queue.popleft()
-        label = cluster_of[node]
-        lam = 1.0 / height[node] if height[node] > 1.0 / _LAMBDA_MAX else _LAMBDA_MAX
-        sides = children[node]
-        big = [size[c] >= min_cluster_size for c in sides]
-        true_split = all(big)
-        for side, is_big in zip(sides, big):
-            if is_big and true_split:
-                cluster_of[side] = next_label
-                condensed_rows.append((label, next_label, lam, size[side]))
-                next_label += 1
-            elif is_big:
-                cluster_of[side] = label
-            else:
-                condensed_rows.extend((label, p, lam, 1) for p in points(side))
-                continue
-            if side >= n:
-                queue.append(side)
-
-    birth = {n: 0.0}
-    sub_clusters: dict[int, list[int]] = {}
-    for par, child, lam, _ in condensed_rows:
-        if child >= n:
-            birth[child] = lam
-            sub_clusters.setdefault(par, []).append(child)
-    stability = dict.fromkeys(birth, 0.0)
-    for par, _, lam, count in condensed_rows:
-        stability[par] += (lam - birth[par]) * count
-
-    selected: dict[int, bool] = {}
-    bottom_up = sorted(stability, reverse=True)
-    for cluster in bottom_up:
-        if cluster == n:
-            continue
-        below = sum(stability[c] for c in sub_clusters.get(cluster, []))
-        if below > stability[cluster]:
-            selected[cluster] = False
-            stability[cluster] = below
-        else:
-            selected[cluster] = True
-            stack = list(sub_clusters.get(cluster, []))
-            while stack:
-                cur = stack.pop()
-                selected[cur] = False
-                stack.extend(sub_clusters.get(cur, []))
-
-    up = {child: par for par, child, _, _ in condensed_rows}
-    kept = {c for c, keep in selected.items() if keep}
-    raw = np.full(n, -1, dtype=int)
-    for p in range(n):
-        cur = up[p]
-        while cur not in kept and cur != n:
-            cur = up[cur]
-        if cur in kept:
-            raw[p] = cur
-    order: dict[int, int] = {}
-    for p in range(n):
-        if raw[p] != -1:
-            labels[p] = order.setdefault(int(raw[p]), len(order))
+    rows = _condensed(_Tree(n, _mst(_mutual_reachability(x, min_samples))), min_cluster_size)
+    kept, up = _stable_clusters(rows, root=n), {row.child: row.cluster for row in rows}
+    numbers: dict[int, int] = {}
+    for point in range(n):
+        cluster = up[point]
+        while cluster != n and cluster not in kept:
+            cluster = up[cluster]
+        if cluster != n:
+            labels[point] = numbers.setdefault(cluster, len(numbers))
     return labels

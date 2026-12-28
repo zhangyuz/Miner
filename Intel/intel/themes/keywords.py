@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 
 _URL = re.compile(r'https?://\S+|www\.\S+', re.IGNORECASE)
 _MENTION = re.compile(r'@\w+')
@@ -36,34 +36,33 @@ ZH_STOP_BIGRAMS = frozenset('''
 '''.split())
 
 
-def _latin_term(word: str, symbols: frozenset[str], drop: frozenset[str]) -> str | None:
+def _latin_term(word: str, symbols: frozenset[str]) -> str | None:
     if word.startswith('$'):
         return word[1:].upper() if len(word) > 1 else None
     low = word.lower()
     if _ACRONYM.fullmatch(word) and word in ACRONYMS_KEPT_THOUGH_A_STOPWORD_IN_LOWER_CASE:
         return word
-    if low in EN_STOPWORDS or low in drop or len(low) < 2:
+    if low in EN_STOPWORDS or len(low) < 2:
         return None
     if word.upper() in symbols:
         return word.upper()
     return word if _ACRONYM.fullmatch(word) else low
 
 
-def tokens(text: str, extra_stop: Iterable[str] = (), tickers: Iterable[str] = ()) -> set[str]:
-    drop = frozenset(w.lower() for w in extra_stop)
+def tokens(text: str, tickers: Iterable[str] = ()) -> set[str]:
     text = _MENTION.sub(' ', _URL.sub(' ', text))
     words = _LATIN.findall(text)
     symbols = frozenset(t.upper() for t in tickers) | {w[1:].upper() for w in words
                                                         if w.startswith('$') and len(w) > 1}
     out: set[str] = set()
     for word in words:
-        term = _latin_term(word, symbols, drop)
+        term = _latin_term(word, symbols)
         if term:
             out.add(term)
     for run in _CJK_RUN.findall(text):
         for i in range(len(run) - 1):
             pair = run[i:i + 2]
-            if pair not in ZH_STOP_BIGRAMS and pair not in drop:
+            if pair not in ZH_STOP_BIGRAMS:
                 out.add(pair)
     return out
 
@@ -72,29 +71,27 @@ def _is_zh_bigram(term: str) -> bool:
     return len(term) == 2 and _CJK_RUN.fullmatch(term) is not None
 
 
-def _merge_zh(ranked: list[str], docs: Sequence[set[str]]) -> list[str]:
-    zh = [t for t in ranked if _is_zh_bigram(t)]
-    where = {t: frozenset(i for i, d in enumerate(docs) if t in d) for t in zh}
-    nxt = {a: [b for b in zh if b != a and b[0] == a[1] and where[b] == where[a]] for a in zh}
-    prv = {b: [a for a in zh if b in nxt[a]] for b in zh}
-    phrase_of_part: dict[str, str] = {}
-    for start in zh:
-        inside_simple_chain = len(prv[start]) == 1 and len(nxt[prv[start][0]]) == 1
-        if start in phrase_of_part or inside_simple_chain:
+def _zh_phrases(bigrams: list[str], docs: Sequence[set[str]]) -> Iterator[list[str]]:
+    """Chains of overlapping bigrams that always occur together and can be continued in only one way."""
+    where = {t: frozenset(i for i, d in enumerate(docs) if t in d) for t in bigrams}
+    after = {a: [b for b in bigrams if b != a and b[0] == a[1] and where[b] == where[a]] for a in bigrams}
+    before = {b: [a for a in bigrams if b in after[a]] for b in bigrams}
+    follower = {a: bs[0] for a, bs in after.items() if len(bs) == 1 and len(before[bs[0]]) == 1}
+    inner, seen = set(follower.values()), set()
+    for start in bigrams:
+        if start in seen or start in inner:
             continue
-        chain, cur = [start], start
-        while len(nxt[cur]) == 1 and len(prv[nxt[cur][0]]) == 1 and nxt[cur][0] not in chain:
-            cur = nxt[cur][0]
-            chain.append(cur)
-        if len(chain) > 1:
-            text = chain[0] + ''.join(t[1] for t in chain[1:])
-            phrase_of_part.update({t: text for t in chain})
-    out: list[str] = []
-    for term in ranked:
-        term = phrase_of_part.get(term, term)
-        if term not in out:
-            out.append(term)
-    return out
+        phrase = [start]
+        while phrase[-1] in follower and follower[phrase[-1]] not in phrase:
+            phrase.append(follower[phrase[-1]])
+        seen.update(phrase)
+        yield phrase
+
+
+def _merge_zh(ranked: list[str], docs: Sequence[set[str]]) -> list[str]:
+    phrase_of = {part: phrase[0] + ''.join(t[1] for t in phrase[1:])
+                 for phrase in _zh_phrases([t for t in ranked if _is_zh_bigram(t)], docs) for part in phrase}
+    return list(dict.fromkeys(phrase_of.get(term, term) for term in ranked))
 
 
 def ctfidf(class_docs: Sequence[Sequence[set[str]]], top: int, min_docs: int) -> list[list[str]]:

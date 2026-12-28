@@ -1,7 +1,6 @@
 import unittest
 from datetime import datetime, timedelta
 
-from intel.config import DEFAULTS
 from intel.llm import quota
 from intel.llm.base import TokenUsage
 
@@ -9,55 +8,40 @@ from _intel_testdb import IntelDbTestCase
 
 NOW = datetime(2026, 12, 13, 15, 0)
 HAIKU, OPUS = 'claude-haiku-5-5', 'claude-opus-5-5'
+MILLION = 1_000_000
 
 
 class PricingTest(unittest.TestCase):
-    def test_ledger_date_is_eastern(self):
-        self.assertEqual(quota.ledger_date(NOW, DEFAULTS), '20261213')
-        self.assertEqual(quota.ledger_date(datetime(2026, 12, 14, 3, 0), DEFAULTS), '20261213')
-        self.assertEqual(quota.ledger_date(datetime(2026, 12, 14, 5, 0), DEFAULTS), '20261214')
-        self.assertEqual(quota.ledger_date(datetime(2026, 7, 2, 3, 30), DEFAULTS), '20260701')
-
     def test_cost_formula(self):
-        usage = TokenUsage(input_tokens=1_000_000, output_tokens=1_000_000,
-                           cache_read_tokens=1_000_000, cache_write_tokens=1_000_000)
-        self.assertAlmostEqual(quota.cost_usd(DEFAULTS, OPUS, usage, batch=False), 29.2)
-        self.assertAlmostEqual(quota.cost_usd(DEFAULTS, OPUS, usage, batch=True), 14.6)
-        self.assertAlmostEqual(quota.cost_usd(DEFAULTS, HAIKU, usage, batch=False), 0.735)
+        usage = TokenUsage(input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION,
+                           cache_write_tokens=MILLION)
+        self.assertAlmostEqual(quota.cost_usd(OPUS, usage, batch=False), 29.2)
+        self.assertAlmostEqual(quota.cost_usd(OPUS, usage, batch=True), 14.6)
+        self.assertAlmostEqual(quota.cost_usd(HAIKU, usage, batch=False), 0.735)
 
     def test_unpriced_model_priced_at_most_expensive(self):
-        usage = TokenUsage(input_tokens=1_000_000, output_tokens=1_000_000,
-                           cache_read_tokens=1_000_000)
-        self.assertAlmostEqual(quota.cost_usd(DEFAULTS, 'claude-opus-4-8', usage, batch=False),
-                               24.4)
+        usage = TokenUsage(input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION)
+        self.assertAlmostEqual(quota.cost_usd('claude-opus-4-8', usage, batch=False), 24.4)
 
 
 class LedgerTest(IntelDbTestCase):
-    def test_over_cap_sums_models_of_purpose_today(self):
-        cap = DEFAULTS.llm.cap_for('brief')
-        big = TokenUsage(input_tokens=200_000)
-        quota.record(self.db, DEFAULTS, 'brief', OPUS, big, calls=1, batch=False, now=NOW)
-        self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'brief', NOW))
-        quota.record(self.db, DEFAULTS, 'brief', HAIKU, TokenUsage(output_tokens=1_000_000),
-                     calls=1, batch=False, now=NOW)
-        self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'brief', NOW))
-        quota.record(self.db, DEFAULTS, 'brief', OPUS, TokenUsage(input_tokens=60_000), calls=1,
-                     batch=False, now=NOW)
-        self.assertGreaterEqual(quota.spent_today(self.db, DEFAULTS, 'brief', NOW), cap)
-        self.assertTrue(quota.over_cap(self.db, DEFAULTS, 'brief', NOW))
-        self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'theme_name', NOW))
-        self.assertFalse(quota.over_cap(self.db, DEFAULTS, 'brief', NOW + timedelta(days=1)))
+    def test_spending_is_summed_per_purpose_and_eastern_day(self):
+        quota.record(self.db, 'brief', OPUS, TokenUsage(input_tokens=200_000), calls=1, batch=False, now=NOW)
+        quota.record(self.db, 'brief', HAIKU, TokenUsage(output_tokens=MILLION), calls=1, batch=False,
+                     now=datetime(2026, 12, 14, 3, 0))
+        self.assertAlmostEqual(quota.spent_today(self.db, 'brief', NOW), 1.3)
+        self.assertEqual(quota.spent_today(self.db, 'theme_name', NOW), 0)
+        self.assertEqual(quota.spent_today(self.db, 'brief', NOW + timedelta(days=1)), 0)
 
 
 class BackoffTest(unittest.TestCase):
     def test_backoff_window(self):
-        b = quota.Backoff(DEFAULTS)
-        self.assertIsNone(b.blocked_until(OPUS, NOW))
-        b.hit(OPUS, NOW, retry_after_s=None)
-        self.assertEqual(b.blocked_until(OPUS, NOW + timedelta(seconds=59)),
-                         NOW + timedelta(seconds=60))
-        self.assertIsNone(b.blocked_until(HAIKU, NOW))
-        self.assertIsNone(b.blocked_until(OPUS, NOW + timedelta(seconds=60)))
+        backoff = quota.Backoff()
+        self.assertIsNone(backoff.blocked_until(OPUS, NOW))
+        backoff.hit(OPUS, NOW, retry_after_s=None)
+        self.assertEqual(backoff.blocked_until(OPUS, NOW + timedelta(seconds=59)), NOW + timedelta(seconds=60))
+        self.assertIsNone(backoff.blocked_until(HAIKU, NOW))
+        self.assertIsNone(backoff.blocked_until(OPUS, NOW + timedelta(seconds=60)))
 
 
 if __name__ == '__main__':

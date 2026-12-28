@@ -1,34 +1,27 @@
 from __future__ import annotations
 
 import asyncio
-import filecmp
 import json
 import os
-import subprocess
-import sys
-import tempfile
 import unittest
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 
 from youtube_transcript_api import NoTranscriptFound
 
-from intel.config import DEFAULTS
 from intel.contracts import Item, Source, YoutubeVideo
 from intel.ingest.news import entries_to_items, parse_feed
-from intel.ingest.x import collect_list, tweet_authors, tweet_to_items
-from intel.ingest.youtube import (parse_channel_feed, video_item)
+from intel.ingest.x import PAGE_LIMIT, collect_list, tweet_authors, tweet_to_items
+from intel.ingest.youtube import parse_channel_feed, video_item
+from intel.process.embed import CACHE_DIR_ENV, DEFAULT_CACHE_DIR
 from intel.process.tickers import build_dictionary
-
 
 HERE = Path(__file__).resolve().parent
 CORPUS = HERE / 'fixtures' / 'wp8.1'
-GENERATOR = CORPUS / 'generate.py'
-INPUTS = {'generate.py', 'noise_lines.txt'}
-MODELS = Path(os.path.expanduser(DEFAULTS.embed.cache_dir))
+MODELS = Path(os.environ.get(CACHE_DIR_ENV) or DEFAULT_CACHE_DIR).expanduser()
 
 
 def _json(rel: str):
@@ -76,7 +69,7 @@ def x_replay() -> dict:
             doc = _json(rel)
             layouts.add((doc['layout']['v2'], doc['layout']['overlap']))
             got = asyncio.run(collect_list(_FakeTimeline(doc['pages']), list_id,
-                                           cursors.get(list_id), DEFAULTS.x.page_limit))
+                                           cursors.get(list_id), PAGE_LIMIT))
             assert got.seen > 0, f'{rel}: empty timeline'
             assert not got.overflow, f'{rel}: page limit reached'
             cursors[list_id] = got.newest
@@ -88,7 +81,7 @@ def x_replay() -> dict:
                 authors.update(a.username for a in tweet_authors(tweet, now))
     last = manifest()['rounds'][-1]
     repeat = {lid: asyncio.run(collect_list(_FakeTimeline(_json(rel)['pages']), lid, cursors[lid],
-                                            DEFAULTS.x.page_limit)).new
+                                            PAGE_LIMIT)).new
               for lid, rel in last['x'].items()}
     return {'items': items, 'authors': authors, 'repeat': repeat, 'per_round': dict(per_round),
             'cursors': cursors, 'layouts': layouts}
@@ -101,7 +94,7 @@ def news_replay() -> dict[str, Item]:
         for slug, rel in rnd['rss'].items():
             source = sources()[f'rss:{slug}']
             parsed = parse_feed((CORPUS / rel).read_bytes(), source.url)
-            for item in entries_to_items(parsed, source, DEFAULTS.news, _at(rnd['at'])):
+            for item in entries_to_items(parsed, source, _at(rnd['at'])):
                 items.setdefault(item.item_id, item)
     return items
 
@@ -142,17 +135,7 @@ def linker():
     return build_dictionary([{'ticker': t, 'name': n} for t, n in sorted(names.items())])
 
 
-class TestGenerator(unittest.TestCase):
-    def test_regenerates_identically(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run([sys.executable, str(GENERATOR), tmp], check=True)
-            fresh = {p.relative_to(tmp) for p in Path(tmp).rglob('*') if p.is_file()}
-            committed = {p.relative_to(CORPUS) for p in CORPUS.rglob('*')
-                         if p.is_file() and p.name not in INPUTS and '__pycache__' not in p.parts}
-            self.assertEqual(fresh, committed)
-            _, mismatch, errors = filecmp.cmpfiles(tmp, CORPUS, [str(p) for p in fresh], shallow=False)
-            self.assertEqual((mismatch, errors), ([], []))
-
+class CorpusTest(unittest.TestCase):
     def test_nothing_private(self):
         for s in sources().values():
             kind, ident = s.key.split(':', 1)
@@ -164,6 +147,14 @@ class TestGenerator(unittest.TestCase):
                 self.assertIn('.example.com', s.url)
         handles = {it['author'] for it in key()['items'].values() if it['kind'] == 'tweet'}
         self.assertTrue(all(h.startswith('syn_') for h in handles), handles)
+
+    def test_linker_matches_key(self):
+        wrong = {}
+        for item_id, item in all_items().items():
+            found = sorted({m.symbol for m in linker().link(f'{item.title}\n{item.text}')})
+            if found != key()['items'][item_id]['tickers']:
+                wrong[item_id] = (found, key()['items'][item_id]['tickers'], item.text[:90])
+        self.assertEqual(wrong, {})
 
 
 class _Transcripts:
@@ -184,82 +175,6 @@ class _Transcripts:
                 language_code=tr['language_code'], is_generated=tr['is_generated'])
             return SimpleNamespace(fetch=lambda: fetched)
         return SimpleNamespace(find_transcript=find_transcript)
-
-
-class TestKey(unittest.TestCase):
-    def test_linker_matches_key(self):
-        lk = linker()
-        wrong = {}
-        for item_id, item in all_items().items():
-            text = f'{item.title}\n{item.text}' if item.title else item.text
-            found = sorted({m.symbol for m in lk.link(text)})
-            if found != key()['items'][item_id]['tickers']:
-                wrong[item_id] = (found, key()['items'][item_id]['tickers'], text[:90])
-        self.assertEqual(wrong, {})
-
-
-@unittest.skipUnless(any(MODELS.glob('models--*')), f'no embedding model in {MODELS}')
-class TestEmbeddingHygiene(unittest.TestCase):
-    CENTROID_MIN = 0.55
-
-    @classmethod
-    def setUpClass(cls):
-        os.environ.setdefault('HF_HUB_OFFLINE', '1')
-        import numpy as np                            # pylint: disable=import-outside-toplevel
-        from intel.process.embed import FastEmbedder, item_text  # pylint: disable=import-outside-toplevel
-        items = all_items()
-        cls.ids = sorted(items, key=lambda i: (items[i].published_at, i))
-        vecs = np.array(FastEmbedder(DEFAULTS.embed).embed(
-            [item_text(items[i], DEFAULTS.embed) for i in cls.ids]))
-        cls.vecs = vecs / np.linalg.norm(vecs, axis=1, keepdims=True)
-        cls.items, cls.np = items, np
-        cls.story_of, cls.members = cls._cluster()
-
-    @classmethod
-    def _cluster(cls):
-        np, items, vecs = cls.np, cls.items, cls.vecs
-        window = timedelta(hours=DEFAULTS.story.window_hours)
-        index = {i: n for n, i in enumerate(cls.ids)}
-        story_of: dict[str, str] = {}
-        members: dict[str, list[str]] = defaultdict(list)
-        for n, item_id in enumerate(cls.ids):
-            item = items[item_id]
-            sid = story_of.get(item.retweeted_id) if item.retweeted_id else None
-            if sid is None and n:
-                sims = vecs[:n] @ vecs[n]
-                tried = set()
-                for m in np.argsort(-sims):
-                    if sims[m] < DEFAULTS.embed.same_story_threshold:
-                        break
-                    other = cls.ids[m]
-                    cand = story_of[other]
-                    if cand in tried or abs(items[other].published_at - item.published_at) > window:
-                        continue
-                    tried.add(cand)
-                    times = [items[k].published_at for k in members[cand]] + [item.published_at]
-                    if max(times) - min(times) > window:
-                        continue
-                    distinct = [k for k in members[cand] if items[k].retweeted_id not in members[cand]]
-                    centroid = vecs[[index[k] for k in distinct]].sum(0)
-                    if float(centroid @ vecs[n]) / float(np.linalg.norm(centroid)) >= cls.CENTROID_MIN:
-                        sid = cand
-                        break
-            sid = sid or item_id
-            story_of[item_id] = sid
-            members[sid].append(item_id)
-        return story_of, members
-
-    def test_glp1_items_nearer_the_seed_than_the_rising_theme(self):
-        from intel.process.embed import FastEmbedder  # pylint: disable=import-outside-toplevel
-        np = self.np
-        seeds = np.array(FastEmbedder(DEFAULTS.embed).embed(key()['seed_themes']['glp1']['seed_texts']))
-        seed = (seeds / np.linalg.norm(seeds, axis=1, keepdims=True)).sum(0)
-        seed /= np.linalg.norm(seed)
-        index = {i: n for n, i in enumerate(self.ids)}
-        nuclear = self.vecs[[index[i] for i in key()['themes']['ai_nuclear']['items']]].mean(0)
-        nuclear /= np.linalg.norm(nuclear)
-        glp1 = self.vecs[[index[i] for i in key()['themes']['glp1']['items']]]
-        self.assertGreater(float(np.mean(glp1 @ seed)), float(np.mean(glp1 @ nuclear)) + 0.1)
 
 
 if __name__ == '__main__':

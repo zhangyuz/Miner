@@ -21,7 +21,6 @@ from time import sleep
 import requests
 from requests.adapters import HTTPAdapter
 
-from intel.config.defaults import IntelSettings
 from intel.evaluate.replay_data import Fetched, ReplayPlan, write_whole
 from intel.ingest.gdelt import VolumePoint, query_terms
 
@@ -73,7 +72,7 @@ class Matcher:
                 yield key, any(term in text for term in self.narrow[key] for text in texts)
 
 
-def matcher_for(plan: ReplayPlan, settings: IntelSettings) -> Matcher:
+def matcher_for(plan: ReplayPlan) -> Matcher:
     def spaced(keywords: Iterable[str]) -> tuple[str, ...]:
         return tuple(words for keyword in keywords if (words := _spaced_words(keyword)).strip())
 

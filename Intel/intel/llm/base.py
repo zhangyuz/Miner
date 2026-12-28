@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from intel.config import PURPOSES
 from intel.contracts import Annotation, Item
 
-Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_assign', 'theme_judge', 'brief',
+Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_assign', 'brief',
                   'video_summary']
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
 
@@ -112,10 +112,6 @@ class LLMClient(Protocol):
 
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
                  system: str) -> LlmResult[T]:
-        ...
-
-    def summarize(self, purpose: Purpose, schema: type[T], text: str, *,
-                  system: str = ...) -> LlmResult[T]:
         ...
 
 

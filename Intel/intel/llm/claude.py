@@ -28,9 +28,27 @@ from intel.llm import prompts, quota
 from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T,
                             TokenUsage, decode_custom_id, encode_custom_id)
 from intel.llm.schemas import AnnotationOut, to_annotation
-from intel.store import SPECS, find, get, insert_new, set_fields
+from intel.store import delete, find, get, insert_new, set_fields
 
 log = logging.getLogger(__name__)
+
+EFFORT = {
+    'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
+    'theme_assign': 'medium', 'brief': 'medium', 'video_summary': 'medium',
+}
+MAX_TOKENS = {
+    'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
+    'theme_assign': 8192, 'brief': 16000, 'video_summary': 16000,
+}
+TIMEOUT_S = {
+    'annotate': 60.0, 'breaking_confirm': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
+    'brief': 420.0, 'video_summary': 420.0,
+}
+REQUEST_TIMEOUT_S = 60.0
+SDK_MAX_RETRIES = 1
+BATCH_POLL_MINUTES = 5
+BATCH_GIVE_UP_HOURS = 30
+RESULTS_GIVE_UP_HOURS = 72
 
 API_KEY_ENV = 'ANTHROPIC_API_KEY'
 FALLBACK_BETA = 'server-side-fallback-2026-07-01'
@@ -135,14 +153,13 @@ def _refused(exc: anthropic.AnthropicError) -> bool:
 class ClaudeClient:
     def __init__(self, db: Database, settings: IntelSettings, sdk: Any | None = None):
         if sdk is None and os.environ.get(API_KEY_ENV):
-            runtime = settings.llm_runtime
-            sdk = anthropic.Anthropic(timeout=runtime.request_timeout_s,
-                                      max_retries=runtime.sdk_max_retries)
+            sdk = anthropic.Anthropic(timeout=REQUEST_TIMEOUT_S,
+                                      max_retries=SDK_MAX_RETRIES)
         self._db = db
-        self._settings = settings
+        self._llm = settings.llm
         self._sdk = sdk
         self._posting = sdk.with_options(max_retries=0) if sdk is not None else None
-        self._backoff = quota.Backoff(settings)
+        self._backoff = quota.Backoff()
 
     @property
     def available(self) -> bool:
@@ -153,11 +170,12 @@ class ClaudeClient:
             raise ValueError(f'unknown LLM purpose {purpose!r}')
         if not self.available:
             return Outcome.UNAVAILABLE, f'{API_KEY_ENV} not set'
-        until = self._backoff.blocked_until(self._settings.llm.model_for(purpose), now)
+        until = self._backoff.blocked_until(getattr(self._llm.models, purpose), now)
         if until is not None:
             return Outcome.RATE_LIMITED, f'backing off until {until.isoformat()}Z'
-        if quota.over_cap(self._db, self._settings, purpose, now):
-            return Outcome.OVER_BUDGET, f'daily cap {self._settings.llm.cap_for(purpose)} USD reached'
+        cap = getattr(self._llm.daily_usd_caps, purpose)
+        if quota.spent_today(self._db, purpose, now) >= cap:
+            return Outcome.OVER_BUDGET, f'daily cap {cap} USD reached'
         return None
 
     def _rate_limited(self, model: str, exc: anthropic.AnthropicError, now: datetime) -> None:
@@ -170,17 +188,16 @@ class ClaudeClient:
         blocked = self._gate(purpose, now)
         if blocked:
             return LlmResult(blocked[0], error=blocked[1])
-        rt = self._settings.llm_runtime
-        model = self._settings.llm.model_for(purpose)
-        params = {'model': model, 'max_tokens': rt.max_tokens[purpose], 'system': _system(system),
+        model = getattr(self._llm.models, purpose)
+        params = {'model': model, 'max_tokens': MAX_TOKENS[purpose], 'system': _system(system),
                   'messages': [{'role': 'user', 'content': prompt}],
-                  'output_config': {'effort': rt.effort[purpose], 'format': _format(schema)}}
+                  'output_config': {'effort': EFFORT[purpose], 'format': _format(schema)}}
         try:
             message = self._posting.beta.messages.create(
-                **params, betas=[FALLBACK_BETA], fallbacks='default', timeout=rt.timeout_s[purpose])
+                **params, betas=[FALLBACK_BETA], fallbacks='default', timeout=TIMEOUT_S[purpose])
         except anthropic.APIConnectionError as exc:
-            usd = quota.record_estimate(self._db, self._settings, purpose, model,
-                                        _upper_bound_usage(params), calls=1, batch=False, now=now)
+            usd = quota.record(self._db, purpose, model,
+                                        _upper_bound_usage(params), calls=1, batch=False, now=now, estimated=True)
             _, error = _api_failure(exc)
             log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd)
             return LlmResult(Outcome.FAILED, model=model, error=error, usd=usd)
@@ -192,22 +209,17 @@ class ClaudeClient:
         usage, usd = TokenUsage(), 0.0
         for i, (ran, part) in enumerate(_usage_by_model(message.usage, model).items()):
             usage += part
-            usd += quota.record(self._db, self._settings, purpose, ran, part, calls=int(i == 0),
+            usd += quota.record(self._db, purpose, ran, part, calls=int(i == 0),
                                 batch=False, now=now)
         outcome, value, error, category = _classify(message, schema)
         return LlmResult(outcome, value=value, model=message.model, error=error,
                          refusal_category=category, usage=usage, usd=usd)
 
-    def summarize(self, purpose: Purpose, schema: type[T], text: str, *,
-                  system: str = prompts.SUMMARY_SYSTEM) -> LlmResult[T]:
-        return self.generate(purpose, schema, prompts.summarize_user(text), system=system)
-
     def _annotate_params(self, item: Item, model: str) -> dict:
-        rt = self._settings.llm_runtime
-        return {'model': model, 'max_tokens': rt.max_tokens[ANNOTATE],
+        return {'model': model, 'max_tokens': MAX_TOKENS[ANNOTATE],
                 'system': _system(prompts.ANNOTATE_SYSTEM),
                 'messages': [{'role': 'user', 'content': prompts.annotate_user(item)}],
-                'output_config': {'effort': rt.effort[ANNOTATE], 'format': _format(AnnotationOut)}}
+                'output_config': {'effort': EFFORT[ANNOTATE], 'format': _format(AnnotationOut)}}
 
     def _open_batches(self) -> list[LlmBatch]:
         return find(self._db, LlmBatch, {'purpose': ANNOTATE, 'status': {'$in': list(_OPEN)}},
@@ -221,7 +233,7 @@ class ClaudeClient:
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
         now = utcnow()
-        model = self._settings.llm.model_for(ANNOTATE)
+        model = getattr(self._llm.models, ANNOTATE)
         flying = self.in_flight()
         requests, item_ids, skipped, failed = [], [], [], []
         for item in items:
@@ -269,15 +281,15 @@ class ClaudeClient:
         self._forget(submission)
 
     def _forget(self, submission: LlmBatch) -> None:
-        self._db[SPECS[LlmBatch].name].delete_one({'batch_id': submission.batch_id, 'status': 'submitting'})
+        delete(self._db, LlmBatch, batch_id=submission.batch_id, status='submitting')
 
     def _lost_submit(self, submission: LlmBatch, requests: list[dict], item_ids: list[str], skipped: list[str],
                      failed: list[ItemAnnotation], exc: anthropic.AnthropicError) -> BatchSubmit:
         if isinstance(exc, anthropic.APIConnectionError):
             sent_at = submission.submitted_at
             estimate = sum((_upper_bound_usage(r['params']) for r in requests), TokenUsage())
-            quota.record_estimate(self._db, self._settings, ANNOTATE, submission.model, estimate,
-                                  calls=len(requests), batch=True, now=sent_at)
+            quota.record(self._db, ANNOTATE, submission.model, estimate,
+                                  calls=len(requests), batch=True, now=sent_at, estimated=True)
             set_fields(self._db, LlmBatch, {'batch_id': submission.batch_id}, usage_booked_at=sent_at)
         batch_id = self._resolve_submissions()[0].get(submission.batch_id)
         if batch_id:
@@ -320,7 +332,7 @@ class ClaudeClient:
         return out, ''
 
     def _creation_window(self) -> timedelta:
-        return timedelta(seconds=self._settings.llm_runtime.request_timeout_s) + BATCH_CLOCK_SKEW
+        return timedelta(seconds=REQUEST_TIMEOUT_S) + BATCH_CLOCK_SKEW
 
     def _fits(self, submission: LlmBatch, batch: Any) -> bool:
         after = _naive_utc(batch.created_at) - submission.submitted_at
@@ -351,7 +363,7 @@ class ClaudeClient:
         return out
 
     def _unsettled(self, error: str, now: datetime) -> list[BatchCollect]:
-        give_up = timedelta(hours=self._settings.llm_runtime.batch_give_up_hours)
+        give_up = timedelta(hours=BATCH_GIVE_UP_HOURS)
         overdue = {'$gte': now - give_up, '$lt': now - self._creation_window()}
         return [BatchCollect(rec.batch_id, 'unsettled', error=error)
                 for rec in find(self._db, LlmBatch, {'purpose': ANNOTATE, 'status': 'submitting',
@@ -372,13 +384,12 @@ class ClaudeClient:
             log.exception('llm batch %s: could not record error', rec.batch_id)
 
     def _collect_one(self, rec: LlmBatch, now: datetime) -> tuple[BatchCollect | None, bool]:
-        rt = self._settings.llm_runtime
         age_s = (now - rec.submitted_at).total_seconds()
         if rec.status == 'submitting':
-            too_long = age_s > rt.batch_give_up_hours * 3600
+            too_long = age_s > BATCH_GIVE_UP_HOURS * 3600
             return self._give_up(rec, 'its batch was never found', now) if too_long else None, False
         if rec.status == 'in_progress':
-            if age_s < rt.batch_poll_minutes * 60:
+            if age_s < BATCH_POLL_MINUTES * 60:
                 return None, False
             try:
                 batch = self._sdk.messages.batches.retrieve(rec.batch_id)
@@ -387,12 +398,12 @@ class ClaudeClient:
             except anthropic.AnthropicError as exc:
                 self._rate_limited(rec.model, exc, now)
                 outcome, error = _api_failure(exc)
-                if age_s > rt.batch_give_up_hours * 3600:
+                if age_s > BATCH_GIVE_UP_HOURS * 3600:
                     return self._give_up(rec, error, now), False
                 self._note_error(rec, error)
                 return None, outcome == Outcome.RATE_LIMITED
             if batch.processing_status != 'ended':
-                if age_s > rt.batch_give_up_hours * 3600:
+                if age_s > BATCH_GIVE_UP_HOURS * 3600:
                     return self._give_up(rec, f'still {batch.processing_status}', now), False
                 return None, False
             rec = LlmBatch.model_validate({**rec.model_dump(), 'status': 'ended',
@@ -407,7 +418,7 @@ class ClaudeClient:
             self._note_error(rec, error)
             log.warning('llm batch %s results: %s', rec.batch_id, error)
             ended_s = (now - (rec.ended_at or rec.submitted_at)).total_seconds()
-            if ended_s > rt.batch_results_give_up_hours * 3600:
+            if ended_s > RESULTS_GIVE_UP_HOURS * 3600:
                 return self._give_up(rec, f'results unreadable: {error}', now), False
             return None, outcome == Outcome.RATE_LIMITED
         return self._collect_ended(rec, by_id, now), False
@@ -445,7 +456,7 @@ class ClaudeClient:
                 results.append(ItemAnnotation(item_id, Outcome.FAILED, error=result.type))
         if rec.usage_booked_at is None:
             if billed:
-                quota.record(self._db, self._settings, ANNOTATE, rec.model, usage, calls=billed,
+                quota.record(self._db, ANNOTATE, rec.model, usage, calls=billed,
                              batch=True, now=now)
             set_fields(self._db, LlmBatch, {'batch_id': rec.batch_id}, usage_booked_at=now)
         return BatchCollect(rec.batch_id, 'ended', tuple(results))

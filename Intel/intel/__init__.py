@@ -1,7 +1,7 @@
 """The Celery app is loaded lazily: importing ``intel.contracts`` in another service must not register intel schedules
 there.
 """
-from ._version import version as __version__
+from intel._version import version as __version__
 
 
 def __getattr__(name: str):

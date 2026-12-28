@@ -8,8 +8,7 @@ from unittest import mock
 from pymongo.errors import DuplicateKeyError
 
 from intel.contracts import (Alert, Annotation, BasketMember, Brief, Call, Item, LlmBatch, LlmUsage, Source,
-                             StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo,
-                             new_story_id, new_theme_id)
+                             StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo, new_theme_id)
 from intel.store import (find, get, increment, insert_new, save_items,
                          set_fields, upsert)
 
@@ -24,13 +23,14 @@ SAMPLES = {
                text='$NVDA up', tickers=['NVDA'], list_ids=['L1']),
     YoutubeVideo: YoutubeVideo(video_id='abc', channel_id='UC1', title='t', url='https://y',
                                published_at=T0),
-    Story: Story(story_id=new_story_id(), first_seen=T0, last_seen=T0, item_count=2,
+    Story: Story(story_id='st_000000000001', first_seen=T0, last_seen=T0, item_count=2,
                  author_count=2, source_kinds=['x_list', 'rss'], primary_theme_id=TH),
     Theme: Theme(theme_id=TH, name_zh='核电', name_en='Nuclear', first_seen=T0, last_active=T0,
                  basket=[BasketMember(symbol='OKLO', weight=0.25)], keywords=['smr']),
     ThemeMetric: ThemeMetric(theme_id=TH, period='day', ts=datetime(2026, 12, 11), attn_ratio=1.4,
                              contributions={'attn': 0.3}),
-    Call: Call(theme_id=TH, trade_date='20261211', as_of=T0, created_at=T0, direction='rise', score=0.7, stage='emerging',
+    Call: Call(theme_id=TH, trade_date='20261211', as_of=T0, created_at=T0, direction='rise', score=0.7,
+               stage='emerging',
                reasons=['r'], contributions={'attn': 0.3},
                basket=[BasketMember(symbol='OKLO', weight=0.25)]),
     Brief: Brief(kind='close', day='2026-12-09', created_at=T0, subject='s', text='t'),

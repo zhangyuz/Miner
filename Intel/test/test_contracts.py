@@ -3,9 +3,8 @@ from datetime import datetime
 
 from pydantic import ValidationError
 
-from intel.contracts import (Alert, BasketMember, Call, Item, Story, Theme,
-                             ThemeMetric, TickerMention, alert_id, new_story_id, new_theme_id,
-                             utcnow)
+from intel.contracts import (Alert, BasketMember, Call, Item, RoundResult, Story, Theme,
+                             ThemeMetric, TickerMention, alert_id, new_theme_id, utcnow)
 
 T0 = datetime(2026, 12, 13, 15, 0)
 
@@ -25,7 +24,7 @@ def theme(**kw):
 
 
 def story(**kw):
-    base = dict(story_id=new_story_id(), first_seen=T0, last_seen=T0, item_count=1,
+    base = dict(story_id='st_000000000001', first_seen=T0, last_seen=T0, item_count=1,
                 author_count=1, source_kinds=['x_list'])
     base.update(kw)
     return Story(**base)
@@ -41,6 +40,14 @@ def call(**kw):
 
 
 class ContractsTest(unittest.TestCase):
+    def test_a_round_with_an_error_is_not_ok_and_names_it_once(self):
+        result = RoundResult()
+        result.skip('one list')
+        self.assertTrue(result.ok)
+        result.fail('X is down')
+        result.fail('X is down')
+        self.assertEqual((result.ok, result.errors, result.skipped), (False, ['X is down'], ['one list']))
+
     def test_aware_datetime_becomes_naive_utc(self):
         it = item(published_at='2026-12-13T10:00:00-05:00')
         self.assertEqual(it.published_at, datetime(2026, 12, 13, 15, 0))

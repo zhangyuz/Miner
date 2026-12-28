@@ -5,7 +5,8 @@ import os
 import unittest
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest import mock
+from unittest.mock import AsyncMock
 
 import discord
 from pymongo.errors import ExecutionTimeout
@@ -13,126 +14,133 @@ from pymongo.errors import ExecutionTimeout
 from intel.config import DEFAULTS
 from intel.contracts import Brief, Call, Item, Source, StageState, Story, Theme, ThemeMetric
 from intel.deliver import discord_answers as answers
-from intel.deliver.discord_bot import IntelBot, main
+from intel.deliver.discord_bot import MAX_MESSAGES, IntelBot, main
 from intel.scoring.daily import mark_scored
-from intel.store import find, get, insert_new, save_items
+from intel.store import find, get, insert_new, save_items, set_fields
 
 from _intel_testdb import IntelDbTestCase
 from test_deliver_discord import CONFIG, ENV
-from test_deliver_email import _ann_of
+from test_deliver_email import annotation
 
 NOW = datetime(2026, 12, 9, 23)
 NUCLEAR, GLP1 = 'th_0000000000a1', 'th_0000000000a2'
+OKLO = [{'symbol': 'OKLO', 'weight': 0.25}]
+GUILD = discord.Object(id=99)
 
 
 class AnswerTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
-        insert_new(self.db, [
-            Theme(theme_id=NUCLEAR, name_zh='AI 数据中心核电', name_en='Nuclear power', description='用电需求',
-                  keywords=['SMR'], first_seen=NOW - timedelta(days=2), last_active=NOW, stage='emerging',
-                  basket=[{'symbol': 'OKLO', 'weight': 0.25}]),
-            Theme(theme_id=GLP1, name_zh='GLP-1 减肥药', name_en='GLP-1 drugs', stage='fading',
-                  first_seen=NOW - timedelta(days=70), last_active=NOW,
-                  basket=[{'symbol': 'LLY', 'weight': 0.25}])])
         day = datetime(2026, 12, 9)
         insert_new(self.db, [
+            Theme(theme_id=NUCLEAR, name_zh='AI 数据中心核电', name_en='Nuclear power', description='用电需求',
+                  keywords=['SMR'], first_seen=NOW - timedelta(days=2), last_active=NOW, stage='emerging', basket=OKLO),
+            Theme(theme_id=GLP1, name_zh='GLP-1 减肥药', name_en='GLP-1 drugs', stage='fading', last_active=NOW,
+                  first_seen=NOW - timedelta(days=70)),
             ThemeMetric(theme_id=NUCLEAR, period='day', ts=day, stage='emerging', rise_score=0.56, mentions_w=34,
-                        basket=[{'symbol': 'OKLO', 'weight': 0.25}]),
-            ThemeMetric(theme_id=GLP1, period='day', ts=day, stage='fading', fade_score=0.4, mentions_w=6)])
+                        basket=OKLO),
+            ThemeMetric(theme_id=GLP1, period='day', ts=day, stage='fading', fade_score=0.4, mentions_w=6),
+            self.call(NUCLEAR, '20261209', 'rise'),
+            self.call(GLP1, '20261201', 'fade', excess_5d=-0.03, graded_5d_at=NOW),
+            self.story('a1', NUCLEAR, title_zh='Oklo 签购电协议'),
+            self.story('a2', GLP1, secondary_theme_ids=[NUCLEAR])])
         mark_scored(self.db, '20261209')
-        insert_new(self.db, [
-            self.call(NUCLEAR, '20261209', 'rise', None), self.call(GLP1, '20261201', 'fade', -0.03)])
-        insert_new(self.db, [Story(story_id='st_0000000000a1', title_zh='Oklo 签购电协议', first_seen=NOW, last_seen=NOW,
-                                   item_count=3, author_count=3, source_kinds=['rss'], tickers=['OKLO'],
-                                   primary_theme_id=NUCLEAR),
-                             Story(story_id='st_0000000000a2', first_seen=NOW, last_seen=NOW, item_count=1,
-                                   author_count=1, source_kinds=['rss'], tickers=['OKLO'], primary_theme_id=GLP1,
-                                   secondary_theme_ids=[NUCLEAR])])
-        save_items(self.db, [Item(item_id='rss:1', kind='news', source_key='rss:f', published_at=NOW, fetched_at=NOW,
-                                  text='plant', story_id='st_0000000000a2', ann=_ann_of('反应堆提前重启'))])
         save_items(self.db, [
-            Item(item_id='x:1', kind='tweet', source_key='xlist:1', author='alice', published_at=NOW, fetched_at=NOW,
-                 text='Oklo signs a PPA', url='https://x.com/alice/status/1',
-                 ann=_ann_of('Oklo 签署协议')),
-            Item(item_id='x:2', kind='tweet', source_key='xlist:1', author='bob', fetched_at=NOW, text='Oklo old post',
-                 published_at=NOW - timedelta(days=DEFAULTS.discord.search_days + 1))])
+            self.item('rss:1', 'news', text='plant', story_id='st_0000000000a2', ann=annotation('反应堆提前重启')),
+            self.item('x:1', author='alice', text='Oklo signs a PPA', url='https://x.com/alice/status/1'),
+            self.item('x:2', author='bob', text='Oklo old',
+                      published_at=NOW - timedelta(days=answers.SEARCH_DAYS + 1))])
 
     @staticmethod
-    def call(theme, day, direction, excess):
+    def call(theme, day, direction, **grades):
         return Call(theme_id=theme, trade_date=day, as_of=NOW, created_at=NOW, direction=direction, score=0.5,
-                    stage='emerging', reasons=['r'], contributions={}, basket=[{'symbol': 'OKLO', 'weight': 0.25}],
-                    excess_5d=excess, graded_5d_at=NOW if excess is not None else None)
+                    stage='emerging', reasons=['r'], contributions={}, basket=OKLO, **grades)
+
+    @staticmethod
+    def story(n, theme, **fields):
+        return Story(story_id=f'st_0000000000{n}', first_seen=NOW, last_seen=NOW, item_count=1, author_count=1,
+                     source_kinds=['rss'], tickers=['OKLO'], primary_theme_id=theme, **fields)
+
+    @staticmethod
+    def item(item_id, kind='tweet', **fields):
+        return Item(**{'item_id': item_id, 'kind': kind, 'source_key': 'xlist:1' if kind == 'tweet' else 'rss:f',
+                       'published_at': NOW, 'fetched_at': NOW, **fields})
+
+    def ask(self, answer, *args) -> str:
+        return answer(self.db, DEFAULTS, *args)
 
     def test_brief_gives_the_newest_or_the_asked_kind(self):
-        self.assertIn('还没有', answers.brief(self.db, DEFAULTS))
-        insert_new(self.db, [Brief(kind=k, day='2026-12-09', created_at=NOW + timedelta(hours=h), subject=k, text=f'正文{k}')
-                             for h, k in enumerate(('premarket', 'close'))])
-        self.assertIn('正文close', answers.brief(self.db, DEFAULTS))
-        self.assertIn('正文premarket', answers.brief(self.db, DEFAULTS, 'premarket'))
+        self.assertIn('还没有', self.ask(answers.brief))
+        insert_new(self.db,
+                   [Brief(kind=k, day='2026-12-09', created_at=NOW + timedelta(hours=h), subject=k, text=f'正文{k}')
+                    for h, k in enumerate(('premarket', 'close'))])
+        self.assertEqual((self.ask(answers.brief), self.ask(answers.brief, 'premarket')), ('正文close', '正文premarket'))
 
     def test_themes_lists_rising_fading_and_active(self):
-        rising, rest = answers.themes(self.db, DEFAULTS, NOW).split('即将向下')
+        rising, rest = self.ask(answers.themes, NOW).split('即将向下')
         fading, active = rest.split('活跃主题')
-        self.assertIn('核电', rising)
-        self.assertIn('GLP-1', fading)
-        self.assertTrue('核电' in active and 'GLP-1' in active)
+        self.assertEqual([('核电' in part, 'GLP-1' in part) for part in (rising, fading, active)],
+                         [(True, False), (False, True), (True, True)])
 
     def test_theme_is_found_by_id_name_or_keyword(self):
         for asked in (NUCLEAR, '核电', 'nuclear', 'smr'):
-            with self.subTest(asked=asked):
-                text = answers.theme(self.db, DEFAULTS, asked)
-                for part in ('AI 数据中心核电', '用电需求', '$OKLO', 'Oklo 签购电协议', '即将上涨'):
-                    self.assertIn(part, text)
-
-    def test_theme_names_the_choices_or_says_there_is_none(self):
-        both = answers.theme(self.db, DEFAULTS, 'p')
+            text = self.ask(answers.theme, asked)
+            for part in ('AI 数据中心核电', '用电需求', '$OKLO', 'Oklo 签购电协议', '反应堆提前重启', '即将上涨', '20261209'):
+                self.assertIn(part, text, asked)
+        both = self.ask(answers.theme, 'p')
         self.assertTrue(NUCLEAR in both and GLP1 in both)
-        self.assertIn('没有', answers.theme(self.db, DEFAULTS, '不存在的主题'))
-        self.assertIn('没有', answers.theme(self.db, DEFAULTS, '.*'))
+        for asked in ('不存在的主题', '.*', ' '):
+            self.assertIn('没有', self.ask(answers.theme, asked))
 
     def test_ticker_shows_themes_and_stories(self):
-        text = answers.ticker(self.db, DEFAULTS, '$oklo', NOW)
-        self.assertIn('AI 数据中心核电', text)
-        self.assertIn('Oklo 签购电协议', text)
-        self.assertIn('没有', answers.ticker(self.db, DEFAULTS, 'ZZZZ', NOW))
+        text = self.ask(answers.ticker, '$oklo', NOW)
+        for part in ('AI 数据中心核电', 'Oklo 签购电协议', '反应堆提前重启'):
+            self.assertIn(part, text)
+        self.assertIn('没有', self.ask(answers.ticker, 'ZZZZ', NOW))
 
     def test_search_reads_recent_items_and_treats_the_query_as_text(self):
-        text = answers.search(self.db, DEFAULTS, 'oklo', NOW)
-        self.assertIn('https://x.com/alice/status/1', text)
-        self.assertNotIn('bob', text)
-        self.assertIn('没有', answers.search(self.db, DEFAULTS, '.*', NOW))
-        self.assertIn('没有', answers.search(self.db, DEFAULTS, '  ', NOW))
+        most = answers.SEARCH_MAX_WORDS
+        for query in ('oklo', ' '.join(['oklo'] * most)):
+            text = self.ask(answers.search, query, NOW)
+            self.assertIn('https://x.com/alice/status/1', text)
+            self.assertNotIn('bob', text)
+        for query in ('.*', '  '):
+            self.assertIn('没有', self.ask(answers.search, query, NOW))
+        self.assertEqual(self.ask(answers.search, 'oklo ' * (most + 1), NOW), f'最多用 {most} 个词搜索。')
+        with mock.patch.object(answers, 'find', side_effect=ExecutionTimeout('operation exceeded time limit')):
+            self.assertEqual(self.ask(answers.search, 'oklo', NOW), '搜索超时，请换更具体的词。')
 
-    def test_search_takes_a_bounded_number_of_words(self):
-        most = DEFAULTS.discord.search_max_words
-        self.assertIn('alice', answers.search(self.db, DEFAULTS, ' '.join(['oklo'] * most), NOW))
-        self.assertEqual(answers.search(self.db, DEFAULTS, ' '.join(['oklo'] * (most + 1)), NOW),
-                         f'最多用 {most} 个词搜索。')
-
-    def test_a_search_that_takes_too_long_says_so(self):
-        with patch.object(answers, 'find', side_effect=ExecutionTimeout('operation exceeded time limit')) as find:
-            self.assertEqual(answers.search(self.db, DEFAULTS, 'oklo', NOW), '搜索超时，请换更具体的词。')
-        self.assertEqual(find.call_args.kwargs['max_time_ms'], DEFAULTS.discord.search_timeout_s * 1000)
+    def test_every_list_starts_with_the_newest(self):
+        yesterday = NOW - timedelta(days=1)
+        set_fields(self.db, Theme, {'theme_id': NUCLEAR}, last_active=yesterday)
+        set_fields(self.db, Theme, {'theme_id': GLP1}, basket=OKLO)
+        set_fields(self.db, Story, {'story_id': 'st_0000000000a1'}, first_seen=yesterday, last_seen=yesterday)
+        insert_new(self.db, [self.call(NUCLEAR, '20261210', 'rise')])
+        save_items(self.db, [self.item('x:3', author='carol', text='Oklo again', published_at=NOW + timedelta(hours=1))])
+        for text, newer, older in ((self.ask(answers.theme, 'p'), 'GLP-1', '核电'),
+                                   (self.ask(answers.theme, NUCLEAR), '反应堆提前重启', 'Oklo 签购电协议'),
+                                   (self.ask(answers.theme, NUCLEAR), '20261210', '20261209'),
+                                   (self.ask(answers.ticker, 'OKLO', NOW), 'GLP-1', '核电'),
+                                   (self.ask(answers.ticker, 'OKLO', NOW), '反应堆提前重启', 'Oklo 签购电协议'),
+                                   (self.ask(answers.search, 'oklo', NOW), 'carol', 'alice')):
+            self.assertLess(text.index(newer), text.index(older), text)
+        set_fields(self.db, Story, {'story_id': 'st_0000000000a1'}, author_count=3)
+        by_authors = self.ask(answers.ticker, 'OKLO', NOW)
+        self.assertLess(by_authors.index('Oklo 签购电协议'), by_authors.index('反应堆提前重启'))
 
     def test_calls_show_results_and_the_hit_rate(self):
-        text = answers.calls(self.db, DEFAULTS)
+        text = self.ask(answers.calls)
         self.assertLess(text.index('20261209'), text.index('20261201'))
-        self.assertIn('-3.0%', text)
         self.assertIn('命中 1/1，平均超额 -3.0%', text)
 
-    def test_source_add_flag_and_disable(self):
-        self.assertIn('x:deitaone', answers.source(self.db, DEFAULTS, 'add', 'x', '@DeItaone'))
-        answers.source(self.db, DEFAULTS, 'flag', 'x', 'deitaone')
-        answers.source(self.db, DEFAULTS, 'disable', 'x', 'deitaone')
+    def test_source_changes_only_what_a_good_request_names(self):
+        for action, kind, ident in (('add', 'x', 'not a handle!'), ('flag', 'x', 'nobody'), ('add', 'youtube', 'abc')):
+            self.assertIn('没有改动', self.ask(answers.source, action, kind, ident))
+        self.assertEqual(find(self.db, Source, {}), [])
+        for action, ident in (('add', '@DeItaone'), ('flag', 'deitaone'), ('disable', 'deitaone')):
+            self.assertIn('x:deitaone', self.ask(answers.source, action, 'x', ident))
         stored = get(self.db, Source, key='x:deitaone')
         self.assertEqual((stored.flash, stored.enabled), (True, False))
-
-    def test_source_explains_a_bad_request_and_changes_nothing(self):
-        for action, kind, ident in (('add', 'x', 'not a handle!'), ('flag', 'x', 'nobody'), ('add', 'youtube', 'abc')):
-            with self.subTest(ident=ident):
-                self.assertIn('没有改动', answers.source(self.db, DEFAULTS, action, kind, ident))
-        self.assertEqual(find(self.db, Source, {}), [])
 
 
 def interaction(guild_id=99, manage=True):
@@ -143,104 +151,66 @@ def interaction(guild_id=99, manage=True):
 
 class BotTest(unittest.TestCase):
     def setUp(self):
-        self.bot = IntelBot(CONFIG, connect=lambda: ('db', DEFAULTS))
+        self.bot = IntelBot(CONFIG, connect=lambda: 'db')
 
-    def reply(self, inter, answer, *args, **kw):
-        asyncio.run(self.bot.reply(inter, answer, *args, **kw))
+    def reply(self, answer, *args, **where) -> list:
+        asked = interaction(**where)
+        asyncio.run(self.bot.reply(asked, answer, *args))
+        return asked.followup.send.await_args_list
 
     def test_commands_exist_in_the_private_server_only(self):
-        guild = discord.Object(id=99)
-        self.assertEqual({c.name for c in self.bot.tree.get_commands(guild=guild)},
+        self.assertEqual({c.name for c in self.bot.tree.get_commands(guild=GUILD)},
                          {'brief', 'themes', 'theme', 'ticker', 'search', 'calls', 'source'})
         self.assertEqual(self.bot.tree.get_commands(), [])
-        source = self.bot.tree.get_command('source', guild=guild)
-        self.assertTrue(source.default_permissions.manage_guild)
+        self.assertTrue(self.bot.tree.get_command('source', guild=GUILD).default_permissions.manage_guild)
+        self.assertEqual(self.reply(lambda *_: self.fail('must not be read'), guild_id=5), [])
 
-    def test_an_answer_is_escaped_split_and_pings_nobody(self):
-        inter = interaction()
-        self.reply(inter, lambda db, settings, word: f'@everyone **{word}**\n' + '行\n' * 1500, 'hi')
-        sent = inter.followup.send.await_args_list
-        self.assertGreater(len(sent), 1)
+    def test_a_long_answer_is_escaped_split_cut_and_pings_nobody(self):
+        sent = self.reply(lambda db, settings, word: f'@everyone **{word}**\n' + '行\n' * 20_000, 'hi')
         self.assertTrue(sent[0].args[0].startswith(r'@everyone \*\*hi\*\*'))
+        self.assertIn('截短', sent[-1].args[0])
+        self.assertEqual(len(sent), MAX_MESSAGES)
         for call in sent:
             self.assertLessEqual(len(call.args[0]), 2000)
             self.assertEqual(call.kwargs['allowed_mentions'].to_dict(), discord.AllowedMentions.none().to_dict())
             self.assertTrue(call.kwargs['suppress_embeds'])
 
-    def test_a_long_answer_stops_at_the_message_limit(self):
-        inter = interaction()
-        self.reply(inter, lambda db, settings: '行\n' * 20_000)
-        sent = inter.followup.send.await_args_list
-        self.assertEqual(len(sent), DEFAULTS.discord.max_messages)
-        self.assertIn('截短', sent[-1].args[0])
-
-    def test_another_server_gets_no_data(self):
-        inter = interaction(guild_id=5)
-        self.reply(inter, lambda db, settings: self.fail('must not be read'))
-        inter.followup.send.assert_not_awaited()
-        inter.response.send_message.assert_awaited_once()
-
-    def use(self, command, inter, *args):
-        callback = self.bot.tree.get_command(command, guild=discord.Object(id=99)).callback
-        with patch.object(self.bot, '_answer', return_value=['ok']) as looked_up:
-            asyncio.run(callback(inter, *args))
-        return looked_up.called
-
     def test_only_changing_sources_needs_manage_server(self):
-        member = interaction(manage=False)
-        self.assertFalse(self.use('source', member, 'add', 'x', 'deitaone'))
-        self.assertTrue(member.response.send_message.await_args.kwargs['ephemeral'])
-        self.assertTrue(self.use('source', interaction(), 'add', 'x', 'deitaone'))
-        for command, args in (('brief', ()), ('themes', ()), ('theme', ('a',)), ('ticker', ('A',)), ('search', ('a',)),
-                              ('calls', ())):
-            self.assertTrue(self.use(command, interaction(manage=False), *args), command)
+        for command, args, member_may in (
+                ('source', ('add', 'x', 'deitaone'), False), ('brief', (), True), ('themes', (), True),
+                ('theme', ('a',), True),
+                ('ticker', ('A',), True), ('search', ('a',), True), ('calls', (), True)):
+            for manage in (False, True):
+                callback = self.bot.tree.get_command(command, guild=GUILD).callback
+                with mock.patch.object(self.bot, '_answer', return_value=['ok']) as looked_up:
+                    asyncio.run(callback(interaction(manage=manage), *args))
+                self.assertEqual(looked_up.called, manage or member_may, command)
 
     def test_a_failing_answer_says_so_without_details(self):
-        inter = interaction()
-
-        def broken(db, settings):
-            raise RuntimeError('mongodb://user:pw@host')
-
         with self.assertLogs('intel.deliver.discord_bot', 'ERROR'):
-            self.reply(inter, broken)
-        self.assertNotIn('pw', inter.followup.send.await_args.args[0])
+            sent, = self.reply(mock.Mock(side_effect=RuntimeError('mongodb://user:pw@host')))
+        self.assertNotIn('pw', sent.args[0])
 
 
 class MainTest(unittest.TestCase):
-    def exit_code(self, failure=None, **env):
-        ready = {} if 'INTEL_DISCORD_BOT_TOKEN' in env and not env['INTEL_DISCORD_BOT_TOKEN'] else ENV
-        with patch.dict(os.environ, {**ready, **env}), patch.object(IntelBot, 'run', side_effect=failure) as run, \
-                patch('intel.deliver.discord_bot.log'):
-            code = main()
-        return code, run.called
-
-    def test_not_configured_or_wrongly_configured_never_connects(self):
-        self.assertEqual(self.exit_code(INTEL_DISCORD_BOT_TOKEN=''), (0, False))
-        self.assertEqual(self.exit_code(INTEL_DISCORD_GUILD_ID='x'), (2, False))
-
-    def test_a_refused_token_or_server_is_final(self):
+    def test_the_exit_code_says_whether_to_start_again(self):
         refused = discord.Forbidden(SimpleNamespace(status=403, reason='Forbidden'), 'Missing Access')
-        for failure in (discord.LoginFailure('bad token'), refused):
-            self.assertEqual(self.exit_code(failure), (2, True))
-
-    def test_a_bot_that_ended_is_started_again(self):
-        self.assertEqual(self.exit_code(), (1, True))
+        for env, failure, code, started in (
+                ({}, None, 0, False), ({**ENV, 'INTEL_DISCORD_GUILD_ID': 'x'}, None, 2, False),
+                (ENV, discord.LoginFailure('bad token'), 2, True), (ENV, refused, 2, True), (ENV, None, 1, True)):
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch('intel.deliver.discord_bot.log'), \
+                    mock.patch.object(IntelBot, 'run', side_effect=failure) as run:
+                self.assertEqual((main(), run.called), (code, started))
 
 
 class HeartbeatTest(IntelDbTestCase):
     def test_it_is_recorded_only_while_connected(self):
-        bot = IntelBot(CONFIG, connect=lambda: (self.db, DEFAULTS))
-
-        def recorded():
+        bot = IntelBot(CONFIG, connect=lambda: self.db)
+        for event, connected in ((None, False), ('on_ready', True), ('on_disconnect', False), ('on_resumed', True)):
             self.db.intel_state.delete_many({})
+            asyncio.run(getattr(bot, event)()) if event else None
             asyncio.run(bot.heartbeat())
-            return get(self.db, StageState, name='discord_bot') is not None
-
-        self.assertFalse(recorded())
-        for event, connected in (('on_ready', True), ('on_disconnect', False), ('on_disconnect', False),
-                                 ('on_resumed', True), ('on_disconnect', False), ('on_ready', True)):
-            asyncio.run(getattr(bot, event)())
-            self.assertEqual(recorded(), connected, event)
+            self.assertEqual(get(self.db, StageState, name='discord_bot') is not None, connected, event)
 
 
 if __name__ == '__main__':

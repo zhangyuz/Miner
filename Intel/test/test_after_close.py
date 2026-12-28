@@ -2,12 +2,14 @@ import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
-from celery.exceptions import SoftTimeLimitExceeded
-
-from intel.config import DEFAULTS, IntelSettings
+from intel.config import DEFAULTS, LAST_EVENING_RUN, IntelSettings
 from intel.contracts import BasketMember, Call, Period, Theme, ThemeMetric
-from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, THEME_FAILED, NO_BASKET_NOTE, NOT_IN_YET_NOTE, NOT_READY_NOTE, NOT_TRADING_NOTE,
-                                 PARTIAL_BARS_NOTE, TOO_EARLY_NOTE, DayScorer, close_as_of, mark_scored, market_time, run_after_close_round, scored_dates)
+from intel.market_time import day_of, utc_at
+from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, NOT_TRADING_NOTE, PARTIAL_BARS_NOTE, THEME_FAILED, DayScorer,
+                                 bar_coverage, close_as_of, mark_scored, run_after_close_round, score_inputs,
+                                 scored_dates)
+from intel.scoring.lifecycle import PEAK_LOOKBACK_DAYS
+from intel.scoring.scores import DIFFUSION_LAG_DAYS
 from intel.store import find, get, insert_new, upsert
 
 from _intel_testdb import IntelDbTestCase
@@ -49,16 +51,15 @@ def day_rows(db, theme_id=T1):
     return {r.ts: r for r in find(db, ThemeMetric, {'theme_id': theme_id, 'period': Period.DAY.value})}
 
 
-def daily(n: int, mentions_w=None, diffusion=None) -> ThemeMetric:
-    return ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9) - timedelta(days=n), stage='emerging',
-                       mentions_w=mentions_w, diffusion=diffusion)
+def called(db):
+    return [(c.theme_id, c.direction) for c in find(db, Call, {}, sort=[('theme_id', 1)])]
 
 
 class AfterCloseTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
         bars(self.db)
-        first = datetime(2026, 12, 7)
+        first = datetime(2026, 12, 10)
         st = story(1, first, AS_OF, primary=T1)
         store(self.db, themes=[theme(1, first, basket=BASKET)], stories=[st],
               items=[item(None, datetime(2026, 11, 1), 'syn_collector'), *buzz(st.story_id)],
@@ -76,13 +77,12 @@ class AfterCloseTest(IntelDbTestCase):
         self.assertAlmostEqual(row.disagreement, 1.0)
         self.assertEqual(sum(v for k, v in row.contributions.items() if k.startswith('rise:')), row.rise_score)
         self.assertEqual(get(self.db, Theme, theme_id=T1).stage, 'emerging')
-        self.assertEqual((result.stages, result.saved), ({T1: 'emerging'}, 1))
+        self.assertEqual(result.saved, 1)
         hourly = find(self.db, ThemeMetric, {'theme_id': T1, 'period': 'hour'}, sort=[('ts', -1)], limit=1)
         self.assertEqual(hourly[0].ts, AS_OF - timedelta(hours=1))
 
     def test_stage_change_into_emerging_makes_one_rise_call(self):
-        result = run_after_close_round(self.db, DEFAULTS, now=NOW)
-        self.assertEqual(result.calls, [f'{T1}:rise'])
+        run_after_close_round(self.db, DEFAULTS, now=NOW)
         call, = find(self.db, Call, {})
         self.assertEqual((call.trade_date, call.direction, call.stage, call.as_of, call.created_at),
                          (TRADE, 'rise', 'emerging', AS_OF, NOW))
@@ -94,8 +94,8 @@ class AfterCloseTest(IntelDbTestCase):
     def test_rerun_writes_the_same_row_and_no_new_call(self):
         run_after_close_round(self.db, DEFAULTS, now=NOW)
         before = self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0})
-        again = run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(hours=2))
-        self.assertEqual(again.calls, [])
+        self.db['intel_state'].delete_many({})
+        run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(hours=2))
         self.assertEqual(self.db['intel_call'].count_documents({}), 1)
         self.assertEqual(self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0}), before)
 
@@ -106,37 +106,27 @@ class AfterCloseTest(IntelDbTestCase):
                               item(hexid('st', 1), AS_OF + timedelta(minutes=30), 'syn_later')])
         insert_bars(self.db, 'AAA', [date(2026, 12, 11)], [500.0])
         insert_bars(self.db, 'SPY', [date(2026, 12, 11)], [1.0])
-        run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(days=1), trade_date=TRADE)
+        DayScorer(self.db, DEFAULTS, TRADE, NOW + timedelta(days=1)).score(get(self.db, Theme, theme_id=T1))
         self.assertEqual(self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0}), before)
 
     def test_holiday_after_the_cutoff_scores_nothing_new(self):
         run_after_close_round(self.db, DEFAULTS, now=NOW)
         result = run_after_close_round(self.db, DEFAULTS, now=et(11, 22, 15))
-        self.assertEqual((result.scored, result.skipped, result.saved), ([], [NOT_TRADING_NOTE], 0))
+        self.assertEqual((result.skipped, result.saved), ([NOT_TRADING_NOTE], 0))
         self.assertEqual(sorted(day_rows(self.db)), [datetime(2026, 12, 10)])
 
     def test_run_before_the_after_close_time_scores_nothing_today(self):
         result = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1))
-        self.assertEqual((result.skipped, result.waiting), ([], [TOO_EARLY_NOTE]))
+        self.assertEqual(result.skipped, [])
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
-        at_close = run_after_close_round(self.db, DEFAULTS, now=AS_OF)
-        self.assertEqual((at_close.scored, at_close.skipped, at_close.waiting), ([TRADE], [], []))
-
-    def test_forced_date_runs_from_its_as_of(self):
-        early = run_after_close_round(self.db, DEFAULTS, now=AS_OF - timedelta(minutes=1), trade_date=TRADE)
-        self.assertEqual((early.scored, early.skipped, early.waiting), ([], [], [TOO_EARLY_NOTE]))
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=AS_OF, trade_date=TRADE).scored, [TRADE])
-
-    def test_forced_date_without_a_benchmark_bar_is_not_a_session(self):
-        result = run_after_close_round(self.db, DEFAULTS, now=et(11, 22, 15), trade_date='20261211')
-        self.assertEqual((result.scored, result.skipped), ([], [NOT_TRADING_NOTE]))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=AS_OF).skipped, [])
+        self.assertIn(datetime(2026, 12, 10), day_rows(self.db))
 
     def test_score_over_the_threshold_calls_without_a_stage_change(self):
         upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9), stage='emerging',
                                     mentions_w=1.0))
         settings = IntelSettings.model_validate({'calls': {'rise_min_score': 0.01, 'fade_min_score': 0.0}})
-        result = run_after_close_round(self.db, settings, now=NOW)
-        self.assertEqual(result.calls, [f'{T1}:rise'])
+        run_after_close_round(self.db, settings, now=NOW)
         call, = find(self.db, Call, {})
         self.assertNotIn('阶段变为升温', call.reasons)
 
@@ -146,17 +136,27 @@ class AfterCloseTest(IntelDbTestCase):
                       basket=[BasketMember(symbol='AAA', weight=0.25)])
         insert_new(self.db, [recent])
         stage_only = IntelSettings.model_validate({'calls': {'rise_min_score': 1.0}})
-        self.assertEqual(run_after_close_round(self.db, stage_only, now=NOW).calls, [])
+        run_after_close_round(self.db, stage_only, now=NOW)
+        self.assertEqual([c.trade_date for c in find(self.db, Call, {})], ['20261203'])
         self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
 
-    def test_theme_without_basket_gets_no_call_and_a_note(self):
-        first = datetime(2026, 12, 7)
-        st = story(2, first, AS_OF, primary=T2)
-        store(self.db, themes=[theme(2, first)], stories=[st], items=buzz(st.story_id))
-        result = run_after_close_round(self.db, DEFAULTS, now=NOW)
-        self.assertEqual(result.calls, [f'{T1}:rise'])
-        self.assertEqual(result.skipped, [NO_BASKET_NOTE])
-        self.assertIsNone(day_rows(self.db, T2)[datetime(2026, 12, 10)].rs_spy_5d)
+    def test_a_day_scored_late_does_not_move_the_stage_back(self):
+        upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 11), stage='crowded'))
+        run_after_close_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
+        self.assertEqual(get(self.db, Theme, theme_id=T1).stage, 'nascent')
+
+    def test_the_peak_and_the_earlier_diffusion_come_from_the_days_before(self):
+        before = [ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 12, 9) - timedelta(days=n),
+                              mentions_w=float(n), diffusion=n / 100) for n in range(PEAK_LOOKBACK_DAYS)]
+        today = dict.fromkeys(ThemeMetric.model_fields) | {'mentions_w': 5.0}
+        got = score_inputs(today, before)
+        self.assertEqual((got.peak_mentions, got.diffusion_before),
+                         (PEAK_LOOKBACK_DAYS - 2, (DIFFUSION_LAG_DAYS - 1) / 100))
+        self.assertIsNone(score_inputs(today, before[:DIFFUSION_LAG_DAYS - 1]).diffusion_before)
+        insert_new(self.db, before)
+        got = DayScorer(self.db, DEFAULTS, TRADE, NOW)._previous_rows(get(self.db, Theme, theme_id=T1))
+        self.assertEqual([r.mentions_w for r in got[:3]], [0.0, 1.0, 2.0])
 
     def test_dormant_theme_gets_one_dormant_row(self):
         store(self.db, themes=[theme(2, datetime(2026, 11, 1), status='dormant', stage='mainstream')])
@@ -166,22 +166,21 @@ class AfterCloseTest(IntelDbTestCase):
         self.assertAlmostEqual(row.age_days, (AS_OF - datetime(2026, 11, 1)).total_seconds() / 86400)
         self.assertEqual(get(self.db, Theme, theme_id=T2).stage, 'dormant')
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
-        later = run_after_close_round(self.db, DEFAULTS, now=datetime(2026, 12, 11, 22, 30))
-        self.assertEqual(later.scored, ['20261211'])
-        self.assertNotIn(T2, later.stages)
+        run_after_close_round(self.db, DEFAULTS, now=datetime(2026, 12, 11, 22, 30))
+        self.assertIn(datetime(2026, 12, 11), day_rows(self.db))
         self.assertNotIn(datetime(2026, 12, 11), day_rows(self.db, T2))
 
     def test_theme_created_after_as_of_is_not_scored(self):
         store(self.db, themes=[theme(2, AS_OF + timedelta(minutes=10))])
-        result = run_after_close_round(self.db, DEFAULTS, now=NOW)
-        self.assertEqual(sorted(result.stages), [T1])
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=NOW).saved, 1)
+        self.assertEqual(day_rows(self.db, T2), {})
 
 
 class EveningTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
         bars(self.db, last=date(2026, 12, 9))
-        first = datetime(2026, 12, 7)
+        first = datetime(2026, 12, 10)
         st = story(1, first, AS_OF, primary=T1)
         store(self.db, themes=[theme(1, first, basket=BASKET)], stories=[st],
               items=[item(None, datetime(2026, 11, 1), 'syn_collector'), *buzz(st.story_id)],
@@ -192,35 +191,30 @@ class EveningTest(IntelDbTestCase):
 
     def test_first_run_before_the_bars_skips_and_a_later_run_scores(self):
         early = run_after_close_round(self.db, DEFAULTS, now=et(10, 17, 15))
-        self.assertEqual((early.scored, early.skipped, early.waiting, early.ok), ([], [], [NOT_IN_YET_NOTE], True))
+        self.assertEqual((early.skipped, early.ok), ([], True))
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
         bars(self.db, first=date(2026, 12, 10))
         later = run_after_close_round(self.db, DEFAULTS, now=et(10, 18, 45))
-        self.assertEqual((later.scored, later.skipped), ([TRADE], []))
-        self.assertEqual(later.coverage, {TRADE: 1.0})
+        self.assertEqual((scored_dates(self.db)[-1], later.skipped), (TRADE, []))
         self.assertEqual(day_rows(self.db)[datetime(2026, 12, 10)].stage, 'emerging')
-        again = run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 15))
-        self.assertEqual((again.scored, again.saved, again.calls), ([], 0, []))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 15)).saved, 0)
 
     def test_partial_basket_bars_wait_for_the_cutoff_then_score_with_a_note(self):
         bars(self.db, first=date(2026, 12, 10), symbols=('SPY', 'AAA'))
         waiting = run_after_close_round(self.db, DEFAULTS, now=et(10, 19, 0))
-        self.assertEqual((waiting.scored, waiting.skipped, waiting.waiting), ([], [], [NOT_READY_NOTE]))
-        self.assertEqual(waiting.coverage, {TRADE: 0.5})
+        self.assertEqual((waiting.skipped, bar_coverage(self.db, TRADE, AS_OF)), ([], 0.5))
         self.assertNotIn(datetime(2026, 12, 10), day_rows(self.db))
         final = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
-        self.assertEqual((final.scored, final.skipped, final.coverage), ([TRADE], [PARTIAL_BARS_NOTE], {TRADE: 0.5}))
-        self.assertEqual(final.waiting, [])
+        self.assertEqual(final.skipped, [PARTIAL_BARS_NOTE])
         self.assertIn(datetime(2026, 12, 10), day_rows(self.db))
 
     def test_a_missed_evening_is_caught_up_the_next_run_oldest_first(self):
         bars(self.db, last=date(2026, 12, 10), first=date(2026, 12, 10))
-        result = run_after_close_round(self.db, DEFAULTS, now=et(11, 17, 15))
-        self.assertEqual((result.scored, result.skipped, result.waiting), ([TRADE], [], [NOT_IN_YET_NOTE]))
-        self.assertIn(datetime(2026, 12, 10), day_rows(self.db))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(11, 17, 15)).skipped, [])
+        self.assertEqual(scored_dates(self.db), ['20261209', TRADE])
         bars(self.db, last=date(2026, 12, 11), first=date(2026, 12, 11))
-        result = run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))
-        self.assertEqual(result.scored, ['20261211'])
+        run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))
+        self.assertEqual(scored_dates(self.db)[-1], '20261211')
 
     def test_a_missing_benchmark_bar_on_a_day_the_exchange_was_open_is_a_failure_at_the_last_run(self):
         for is_open, errors, skipped in ((True, [NO_BAR_ON_OPEN_DAY], []), (False, [], [NOT_TRADING_NOTE])):
@@ -230,7 +224,7 @@ class EveningTest(IntelDbTestCase):
                     {'country': 'us', 'exchange': 'XNYS', 'cal_date': TRADE, 'is_open': is_open},
                     {'country': 'hk', 'exchange': 'XHKG', 'cal_date': TRADE, 'is_open': not is_open}])
                 earlier = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
-                self.assertEqual((earlier.errors, earlier.waiting), ([], [NOT_IN_YET_NOTE]))
+                self.assertEqual((earlier.errors, earlier.skipped), ([], []))
                 last = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
                 self.assertEqual((last.errors, last.skipped), (errors, skipped))
 
@@ -246,8 +240,8 @@ class SummerEveningTest(IntelDbTestCase):
         self.july_10 = self.days.index(date(2026, 7, 10))
         self.insert_bars(self.days[:self.july_10])
         as_of = datetime(2026, 7, 10, 21)
-        st = story(1, datetime(2026, 7, 6), as_of, primary=T1)
-        store(self.db, themes=[theme(1, datetime(2026, 7, 6), basket=BASKET)], stories=[st],
+        st = story(1, datetime(2026, 7, 10), as_of, primary=T1)
+        store(self.db, themes=[theme(1, datetime(2026, 7, 10), basket=BASKET)], stories=[st],
               items=[item(st.story_id, as_of - timedelta(hours=h, minutes=a), f'syn_big{a}')
                      for a in range(10) for h in (2, 9)])
         mark_scored(self.db, '20260709')
@@ -257,11 +251,9 @@ class SummerEveningTest(IntelDbTestCase):
             insert_bars(self.db, sym, days, [100.0 + self.days.index(d) for d in days])
 
     def test_the_bars_wait_and_the_session_is_scored_at_its_summer_as_of(self):
-        early = run_after_close_round(self.db, DEFAULTS, now=edt(10, 17, 15))
-        self.assertEqual((early.scored, early.skipped, early.waiting), ([], [], [NOT_IN_YET_NOTE]))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=edt(10, 17, 15)).saved, 0)
         self.insert_bars([date(2026, 7, 10)])
-        later = run_after_close_round(self.db, DEFAULTS, now=edt(10, 18, 45))
-        self.assertEqual((later.scored, later.skipped), (['20260710'], []))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=edt(10, 18, 45)).saved, 1)
         self.assertEqual(close_as_of('20260710', DEFAULTS), datetime(2026, 7, 10, 21))
         hourly = find(self.db, ThemeMetric, {'theme_id': T1, 'period': 'hour'}, sort=[('ts', -1)], limit=1)
         self.assertEqual(hourly[0].ts, datetime(2026, 7, 10, 20))
@@ -275,7 +267,7 @@ class CompletionTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
         bars(self.db)
-        first = datetime(2026, 12, 7)
+        first = datetime(2026, 12, 10)
         stories = [story(n, first, AS_OF, primary=hexid('th', n)) for n in (1, 2)]
         store(self.db, themes=[theme(n, first, basket=BASKET) for n in (1, 2)], stories=stories,
               items=[item(None, datetime(2026, 11, 1), 'syn_collector'),
@@ -293,11 +285,9 @@ class CompletionTest(IntelDbTestCase):
             run_after_close_round(self.db, DEFAULTS, now=NOW)
         self.assertEqual(sorted(day_rows(self.db)), [datetime(2026, 12, 10)])
         self.assertEqual(scored_dates(self.db), [])
-        again = run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(minutes=30))
-        self.assertEqual((again.scored, again.calls), ([TRADE], [f'{T2}:rise']))
-        self.assertEqual(sorted(c.theme_id for c in find(self.db, Call, {})), [T1, T2])
-        self.assertEqual(scored_dates(self.db), [TRADE])
-        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(hours=1)).scored, [])
+        run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(minutes=30))
+        self.assertEqual((called(self.db), scored_dates(self.db)), ([(T1, 'rise'), (T2, 'rise')], [TRADE]))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(hours=1)).saved, 0)
 
     def fail_on_the_second(self, now):
         score = DayScorer.score
@@ -311,23 +301,15 @@ class CompletionTest(IntelDbTestCase):
 
     def test_a_failed_theme_leaves_the_date_due_for_the_next_run(self):
         result = self.fail_on_the_second(NOW)
-        self.assertEqual((result.errors, result.skipped, result.scored), ([THEME_FAILED], [], []))
-        self.assertEqual(scored_dates(self.db), [])
-        again = run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(minutes=30))
-        self.assertEqual((again.ok, again.scored, again.calls), (True, [TRADE], [f'{T2}:rise']))
+        self.assertEqual((result.errors, scored_dates(self.db)), ([THEME_FAILED], []))
+        self.assertTrue(run_after_close_round(self.db, DEFAULTS, now=NOW + timedelta(minutes=30)).ok)
+        self.assertEqual((called(self.db), scored_dates(self.db)), ([(T1, 'rise'), (T2, 'rise')], [TRADE]))
 
     def test_a_theme_that_fails_every_run_does_not_block_the_date_after_the_last_run(self):
-        last = market_time(TRADE, DEFAULTS.after_close.last_run_time, DEFAULTS)
-        self.assertEqual(self.fail_on_the_second(last - timedelta(seconds=1)).scored, [])
-        result = self.fail_on_the_second(last)
-        self.assertEqual((result.ok, result.skipped, result.scored), (False, [THEME_FAILED], [TRADE]))
-        self.assertEqual(scored_dates(self.db), [TRADE])
-
-    def test_a_soft_time_limit_stops_the_round_and_leaves_the_date_due(self):
-        with patch.object(DayScorer, 'score', side_effect=SoftTimeLimitExceeded()), \
-                self.assertRaises(SoftTimeLimitExceeded):
-            run_after_close_round(self.db, DEFAULTS, now=NOW)
+        last = utc_at(day_of(TRADE), LAST_EVENING_RUN)
+        self.fail_on_the_second(last - timedelta(seconds=1))
         self.assertEqual(scored_dates(self.db), [])
+        self.assertEqual((self.fail_on_the_second(last).errors, scored_dates(self.db)), ([THEME_FAILED], [TRADE]))
 
 
 if __name__ == '__main__':

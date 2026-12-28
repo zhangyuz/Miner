@@ -33,6 +33,11 @@ class StageTableTest(unittest.TestCase):
 class FadingBoundaryTest(unittest.TestCase):
     base = PROFILES['fading']
 
+    def test_a_slowdown_or_a_drop_from_the_peak_is_enough(self):
+        for steady in ({'attn_ratio': 1.0}, {'mentions_w': 80.0}):
+            with self.subTest(**steady):
+                self.assertEqual(stage_for(replace(self.base, **steady), C), 'fading')
+
     def test_missing_ratio_and_level_never_fade(self):
         self.assertNotEqual(stage_for(replace(self.base, attn_ratio=None, mentions_w=None), C), 'fading')
         self.assertNotEqual(stage_for(replace(self.base, peak_mentions=None), C), 'fading')

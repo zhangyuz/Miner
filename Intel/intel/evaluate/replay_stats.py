@@ -7,9 +7,11 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from statistics import NormalDist, fmean
 
-from intel.config.defaults import ReplayCfg
 from intel.evaluate.replay_run import SIGN, ReplayCall
 from intel.scoring.price import ForwardExcess
+
+BLOCK_HORIZONS = 2
+CONFIDENCE = 0.95
 
 ExcessTable = Mapping[tuple[str, str, int], ForwardExcess]
 
@@ -57,8 +59,8 @@ class Interval:
 BLOCK_ANCHOR = date(2024, 1, 1)
 
 
-def block_of(trade_date: str, horizon: int, cfg: ReplayCfg) -> int:
-    weeks = math.ceil(cfg.block_horizons * horizon / 5)
+def block_of(trade_date: str, horizon: int) -> int:
+    weeks = math.ceil(BLOCK_HORIZONS * horizon / 5)
     days = (datetime.strptime(trade_date, '%Y%m%d').date() - BLOCK_ANCHOR).days
     return days // (7 * weeks)
 
@@ -76,10 +78,10 @@ def t_quantile(p: float, dof: int) -> float:
     return z + sum(term / dof ** (i + 1) for i, term in enumerate(terms))
 
 
-def block_interval(values: Sequence[float], trade_dates: Sequence[str], horizon: int, cfg: ReplayCfg) -> Interval:
+def block_interval(values: Sequence[float], trade_dates: Sequence[str], horizon: int) -> Interval:
     sums: dict[int, list[float]] = defaultdict(lambda: [0.0, 0])
     for value, trade_date in zip(values, trade_dates, strict=True):
-        block = sums[block_of(trade_date, horizon, cfg)]
+        block = sums[block_of(trade_date, horizon)]
         block[0] += value
         block[1] += 1
     k = len(sums)
@@ -88,7 +90,7 @@ def block_interval(values: Sequence[float], trade_dates: Sequence[str], horizon:
     n = sum(count for _, count in sums.values())
     mean = sum(total for total, _ in sums.values()) / n
     spread = k / (k - 1) * sum((total - mean * count) ** 2 for total, count in sums.values())
-    half = t_quantile(1 - (1 - cfg.confidence) / 2, k - 1) * math.sqrt(spread) / n
+    half = t_quantile(1 - (1 - CONFIDENCE) / 2, k - 1) * math.sqrt(spread) / n
     return Interval(mean - half, mean + half)
 
 
@@ -106,7 +108,7 @@ class Summary:
     lift_ci: Interval
 
 
-def summarise(graded: Sequence[Graded], cfg: ReplayCfg) -> Summary | None:
+def summarise(graded: Sequence[Graded]) -> Summary | None:
     if not graded:
         return None
     horizon = max(g.horizon for g in graded)
@@ -114,16 +116,15 @@ def summarise(graded: Sequence[Graded], cfg: ReplayCfg) -> Summary | None:
     hits = [float(g.hit) for g in graded]
     lifts = [g.lift for g in graded]
     return Summary(n=len(graded), themes=len({g.call.key for g in graded}),
-                   blocks=len({block_of(d, horizon, cfg) for d in dates}),
+                   blocks=len({block_of(d, horizon) for d in dates}),
                    hit_rate=fmean(hits), base_hit_rate=fmean(g.base_hit for g in graded),
                    mean_excess=fmean(g.excess for g in graded), mean_baseline=fmean(g.baseline for g in graded),
-                   mean_lift=fmean(lifts), hit_ci=block_interval(hits, dates, horizon, cfg),
-                   lift_ci=block_interval(lifts, dates, horizon, cfg))
+                   mean_lift=fmean(lifts), hit_ci=block_interval(hits, dates, horizon),
+                   lift_ci=block_interval(lifts, dates, horizon))
 
 
-def grouped(graded: Iterable[Graded], label: Callable[[Graded], Hashable],
-            cfg: ReplayCfg) -> dict[Hashable, Summary]:
+def grouped(graded: Iterable[Graded], label: Callable[[Graded], Hashable]) -> dict[Hashable, Summary]:
     groups: dict[Hashable, list[Graded]] = defaultdict(list)
     for g in graded:
         groups[label(g)].append(g)
-    return {key: summarise(items, cfg) for key, items in sorted(groups.items(), key=lambda kv: str(kv[0]))}
+    return {key: summarise(items) for key, items in sorted(groups.items(), key=lambda kv: str(kv[0]))}

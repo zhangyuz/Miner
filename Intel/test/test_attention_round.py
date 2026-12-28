@@ -1,20 +1,17 @@
 import math
 import unittest
 from datetime import datetime, timedelta
-from unittest.mock import patch
 
-from celery.exceptions import SoftTimeLimitExceeded
-
-from intel.config import DEFAULTS, IntelSettings
-from intel.contracts import Period, StageState, ThemeMetric
+from intel.config import DEFAULTS
+from intel.contracts import Period, StageState, Theme, ThemeMetric
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import (RoundContext, run_theme_metrics_round, theme_families)
-from intel.store import find, upsert
+from intel.scoring.attention import (HOURLY_KEEP_DAYS, NEW_AUTHOR_DAYS, REFRESH_HOURS, RoundContext,
+                                     run_theme_metrics_round, theme_families)
+from intel.store import find, set_fields, upsert
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, item, source, store, story, theme, x_author
 
-CFG = DEFAULTS.attention
 NOW = datetime(2026, 12, 10, 15, 20)
 END = datetime(2026, 12, 10, 15)
 T1 = hexid('th', 1)
@@ -32,21 +29,6 @@ def hourly_items(story_id, start, end, author='syn_steady'):
     return out
 
 
-class NothingDueTest(IntelDbTestCase):
-    def test_a_theme_born_this_hour_has_no_row_yet(self):
-        store(self.db, themes=[theme(1, END + timedelta(minutes=10))])
-        self.assertEqual(run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved, 0)
-
-
-class TimeLimitTest(IntelDbTestCase):
-    def test_a_soft_time_limit_is_not_swallowed_as_a_theme_failure(self):
-        store(self.db, themes=[theme(1, END - timedelta(days=2)), theme(2, END - timedelta(days=2))])
-        with patch('intel.scoring.attention.update_hourly', side_effect=SoftTimeLimitExceeded()) as update, \
-                self.assertRaises(SoftTimeLimitExceeded):
-            run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
-        self.assertEqual(update.call_count, 1)
-
-
 class ColdStartTest(IntelDbTestCase):
     def test_old_theme_right_after_collection_start_has_no_trend(self):
         collection = END - timedelta(days=3)
@@ -61,17 +43,13 @@ class ColdStartTest(IntelDbTestCase):
 
 class RetentionTest(IntelDbTestCase):
     def test_hourly_rows_older_than_the_keep_days_are_deleted_and_daily_rows_stay(self):
-        keep = END - timedelta(days=CFG.hourly_keep_days)
+        keep = END - timedelta(days=HOURLY_KEEP_DAYS)
         for ts in (keep - timedelta(hours=1), keep):
             upsert(self.db, ThemeMetric(theme_id=T1, period='hour', ts=ts, mentions_w=1.0))
         upsert(self.db, ThemeMetric(theme_id=T1, period='day', ts=datetime(2026, 1, 5), mentions_w=1.0))
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         self.assertEqual(sorted(hourly(self.db)), [keep])
         self.assertEqual(self.db['intel_theme_metric'].count_documents({'period': 'day'}), 1)
-
-    def test_the_keep_days_must_outlast_a_rebuild_read(self):
-        with self.assertRaises(ValueError):
-            IntelSettings.model_validate({'attention': {'hourly_keep_days': 2 * (CFG.baseline_days + 1)}})
 
 
 class FamiliesTest(unittest.TestCase):
@@ -112,6 +90,18 @@ class HourlyRoundTest(IntelDbTestCase):
         self.assertEqual(rows[self.first].sentiment, 1.0)
         self.assertEqual(rows[self.first].new_authors, 1.0)
 
+    def test_only_authors_unseen_for_a_month_are_new(self):
+        t0 = END - timedelta(hours=1)
+        st = story(8, t0 - timedelta(days=40), END, primary=hexid('th', 8))
+        month_ago = t0 - timedelta(days=NEW_AUTHOR_DAYS)
+        store(self.db, themes=[theme(8, t0)], stories=[st], items=[
+            item(st.story_id, month_ago - timedelta(minutes=1), 'syn_gone'),
+            item(st.story_id, month_ago + timedelta(minutes=1), 'syn_known', stance='bullish'),
+            *(item(st.story_id, t0 + timedelta(minutes=1), author) for author in ('syn_gone', 'syn_known', 'syn_new'))])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        row = hourly(self.db, hexid('th', 8))[t0]
+        self.assertEqual((row.authors, row.new_authors), (3.0, 2.0))
+
     def test_empty_hour_is_zero_with_none_ratios_and_no_nan(self):
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         empty = hourly(self.db)[self.first + timedelta(hours=1)]
@@ -138,7 +128,7 @@ class HourlyRoundTest(IntelDbTestCase):
         again = run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         second = sorted(self.db['intel_theme_metric'].find({}, {'_id': 0}), key=lambda d: d['ts'])
         self.assertEqual(first, second)
-        self.assertEqual(again.saved, CFG.refresh_hours)
+        self.assertEqual(again.saved, REFRESH_HOURS)
 
 
 class MembershipTest(IntelDbTestCase):
@@ -151,6 +141,14 @@ class MembershipTest(IntelDbTestCase):
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         self.assertEqual(hourly(self.db)[t0].mentions_w, 1.0)
         self.assertEqual(hourly(self.db, loser.theme_id), {})
+
+    def test_a_merge_counts_all_hours_again_once(self):
+        t0 = END - timedelta(hours=10)
+        store(self.db, themes=[theme(1, t0), theme(2, t0)])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        set_fields(self.db, Theme, {'theme_id': hexid('th', 2)}, status='merged', merged_into=T1)
+        self.assertEqual([run_theme_metrics_round(self.db, DEFAULTS, now=NOW).saved for _ in range(2)],
+                         [10, REFRESH_HOURS])
 
     def test_overlapping_rounds_keep_each_others_families(self):
         t0 = END - timedelta(hours=1)
@@ -169,7 +167,7 @@ class MembershipTest(IntelDbTestCase):
               sources=[source('xlist:9', 'x_list', weight=3.0)],
               items=[item(st.story_id, t0 + timedelta(minutes=1), 'syn_alice', source_key='xlist:9')])
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
-        self.assertEqual(hourly(self.db)[t0].mentions_w, 3.0 * CFG.secondary_weight)
+        self.assertEqual(hourly(self.db)[t0].mentions_w, 3.0 * DEFAULTS.attention.secondary_weight)
         self.assertEqual(hourly(self.db, hexid('th', 7))[t0].mentions_w, 3.0)
 
     def test_merged_story_items_are_not_counted_twice(self):

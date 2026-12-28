@@ -18,7 +18,18 @@ from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayC
                                        equal_basket, forward_on, prepare_days, replay_calls, streak_starts)
 from intel.evaluate.replay_stats import ExcessTable, Graded, Summary, grade, grouped, summarise
 from intel.ingest.gdelt import VolumePoint
-from intel.scoring.price import ForwardExcess
+from intel.scoring.price import BENCHMARK, ForwardExcess
+
+HORIZONS = (5, 20)
+SWEEP_EMERGING_MIN_RATIO = (1.2, 1.5, 2.0, 2.5, 3.0)
+SWEEP_RISE_MIN_SCORE = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
+SWEEP_FADING_MAX_RATIO = (0.6, 0.7, 0.8, 0.9)
+SWEEP_FADE_MIN_SCORE = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
+MIN_SUGGEST_CALLS = 30
+MIN_SUGGEST_BLOCKS = 6
+MIN_RATIO_DAYS = 0.5
+STREAK_GAP_SESSIONS = 5
+SUGGEST_HORIZON = 20
 
 WARMUP, SELECT, CHECK, BREAK = 'warmup', 'select', 'check', 'break'
 FIT = (SELECT, CHECK)
@@ -40,15 +51,15 @@ def period_of(trade_date: str, plan: ReplayPlan) -> str:
     return WARMUP
 
 
-def replay_dates(bars: BarIndex, plan: ReplayPlan, settings: IntelSettings) -> list[str]:
+def replay_dates(bars: BarIndex, plan: ReplayPlan) -> list[str]:
     first, end = _ymd(plan.fetch_start), _ymd(plan.end)
-    return [d for d in bars.dates(settings.price.benchmark) if first <= d < end]
+    return [d for d in bars.dates(BENCHMARK) if first <= d < end]
 
 
 def prepare(plan: ReplayPlan, points: Mapping[str, Sequence[VolumePoint]], bars: BarIndex,
             trade_dates: Sequence[str], settings: IntelSettings) -> dict[str, list[Day]]:
     first, last = _midnight(plan.fetch_start), _midnight(plan.end)
-    return {theme.key: prepare_days(theme, daily_shares(points[theme.key], first, last, settings.attention),
+    return {theme.key: prepare_days(theme, daily_shares(points[theme.key], first, last),
                                     bars, trade_dates, settings)
             for theme in plan.themes if theme.key in points}
 
@@ -63,8 +74,8 @@ def excess_table(plan: ReplayPlan, keys: Sequence[str], bars: BarIndex, trade_da
         basket = equal_basket(theme, settings)
         for trade_date in trade_dates:
             if trade_date >= graded_from:
-                for horizon in settings.replay.horizons:
-                    out[(theme.key, trade_date, horizon)] = forward_on(basket, bars, trade_date, horizon, settings)
+                for horizon in HORIZONS:
+                    out[(theme.key, trade_date, horizon)] = forward_on(basket, bars, trade_date, horizon)
     return out
 
 
@@ -75,9 +86,8 @@ def all_calls(plan: ReplayPlan, days: Mapping[str, Sequence[Day]], settings: Int
             for call in replay_calls(theme, days[theme.key], settings, rules, first_seen)[0]]
 
 
-def graded_signals(starts: Sequence[ReplayCall], table: ExcessTable, keys: Sequence[str],
-                   settings: IntelSettings) -> list[Graded]:
-    return [g for horizon in settings.replay.horizons for g in grade(starts, table, keys, horizon)]
+def graded_signals(starts: Sequence[ReplayCall], table: ExcessTable, keys: Sequence[str]) -> list[Graded]:
+    return [g for horizon in HORIZONS for g in grade(starts, table, keys, horizon)]
 
 
 def with_thresholds(settings: IntelSettings, direction: str, ratio: float, min_score: float) -> IntelSettings:
@@ -109,10 +119,9 @@ class SweepPoint:
     attrition: dict[str, dict[int, Attrition]] = field(default_factory=dict)
 
 
-def _grid(settings: IntelSettings) -> list[tuple[str, float, float]]:
-    cfg = settings.replay
-    return [(RISE, r, s) for r in cfg.sweep_emerging_min_ratio for s in cfg.sweep_rise_min_score] + \
-        [(FADE, r, s) for r in cfg.sweep_fading_max_ratio for s in cfg.sweep_fade_min_score]
+def _grid() -> list[tuple[str, float, float]]:
+    return [(RISE, r, s) for r in SWEEP_EMERGING_MIN_RATIO for s in SWEEP_RISE_MIN_SCORE] + \
+        [(FADE, r, s) for r in SWEEP_FADING_MAX_RATIO for s in SWEEP_FADE_MIN_SCORE]
 
 
 def horizon_end(trade_date: str, horizon: int, trade_dates: Sequence[str]) -> str | None:
@@ -161,41 +170,40 @@ def attrition(starts: Sequence[ReplayCall], table: ExcessTable, plan: ReplayPlan
     return out
 
 
-def by_window(graded: Sequence[Graded], plan: ReplayPlan, settings: IntelSettings, windows: Windows,
+def by_window(graded: Sequence[Graded], plan: ReplayPlan, windows: Windows,
               trade_dates: Sequence[str]) -> dict[str, dict[int, Summary | None]]:
     out = {}
     for name, (periods, embargo) in windows.items():
         inside = [g for g in graded if period_of(g.call.trade_date, plan) in periods
                   and not _embargoed(g.call, g.horizon, embargo, trade_dates)]
-        out[name] = {h: summarise([g for g in inside if g.horizon == h], settings.replay)
-                     for h in settings.replay.horizons}
+        out[name] = {h: summarise([g for g in inside if g.horizon == h])
+                     for h in HORIZONS}
     return out
 
 
 def sweep(plan: ReplayPlan, days: Mapping[str, Sequence[Day]], table: ExcessTable, keys: Sequence[str],
           trade_dates: Sequence[str], settings: IntelSettings) -> list[SweepPoint]:
     out = []
-    for direction, ratio, min_score in _grid(settings):
+    for direction, ratio, min_score in _grid():
         varied = with_thresholds(settings, direction, ratio, min_score)
         calls = [c for c in all_calls(plan, days, varied, GDELT) if c.direction == direction]
-        starts = streak_starts(calls, trade_dates, settings.replay.streak_gap_sessions)
-        graded = graded_signals(starts, table, keys, settings)
+        starts = streak_starts(calls, trade_dates, STREAK_GAP_SESSIONS)
+        graded = graded_signals(starts, table, keys)
         windows = sweep_windows(plan)
-        out.append(SweepPoint(direction, ratio, min_score, by_window(graded, plan, settings, windows, trade_dates),
-                              attrition(starts, table, plan, settings.replay.horizons, windows, trade_dates)))
+        out.append(SweepPoint(direction, ratio, min_score, by_window(graded, plan, windows, trade_dates),
+                              attrition(starts, table, plan, HORIZONS, windows, trade_dates)))
     return out
 
 
-def suggest(points: Sequence[SweepPoint], settings: IntelSettings) -> dict[str, SweepPoint | None]:
-    cfg = settings.replay
+def suggest(points: Sequence[SweepPoint]) -> dict[str, SweepPoint | None]:
     out: dict[str, SweepPoint | None] = {RISE: None, FADE: None}
     for point in points:
-        got = point.windows[SELECT][cfg.suggest_horizon]
-        if got is None or got.n < cfg.min_suggest_calls or got.blocks < cfg.min_suggest_blocks \
+        got = point.windows[SELECT][SUGGEST_HORIZON]
+        if got is None or got.n < MIN_SUGGEST_CALLS or got.blocks < MIN_SUGGEST_BLOCKS \
                 or not math.isfinite(got.lift_ci.low):
             continue
         best = out[point.direction]
-        if best is None or got.lift_ci.low > best.windows[SELECT][cfg.suggest_horizon].lift_ci.low:
+        if best is None or got.lift_ci.low > best.windows[SELECT][SUGGEST_HORIZON].lift_ci.low:
             out[point.direction] = point
     return out
 
@@ -236,8 +244,7 @@ class ThemeLevel:
     max_peak: float
 
 
-def theme_levels(days: Mapping[str, Sequence[Day]], plan: ReplayPlan,
-                 settings: IntelSettings) -> dict[str, ThemeLevel]:
+def theme_levels(days: Mapping[str, Sequence[Day]], plan: ReplayPlan) -> dict[str, ThemeLevel]:
     out = {}
     for key, seq in days.items():
         fit = [d for d in seq if period_of(d.trade_date, plan) in FIT]
@@ -248,7 +255,7 @@ def theme_levels(days: Mapping[str, Sequence[Day]], plan: ReplayPlan,
 
 
 def quiet_themes(levels: Mapping[str, ThemeLevel], settings: IntelSettings) -> dict[str, list[str]]:
-    share, gate = settings.replay.min_ratio_days, settings.lifecycle.fading_min_peak_mentions
+    share, gate = MIN_RATIO_DAYS, settings.lifecycle.fading_min_peak_mentions
     return {RISE: sorted(k for k, lv in levels.items() if not lv.days or lv.ratio_days < share * lv.days),
             FADE: sorted(k for k, lv in levels.items() if lv.max_peak < gate)}
 
@@ -261,16 +268,15 @@ def monthly_norm(points: Mapping[str, Sequence[VolumePoint]]) -> dict[str, float
     return {month: median(values) for month, values in sorted(months.items())}
 
 
-def _summaries(graded: Sequence[Graded], plan: ReplayPlan, settings: IntelSettings) -> dict[str, dict]:
-    cfg = settings.replay
+def _summaries(graded: Sequence[Graded], plan: ReplayPlan) -> dict[str, dict]:
     fit = [g for g in graded if period_of(g.call.trade_date, plan) in FIT]
     late = [g for g in graded if period_of(g.call.trade_date, plan) == BREAK]
     return {
-        'fit': grouped(fit, lambda g: (g.call.direction, g.horizon), cfg),
-        'break': grouped(late, lambda g: (g.call.direction, g.horizon), cfg),
-        'fit_by_stage': grouped(fit, lambda g: (g.call.direction, g.call.stage, g.horizon), cfg),
-        'fit_by_trigger': grouped(fit, lambda g: (g.call.direction, g.call.trigger, g.horizon), cfg),
-        'fit_by_polarity': grouped(fit, lambda g: (g.call.direction, _polarity(plan)[g.call.key], g.horizon), cfg),
+        'fit': grouped(fit, lambda g: (g.call.direction, g.horizon)),
+        'break': grouped(late, lambda g: (g.call.direction, g.horizon)),
+        'fit_by_stage': grouped(fit, lambda g: (g.call.direction, g.call.stage, g.horizon)),
+        'fit_by_trigger': grouped(fit, lambda g: (g.call.direction, g.call.trigger, g.horizon)),
+        'fit_by_polarity': grouped(fit, lambda g: (g.call.direction, _polarity(plan)[g.call.key], g.horizon)),
     }
 
 
@@ -299,7 +305,7 @@ class ReplayResult:
 
 def run_replay(plan: ReplayPlan, points: Mapping[str, Sequence[VolumePoint]], bars: BarIndex,
                settings: IntelSettings) -> ReplayResult:
-    trade_dates = replay_dates(bars, plan, settings)
+    trade_dates = replay_dates(bars, plan)
     days = prepare(plan, points, bars, trade_dates, settings)
     keys = [t.key for t in plan.themes if t.key in days]
     table = excess_table(plan, keys, bars, trade_dates, settings)
@@ -307,17 +313,17 @@ def run_replay(plan: ReplayPlan, points: Mapping[str, Sequence[VolumePoint]], ba
     reported: Windows = {'fit': (FIT, None), 'break': ((BREAK,), None)}
     for name in (PRODUCTION, GDELT):
         calls = all_calls(plan, days, settings, name)
-        kept[name] = streak_starts(calls, trade_dates, settings.replay.streak_gap_sessions)
-        rules[name] = _summaries(graded_signals(kept[name], table, keys, settings), plan, settings)
+        kept[name] = streak_starts(calls, trade_dates, STREAK_GAP_SESSIONS)
+        rules[name] = _summaries(graded_signals(kept[name], table, keys), plan)
         lost[name] = {d: attrition([c for c in kept[name] if c.direction == d], table, plan,
-                                   settings.replay.horizons, reported, trade_dates) for d in (RISE, FADE)}
+                                   HORIZONS, reported, trade_dates) for d in (RISE, FADE)}
         raw[name] = {d: sum(1 for c in calls if c.direction == d and period_of(c.trade_date, plan) in FIT)
                      for d in (RISE, FADE)}
     points_swept = sweep(plan, days, table, keys, trade_dates, settings)
-    levels = theme_levels(days, plan, settings)
+    levels = theme_levels(days, plan)
     return ReplayResult(themes=keys, missing=[t.key for t in plan.themes if t.key not in days],
                         trade_dates=len(trade_dates), rules=rules, raw_calls=raw, sweep=points_swept,
-                        suggested=suggest(points_swept, settings),
+                        suggested=suggest(points_swept),
                         grid_points={d: sum(1 for p in points_swept if p.direction == d) for d in (RISE, FADE)},
                         levels=level_counts(days, plan, settings), theme_levels=levels,
                         quiet=quiet_themes(levels, settings), attrition=lost,

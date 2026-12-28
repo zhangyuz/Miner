@@ -3,38 +3,36 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 from twscrape import api as twscrape_api
 from twscrape.queue_client import AbortReqError
 
-from intel.config import IntelSettings
-from intel.config.defaults import NewsCfg
 from intel.contracts import StageState
-from intel.ingest.news import fetch_feed
+from intel.fetch import fetch
 from intel.store import get, upsert
+
+TABLE_URL = 'https://raw.githubusercontent.com/fa0311/TwitterInternalAPIDocument/develop/docs/json/GraphQL.json'
 
 OPERATION = 'ListLatestTweetsTimeline'
 PINNED = twscrape_api.OP_ListLatestTweetsTimeline.split('/')[0]
 STATE_NAME = 'x_query_id'
-CHECK_STATE = 'x_query_check'
-UNREADABLE_SINCE = 'unreadable_since'
 
 _QUERY_ID = re.compile(r'[A-Za-z0-9_-]{16,40}')
 _TOGGLES = {'withArticleRichContentState': False}
 
-Fetch = Callable[[str, NewsCfg], bytes]
+Fetch = Callable[[str], bytes]
 
 
 class QueryTableError(Exception):
     pass
 
 
-def published_query_id(settings: IntelSettings, fetch: Fetch = fetch_feed) -> str:
+def published_query_id(fetch: Fetch = fetch) -> str:
     try:
-        entries = json.loads(fetch(settings.x.query_table_url, settings.news))
+        entries = json.loads(fetch(TABLE_URL))
     except SoftTimeLimitExceeded:
         raise
     except Exception as exc:
@@ -63,28 +61,6 @@ def query_id_in_use(db: Database) -> str:
 def remember_query_id(db: Database, query_id: str, now: datetime) -> None:
     upsert(db, StageState(name=STATE_NAME, data={'pinned': PINNED, 'query_id': query_id,
                                                  'found_at': now.isoformat()}))
-
-
-def check_due(db: Database, settings: IntelSettings, now: datetime) -> bool:
-    state = get(db, StageState, name=CHECK_STATE)
-    return (state is None or state.watermark is None
-            or now - state.watermark >= timedelta(days=settings.x.query_check_days))
-
-
-def record_check(db: Database, published: str | None, now: datetime) -> None:
-    data = {'published': published}
-    if published is None:
-        state = get(db, StageState, name=CHECK_STATE)
-        data[UNREADABLE_SINCE] = (state.data.get(UNREADABLE_SINCE) if state else None) or now.isoformat()
-    upsert(db, StageState(name=CHECK_STATE, watermark=now, data=data))
-
-
-def table_unreadable_since(db: Database, settings: IntelSettings) -> datetime | None:
-    state = get(db, StageState, name=CHECK_STATE)
-    if state is None or UNREADABLE_SINCE not in state.data:
-        return None
-    since = datetime.fromisoformat(state.data[UNREADABLE_SINCE])
-    return since if state.watermark - since >= timedelta(days=settings.x.query_check_days) else None
 
 
 def is_refused(exc: BaseException) -> bool:

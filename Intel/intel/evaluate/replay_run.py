@@ -6,17 +6,21 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 
-from intel.config.defaults import AttentionCfg, IntelSettings, ScoreCfg
+from intel.config import IntelSettings
+from intel.config.defaults import ScoreCfg
 from intel.contracts import BasketMember, Direction, Period, Theme, ThemeMetric, ThemeStage, ThemeStatus
 from intel.evaluate.replay_data import ReplayTheme, theme_id
 from intel.ingest.gdelt import VolumePoint
-from intel.scoring.attention import Trend, series_trend
+from intel.scoring.attention import BASELINE_DAYS, Trend, series_trend
 from intel.scoring.calls import decide_calls
 from intel.scoring.daily import close_as_of, day_ts
 from intel.scoring.gdelt_breadth import gated_share
-from intel.scoring.lifecycle import StageInputs, stage_for
-from intel.scoring.price import Bar, ForwardExcess, basket_weights, confirm_with, forward_excess_from_bars
+from intel.scoring.lifecycle import PEAK_LOOKBACK_DAYS, StageInputs, stage_for
+from intel.scoring.price import (BENCHMARK, Bar, ForwardExcess, basket_weights, confirm_with,
+                                 forward_excess_from_bars)
 from intel.scoring.scores import Score, ScoreInputs, metric_contributions, score_both
+
+SHARE_SCALE = 100_000.0
 
 DAY = timedelta(days=1)
 PRODUCTION, GDELT = 'production', 'gdelt'
@@ -62,12 +66,11 @@ def theme_contract(theme: ReplayTheme, settings: IntelSettings, first_seen: date
                  last_active=first_seen)
 
 
-def daily_shares(points: Sequence[VolumePoint], first: datetime, last: datetime,
-                 cfg: AttentionCfg) -> dict[datetime, float | None]:
+def daily_shares(points: Sequence[VolumePoint], first: datetime, last: datetime) -> dict[datetime, float | None]:
     out = {}
     day = first
     while day <= last:
-        out[day] = gated_share(points, day, cfg)
+        out[day] = gated_share(points, day)
         day += DAY
     return out
 
@@ -78,13 +81,12 @@ def share_day(as_of: datetime) -> datetime:
 
 def attention_on(shares: Mapping[datetime, float | None], as_of: datetime,
                  settings: IntelSettings) -> tuple[float | None, float | None, Trend]:
-    cfg, scale = settings.attention, settings.replay.share_scale
     last = share_day(as_of)
-    window = [last - n * DAY for n in range(cfg.baseline_days, -1, -1)]
-    values = [shares[d] * scale for d in window if shares.get(d) is not None]
+    window = [last - n * DAY for n in range(BASELINE_DAYS, -1, -1)]
+    values = [shares[d] * SHARE_SCALE for d in window if shares.get(d) is not None]
     share = shares.get(last)
-    trend = series_trend(values, seeded=True, cfg=cfg, steps_per_day=1)
-    return share, None if share is None else share * scale, trend
+    trend = series_trend(values, seeded=True, cfg=settings.attention, steps_per_day=1)
+    return share, None if share is None else share * SHARE_SCALE, trend
 
 
 @dataclass(frozen=True)
@@ -116,15 +118,13 @@ def prepare_days(theme: ReplayTheme, shares: Mapping[datetime, float | None], ba
                  trade_dates: Sequence[str], settings: IntelSettings) -> list[Day]:
     basket = equal_basket(theme, settings)
     tid = theme_id(theme.key)
-    load = bars.upto
-    lookback = settings.lifecycle.peak_lookback_days
     recent: list[float | None] = []
     out = []
     for trade_date in trade_dates:
         as_of = close_as_of(trade_date, settings)
         share, mentions, trend = attention_on(shares, as_of, settings)
-        price = confirm_with(load, basket, trade_date, settings.price).metric_fields()
-        recent = [*recent, mentions][-lookback:]
+        price = confirm_with(bars.upto, basket, trade_date)
+        recent = [*recent, mentions][-PEAK_LOOKBACK_DAYS:]
         known = [v for v in recent if v is not None]
         peak = max(known) if known else None
         stage_inputs = StageInputs(status=ThemeStatus.ACTIVE.value, age_days=None, mentions_w=mentions,
@@ -193,10 +193,8 @@ def replay_calls(theme: ReplayTheme, days: Sequence[Day], settings: IntelSetting
         stage = stage_of(replace(day.stage_inputs, previous=previous), settings, rules)
         row = scored_row(day, stage, settings, rules)
         cooled = frozenset(d for d, j in last_call.items() if i - j <= window)
-        for decision in decide_calls(contract, row, previous, day.trade_date, day.as_of, day.as_of, settings,
-                                     cooled):
-            call = decision.call
-            last_call[decision.direction] = i
+        for call in decide_calls(contract, row, previous, day.as_of, day.as_of, settings, cooled):
+            last_call[call.direction] = i
             trigger = 'score' if call.score >= _min_score(call.direction, settings) else 'stage'
             calls.append(ReplayCall(theme.key, day.trade_date, call.direction, stage, call.score, trigger))
         stages.append(stage)
@@ -217,13 +215,12 @@ def streak_starts(calls: Sequence[ReplayCall], trade_dates: Sequence[str], gap: 
     return out
 
 
-def forward_on(basket: Sequence[BasketMember], bars: BarIndex, trade_date: str, horizon: int,
-               settings: IntelSettings) -> ForwardExcess:
-    cfg = settings.price
-    sessions = bars.dates(cfg.benchmark)
+def forward_on(basket: Sequence[BasketMember], bars: BarIndex, trade_date: str,
+               horizon: int) -> ForwardExcess:
+    sessions = bars.dates(BENCHMARK)
     after = bisect_right(sessions, trade_date)
     if not after or after + horizon > len(sessions):
         return ForwardExcess(value=None, members=len(basket))
-    symbols = {m.symbol for m in basket} | {cfg.benchmark}
+    symbols = {m.symbol for m in basket} | {BENCHMARK}
     span = bars.span(symbols, sessions[after - 1], sessions[after + horizon - 1])
-    return forward_excess_from_bars(basket, span, trade_date, horizon, cfg)
+    return forward_excess_from_bars(basket, span, trade_date, horizon)

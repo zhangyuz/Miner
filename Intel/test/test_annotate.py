@@ -1,397 +1,190 @@
+from __future__ import annotations
+
 import json
 import unittest
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
-from intel.config import DEFAULTS, save_overrides
 from intel.contracts import Annotation, Item, utcnow
 from intel.llm.base import BatchCollect, BatchSubmit, ItemAnnotation, Outcome
-from intel.llm.fake import FakeLLM
 from intel.process import annotate
-from intel.process.annotate import (annotation_backlog, annotation_input, run_annotate_round,
-                                    validate_tickers)
-from intel.process.tickers import build_dictionary
-from intel.contracts import LlmBatch
-from intel.llm import claude
-from types import SimpleNamespace
-from intel.store import get, save_items, set_fields
+from intel.process.annotate import (MAX_ATTEMPTS, MAX_TEXT_CHARS, SLOW_BATCH_HOURS, annotation_backlog,
+                                    annotation_input,
+                                    run_annotate_round, validate_tickers)
+from intel.process.tickers import Linker, build_dictionary
+from intel.store import get, save_items
 
+from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
-from test_llm_claude import StubSdk, _batch
 
-UNIVERSE = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2' / 'universe.json'
-SMALL_UNIVERSE = {'tickers': {'min_universe': 100}}
+UNIVERSE = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2' / 'universe_snapshot.json'
 
 
-def _linker():
-    return build_dictionary(json.loads(UNIVERSE.read_text())['rows'], DEFAULTS.tickers)
+def linker() -> Linker:
+    return build_dictionary([{'ticker': t, 'name': n} for t, n in json.loads(UNIVERSE.read_text())['rows']])
 
 
-def _snapshot_linker():
-    rows = json.loads((UNIVERSE.parent / 'universe_snapshot.json').read_text())['rows']
-    return build_dictionary([{'ticker': t, 'name': n} for t, n in rows], DEFAULTS.tickers)
+def out(**changes) -> dict:
+    return {'lang': 'en', 'market_relevant': True, 'event_type': 'product', 'stance': 'bullish', 'is_fact': True,
+            'breaking_candidate': False, 'summary_zh': '合成：示例摘要。', 'entities': [], 'tickers': [], **changes}
 
 
-def _out(**kw):
-    base = {'lang': 'en', 'market_relevant': True, 'event_type': 'product', 'stance': 'bullish',
-            'is_fact': True, 'breaking_candidate': False, 'summary_zh': '合成：示例摘要。',
-            'entities': [], 'tickers': []}
-    base.update(kw)
-    return base
+def annotation(*symbols, **changes) -> Annotation:
+    return Annotation.model_validate({**out(**changes), 'model': 'm', 'annotated_at': utcnow(), 'tickers': [
+        {'symbol': s, 'source': 'llm', 'stance': None} for s in symbols]})
 
 
-def _item(item_id, minutes_ago=0, text='Synthetic post about chips', title='', tickers=(),
-          days_ago=0, linked=True):
-    kind = {'x': 'tweet', 'rss': 'news', 'yt': 'video'}[item_id.split(':')[0]]
+def item(item_id, minutes_ago=0, text='Synthetic post about chips', **fields) -> Item:
     now = utcnow()
-    return Item(item_id=item_id, kind=kind, source_key='x:someone', author='someone',
-                published_at=now - timedelta(minutes=minutes_ago, days=days_ago), fetched_at=now,
-                linked_at=now if linked else None,
-                title=title, text=text, tickers=list(tickers))
+    return Item(**{'item_id': item_id, 'kind': {'x': 'tweet', 'rss': 'news'}[item_id.split(':')[0]],
+                   'source_key': 'x:someone',
+                   'author': 'someone', 'published_at': now - timedelta(minutes=minutes_ago), 'fetched_at': now,
+                   'linked_at': now, 'text': text, **fields})
 
 
-class HelpersTest(unittest.TestCase):
+class TickerHintTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.linker = _linker()
+        cls.linker = linker()
 
-    def test_annotation_input_cuts_long_text(self):
-        item = _item('yt:v1', text='字' * 10_000, title='Video')
-        got = annotation_input(item, DEFAULTS.annotate)
-        self.assertTrue(got.text.startswith('字' * 6000))
-        self.assertNotIn('字' * 6001, got.text)
-        self.assertIn('[cut: first 6000 of 10000 characters]', got.text)
-        self.assertEqual((got.item_id, got.title), ('yt:v1', 'Video'))
-        self.assertEqual(len(item.text), 10_000)
+    def test_which_hints_of_the_model_become_tickers(self):
+        for ann, by_rule, expected in (
+                (annotation('NVDA', 'FAKEX', entities=['英伟达', '苹果', 'Trump']), (), ['NVDA', 'AAPL']),
+                (annotation('TSLA', market_relevant=False, entities=['苹果']), (), ['TSLA']),
+                (annotation('SUI'), (), []), (annotation('SUI'), ['SUI'], ['SUI'])):
+            self.assertEqual([m.symbol for m in validate_tickers(ann, self.linker, by_rule)], expected)
 
-    def _ann(self, **kw):
-        return Annotation.model_validate({**_out(**kw), 'model': 'm', 'annotated_at': utcnow(),
-                                          'tickers': kw.get('tickers', [])})
-
-    def test_entities_ignored_when_not_market_relevant(self):
-        ann = self._ann(market_relevant=False, entities=['苹果'],
-                        tickers=[{'symbol': 'TSLA', 'source': 'llm', 'stance': None}])
-        self.assertEqual([m.symbol for m in validate_tickers(ann, self.linker)], ['TSLA'])
-
-
-class HintStoplistTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.linker = _snapshot_linker()
-
-    def _hints(self, *symbols, rule_tickers=(), entities=()):
-        ann = Annotation.model_validate({
-            **_out(entities=list(entities)), 'model': 'm', 'annotated_at': utcnow(),
-            'tickers': [{'symbol': s, 'source': 'llm', 'stance': None} for s in symbols]})
-        return [m.symbol for m in validate_tickers(ann, self.linker, rule_tickers)]
-
-    def test_crypto_collision_needs_rule_linker(self):
-        self.assertEqual(self._hints('SUI'), [])
-        self.assertEqual(self._hints('SUI', rule_tickers=['SUI']), ['SUI'])
+    def test_long_text_is_cut(self):
+        long = item('x:1', text='字' * (MAX_TEXT_CHARS + 1))
+        got = annotation_input(long).text
+        self.assertEqual(got.count('字'), MAX_TEXT_CHARS)
+        self.assertIn(f'[cut: first {MAX_TEXT_CHARS} of {MAX_TEXT_CHARS + 1} characters]', got)
 
 
 class RoundTest(IntelDbTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.linker = _linker()
+        cls.linker = linker()
 
-    def setUp(self):
-        super().setUp()
-        self.settings = save_overrides(self.db, SMALL_UNIVERSE)
+    def run_round(self, client):
+        return run_annotate_round(self.db, client, self.linker)
 
-    def _settings(self, **sections):
-        return save_overrides(self.db, {**SMALL_UNIVERSE, **sections})
-
-    def _run(self, fake, settings=None):
-        return run_annotate_round(self.db, settings or self.settings, fake, self.linker)
-
-    def _get(self, item_id):
+    def item(self, item_id) -> Item:
         return get(self.db, Item, item_id=item_id)
 
-    def test_collect_saves_annotation_and_tickers(self):
-        save_items(self.db, [_item('x:1', text='$TSLA and the chip names', tickers=['TSLA'])])
-        fake = FakeLLM({'annotate': {'x:1': _out(
-            entities=['苹果', 'Trump'],
-            tickers=[{'symbol': 'NVDA', 'stance': 'bullish'}, {'symbol': 'FAKEX', 'stance': None},
-                     {'symbol': '英伟达', 'stance': None}])}})
-        first = self._run(fake)
-        self.assertTrue(first.ok, first.errors)
-        self.assertEqual((first.submitted, first.saved), (1, 0))
-        self.assertEqual(fake.in_flight(), {'x:1'})
-        second = self._run(fake)
-        self.assertTrue(second.ok, second.errors)
-        self.assertEqual(second.saved, 1)
-        item = self._get('x:1')
-        self.assertEqual(item.ann.summary_zh, '合成：示例摘要。')
-        self.assertEqual([(t.symbol, t.source, t.stance) for t in item.ann.tickers],
-                         [('NVDA', 'llm', 'bullish'), ('AAPL', 'llm', None)])
-        self.assertEqual(set(item.tickers), {'TSLA', 'NVDA', 'AAPL'})
-        self.assertEqual(item.ann_error, '')
-        self.assertEqual(fake.in_flight(), set())
-        self.assertEqual(fake.collect_annotations(), [])
+    def test_an_annotation_and_its_tickers_are_saved_a_round_later(self):
+        save_items(self.db, [item('x:1', tickers=['TSLA'])])
+        client = FakeLLM({'annotate': {'x:1': out(tickers=[{'symbol': 'NVDA', 'stance': 'bullish'}])}})
+        self.assertEqual([(r.ok, r.submitted, r.saved) for r in (self.run_round(client), self.run_round(client))],
+                         [(True, 1, 0), (True, 0, 1)])
+        got = self.item('x:1')
+        self.assertEqual((got.ann.summary_zh, got.tickers), ('合成：示例摘要。', ['TSLA', 'NVDA']))
+        self.assertEqual([(t.symbol, t.source, t.stance) for t in got.ann.tickers], [('NVDA', 'llm', 'bullish')])
+        self.assertEqual(client.in_flight(), set())
 
-    def test_replay_after_crash_before_ack(self):
-        save_items(self.db, [_item('x:1', tickers=['TSLA']), _item('x:2', minutes_ago=1)])
-        fake = FakeLLM({'annotate': {'x:1': _out(tickers=[{'symbol': 'NVDA', 'stance': None}])}},
-                       refuse={'x:2'})
-        self._run(fake)
-        with mock.patch.object(fake, 'ack', side_effect=RuntimeError('worker killed')):
-            crashed = self._run(fake)
-        self.assertFalse(crashed.ok)
-        self.assertEqual(crashed.saved, 1)
-        self.assertEqual(fake.in_flight(), {'x:1', 'x:2'})
-        first = self._get('x:1')
-        self.assertEqual(self._get('x:2').ann_attempts, 1)
-        replay = self._run(fake)
-        self.assertTrue(replay.ok, replay.errors)
-        self.assertEqual(fake.in_flight(), {'x:2'})
-        again = self._get('x:1')
-        self.assertEqual(again.ann.model_dump(), first.ann.model_dump())
-        self.assertEqual(again.tickers, ['TSLA', 'NVDA'])
-        self.assertEqual(self._get('x:2').ann_attempts, 1)
-        self.assertEqual((replay.failed_items, replay.saved), (0, 0))
+    def test_a_batch_is_saved_again_after_a_crash_without_counting_twice(self):
+        save_items(self.db, [item('x:1'), item('x:2', 1)])
+        client = FakeLLM({'annotate': {'x:1': out()}}, refuse={'x:2'})
+        self.run_round(client)
+        for crash in (mock.patch.object(annotate, 'set_fields', side_effect=RuntimeError('mongo down')),
+                      mock.patch.object(client, 'ack', side_effect=RuntimeError('worker killed'))):
+            with crash:
+                self.assertFalse(self.run_round(client).ok)
+            self.assertEqual(client.in_flight(), {'x:1', 'x:2'})
+        saved = self.item('x:1').ann
+        replay = self.run_round(client)
+        self.assertEqual((replay.ok, replay.saved, replay.failed_items), (True, 0, 0))
+        self.assertEqual((self.item('x:1').ann, self.item('x:2').ann_attempts), (saved, 1))
 
-    def test_write_error_leaves_batch_unacked(self):
-        save_items(self.db, [_item('x:1')])
-        fake = FakeLLM({'annotate': {'x:1': _out()}})
-        self._run(fake)
-        with mock.patch.object(annotate, 'set_fields', side_effect=RuntimeError('mongo down')):
-            res = self._run(fake)
-        self.assertFalse(res.ok)
-        self.assertIn('mongo down', ' '.join(res.errors))
-        self.assertEqual(fake.in_flight(), {'x:1'})
-        self.assertIsNone(self._get('x:1').ann)
-        res = self._run(fake)
-        self.assertTrue(res.ok, res.errors)
-        self.assertIsNotNone(self._get('x:1').ann)
-        self.assertEqual(fake.in_flight(), set())
+    def test_an_item_the_model_cannot_annotate_is_given_up(self):
+        for name, client in (('refused', FakeLLM(refuse={'x:1'})), ('truncated', FakeLLM(truncate={'x:1'})),
+                             ('failed', FakeLLM({'annotate': {'x:1': out(summary_zh='  ')}}))):
+            with self.subTest(name):
+                self.db.intel_item.delete_many({})
+                save_items(self.db, [item('x:1')])
+                results = [self.run_round(client) for _ in range(MAX_ATTEMPTS + 2)]
+                self.assertEqual((self.item('x:1').ann_attempts, sum(r.gave_up for r in results)), (MAX_ATTEMPTS, 1))
+                self.assertIn(name, self.item('x:1').ann_error)
+                self.assertEqual(annotation_backlog(self.db, client), 0)
 
-    def test_a_round_fails_while_a_submission_cannot_be_settled(self):
-        fake = FakeLLM()
-        unsettled = BatchCollect('submit:1', 'unsettled', error='request timed out')
-        with mock.patch.object(fake, 'collect_annotations', return_value=[unsettled]):
-            res = self._run(fake)
-        self.assertEqual((res.ok, res.errors), (False, ['batch submit:1: unsettled: request timed out']))
-
-    def test_refusal_counts_attempt_and_retries(self):
-        save_items(self.db, [_item('x:1')])
-        fake = FakeLLM(refuse={'x:1'})
-        self._run(fake)
-        res = self._run(fake)
-        item = self._get('x:1')
-        self.assertEqual((item.ann_attempts, item.ann), (1, None))
-        self.assertIn('refused', item.ann_error)
-        self.assertEqual((res.failed_items, res.submitted), (1, 1))
-
-    def test_gives_up_after_max_attempts(self):
-        save_items(self.db, [_item('x:1')])
-        fake = FakeLLM(truncate={'x:1'})
-        results = [self._run(fake) for _ in range(5)]
-        item = self._get('x:1')
-        self.assertEqual(item.ann_attempts, 3)
-        self.assertIn('truncated', item.ann_error)
-        self.assertEqual(sum(r.gave_up for r in results), 1)
-        self.assertEqual(fake.in_flight(), set())
-        self.assertEqual(results[-1].submitted, 0)
-        self.assertEqual(annotation_backlog(self.db, self.settings), 0)
-
-    def test_invalid_output_counts_attempt(self):
-        save_items(self.db, [_item('x:1')])
-        fake = FakeLLM({'annotate': {'x:1': _out(summary_zh='   ')}})
-        self._run(fake)
-        self._run(fake)
-        item = self._get('x:1')
-        self.assertEqual((item.ann_attempts, item.ann), (1, None))
-        self.assertIn('failed', item.ann_error)
-
-    def test_expired_or_canceled_result_costs_no_attempt(self):
-        save_items(self.db, [_item('x:exp'), _item('x:can', minutes_ago=1),
-                             _item('x:bad', minutes_ago=2)])
-        fake = FakeLLM()
-        self._run(fake)
-        batch_id = next(iter(fake._batches))
-        ended = BatchCollect(batch_id, 'ended', (
-            ItemAnnotation('x:exp', Outcome.FAILED, error='expired'),
-            ItemAnnotation('x:can', Outcome.FAILED, error='canceled'),
-            ItemAnnotation('x:bad', Outcome.FAILED, error='errored: invalid_request_error')))
-        with mock.patch.object(fake, 'collect_annotations', return_value=[ended]):
-            res = self._run(fake)
-        self.assertEqual({i: self._get(i).ann_attempts for i in ('x:exp', 'x:can', 'x:bad')},
-                         {'x:exp': 0, 'x:can': 0, 'x:bad': 1})
-        self.assertIn('expired', self._get('x:exp').ann_error)
-        self.assertEqual(res.failed_items, 1)
-
-    def test_failure_never_clears_existing_annotation(self):
-        save_items(self.db, [_item('x:1')])
-        fake = FakeLLM({'annotate': {'x:1': _out()}})
-        self._run(fake)
-        self._run(fake)
-        saved = self._get('x:1').ann
-        late = BatchCollect('other_batch', 'ended', (
-            ItemAnnotation('x:1', Outcome.REFUSED, error='refusal'),))
-        with mock.patch.object(fake, 'collect_annotations', return_value=[late]), \
-                mock.patch.object(fake, 'ack', return_value=True) as ack:
-            self._run(fake)
-        ack.assert_called_once_with('other_batch')
-        item = self._get('x:1')
-        self.assertEqual((item.ann, item.ann_attempts, item.ann_error), (saved, 0, ''))
-
-    def test_small_universe_fails_before_collect(self):
-        save_items(self.db, [_item('x:1')])
-        fake = FakeLLM({'annotate': {'x:1': _out()}})
-        self._run(fake)
-        settings = self._settings(tickers={'min_universe': 500})
-        res = self._run(fake, settings)
-        self.assertFalse(res.ok)
-        self.assertIn('universe', res.errors[0])
-        self.assertEqual(fake.in_flight(), {'x:1'})
-
-    def test_unavailable_client_skips(self):
-        save_items(self.db, [_item('x:1')])
-        with self.assertLogs('intel.process.annotate', level='WARNING') as logs:
-            res = self._run(FakeLLM(available=False))
-        self.assertTrue(any('unavailable' in line for line in logs.output))
-        self.assertTrue(res.ok)
-        self.assertTrue(res.skipped)
-        self.assertEqual(annotation_backlog(self.db, self.settings), 1)
-
-    def test_submit_newest_first_and_batch_size(self):
-        save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(5)])
-        fake = FakeLLM(synthesize_missing=True)
-        res = self._run(fake, self._settings(llm={'batch_size': 2}))
-        self.assertEqual((res.submitted, len(res.batches)), (2, 1))
-        self.assertEqual(fake.in_flight(), {'x:0', 'x:1'})
-
-    def test_skips_blank_old_annotated_maxed_and_in_flight(self):
-        save_items(self.db, [
-            _item('x:ok'), _item('x:blank', text=' \n\t '), _item('x:old', days_ago=15),
-            _item('rss:titled', text=' ', title='Headline only'),
-            _item('x:done'), _item('x:maxed'), _item('x:flying')])
-        set_fields(self.db, Item, {'item_id': 'x:done'}, ann=Annotation.model_validate(
-            {**_out(), 'model': 'm', 'annotated_at': utcnow()}))
-        set_fields(self.db, Item, {'item_id': 'x:maxed'}, ann_attempts=3)
-        fake = FakeLLM(synthesize_missing=True)
-        fake.submit_annotations([self._get('x:flying')])
-        self.assertEqual(annotation_backlog(self.db, self.settings), 3)
-        self.assertEqual(annotation_backlog(self.db, self.settings, fake), 2)
-        fake.collect_delay = 10
-        res = self._run(fake)
-        self.assertEqual(res.submitted, 2)
-        self.assertEqual(fake.in_flight(), {'x:ok', 'rss:titled', 'x:flying'})
-
-    def test_in_flight_cap_stops_submitting(self):
-        save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(6)])
-        fake = FakeLLM(synthesize_missing=True, collect_delay=10)
-        settings = self._settings(llm={'batch_size': 2},
-                                  annotate={'batches_per_round': 5, 'max_in_flight_items': 3})
-        with self.assertLogs('intel.process.annotate', level='INFO') as logs:
-            res = self._run(fake, settings)
-        self.assertEqual(res.submitted, 4)
-        self.assertTrue(any('in flight' in line for line in logs.output))
-        res = self._run(fake, settings)
-        self.assertEqual((res.submitted, res.ok, res.skipped), (0, True, []))
-        self.assertEqual(len(fake.in_flight()), 4)
-
-    def test_only_a_slow_batch_that_blocks_new_ones_is_noted(self):
-        save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(4)])
-        fake = FakeLLM(synthesize_missing=True, collect_delay=10)
-        blocked = self._settings(llm={'batch_size': 2}, annotate={'max_in_flight_items': 2})
-        limit = timedelta(hours=blocked.annotate.slow_batch_hours)
-        self._run(fake, blocked)
-        for age, notes in ((limit - timedelta(minutes=1), 0), (limit + timedelta(minutes=1), 1)):
-            with self.subTest(age=age), \
-                    mock.patch.object(fake, 'in_flight_since', return_value=utcnow() - age):
-                res = self._run(fake, blocked)
-                self.assertEqual((res.submitted, len(res.skipped)), (0, notes))
-        with mock.patch.object(fake, 'in_flight_since', return_value=utcnow() - 2 * limit):
-            self.assertEqual(self._run(fake, self._settings(llm={'batch_size': 1})).skipped, [])
-
-    def test_quota_exhaustion_mid_round(self):
-        save_items(self.db, [_item(f'x:{i}', minutes_ago=i) for i in range(4)])
-        fake = FakeLLM(synthesize_missing=True, rate_limit_after=1)
-        settings = self._settings(llm={'batch_size': 2}, annotate={'batches_per_round': 3})
-        res = self._run(fake, settings)
-        self.assertTrue(res.ok, res.errors)
-        self.assertEqual(res.submitted, 2)
-        self.assertIn('rate_limited', ' '.join(res.skipped))
-        self.assertEqual(annotation_backlog(self.db, settings), 4)
-        res = self._run(fake, settings)
-        self.assertTrue(res.ok, res.errors)
-        self.assertEqual((res.saved, res.submitted), (2, 0))
-        for i in (2, 3):
-            self.assertEqual(self._get(f'x:{i}').ann_attempts, 0)
-        fake.rate_limit_after = None
-        self._run(fake, settings)
-        self._run(fake, settings)
-        self.assertEqual(annotation_backlog(self.db, settings), 0)
-        self.assertTrue(all(self._get(f'x:{i}').ann for i in range(4)))
-
-    def test_over_budget_and_failed_submit(self):
-        save_items(self.db, [_item('x:1')])
-        with self.assertLogs('intel.process.annotate', level='WARNING') as logs:
-            res = self._run(FakeLLM(over_budget={'annotate'}))
-        self.assertTrue(res.ok)
-        self.assertEqual(res.skipped, ['annotate submit: over_budget; backlog kept'])
-        self.assertTrue(any('over_budget' in line for line in logs.output))
-        fake = FakeLLM()
-        with mock.patch.object(fake, 'submit_annotations', return_value=BatchSubmit(
-                Outcome.FAILED, error='400 invalid_request_error')):
-            res = self._run(fake)
-        self.assertFalse(res.ok)
-        self.assertIn('400', res.errors[0])
-        self.assertEqual(self._get('x:1').ann_attempts, 0)
-
-    def test_unsubmittable_item_counts_attempts_then_gives_up(self):
+    def test_an_id_that_cannot_be_submitted_is_given_up(self):
         long_id = 'x:' + '9' * 60
-        save_items(self.db, [_item(long_id), _item('x:1', minutes_ago=1)])
-        fake = FakeLLM(synthesize_missing=True)
-        settings = self._settings(annotate={'batches_per_round': 3})
-        results = [self._run(fake, settings) for _ in range(4)]
-        item = self._get(long_id)
-        self.assertEqual(item.ann_attempts, 3)
-        self.assertIn('custom_id', item.ann_error)
-        self.assertEqual([r.gave_up for r in results], [0, 0, 1, 0])
-        self.assertIsNotNone(self._get('x:1').ann)
+        save_items(self.db, [item(long_id), item('x:1', 1)])
+        client = FakeLLM(synthesize_missing=True)
+        self.assertEqual([self.run_round(client).gave_up for _ in range(4)], [0, 0, 1, 0])
+        self.assertIn('custom_id', self.item(long_id).ann_error)
+        self.assertIsNotNone(self.item('x:1').ann)
 
+    def test_a_result_the_model_never_gave_costs_no_attempt(self):
+        save_items(self.db, [item(i) for i in ('x:exp', 'x:can', 'x:bad')])
+        client = FakeLLM()
+        for status, results in (
+                ('ended',
+                 [('x:exp', 'expired', 0), ('x:can', 'canceled', 0), ('x:bad', 'errored: invalid_request_error', 1)]),
+                ('failed', [('x:exp', 'batch failed', 0)])):
+            batch = BatchCollect(f'batch_{status}', status,
+                                 tuple(ItemAnnotation(i, Outcome.FAILED, error=e) for i, e, _ in results))
+            with mock.patch.object(client, 'collect_annotations', return_value=[batch]):
+                self.run_round(client)
+            for item_id, error, attempts in results:
+                self.assertEqual(self.item(item_id).ann_attempts, attempts)
+                self.assertIn(error, self.item(item_id).ann_error)
 
-class ClaudeClientRoundTest(IntelDbTestCase):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.linker = _linker()
+    def test_a_late_failure_does_not_touch_an_annotation(self):
+        save_items(self.db, [item('x:1', ann=annotation())])
+        client = FakeLLM()
+        late = BatchCollect('other', 'ended', (ItemAnnotation('x:1', Outcome.REFUSED, error='refusal'),))
+        with mock.patch.object(client, 'collect_annotations', return_value=[late]), \
+                mock.patch.object(client, 'ack', return_value=True) as ack:
+            self.run_round(client)
+        ack.assert_called_once_with('other')
+        self.assertEqual((self.item('x:1').ann_attempts, self.item('x:1').ann_error), (0, ''))
 
-    def setUp(self):
-        super().setUp()
-        self.settings = save_overrides(self.db, SMALL_UNIVERSE)
-        self.sdk = StubSdk()
-        self.client = claude.ClaudeClient(self.db, self.settings, sdk=self.sdk)
+    def test_what_is_submitted(self):
+        save_items(self.db, [
+            item('x:ok'), item('x:blank', text=' \n\t '), item('x:old', 60 * 24 * 15),
+            item('x:unlinked', linked_at=None),
+            item('rss:titled', text=' ', title='Headline only'), item('x:done', ann=annotation()),
+            item('x:maxed', ann_attempts=MAX_ATTEMPTS)])
+        client = FakeLLM(collect_delay=9)
+        self.assertEqual([annotation_backlog(self.db, c) for c in (client, FakeLLM(available=False))], [2, 0])
+        self.run_round(client)
+        self.assertEqual((client.in_flight(), annotation_backlog(self.db, client)), ({'x:ok', 'rss:titled'}, 0))
 
-    def _run(self):
-        return run_annotate_round(self.db, self.settings, self.client, self.linker)
+    def test_the_newest_go_first_until_enough_are_in_flight(self):
+        save_items(self.db, [item(f'x:{n}', n) for n in range(6)])
+        client = FakeLLM(collect_delay=99)
+        with mock.patch.object(annotate, 'BATCH_SIZE', 2), mock.patch.object(annotate, 'MAX_IN_FLIGHT_ITEMS', 3):
+            self.assertEqual([self.run_round(client).submitted for _ in range(3)], [2, 2, 0])
+            self.assertEqual(client.in_flight(), {f'x:{n}' for n in range(4)})
+            for hours, notes in ((SLOW_BATCH_HOURS - 0.1, 0), (SLOW_BATCH_HOURS + 0.1, 1)):
+                with mock.patch.object(client, 'in_flight_since', return_value=utcnow() - timedelta(hours=hours)):
+                    self.assertEqual(len(self.run_round(client).skipped), notes)
 
-    def _age(self, batch_id, age):
-        set_fields(self.db, LlmBatch, {'batch_id': batch_id}, submitted_at=utcnow() - age)
+    def test_a_submission_that_must_wait_or_failed_keeps_the_backlog(self):
+        save_items(self.db, [item('x:1')])
+        for client, skipped in ((FakeLLM(over_budget={'annotate'}), ['annotate submit: over_budget; backlog kept']),
+                                (FakeLLM(rate_limit_after=0), ['annotate submit: rate_limited; backlog kept'])):
+            result = self.run_round(client)
+            self.assertEqual((result.ok, result.skipped), (True, skipped))
+        self.assertTrue(self.run_round(FakeLLM(available=False)).skipped)
+        refused, unsettled = FakeLLM(), BatchCollect('submit:1', 'unsettled', error='request timed out')
+        with mock.patch.object(refused, 'submit_annotations',
+                               return_value=BatchSubmit(Outcome.FAILED, error='400 invalid')), \
+                mock.patch.object(refused, 'collect_annotations', return_value=[unsettled]):
+            self.assertEqual(self.run_round(refused).errors, ['batch submit:1: unsettled: request timed out',
+                                                              'annotate submit: failed: 400 invalid'])
+        self.assertEqual((annotation_backlog(self.db, client), self.item('x:1').ann_attempts), (1, 0))
 
-    def _batch_rec(self, batch_id):
-        return get(self.db, LlmBatch, batch_id=batch_id)
-
-    def test_given_up_batch_requeues_without_attempt(self):
-        save_items(self.db, [_item('x:a')])
-        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_1'))
-        self._run()
-        self._age('msgbatch_1', timedelta(hours=31))
-        self.sdk.retrieve_replies.append(_batch('in_progress'))
-        self.sdk.batch_replies.append(SimpleNamespace(id='msgbatch_2'))
-        res = self._run()
-        self.assertTrue(res.ok, res.errors)
-        self.assertEqual(self._batch_rec('msgbatch_1').status, 'failed')
-        item = get(self.db, Item, item_id='x:a')
-        self.assertEqual(item.ann_attempts, 0)
-        self.assertIn('batch failed', item.ann_error)
-        self.assertEqual((res.submitted, self.client.in_flight()), (1, {'x:a'}))
-        self.assertEqual(self._batch_rec('msgbatch_2').status, 'in_progress')
+    def test_without_the_ticker_universe_nothing_is_collected(self):
+        save_items(self.db, [item('x:1')])
+        client = FakeLLM({'annotate': {'x:1': out()}})
+        self.run_round(client)
+        result = run_annotate_round(self.db, client, Linker([('AAPL', 'Apple Inc.')]))
+        self.assertIn('universe', result.errors[0])
+        self.assertEqual(client.in_flight(), {'x:1'})
 
 
 if __name__ == '__main__':

@@ -12,27 +12,20 @@ from discord import app_commands
 from discord.ext import tasks
 from pymongo.database import Database
 
-from intel.config import IntelSettings
+from intel.config import DEFAULTS
 from intel.deliver import discord_answers as answers
 from intel.deliver.discord import DiscordConfig, plain
-from intel.health import record_ok
+from intel.health import BOT_STAGE, record_ok
+from intel.store import connect_db
 
 log = logging.getLogger(__name__)
 
-STAGE = 'discord_bot'
+MAX_MESSAGES = 5
+HEARTBEAT_MINUTES = 5
+
 NOT_CONFIGURED = 0
 BAD_CONFIGURATION = 2
-Connect = Callable[[], tuple[Database, IntelSettings]]
-
-
-def connect() -> tuple[Database, IntelSettings]:
-    from intel.tasks._stage import settings_or_defaults, stage_db  # pylint: disable=import-outside-toplevel
-    db = stage_db()
-    return db, settings_or_defaults(db)
-
-
-def record_heartbeat(db: Database) -> None:
-    record_ok(db, STAGE)
+Connect = Callable[[], Database]
 
 
 def messages(text: str, limit: int) -> list[str]:
@@ -45,7 +38,7 @@ def messages(text: str, limit: int) -> list[str]:
 
 
 class IntelBot(discord.Client):
-    def __init__(self, config: DiscordConfig, connect: Connect = connect):
+    def __init__(self, config: DiscordConfig, connect: Connect = connect_db):
         super().__init__(intents=discord.Intents.none())
         self._config, self._connect = config, connect
         self._gateway_connected = False
@@ -55,8 +48,6 @@ class IntelBot(discord.Client):
 
     async def setup_hook(self) -> None:
         await self.tree.sync(guild=self.guild)
-        _, settings = await asyncio.to_thread(self._connect)
-        self.heartbeat.change_interval(minutes=settings.discord.heartbeat_minutes)
         self.heartbeat.start()
 
     async def on_ready(self) -> None:
@@ -68,12 +59,12 @@ class IntelBot(discord.Client):
     async def on_disconnect(self) -> None:
         self._gateway_connected = False
 
-    @tasks.loop(minutes=5)
+    @tasks.loop(minutes=HEARTBEAT_MINUTES)
     async def heartbeat(self) -> None:
         if not self._gateway_connected:
             return
         try:
-            await asyncio.to_thread(lambda: record_heartbeat(self._connect()[0]))
+            await asyncio.to_thread(lambda: record_ok(self._connect(), BOT_STAGE))
         except Exception:  # pylint: disable=broad-exception-caught
             log.exception('heartbeat not recorded')
 
@@ -97,8 +88,7 @@ class IntelBot(discord.Client):
                                             suppress_embeds=True)
 
     def _answer(self, answer: Callable[..., str], args: tuple) -> list[str]:
-        db, settings = self._connect()
-        return messages(answer(db, settings, *args), settings.discord.max_messages)
+        return messages(answer(self._connect(), DEFAULTS, *args), MAX_MESSAGES)
 
     def _add_commands(self) -> None:
         command = self.tree.command

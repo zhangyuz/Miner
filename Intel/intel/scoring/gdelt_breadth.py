@@ -7,12 +7,19 @@ from statistics import median
 
 from pymongo.database import Database
 
-from intel.config.defaults import AttentionCfg, IntelSettings
+from intel.config import IntelSettings
 from intel.contracts import Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStatus, utcnow
 from intel.ingest.gdelt import GdeltClient, GdeltError, GdeltQueryError, GdeltRefused, VolumePoint, build_query
 from intel.store import find, get, set_fields, upsert
 
 log = logging.getLogger(__name__)
+
+BASELINE_DAYS = 90
+MIN_NORM_RATIO = 0.5
+MIN_BASELINE_DAYS = 30
+KEEP_DAYS = 7
+CATCH_UP_DAYS = 3
+FAILED_RUNS_NOTED = 3
 
 STATE_NAME = 'gdelt_breadth'
 DAYS_KEY = 'days'
@@ -38,22 +45,22 @@ def _on_weekend(day: datetime) -> bool:
     return day.weekday() >= 5
 
 
-def gated_share(points: Sequence[VolumePoint], day: datetime, cfg: AttentionCfg) -> float | None:
+def gated_share(points: Sequence[VolumePoint], day: datetime) -> float | None:
     point = next((p for p in points if p.ts == day), None)
     if point is None or point.norm <= 0:
         return None
-    since = day - timedelta(days=cfg.gdelt_baseline_days)
+    since = day - timedelta(days=BASELINE_DAYS)
     baseline = [p for p in points if since <= p.ts < day and p.norm > 0]
     alike = [p.norm for p in baseline if _on_weekend(p.ts) == _on_weekend(day)]
-    if len(baseline) < cfg.gdelt_min_baseline_days or not alike:
+    if len(baseline) < MIN_BASELINE_DAYS or not alike:
         return None
-    if point.norm < cfg.gdelt_min_norm_ratio * median(alike):
+    if point.norm < MIN_NORM_RATIO * median(alike):
         return None
     return point.value / point.norm
 
 
-def _save(db: Database, days: dict, failed_runs: dict[str, int], keep: int) -> None:
-    newest = dict(sorted(days.items())[-keep:])
+def _save(db: Database, days: dict, failed_runs: dict[str, int]) -> None:
+    newest = dict(sorted(days.items())[-KEEP_DAYS:])
     upsert(db, StageState(name=STATE_NAME, data={DAYS_KEY: newest, FAILED_RUNS_KEY: failed_runs}))
 
 
@@ -73,7 +80,7 @@ def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[dat
     return [day for day in wanted if theme_id not in days.get(day_key(day), {})]
 
 
-def _theme_points(client: GdeltClient, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
+def _theme_points(client: GdeltClient, theme: Theme, start: datetime, end: datetime,
                   result: RoundResult, failed_runs: dict[str, int]) -> list[VolumePoint] | None:
     try:
         query = build_query(theme.keywords)
@@ -86,8 +93,7 @@ def _theme_points(client: GdeltClient, theme: Theme, start: datetime, end: datet
     except GdeltError as exc:
         log.exception('gdelt breadth query failed for %s', theme.theme_id)
         failed_runs[theme.theme_id] = failed_runs.get(theme.theme_id, 0) + 1
-        news = failed_runs[theme.theme_id] <= settings.attention.gdelt_failed_runs_noted
-        if news and QUERY_FAILED_NOTE not in result.skipped:
+        if failed_runs[theme.theme_id] <= FAILED_RUNS_NOTED:
             result.skip(QUERY_FAILED_NOTE)
         return [] if isinstance(exc, GdeltQueryError) else None
     failed_runs.pop(theme.theme_id, None)
@@ -96,19 +102,19 @@ def _theme_points(client: GdeltClient, theme: Theme, start: datetime, end: datet
 
 
 def _store_days(db: Database, days: dict, theme_id: str, missing: Sequence[datetime],
-                points: Sequence[VolumePoint], cfg: AttentionCfg) -> None:
+                points: Sequence[VolumePoint]) -> None:
     for day in missing:
-        share = gated_share(points, day, cfg)
+        share = gated_share(points, day)
         days.setdefault(day_key(day), {})[theme_id] = share
         if share is not None:
             fill_rows(db, theme_id, day, share)
 
 
-def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: GdeltClient,
+def run_gdelt_breadth_round(db: Database, _settings: IntelSettings, client: GdeltClient | None = None,
                             now: datetime | None = None) -> RoundResult:
-    cfg = settings.attention
+    client = client or GdeltClient()
     today = (now or utcnow()).replace(hour=0, minute=0, second=0, microsecond=0)
-    wanted = [today - timedelta(days=n) for n in range(cfg.gdelt_catch_up_days, 0, -1)]
+    wanted = [today - timedelta(days=n) for n in range(CATCH_UP_DAYS, 0, -1)]
     state = get(db, StageState, name=STATE_NAME)
     days = {key: dict(value) for key, value in state.data.get(DAYS_KEY, {}).items()} if state else {}
     themes = find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('theme_id', 1)])
@@ -120,8 +126,8 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Gdelt
         if not missing:
             continue
         try:
-            points = _theme_points(client, theme, missing[0] - timedelta(days=cfg.gdelt_baseline_days), today,
-                                   settings, result, failed_runs)
+            points = _theme_points(client, theme, missing[0] - timedelta(days=BASELINE_DAYS), today, result,
+                                   failed_runs)
         except GdeltRefused as exc:
             log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
@@ -129,8 +135,8 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Gdelt
         if points is None:
             unanswered += 1
         else:
-            _store_days(db, days, theme.theme_id, missing, points, cfg)
-        _save(db, days, failed_runs, cfg.gdelt_keep_days)
+            _store_days(db, days, theme.theme_id, missing, points)
+        _save(db, days, failed_runs)
     if unanswered > 1 and not result.saved:
         result.fail(NO_ANSWER_NOTE)
     return result

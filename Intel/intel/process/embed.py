@@ -3,22 +3,30 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Any, Protocol
+from typing import Protocol
 
 from pymongo.database import Database
 
-from intel.config.defaults import EmbedCfg, IntelSettings
-from intel.contracts import Item, RoundResult, StageState, Story, utcnow
+from intel.contracts import Item, RoundResult, StageState, utcnow
 from intel.store import find, get, set_fields, upsert
-from intel.store.vectors import ItemPoint, VectorStore
+from intel.store.vectors import DIM, ItemPoint, VectorStore
 
 log = logging.getLogger(__name__)
 
+MODEL = 'sentence-transformers/paraphrase-multilingual-mpnet-base-v2'
+CACHE_DIR_ENV, DEFAULT_CACHE_DIR = 'INTEL_EMBED_CACHE_DIR', '~/.cache/miner-intel-models'
+BATCH_SIZE = 32
+MAX_CHARS = 1000
+MAX_TOKENS = 128
+MAX_PER_ROUND = 300
+REBUILD_LEASE = 'vectors_rebuild'
+REBUILD_LEASE_LASTS = timedelta(hours=12)
+
 _URL = re.compile(r'https?://\S+')
-_RT = re.compile(r'^RT @\w+:\s*')
-_WS = re.compile(r'\s+')
+_RETWEET = re.compile(r'^RT @\w+:\s*')
+_SPACE = re.compile(r'\s+')
 
 
 class Embedder(Protocol):
@@ -28,138 +36,76 @@ class Embedder(Protocol):
 
 
 class FastEmbedder:
-    def __init__(self, cfg: EmbedCfg, factory: Callable[..., Any] | None = None):
-        self.cfg = cfg
-        self.dim = cfg.dim
-        self._factory = factory
+    dim = DIM
+
+    def __init__(self) -> None:
         self._model = None
 
     def _load(self):
         if self._model is None:
-            factory = self._factory
-            if factory is None:
-                from fastembed import TextEmbedding
-                factory = TextEmbedding
-            model = factory(self.cfg.model, cache_dir=os.path.expanduser(self.cfg.cache_dir),
-                            threads=self.cfg.threads or None)
-            if model.embedding_size != self.cfg.dim:
-                raise RuntimeError(f'{self.cfg.model} gives {model.embedding_size}-d vectors, '
-                                   f'EmbedCfg.dim is {self.cfg.dim}')
-            self._cap_tokens(model)
+            from fastembed import TextEmbedding  # pylint: disable=import-outside-toplevel
+            cache_dir = os.environ.get(CACHE_DIR_ENV, '').strip() or DEFAULT_CACHE_DIR
+            model = TextEmbedding(MODEL, cache_dir=os.path.expanduser(cache_dir), enable_cpu_mem_arena=False)
+            tokenizer = model.model.tokenizer
+            tokenizer.enable_truncation(max_length=MAX_TOKENS,
+                                        direction=(tokenizer.truncation or {}).get('direction', 'right'))
             self._model = model
         return self._model
 
-    def _cap_tokens(self, model) -> None:
-        tokenizer = getattr(getattr(model, 'model', None), 'tokenizer', None)
-        if tokenizer is None:
-            raise RuntimeError(f'{self.cfg.model}: no tokenizer to apply max_tokens to')
-        direction = (tokenizer.truncation or {}).get('direction', 'right')
-        tokenizer.enable_truncation(max_length=self.cfg.max_tokens, direction=direction)
-        got = (tokenizer.truncation or {}).get('max_length')
-        if got != self.cfg.max_tokens:
-            raise RuntimeError(f'{self.cfg.model}: tokenizer truncates at {got}, '
-                               f'max_tokens is {self.cfg.max_tokens}')
-
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        model = self._load()
-        return [vec.tolist() for vec in model.embed(list(texts), batch_size=self.cfg.batch_size)]
+        return [vec.tolist() for vec in self._load().embed(list(texts), batch_size=BATCH_SIZE)]
 
 
 def _clean(text: str) -> str:
-    return _WS.sub(' ', _URL.sub(' ', text)).strip()
+    return _SPACE.sub(' ', _URL.sub(' ', text)).strip()
 
 
-def item_text(item: Item, cfg: EmbedCfg) -> str:
-    body = _clean(_RT.sub('', item.text))
-    title = _clean(item.title)
+def item_text(item: Item) -> str:
+    body, title = _clean(_RETWEET.sub('', item.text)), _clean(item.title)
     if title and not body.startswith(title):
         body = f'{title}\n{body}' if body else title
-    body = body[:cfg.max_chars].strip()
-    return cfg.text_prefix + body if body else ''
+    return body[:MAX_CHARS].strip()
 
 
-def item_point(item: Item, vector: Sequence[float], story: Story | None) -> ItemPoint:
-    theme_ids: list[str] = []
-    if story is not None:
-        theme_ids = ([story.primary_theme_id] if story.primary_theme_id else []) + \
-            list(story.secondary_theme_ids)
-    return ItemPoint(item_id=item.item_id, vector=vector, published_at=item.published_at,
-                     kind=item.kind, source_key=item.source_key, tickers=list(item.tickers),
-                     story_id=item.story_id, theme_ids=theme_ids)
+def write_vectors(embedder: Embedder, vectors: VectorStore, items: Sequence[Item]) -> int:
+    with_text = [(item, text) for item in items if (text := item_text(item))]
+    if not with_text:
+        return 0
+    vecs = embedder.embed([text for _, text in with_text])
+    return vectors.upsert_items([ItemPoint(item.item_id, vec, item.published_at, item.story_id)
+                                 for (item, _), vec in zip(with_text, vecs, strict=True)])
 
 
-def _stories(db: Database, items: Sequence[Item]) -> dict[str, Story]:
-    ids = sorted({i.story_id for i in items if i.story_id})
-    return {s.story_id: s for s in find(db, Story, {'story_id': {'$in': ids}})} if ids else {}
-
-
-def write_vectors(db: Database, cfg: EmbedCfg, embedder: Embedder, vectors: VectorStore,
-                  items: Sequence[Item]) -> int:
-    stories = _stories(db, items)
-    texts = [item_text(item, cfg) for item in items]
-    todo = [(item, text) for item, text in zip(items, texts) if text]
-    for item, text in zip(items, texts):
-        if not text:
-            log.info('item %s has no text to embed; no vector', item.item_id)
-    vecs = embedder.embed([text for _, text in todo]) if todo else []
-    if len(vecs) != len(todo):
-        raise RuntimeError(f'embedder returned {len(vecs)} vectors for {len(todo)} texts')
-    return vectors.upsert_items([item_point(item, vec, stories.get(item.story_id))
-                                 for (item, _), vec in zip(todo, vecs)])
-
-
-def embed_items(db: Database, settings: IntelSettings, embedder: Embedder, vectors: VectorStore,
-                items: Sequence[Item]) -> RoundResult:
-    cfg = settings.embed
-    result = RoundResult()
-    if embedder.dim != vectors.dim:
-        result.fail(f'embedder gives {embedder.dim}-d vectors, vector store expects {vectors.dim}')
-        return result
-    for start in range(0, len(items), cfg.batch_size):
-        batch = items[start:start + cfg.batch_size]
-        try:
-            written = write_vectors(db, cfg, embedder, vectors, batch)
-            now = utcnow()
-            for item in batch:
-                set_fields(db, Item, {'item_id': item.item_id}, embedded_at=now)
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            result.fail(f'embed batch from {batch[0].item_id}: {type(exc).__name__}: {exc}')
-            return result
-        result.saved += written
-    return result
-
-
-REBUILD_LEASE = 'vectors_rebuild'
-
-
-def rebuild_running(db: Database, settings: IntelSettings, now: datetime | None = None) -> bool:
+def rebuild_running(db: Database) -> bool:
     state = get(db, StageState, name=REBUILD_LEASE)
-    if state is None or state.watermark is None:
-        return False
-    now = now or utcnow()
-    return now - state.watermark < timedelta(hours=settings.embed.rebuild_lease_hours)
+    return state is not None and state.watermark is not None and utcnow() - state.watermark < REBUILD_LEASE_LASTS
 
 
-def claim_rebuild_lease(db: Database, settings: IntelSettings) -> bool:
-    if rebuild_running(db, settings):
+def claim_rebuild_lease(db: Database) -> bool:
+    if rebuild_running(db):
         return False
     upsert(db, StageState(name=REBUILD_LEASE, watermark=utcnow()))
     return True
 
 
-def renew_rebuild_lease(db: Database) -> None:
-    set_fields(db, StageState, {'name': REBUILD_LEASE}, watermark=utcnow())
+def set_rebuild_lease(db: Database, renewed_at: datetime | None) -> None:
+    set_fields(db, StageState, {'name': REBUILD_LEASE}, watermark=renewed_at)
 
 
-def release_rebuild_lease(db: Database) -> None:
-    set_fields(db, StageState, {'name': REBUILD_LEASE}, watermark=None)
-
-
-def embed_pending(db: Database, settings: IntelSettings, embedder: Embedder,
-                  vectors: VectorStore) -> RoundResult:
-    if rebuild_running(db, settings):
+def embed_pending(db: Database, embedder: Embedder, vectors: VectorStore) -> RoundResult:
+    result = RoundResult()
+    if rebuild_running(db):
         log.info('vector rebuild in progress; embed round skipped')
-        return RoundResult()
-    items = find(db, Item, {'embedded_at': None}, sort=[('published_at', 1)],
-                 limit=settings.embed.max_per_round)
-    return embed_items(db, settings, embedder, vectors, items)
+        return result
+    items = find(db, Item, {'embedded_at': None}, sort=[('published_at', 1)], limit=MAX_PER_ROUND)
+    for start in range(0, len(items), BATCH_SIZE):
+        batch = items[start:start + BATCH_SIZE]
+        try:
+            result.saved += write_vectors(embedder, vectors, batch)
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            result.fail(f'embed batch from {batch[0].item_id}: {type(exc).__name__}: {exc}')
+            return result
+        now = utcnow()
+        for item in batch:
+            set_fields(db, Item, {'item_id': item.item_id}, embedded_at=now)
+    return result

@@ -1,7 +1,6 @@
 import unittest
 from datetime import datetime
 
-from intel.config import DEFAULTS
 from intel.contracts import Source
 from intel.ingest import news
 
@@ -22,7 +21,7 @@ def halt_items(*halts: str, now=NOW):
             f'<title>NASDAQTrader.com</title>{"".join(halts)}</channel></rss>').encode()
     source = Source(key='rss:nasdaq_halts', kind='rss', name='Nasdaq Trade Halts', added_at=NOW,
                     url='https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts')
-    return news.entries_to_items(news.parse_feed(body), source, DEFAULTS.news, now)
+    return news.entries_to_items(news.parse_feed(body), source, now)
 
 
 class HaltTest(unittest.TestCase):

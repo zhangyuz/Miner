@@ -29,7 +29,6 @@ UNCONFIRMED_MAX_PER_HOUR = 3
 KNOWN_ALERTS_HOURS = 24
 KNOWN_ALERTS_SHOWN = 20
 SENT_WITHIN = timedelta(minutes=30)
-PAYLOAD_ITEMS = 5
 TITLE_CHARS = 60
 REASON_CHARS = 200
 ERROR_CHARS = 300
@@ -124,7 +123,7 @@ class _Round:
         alerted = get(self.db, Story, story_id=alert.ref_id)
         story = survivor(self.db, Story, story_id=alert.ref_id)
         items = story_items(self.db, story.story_id)
-        shown = _burst_first(independent(items) or items, alert.created_at - self.burst)[:PAYLOAD_ITEMS]
+        shown = _burst_first(independent(items) or items, alert.created_at - self.burst)
         by_authors = peak_authors(items, self.cfg.window_minutes) >= self.cfg.min_authors
         return BreakingPayload(
             alert.alert_id,

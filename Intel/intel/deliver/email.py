@@ -91,13 +91,12 @@ def _alert_id(kind: BriefKind, day: date) -> str:
 
 
 def window_start(kind: BriefKind, db: Database, settings: IntelSettings, day: date) -> datetime:
-    if kind == 'close':
-        return utc_at(day, settings.cadence.brief_time)
-    before = previous_weekday(day)
-    close_mail = get(db, Alert, alert_id=_alert_id('close', before))
-    if close_mail is None or close_mail.sent_at is None:
-        return utc_at(before, settings.cadence.after_close_time)
-    return min([close_mail.sent_at, *(u.at for u in close_mail.updates if u.text == _REACHED_SOME)])
+    before, day, planned = (('premarket', day, settings.cadence.brief_time) if kind == 'close' else
+                            ('close', previous_weekday(day), settings.cadence.after_close_time))
+    mail = get(db, Alert, alert_id=_alert_id(before, day))
+    if mail is None or mail.sent_at is None:
+        return utc_at(day, planned)
+    return min([mail.sent_at, *(u.at for u in mail.updates if u.text == _REACHED_SOME)])
 
 
 def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:

@@ -12,8 +12,8 @@ from intel.contracts import (Alert, AlertKind, Call, Direction, Item, ItemKind, 
                              ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.render import TEXT_CHARS, TITLE_CHARS, Block, Section, cut, kinds_zh, repeats, tickers_line, time_et
-from intel.process.breaking import BURST_LAG
-from intel.process.stories import author_key
+from intel.process.breaking import BURST_LAG, independent
+from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
 from intel.scoring.scores import reasons
@@ -22,6 +22,7 @@ from intel.store import find, get, survivor
 MAX_BREAKING = 10
 MAX_TOP_STORIES = 10
 MIN_STORY_AUTHORS = 2
+SAME_EVENT_OVERLAP = 0.5
 MAX_VIDEOS = 5
 MAX_THEMES = 10
 MAX_CALLS = 10
@@ -49,11 +50,6 @@ def distinct(items: Iterable[Item], text: Callable[[Item], str], said: Iterable[
             out[author_key(item)] = item
             said.append(text(item))
     return list(out.values())
-
-
-def _market_items(db: Database, wanted: dict) -> list[Item]:
-    return find(db, Item, {**wanted, 'kind': {'$ne': ItemKind.VIDEO.value}, 'retweeted_id': None,
-                           'ann.market_relevant': {'$ne': False}}, sort=[('published_at', 1), ('item_id', 1)])
 
 
 def _authors(items: Iterable[Item]) -> int:
@@ -89,25 +85,31 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datet
     return newest[::-1]
 
 
-def _top_stories(db: Database, start: datetime, end: datetime, listed: set[str]) -> list[tuple[Story, list[Item]]]:
+def _since_burst(db: Database, story: Story, since: datetime) -> list[Item]:
+    posts = independent(story_items(db, story.story_id))
+    return [i for i in posts if i.published_at >= since and (not i.ann or i.ann.market_relevant)] or posts
+
+
+def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Story, list[Item]]]:
     by_story: dict[str, list[Item]] = defaultdict(list)
-    for item in _market_items(db, {'clustered_at': {'$gte': start, '$lt': end},
-                                   'published_at': {'$gte': start - LOOKBACK}}):
+    for item in find(db, Item, {'clustered_at': {'$gte': start, '$lt': end}, 'published_at': {'$gte': start - LOOKBACK},
+                                'kind': {'$ne': ItemKind.VIDEO.value}, 'retweeted_id': None,
+                                'ann.market_relevant': {'$ne': False}}, sort=[('published_at', 1), ('item_id', 1)]):
         by_story[item.story_id].append(item)
-    enough = [s for s, items in by_story.items() if s not in listed and _authors(items) >= MIN_STORY_AUTHORS]
+    enough = [s for s, items in by_story.items() if _authors(items) >= MIN_STORY_AUTHORS]
     found = find(db, Story, {'story_id': {'$in': enough}}, sort=[('last_seen', -1)])
     found.sort(key=lambda s: (_authors(by_story[s.story_id]), len(by_story[s.story_id])), reverse=True)
-    return [(s, by_story[s.story_id]) for s in found[:MAX_TOP_STORIES]]
+    return [(s, by_story[s.story_id]) for s in found]
 
 
 def story_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
-    breaking = _breaking(db, settings, start, end)
     burst = timedelta(minutes=settings.breaking.window_minutes) + BURST_LAG
-    since_burst = [(s, _market_items(db, {'story_id': s.story_id, 'published_at': {'$gte': at - burst, '$lt': end}}))
-                   for at, s in breaking]
-    top = _top_stories(db, start, end, {s.story_id for s, _ in since_burst})
-    return [Section('突发', tuple(starmap(story_block, since_burst))),
-            Section('热门事件（按作者数）', tuple(starmap(story_block, top)))]
+    breaking = [story_block(s, _since_burst(db, s, at - burst)) for at, s in _breaking(db, settings, start, end)]
+    top: list[Block] = []
+    for block in starmap(story_block, _top_stories(db, start, end)):
+        if not repeats(block.title, (b.title for b in (*breaking, *top)), SAME_EVENT_OVERLAP):
+            top.append(block)
+    return [Section('突发', tuple(breaking)), Section('热门事件（按作者数）', tuple(top[:MAX_TOP_STORIES]))]
 
 
 def _video_block(title: str, channel: str, at: datetime, summary: str, url: str, points: Sequence[str] = ()) -> Block:

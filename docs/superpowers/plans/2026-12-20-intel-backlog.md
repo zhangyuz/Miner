@@ -24,9 +24,12 @@ of it.
 - One mail per event: the updates at 6, 12 and 24 authors and for related stories are gone since 2026-12-28, because the
   owner found the mails repeat. Later developments are in the briefs. A post is in one brief only.
 - Posts count as the same news when they share a quarter of the words of the shorter one. On 1,023 pairs of real
-  summaries this finds 88 % of the repeats and wrongly drops 15 % of the pairs of different news.
+  summaries this finds 88 % of the repeats and wrongly drops 15 % of the pairs of different news. A contradiction with
+  the same words ("raises" / "cuts") is dropped too.
+- An event with one author before a brief and one after it is in no brief.
 
 ## Minors: delivery
+- While the model is down, one event that fell into two stories can alert twice (at most 3 unconfirmed alerts an hour).
 - After Discord was off for more than an hour, switching it on can mail "down" and then "recovered".
 - `/search` matches words; search by meaning needs a second embedding model, and the container has room for one.
 

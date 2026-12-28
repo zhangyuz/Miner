@@ -213,19 +213,42 @@ class CollectTest(IntelDbTestCase):
         save_items(self.db, [item(f'x:8{n}', '1', who, at, text=text) for n, (who, at, text) in enumerate([
             ('chat1', T, 'gold'), ('chat2', T + timedelta(hours=1), 'oil'), ('flash', burst, 'rate cut'),
             ('wire', burst + timedelta(minutes=1), 'dollar falls')])])
+        greeting = annotation('圣诞快乐').model_copy(update={'market_relevant': False})
+        save_items(self.db, [item('x:90', '1', 'joker', burst).model_copy(update={'ann': greeting})])
         early, cut_ = self.sections()['突发']
         self.assertEqual((early.title, cut_.title), ('未确认', '降息'))
         self.assertIn(f'首次 {render.time_et(burst)}', cut_.meta)
         self.assertEqual([p.title.split(' · ')[0] for p in cut_.points], ['flash', 'wire'])
         self.assertEqual(self.titles('热门事件（按作者数）'), [])
 
+    def test_a_breaking_event_never_stands_without_a_source(self):
+        noise = annotation('降息').model_copy(update={'market_relevant': False})
+        for name, post in (('older than the burst', item('rss:1', '1', '', T - timedelta(minutes=50), summary='降息')),
+                           ('found irrelevant later', item('rss:1', '1', '').model_copy(update={'ann': noise}))):
+            with self.subTest(name):
+                self.db.intel_story.delete_many({})
+                self.db.intel_item.delete_many({})
+                insert_new(self.db, [story('1', 1, breaking=True, breaking_confirmed_at=T)])
+                save_items(self.db, [post.model_copy(update={'url': 'https://wire.example.com/1'})])
+                block, = self.sections()['突发']
+                self.assertIn('1 位作者 · 1 条', block.meta)
+                self.assertEqual((block.title, block.url), ('降息', 'https://wire.example.com/1'))
+
+    def test_an_event_that_fell_into_two_stories_is_listed_once(self):
+        insert_new(self.db, [story('1', 3, title_zh='美国对古巴发动精确打击', breaking=True, breaking_confirmed_at=T),
+                             *(story(n, 3) for n in 'abcd')])
+        save_items(self.db, [item(f'x:{k}{n}', s, f'who{n}', summary=text) for k, (s, text) in enumerate((
+            ('a', '星座能源宣布核电供电大单'), ('b', '星座能源宣布核电供电大单。'), ('c', '美国对古巴发动精确打击'),
+            ('d', '星座能源股价大跌'))) for n in range(5 - k)])
+        self.assertEqual(self.titles('热门事件（按作者数）'), ['星座能源宣布核电供电大单', '星座能源股价大跌'])
+
     def test_breaking_events_take_no_place_of_the_top_stories(self):
         insert_new(self.db, [*(story(f'c{n}', 20 + n, breaking=True, breaking_confirmed_at=T) for n in range(3)),
-                             *(story(f'a{n}', 9 - n, title_zh=f'事件{n}') for n in range(3))])
+                             *(story(f'a{n}', 9 - n, title_zh=title) for n, title in enumerate(('金价', '原油', '美元')))])
         save_items(self.db, [item(f'x:{k}{n}{m}', f'{k}{n}', f'who{m}') for k in 'ca' for n in range(3)
                              for m in range(9 if k == 'c' else 5 - n)])
         with mock.patch.object(brief, 'MAX_TOP_STORIES', 2):
-            self.assertEqual(self.titles('热门事件（按作者数）'), ['事件0', '事件1'])
+            self.assertEqual(self.titles('热门事件（按作者数）'), ['金价', '原油'])
 
     def test_a_video_shows_its_points_and_the_views_on_tickers(self):
         save_items(self.db, [item('yt:vid1', author='频道', title='视频甲'),
@@ -358,6 +381,13 @@ class SendBriefTest(IntelDbTestCase):
         result = self.close(mailbox, to=(), client=brief_llm(available=False))
         self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, [NARRATIVE_NOTE, NO_RECEIVERS_NOTE]))
         self.assertEqual((mailbox.sent, self.alert().channels), ([], ['log']))
+
+    def test_the_close_report_starts_where_the_premarket_mail_ended(self):
+        day, late = date(2026, 12, 9), OPEN + timedelta(minutes=75)
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), OPEN)
+        with receivers(ME):
+            run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
 
     def test_the_premarket_brief_starts_where_the_close_mail_ended(self):
         def start(day=date(2026, 12, 10)):

@@ -73,9 +73,9 @@ class ClusterTest(IndexTestCase):
 
     def test_an_item_near_two_different_events_joins_the_nearer_one_and_merges_nothing(self):
         self.add('x:1', e(0))
-        self.add('x:6', e(1), minutes=5)
+        self.add('x:6', at_cos(0, 1, 0.7), minutes=5, story_id=S6)
         self.cluster()
-        self.add('x:8', NEAR_BOTH, minutes=7)
+        self.add('x:8', at_cos(0, 1, 0.9), minutes=7)
         self.cluster()
         self.assertEqual([self.story_of(f'x:{n}') for n in (1, 6, 8)], [S1, S6, S6])
 

@@ -56,9 +56,9 @@ def _words(text: str) -> set[str]:
     return {*re.findall(r'[a-z0-9]+', plain), *re.findall(r'(?=([\u4e00-\u9fff]{2}))', plain)}
 
 
-def repeats(text: str, said: Iterable[str]) -> bool:
+def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) -> bool:
     words = _words(text)
-    return any(words & other and len(words & other) >= SAME_NEWS_OVERLAP * min(len(words), len(other))
+    return any(words & other and len(words & other) >= overlap * min(len(words), len(other))
                for other in map(_words, said))
 
 

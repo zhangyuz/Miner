@@ -115,6 +115,11 @@ class TestRule(BreakingTestCase):
         client = llm()
         self.assertEqual((self.go(client, 12).saved, client.calls, len(self.sender.sent)), (0, 0, 1))
 
+    def test_the_alert_carries_every_post_for_the_mail_to_choose_from(self):
+        self.burst(9)
+        self.go()
+        self.assertEqual(len(self.sender.sent[0].items), 9)
+
     def test_an_existing_title_is_kept(self):
         sid = self.burst(3)
         set_fields(self.db, Story, {'story_id': sid}, title_zh='已有标题')
@@ -375,6 +380,15 @@ class TestOneMailPerEvent(BreakingTestCase):
         self.story([self.item('late', 25 * 60)], old)
         self.assertTrue(self.go(client, 25 * 60 + 5).ok)
         self.assertEqual((self.alerted(), client.calls, len(self.sender.sent)), ([loser], 0, 1))
+
+    def test_a_story_that_repeats_a_merged_event_is_not_alerted(self):
+        loser = self.burst(3, start=4)
+        self.go()
+        old = self.story([self.item('early', -30)])
+        self.fold(loser, old)
+        self.burst(3, start=8, text='the same event')
+        self.go(llm(('', {**YES, 'duplicate_of': old})), 14)
+        self.assertEqual(self.alerted(), [loser])
 
     def test_an_alert_not_sent_before_its_story_was_merged_shows_the_survivor(self):
         loser = self.burst(3, start=4)

@@ -68,6 +68,11 @@ class EntryTest(unittest.TestCase):
         with mock.patch.object(news, 'MAX_ENTRIES_PER_FEED', 2):
             self.assertEqual([i.title for i in items_of(body)], ['1 minutes ago', '2 minutes ago'])
 
+    def test_a_character_that_cannot_be_does_not_stop_the_feed(self):
+        for half in ('&#xD83D;', '&#x0dfff;', '&#55296;', '&#57343;', '&#x110000;', '&#1114112;'):
+            body = feed(entry(f'Half {half} here &#x1F600; &#55295;'), entry('Good news'))
+            self.assertEqual([i.title for i in items_of(body)], ['Half \ufffd here \U0001f600 \ud7ff', 'Good news'], half)
+
     def test_a_malformed_entry_is_skipped_unless_all_are(self):
         self.assertEqual([i.title for i in items_of(feed('<title>no id</title>', entry('Good news')))], ['Good news'])
         with self.assertRaisesRegex(ValueError, 'none of its 1'):

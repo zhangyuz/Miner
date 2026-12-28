@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import re
+import unittest
+from unittest import mock
+
+from intel.deliver import render
+from intel.deliver.render import NOTHING, SHORTENED, Block, Link, Section, cut, safe_url, section_text
+
+EVIL = '<script>alert(1)</script>"><img src=x onerror=alert(2)>&'
+
+
+class RenderTest(unittest.TestCase):
+    def test_an_entry_reads_from_headline_to_sources(self):
+        entry = Block('标题', label='频道 · 12-09', why='一句话', meta='9 位作者', url='https://a.example.com/v',
+                      tickers=('LMT', 'CVX'), rows=(('看多', '原油'),), sources=(Link('CNN', 'https://a.example.com/1'),
+                                                                          Link('外汇交易员')), points=('要点',))
+        self.assertEqual(section_text(Section('热门事件', (entry, Block('二')), note='按讨论人数', numbered=True)), [
+            '【热门事件】按讨论人数', '1. 频道 · 12-09：标题 https://a.example.com/v', '  一句话', '  $LMT $CVX',
+            '  看多：原油', '  9 位作者 · CNN https://a.example.com/1 · 外汇交易员', '  - 要点', '2. 二'])
+        page = render.render('h', 'm', [Section('s', (entry,), numbered=True)], 'ref').html
+        self.assertRegex(page, r'<td [^>]*>1</td>')
+        shown = [page.index(part) for part in ('频道 · 12-09', '>标题<', '一句话', 'LMT', '看多', '9 位作者', '>CNN<', '要点')]
+        self.assertEqual(shown, sorted(shown))
+
+    def test_a_table_names_its_columns(self):
+        table = Section('判断记录', (Block('核电', cells=('升温', '0.60')),), columns=('主题', '阶段', '分数'), left_out=2)
+        self.assertEqual(section_text(table), ['【判断记录】', '- 核电 · 阶段 升温 · 分数 0.60', '  另有 2 条未列出'])
+        page = render.render('h', 'm', [table], 'ref').html
+        self.assertEqual((page.count('<th '), page.count('另有 2 条未列出')), (3, 1))
+
+    def test_a_section_without_entries_is_left_out_of_the_mail(self):
+        page = render.render('h', 'm', [Section('空'), Section('满', (Block('a'),))], 'ref')
+        self.assertEqual(('空' in page.html + page.text, NOTHING in page.html + page.text), (False, False))
+        empty = render.render('h', 'm', [Section('空')], 'ref')
+        self.assertEqual((NOTHING in empty.html, NOTHING in empty.text), (True, True))
+
+    def test_text_from_the_web_cannot_add_markup_links_or_headers(self):
+        link = Link(EVIL, 'https://ok.example.com/a?b="><script>')
+        block = Block(EVIL, EVIL, EVIL, EVIL, 'javascript:alert(3)', (EVIL,), ((EVIL, EVIL),), (EVIL,),
+                      (Link(EVIL, 'javascript:alert(4)'), link), (EVIL,))
+        page = render.render(EVIL, EVIL, [Section(EVIL, (block,), note=EVIL, rows=((EVIL, EVIL),), **kind) for kind in (
+            {}, {'boxed': True}, {'numbered': True}, {'columns': (EVIL, EVIL)})], EVIL, badge=EVIL, note=EVIL).html
+        for tag in ('<script', '<img', 'javascript:'):
+            self.assertNotIn(tag, page)
+        self.assertEqual((page.count('href='), page.count('href="https://ok.example.com/a?b=&quot;&gt;&lt;script&gt;"')),
+                         (4, 4))
+
+    def test_invisible_characters_are_removed(self):
+        hidden = map(chr, [*range(0x202a, 0x202f), *range(0x2066, 0x206a), *range(0x200b, 0x2010), 0xfeff,
+                           *range(0x80, 0xa0)])
+        self.assertEqual(cut(f'a{"".join(hidden)}b', 50), 'ab')
+
+    def test_a_text_repeats_another_when_a_quarter_of_the_shorter_one_is_the_same(self):
+        for said, text, repeated in (
+                ('fed cuts rates today', 'gold and fed up traders in a long text', True),
+                ('fed cuts rates again today', 'gold and fed up traders in a long text', False),
+                ('gold and fed up traders in a long text', 'Fed cuts rates today', True),
+                ('see https://a.example/fed', 'https://a.example/fed again', False),
+                ('🔥🔥', 'fed cuts rates', False), ('fed cuts rates', '🔥🔥', False)):
+            with self.subTest(said=said, text=text):
+                self.assertEqual(render.repeats(text, ['', said]), repeated)
+
+    def test_only_plain_web_addresses_become_links(self):
+        self.assertEqual(safe_url(' https://a.example.com/x '), 'https://a.example.com/x')
+        for bad in ('JaVaScRiPt:x', 'data:text/html,x', 'ftp://a.example.com', '//a.example.com/x', 'https://', '',
+                    'https://a.example.com/a b', 'https://a\n.com', 'https://a.example.com/\u202ex', 'https://[bad'):
+            self.assertEqual(safe_url(bad), '', bad)
+
+    def test_a_long_mail_loses_its_points_before_its_entries(self):
+        sections = [Section('s', tuple(Block(f'标题{n:03}', points=('细节' * 100,) * 8) for n in range(60)))]
+        for limit, points in ((60_000, True), (15_000, False), (6_000, False)):
+            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
+                page = render.render('h', 'm', sections, 'ref').html
+                self.assertLessEqual(len(page.encode()), limit)
+                self.assertIn(SHORTENED, page)
+                self.assertEqual(('细节' in page, page.count('标题') == 60), (points, limit > 6_000))
+
+    def test_a_long_mail_loses_what_matters_least_first(self):
+        def blocks(name, points=0):
+            return tuple(Block(f'{name}{n}', points=(f'{name}要点' + '长' * 200,) * points) for n in range(4))
+        sections = [Section('先看', blocks('盒'), boxed=True), Section('突发', blocks('事件', 2), numbered=True),
+                    Section('主题', blocks('主题', 8), columns=('主题',)), Section('附', blocks('视频', 8))]
+        for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (40_000, (4, 4, 8, 4, 32, 8)),
+                            (32_000, (4, 4, 8, 4, 32, 0)), (25_000, (4, 4, 8, 4, 16, 0)),
+                            (8_000, (4, 4, 8, 0, 0, 0)), (6_000, (4, 4, 4, 0, 0, 0)), (4_000, (4, 4, 0, 0, 0, 0))):
+            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
+                text = render.render('h', 'm', sections, 'ref').text
+                self.assertEqual(tuple(len(re.findall(part, text)) for part in (
+                    r'盒\d', r'事件\d', '事件要点', r'主题\d', '主题要点', '视频要点')), kept)
+
+
+if __name__ == '__main__':
+    unittest.main()

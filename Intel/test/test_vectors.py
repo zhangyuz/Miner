@@ -76,7 +76,7 @@ class VectorStoreTest(IndexTestCase):
     def test_an_existing_index_is_kept_and_one_with_other_vectors_refused(self):
         self.fill(a=e(0))
         self.vectors.ensure_collections()
-        self.assertEqual(self.vectors.count_items(), 1)
+        self.assertEqual(self.indexed(), 1)
         with self.assertRaisesRegex(RuntimeError, 'rebuild_vectors'):
             VectorStore(self.qdrant, DIM + 1, prefix=self.qprefix).ensure_collections()
         with self.assertRaises(ValueError):
@@ -100,7 +100,7 @@ class VectorStoreTest(IndexTestCase):
     def test_writing_a_point_again_replaces_it(self):
         self.fill(a=e(0))
         self.fill(a=e(1))
-        self.assertEqual(self.vectors.count_items(), 1)
+        self.assertEqual(self.indexed(), 1)
         self.assertEqual(self.search(e(1), score_threshold=0.9), ['x:a'])
 
     def test_theme_points(self):

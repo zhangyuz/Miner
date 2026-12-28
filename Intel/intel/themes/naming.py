@@ -5,9 +5,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from intel.contracts import Item, Story, Theme
+from intel.llm.base import Answer
 from intel.llm.prompts import escape_untrusted
 from intel.process.stories import FAMILY, source_kind
 from intel.store.vectors import unit
@@ -18,8 +19,7 @@ ITEM_CHARS = 600
 LINE_CHARS = 160
 
 
-class ThemeNameOut(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+class ThemeNameOut(Answer):
     name_zh: str = Field(description='Simplified Chinese theme name, at most 20 characters')
     name_en: str = Field(description='English theme name, at most 8 words')
     description: str = Field(description='Simplified Chinese, one or two sentences: the narrative and '

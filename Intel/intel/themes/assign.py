@@ -7,13 +7,13 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
 from intel.contracts import Item, RoundResult, Story, Theme, utcnow
-from intel.llm.base import LLMClient
+from intel.llm.base import Answer, LLMClient
 from intel.llm.prompts import escape_untrusted
 from intel.process.embed import rebuild_running
 from intel.store import find, set_fields, survivor
@@ -42,17 +42,13 @@ JUDGE_DOWN_NOTE = 'assign: LLM judge unavailable; ambiguous stories keep their t
 _WS = re.compile(r'\s+')
 
 
-class _Out(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
-
-class JudgeVerdict(_Out):
+class JudgeVerdict(Answer):
     story: str = Field(description='the story label, e.g. S1')
     theme_id: str | None = Field(description="one of the story's candidate theme ids, or null if none fits")
     reason: str = Field(description='at most ten words')
 
 
-class ThemeJudgeOut(_Out):
+class ThemeJudgeOut(Answer):
     verdicts: list[JudgeVerdict] = Field(description='one verdict per story label')
 
 

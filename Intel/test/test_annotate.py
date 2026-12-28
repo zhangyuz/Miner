@@ -10,8 +10,8 @@ from unittest import mock
 from intel.contracts import Annotation, Item, utcnow
 from intel.llm.base import LlmResult, Outcome, TokenUsage
 from intel.process import annotate
-from intel.process.annotate import (MAX_ATTEMPTS, MAX_TEXT_CHARS, annotation_input, run_annotate_round,
-                                    validate_tickers)
+from intel.process.annotate import (LONGEST_S, MAX_ATTEMPTS, MAX_TEXT_CHARS, SLOW_NOTE, annotation_input,
+                                    run_annotate_round, validate_tickers)
 from intel.process.tickers import Linker, build_dictionary
 from intel.store import find, get, save_items
 
@@ -116,6 +116,29 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual((self.run_round(client).ok, self.attempts()), (True, {'x:bad': 1, 'x:good': 0}))
         result = self.run_round(client)
         self.assertEqual((result.errors, self.attempts()['x:bad']), (['fake: no fixture for annotate'], 1))
+
+    def test_a_post_that_is_always_rejected_is_given_up_behind_answered_ones(self):
+        save_items(self.db, [item('x:bad', 1, text='bad')])
+        with mock.patch.object(annotate, 'AT_ONCE', 1):
+            for n in range(MAX_ATTEMPTS):
+                save_items(self.db, [item(f'x:{n}', text='good')])
+                self.assertEqual(self.run_round(llm(match='good')).errors, [])
+        self.assertEqual((self.attempts()['x:bad'], self.run_round(llm(match='good')).errors), (MAX_ATTEMPTS, []))
+
+    def test_slow_answers_leave_the_rest_for_the_next_round(self):
+        save_items(self.db, [item(f'x:{n}', n) for n in range(3)])
+        for clock, saved, note in (([0, 0, LONGEST_S], 1, [SLOW_NOTE]), ([0, 0, LONGEST_S - 1], 2, [])):
+            with mock.patch.object(annotate, 'AT_ONCE', 1), \
+                    mock.patch.object(annotate, 'time', mock.Mock(monotonic=mock.Mock(side_effect=clock))):
+                result = self.run_round(llm())
+            self.assertEqual((result.ok, result.saved, result.skipped), (True, saved, note))
+
+    def test_an_outage_that_begins_during_a_round_ends_it(self):
+        save_items(self.db, [item(f'x:{n}', n, text='good' if n == 0 else 'lost') for n in range(5)])
+        client = llm(lost=['lost'])
+        with mock.patch.object(annotate, 'AT_ONCE', 1):
+            result = self.run_round(client)
+        self.assertEqual((result.ok, result.saved, len(client.requests)), (True, 1, 2))
 
     def test_an_outage_ends_the_round(self):
         save_items(self.db, [item(f'x:{n}', n) for n in range(5)])

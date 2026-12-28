@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import unittest
 from unittest import mock
@@ -132,12 +133,25 @@ class GenerateTest(ClaudeTestCase):
         self.generate()
         self.assertEqual((self.generate().outcome, self.create.call_count), (Outcome.OVER_BUDGET, 2))
 
+    def test_a_reply_that_is_no_message_is_a_lost_answer(self):
+        for reply_or_error, name in (('<html>gateway</html>', 'AttributeError'), (None, 'AttributeError'),
+                                     (BetaMessage.model_construct(usage=None), 'AttributeError'),
+                                     (json.JSONDecodeError('cut', '{', 1), 'JSONDecodeError')):
+            self.create.side_effect = [reply_or_error]
+            with self.assertLogs(claude.log, 'WARNING') as logged:
+                got = self.generate()
+            self.assertIn('Traceback', logged.output[0])
+            self.assertEqual((got.outcome, got.error, got.answered), (NO_ANSWER, f'client error: {name}', False))
+            self.assertGreater(got.usd, 0)
+        self.assertEqual([(r.calls, r.estimated_calls) for r in self.booked()], [(0, 4)])
+
     def test_a_refused_request_costs_nothing(self):
         credit = 'Your credit balance is too low to access the Anthropic API.'
         for error, outcome, part in (
                 (http_error(anthropic.BadRequestError, 400, 'invalid_request_error'), FAILED,
                  '400 invalid_request_error'),
                 (http_error(anthropic.RequestTooLargeError, 413, 'request_too_large'), FAILED, '413'),
+                (http_error(anthropic.UnprocessableEntityError, 422, 'invalid_request_error'), FAILED, '422'),
                 (http_error(anthropic.BadRequestError, 400, 'invalid_request_error', credit), NO_ANSWER,
                  'no API credits'),
                 (http_error(anthropic.APIStatusError, 402, 'billing_error'), NO_ANSWER, 'no API credits'),

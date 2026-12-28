@@ -3,12 +3,12 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from detonator import get_logger
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import Field, ValidationError
 from pymongo.database import Database
 
 from intel.contracts import RoundResult, SourceKind, Stance, VideoView, YoutubeStatus, YoutubeVideo, utcnow
 from intel.llm import prompts
-from intel.llm.base import MUST_WAIT, LLMClient, Outcome
+from intel.llm.base import MUST_WAIT, Answer, LLMClient, Outcome
 from intel.sources import channel_id_of, enabled_sources
 from intel.store import find, set_fields
 
@@ -27,18 +27,14 @@ GIVEN_UP_NOTE = 'videos: a video could not be summarized and was given up; see t
 _log = get_logger('Intel.videos')
 
 
-class _Out(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
-
-class ViewOut(_Out):
+class ViewOut(Answer):
     name: str = Field(description='个股、ETF、指数或板块的名称，用视频里的说法')
     symbol: str | None = Field(description='美股代码，大写，不带 $；没有美股代码或不确定时为 null')
     stance: Stance = Field(description='作者对它的态度')
     reason_zh: str = Field(description='作者的理由，一句话，不超过 80 字，保留价位和数字')
 
 
-class VideoSummaryOut(_Out):
+class VideoSummaryOut(Answer):
     summary_zh: str = Field(description='视频讲了什么、作者的核心结论，2 到 4 句，不超过 300 字，不能为空')
     points_zh: list[str] = Field(
         description='按重要性排列的要点，3 到 8 条，每条一句话，不超过 100 字，保留具体数字和理由')

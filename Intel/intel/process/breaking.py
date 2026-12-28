@@ -25,6 +25,7 @@ BURST_LAG = timedelta(minutes=10)
 JUDGED_AGAIN_AFTER = timedelta(minutes=120)
 JUDGED_AGAIN_WITH_MORE_AUTHORS = 3
 MAX_JUDGMENTS_PER_STORY = 3
+KEPT_FOR_GROWTH = 1
 MAX_JUDGMENTS_PER_ROUND = 5
 UNCONFIRMED_MIN_FAMILIES = 2
 UNCONFIRMED_MAX_PER_HOUR = 3
@@ -82,7 +83,8 @@ def peak_authors(items: Iterable[Item], minutes: int) -> int:
 def event_posts(alert: Alert, items: Sequence[Item]) -> Sequence[Item]:
     since = alert.since or alert.created_at - BURST_OF_OLD_ALERTS
     posts = independent(items) or items
-    return [i for i in posts if i.published_at >= since and (not i.ann or i.ann.market_relevant)] or posts
+    recent = [i for i in posts if i.published_at >= since]
+    return [i for i in recent if not i.ann or i.ann.market_relevant] or recent or posts
 
 
 def _title(story: Story, items: Sequence[Item]) -> str:
@@ -162,42 +164,45 @@ class _Round:
         add_to_set(self.db, Alert, {'alert_id': payload.alert_id}, channels=[sender.channel])
         return ''
 
-    def _flash_times(self, story_ids: Sequence[str]) -> dict[str, datetime]:
+    def _flash_times(self, stories: Sequence[Story]) -> dict[str, datetime]:
+        checked = {s.story_id: s.breaking_checked_at or datetime.min for s in stories}
         flash = [s for s in self.sources.values() if s.flash and s.enabled]
         lists = [s.key.split(':', 1)[1] for s in flash if s.kind == SourceKind.X_LIST]
         found = find(self.db, Item, {
-            'story_id': {'$in': list(story_ids)}, 'published_at': {'$gte': self.now - FLASH_MAX_AGE, '$lte': self.now},
+            'story_id': {'$in': list(checked)}, 'published_at': {'$gte': self.now - FLASH_MAX_AGE, '$lte': self.now},
             'retweeted_id': None,
             '$or': [{'ann.breaking_candidate': True}, {'source_key': {'$in': [s.key for s in flash]}},
                     {'list_ids': {'$in': lists}}]},
             sort=[('published_at', -1)])
-        return {i.story_id: i.published_at for i in found}
+        return {i.story_id: i.published_at for i in found
+                if (i.ann.annotated_at if i.ann else i.fetched_at) > checked[i.story_id]}
 
     def _first_burst(self, story: Story, authors: int) -> bool:
         return story.breaking_checked_authors < self.cfg.min_authors <= authors
 
-    def _to_be_judged(self, story: Story, authors: int) -> bool:
+    def _to_be_judged(self, story: Story, authors: int, flash: bool) -> bool:
         if story.breaking_checked_at is None or self.now - story.breaking_checked_at >= JUDGED_AGAIN_AFTER:
             return True
-        return self._first_burst(story, authors) or (
-            story.breaking_check_requests < MAX_JUDGMENTS_PER_STORY
-            and authors >= story.breaking_checked_authors + JUDGED_AGAIN_WITH_MORE_AUTHORS)
+        left = MAX_JUDGMENTS_PER_STORY - story.breaking_check_requests
+        grown = authors >= story.breaking_checked_authors + JUDGED_AGAIN_WITH_MORE_AUTHORS
+        return self._first_burst(story, authors) or (grown and left > 0) or (flash and left > KEPT_FOR_GROWTH)
 
     def candidates(self) -> list[_Candidate]:
         burst = self.now - timedelta(minutes=self.cfg.window_minutes) - BURST_LAG
         stories = [s for s in find(self.db, Story, {
             'last_seen': {'$gte': min(burst, self.now - FLASH_MAX_AGE)}, 'merged_into': None, 'breaking': False})
             if s.story_id not in self.alerts]
-        flash, out = self._flash_times([s.story_id for s in stories]), []
+        flash_times, out = self._flash_times(stories), []
         for story in stories:
-            if not (story.author_count >= self.cfg.min_authors or story.story_id in flash) or \
-                    not self._to_be_judged(story, story.author_count):
+            flash = story.story_id in flash_times
+            if not (story.author_count >= self.cfg.min_authors or flash) or \
+                    not self._to_be_judged(story, story.author_count, flash):
                 continue
             items = story_items(self.db, story.story_id)
             peak = peak_authors([i for i in items if burst <= i.published_at <= self.now], self.cfg.window_minutes)
             many = peak >= self.cfg.min_authors
-            if (many or story.story_id in flash) and self._to_be_judged(story, peak):
-                since = burst if many else flash[story.story_id]
+            if (many or flash) and self._to_be_judged(story, peak, flash):
+                since = burst if many else flash_times[story.story_id]
                 event_first = sorted(items, key=lambda i: i.published_at < since)
                 out.append(_Candidate(story, event_first, max(peak, 1), AUTHORS if many else FLASH, since))
         return sorted(out, key=lambda c: (c.trigger != AUTHORS, -c.peak, -c.story.last_seen.timestamp()))

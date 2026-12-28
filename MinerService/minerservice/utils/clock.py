@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timezone
 from typing import Any
 
@@ -11,7 +12,7 @@ def utc_text() -> str:
 def epoch_text(epoch: Any) -> str:
     """ISO text of an epoch in seconds or milliseconds; the current time when there is none."""
     try:
-        seconds = float(epoch or 'nan')
+        seconds = float(epoch or 0) or math.nan
         if seconds >= _FIRST_MILLISECONDS:
             seconds /= 1000
         return datetime.fromtimestamp(seconds, timezone.utc).isoformat()

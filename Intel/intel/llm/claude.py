@@ -1,6 +1,7 @@
 """- Not ``messages.parse()``: it raises on a refusal or a cut answer before ``stop_reason`` and the usage can be read.
 - Requests that cost money are sent once, because the API has no idempotency key. After a lost reply a conservative
   estimate is booked, so that the daily caps keep binding.
+- A reply that is no message comes back as text, as None or without a usage, or raises a ``ValueError``.
 - Haiku rejects ``fallbacks``.
 - ``budget_tokens`` and disabled thinking are 400s on Haiku and Opus 5.5.
 """
@@ -45,6 +46,7 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 REQUEST_OVERHEAD_TOKENS = 64
 _REJECTED = (400, 413, 422)
+_NO_MESSAGE = (ValueError, AttributeError)
 
 
 def _system(text: str) -> list[dict]:
@@ -80,18 +82,17 @@ def _final_text(content: Sequence[Any]) -> str:
     return ''.join(block.text for block in content[start:] if block.type == 'text')
 
 
-def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str, str | None]:
+def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str]:
     stop = message.stop_reason
     if stop == 'refusal':
-        details = getattr(message, 'stop_details', None)
-        category = getattr(details, 'category', None) if details is not None else None
-        return Outcome.REFUSED, None, f'refusal ({category or "uncategorised"})', category
+        category = getattr(message.stop_details, 'category', None)
+        return Outcome.REFUSED, None, f'refusal ({category or "uncategorised"})'
     if stop in _TRUNCATED:
-        return Outcome.TRUNCATED, None, f'stop_reason {stop}', None
+        return Outcome.TRUNCATED, None, f'stop_reason {stop}'
     try:
-        return Outcome.OK, schema.model_validate_json(_final_text(message.content)), '', None
+        return Outcome.OK, schema.model_validate_json(_final_text(message.content)), ''
     except ValidationError as exc:
-        return Outcome.FAILED, None, f'invalid output (stop_reason {stop}): {exc.error_count()} errors', None
+        return Outcome.FAILED, None, f'invalid output (stop_reason {stop}): {exc.error_count()} errors'
 
 
 def _upper_bound_usage(params: dict) -> TokenUsage:
@@ -111,7 +112,7 @@ def _without_credits(exc: anthropic.APIStatusError) -> bool:
     return exc.type == 'billing_error' or 'credit balance is too low' in str(exc.body).lower()
 
 
-def _api_failure(exc: anthropic.AnthropicError) -> tuple[Outcome, str]:
+def _api_failure(exc: Exception) -> tuple[Outcome, str]:
     if isinstance(exc, (anthropic.RateLimitError, anthropic.OverloadedError)):
         return Outcome.RATE_LIMITED, f'{exc.status_code} {exc.type or ""}'.strip()
     if isinstance(exc, anthropic.APIStatusError):
@@ -165,10 +166,12 @@ class ClaudeClient:
         fallback = {} if model == HAIKU else {'betas': [FALLBACK_BETA], 'fallbacks': 'default'}
         try:
             message = self._sdk.beta.messages.create(**params, **fallback, timeout=TIMEOUT_S[purpose])
-        except anthropic.APIConnectionError as exc:
+            used = _usage_by_model(message.usage, model)
+        except (anthropic.APIConnectionError, *_NO_MESSAGE) as exc:
             usd = quota.record(self._db, purpose, model, _upper_bound_usage(params), calls=1, now=now, estimated=True)
             outcome, error = _api_failure(exc)
-            log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd)
+            log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd,
+                        exc_info=isinstance(exc, _NO_MESSAGE))
             return LlmResult(outcome, model=model, error=error, usd=usd)
         except anthropic.AnthropicError as exc:
             self._rate_limited(model, exc, now)
@@ -176,9 +179,8 @@ class ClaudeClient:
             log.warning('llm %s on %s: %s', purpose, model, error)
             return LlmResult(outcome, model=model, error=error)
         usage, usd = TokenUsage(), 0.0
-        for i, (ran, part) in enumerate(_usage_by_model(message.usage, model).items()):
+        for i, (ran, part) in enumerate(used.items()):
             usage += part
             usd += quota.record(self._db, purpose, ran, part, calls=int(i == 0), now=now)
-        outcome, value, error, category = _classify(message, schema)
-        return LlmResult(outcome, value=value, model=message.model, error=error,
-                         refusal_category=category, usage=usage, usd=usd)
+        outcome, value, error = _classify(message, schema)
+        return LlmResult(outcome, value=value, model=message.model, error=error, usage=usage, usd=usd)

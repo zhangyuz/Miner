@@ -15,7 +15,7 @@ from intel.config import IntelSettings
 from intel.contracts import (Alert, AlertKind, Brief, Call, Period, RoundResult, Theme, ThemeMetric, ThemeStatus,
                              utcnow)
 from intel.deliver.brief import DIRECTION_ZH, recent_videos
-from intel.deliver.email import render_breaking
+from intel.deliver.breaking_mail import render_breaking
 from intel.deliver.render import block_text
 from intel.health import BOT_TOKEN_ENV as TOKEN_ENV
 from intel.process.breaking import BreakingPayload

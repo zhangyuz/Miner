@@ -4,8 +4,8 @@ import logging
 
 from pymongo.database import Database
 
+from intel.deliver.breaking_mail import EmailSender
 from intel.deliver.discord import DiscordConfig, DiscordSender
-from intel.deliver.email import EmailSender
 from intel.llm.base import LLMClient
 from intel.process.breaking import Sender
 

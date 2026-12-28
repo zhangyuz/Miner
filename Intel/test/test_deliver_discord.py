@@ -10,13 +10,13 @@ from detonator import DiscordSendResult
 from intel.config import DEFAULTS
 from intel.contracts import Alert, Brief, Call, Item, Theme, ThemeMetric, YoutubeVideo
 from intel.deliver import discord as dc
+from intel.deliver.breaking_mail import EmailSender
 from intel.deliver.channels import breaking_senders
-from intel.deliver.email import EmailSender
 from intel.store import find, insert_new, save_items, set_fields
 
 from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
-from test_deliver_email import annotation, payload
+from _mail_kit import annotation, payload
 
 NOW = datetime(2026, 12, 9, 22, 35)
 ENV = {'INTEL_DISCORD_BOT_TOKEN': 'secret-token', 'INTEL_DISCORD_GUILD_ID': '99',

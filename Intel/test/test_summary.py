@@ -7,9 +7,10 @@ from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import Annotation, Item, Story
-from intel.deliver.email import EmailSender, run_brief
+from intel.deliver.breaking_mail import EmailSender
+from intel.deliver.brief_mail import run_brief
 from intel.deliver.render import Section
-from intel.deliver.summary import MAX_TOPICS, day_summary
+from intel.deliver.summary import MAX_TOPICS, NO_SUMMARY_NOTE, STORY_CHARS, day_summary
 from intel.process.breaking import run_breaking_round
 from intel.scoring.daily import mark_scored
 from intel.store import insert_new, save_items
@@ -96,8 +97,24 @@ class CollectTest(NewsTestCase):
         for authors in 'a', 'abc', 'ab':
             self.news('降息', *authors)
         whole = self.told().splitlines()
-        with mock.patch('intel.deliver.narrative.PROMPT_CHARS', len('\n'.join(whole)) - 1):
+        with mock.patch('intel.llm.ask.PROMPT_CHARS', len('\n'.join(whole)) - 1):
             self.assertEqual(self.told().splitlines(), whole[:2])
+
+
+    def test_an_endless_story_leaves_room_for_the_others(self):
+        endless = self.news('长' * 280, *map(str, range(300)))
+        self.news('最新进展', 'last', at=NOW, story_id=endless)
+        self.news('降息', 'a', 'b')
+        most, other = self.told().splitlines()
+        self.assertIn('301 位作者：17:30 最新进展；', most)
+        self.assertEqual((len(most), other), (STORY_CHARS, '2 位作者：17:25 降息；17:25 降息'))
+
+    def test_a_cut_day_is_logged(self):
+        self.news('降息', 'a', 'b')
+        self.news('加息')
+        with mock.patch('intel.llm.ask.PROMPT_CHARS', 30), self.assertLogs('intel.llm.ask', 'WARNING') as logged:
+            self.told()
+        self.assertIn('day_summary: only the first 30 of', logged.output[0])
 
 
 class SectionTest(NewsTestCase):
@@ -157,7 +174,7 @@ class MailTest(NewsTestCase):
         self.news('降息50基点', 'a', 'b', 'c', title='紧急降息', at=now - timedelta(minutes=5))
         mark_scored(self.db, '20261209')
         mailbox = mock.Mock(return_value=True)
-        run_brief(kind, self.db, DEFAULTS, client, mailbox, now)
+        self.skipped = run_brief(kind, self.db, DEFAULTS, client, mailbox, now).skipped
         return mailbox.call_args.args[1]
 
     def test_the_close_report_opens_with_the_summary_instead_of_its_first_lines(self):
@@ -168,11 +185,13 @@ class MailTest(NewsTestCase):
 
     def test_the_close_report_keeps_its_first_lines_without_a_summary(self):
         self.assertEqual(self.brief('close', llm(refuse=['day_summary'])).splitlines()[3], '【先看这 1 条】')
+        self.assertEqual(self.skipped, [NO_SUMMARY_NOTE])
 
     def test_the_premarket_brief_has_no_summary(self):
         client = llm()
         self.brief('premarket', client, datetime(2026, 12, 10, 13, 30))
         self.assertNotIn('day_summary', [p for p, _ in client.requests])
+        self.assertEqual(self.skipped, [])
 
 
 if __name__ == '__main__':

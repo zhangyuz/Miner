@@ -5,14 +5,14 @@ from collections import defaultdict
 from dataclasses import replace
 from datetime import datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from pymongo.database import Database
 
-from intel.contracts import Item, ItemKind
+from intel.contracts import Item, ItemKind, RoundResult
 from intel.deliver.brief import item_text
-from intel.deliver.narrative import ask
 from intel.deliver.render import Section, cut
-from intel.llm.base import LLMClient, Purpose
+from intel.llm.ask import ask
+from intel.llm.base import Answer, LLMClient, Purpose
 from intel.market_time import new_york, utc_at
 from intel.process.stories import author_key
 from intel.store import find
@@ -23,7 +23,9 @@ MAX_TOPICS = 8
 MAX_NEWS = 10
 TOPIC_CHARS = 12
 TEXT_CHARS = 300
+STORY_CHARS = 10_000
 PUBLISHED_BEFORE_THE_LAST_MAIL = timedelta(hours=1)
+NO_SUMMARY_NOTE = 'a mail went out without the summary of the day'
 
 _LINES = '每行是一组相关消息：先是报道的作者数，再是各条消息的美东时间和内容，最新的在前；报道人数多的组在前。'
 _RULES = """\
@@ -56,16 +58,12 @@ class NoText(Exception):
     pass
 
 
-class _Out(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
-
-class Topic(_Out):
+class Topic(Answer):
     topic_zh: str = Field(description='不超过 6 字的主题名')
     text_zh: str = Field(description='发生了什么，写明关键数字和公司')
 
 
-class SummaryOut(_Out):
+class SummaryOut(Answer):
     topics: list[Topic] = Field(description='按对美股的影响从大到小排列')
 
 
@@ -82,7 +80,7 @@ def _news_lines(db: Database, now: datetime, **learnt) -> str:
         return f'{day}{at:%H:%M} {cut(item_text(item), TEXT_CHARS)}'
     stories = [(len({author_key(i) for i in items}), items) for items in by_story.values()]
     stories.sort(key=lambda story: -story[0])
-    return '\n'.join(f'{authors} 位作者：{"；".join(map(told, items))}' for authors, items in stories)
+    return '\n'.join(cut(f'{authors} 位作者：{"；".join(map(told, items))}', STORY_CHARS) for authors, items in stories)
 
 
 def _section(client: LLMClient, purpose: Purpose, prompt: str, empty: Section) -> Section | None:
@@ -111,9 +109,11 @@ def _summarise(db: Database, client: LLMClient, now: datetime) -> Section | None
     return _section(client, 'day_summary', news, empty) if news else None
 
 
-def day_summary(db: Database, client: LLMClient, now: datetime) -> Section | None:
+def day_summary(db: Database, client: LLMClient, now: datetime, result: RoundResult | None = None) -> Section | None:
     try:
         return _summarise(db, client, now)
     except Exception:  # pylint: disable=broad-exception-caught
-        log.exception('the mail goes out without the summary of the day')
+        log.exception(NO_SUMMARY_NOTE)
+        if result:
+            result.skip(NO_SUMMARY_NOTE)
         return None

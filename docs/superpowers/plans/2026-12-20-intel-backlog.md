@@ -1,6 +1,6 @@
 # Intel: remaining work (2026-12-28)
 
-`miner-intel` and Qdrant run in production from `94f88647ec` since 2026-12-28 08:36 ET.
+`miner-intel` runs in production from `5bbd2b97fa` since 2026-12-28 17:12 ET.
 
 ## Next
 1. R2: the intel endpoints of MinerService and MinerMCP (owner approval).
@@ -11,10 +11,11 @@
 
 ## Accepted, with the reason
 - X: after a long outage a list reads its newest 400 tweets and skips older ones; the skip is mailed.
-- LLM caps: a running annotation batch is booked when it is collected, and one synchronous call may pass a cap. At most
-  300 items are in flight (about 0.51 USD). The Console limit is the hard stop.
-- A Claude batch is recorded before it is sent. One whose fate is unknown keeps its items in flight for 30 hours when
-  another batch of the same size makes it impossible to tell them apart.
+- LLM caps: calls that run at the same time may pass a cap by their own cost. The Console limit is the hard stop.
+- A post that never gets an answer (its requests always time out) is asked about again for 14 days, because an outage
+  must not cost any post. Each try books its estimate, together about 0.3 USD a day (never seen).
+- A backup dated more than 14 nights back is removed at once: a clock that wrong stops the feeds first, which is mailed.
+- Of a story the newest 10,000 characters are read for a summary or digest, of a day the most reported 60,000.
 - The close report goes out once the day is scored (near 20:45 ET); on a holiday, or without scores, at 22:15 ET with the
   last session's lists.
 - A crash between a mail server's or Discord's acceptance and the stored "sent" sends the message twice. Chosen over
@@ -33,10 +34,24 @@
 - The short headlines of a brief come from one model call. Without an answer the collected texts stay, without the box
   of what matters most.
 
+## MinerService
+- `/websocket/rooms` is always empty, because `RoomManager.list_rooms` cuts `room:quotes:NVDA` at the wrong colon. Do not
+  repair it alone: the cleanup loop reads the same list, and the client list of a room expires after an hour, so rooms in
+  use would look empty and lose their quotes. The debug endpoints under `/diagnostics` name fields that no longer exist.
+- The watchlist of the website is a file in the container and is lost with it: move it to MongoDB, and delete the unused
+  package `minerservice/watchlist`.
+
 ## Minors: delivery
+- A story whose judgment keeps failing is asked about up to 30 times in two hours.
 - While the model is down, one event that fell into two stories can alert twice (at most 3 unconfirmed alerts an hour).
 - After Discord was off for more than an hour, switching it on can mail "down" and then "recovered".
 - `/search` matches words; search by meaning needs a second embedding model, and the container has room for one.
+
+## Minors: breaking news
+- The judge reads the first eight posts of a burst, so it may not see why a story grew: show some old and some new ones.
+- A marked post uses one of the three judgments of its story: after three rejections, one of them for growth, a further
+  surge waits up to two hours.
+- A story rejected as a repeat of a mailed event is judged again for a new marked post; watch for a second mail.
 
 ## Minors: pipeline
 - A feed that answers now and then is never reported, because one success ends its failure. `nasdaq_halts` got a bot page

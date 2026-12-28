@@ -3,18 +3,17 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from intel.contracts import Item, Story
+from intel.llm.base import Answer
 from intel.llm.prompts import escape_untrusted
 
 MAX_ITEMS = 8
 ITEM_CHARS = 400
 
 
-class BreakingVerdict(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
+class BreakingVerdict(Answer):
     new_event: bool = Field(description='a new, specific development that just happened; false for '
                                         'routine releases, recaps, opinion, or a story in recent_alerts')
     market_relevant: bool = Field(description='could move US stocks, sectors, indexes, rates or '

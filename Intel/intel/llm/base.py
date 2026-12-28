@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Generic, Literal, Protocol, TypeVar, get_args, runtime_checkable
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from intel.config import PURPOSES
 
@@ -13,6 +13,10 @@ Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_assign', 
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
 
 T = TypeVar('T', bound=BaseModel)
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra='forbid')
 
 
 class Outcome(StrEnum):
@@ -49,7 +53,6 @@ class LlmResult(Generic[T]):
     value: T | None = None
     model: str = ''
     error: str = ''
-    refusal_category: str | None = None
     usage: TokenUsage | None = None
     usd: float = 0.0
 

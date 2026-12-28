@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
@@ -232,7 +232,16 @@ class _Round:
                   if self.now - a.created_at <= timedelta(hours=KNOWN_ALERTS_HOURS)]
         return sorted(recent, key=lambda pair: pair[0], reverse=True)[:KNOWN_ALERTS_SHOWN]
 
+    def _forget_the_last_episode(self, cand: _Candidate) -> _Candidate:
+        checked_at = cand.story.breaking_checked_at
+        if checked_at is None or self.now - checked_at < JUDGED_AGAIN_AFTER:
+            return cand
+        fresh = {'breaking_checked_at': None, 'breaking_checked_authors': 0, 'breaking_check_requests': 0}
+        set_fields(self.db, Story, {'story_id': cand.story.story_id}, **fresh)
+        return replace(cand, story=cand.story.model_copy(update=fresh))
+
     def judge(self, cand: _Candidate) -> None:
+        cand = self._forget_the_last_episode(cand)
         anns = [i.ann for i in cand.items]
         if all(anns) and not any(a.breaking_candidate for a in anns):
             self._reject(cand)
@@ -258,10 +267,8 @@ class _Round:
             self._reject(cand)
 
     def _count_request(self, story: Story) -> int:
-        new_episode = story.breaking_checked_at and self.now - story.breaking_checked_at >= JUDGED_AGAIN_AFTER
-        requests = 1 if new_episode else story.breaking_check_requests + 1
-        forgotten = {'breaking_checked_at': None, 'breaking_checked_authors': 0} if new_episode else {}
-        set_fields(self.db, Story, {'story_id': story.story_id}, breaking_check_requests=requests, **forgotten)
+        requests = story.breaking_check_requests + 1
+        set_fields(self.db, Story, {'story_id': story.story_id}, breaking_check_requests=requests)
         return requests
 
     def _decide(self, cand: _Candidate, verdict: BreakingVerdict) -> None:

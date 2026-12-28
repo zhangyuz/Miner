@@ -237,6 +237,19 @@ class TestJudging(BreakingTestCase):
         self.go(client, 252)
         self.assertEqual((self.alerted(), self.get_story(sid).breaking_check_requests), ([sid], 1))
 
+    def test_ordinary_posts_do_not_use_up_the_judgments_of_the_hours_after(self):
+        sid, client = self.burst(3), llm(('Fed SURPRISE', YES), ('', NO))
+        set_fields(self.db, Story, {'story_id': sid}, breaking_checked_at=T0, breaking_checked_authors=3,
+                   breaking_check_requests=MAX_JUDGMENTS_PER_STORY)
+        for item in find(self.db, Item, {'story_id': sid}):
+            set_fields(self.db, Item, {'item_id': item.item_id}, ann=ann(candidate=False))
+        self.burst(3, start=240, sid=sid, who='chat', ann=ann(candidate=False))
+        self.go(client, 245)
+        self.assertEqual((client.calls, self.alerted()), (0, []))
+        self.burst(9, start=245, sid=sid, who='real', text='Fed SURPRISE 50bp cut')
+        self.go(client, 254)
+        self.assertEqual((client.calls, self.alerted()), (1, [sid]))
+
 
 class TestWithoutTheModel(BreakingTestCase):
     def test_only_strong_bursts_alert_unconfirmed(self):

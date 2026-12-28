@@ -28,9 +28,15 @@ def _spec(db: Database, model: type[BaseModel]) -> Spec:
     return spec
 
 
+def _whole_characters(text: str) -> str:
+    return text.encode('utf-16', 'surrogatepass').decode('utf-16', 'replace')
+
+
 def _plain(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
+    if isinstance(value, str):
+        return _whole_characters(value)
     if isinstance(value, dict):
         return {k: _plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):

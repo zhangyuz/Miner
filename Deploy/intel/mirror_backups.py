@@ -5,11 +5,10 @@ import os
 import re
 import shutil
 import sys
-from datetime import date, timedelta
 from pathlib import Path
 
 NIGHT = re.compile(r'\d{4}-\d{2}-\d{2}')
-KEPT = timedelta(days=14)
+KEPT_NIGHTS = 14
 
 
 def nights(folder):
@@ -34,15 +33,14 @@ def copy(night, target):
 def mirror(source, disk):
     if not disk.is_dir():
         sys.exit('the external disk is not there; nothing copied')
-    newest = max(nights(source), default=None) or sys.exit('there is no backup to copy')
     target = disk / 'intel-nightly'
     target.mkdir(exist_ok=True)
     for name in sorted(nights(source) - nights(target)):
         copy(source / name, target)
-    (source / 'mirrored').write_text(newest)
-    oldest = f'{date.fromisoformat(newest) - KEPT:%Y-%m-%d}'
-    for name in nights(target):
-        if name < oldest and not name.endswith('-01'):
+    mirrored = sorted(nights(target))
+    (source / 'mirrored').write_text('\n'.join(mirrored))
+    for name in mirrored[:-KEPT_NIGHTS]:
+        if not name.endswith('-01'):
             shutil.rmtree(target / name)
 
 

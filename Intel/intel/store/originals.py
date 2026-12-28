@@ -19,7 +19,7 @@ _log = logging.getLogger(__name__)
 
 
 def _version(original: Original) -> str:
-    return hashlib.sha256(f'{original.title}\0{original.text}'.encode()).hexdigest()[:16]
+    return hashlib.sha256(f'{original.title}\0{original.text}'.encode(errors='surrogatepass')).hexdigest()[:16]
 
 
 def _newest(db: Database, filter: dict) -> Iterator[Original]:

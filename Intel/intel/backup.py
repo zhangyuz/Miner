@@ -14,7 +14,7 @@ from intel.contracts import RoundResult, utcnow
 from intel.store import SPECS
 
 BACKUP_DIR = Path('/home/miner/backups')
-KEPT_DAYS = 14
+KEPT_NIGHTS = 14
 REPLACED = '.replaced'
 MIRRORED, MIRROR_MAY_LAG = 'mirrored', timedelta(days=2)
 NOT_MIRRORED_NOTE = 'backup: a night has waited two days for its copy on the external disk'
@@ -41,10 +41,9 @@ def _nights(folder: Path) -> list[str]:
     return [p.name for p in folder.iterdir() if p.is_dir() and _NIGHT.fullmatch(p.name)]
 
 
-def _remove_old(folder: Path, now: datetime) -> None:
-    oldest = f'{now - timedelta(days=KEPT_DAYS):%Y-%m-%d}'
-    for name in _nights(folder):
-        if name < oldest and not name.endswith('-01'):
+def _remove_old(folder: Path) -> None:
+    for name in sorted(_nights(folder))[:-KEPT_NIGHTS]:
+        if not name.endswith('-01'):
             shutil.rmtree(folder / name)
 
 
@@ -59,8 +58,8 @@ def _settle_replaced(folder: Path) -> None:
 
 def _waits_for_mirror(folder: Path, now: datetime) -> bool:
     noted = folder / MIRRORED
-    mirrored = noted.read_text() if noted.exists() else ''
-    return any(mirrored < name <= f'{now - MIRROR_MAY_LAG:%Y-%m-%d}' for name in _nights(folder))
+    mirrored = noted.read_text().split() if noted.exists() else []
+    return any(name <= f'{now - MIRROR_MAY_LAG:%Y-%m-%d}' and name not in mirrored for name in _nights(folder))
 
 
 def run_backup_round(db: Database, _settings: IntelSettings, folder: Path = BACKUP_DIR,
@@ -78,7 +77,7 @@ def run_backup_round(db: Database, _settings: IntelSettings, folder: Path = BACK
     finally:
         shutil.rmtree(unfinished, ignore_errors=True)
         _settle_replaced(folder)
-    _remove_old(folder, now)
+    _remove_old(folder)
     if _waits_for_mirror(folder, now):
         result.skip(NOT_MIRRORED_NOTE)
     return result

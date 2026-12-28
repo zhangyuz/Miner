@@ -37,20 +37,19 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual((self.disk / 'intel-nightly/2026-12-28/intel_item.bson.gz').read_bytes(), b'2026-12-28')
         self.assertEqual((self.nights(), (self.source / 'mirrored').read_text()), ({'2026-12-28'}, '2026-12-28'))
 
-    def test_the_disk_keeps_two_weeks_before_the_newest_night_and_every_first_of_a_month(self):
-        for name in ('2026-11-01', '2026-12-13', '2026-12-14'):
+    def test_the_newest_nights_and_every_first_of_a_month_stay(self):
+        for name in ('2026-11-01', *(f'2026-12-{day}' for day in range(14, 28))):
             self.add_night(self.disk / 'intel-nightly', name)
-        self.add_night(self.source, '2026-12-20')
         for _ in range(2):
             self.mirror()
-            self.assertEqual(self.nights(), {'2026-11-01', '2026-12-14', '2026-12-20', '2026-12-28'})
+            self.assertEqual(self.nights(), {'2026-11-01', *(f'2026-12-{day}' for day in range(15, 29))})
 
-    def test_without_any_backup_nothing_goes(self):
-        self.add_night(self.disk / 'intel-nightly', '2026-10-02')
-        (self.source / '2026-12-28').rename(self.source / 'unfinished')
-        with self.assertRaisesRegex(SystemExit, 'no backup'):
-            self.mirror()
-        self.assertEqual(self.nights(), {'2026-10-02'})
+    def test_a_night_with_a_wrong_date_costs_no_other_night(self):
+        for name in ('2026-12-27', '2027-06-20'):
+            self.add_night(self.source, name)
+        self.mirror()
+        self.assertEqual(self.nights(), {'2026-12-27', '2026-12-28', '2027-06-20'})
+        self.assertEqual((self.source / 'mirrored').read_text().split(), ['2026-12-27', '2026-12-28', '2027-06-20'])
 
     def test_a_copy_that_the_disk_does_not_confirm_is_not_kept(self):
         with mock.patch.object(mirror_backups.os, 'fsync', side_effect=OSError('disk gone')), \

@@ -1,0 +1,50 @@
+import unittest
+
+from intel.themes.keywords import ctfidf, tokens
+
+
+class TokensTest(unittest.TestCase):
+    def test_chinese_bigrams(self):
+        got = tokens('数据中心核电，我们今天看好')
+        self.assertTrue({'数据', '据中', '中心', '心核', '核电', '看好'} <= got)
+        self.assertNotIn('我们', got)
+        self.assertNotIn('，我', got)
+        self.assertEqual(tokens('核'), set())
+
+    def test_tickers_canonical(self):
+        got = tokens('Oklo jumps; $oklo and OKLO again; oklo', tickers=('OKLO',))
+        self.assertIn('OKLO', got)
+        self.assertNotIn('oklo', got)
+        self.assertEqual(tokens('Vistra rallies, $VST', ) & {'VST', 'vistra'}, {'VST', 'vistra'})
+        self.assertNotIn('vst', tokens('vst up; $VST'))
+        self.assertIn('ON', tokens('$ON rallies'))
+        self.assertNotIn('ON', tokens('turn it on', tickers=('ON',)))
+
+
+class CtfidfTest(unittest.TestCase):
+    def test_prefers_distinctive_terms(self):
+        nuclear = [{'nuclear', 'stock', 'smr'}, {'nuclear', 'stock', 'uranium'},
+                   {'nuclear', 'stock', 'smr'}]
+        drugs = [{'obesity', 'stock'}, {'obesity', 'stock', 'glp'}, {'obesity', 'stock'}]
+        noise = [{'stock', 'market'}, {'stock', 'lunch'}]
+        out = ctfidf([nuclear, drugs, noise], top=3, min_docs=2)
+        self.assertEqual(out[0][:2], ['nuclear', 'smr'])
+        self.assertNotIn('uranium', out[0])
+        self.assertEqual(out[1][0], 'obesity')
+        self.assertEqual(out[0][2], 'stock')
+
+    def test_chinese_bigrams_merge_into_phrases(self):
+        docs = [tokens(t) for t in ('数据中心需要核电', '核电公司 数据中心', '数据中心电力')]
+        out, = ctfidf([docs], top=5, min_docs=2)
+        self.assertEqual(out[:2], ['数据中心', '核电'])
+        for part in ('数据', '据中', '中心'):
+            self.assertNotIn(part, out)
+
+    def test_deterministic_ties_and_empty(self):
+        a = ctfidf([[{'b', 'a'}, {'a', 'b'}], [{'c'}, {'c'}]], top=5, min_docs=1)
+        self.assertEqual(a[0], ['a', 'b'])
+        self.assertEqual(ctfidf([[], [set()]], top=3, min_docs=1), [[], []])
+
+
+if __name__ == '__main__':
+    unittest.main()

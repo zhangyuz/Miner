@@ -73,6 +73,10 @@ echo "Miner root: $MINER_ROOT"
 echo "Gemini API key: $(secret_status GEMINI_API_KEY)"
 echo "MCP auth token: $(secret_status MCP_AUTH_TOKEN)"
 echo "MCP cursor secret: $(secret_status MCP_CURSOR_HMAC_SECRET)"
+# Intel variables are optional: without them the matching intel stage stays idle or logs only.
+echo "Intel mail receivers: $(secret_status INTEL_MAIL_RECEIVERS)"
+echo "Intel X accounts: $(secret_status INTEL_X_ACCOUNTS)"
+echo "Anthropic API key: $(secret_status ANTHROPIC_API_KEY)"
 echo ""
 # Validate required environment variables
 echo "🔍 Validating required environment variables..."
@@ -210,6 +214,15 @@ fi
 
 COMPOSE_BAKE=true docker compose --profile trading --project-name miner build ib-gateway trader
 COMPOSE_BAKE=true docker compose --project-name miner up --build -d
+
+# Intel and Qdrant (compose profile "intel": native arm64, build context = repo root, no release
+# dir) are a separate step: when it fails, the services above stay deployed and the script ends with an
+# error. They may also be redeployed on their own at any time (the 17:00 ET daily-chain rule is for full deploys):
+#   cd Deploy && docker compose --env-file "$MINER_ENV" --profile intel up -d --build --no-deps intel qdrant
+if ! COMPOSE_BAKE=true docker compose --project-name miner --profile intel up --build -d --no-deps intel qdrant; then
+    echo "⚠️  intel/qdrant deploy failed; the other services are deployed. Retry with the command above."
+    exit 1
+fi
 
 #set +x
 # The 'set +e' and final cleanup call are no longer needed as the EXIT trap handles the script's conclusion.

@@ -1,0 +1,237 @@
+from __future__ import annotations
+
+import html
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime
+from urllib.parse import urlsplit
+
+from intel.deliver import templates as tpl
+from intel.market_time import new_york
+
+TITLE_CHARS = 120
+TEXT_CHARS = 280
+NAME_CHARS = 40
+MAX_TICKERS = 12
+MAX_URL_CHARS = 2000
+GMAIL_CLIPS_ABOVE_BYTES = 95_000
+SHORTENED = '内容过长，列表已截短。'
+NOTHING = '没有重要事件。'
+SAME_NEWS_OVERLAP = 0.25
+_WEEKDAYS = '一二三四五六日'
+
+_CONTROL_OR_LINE_BREAK = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')
+_C1_ZERO_WIDTH_BIDI_AND_BOM = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
+
+
+@dataclass(frozen=True)
+class Link:
+    name: str
+    url: str = ''
+
+    def __post_init__(self):
+        object.__setattr__(self, 'name', cut(self.name, NAME_CHARS) or '—')
+        object.__setattr__(self, 'url', safe_url(self.url))
+
+
+@dataclass(frozen=True)
+class Block:
+    title: str
+    label: str = ''
+    why: str = ''
+    meta: str = ''
+    url: str = ''
+    tickers: tuple[str, ...] = ()
+    rows: tuple[tuple[str, str], ...] = ()
+    cells: tuple[str, ...] = ()
+    sources: tuple[Link, ...] = ()
+    points: tuple[str, ...] = ()
+    facts: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        object.__setattr__(self, 'url', safe_url(self.url))
+
+
+@dataclass(frozen=True)
+class Section:
+    heading: str = ''
+    blocks: tuple[Block, ...] = ()
+    note: str = ''
+    rows: tuple[tuple[str, str], ...] = ()
+    columns: tuple[str, ...] = ()
+    numbered: bool = False
+    boxed: bool = False
+    left_out: int = 0
+
+
+@dataclass(frozen=True)
+class Rendered:
+    subject: str
+    text: str
+    html: str
+
+
+def _words(text: str) -> set[str]:
+    plain = re.sub(r'https?://\S+', ' ', text.lower())
+    return {*re.findall(r'[a-z0-9]+', plain), *re.findall(r'(?=([\u4e00-\u9fff]{2}))', plain)}
+
+
+def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) -> bool:
+    words = _words(text)
+    return any(words & other and len(words & other) >= overlap * min(len(words), len(other))
+               for other in map(_words, said))
+
+
+def cut(value: str, limit: int) -> str:
+    visible = _C1_ZERO_WIDTH_BIDI_AND_BOM.sub('', value or '')
+    text = ' '.join(_CONTROL_OR_LINE_BREAK.sub(' ', visible).split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
+
+
+def safe_url(url: str) -> str:
+    url = (url or '').strip()
+    if len(url) > MAX_URL_CHARS or not url.isprintable() or ' ' in url:
+        return ''
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return ''
+    return url if parts.scheme.lower() in ('http', 'https') and parts.hostname else ''
+
+
+def time_et(utc: datetime) -> str:
+    return f'{new_york(utc):%m-%d %H:%M} ET'
+
+
+def day_zh(utc: datetime) -> str:
+    day = new_york(utc)
+    return f'{day.month}月{day.day}日 周{_WEEKDAYS[day.weekday()]}'
+
+
+def window_zh(start: datetime, end: datetime) -> str:
+    first, last = new_york(start), new_york(end)
+    day = '今天' if first.date() == last.date() else day_zh(start)
+    return f'{day} {first:%H:%M} 至今天 {last:%H:%M}（美东时间）'
+
+
+def tickers_line(symbols: Sequence[str]) -> str:
+    return ' '.join(f'${s}' for s in symbols[:MAX_TICKERS])
+
+
+def named_cells(columns: Sequence[str], block: Block) -> str:
+    return ' · '.join([block.title, *(f'{name} {cell}' for name, cell in zip(columns[1:], block.cells))])
+
+
+def block_text(block: Block, mark: str = '- ', columns: Sequence[str] = ()) -> list[str]:
+    title = f'{block.label}：{block.title}' if block.label else named_cells(columns, block)
+    origin = ' · '.join(filter(None, [block.meta, *(f'{s.name} {s.url}'.rstrip() for s in block.sources)]))
+    below = [block.why, tickers_line(block.tickers), *(f'{name}：{text}' for name, text in block.rows), origin,
+             *(f'- {point}' for point in block.points)]
+    return [f'{mark}{title} {block.url}'.rstrip(), *(f'  {line}' for line in below if line)]
+
+
+def section_text(section: Section) -> list[str]:
+    heading = [f'【{section.heading}】{section.note}'] if section.heading else []
+    rows = [f'- {name}：{text}' for name, text in section.rows]
+    blocks = [line for n, block in enumerate(section.blocks, 1)
+              for line in block_text(block, f'{n}. ' if section.numbered else '- ', section.columns)]
+    left_out = [f'  另有 {section.left_out} 条未列出'] if section.left_out else []
+    return [*heading, *(rows + blocks or ['  无']), *left_out]
+
+
+def _tag(name: str, style: str, content: str) -> str:
+    return f'<{name} style="{style}">{content}</{name}>\n' if content else ''
+
+
+def _link(text: str, url: str, style: str = tpl.LINK) -> str:
+    text = html.escape(text)
+    return f'<a href="{html.escape(url)}" style="{style}">{text}</a>' if url else text
+
+
+def _rows_html(rows: Sequence[tuple[str, str]]) -> str:
+    return _tag('table', tpl.ROWS, ''.join(
+        f'<tr>{_tag("td", tpl.ROW_LABEL + tpl.LABEL_COLOURS.get(name, tpl.GREY), html.escape(name))}'
+        f'{_tag("td", tpl.ROW_TEXT, html.escape(text))}</tr>' for name, text in rows))
+
+
+def _block_html(block: Block) -> str:
+    origin = ' · '.join(filter(None, [html.escape(block.meta), *(_link(s.name, s.url) for s in block.sources)]))
+    return ''.join([
+        _tag('div', tpl.SMALL, html.escape(block.label)),
+        _tag('div', tpl.TITLE, _link(block.title, block.url, tpl.TITLE_LINK)),
+        _tag('div', tpl.TEXT, html.escape(block.why)),
+        ''.join(_tag('span', tpl.CHIP, html.escape(t)) for t in block.tickers[:MAX_TICKERS]), _rows_html(block.rows),
+        _tag('div', tpl.SMALL, origin),
+        _tag('ul', tpl.POINTS, ''.join(f'<li>{html.escape(p)}</li>' for p in block.points))])
+
+
+def _blocks_html(section: Section) -> str:
+    if section.columns:
+        head = ''.join(_tag('th', tpl.COLUMN, html.escape(c)) for c in section.columns)
+        return _tag('table', tpl.TABLE, f'<tr>{head}</tr>' + ''.join(
+            f'<tr>{_tag("td", tpl.CELL, _block_html(b))}'
+            f'{"".join(_tag("td", tpl.CELL, html.escape(c)) for c in b.cells)}</tr>' for b in section.blocks))
+    if section.numbered:
+        return _tag('table', tpl.TABLE, ''.join(
+            f'<tr>{_tag("td", tpl.NUMBER, str(n))}{_tag("td", tpl.NUMBERED, _block_html(b))}</tr>'
+            for n, b in enumerate(section.blocks, 1)))
+    return ''.join(_tag('div', tpl.ENTRY, _block_html(b)) for b in section.blocks)
+
+
+def _section_html(section: Section) -> str:
+    left_out = f'另有 {section.left_out} 条未列出' if section.left_out else ''
+    content = _rows_html(section.rows) + _blocks_html(section) + _tag('div', tpl.NOTE, left_out)
+    heading = html.escape(section.heading) + (
+        f' <span style="{tpl.NOTE_BESIDE}">{html.escape(section.note)}</span>' if section.note else '')
+    if section.boxed:
+        return _tag('div', tpl.BOX, _tag('div', tpl.BOX_HEADING, heading) + content)
+    return _tag('div', tpl.HEADING, heading) + content
+
+
+@dataclass(frozen=True)
+class _Frame:
+    heading: str
+    meta: str
+    ref: str
+    subject: str
+    badge: str
+    note: str
+
+    def page(self, sections: Sequence[Section], shortened: str = '') -> Rendered:
+        sections = [s for s in sections if s.blocks or s.rows]
+        notes = [*filter(None, [NOTHING if not sections else shortened, self.note]),
+                 f'Miner 情报 · {self.ref} · 只发给本人，请勿转发']
+        body = ''.join([*map(_section_html, sections), *(_tag('div', tpl.NOTE, html.escape(n)) for n in notes)])
+        badge = f'<span style="{tpl.BADGE}">{html.escape(self.badge)}</span> · ' if self.badge else ''
+        lines = [self.heading, ' · '.join(filter(None, [self.badge, self.meta])), '',
+                 *(line for s in sections for line in [*section_text(s), '']), '\n\n'.join(notes), '']
+        return Rendered(self.subject, '\n'.join(lines), tpl.PAGE.substitute(
+            heading=html.escape(self.heading), meta=badge + html.escape(self.meta), body=body))
+
+
+def _importance(section: Section) -> int:
+    return 3 if section.boxed else 2 if section.numbered else 1 if section.columns else 0
+
+
+def _shorter(sections: Sequence[Section]) -> list[Section]:
+    least = min(_importance(s) for s in sections if s.blocks)
+    due = [s for s in sections if _importance(s) == least]
+    explained = any(b.points for s in due for b in s.blocks)
+
+    def halved(section: Section) -> Section:
+        blocks = section.blocks
+        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in blocks)
+                       if explained else blocks[:len(blocks) // 2])
+    return [halved(s) if s in due else s for s in sections]
+
+
+def render(heading: str, meta: str, sections: Sequence[Section], ref: str, *, subject: str = '', badge: str = '',
+           note: str = '') -> Rendered:
+    heading = cut(heading, TITLE_CHARS)
+    frame = _Frame(heading, meta, ref, cut(subject, TITLE_CHARS) or heading, badge, note)
+    page = frame.page(sections)
+    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES and any(s.blocks for s in sections):
+        sections = _shorter(sections)
+        page = frame.page(sections, SHORTENED)
+    return page

@@ -1,0 +1,26 @@
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+NEW_YORK = ZoneInfo('America/New_York')
+
+
+def new_york(utc: datetime) -> datetime:
+    return utc.replace(tzinfo=timezone.utc).astimezone(NEW_YORK)
+
+
+def utc_at(day: date, hhmm: str = '00:00') -> datetime:
+    return datetime.combine(day, time.fromisoformat(hhmm), NEW_YORK).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def previous_weekday(day: date) -> date:
+    return day - timedelta(days={0: 3, 6: 2}.get(day.weekday(), 1))
+
+
+def trade_date(utc: datetime) -> str:
+    return f'{new_york(utc):%Y%m%d}'
+
+
+def day_of(trade_date: str) -> date:
+    return datetime.strptime(trade_date, '%Y%m%d').date()

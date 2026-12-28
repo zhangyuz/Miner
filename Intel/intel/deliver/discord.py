@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+import logging
+import os
+import re
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
+from typing import Protocol
+
+from detonator import DiscordSendResult, send_discord_bot_messages
+from pymongo.database import Database
+
+from intel.config import IntelSettings
+from intel.contracts import (Alert, AlertKind, Brief, Call, Period, RoundResult, Theme, ThemeMetric, ThemeStatus,
+                             utcnow)
+from intel.deliver.brief import DIRECTION_ZH, recent_videos
+from intel.deliver.email import render_breaking
+from intel.deliver.render import block_text
+from intel.health import BOT_TOKEN_ENV as TOKEN_ENV
+from intel.process.breaking import BreakingPayload
+from intel.scoring.calls import STAGE_ZH
+from intel.store import find, get, insert_new, set_fields
+
+log = logging.getLogger(__name__)
+
+LOOKBACK_HOURS = 24
+MAX_POSTS_PER_ROUND = 20
+VIDEOS_SCANNED = 200
+
+GUILD_ENV = 'INTEL_DISCORD_GUILD_ID'
+CHANNELS_ENV = 'INTEL_DISCORD_CHANNELS'
+CHANNELS = ('breaking', 'brief', 'youtube', 'themes', 'calls')
+CHANNEL = 'discord'
+SUPPRESS_EMBEDS = 1 << 2
+POST_FAILED = 'discord_posts: a channel refused a post; see the log'
+
+_CJK_AND_TYPOGRAPHIC_MARKS = r'\u2018-\u201f\u2026\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef'
+_CHINESE_HOST = r'(?:[A-Za-z0-9-]+\.)*[\u4e00-\u9fff][\w-]*(?:\.[\w-]+)+'
+_URL_TEXT = rf'[^\s<>{_CJK_AND_TYPOGRAPHIC_MARKS}]'
+_URL = re.compile(rf'https?://(?:{_CHINESE_HOST}{_URL_TEXT}*|{_URL_TEXT}+)')
+MAX_LINK_CHARS = 1500
+_MARKDOWN = re.compile(r'([\\*_~`|<>\[\]#])')
+
+
+class Post(Protocol):
+    def __call__(self, channel: str, text: str, once: str, parts_done: int = 0) -> DiscordSendResult: ...
+
+
+@dataclass(frozen=True)
+class DiscordConfig:
+    token: str = field(repr=False)
+    guild_id: int
+    channels: Mapping[str, str]
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> DiscordConfig | None:
+        environ = os.environ if environ is None else environ
+        token = environ.get(TOKEN_ENV, '').strip()
+        if not token:
+            return None
+        guild = environ.get(GUILD_ENV, '').strip()
+        if not guild.isdecimal():
+            raise ValueError(f'{GUILD_ENV} must be the numeric id of the server')
+        return cls(token=token, guild_id=int(guild), channels=_parse_channels(environ.get(CHANNELS_ENV, '')))
+
+
+def _parse_channels(raw: str) -> dict[str, str]:
+    out = {}
+    for part in filter(None, (p.strip() for p in raw.split(','))):
+        name, _, channel_id = (x.strip() for x in part.partition('='))
+        if name not in CHANNELS or not channel_id.isdecimal():
+            raise ValueError(f'{CHANNELS_ENV} must be name=<channel id> pairs, names: {", ".join(CHANNELS)}')
+        out[name] = channel_id
+    return out
+
+
+def plain(text: str) -> str:
+    out, end = [], 0
+    for url in _URL.finditer(text):
+        if len(url.group()) > MAX_LINK_CHARS:
+            continue
+        out += [_MARKDOWN.sub(r'\\\1', text[end:url.start()]), f'<{url.group()}>']
+        end = url.end()
+    return ''.join([*out, _MARKDOWN.sub(r'\\\1', text[end:])])
+
+
+def poster(config: DiscordConfig) -> Post:
+    def post(channel: str, text: str, once: str, parts_done: int = 0) -> DiscordSendResult:
+        if channel not in config.channels:
+            return DiscordSendResult(ok=True)
+        return send_discord_bot_messages(
+            text, bot_token=config.token, channel_ids=[config.channels[channel]],
+            message_fields={'allowed_mentions': {'parse': []}, 'flags': SUPPRESS_EMBEDS},
+            once=once, parts_done=parts_done)
+    return post
+
+
+class DiscordSender:
+    channel = CHANNEL
+
+    def __init__(self, config: DiscordConfig, post: Post | None = None):
+        self._post = post or poster(config)
+
+    def send(self, payload: BreakingPayload) -> bool:
+        return self._post('breaking', plain(render_breaking(payload).text), payload.alert_id).ok
+
+
+@dataclass(frozen=True)
+class Message:
+    channel: str
+    kind: AlertKind
+    ref: str
+    text: str
+    parts_done: int = 0
+
+    @property
+    def alert_id(self) -> str:
+        return f'{CHANNEL}:{self.kind.value}:{self.ref}'
+
+
+def _tickers(basket) -> str:
+    return ' '.join(f'${m.symbol}' for m in basket) or '—'
+
+
+def _briefs(db: Database, since: datetime) -> Iterator[Message]:
+    for brief in find(db, Brief, {'created_at': {'$gte': since}}, sort=[('created_at', 1)]):
+        yield Message('brief', AlertKind.BRIEF, f'{brief.kind}:{brief.day}', brief.text)
+
+
+def _videos(db: Database, since: datetime, now: datetime) -> Iterator[Message]:
+    for ref, block in recent_videos(db, since, now, VIDEOS_SCANNED).items():
+        yield Message('youtube', AlertKind.VIDEO, ref, '\n'.join(block_text(replace(block, rows=()))))
+
+
+def _theme_changes(db: Database, since: datetime) -> Iterator[Message]:
+    for theme in find(db, Theme, {'status': ThemeStatus.ACTIVE.value}, sort=[('created_at', 1)]):
+        if theme.created_at and theme.created_at >= since:
+            yield Message('themes', AlertKind.NEW_THEME, theme.theme_id,
+                          f'新主题：{theme.name_zh}（{theme.name_en}）\n{theme.description}\n'
+                          f'篮子 {_tickers(theme.basket)}')
+        days = find(db, ThemeMetric, {'theme_id': theme.theme_id, 'period': Period.DAY.value},
+                    sort=[('ts', -1)], limit=2)
+        if len(days) == 2 and days[0].stage != days[1].stage and days[0].ts >= since - timedelta(days=1):
+            before, after = (STAGE_ZH.get(d.stage, d.stage) for d in reversed(days))
+            yield Message('themes', AlertKind.STAGE_CHANGE, f'{theme.theme_id}:{days[0].ts:%Y%m%d}',
+                          f'{theme.name_zh}：{before} → {after}（{days[0].ts:%m-%d} 收盘）')
+
+
+def _calls(db: Database, since: datetime) -> Iterator[Message]:
+    for call in find(db, Call, {'created_at': {'$gte': since}}, sort=[('created_at', 1), ('theme_id', 1)]):
+        theme = get(db, Theme, theme_id=call.theme_id)
+        lines = [f'{DIRECTION_ZH[call.direction]}：{theme.name_zh if theme else call.theme_id}',
+                 f'分数 {call.score:.2f} · {call.trade_date} 收盘 · 篮子 {_tickers(call.basket)}',
+                 *(f'- {reason}' for reason in call.reasons)]
+        yield Message('calls', AlertKind(call.direction), f'{call.theme_id}:{call.trade_date}', '\n'.join(lines))
+
+
+def _due(db: Database, now: datetime) -> Iterator[Message]:
+    since = now - timedelta(hours=LOOKBACK_HOURS)
+    for messages in (_briefs(db, since), _calls(db, since), _theme_changes(db, since),
+                     _videos(db, since, now)):
+        for message in messages:
+            claim = get(db, Alert, alert_id=message.alert_id)
+            if claim is None:
+                yield message
+            elif claim.status != 'sent':
+                cut_off = claim.parts_sent > 0
+                yield replace(message, text=claim.body, parts_done=claim.parts_sent) if cut_off else message
+
+
+def _post_once(db: Database, message: Message, post: Post, now: datetime) -> bool:
+    insert_new(db, [Alert(alert_id=message.alert_id, kind=message.kind, ref_id=message.ref, created_at=now)])
+    posted = post(message.channel, plain(message.text), message.alert_id, message.parts_done)
+    key = {'alert_id': message.alert_id}
+    if posted.ok:
+        set_fields(db, Alert, key, status='sent', sent_at=now, channels=[CHANNEL], last_error='')
+    else:
+        set_fields(db, Alert, key, status='failed', last_error='post failed', parts_sent=posted.parts_sent,
+                   body=message.text)
+    return posted.ok
+
+
+def run_discord_round(db: Database, _settings: IntelSettings, *, config: DiscordConfig | None = None,
+                      post: Post | None = None, now: datetime | None = None) -> RoundResult:
+    result, now = RoundResult(), now or utcnow()
+    try:
+        config = config or DiscordConfig.from_env()
+    except ValueError as exc:
+        result.fail(f'discord_posts: {exc}')
+        return result
+    if config is None:
+        return result
+    post = post or poster(config)
+    refused: set[str] = set()
+    for message in _due(db, now):
+        if result.saved >= MAX_POSTS_PER_ROUND:
+            break
+        if message.channel in refused or message.channel not in config.channels:
+            continue
+        if _post_once(db, message, post, now):
+            result.saved += 1
+        else:
+            refused.add(message.channel)
+            log.warning('discord channel %s refused %s', message.channel, message.alert_id)
+    if refused:
+        result.fail(POST_FAILED)
+    return result

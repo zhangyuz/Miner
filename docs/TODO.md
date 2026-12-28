@@ -69,6 +69,9 @@ Status: open, parked on 2026-12-12 at the user's request (not to be implemented 
   no separate local and GitHub Pages version any more.
 - Put the market-intelligence page and `/api/v1/intel/*` behind Cloudflare Access (email
   one-time code, free tier); everything else stays public.
+- **Blocking before the tunnel goes live:** replace the intel tripwire (`exposure_tripwire` in
+  `MinerService/minerservice/api/v1/intel.py`, which only checks that the header exists) with Cloudflare
+  Access JWT validation (RS256 vs team certs, aud from env).
 - See `docs/superpowers/specs/2026-12-12-market-intel-and-site-upgrade-design.md` §2.9.
 
 ## US index P/E history follows Gurufocus

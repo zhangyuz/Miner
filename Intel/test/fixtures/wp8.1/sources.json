@@ -1,0 +1,106 @@
+[
+ {
+  "key": "xlist:7000000000000000001",
+  "kind": "x_list",
+  "name": "synthetic mainstream list",
+  "url": "",
+  "enabled": true,
+  "flash": false,
+  "languages": [],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "xlist:7000000000000000002",
+  "kind": "x_list",
+  "name": "synthetic niche list",
+  "url": "",
+  "enabled": true,
+  "flash": false,
+  "languages": [],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "rss:syn_flash",
+  "kind": "rss",
+  "name": "Synthetic Flash Wire",
+  "url": "https://flash.example.com/rss.xml",
+  "enabled": true,
+  "flash": true,
+  "languages": [
+   "en"
+  ],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "rss:syn_markets",
+  "kind": "rss",
+  "name": "Synthetic Markets Daily",
+  "url": "https://markets.example.com/rss",
+  "enabled": true,
+  "flash": false,
+  "languages": [
+   "en"
+  ],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "rss:syn_cn",
+  "kind": "rss",
+  "name": "合成财经快报",
+  "url": "https://cn.example.com/rss.xml",
+  "enabled": true,
+  "flash": false,
+  "languages": [
+   "zh"
+  ],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "rss:syn_power",
+  "kind": "rss",
+  "name": "Synthetic Power Trade Press",
+  "url": "https://power.example.com/feed",
+  "enabled": true,
+  "flash": false,
+  "languages": [
+   "en"
+  ],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "rss:syn_aggr",
+  "kind": "rss",
+  "name": "\"site:wire.example.org\" - Synthetic Aggregator",
+  "url": "https://aggr.example.com/rss/search",
+  "enabled": true,
+  "flash": false,
+  "languages": [
+   "en"
+  ],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "yt:UCsynZhMarkets00000000a1",
+  "kind": "youtube",
+  "name": "合成美股频道",
+  "url": "",
+  "enabled": true,
+  "flash": false,
+  "languages": [
+   "zh"
+  ],
+  "added_at": "2026-12-01T00:00:00"
+ },
+ {
+  "key": "yt:UCsynEnMarkets00000000b2",
+  "kind": "youtube",
+  "name": "Synthetic Markets TV",
+  "url": "",
+  "enabled": true,
+  "flash": false,
+  "languages": [
+   "en"
+  ],
+  "added_at": "2026-12-01T00:00:00"
+ }
+]

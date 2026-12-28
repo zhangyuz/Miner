@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic feed: a -0500 offset date, an undated entry and a future-dated entry. -->
+<rss version="2.0">
+<channel>
+<title>Example Odd Dates</title>
+<link>https://odd.example.org/</link>
+<item>
+<title>Offset dated</title>
+<link>https://odd.example.org/1</link>
+<guid isPermaLink="false">odd-1</guid>
+<pubDate>Sun, 13 Dec 2026 10:00:00 -0500</pubDate>
+</item>
+<item>
+<title>No date at all</title>
+<link>https://odd.example.org/2</link>
+<guid isPermaLink="false">odd-2</guid>
+</item>
+<item>
+<title>From the future</title>
+<link>https://odd.example.org/3</link>
+<guid isPermaLink="false">odd-3</guid>
+<pubDate>Mon, 14 Dec 2026 12:00:00 GMT</pubDate>
+</item>
+</channel>
+</rss>

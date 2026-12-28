@@ -1,0 +1,94 @@
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+DEPLOY = Path(__file__).resolve().parents[2] / 'Deploy'
+
+
+def compose() -> dict:
+    return yaml.safe_load((DEPLOY / 'compose.yaml').read_text(encoding='utf-8'))
+
+
+class ComposeTest(unittest.TestCase):
+    def test_qdrant_is_not_published_on_the_host(self):
+        self.assertNotIn('ports', compose()['services']['qdrant'])
+
+    def test_the_log_of_every_container_stays_below_100_mb(self):
+        for name, service in compose()['services'].items():
+            with self.subTest(name):
+                options = service['logging']['options']
+                self.assertEqual(int(options['max-size'].removesuffix('m')) * int(options['max-file']), 100)
+
+
+ENV_EXAMPLE = DEPLOY / '.env.example'
+INTEL_ENV = ('ANTHROPIC_API_KEY', 'INTEL_X_ACCOUNTS', 'INTEL_MAIL_RECEIVERS', 'INTEL_ALLOWED_HOSTS',
+             'INTEL_DISCORD_BOT_TOKEN', 'INTEL_DISCORD_GUILD_ID', 'INTEL_DISCORD_CHANNELS')
+SHELL_BUILTINS = {'PWD'}
+
+
+def env_names() -> dict[str, str]:
+    lines = ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
+    return dict(line.split('=', 1) for line in lines if line and not line.startswith('#'))
+
+
+class DeployScriptTest(unittest.TestCase):
+    def last_steps(self, failing: str) -> subprocess.CompletedProcess:
+        script = (DEPLOY / 'deploy.sh').read_text(encoding='utf-8')
+        steps = script[script.index('COMPOSE_BAKE=true docker compose --project-name miner up --build -d'):]
+        docker = f'docker() {{ echo "docker $*"; case "$*" in *"{failing}"*) return 17;; esac; }}'
+        return subprocess.run(['bash', '-c', f'set -e\n{docker}\n{steps}'], capture_output=True, text=True, check=False)
+
+    def test_a_failed_intel_step_fails_the_deploy_after_the_other_services_are_up(self):
+        done = self.last_steps('--profile intel')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertLess(done.stdout.index('--project-name miner up --build -d'), done.stdout.index('--profile intel'))
+        self.assertIn('the other services are deployed', done.stdout)
+
+    def test_a_good_deploy_ends_with_success(self):
+        self.assertEqual(self.last_steps('no such step').returncode, 0)
+
+
+class DiscordDeployTest(unittest.TestCase):
+    def bot_loop(self, exits: str) -> str:
+        entry = (DEPLOY / 'intel' / 'docker_entry.sh').read_text(encoding='utf-8')
+        loop = re.search(r'^run_discord_bot\(\) \{.*?^\}', entry, re.S | re.M).group(0)
+        fake = 'python() { read -r code < codes; sed 1d codes > rest; mv rest codes; return "$code"; }'
+        with tempfile.TemporaryDirectory() as work:
+            (Path(work) / 'codes').write_text(exits)
+            return subprocess.run(['bash', '-c', f'set -u; BOT_RETRY_S=0\n{fake}\n{loop}\nrun_discord_bot'],
+                                  cwd=work, capture_output=True, text=True, timeout=60, check=True).stdout
+
+    def test_a_crashed_bot_starts_again_until_it_is_off_for_good(self):
+        for final in ('0', '2'):
+            out = self.bot_loop(f'1\n137\n{final}\n')
+            self.assertEqual((out.count('starting it again'), f'off (exit {final})' in out), (2, True))
+
+    def test_restarting_all_day_stays_below_discords_1000_logins(self):
+        entry = (DEPLOY / 'intel' / 'docker_entry.sh').read_text(encoding='utf-8')
+        pause = int(re.search(r'^BOT_RETRY_S=\$\{BOT_RETRY_S:-(\d+)\}', entry, re.M).group(1))
+        self.assertLess(24 * 3600 / pause, 1000)
+
+    def test_a_dead_bot_does_not_end_the_container(self):
+        entry = (DEPLOY / 'intel' / 'docker_entry.sh').read_text(encoding='utf-8')
+        self.assertIn('run_discord_bot &\nBOT_PID=$!', entry)
+        self.assertIn('wait -n "${PIDS[@]}"', entry)
+
+
+class EnvTemplateTest(unittest.TestCase):
+    def test_every_compose_variable_is_in_the_template(self):
+        used = set(re.findall(r'\$\{([A-Z_][A-Z0-9_]*)', (DEPLOY / 'compose.yaml').read_text(encoding='utf-8')))
+        self.assertEqual(sorted(used - SHELL_BUILTINS - set(env_names())), [])
+
+    def test_intel_variables_are_names_only(self):
+        names = env_names()
+        for name in INTEL_ENV:
+            with self.subTest(name=name):
+                self.assertEqual(names.get(name), '')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import os
+import unittest
+from unittest import mock
+
+import anthropic
+import httpx2
+from anthropic import transform_schema
+from anthropic.types.beta import BetaMessage
+from pydantic import BaseModel
+
+from intel.config import DEFAULTS
+from intel.contracts import LlmUsage
+from intel.llm import claude
+from intel.llm.base import Outcome
+from intel.store import find
+
+from _intel_testdb import IntelDbTestCase
+
+OPUS, HAIKU, FALLBACK = 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-opus-4-8'
+OK, FAILED, RATE_LIMITED, NO_ANSWER = Outcome.OK, Outcome.FAILED, Outcome.RATE_LIMITED, Outcome.NO_ANSWER
+
+
+class Verdict(BaseModel):
+    new_event: bool
+    reason: str
+
+
+VERDICT = '{"new_event": true, "reason": "first report"}'
+
+
+def tokens(given=100, written=50, read=0) -> dict:
+    return {'input_tokens': given, 'output_tokens': written, 'cache_read_input_tokens': read,
+            'cache_creation_input_tokens': 0}
+
+
+def message(content, stop='end_turn', model=OPUS, usage=None) -> dict:
+    return {'id': 'msg_1', 'type': 'message', 'role': 'assistant', 'model': model, 'stop_reason': stop,
+            'content': [{'type': 'text', 'text': content}] if isinstance(content, str) else content,
+            'stop_details': {'type': 'refusal', 'category': 'cyber'} if stop == 'refusal' else None,
+            'usage': usage or tokens()}
+
+
+def reply(*args, **kwargs) -> BetaMessage:
+    return BetaMessage.model_validate(message(*args, **kwargs))
+
+
+def http_error(cls, status: int, kind: str, text='x', headers=None):
+    response = httpx2.Response(status, headers=headers,
+                               request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
+    return cls('error', response=response, body={'type': 'error', 'error': {'type': kind, 'message': text}})
+
+
+TIMEOUT = anthropic.APITimeoutError(request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
+TOO_MANY = http_error(anthropic.RateLimitError, 429, 'rate_limit_error', headers={'retry-after': '120'})
+
+
+class ClaudeTestCase(IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        self.new_client()
+
+    def new_client(self, **caps):
+        limits = DEFAULTS.llm.daily_usd_caps.model_copy(update=caps)
+        settings = DEFAULTS.model_copy(update={'llm': DEFAULTS.llm.model_copy(update={'daily_usd_caps': limits})})
+        with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
+                mock.patch.object(claude.anthropic, 'Anthropic') as built:
+            self.client = claude.ClaudeClient(self.db, settings)
+        self.assertEqual(built.call_args.kwargs, {'max_retries': 0})
+        self.create = built.return_value.beta.messages.create
+
+    def generate(self, purpose='brief', prompt='p'):
+        return self.client.generate(purpose, Verdict, prompt, system='SYS')
+
+    def booked(self) -> list[LlmUsage]:
+        return find(self.db, LlmUsage, {})
+
+
+class GenerateTest(ClaudeTestCase):
+    def test_an_answer_and_what_it_cost(self):
+        self.create.return_value = reply(VERDICT, usage=tokens(1000, 200, read=3000))
+        got = self.generate('breaking_confirm', 'is this new?')
+        self.assertEqual((got.outcome, got.value), (OK, Verdict(new_event=True, reason='first report')))
+        sent = self.create.call_args.kwargs
+        self.assertEqual((sent['model'], sent['fallbacks'], sent['betas'], sent['messages']),
+                         (OPUS, 'default', [claude.FALLBACK_BETA], [{'role': 'user', 'content': 'is this new?'}]))
+        self.assertEqual(sent['system'], [{'type': 'text', 'text': 'SYS', 'cache_control': {'type': 'ephemeral'}}])
+        self.assertEqual(sent['output_config'], {'effort': 'medium', 'format': {'type': 'json_schema',
+                                                                                'schema': transform_schema(Verdict)}})
+        row, = self.booked()
+        self.assertEqual((row.purpose, row.model, row.calls, row.input_tokens, row.cache_read_tokens),
+                         ('breaking_confirm', OPUS, 1, 1000, 3000))
+        self.assertAlmostEqual(row.usd, (1000 * 4 + 200 * 20 + 3000 * 0.2) / 1e6)
+        self.assertAlmostEqual(got.usd, row.usd)
+
+    def test_haiku_is_asked_without_a_fallback(self):
+        self.create.return_value = reply(VERDICT)
+        self.assertEqual(self.generate('day_summary', 'news').outcome, OK)
+        sent = self.create.call_args.kwargs
+        self.assertEqual((sent['model'], {'fallbacks', 'betas'} & set(sent)), (HAIKU, set()))
+
+    def test_an_unusable_answer_is_paid_for_too(self):
+        for n, (content, stop, outcome) in enumerate((('I cannot', 'refusal', Outcome.REFUSED),
+                                                      ('{"new', 'max_tokens', Outcome.TRUNCATED),
+                                                      ('{"reason": 1}', 'end_turn', FAILED)), 1):
+            self.create.return_value = reply(content, stop)
+            got = self.generate()
+            self.assertEqual((got.outcome, got.value, self.booked()[0].calls), (outcome, None, n))
+
+    def test_a_fallback_is_booked_for_each_model(self):
+        parts = [{'type': 'message', 'model': OPUS, **tokens(1000, 100)},
+                 {'type': 'fallback_message', 'model': FALLBACK, **tokens(1200, 300)}]
+        content = [{'type': 'text', 'text': 'I cannot'},
+                   {'type': 'fallback', 'from': {'model': OPUS}, 'to': {'model': FALLBACK},
+                    'trigger': {'type': 'refusal', 'category': None}}, {'type': 'text', 'text': VERDICT}]
+        self.create.return_value = reply(content, model=FALLBACK, usage={**tokens(2200, 400), 'iterations': parts})
+        got = self.generate()
+        self.assertEqual((got.outcome, got.model, got.usage.input_tokens), (OK, FALLBACK, 2200))
+        self.assertEqual({r.model: (r.input_tokens, r.output_tokens, r.calls) for r in self.booked()},
+                         {OPUS: (1000, 100, 1), FALLBACK: (1200, 300, 0)})
+        self.assertAlmostEqual(got.usd, sum(r.usd for r in self.booked()))
+
+    def test_a_lost_answer_is_booked_at_the_most_it_can_cost(self):
+        self.new_client(brief=0.5)
+        self.create.side_effect = TIMEOUT
+        prompt = '英伟达' * 500
+        got = self.generate(prompt=prompt)
+        self.assertEqual((got.outcome, got.error), (NO_ANSWER, 'connection error: APITimeoutError'))
+        self.assertGreaterEqual(got.usd, (len(prompt.encode()) * 4 + claude.MAX_TOKENS['brief'] * 20) / 1e6)
+        self.assertEqual([(r.calls, r.estimated_calls, r.usd) for r in self.booked()], [(0, 1, got.usd)])
+        self.generate()
+        self.assertEqual((self.generate().outcome, self.create.call_count), (Outcome.OVER_BUDGET, 2))
+
+    def test_a_refused_request_costs_nothing(self):
+        credit = 'Your credit balance is too low to access the Anthropic API.'
+        for error, outcome, part in (
+                (http_error(anthropic.BadRequestError, 400, 'invalid_request_error'), FAILED,
+                 '400 invalid_request_error'),
+                (http_error(anthropic.RequestTooLargeError, 413, 'request_too_large'), FAILED, '413'),
+                (http_error(anthropic.BadRequestError, 400, 'invalid_request_error', credit), NO_ANSWER,
+                 'no API credits'),
+                (http_error(anthropic.APIStatusError, 402, 'billing_error'), NO_ANSWER, 'no API credits'),
+                (http_error(anthropic.AuthenticationError, 401, 'authentication_error'), NO_ANSWER, '401'),
+                (http_error(anthropic.InternalServerError, 500, 'api_error'), NO_ANSWER, '500 api_error')):
+            self.create.side_effect = error
+            got = self.generate()
+            self.assertEqual((got.outcome, self.booked()), (outcome, []))
+            self.assertIn(part, got.error)
+
+    def test_a_rate_limit_holds_back_every_request_to_the_model(self):
+        self.create.side_effect = TOO_MANY
+        self.assertEqual([self.generate().outcome, self.generate('theme_name').outcome], [RATE_LIMITED] * 2)
+        self.create.assert_called_once()
+
+    def test_nothing_is_sent_without_a_key_or_a_budget_or_a_known_purpose(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.client = claude.ClaudeClient(self.db, DEFAULTS)
+        self.assertEqual((self.client.available, self.generate().outcome), (False, Outcome.UNAVAILABLE))
+        self.new_client(brief=0)
+        self.assertEqual(self.generate().outcome, Outcome.OVER_BUDGET)
+        with self.assertRaises(ValueError):
+            self.generate('gossip')
+        self.create.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

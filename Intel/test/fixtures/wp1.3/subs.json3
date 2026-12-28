@@ -1,0 +1,6 @@
+{"wireMagic": "pb3", "events": [
+ {"tStartMs": 0, "dDurationMs": 9000, "id": 1, "wpWinPosId": 1, "wsWinStyleId": 1},
+ {"tStartMs": 80, "dDurationMs": 2960, "wWinId": 1, "segs": [{"utf8": "Chip", "acAsrConf": 0}, {"utf8": " stocks", "tOffsetMs": 80}, {"utf8": " rallied"}]},
+ {"tStartMs": 2310, "dDurationMs": 730, "wWinId": 1, "aAppend": 1, "segs": [{"utf8": "\n"}]},
+ {"tStartMs": 3040, "dDurationMs": 2000, "wWinId": 1, "segs": [{"utf8": "on"}, {"utf8": " export"}, {"utf8": " news "}]}
+]}

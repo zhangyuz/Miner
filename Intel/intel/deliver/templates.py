@@ -1,0 +1,42 @@
+from string import Template
+
+INK, GREY, LINE, RED = '#1f2328', '#6b7280', '#eceef1', '#b91c1c'
+LABEL_COLOURS = {'看多': '#15803d', '看空': RED, '分歧': '#b45309'}
+
+PAGE = Template(f"""\
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>$heading</title></head>
+<body style="margin:0;background:#f3f4f6;color:{INK};\
+font-family:-apple-system,'PingFang SC','Microsoft YaHei',Helvetica,Arial,sans-serif">
+<div style="max-width:640px;margin:0 auto;background:#ffffff;padding:18px 16px 24px">
+<div style="font-size:21px;font-weight:700;line-height:1.4">$heading</div>
+<div style="font-size:12px;color:{GREY};margin-top:2px">$meta</div>
+$body</div>
+</body>
+</html>
+""")
+
+TABLE = 'width:100%;border-collapse:collapse'
+HEADING = f'margin:26px 0 4px;font-size:17px;font-weight:700;border-bottom:2px solid {INK};padding-bottom:4px'
+BOX = 'background:#fff7ed;border-radius:8px;padding:10px 14px;margin-top:14px'
+BOX_HEADING = 'font-size:13px;font-weight:700;color:#c2410c'
+BADGE = f'color:{RED};font-weight:700'
+ENTRY = 'padding:8px 0'
+NUMBER = f'vertical-align:top;width:22px;padding:10px 0;color:{GREY};font-size:14px;border-bottom:1px solid {LINE}'
+NUMBERED = f'padding:10px 0;border-bottom:1px solid {LINE}'
+COLUMN = f'text-align:left;font-size:12px;font-weight:400;color:{GREY};padding:4px 8px 4px 0'
+CELL = f'vertical-align:top;font-size:13px;padding:8px 8px 8px 0;border-top:1px solid {LINE}'
+TITLE = 'font-size:15px;font-weight:600;line-height:1.45'
+TEXT = 'font-size:14px;line-height:1.55;margin-top:2px'
+SMALL = f'font-size:12px;color:{GREY};margin-top:3px'
+NOTE = f'font-size:12px;color:{GREY};margin-top:12px'
+NOTE_BESIDE = f'font-size:12px;font-weight:400;color:{GREY}'
+CHIP = ('display:inline-block;background:#eef4ff;color:#0b4fb3;font-size:12px;border-radius:4px;'
+        'padding:0 6px;margin:4px 4px 0 0')
+ROWS = 'border-collapse:collapse;margin-top:6px'
+ROW_LABEL = 'vertical-align:top;white-space:nowrap;font-size:13px;font-weight:600;padding:3px 12px 3px 0;color:'
+ROW_TEXT = 'font-size:14px;line-height:1.55;padding:3px 0'
+POINTS = 'margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:#374151'
+LINK = 'color:#0969da;text-decoration:none'
+TITLE_LINK = f'color:{INK};text-decoration:underline;text-decoration-color:#c4c9d0'

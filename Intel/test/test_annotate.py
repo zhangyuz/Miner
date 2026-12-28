@@ -1,0 +1,167 @@
+from __future__ import annotations
+
+import json
+import unittest
+from datetime import timedelta
+from pathlib import Path
+from threading import Barrier
+from unittest import mock
+
+from intel.contracts import Annotation, Item, utcnow
+from intel.llm.base import LlmResult, Outcome, TokenUsage
+from intel.process import annotate
+from intel.process.annotate import (MAX_ATTEMPTS, MAX_TEXT_CHARS, annotation_input, run_annotate_round,
+                                    validate_tickers)
+from intel.process.tickers import Linker, build_dictionary
+from intel.store import find, get, save_items
+
+from _fake_llm import FakeLLM
+from _intel_testdb import IntelDbTestCase
+
+UNIVERSE = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2' / 'universe_snapshot.json'
+
+
+def linker() -> Linker:
+    return build_dictionary([{'ticker': t, 'name': n} for t, n in json.loads(UNIVERSE.read_text())['rows']])
+
+
+def out(**changes) -> dict:
+    return {'lang': 'en', 'market_relevant': True, 'event_type': 'product', 'stance': 'bullish', 'is_fact': True,
+            'breaking_candidate': False, 'summary_zh': '合成：示例摘要。', 'entities': [], 'tickers': [], **changes}
+
+
+def annotation(*symbols, **changes) -> Annotation:
+    return Annotation.model_validate({**out(**changes), 'model': 'm', 'annotated_at': utcnow(), 'tickers': [
+        {'symbol': s, 'source': 'llm', 'stance': None} for s in symbols]})
+
+
+def item(item_id, minutes_ago=0, text='Synthetic post about chips', **fields) -> Item:
+    now = utcnow()
+    return Item(**{'item_id': item_id, 'kind': {'x': 'tweet', 'rss': 'news'}[item_id.split(':')[0]],
+                   'source_key': 'x:someone',
+                   'author': 'someone', 'published_at': now - timedelta(minutes=minutes_ago), 'fetched_at': now,
+                   'linked_at': now, 'text': text, **fields})
+
+
+def llm(output=None, match='', **options) -> FakeLLM:
+    return FakeLLM({'generate': {'annotate': [{'match': match, 'output': output or out()}]}}, **options)
+
+
+class TickerHintTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.linker = linker()
+
+    def test_which_hints_of_the_model_become_tickers(self):
+        for ann, by_rule, expected in (
+                (annotation('NVDA', 'FAKEX', entities=['英伟达', '苹果', 'Trump']), (), ['NVDA', 'AAPL']),
+                (annotation('TSLA', market_relevant=False, entities=['苹果']), (), ['TSLA']),
+                (annotation('SUI'), (), []), (annotation('SUI'), ['SUI'], ['SUI'])):
+            self.assertEqual([m.symbol for m in validate_tickers(ann, self.linker, by_rule)], expected)
+
+    def test_long_text_is_cut(self):
+        long = item('x:1', text='字' * (MAX_TEXT_CHARS + 1))
+        got = annotation_input(long).text
+        self.assertEqual(got.count('字'), MAX_TEXT_CHARS)
+        self.assertIn(f'[cut: first {MAX_TEXT_CHARS} of {MAX_TEXT_CHARS + 1} characters]', got)
+
+
+class RoundTest(IntelDbTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.linker = linker()
+
+    def run_round(self, client):
+        return run_annotate_round(self.db, client, self.linker)
+
+    def item(self, item_id) -> Item:
+        return get(self.db, Item, item_id=item_id)
+
+    def attempts(self) -> dict[str, int]:
+        return {i.item_id: i.ann_attempts for i in find(self.db, Item, {})}
+
+    def test_an_annotation_and_its_tickers_are_saved_at_once(self):
+        save_items(self.db, [item('x:1', tickers=['TSLA'])])
+        client = llm(out(tickers=[{'symbol': 'NVDA', 'stance': 'bullish'}]))
+        self.assertEqual([self.run_round(client).saved for _ in range(2)], [1, 0])
+        got = self.item('x:1')
+        self.assertEqual((got.ann.summary_zh, got.ann.model, got.tickers),
+                         ('合成：示例摘要。', 'fake-llm', ['TSLA', 'NVDA']))
+        self.assertEqual([(t.symbol, t.source, t.stance) for t in got.ann.tickers], [('NVDA', 'llm', 'bullish')])
+        self.assertEqual(len(client.requests), 1)
+
+    def test_an_item_the_model_cannot_annotate_is_given_up(self):
+        for name, client in (('refused', llm(refuse=['annotate'])), ('truncated', llm(truncate=['annotate'])),
+                             ('failed', llm(out(lang=None))), ('empty summary_zh', llm(out(summary_zh='  ')))):
+            with self.subTest(name):
+                self.db.intel_item.delete_many({})
+                save_items(self.db, [item('x:1')])
+                rounds = [self.run_round(client) for _ in range(MAX_ATTEMPTS + 2)]
+                self.assertEqual({(r.ok, r.saved) for r in rounds}, {(True, 0)})
+                self.assertEqual((self.item('x:1').ann_attempts, len(client.requests)), (MAX_ATTEMPTS, MAX_ATTEMPTS))
+                self.assertIn(name, self.item('x:1').ann_error)
+
+    def test_a_lost_answer_costs_no_attempt(self):
+        save_items(self.db, [item('x:lost', text='lost'), item('x:good', 1, text='good')])
+        for _ in range(MAX_ATTEMPTS + 1):
+            self.assertTrue(self.run_round(llm(lost=['lost'])).ok)
+            save_items(self.db, [item(f'x:{self.db.intel_item.count_documents({})}', text='good')])
+        self.assertEqual(self.attempts()['x:lost'], 0)
+        self.assertEqual((self.run_round(llm()).ok, self.item('x:lost').ann is None), (True, False))
+
+    def test_a_rejected_request_costs_an_attempt_only_when_others_are_answered(self):
+        save_items(self.db, [item('x:bad', text='bad'), item('x:good', 1, text='good')])
+        client = llm(match='good')
+        self.assertEqual((self.run_round(client).ok, self.attempts()), (True, {'x:bad': 1, 'x:good': 0}))
+        result = self.run_round(client)
+        self.assertEqual((result.errors, self.attempts()['x:bad']), (['fake: no fixture for annotate'], 1))
+
+    def test_an_outage_ends_the_round(self):
+        save_items(self.db, [item(f'x:{n}', n) for n in range(5)])
+        client = llm(match='never')
+        with mock.patch.object(annotate, 'AT_ONCE', 2):
+            self.assertFalse(self.run_round(client).ok)
+        self.assertEqual((len(client.requests), set(self.attempts().values())), (2, {0}))
+
+    def test_a_limit_keeps_the_rest_for_the_next_round(self):
+        save_items(self.db, [item(f'x:{n}', n) for n in range(4)])
+        for client, note, saved in ((llm(over_budget=['annotate']), 'over_budget', 0),
+                                    (llm(available=False), 'unavailable', 0),
+                                    (llm(rate_limit_after=1), 'rate_limited', 1), (llm(), None, 3)):
+            with mock.patch.object(annotate, 'AT_ONCE', 2):
+                result = self.run_round(client)
+            self.assertEqual((result.ok, result.skipped, result.saved),
+                             (True, [f'{note}; the rest waits for the next round'] if note else [], saved))
+        self.assertEqual(set(self.attempts().values()), {0})
+
+    def test_what_is_annotated_and_the_newest_first(self):
+        save_items(self.db, [
+            item('x:ok', 1), item('x:blank', text=' \n\t '), item('x:old', 60 * 24 * 15),
+            item('x:unlinked', linked_at=None), item('rss:titled', text=' ', title='Headline only'),
+            item('x:done', ann=annotation()), item('x:maxed', ann_attempts=MAX_ATTEMPTS), item('x:late', 9)])
+        for expected in ({'rss:titled', 'x:ok'}, {'x:late'}, set()):
+            before = {i.item_id for i in find(self.db, Item, {'ann': None})}
+            with mock.patch.object(annotate, 'ITEMS_PER_ROUND', 2):
+                self.run_round(llm())
+            self.assertEqual(before - {i.item_id for i in find(self.db, Item, {'ann': None})}, expected)
+
+    def test_items_are_annotated_side_by_side(self):
+        save_items(self.db, [item(f'x:{n}', n) for n in range(4)])
+        together = Barrier(4)
+
+        def generate(purpose, schema, prompt, *, system):
+            together.wait(timeout=30)
+            return LlmResult(Outcome.OK, schema.model_validate(out()), 'm', usage=TokenUsage())
+        self.assertEqual(self.run_round(mock.Mock(generate=generate)).saved, 4)
+
+    def test_without_the_ticker_universe_nothing_is_asked(self):
+        save_items(self.db, [item('x:1')])
+        client = llm()
+        result = run_annotate_round(self.db, client, Linker([('AAPL', 'Apple Inc.')]))
+        self.assertIn('universe', result.errors[0])
+        self.assertEqual(client.requests, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

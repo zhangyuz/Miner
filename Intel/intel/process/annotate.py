@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+import logging
+from collections.abc import Collection, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from functools import partial
+from itertools import batched
+
+from pymongo.database import Database
+
+from intel.contracts import Annotation, Item, MentionSource, RoundResult, TickerMention, utcnow
+from intel.llm.base import MUST_WAIT, LLMClient, LlmResult, Outcome
+from intel.llm.prompts import ANNOTATE_SYSTEM, annotate_user
+from intel.llm.schemas import AnnotationOut, to_annotation
+from intel.process import ticker_data
+from intel.process.stories import refresh_story
+from intel.process.tickers import MIN_UNIVERSE, Linker
+from intel.store import add_to_set, find, set_fields
+
+log = logging.getLogger(__name__)
+
+ITEMS_PER_ROUND = 100
+AT_ONCE = 8
+MAX_ATTEMPTS = 3
+MAX_TEXT_CHARS = 6000
+MAX_AGE_DAYS = 14
+ERROR_CHARS = 300
+
+
+def annotation_input(item: Item) -> Item:
+    if len(item.text) <= MAX_TEXT_CHARS:
+        return item
+    cut = (f'{item.text[:MAX_TEXT_CHARS]}\n'
+           f'[cut: first {MAX_TEXT_CHARS} of {len(item.text)} characters]')
+    return item.model_copy(update={'text': cut})
+
+
+def validate_tickers(ann: Annotation, linker: Linker,
+                     rule_tickers: Collection[str] = ()) -> list[TickerMention]:
+    """The stoplist comes first: ``SPX``, ``NASDAQ``, ``TRUMP`` and ``POWELL`` would become SPXC, NDAQ, DJT and POWL."""
+    out: dict[str, TickerMention] = {}
+    rule = set(rule_tickers)
+    for hint in ann.tickers:
+        symbol = linker.canonical(hint.symbol) or linker.lookup_name(hint.symbol)
+        if not symbol or symbol in out:
+            continue
+        risky = {hint.symbol, symbol} & (ticker_data.SYMBOL_STOPLIST | ticker_data.CRYPTO_COLLISIONS)
+        if risky and symbol not in rule:
+            continue
+        out[symbol] = TickerMention(symbol=symbol, source=MentionSource.LLM, stance=hint.stance)
+    if ann.market_relevant:
+        for name in ann.entities:
+            symbol = linker.lookup_name(name)
+            if symbol and symbol not in out:
+                out[symbol] = TickerMention(symbol=symbol, source=MentionSource.LLM)
+    return list(out.values())
+
+
+def _eligible(now: datetime) -> dict:
+    return {'ann': None,
+            'linked_at': {'$ne': None},
+            'ann_attempts': {'$lt': MAX_ATTEMPTS},
+            'published_at': {'$gte': now - timedelta(days=MAX_AGE_DAYS)},
+            '$or': [{'text': {'$regex': r'\S'}}, {'title': {'$regex': r'\S'}}]}
+
+
+def _ask(client: LLMClient, item: Item) -> LlmResult[AnnotationOut]:
+    return client.generate('annotate', AnnotationOut, annotate_user(annotation_input(item)), system=ANNOTATE_SYSTEM)
+
+
+def _record_failure(db: Database, item: Item, error: str) -> None:
+    attempts = item.ann_attempts + 1
+    set_fields(db, Item, {'item_id': item.item_id}, ann_attempts=attempts, ann_error=error[:ERROR_CHARS])
+    if attempts >= MAX_ATTEMPTS:
+        log.warning('annotate: %s gave up after %d attempts: %s', item.item_id, attempts, error)
+
+
+def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) -> None:
+    mentions = validate_tickers(ann, linker, item.tickers)
+    key = {'item_id': item.item_id}
+    if mentions:
+        add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
+        if item.story_id:
+            refresh_story(db, item.story_id)
+    set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), ann_error='')
+
+
+def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[AnnotationOut]) -> bool:
+    if not answer.ok:
+        _record_failure(db, item, f'{answer.outcome}: {answer.error}')
+        return False
+    try:
+        ann = to_annotation(answer.value, model=answer.model, now=utcnow())
+    except ValueError as exc:
+        _record_failure(db, item, f'unusable output: {exc}')
+        return False
+    _save_annotation(db, linker, item, ann)
+    return True
+
+
+def _stopped(answers: Sequence[LlmResult], result: RoundResult) -> bool:
+    limits = {a.outcome for a in answers if a.outcome in MUST_WAIT}
+    for outcome in limits:
+        result.skip(f'{outcome}; the rest waits for the next round')
+    outage = not limits and not any(a.answered for a in answers)
+    if outage:
+        result.fail(answers[0].error)
+    return bool(limits) or outage
+
+
+def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> RoundResult:
+    result = RoundResult()
+    if len(linker.symbols) < MIN_UNIVERSE:
+        result.fail(f'ticker universe has {len(linker.symbols)} symbols (< {MIN_UNIVERSE}); nothing annotated')
+        return result
+    waiting = find(db, Item, _eligible(utcnow()), sort=[('published_at', -1)], limit=ITEMS_PER_ROUND)
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        for items in batched(waiting, AT_ONCE):
+            answers = list(pool.map(partial(_ask, client), items))
+            stopped = _stopped(answers, result)
+            for item, answer in zip(items, answers, strict=True):
+                if answer.answered or (answer.outcome is Outcome.FAILED and not stopped):
+                    result.saved += _save(db, linker, item, answer)
+            if stopped:
+                break
+    return result

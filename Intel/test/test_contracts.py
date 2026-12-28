@@ -1,0 +1,152 @@
+import unittest
+from datetime import datetime
+
+from pydantic import ValidationError
+
+from intel.contracts import (Alert, BasketMember, Call, Item, RoundResult, Story, Theme,
+                             ThemeMetric, TickerMention, alert_id, new_theme_id, utcnow)
+
+T0 = datetime(2026, 12, 13, 15, 0)
+
+
+def item(**kw):
+    base = dict(item_id='x:1', kind='tweet', source_key='xlist:L1', published_at=T0,
+                fetched_at=T0, text='hello')
+    base.update(kw)
+    return Item(**base)
+
+
+def theme(**kw):
+    base = dict(theme_id=new_theme_id(), name_zh='核电', name_en='Nuclear', first_seen=T0,
+                last_active=T0)
+    base.update(kw)
+    return Theme(**base)
+
+
+def story(**kw):
+    base = dict(story_id='st_000000000001', first_seen=T0, last_seen=T0, item_count=1,
+                author_count=1, source_kinds=['x_list'])
+    base.update(kw)
+    return Story(**base)
+
+
+def call(**kw):
+    base = dict(theme_id=new_theme_id(), trade_date='20261211', as_of=T0, created_at=T0,
+                direction='rise', score=0.8,
+                stage='emerging', reasons=['attention accelerating'], contributions={'attn': 0.5},
+                basket=[BasketMember(symbol='OKLO', weight=0.25)])
+    base.update(kw)
+    return Call(**base)
+
+
+class ContractsTest(unittest.TestCase):
+    def test_a_round_with_an_error_is_not_ok_and_names_it_once(self):
+        result = RoundResult()
+        result.skip('one list')
+        self.assertTrue(result.ok)
+        result.fail('X is down')
+        result.fail('X is down')
+        self.assertEqual((result.ok, result.errors, result.skipped), (False, ['X is down'], ['one list']))
+
+    def test_aware_datetime_becomes_naive_utc(self):
+        it = item(published_at='2026-12-13T10:00:00-05:00')
+        self.assertEqual(it.published_at, datetime(2026, 12, 13, 15, 0))
+        self.assertIsNone(it.published_at.tzinfo)
+
+    def test_item_kind_must_match_prefix(self):
+        with self.assertRaises(ValidationError):
+            item(item_id='x:1', kind='news')
+        with self.assertRaises(ValidationError):
+            item(item_id='foo', kind='news')
+        for item_id, kind in [('x:1', 'tweet'), ('yt:abc', 'video'), ('rss:ab12', 'news'),
+                              ('gdelt:ab12', 'news')]:
+            self.assertEqual(item(item_id=item_id, kind=kind).kind, kind)
+
+    def test_extra_field_rejected(self):
+        with self.assertRaises(ValidationError):
+            item(bogus=1)
+
+    def test_symbol_normalized(self):
+        self.assertEqual(TickerMention(symbol=' $brk.b ', source='cashtag').symbol, 'BRK.B')
+        for bad in ('TOOLONGXX', '1ABC', ''):
+            with self.assertRaises(ValidationError):
+                TickerMention(symbol=bad, source='cashtag')
+
+    def test_theme_merge_state(self):
+        with self.assertRaises(ValidationError):
+            theme(status='merged')
+        with self.assertRaises(ValidationError):
+            theme(status='active', merged_into=new_theme_id())
+        target = new_theme_id()
+        self.assertEqual(theme(status='merged', merged_into=target).merged_into, target)
+
+    def test_basket_rules(self):
+        with self.assertRaises(ValidationError):
+            BasketMember(symbol='OKLO', weight=0.3)
+        with self.assertRaises(ValidationError):
+            theme(basket=[BasketMember(symbol='OKLO', weight=0.2),
+                          BasketMember(symbol='oklo', weight=0.1)])
+        five = [BasketMember(symbol=s, weight=0.25) for s in ('A', 'B', 'C', 'D', 'E')]
+        with self.assertRaises(ValidationError):
+            theme(basket=five)
+        self.assertEqual(len(theme(basket=five[:4]).basket), 4)
+
+    def test_story_rules(self):
+        with self.assertRaises(ValidationError):
+            story(first_seen=T0, last_seen=datetime(2026, 12, 13, 14, 0))
+        primary = new_theme_id()
+        with self.assertRaises(ValidationError):
+            story(primary_theme_id=primary, secondary_theme_ids=[primary])
+
+    def test_call_needs_reason_and_basket(self):
+        with self.assertRaises(ValidationError):
+            call(reasons=[])
+        with self.assertRaises(ValidationError):
+            call(basket=[])
+        with self.assertRaises(ValidationError):
+            call(trade_date='2026-12-13')
+        self.assertEqual(call().direction, 'rise')
+
+    def test_utcnow_is_naive_and_millisecond(self):
+        now = utcnow()
+        self.assertIsNone(now.tzinfo)
+        self.assertEqual(now.microsecond % 1000, 0)
+
+    def test_theme_cannot_merge_into_itself_or_end_before_start(self):
+        tid = new_theme_id()
+        with self.assertRaises(ValidationError):
+            theme(theme_id=tid, status='merged', merged_into=tid)
+        with self.assertRaises(ValidationError):
+            theme(first_seen=T0, last_active=datetime(2026, 12, 13, 14, 0))
+
+    def test_metric_ts_aligned_to_period(self):
+        tid = new_theme_id()
+        ThemeMetric(theme_id=tid, period='hour', ts=datetime(2026, 12, 13, 15, 0))
+        ThemeMetric(theme_id=tid, period='day', ts=datetime(2026, 12, 11))
+        with self.assertRaises(ValidationError):
+            ThemeMetric(theme_id=tid, period='hour', ts=datetime(2026, 12, 13, 15, 7, 3))
+        with self.assertRaises(ValidationError):
+            ThemeMetric(theme_id=tid, period='day', ts=datetime(2026, 12, 11, 15, 0))
+
+    def test_alert_claim_before_send(self):
+        a = Alert(alert_id=alert_id('breaking', 'st_1'), kind='breaking', ref_id='st_1',
+                  created_at=T0)
+        self.assertEqual(a.alert_id, 'breaking:st_1')
+        self.assertEqual(a.status, 'pending')
+        self.assertIsNone(a.sent_at)
+        with self.assertRaises(ValidationError):
+            Alert(alert_id='x', kind='breaking', ref_id='st_1', created_at=T0, status='sent')
+
+    def test_story_merged_into(self):
+        live = story()
+        self.assertIsNone(live.merged_into)
+        gone = story(item_count=0, author_count=0, merged_into='st_aaaaaaaaaaaa')
+        self.assertEqual(gone.merged_into, 'st_aaaaaaaaaaaa')
+        with self.assertRaises(ValidationError):
+            story(item_count=0, author_count=0)
+        with self.assertRaises(ValidationError):
+            story(story_id=live.story_id, merged_into=live.story_id)
+
+
+if __name__ == '__main__':
+    unittest.main()

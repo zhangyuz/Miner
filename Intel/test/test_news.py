@@ -14,7 +14,9 @@ from intel import sources
 from intel.config import DEFAULTS
 from intel.contracts import Item, Source
 from intel.ingest import news
+from intel.ingest._archive import NOT_KEPT_NOTE
 from intel.ingest.news import FAILING_NOTE_HOURS, MAX_ENTRY_AGE_DAYS, entries_to_items, parse_feed, run_news_round
+from intel.originals import Original, Reading
 from intel.store import find
 
 from _intel_testdb import IntelDbTestCase
@@ -121,13 +123,76 @@ class RoundTest(IntelDbTestCase):
 
     def run_at(self, hours=0.0):
         now = NOW + timedelta(hours=hours)
-        return run_news_round(self.db, DEFAULTS, self.fetch, now)
+        return run_news_round(self.db, DEFAULTS, self.fetch, lambda: now)
 
     def test_an_entry_is_saved_once(self):
         self.add('first', fixture('rss_basic.xml'))
         self.add('second', fixture('rss_basic.xml'))
         self.assertEqual([self.run_at().saved for _ in range(2)], [3, 0])
         self.assertEqual({i.source_key for i in find(self.db, Item, {})}, {'rss:first'})
+
+    def test_the_archive_keeps_every_entry_in_full(self):
+        long = '长' * 3000
+        self.add('first', feed(entry('Old', NOW - timedelta(days=60)), entry('ACME Stock Price & Latest News'),
+                               f'{entry("Long news")}<description>&lt;p&gt;{long}&lt;/p&gt;</description>'
+                               '<author>Jane Doe</author><link>https://www.example.com/a</link>',
+                               '<title>No id</title>', '<title>From the future</title><guid>f</guid>'
+                               '<pubDate>Fri, 01 Jan 2027 00:00:00 GMT</pubDate>'))
+        self.run_at()
+        kept = {o.title: o for o in find(self.db, Original, {})}
+        self.assertEqual(set(kept), {'Old', 'ACME Stock Price & Latest News', 'Long news', 'No id', 'From the future'})
+        got, item = kept['Long news'], find(self.db, Item, {'title': 'Long news'})[0]
+        self.assertEqual((got.item_id, got.text, got.author, got.author_name, got.url, got.published_at,
+                          got.fetched_at),
+                         (item.item_id, long, 'example.com', 'Jane Doe', 'https://www.example.com/a', NOW, NOW))
+        self.assertEqual((got.raw['summary'], got.raw['published']),
+                         (f'<p>{long}</p>', 'Sun, 13 Dec 2026 15:00:00 GMT'))
+        self.assertEqual((kept['No id'].published_at, kept['From the future'].published_at),
+                         (None, datetime(2027, 1, 1)))
+
+    def test_an_entry_is_known_from_the_moment_its_own_feed_was_read(self):
+        for slug in ('first', 'second'):
+            self.add(slug, feed(entry(f'The {slug}', NOW + timedelta(minutes=2))))
+        times = iter(NOW + timedelta(minutes=m) for m in (0, 1, 3))
+        run_news_round(self.db, DEFAULTS, self.fetch, lambda: next(times))
+        for model in (Original, Item):
+            self.assertEqual({o.title: o.fetched_at for o in find(self.db, model, {})},
+                             {'The first': NOW + timedelta(minutes=1), 'The second': NOW + timedelta(minutes=3)})
+        self.assertEqual({r.source_key: r.until for r in find(self.db, Reading, {})},
+                         {'rss:first': NOW + timedelta(minutes=1), 'rss:second': NOW + timedelta(minutes=3)})
+
+    def test_an_entry_that_cannot_be_archived_does_not_stop_the_feed(self):
+        self.add('first', feed(entry('Odd news'), entry('Good news')))
+        keep = news.entry_original
+
+        def refuse_the_odd_one(read, *args):
+            if read.title == 'Odd news':
+                raise ValueError('synthetic')
+            return keep(read, *args)
+        with mock.patch.object(news, 'entry_original', refuse_the_odd_one):
+            result = self.run_at()
+        self.assertEqual((result.ok, result.saved, result.skipped), (True, 2, [NOT_KEPT_NOTE]))
+        self.assertEqual([o.title for o in find(self.db, Original, {})], ['Good news'])
+
+    def test_a_publisher_address_that_is_none_does_not_stop_the_feed(self):
+        self.add('first', feed(entry('Odd news') + '<source url="http://[x">Wire</source>', entry('Good news')))
+        self.assertEqual((self.run_at().errors, self.db.intel_original.count_documents({})), ([], 2))
+
+    def test_a_corrected_headline_is_kept_beside_the_first_one(self):
+        for hours, title in ((0, 'Fed cuts'), (1, 'Fed cuts'), (2, 'Fed holds')):
+            self.add('first', feed(entry('x').replace('<title>x', f'<title>{title}'))) if not hours else \
+                self.bodies.update(first=feed(entry('x').replace('<title>x', f'<title>{title}')))
+            self.run_at(hours)
+        self.assertEqual([(o.title, o.fetched_at) for o in find(self.db, Original, {}, sort=[('fetched_at', 1)])],
+                         [('Fed cuts', NOW), ('Fed holds', NOW + timedelta(hours=2))])
+
+    def test_only_a_successful_reading_counts_as_one(self):
+        self.add('first', feed(entry('news')))
+        self.run_at()
+        self.bodies['first'] = ConnectionError('down')
+        self.run_at(0.5)
+        self.assertEqual([(r.source_key, r.since, r.until) for r in find(self.db, Reading, {})],
+                         [('rss:first', NOW, NOW)])
 
     def test_a_feed_is_asked_at_its_own_interval(self):
         self.add('slow', feed())

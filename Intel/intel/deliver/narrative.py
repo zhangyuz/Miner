@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from itertools import count
@@ -89,7 +88,7 @@ def _retold(block: Block, line: EntryLine | None) -> Block:
     if line is None:
         return block
     return replace(block, title=cut(line.headline_zh, HEADLINE_CHARS) or block.title,
-                   why=cut(line.line_zh, LINE_CHARS) or block.why, points=())
+                   why=cut(line.line_zh, LINE_CHARS) or block.why, points=() if line.line_zh.strip() else block.points)
 
 
 def retell(heading: str, sections: Sequence[Section], client: LLMClient) -> tuple[list[Section], bool]:
@@ -101,8 +100,10 @@ def retell(heading: str, sections: Sequence[Section], client: LLMClient) -> tupl
            if (title := cut(t.headline_zh, HEADLINE_CHARS))][:MAX_TOP]
     if not top:
         return list(sections), False
-    times, numbers = Counter(e.number for e in answer.entries), count(1)
-    lines = {e.number: e for e in answer.entries if times[e.number] == 1}
+    lines, numbers = {e.number: e for e in answer.entries}, count(1)
+    if len(lines) < len(answer.entries):
+        log.warning('brief headlines not joined: the answer repeats a number')
+        lines = {}
     return [Section(f'先看这 {len(top)} 条', tuple(top), boxed=True),
             *(replace(s, blocks=tuple(_retold(b, lines.get(next(numbers))) for b in s.blocks)) if s.numbered else s
               for s in sections)], True

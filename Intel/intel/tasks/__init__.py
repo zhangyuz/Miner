@@ -13,6 +13,7 @@ from intel.health import CHECK_MINUTES
 from intel.tasks import ingest, media, process
 
 GDELT_TIME_UTC = '06:00'
+BACKUP_HOUR_UTC = 7
 THEME_METRICS_MINUTES = 60
 DISCORD_POST_MINUTES = 5
 EVENING_RUN_EVERY = timedelta(minutes=30)
@@ -90,6 +91,8 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         _every('intel-video-speech', media.listen_to_videos, c.youtube_minutes),
         _every('intel-enrich', process.enrich, c.enrich_minutes),
         Entry('intel-gdelt', ingest.collect_gdelt, UtcCrontab(hour=gdelt.hour, minute=gdelt.minute),
+              DAILY_EXPIRES.total_seconds()),
+        Entry('intel-backup', media.back_up, UtcCrontab(hour=BACKUP_HOUR_UTC, minute=0),
               DAILY_EXPIRES.total_seconds()),
         _every('intel-annotate', process.annotate, c.annotate_minutes),
         _every('intel-assign-themes', process.assign_themes, c.assign_minutes),

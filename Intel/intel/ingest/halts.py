@@ -24,6 +24,11 @@ def is_halt(entry) -> bool:
     return 'ndaq_reasoncode' in entry
 
 
+def halt_key(entry) -> str:
+    symbol, day, time = (entry.get(f'ndaq_{name}', '').strip() for name in ('issuesymbol', 'haltdate', 'halttime'))
+    return f'nasdaq-halt:{symbol}:{day}:{time.split(".")[0]}'
+
+
 def halt_item(entry, source: Source, now: datetime) -> Item | None:
     code = entry['ndaq_reasoncode'].strip()
     reason = _COMPANY_REASONS.get(code)
@@ -33,7 +38,7 @@ def halt_item(entry, source: Source, now: datetime) -> Item | None:
     exchange = entry['ndaq_market'].strip()
     day, time = entry['ndaq_haltdate'].strip(), entry['ndaq_halttime'].strip().split('.')[0]
     halted = datetime.strptime(f'{day} {time}', '%m/%d/%Y %H:%M:%S').replace(tzinfo=_ET)
-    return Item(item_id='rss:' + hashlib.sha1(f'nasdaq-halt:{symbol}:{day}:{time}'.encode()).hexdigest(),
+    return Item(item_id='rss:' + hashlib.sha1(halt_key(entry).encode()).hexdigest(),
                 kind=ItemKind.NEWS, source_key=source.key, author='nasdaqtrader.com',
                 published_at=min(halted.astimezone(timezone.utc).replace(tzinfo=None), now), fetched_at=now,
                 title=f'Trading halt: {name} (${symbol}), {reason}',

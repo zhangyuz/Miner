@@ -115,6 +115,11 @@ Read-only CLIs that do not load the model (`python -m intel.sources ...`) may us
 | `/home/miner/intel/celerybeat-schedule` | intel-data | beat state |
 | `/home/miner/intel/x_accounts.db` | intel-data | twscrape account pool (`INTEL_X_POOL_DB`) |
 | `/home/miner/models/fastembed` | intel-models | embedding model files (`INTEL_EMBED_CACHE_DIR`) |
+| `/home/miner/backups` | `~/miner-data/backups/intel` on the host | a copy of all `intel_*` collections every night (07:00 UTC) |
+
+The backup keeps 14 nights and the first night of every month, and is read back before it replaces anything. Each file is
+the BSON of one collection, so one night is restored with
+`mongorestore --gzip --db mongogo --collection intel_item <night>/intel_item.bson.gz` (one call per collection).
 
 ## Reaching Qdrant
 

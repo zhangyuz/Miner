@@ -21,6 +21,7 @@ from intel.ingest import x
 from intel.ingest.x import (ACCOUNT_ENTRY_NOTE, DISABLED, LIST_FAILED_NOTE, TWEET_SKIPPED_NOTE, collect_list, make_api,
                             parse_accounts, run_x_round, sync_accounts, tweet_authors, tweet_to_items)
 from intel.ingest.x_query import OPERATION, PINNED, query_id_in_use
+from intel.originals import Original, Reading
 from intel.store import find, get, upsert
 
 import _x_graphql as gql
@@ -220,6 +221,37 @@ class RoundTest(RoundTestCase):
         self.assertEqual((self.cursor(), self.cursor(SECOND_KEY)), ('12', '12'))
         self.assertEqual(set(self.in_pool()), {'burner_one', 'burner_two'})
 
+    def test_the_archive_keeps_a_tweet_with_its_author_and_its_counts(self):
+        self.add_list()
+        quoting = gql.page([gql.entry(gql.tweet(12, quoted=gql.tweet(5, 'synth_gamma')))])
+        with mock.patch.object(x, 'tweet_to_items', side_effect=ValueError('synthetic')):
+            self.run_round({FIRST: [quoting]})
+        kept = {o.item_id: o for o in find(self.db, Original, {})}
+        self.assertEqual(set(kept), {'x:12', 'x:5'})
+        got = kept['x:12']
+        self.assertEqual((got.source_key, got.author, got.author_name, got.author_id, got.text, got.published_at),
+                         ('x:synth_alpha', 'synth_alpha', got.raw['user']['displayname'], got.raw['user']['id_str'],
+                          got.raw['rawContent'], got.raw['date']))
+        self.assertLessEqual({'likeCount', 'viewCount', 'links', 'media', 'quotedTweetIdStr'}, got.raw.keys())
+        self.assertNotIn('quotedTweet', got.raw)
+        self.assertEqual([r.source_key for r in find(self.db, Reading, {})], [FIRST_KEY])
+
+    def test_an_odd_tweet_is_archived_too_and_does_not_block_the_list(self):
+        self.add_list(cursor='10')
+        nameless, huge = gql.tweet(13), gql.tweet(12, 'synth_beta')
+        read = x.collect_list
+
+        async def odd(*args):
+            got = await read(*args)
+            got.new[0].user.displayname, got.new[1].likeCount = None, 2 ** 70
+            return got
+        with mock.patch.object(x, 'collect_list', odd):
+            result = self.run_round({FIRST: [gql.page([gql.entry(nameless), gql.entry(huge)])]})
+        self.assertEqual((result.ok, result.saved, self.cursor()), (True, 2, '13'))
+        kept = {o.item_id: o for o in find(self.db, Original, {})}
+        self.assertEqual(kept['x:13'].author_name, '')
+        self.assertIn(str(2 ** 70), kept['x:12'].raw['json'])
+
     def test_a_failing_list_keeps_its_cursor_and_does_not_stop_the_others(self):
         self.add_list(cursor='3')
         self.add_list(SECOND_KEY)
@@ -270,10 +302,12 @@ class RoundTest(RoundTestCase):
 
     def test_more_new_tweets_than_the_limit_are_noted(self):
         self.add_list(cursor='1000')
+        self.run_round({FIRST: [[1000]]})
         with mock.patch.object(x, 'PAGE_LIMIT', 2):
             result = self.run_round({FIRST: [[1010, 1009], [1008]]})
         self.assertEqual((result.ok, result.saved, self.cursor()), (True, 2, '1010'))
         self.assertIn('page limit 2 reached before the cursor', result.skipped[0])
+        self.assertEqual(len(find(self.db, Reading, {})), 2)
 
     def test_the_time_limit_ends_the_round(self):
         self.add_list()

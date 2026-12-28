@@ -21,3 +21,4 @@ def chain_new_videos(_db: Database, result: RoundResult) -> None:
 summarize_videos = stage_task('media.summarize_videos', 'video_summaries', run_video_summaries)
 listen_to_videos = stage_task('media.listen_to_videos', 'video_speech',
                               late('intel.ingest.listening:run_listening_round'), chain_new_videos)
+back_up = stage_task('media.back_up', 'backup', late('intel.backup:run_backup_round'))

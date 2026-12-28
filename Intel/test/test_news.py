@@ -348,7 +348,8 @@ class RoundTest(IntelDbTestCase):
         self.add('basic', fixture('rss_basic.xml'))
         limit = CFG.failing_note_hours
         self.run_at(0)
-        self.assertEqual(self.run_at(limit - 0.1).skipped, [])
+        half_a_second = 0.5 / 3600
+        self.assertEqual(self.run_at(limit - half_a_second).skipped, [])
         notes = self.run_at(limit).skipped
         named = [slug for slug in ('down', 'gone', 'basic') if f' {slug} ' in ' '.join(notes)]
         self.assertEqual(named, ['down', 'gone'])
@@ -389,6 +390,18 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(self.run_at(hours).skipped, [])
         self.recover('slow')
         self.assertEqual([self.run_at(hours + late).skipped for late in (0.1, 0.5, 0.6)], [[], [], []])
+
+    def test_the_time_of_an_outage_does_not_count_for_a_slow_feed_that_failed_before_it(self):
+        hours = CFG.failing_note_hours + 1
+        self.add_every(60 * hours, 'slow')
+        self.add_every(5, 'basic')
+        self.refuse('slow')
+        self.run_at(0)
+        self.refuse('basic')
+        self.run_at(5 / 60)
+        self.run_at(hours)
+        self.recover('basic')
+        self.assertEqual(self.run_at(hours + 5 / 60).skipped, [])
 
     def test_one_failed_request_is_not_a_failing_feed(self):
         self.add('daily', requests.ConnectionError('connection refused'))

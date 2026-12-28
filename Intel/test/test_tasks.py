@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from celery.schedules import crontab
 from minerworkers import app
@@ -425,13 +425,14 @@ class StageRunnerTest(IntelDbTestCase):
         enrich.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
 
     def test_new_videos_are_summarized_right_away(self):
-        for saved, chained in ((2, 1), (0, 0)):
+        for saved, chained in ((1, 1), (0, 0)):
             with patch('intel.tasks._stage.stage_db', return_value=self.db), \
                     patch.object(ingest, 'run_youtube_round', return_value=RoundResult(saved=saved)), \
                     patch.object(process.enrich, 'apply_async') as enrich, \
                     patch.object(media.summarize_videos, 'apply_async') as summarize:
                 ingest.collect_youtube()
-            self.assertEqual((enrich.call_count, summarize.call_count), (chained, chained))
+            self.assertEqual(enrich.call_args_list, summarize.call_args_list)
+            self.assertEqual(summarize.call_args_list, [call(expires=600)] * chained)
 
     def test_the_summary_task_runs_its_stage(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \

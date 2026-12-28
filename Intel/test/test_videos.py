@@ -82,6 +82,12 @@ class SummaryTest(IntelDbTestCase):
         self.assertLess(len(text), CFG.max_transcript_chars + 500)
         self.assertIn('cut off', text)
 
+    def test_a_transcript_that_fits_is_read_whole(self):
+        self.add('one', transcript='字' * CFG.max_transcript_chars)
+        client = Client(answer())
+        self.run_round(client)
+        self.assertTrue(client.asked[0][1].endswith('字' * CFG.max_transcript_chars))
+
     def test_only_recent_videos_with_a_transcript_of_enabled_channels(self):
         self.add('old', hours=24 * CFG.max_age_days + 1)
         self.add('pending', status=YoutubeStatus.PENDING, transcript='')

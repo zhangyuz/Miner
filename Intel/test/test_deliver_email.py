@@ -550,7 +550,7 @@ class CollectTest(IntelDbTestCase):
         self.assertIn(('晚到的视频', '晚到摘要'), [(v.title, v.summary) for v in brief.videos])
 
     def test_a_full_summary_is_listed_once_in_the_brief_after_it_was_written(self):
-        published = _at('2026-12-06T15:00:00')
+        published = _at('2026-12-09T20:00:00')
         insert_new(self.db, [YoutubeVideo(video_id='late2', channel_id='UCx', title='迟到的完整摘要',
                                           url='https://www.youtube.com/watch?v=late2', published_at=published,
                                           summary_zh='全文', summarized_at=_at('2026-12-10T02:00:00'))])

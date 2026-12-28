@@ -18,6 +18,7 @@ from minerservice.ws.connection_manager_v2 import WebSocketConnectionManager
 from minerservice.ws.room_manager import RoomManager
 
 NOON = datetime(2026, 12, 28, 17, 0, tzinfo=timezone.utc)
+NO_ZONE = re.compile(r'datetime\.((now|today)\(\s*(tz=)?(None)?\s*\)|utcnow\(|fromtimestamp\((?![^\n]*,))')
 UTC_TEXT = r'^\d{4}-\d\d-\d\dT[\d:.]+\+00:00$'
 
 
@@ -36,7 +37,7 @@ class ClockTest(unittest.TestCase):
     def test_an_epoch_in_seconds_or_milliseconds_is_the_same_moment(self):
         for epoch in (NOON.timestamp(), str(int(NOON.timestamp())), NOON.timestamp() * 1000):
             self.assertEqual(epoch_text(epoch), '2026-12-28T17:00:00+00:00')
-        for unknown in (None, 0, 'soon'):
+        for unknown in (None, 0, 'soon', 'nan', float('inf'), '1e17', 10 ** 400, [], -1e30):
             self.assertRegex(epoch_text(unknown), UTC_TEXT)
 
     def test_a_time_stored_before_this_rule_is_read_as_local(self):
@@ -45,7 +46,10 @@ class ClockTest(unittest.TestCase):
 
     def test_no_code_writes_a_time_without_its_zone(self):
         for path in Path(minerservice.__file__).parent.rglob('*.py'):
-            self.assertIsNone(re.search(r'datetime\.(now|utcnow)\(\s*\)', path.read_text()), path)
+            self.assertIsNone(NO_ZONE.search(path.read_text()), path)
+        for relapse in ('datetime.now()', 'datetime.now(\n)', 'datetime.now(tz=None)', 'datetime.utcnow()',
+                        'datetime.today()', 'datetime.fromtimestamp(ts)', 'datetime.fromtimestamp(int(ts) / 1000)'):
+            self.assertIsNotNone(NO_ZONE.search(relapse), relapse)
 
 
 class StoredTimesTest(unittest.IsolatedAsyncioTestCase):

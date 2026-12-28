@@ -14,6 +14,8 @@ from fake_embedder import FakeEmbedder
 
 S1, S2, S3, S6 = (story_id_for(f'x:{n}') for n in (1, 2, 3, 6))
 NEAR_BOTH = vec((0, 0.65), (1, 0.75))
+LIKE_FIRST = at_cos(0, 1, 0.8)
+NEAR_BOTH_ALIKE = at_cos(0, 1, 0.95)
 
 
 class ClusterTest(IndexTestCase):
@@ -58,10 +60,10 @@ class ClusterTest(IndexTestCase):
 
     def test_an_item_near_two_stories_merges_them_into_the_older_one(self):
         self.add('x:1', e(0))
-        self.add('x:6', e(1), minutes=5)
+        self.add('x:6', LIKE_FIRST, minutes=5, story_id=S6)
         self.cluster()
         set_fields(self.db, Story, {'story_id': S6}, breaking=True, title_zh='突发')
-        self.add('x:8', NEAR_BOTH, minutes=7)
+        self.add('x:8', NEAR_BOTH_ALIKE, minutes=7)
         self.cluster()
         self.assertEqual({self.story_of(f'x:{n}') for n in (1, 6, 8)}, {S1})
         self.assertEqual({p['story_id'] for p in self.payload(self.vectors.items, 'item_id').values()}, {S1})
@@ -69,11 +71,19 @@ class ClusterTest(IndexTestCase):
         self.assertEqual((winner.item_count, winner.breaking, winner.title_zh), (3, True, '突发'))
         self.assertEqual((loser.merged_into, loser.item_count, loser.source_kinds), (S1, 0, []))
 
-    def test_stories_are_not_merged_beyond_the_window(self):
+    def test_an_item_near_two_different_events_joins_the_nearer_one_and_merges_nothing(self):
         self.add('x:1', e(0))
-        self.add('x:2', e(1), minutes=50 * 60)
+        self.add('x:6', e(1), minutes=5)
         self.cluster()
-        self.add('x:3', NEAR_BOTH, minutes=30 * 60)
+        self.add('x:8', NEAR_BOTH, minutes=7)
+        self.cluster()
+        self.assertEqual([self.story_of(f'x:{n}') for n in (1, 6, 8)], [S1, S6, S6])
+
+    def test_stories_are_not_merged_beyond_the_window(self):
+        self.add('x:1', NEAR_BOTH_ALIKE)
+        self.add('x:2', LIKE_FIRST, minutes=50 * 60)
+        self.cluster()
+        self.add('x:3', NEAR_BOTH_ALIKE, minutes=30 * 60)
         self.cluster()
         self.assertEqual((self.story_of('x:3'), self.story_of('x:2')), (S1, S2))
 
@@ -103,9 +113,9 @@ class CrashTest(IndexTestCase):
         self.db.intel_story.delete_many({})
         for n, vector, fields in ((1, e(0), {'tickers': ['NVDA']}), (2, at_cos(0, 5, 0.9), {}),
                                   (3, e(0), {'retweeted_id': 'x:1'}),
-                                  (4, e(4), {}), (5, None, {'text': ''}), (6, e(1), {}),
+                                  (4, e(4), {}), (5, None, {'text': ''}), (6, LIKE_FIRST, {'story_id': S6}),
                                   (7, e(1), {'retweeted_id': 'x:6'}),
-                                  (8, NEAR_BOTH, {})):
+                                  (8, NEAR_BOTH_ALIKE, {})):
             self.add(f'x:{n}', vector, minutes=n, **fields)
 
     def cluster(self, crash_at=0):

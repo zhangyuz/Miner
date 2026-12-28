@@ -42,6 +42,8 @@
   package `minerservice/watchlist`.
 
 ## Minors: delivery
+- A digest may come shortly before the close report, whose time depends on the bars. Holding digests back until it is out
+  could mean hours without one.
 - A story whose judgment keeps failing is asked about up to 30 times in two hours.
 - While the model is down, one event that fell into two stories can alert twice (at most 3 unconfirmed alerts an hour).
 - After Discord was off for more than an hour, switching it on can mail "down" and then "recovered".

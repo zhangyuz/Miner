@@ -70,10 +70,12 @@ class DigestTest(NewsTestCase):
                 self.assertEqual(self.sent_at(now, now - 9 * HOUR), expected)
 
     def test_a_report_that_is_out_holds_no_digest_back(self):
-        now = datetime.fromisoformat('2026-12-09 20:45') + 5 * HOUR
-        for ref, fields, expected in (('close:2026-12-09', {}, 1), ('close:2026-12-08', {}, 0),
-                                      ('close:2026-12-09', {'status': 'failed', 'mailed_to': []}, 0)):
-            with self.subTest(ref=ref, **fields):
+        for hhmm, ref, fields, expected in (
+                ('20:45', 'close:2026-12-09', {}, 1), ('20:45', 'close:2026-12-08', {}, 0),
+                ('20:45', 'close:2026-12-09', {'status': 'failed', 'mailed_to': []}, 0),
+                ('09:00', 'premarket:2026-12-09', {}, 1), ('09:00', 'close:2026-12-09', {}, 0)):
+            with self.subTest(at=hhmm, ref=ref, **fields):
+                now = datetime.fromisoformat(f'2026-12-09 {hhmm}') + 5 * HOUR
                 self.db.intel_alert.delete_many({})
                 self.mailed(now - 2 * HOUR, kind=AlertKind.BRIEF, ref=ref, **fields)
                 self.news('降息', at=now - MINUTE)

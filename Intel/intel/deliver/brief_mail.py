@@ -73,7 +73,7 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
     sections, written = retell(heading, collect(db, settings, start, now), client)
     if not written:
         result.skip(NARRATIVE_NOTE)
-    summary = day_summary(db, client, now) if kind == 'close' else None
+    summary = day_summary(db, client, now, result) if kind == 'close' else None
     if summary:
         sections = [summary, *(s for s in sections if not s.boxed)]
     rendered = render(heading, window_zh(start, now), sections, f'brief:{kind}:{day}')

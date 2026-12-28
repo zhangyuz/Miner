@@ -1,6 +1,7 @@
 """- Not ``messages.parse()``: it raises on a refusal or a cut answer before ``stop_reason`` and the usage can be read.
 - Requests that cost money are sent once, because the API has no idempotency key. After a lost reply a conservative
   estimate is booked, so that the daily caps keep binding.
+- A reply that is no message comes back as text, as None or without a usage, or raises a ``ValueError``.
 - Haiku rejects ``fallbacks``.
 - ``budget_tokens`` and disabled thinking are 400s on Haiku and Opus 5.5.
 """
@@ -45,6 +46,7 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 REQUEST_OVERHEAD_TOKENS = 64
 _REJECTED = (400, 413, 422)
+_LOST = (anthropic.APIConnectionError, ValueError, AttributeError)
 
 
 def _system(text: str) -> list[dict]:
@@ -110,7 +112,7 @@ def _without_credits(exc: anthropic.APIStatusError) -> bool:
     return exc.type == 'billing_error' or 'credit balance is too low' in str(exc.body).lower()
 
 
-def _api_failure(exc: anthropic.AnthropicError) -> tuple[Outcome, str]:
+def _api_failure(exc: Exception) -> tuple[Outcome, str]:
     if isinstance(exc, (anthropic.RateLimitError, anthropic.OverloadedError)):
         return Outcome.RATE_LIMITED, f'{exc.status_code} {exc.type or ""}'.strip()
     if isinstance(exc, anthropic.APIStatusError):
@@ -164,7 +166,8 @@ class ClaudeClient:
         fallback = {} if model == HAIKU else {'betas': [FALLBACK_BETA], 'fallbacks': 'default'}
         try:
             message = self._sdk.beta.messages.create(**params, **fallback, timeout=TIMEOUT_S[purpose])
-        except anthropic.APIConnectionError as exc:
+            used = _usage_by_model(message.usage, model)
+        except _LOST as exc:
             usd = quota.record(self._db, purpose, model, _upper_bound_usage(params), calls=1, now=now, estimated=True)
             outcome, error = _api_failure(exc)
             log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd)
@@ -175,7 +178,7 @@ class ClaudeClient:
             log.warning('llm %s on %s: %s', purpose, model, error)
             return LlmResult(outcome, model=model, error=error)
         usage, usd = TokenUsage(), 0.0
-        for i, (ran, part) in enumerate(_usage_by_model(message.usage, model).items()):
+        for i, (ran, part) in enumerate(used.items()):
             usage += part
             usd += quota.record(self._db, purpose, ran, part, calls=int(i == 0), now=now)
         outcome, value, error = _classify(message, schema)

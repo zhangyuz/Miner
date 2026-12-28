@@ -44,9 +44,9 @@ def llm(*answers, **kwargs) -> FakeLLM:
                    **kwargs)
 
 
-def ann(*, relevant=True, candidate=True, summary='摘要') -> Annotation:
+def ann(*, relevant=True, candidate=True, summary='摘要', at=T0) -> Annotation:
     return Annotation(lang='en', market_relevant=relevant, event_type='central_bank', stance='neutral', is_fact=True,
-                      breaking_candidate=candidate, summary_zh=summary, model='fake', annotated_at=T0)
+                      breaking_candidate=candidate, summary_zh=summary, model='fake', annotated_at=at)
 
 
 class BreakingTestCase(IntelDbTestCase):
@@ -177,6 +177,31 @@ class TestRule(BreakingTestCase):
             self.go(client, minute)
             self.assertEqual(client.calls, calls, minute)
             self.story(posts, sid)
+
+    def test_another_marked_post_in_a_rejected_story_is_judged(self):
+        def marked(minute):
+            return self.item('wire', minute, ann=ann(at=T0 + timedelta(minutes=minute)), text=f'news of {minute}')
+        client = llm(('news of 30', YES), ('', NO))
+        sid = self.story([marked(0)])
+        for minute, calls, posts in ((5, 1, [self.item('chat', 6)]), (10, 1, [marked(12)]), (15, 2, []), (20, 2, [marked(30)]),
+                                     (31, 3, [])):
+            self.go(client, minute)
+            self.assertEqual(client.calls, calls, minute)
+            self.story(posts, sid)
+        payload, = self.sender.sent
+        self.assertEqual([i.text for i in payload.items], ['news of 30'])
+
+    def test_marked_posts_are_judged_only_so_often(self):
+        sid, client = self.story([self.item('wire', 0, ann=ann())]), llm(('', NO))
+        for n in range(1, MAX_JUDGMENTS_PER_STORY + 3):
+            self.go(client, 5 * n)
+            self.story([self.item('wire', 5 * n + 1, ann=ann(at=T0 + timedelta(minutes=5 * n + 1)))], sid)
+        self.assertEqual(client.calls, MAX_JUDGMENTS_PER_STORY)
+
+    def test_an_alert_about_a_post_of_no_market_relevance_shows_nothing_older(self):
+        alert = Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0, since=T0)
+        old, new = self.item('old', -60, ann=ann()), self.item('new', 0, ann=ann(relevant=False))
+        self.assertEqual([event_posts(alert, posts) for posts in ([old, new], [old])], [[new], [old]])
 
     def test_a_flash_alert_shows_the_flash_and_names_it_as_the_trigger(self):
         for name, minutes in (('nothing else', []), ('an old burst', [-200, -199, -198]), ('chatter', [-49, -48, -46])):

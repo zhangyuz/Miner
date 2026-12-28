@@ -41,7 +41,9 @@ def _due(alerts: Sequence[Alert], since: datetime, settings: IntelSettings, now:
 
 
 def _told(db: Database, mails: Sequence[Alert], start: datetime, now: datetime) -> str:
-    briefs = [cut(b.text, BRIEF_CHARS) for b in find(db, Brief, {'created_at': {'$gte': start}})]
+    mailed = {m.ref_id for m in mails}
+    briefs = [cut(b.text, BRIEF_CHARS) for b in find(db, Brief, {'created_at': {'$gte': start}})
+              if f'{b.kind}:{b.day}' in mailed]
     breaking = [f'{s.title_zh}：{s.breaking_what}' for alert, s in breaking_events(db, start, now) if _mailed(alert)]
     return '\n'.join([*briefs, *breaking, *(m.body for m in mails if m.kind == AlertKind.DIGEST)])
 
@@ -68,10 +70,10 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, s
     insert_new(db, [digest])
     events = _write(client, news, _told(db, mails, start, now), result)
     outcome = ({'body': '\n'.join(map('：'.join, events.rows))} if events else
-               {'status': 'failed', 'last_error': NOTHING})
+               {'status': 'failed', 'last_error': (result.skipped or [NOTHING])[0]})
     set_fields(db, Alert, {'alert_id': digest.alert_id}, **outcome)
     if events:
-        sections = [events, *filter(None, [day_summary(db, client, now)])]
+        sections = [events, *filter(None, [day_summary(db, client, now, result)])]
         at = f'{new_york(now):%H:%M}'
         deliver(db, digest, render(f'新闻速递 · {day_zh(now)} {at}', window_zh(since, now), sections,
                                    f'digest:{new_york(now):%Y-%m-%d} {at}'), sender, result)

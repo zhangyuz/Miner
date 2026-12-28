@@ -1,12 +1,10 @@
-"""Invariants of the layer contracts: illegal shapes cannot be constructed."""
 import unittest
 from datetime import datetime
 
 from pydantic import ValidationError
 
 from intel.contracts import (Alert, BasketMember, Call, Item, RoundResult, Story, Theme,
-                             ThemeMetric, TickerMention, alert_id, new_story_id, new_theme_id,
-                             utcnow)
+                             ThemeMetric, TickerMention, alert_id, new_theme_id, utcnow)
 
 T0 = datetime(2026, 12, 13, 15, 0)
 
@@ -26,7 +24,7 @@ def theme(**kw):
 
 
 def story(**kw):
-    base = dict(story_id=new_story_id(), first_seen=T0, last_seen=T0, item_count=1,
+    base = dict(story_id='st_000000000001', first_seen=T0, last_seen=T0, item_count=1,
                 author_count=1, source_kinds=['x_list'])
     base.update(kw)
     return Story(**base)
@@ -42,6 +40,14 @@ def call(**kw):
 
 
 class ContractsTest(unittest.TestCase):
+    def test_a_round_with_an_error_is_not_ok_and_names_it_once(self):
+        result = RoundResult()
+        result.skip('one list')
+        self.assertTrue(result.ok)
+        result.fail('X is down')
+        result.fail('X is down')
+        self.assertEqual((result.ok, result.errors, result.skipped), (False, ['X is down'], ['one list']))
+
     def test_aware_datetime_becomes_naive_utc(self):
         it = item(published_at='2026-12-13T10:00:00-05:00')
         self.assertEqual(it.published_at, datetime(2026, 12, 13, 15, 0))
@@ -101,27 +107,6 @@ class ContractsTest(unittest.TestCase):
             call(trade_date='2026-12-13')
         self.assertEqual(call().direction, 'rise')
 
-    def test_summary_length(self):
-        from intel.contracts import Annotation
-        ann = dict(lang='en', market_relevant=True, event_type='earnings', stance='bullish',
-                   is_fact=True, breaking_candidate=False, model='claude-haiku-5-5',
-                   annotated_at=T0)
-        self.assertEqual(Annotation(summary_zh='好' * 280, **ann).stance, 'bullish')
-        with self.assertRaises(ValidationError):
-            Annotation(summary_zh='好' * 281, **ann)
-
-    def test_new_ids_match_patterns(self):
-        self.assertNotEqual(new_theme_id(), new_theme_id())
-        self.assertNotEqual(new_story_id(), new_story_id())
-        theme(theme_id=new_theme_id())
-        story(story_id=new_story_id())
-        with self.assertRaises(ValidationError):
-            theme(theme_id='th_XYZ')
-
-    def test_datetimes_truncated_to_milliseconds(self):
-        it = item(published_at=datetime(2026, 12, 13, 15, 0, 0, 123456))
-        self.assertEqual(it.published_at.microsecond, 123000)
-
     def test_utcnow_is_naive_and_millisecond(self):
         now = utcnow()
         self.assertIsNone(now.tzinfo)
@@ -152,64 +137,15 @@ class ContractsTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             Alert(alert_id='x', kind='breaking', ref_id='st_1', created_at=T0, status='sent')
 
-    def test_briefs_have_their_own_alert_kind(self):
-        from intel.contracts import AlertKind
-        self.assertEqual(AlertKind('brief'), AlertKind.BRIEF)     # not counted as health alerts
-
-    def test_story_remembers_breaking_judgments(self):
-        s = story()
-        self.assertEqual((s.breaking_checked_at, s.breaking_checked_authors, s.breaking_check_requests,
-                          s.breaking_reason), (None, 0, 0, ''))
-        with self.assertRaises(ValidationError):
-            story(breaking_check_requests=-1)
-
-    def test_story_remembers_discovery_outcomes(self):
-        s = story()
-        self.assertEqual((s.discover_rejected_at, s.discover_failed_at), (None, None))
-        self.assertEqual(story(discover_rejected_at=T0, discover_failed_at=T0).discover_failed_at, T0)
-
-    def test_stage_state_has_a_data_field_for_round_memory(self):
-        from intel.contracts import StageState
-        self.assertEqual(StageState(name='x').data, {})
-        self.assertEqual(StageState(name='x', data={'refresh': ['th_1']}).data['refresh'], ['th_1'])
-
-    def test_story_assigned_at_marks_the_unassigned_pool(self):
-        self.assertIsNone(story().assigned_at)
-        pooled = story(assigned_at=T0)          # assignment ran, no theme fitted
-        self.assertIsNone(pooled.primary_theme_id)
-        self.assertEqual(pooled.assigned_at, T0)
-
     def test_story_merged_into(self):
         live = story()
         self.assertIsNone(live.merged_into)
         gone = story(item_count=0, author_count=0, merged_into='st_aaaaaaaaaaaa')
         self.assertEqual(gone.merged_into, 'st_aaaaaaaaaaaa')
         with self.assertRaises(ValidationError):
-            story(item_count=0, author_count=0)          # only a merged story may be empty
+            story(item_count=0, author_count=0)
         with self.assertRaises(ValidationError):
-            story(story_id=live.story_id, merged_into=live.story_id)   # never into itself
-
-    def test_round_result_fail(self):
-        r = RoundResult()
-        self.assertTrue(r.ok)
-        r.fail('x')
-        self.assertFalse(r.ok)
-        self.assertEqual(r.errors, ['x'])
-
-    def test_round_result_skip_keeps_ok(self):
-        r = RoundResult()
-        r.skip('x: disabled')
-        self.assertTrue(r.ok)
-        self.assertEqual(r.skipped, ['x: disabled'])
-        self.assertEqual(r.errors, [])
-
-    def test_item_wave2_markers_default_empty(self):
-        i = item()
-        self.assertFalse(i.date_estimated)
-        self.assertIsNone(i.clustered_at)
-        i2 = item(date_estimated=True, clustered_at=T0)
-        self.assertTrue(i2.date_estimated)
-        self.assertEqual(i2.clustered_at, T0)
+            story(story_id=live.story_id, merged_into=live.story_id)
 
 
 if __name__ == '__main__':

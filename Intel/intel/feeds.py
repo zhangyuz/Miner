@@ -1,0 +1,37 @@
+A_WEEK, TWO_WEEKS, A_MONTH = 7 * 24, 14 * 24, 30 * 24
+
+DEFAULT_FEEDS = {
+    'cnbc_top': {'name': 'CNBC Top News', 'url': 'https://www.cnbc.com/id/100003114/device/rss/rss.html'},
+    'cnbc_markets': {'name': 'CNBC Economy', 'url': 'https://www.cnbc.com/id/20910258/device/rss/rss.html'},
+    'cnbc_tech': {'name': 'CNBC Technology', 'url': 'https://www.cnbc.com/id/19854910/device/rss/rss.html'},
+    'marketwatch_top': {'name': 'MarketWatch Top Stories',
+        'url': 'https://feeds.content.dowjones.io/public/rss/mw_topstories'},
+    'wsj_markets': {'name': 'WSJ Markets', 'url': 'https://feeds.content.dowjones.io/public/rss/RSSMarketsMain'},
+    'wsj_tech': {'name': 'WSJ Technology', 'url': 'https://feeds.content.dowjones.io/public/rss/RSSWSJD'},
+    'ft_markets': {'name': 'FT Markets', 'url': 'https://www.ft.com/markets?format=rss'},
+    'nyt_business': {'name': 'NYT Business', 'url': 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml'},
+    'bloomberg_markets': {'name': 'Bloomberg Markets', 'url': 'https://www.bloomberg.com/feeds/markets/news.rss'},
+    'bloomberg_economics': {'name': 'Bloomberg Economics', 'url': 'https://www.bloomberg.com/feeds/economics/news.rss'},
+    'bloomberg_technology': {'name': 'Bloomberg Technology',
+        'url': 'https://www.bloomberg.com/feeds/technology/news.rss'},
+    # when:1d is empty on a Sunday; every 5 minutes is answered with 429
+    'reuters_markets': {'name': 'Reuters Markets', 'fetch_minutes': 15,
+        'url': 'https://news.google.com/rss/search?q=site:reuters.com/markets+-%22Stock+Price%22'
+               '+-%22Stock+Analysis%22+when:3d&hl=en-US&gl=US&ceid=US:en'},
+    'reuters_business': {'name': 'Reuters Business', 'fetch_minutes': 15,
+        'url': 'https://news.google.com/rss/search?q=site:reuters.com/business+when:1d&hl=en-US&gl=US&ceid=US:en'},
+    'fed_press': {'name': 'Federal Reserve', 'stale_hours': TWO_WEEKS,
+        'url': 'https://www.federalreserve.gov/feeds/press_all.xml'},
+    'fed_speeches': {'name': 'Fed Speeches', 'fetch_minutes': 30, 'stale_hours': A_MONTH,
+        'url': 'https://www.federalreserve.gov/feeds/speeches.xml'},
+    'bea': {'name': 'BEA', 'fetch_minutes': 10, 'stale_hours': A_MONTH, 'url': 'https://apps.bea.gov/rss/rss.xml'},
+    'whitehouse_actions': {'name': 'White House Presidential Actions', 'fetch_minutes': 15, 'stale_hours': TWO_WEEKS,
+        'url': 'https://www.whitehouse.gov/presidential-actions/feed/'},
+    'ustr': {'name': 'USTR', 'fetch_minutes': 30, 'stale_hours': TWO_WEEKS, 'url': 'https://ustr.gov/rss.xml'},
+    'sec_press': {'name': 'SEC', 'fetch_minutes': 15, 'stale_hours': TWO_WEEKS,
+        'url': 'https://www.sec.gov/news/pressreleases.rss'},
+    'fda_press': {'name': 'FDA', 'fetch_minutes': 15, 'stale_hours': A_MONTH,
+        'url': 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml'},
+    'nasdaq_halts': {'name': 'Nasdaq Trade Halts', 'stale_hours': A_WEEK,
+        'url': 'https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts'},
+}

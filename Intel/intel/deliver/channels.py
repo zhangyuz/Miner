@@ -1,0 +1,20 @@
+from __future__ import annotations
+
+import logging
+
+from pymongo.database import Database
+
+from intel.deliver.discord import DiscordConfig, DiscordSender
+from intel.deliver.email import EmailSender
+from intel.process.breaking import Sender
+
+log = logging.getLogger(__name__)
+
+
+def breaking_senders(db: Database) -> list[Sender]:
+    try:
+        config = DiscordConfig.from_env()
+    except ValueError as exc:
+        log.error('breaking alerts go by email only: %s', exc)
+        config = None
+    return [EmailSender(db), *([DiscordSender(config)] if config and 'breaking' in config.channels else [])]

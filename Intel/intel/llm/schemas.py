@@ -1,10 +1,4 @@
-"""Output schemas the model fills, and their mapping onto the layer contracts.
-
-Every field is required (nullable where optional) so the structured-output schema is strict. Limits
-the API's schema dialect cannot enforce (string length, symbol shape) are enforced here, after the
-response: an over-long summary is cut to ``SUMMARY_MAX`` (``contracts.Annotation.summary_zh``'s
-max_length), an invalid ticker hint is dropped (the linker would reject it anyway).
-"""
+"""The API's schema dialect cannot limit string lengths or symbol shapes, so these limits are applied to the answer."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -47,7 +41,6 @@ def _dedupe(values: list[str]) -> list[str]:
 
 
 def to_annotation(out: AnnotationOut, *, model: str, now: datetime) -> Annotation:
-    """Map model output onto ``contracts.Annotation``. Raises ValueError if it cannot be stored."""
     summary = out.summary_zh.strip()[:SUMMARY_MAX]
     if not summary:
         raise ValueError('empty summary_zh')

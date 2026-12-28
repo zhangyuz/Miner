@@ -1,24 +1,20 @@
-"""Rise and fade scores with per-term contributions and zh reasons (WP5.3; spec §2.3; plan rulings 11-12).
-
-A score is the sum of ``weight x term`` over its terms; every term is clipped to [0, 1] and is 0 when any of
-its inputs is None, so a missing input never pushes a score and is never named as a reason. Weights and
-normalization points come from ``settings.scores`` (hand-set, uncalibrated). Reasons are rebuilt from a
-stored ``ThemeMetric`` row alone, so a brief can show them without recomputing anything.
-"""
+"""A term whose input is None is 0: a missing input never pushes a score and is never named as a reason."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from intel.config.defaults import FADE_TERMS, RISE_TERMS, ScoreCfg
+from intel.config.defaults import ScoreCfg
 from intel.contracts import Direction, ThemeMetric
-from intel.scoring.lifecycle import peak_share
+from intel.scoring.lifecycle import share
+
+DIFFUSION_LAG_DAYS = 3
+MAX_REASONS = 3
+MIN_REASON_CONTRIBUTION = 0.02
 
 
 @dataclass(frozen=True)
 class ScoreInputs:
-    """One theme's daily values; ``diffusion_before``: diffusion ``diffusion_lag_days`` daily rows earlier;
-    ``peak_mentions``: the highest daily ``mentions_w`` of the recent rows including today."""
     mentions_w: float | None
     authors: float | None
     new_authors: float | None
@@ -55,7 +51,6 @@ def clip01(value: float) -> float:
 
 
 def ramp(value: float, start: float, full: float) -> float:
-    """0 at ``start`` or below, 1 at ``full`` or above, linear between."""
     return clip01((value - start) / (full - start))
 
 
@@ -63,15 +58,9 @@ def _known(*values) -> bool:
     return all(v is not None for v in values)
 
 
-def new_author_share(new_authors: float | None, authors: float | None) -> float | None:
-    if new_authors is None or authors is None or authors <= 0:
-        return None
-    return new_authors / authors
-
-
 def _rise_terms(x: ScoreInputs, c: ScoreCfg) -> dict[str, float]:
-    new_share = new_author_share(x.new_authors, x.authors)
-    terms = dict.fromkeys(RISE_TERMS, 0.0)
+    new_share = share(x.new_authors, x.authors)
+    terms = dict.fromkeys(c.rise_weights, 0.0)
     if _known(x.attn_ratio, x.mentions_w):
         terms['attn_ratio'] = ramp(x.attn_ratio, 1.0, c.ratio_full) * \
             (1 - ramp(x.mentions_w, 0.0, c.high_level_mentions))
@@ -102,19 +91,19 @@ def _novelty(x: ScoreInputs, c: ScoreCfg) -> float:
 
 
 def _deceleration(x: ScoreInputs, c: ScoreCfg) -> float | None:
-    share = peak_share(x.mentions_w, x.peak_mentions)
+    peak_share = share(x.mentions_w, x.peak_mentions)
     drops = []
     if x.attn_ratio is not None:
         drops.append(ramp(1 - x.attn_ratio, 0.0, 1 - c.decel_full_ratio))
-    if share is not None:
-        drops.append(ramp(1 - share, 0.0, 1 - c.decel_full_peak_share))
+    if peak_share is not None:
+        drops.append(ramp(1 - peak_share, 0.0, 1 - c.decel_full_peak_share))
     return max(drops) if drops else None
 
 
 def _fade_terms(x: ScoreInputs, c: ScoreCfg) -> dict[str, float]:
-    new_share = new_author_share(x.new_authors, x.authors)
+    new_share = share(x.new_authors, x.authors)
     decel = _deceleration(x, c)
-    terms = dict.fromkeys(FADE_TERMS, 0.0)
+    terms = dict.fromkeys(c.fade_weights, 0.0)
     if decel is not None and x.peak_mentions is not None:
         terms['decel_from_high'] = decel * ramp(x.peak_mentions, 0.0, c.high_level_mentions)
     if _known(x.diffusion) and new_share is not None:
@@ -134,12 +123,10 @@ def _weighted(terms: Mapping[str, float], weights: Mapping[str, float]) -> Score
 
 
 def score_both(x: ScoreInputs, cfg: ScoreCfg) -> tuple[Score, Score]:
-    """(rise, fade)."""
     return _weighted(_rise_terms(x, cfg), cfg.rise_weights), _weighted(_fade_terms(x, cfg), cfg.fade_weights)
 
 
 def metric_contributions(rise: Score, fade: Score) -> dict[str, float]:
-    """``ThemeMetric.contributions``: ``rise:<term>`` and ``fade:<term>``."""
     return {**{f'{Direction.RISE.value}:{t}': v for t, v in rise.contributions.items()},
             **{f'{Direction.FADE.value}:{t}': v for t, v in fade.contributions.items()}}
 
@@ -173,13 +160,13 @@ _TEXT: dict[str, Callable[[ThemeMetric], str]] = {
     'attn_accel': lambda r: f'加速度仍在上升（{_num(r.attn_accel, "+.2f")}）',
     'diffusion_gain': lambda r: f'向主流扩散（主流声音 {_pct(r.diffusion)}）',
     'new_authors': lambda r: f'新作者 {_num(r.new_authors, ".0f")} 位'
-                             f'（占 {_pct(new_author_share(r.new_authors, r.authors))}）',
+                             f'（占 {_pct(share(r.new_authors, r.authors))}）',
     'disagreement': lambda r: f'多空分歧大（看多 {_pct(r.sentiment)}）',
     'rs_turn': _rs_turn_text,
     'novelty': lambda r: '沉寂后重新激活' if r.reactivated else f'新主题（{_num(r.age_days, ".0f")} 天）',
     'decel_from_high': _decel_text,
     'saturation': lambda r: f'已全面主流化（主流声音 {_pct(r.diffusion)}），'
-                            f'新作者少（占 {_pct(new_author_share(r.new_authors, r.authors))}）',
+                            f'新作者少（占 {_pct(share(r.new_authors, r.authors))}）',
     'bullish_crowding': lambda r: f'观点一边倒看多（看多 {_pct(r.sentiment)}）',
     'rs_weakening': lambda r: f'相对 SPY 强弱转弱（{_pct(r.rs_change, signed=True)}）',
     'old_high': lambda r: f'老主题长期高位（{_num(r.age_days, ".0f")} 天）',
@@ -187,11 +174,9 @@ _TEXT: dict[str, Callable[[ThemeMetric], str]] = {
 
 
 def reasons(row: ThemeMetric, direction: str, cfg: ScoreCfg) -> list[Reason]:
-    """The ``max_reasons`` largest positive contributions of ``direction`` that reach
-    ``min_reason_contribution``, largest first, each with its zh text."""
     ranked = sorted(direction_contributions(row.contributions, direction).items(),
                     key=lambda kv: (-kv[1], kv[0]))
     picked = [(term, value) for term, value in ranked
-              if value > 0 and value >= cfg.min_reason_contribution and term in _TEXT]
+              if value > 0 and value >= MIN_REASON_CONTRIBUTION and term in _TEXT]
     return [Reason(term=term, text=_TEXT[term](row), contribution=value)
-            for term, value in picked[:cfg.max_reasons]]
+            for term, value in picked[:MAX_REASONS]]

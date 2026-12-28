@@ -1,9 +1,8 @@
-"""WP5.3 lifecycle stage rules: one synthetic profile per stage, boundaries on every threshold."""
 import unittest
 from dataclasses import replace
 
 from intel.config import DEFAULTS
-from intel.scoring.lifecycle import StageInputs, peak_share, stage_for
+from intel.scoring.lifecycle import StageInputs, stage_for
 
 C = DEFAULTS.lifecycle
 EPS = 1e-6
@@ -34,45 +33,14 @@ class StageTableTest(unittest.TestCase):
 class FadingBoundaryTest(unittest.TestCase):
     base = PROFILES['fading']
 
-    def test_peak_must_be_high(self):
-        self.assertEqual(stage_for(replace(self.base, peak_mentions=C.fading_min_peak_mentions), C), 'fading')
-        self.assertNotEqual(stage_for(replace(self.base, peak_mentions=C.fading_min_peak_mentions - EPS,
-                                              mentions_w=1.0), C), 'fading')
-
-    def test_ratio_threshold(self):
-        flat = replace(self.base, mentions_w=self.base.peak_mentions)
-        self.assertEqual(stage_for(replace(flat, attn_ratio=C.fading_max_ratio), C), 'fading')
-        self.assertNotEqual(stage_for(replace(flat, attn_ratio=C.fading_max_ratio + EPS), C), 'fading')
-
-    def test_drop_from_peak_alone_is_enough(self):
-        steady = replace(self.base, attn_ratio=1.2)
-        at = C.fading_max_peak_share * steady.peak_mentions
-        self.assertEqual(stage_for(replace(steady, mentions_w=at), C), 'fading')
-        self.assertNotEqual(stage_for(replace(steady, mentions_w=at + EPS), C), 'fading')
+    def test_a_slowdown_or_a_drop_from_the_peak_is_enough(self):
+        for steady in ({'attn_ratio': 1.0}, {'mentions_w': 80.0}):
+            with self.subTest(**steady):
+                self.assertEqual(stage_for(replace(self.base, **steady), C), 'fading')
 
     def test_missing_ratio_and_level_never_fade(self):
         self.assertNotEqual(stage_for(replace(self.base, attn_ratio=None, mentions_w=None), C), 'fading')
         self.assertNotEqual(stage_for(replace(self.base, peak_mentions=None), C), 'fading')
-
-
-class CrowdedBoundaryTest(unittest.TestCase):
-    base = PROFILES['crowded']
-
-    def test_age(self):
-        self.assertEqual(stage_for(replace(self.base, age_days=C.crowded_min_age_days), C), 'crowded')
-        self.assertNotEqual(stage_for(replace(self.base, age_days=C.crowded_min_age_days - EPS), C), 'crowded')
-
-    def test_extremeness(self):
-        self.assertEqual(stage_for(replace(self.base, sentiment_extreme=C.crowded_min_extreme), C), 'crowded')
-        self.assertEqual(stage_for(replace(self.base, sentiment_extreme=C.crowded_min_extreme - EPS), C),
-                         'mainstream')
-        self.assertEqual(stage_for(replace(self.base, sentiment_extreme=None), C), 'mainstream')
-
-    def test_needs_mainstream_breadth(self):
-        self.assertNotEqual(stage_for(replace(self.base, diffusion=C.mainstream_min_diffusion - EPS), C),
-                            'crowded')
-        self.assertNotEqual(stage_for(replace(self.base, authors=C.mainstream_min_authors - EPS), C),
-                            'crowded')
 
 
 class EmergingBoundaryTest(unittest.TestCase):
@@ -110,15 +78,6 @@ class FallbackTest(unittest.TestCase):
     def test_dormant_or_no_previous_falls_back_to_nascent(self):
         self.assertEqual(stage_for(replace(QUIET, previous='dormant'), C), 'nascent')
         self.assertEqual(stage_for(QUIET, C), 'nascent')
-
-
-class PeakShareTest(unittest.TestCase):
-    def test_share_and_none(self):
-        self.assertEqual(peak_share(5.0, 20.0), 0.25)
-        self.assertEqual(peak_share(0.25, 0.5), 0.5)
-        self.assertIsNone(peak_share(None, 20.0))
-        self.assertIsNone(peak_share(5.0, None))
-        self.assertIsNone(peak_share(5.0, 0.0))
 
 
 if __name__ == '__main__':

@@ -2,10 +2,17 @@
 # stack (deploy.sh also passes --project-name miner).
 name: miner
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "2"
+
 services:
   mongodb:
     image: mongo:8.0.5
     restart: unless-stopped
+    logging: *logging
     container_name: miner-mongodb
     hostname: miner-mongodb
     command: ["mongod", "--wiredTigerCacheSizeGB", "1"]
@@ -22,6 +29,7 @@ services:
   redis:
     build: ./redis
     restart: unless-stopped
+    logging: *logging
     hostname: miner-redis
     container_name: miner-redis
     ports:
@@ -30,6 +38,7 @@ services:
   rabbitmq:
     build: ./rabbitmq
     restart: unless-stopped
+    logging: *logging
     container_name: miner-rabbitmq
     hostname: miner-rabbitmq
     ports:
@@ -49,6 +58,7 @@ services:
       args:
         BASE_IMAGE: miner-base:latest
     restart: unless-stopped
+    logging: *logging
     container_name: miner-browserscraper
     hostname: miner-browserscraper
     mem_limit: 1536m
@@ -79,6 +89,7 @@ services:
         GIT_USER_EMAIL: ${GIT_USER_EMAIL}
         RUNTIME_ENV: ${RUNTIME_ENV}
     restart: unless-stopped
+    logging: *logging
     container_name: miner-maintainer
     hostname: miner-maintainer
     depends_on:
@@ -99,6 +110,7 @@ services:
       args:
         BASE_IMAGE: miner-base:latest
     restart: unless-stopped
+    logging: *logging
     container_name: miner-mcp
     hostname: miner-mcp
     mem_limit: 1536m
@@ -129,6 +141,7 @@ services:
       args:
         BASE_IMAGE: miner-base:latest
     restart: unless-stopped
+    logging: *logging
     container_name: miner-ib-gateway
     hostname: miner-ib-gateway
     environment:
@@ -176,6 +189,7 @@ services:
       args:
         BASE_IMAGE: miner-base:latest
     restart: unless-stopped
+    logging: *logging
     container_name: miner-trader
     hostname: miner-trader
   #  depends_on:
@@ -188,6 +202,7 @@ services:
       args:
         BASE_IMAGE: miner-base:latest
     restart: always
+    logging: *logging
     container_name: minerservice
     hostname: miner-service
     mem_limit: 4g
@@ -230,6 +245,7 @@ services:
     build:
       context: ./stkguru
     restart: unless-stopped
+    logging: *logging
     container_name: miner-stkguru
     hostname: miner-stkguru
     mem_limit: 256m
@@ -254,6 +270,7 @@ services:
       context: ..
       dockerfile: Deploy/intel/Dockerfile
     restart: unless-stopped
+    logging: *logging
     container_name: miner-intel
     hostname: miner-intel
     # Embedding holds ~2.7 GB all the time; speech recognition adds up to ~2 GB while it listens to a video.
@@ -285,20 +302,13 @@ services:
       - INTEL_DISCORD_CHANNELS=${INTEL_DISCORD_CHANNELS:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - INTEL_QDRANT_URL=http://miner-qdrant:6333
-      # Persistent paths on the volumes below (intel.tasks._env / intel.ingest.x read them).
+      # Persistent paths on the volumes below (read by intel.process.embed and intel.ingest.x).
       - INTEL_X_POOL_DB=/home/miner/intel/x_accounts.db          # twscrape account pool
-      - INTEL_GDELT_CACHE_DIR=/home/miner/intel/gdelt            # GDELT response cache
       - INTEL_EMBED_CACHE_DIR=/home/miner/models/fastembed       # fastembed model files
       - TWS_TELEMETRY=0                                          # twscrape: no usage telemetry
     volumes:
-      - intel-data:/home/miner/intel        # beat schedule, X account pool, GDELT cache
+      - intel-data:/home/miner/intel        # beat schedule, X account pool
       - intel-models:/home/miner/models     # embedding and speech model cache (downloaded on first use)
-    # Workers and beat log to stdout (`docker logs miner-intel`), capped here.
-    logging:
-      driver: json-file
-      options:
-        max-size: "20m"
-        max-file: "5"
 
   # Vector index for intel (rebuildable from Mongo). Not published on the host (no API key): reach
   # it on the compose network, see Deploy/intel/README.md.
@@ -307,6 +317,7 @@ services:
     image: qdrant/qdrant:v1.20.3
     platform: linux/arm64
     restart: unless-stopped
+    logging: *logging
     container_name: miner-qdrant
     hostname: miner-qdrant
     mem_limit: 1g
@@ -318,11 +329,6 @@ services:
       - QDRANT__TELEMETRY_DISABLED=true
     volumes:
       - qdrant-data:/qdrant/storage
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
 
 volumes:
   miner-dev:

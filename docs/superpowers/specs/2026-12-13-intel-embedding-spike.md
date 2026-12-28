@@ -25,6 +25,8 @@ latency and memory limits.
 
 ## Corpus
 
+The script and the files named below were removed on 2026-12-28; git has them at `f2176a00f6`.
+
 `Intel/test/fixtures/wp2.1/pairs.jsonl` contains 100 synthetic financial-news pairs:
 
 - **Same story (50):** 30 zh↔en, 10 en↔en and 10 zh↔zh paraphrases.

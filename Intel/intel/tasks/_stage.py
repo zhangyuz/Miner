@@ -1,161 +1,113 @@
-"""The runner behind every intel task: connect, load settings, run one round, record health."""
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
+from typing import Any
 
-from detonator import get_logger, make_db_connection
+from celery import Task
+from detonator import get_logger
+from minerworkers import app
 from pymongo.database import Database
 
-from intel.config import DEFAULTS, IntelSettings, InvalidOverrides, load_settings
-from intel.config.defaults import (DEFAULT_STAGE_TIME_LIMIT_MINUTES, SOFT_TIME_LIMIT_MARGIN_S,
-                                   STAGE_TIME_LIMIT_MINUTES)
+from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import RoundResult
 from intel.health import note_skipped, record_error, record_ok
-from intel.store import ensure_indexes, intel_db
-from intel.tasks._env import with_env_paths
+from intel.store import connect_db
 from intel.tasks._lease import Leases, default_leases
 
 Round = Callable[[Database, IntelSettings], RoundResult]
-After = Callable[[Database, IntelSettings, RoundResult], None]
+After = Callable[[Database, RoundResult], None]
+
+TIME_LIMIT_MINUTES = {
+    'x': 10, 'news': 15, 'youtube': 20, 'gdelt': 90, 'enrich': 20, 'annotate': 30, 'assign_themes': 20,
+    'discover_themes': 30, 'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30, 'premarket_brief': 15,
+    'close_report': 15, 'health': 5, 'discord_posts': 10, 'video_summaries': 30, 'video_speech': 90}
+SOFT_LIMIT_MARGIN_S = 60
+CHAIN_EXPIRES_S = 600
 
 _logger = get_logger('Intel.tasks')
-_indexed = False
 
 
-class NotWired(NotImplementedError):
-    """A placeholder whose lane function the integrator has not connected yet."""
+def late(path: str) -> Callable[..., Any]:
+    """``module:function``, imported when called: each worker loads only the libraries of its own stages."""
+    module, name = path.split(':')
+
+    def call(*args):
+        return getattr(importlib.import_module(module), name)(*args)
+    return call
 
 
-def hard_time_limit_s(stage: str) -> int:
-    return 60 * STAGE_TIME_LIMIT_MINUTES.get(stage, DEFAULT_STAGE_TIME_LIMIT_MINUTES)
-
-
-def time_limits(stage: str) -> dict[str, int]:
-    """Celery task options: the stage's hard limit and a soft limit ``SOFT_TIME_LIMIT_MARGIN_S``
-    earlier, so ``run_stage`` records the failure and releases the lease before the kill.
-
-    Module constants, not ``IntelSettings``: Celery reads a task's limits once, when the worker
-    starts, so a stored override could never apply to them."""
-    hard = hard_time_limit_s(stage)
-    return {'time_limit': hard, 'soft_time_limit': hard - SOFT_TIME_LIMIT_MARGIN_S}
-
-
-def stage_db() -> Database:
-    """The production intel database (mongoengine default connection), indexed once per process."""
-    global _indexed  # pylint: disable=global-statement
-    make_db_connection()
-    db = intel_db()
-    if not _indexed:
-        ensure_indexes(db)
-        _indexed = True
-    return db
-
-
-def settings_or_defaults(db: Database) -> IntelSettings:
-    """The stored settings, or ``DEFAULTS`` when the override no longer validates: a stale
-    override must not stop every stage (the health round mails it, ``check_settings``)."""
+def _acquire(leases: Leases, stage: str) -> tuple[bool, str | None]:
+    """The lease lasts as long as the hard time limit: a killed task blocks its stage no longer than it could run."""
     try:
-        return load_settings(db)
-    except InvalidOverrides:
-        _logger.exception('INVALID INTEL SETTINGS OVERRIDE; running on the defaults')
-        return DEFAULTS
-
-
-def _acquire(leases: Leases, name: str, ttl_s: int) -> tuple[bool, str | None]:
-    """(run?, token). A lease store that is down does not stop collection: run unguarded."""
-    try:
-        token = leases.acquire(name, ttl_s)
+        token = leases.acquire(stage, 60 * TIME_LIMIT_MINUTES[stage])
     except Exception:  # pylint: disable=broad-exception-caught
-        _logger.exception('lease store unavailable; running stage %s without a lease', name)
+        _logger.exception('lease store unavailable; running stage %s without a lease', stage)
         return True, None
     return token is not None, token
 
 
-def _release(leases: Leases, name: str, token: str | None) -> None:
+def _release(leases: Leases, stage: str, token: str | None) -> None:
     if token is None:
         return
     try:
-        leases.release(name, token)
+        leases.release(stage, token)
     except Exception:  # pylint: disable=broad-exception-caught
-        _logger.exception('could not release the lease of stage %s (it expires)', name)
+        _logger.exception('could not release the lease of stage %s (it expires)', stage)
 
 
-def run_stage(name: str, fn: Round, *, then: After | None = None, db: Database | None = None,
-              settings: IntelSettings | None = None,
-              leases: Leases | None = None) -> RoundResult | None:
-    """Run one round of stage ``name`` under its lease and record its health.
-
-    The lease lasts the stage's hard time limit: never shorter than the task can run, and a
-    task killed at that limit (or by a container restart) blocks its stage no longer.
-
-    Returns None when the stage is unwired or its previous round still runs (nothing recorded),
-    else the round's result; an exception becomes a failed result. ``then`` runs after a recorded
-    round (its errors are only logged).
-
-    Skipped notes must be stable text (no error messages; ids and numbers are folded out of the
-    alert key): each distinct note is mailed once, capped per round (``note_skipped``).
-    """
-    leases = default_leases() if leases is None else leases
-    try:
-        db = stage_db() if db is None else db
-        settings = with_env_paths(settings_or_defaults(db) if settings is None else settings)
-    except Exception as exc:  # pylint: disable=broad-exception-caught
-        return _failed(name, exc, db, (settings or DEFAULTS).runtime.error_chars)
-    run, token = _acquire(leases, name, hard_time_limit_s(name))
-    if not run:
-        _logger.info('stage %s skipped: its previous round is still running', name)
-        return None
-    try:
-        return _run_round(name, fn, then, db, settings)
-    finally:
-        _release(leases, name, token)
-
-
-def _failed(name: str, exc: Exception, db: Database | None, limit: int) -> RoundResult:
-    _logger.exception('stage %s failed', name)
+def _failed(exc: Exception) -> RoundResult:
     result = RoundResult()
     result.fail(f'{type(exc).__name__}: {exc}')
-    if db is not None:
-        try:
-            record_error(db, name, result.errors[0], limit=limit)
-        except Exception:  # pylint: disable=broad-exception-caught
-            _logger.exception('could not record the failure of stage %s', name)
     return result
 
 
-def _run_round(name: str, fn: Round, then: After | None, db: Database,
-               settings: IntelSettings) -> RoundResult | None:
-    """Run one round and record its health. A failure to announce skipped notes is logged and never
-    fails the stage."""
-    limit = settings.runtime.error_chars
-    try:
-        result = fn(db, settings)
-    except NotWired as exc:
-        _logger.info('stage %s is not wired yet (%s)', name, exc)
-        return None
-    except Exception as exc:  # pylint: disable=broad-exception-caught
-        return _failed(name, exc, db, limit)
+def _record(db: Database, stage: str, result: RoundResult) -> None:
     if result.ok:
-        record_ok(db, name)
+        record_ok(db, stage)
     else:
-        record_error(db, name, '; '.join(result.errors) or 'round failed', limit=limit)
-        _logger.warning('stage %s round failed: %s', name, result.errors)
+        record_error(db, stage, '; '.join(result.errors))
+        _logger.warning('stage %s round failed: %s', stage, result.errors)
     if result.skipped:
-        _logger.info('stage %s skipped: %s', name, result.skipped)
-        try:
-            note_skipped(db, settings, name, result.skipped)
-        except Exception:  # pylint: disable=broad-exception-caught
-            _logger.exception('could not announce the skipped notes of stage %s', name)
-    if then is not None:
-        try:
-            then(db, settings, result)
-        except NotWired as exc:
-            _logger.info('follow-up of stage %s is not wired yet (%s)', name, exc)
-        except Exception:  # pylint: disable=broad-exception-caught
-            _logger.exception('follow-up of stage %s failed', name)
-    return result
+        _logger.info('stage %s skipped: %s', stage, result.skipped)
+        note_skipped(db, stage, result.skipped)
 
 
-def outcome(result: RoundResult | None) -> bool | None:
-    """Task return value: None when unwired, else whether the round succeeded."""
-    return None if result is None else result.ok
+def run_stage(stage: str, fn: Round, then: After | None = None, db: Database | None = None,
+              settings: IntelSettings = DEFAULTS, leases: Leases | None = None) -> RoundResult | None:
+    leases = default_leases() if leases is None else leases
+    run, token = _acquire(leases, stage)
+    if not run:
+        _logger.info('stage %s skipped: its previous round is still running', stage)
+        return None
+    try:
+        db = connect_db() if db is None else db
+        try:
+            result = fn(db, settings)
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            _logger.exception('stage %s failed', stage)
+            result, then = _failed(exc), None
+        _record(db, stage, result)
+        if then is not None:
+            then(db, result)
+        return result
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        _logger.exception('stage %s: the database or a follow-up failed', stage)
+        return _failed(exc)
+    finally:
+        _release(leases, stage, token)
+
+
+def stage_task(name: str, stage: str, fn: Round, then: After | None = None) -> Task:
+    hard = 60 * TIME_LIMIT_MINUTES[stage]
+
+    @app.task(name=f'intel.tasks.{name}', ignore_result=True, time_limit=hard,
+              soft_time_limit=hard - SOFT_LIMIT_MARGIN_S)
+    def run() -> bool | None:
+        result = run_stage(stage, fn, then)
+        return None if result is None else result.ok
+    return run
+
+
+def chain(task: Task) -> None:
+    task.apply_async(expires=CHAIN_EXPIRES_S)

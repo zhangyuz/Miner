@@ -1,160 +1,113 @@
-"""Intel Celery tasks and the spec §3.3 schedule table (ET; Celery timezone America/Toronto).
-
-``ingest`` tasks run on queue ``intel_ingest``, ``process`` tasks on ``intel_process``, ``media`` tasks on
-``intel_media`` (routes in ``minerworkers.celeryconfig``). The table is built from ``settings.cadence``/
-``settings.runtime`` when the intel beat starts; US market holidays count as weekdays (the stages
-themselves find no new bars).
-"""
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from celery import Task
+from celery import Celery, Task
 from celery.schedules import crontab
 from celery.utils.time import ffwd
 
-from intel.config import IntelSettings
+from intel.config import LAST_EVENING_RUN, IntelSettings
+from intel.health import CHECK_MINUTES
 from intel.tasks import ingest, media, process
 
-WEEKDAYS = 'mon-fri'
-WEEKEND = 'sat,sun'
+GDELT_TIME_UTC = '06:00'
+THEME_METRICS_MINUTES = 60
+DISCORD_POST_MINUTES = 5
+EVENING_RUN_EVERY = timedelta(minutes=30)
+BRIEF_RETRIES = (timedelta(minutes=30), timedelta(minutes=60))
+DAILY_EXPIRES = timedelta(minutes=60)
+EXPIRES_FRACTION = 0.8
+
+WEEKDAYS, WEEKEND = 'mon-fri', 'sat,sun'
 
 
 class UtcCrontab(crontab):
-    """A crontab read in UTC, whatever the Celery app's timezone (America/Toronto).
-
-    Beat passes ``now`` and ``last_run_at`` aware in the app timezone. celery 5.7 converts them
-    to ``tz``; 5.6.3 (pinned in uv.lock for the container) matches the fields against whatever
-    timezone they carry, so both are converted to UTC here before the crontab arithmetic.
-    """
     tz = timezone.utc
 
     def now(self) -> datetime:
         return self.maybe_make_aware(super().now()).astimezone(timezone.utc)
 
     def remaining_delta(self, last_run_at: datetime, tz=None, ffwd=ffwd):
-        last_run_at = self.maybe_make_aware(last_run_at).astimezone(timezone.utc)
-        return super().remaining_delta(last_run_at, tz, ffwd)
-
-
-Schedule = crontab | timedelta
+        return super().remaining_delta(self.maybe_make_aware(last_run_at).astimezone(timezone.utc), tz, ffwd)
 
 
 @dataclass(frozen=True)
 class Entry:
-    """One beat entry; a run still queued ``expires_s`` after its slot is dropped (the next one is due)."""
     name: str
     task: Task
-    schedule: Schedule
-    expires_s: int
+    schedule: crontab | timedelta
+    expires_s: float
 
 
-def _minute_field(minutes: int) -> str:
-    if minutes > 60:
-        raise ValueError(f'a crontab cadence must be at most 60 minutes, got {minutes}')
-    return '0' if minutes == 60 else f'*/{minutes}'
-
-
-def _hours(hours) -> str:
-    return ','.join(str(h) for h in hours)
-
-
-def _every(minutes: int) -> Schedule:
-    """Aligned crontab when ``minutes`` divides the hour or the day, else a plain interval."""
+def _every(name: str, task: Task, minutes: int) -> Entry:
     if minutes < 60 and 60 % minutes == 0:
-        return crontab(minute=f'*/{minutes}')
-    if minutes % 60 == 0 and 24 % (minutes // 60) == 0:
-        return crontab(minute=0, hour=f'*/{minutes // 60}')
-    return timedelta(minutes=minutes)
+        schedule = crontab(minute=f'*/{minutes}')
+    elif minutes % 60 == 0 and 24 % (minutes // 60) == 0:
+        schedule = crontab(minute=0, hour=f'*/{minutes // 60}')
+    else:
+        schedule = timedelta(minutes=minutes)
+    return Entry(name, task, schedule, minutes * 60 * EXPIRES_FRACTION)
 
 
-def _at(hhmm: str) -> crontab:
-    hour, minute = hhmm.split(':')
-    return crontab(hour=int(hour), minute=int(minute), day_of_week=WEEKDAYS)
+def _clock(hhmm: str) -> datetime:
+    return datetime.strptime(hhmm, '%H:%M')
 
 
-def _plus(hhmm: str, minutes: int) -> str:
-    hour, minute = map(int, hhmm.split(':'))
-    total = hour * 60 + minute + minutes
-    if total >= 24 * 60:
-        raise ValueError(f'{hhmm} + {minutes} min crosses midnight')
-    return f'{total // 60:02d}:{total % 60:02d}'
+def _at(name: str, task: Task, at: datetime, expires: timedelta = DAILY_EXPIRES) -> Entry:
+    return Entry(name, task, crontab(hour=at.hour, minute=at.minute, day_of_week=WEEKDAYS), expires.total_seconds())
 
 
-def _daily_utc(hhmm: str) -> UtcCrontab:
-    hour, minute = hhmm.split(':')
-    return UtcCrontab(hour=int(hour), minute=int(minute))
+def _evening(name: str, task: Task, first: str) -> Iterator[Entry]:
+    at = _clock(first)
+    while at < _clock(LAST_EVENING_RUN):
+        yield _at(f'{name}-{at:%H%M}', task, at, EVENING_RUN_EVERY)
+        at += EVENING_RUN_EVERY
+    yield _at(f'{name}-last', task, _clock(LAST_EVENING_RUN), EVENING_RUN_EVERY)
 
 
-def _x_entries(settings: IntelSettings, expires) -> list[Entry]:
-    """X: every ``x_peak_minutes`` in [start, end) ET on weekdays, every ``x_offpeak_minutes`` otherwise."""
+def _x_entries(settings: IntelSettings) -> Iterator[Entry]:
     c = settings.cadence
-    if c.x_peak_start_hour >= c.x_peak_end_hour:
-        raise ValueError(f'X peak hours {c.x_peak_start_hour}-{c.x_peak_end_hour} are empty')
     peak = range(c.x_peak_start_hour, c.x_peak_end_hour)
-    off = [h for h in range(24) if h not in peak]
-    task = ingest.collect_x
-    entries = [Entry('intel-x-peak', task, crontab(minute=_minute_field(c.x_peak_minutes),
-                                                   hour=_hours(peak), day_of_week=WEEKDAYS),
-                     expires(c.x_peak_minutes))]
-    off_minute = _minute_field(c.x_offpeak_minutes)
-    if off:
-        entries.append(Entry('intel-x-offpeak', task, crontab(minute=off_minute, hour=_hours(off),
-                                                              day_of_week=WEEKDAYS),
-                             expires(c.x_offpeak_minutes)))
-    entries.append(Entry('intel-x-weekend', task, crontab(minute=off_minute, day_of_week=WEEKEND),
-                         expires(c.x_offpeak_minutes)))
-    return entries
+    for name, hours, days, minutes in (
+            ('peak', peak, WEEKDAYS, c.x_peak_minutes),
+            ('offpeak', [h for h in range(24) if h not in peak], WEEKDAYS, c.x_offpeak_minutes),
+            ('weekend', range(24), WEEKEND, c.x_offpeak_minutes)):
+        if hours:
+            at = crontab(minute=f'*/{minutes}' if minutes < 60 else 0, hour=','.join(map(str, hours)), day_of_week=days)
+            yield Entry(f'intel-x-{name}', ingest.collect_x, at, minutes * 60 * EXPIRES_FRACTION)
 
 
 def build_schedules(settings: IntelSettings) -> list[Entry]:
-    """The §3.3 schedule table. Enrichment is chained after each ingest round that saved items,
-    with ``intel-enrich`` as a backstop; the close report is chained after each after-close round, with retries after
-    the last one; GDELT runs once a day at a UTC time."""
-    c, r = settings.cadence, settings.runtime
-
-    def expires(minutes: int) -> int:
-        return int(minutes * 60 * r.expires_fraction)
-
-    def every(name: str, task: Task, minutes: int) -> Entry:
-        return Entry(name, task, _every(minutes), expires(minutes))
-
-    def at(name: str, task: Task, hhmm: str) -> Entry:
-        return Entry(name, task, _at(hhmm), r.daily_expires_minutes * 60)
-
-    def evening(name: str, task: Task) -> list[Entry]:
-        minutes = settings.after_close.retry_minutes
-        return [Entry(name if n == 0 else f'{name}-retry{n}', task, _at(hhmm), expires(minutes))
-                for n, hhmm in enumerate(settings.evening_runs())]
-
+    c, gdelt = settings.cadence, _clock(GDELT_TIME_UTC)
+    brief, last = _clock(c.brief_time), _clock(LAST_EVENING_RUN)
     return [
-        *_x_entries(settings, expires),
-        every('intel-news', ingest.collect_news, c.news_minutes),
-        every('intel-youtube', ingest.collect_youtube, c.youtube_minutes),
-        every('intel-video-summaries', media.summarize_videos, c.youtube_minutes),
-        every('intel-video-speech', media.listen_to_videos, c.youtube_minutes),
-        every('intel-enrich', process.enrich, c.enrich_minutes),
-        Entry('intel-gdelt', ingest.collect_gdelt, _daily_utc(r.gdelt_time_utc),
-              r.daily_expires_minutes * 60),
-        every('intel-annotate', process.annotate, c.annotate_minutes),
-        every('intel-assign-themes', process.assign_themes, c.assign_minutes),
-        every('intel-discover-themes', process.discover_themes, c.discover_minutes),
-        every('intel-theme-metrics', process.theme_metrics, r.theme_metrics_minutes),
-        every('intel-health', process.check_health, r.health_check_minutes),
-        every('intel-discord-posts', process.discord_posts, settings.discord.post_minutes),
-        *evening('intel-after-close', process.after_close),
-        *evening('intel-grade-calls', process.grade_calls),
-        at('intel-premarket-brief', process.premarket_brief, c.brief_time),
-        *(at(f'{name}-retry{n}', task, _plus(hhmm, minutes))
-          for name, task, hhmm in (('intel-premarket-brief', process.premarket_brief, c.brief_time),
-                                   ('intel-close-report', process.close_report, settings.after_close.last_run_time))
-          for n, minutes in enumerate(r.brief_retry_minutes, 1)),
+        *_x_entries(settings),
+        _every('intel-news', ingest.collect_news, c.news_minutes),
+        _every('intel-youtube', ingest.collect_youtube, c.youtube_minutes),
+        _every('intel-video-summaries', media.summarize_videos, c.youtube_minutes),
+        _every('intel-video-speech', media.listen_to_videos, c.youtube_minutes),
+        _every('intel-enrich', process.enrich, c.enrich_minutes),
+        Entry('intel-gdelt', ingest.collect_gdelt, UtcCrontab(hour=gdelt.hour, minute=gdelt.minute),
+              DAILY_EXPIRES.total_seconds()),
+        _every('intel-annotate', process.annotate, c.annotate_minutes),
+        _every('intel-assign-themes', process.assign_themes, c.assign_minutes),
+        _every('intel-discover-themes', process.discover_themes, c.discover_minutes),
+        _every('intel-theme-metrics', process.theme_metrics, THEME_METRICS_MINUTES),
+        _every('intel-health', process.check_health, CHECK_MINUTES),
+        _every('intel-discord-posts', process.discord_posts, DISCORD_POST_MINUTES),
+        *_evening('intel-after-close', process.after_close, c.after_close_time),
+        *_evening('intel-grade-calls', process.grade_calls, c.after_close_time),
+        _at('intel-premarket-brief', process.premarket_brief, brief),
+        *(_at(f'intel-premarket-brief-retry{n}', process.premarket_brief, brief + wait)
+          for n, wait in enumerate(BRIEF_RETRIES, 1)),
+        *(_at(f'intel-close-report-retry{n}', process.close_report, last + wait)
+          for n, wait in enumerate(BRIEF_RETRIES, 1)),
     ]
 
 
-def register_schedules(sender, settings: IntelSettings) -> int:
-    """Add every entry to the Celery app's beat schedule. Returns the number added."""
+def register_schedules(sender: Celery, settings: IntelSettings) -> int:
     entries = build_schedules(settings)
     for e in entries:
         sender.add_periodic_task(e.schedule, e.task.s(), name=e.name, expires=e.expires_s)

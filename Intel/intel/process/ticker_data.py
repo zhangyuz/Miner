@@ -1,45 +1,30 @@
-"""Curated data for the ticker linker (WP2.2). Edit here; the dictionary hash includes this file's
-lists, so a change rebuilds the snapshot. Every symbol is validated against the universe at build time,
-so entries for symbols that are not listed are ignored.
+"""Curated lists.
 
-Curation (2026-12-13) started from the production ``ticker`` universe (3,497 rows): aliases that are
-English dictionary words (``/usr/share/dict/words``) or common names (``propernames``) were reviewed by
-hand. See ``python -m intel.process.tickers audit`` for re-checking after the universe changes.
-
-Lists (aliases and phrases are case-insensitive):
-
-- ``NAME_STOPLIST``: aliases that match only as cashtags / bare symbols, never as a name: in market
-  text they mostly mean something else. Generic headline phrases were added by the 2026-12-13 review;
-  their longer legal names still match.
-- ``BLOCK_PHRASES``: phrases that contain an alias or symbol but are not the company. A phrase hit
-  that starts earlier, or starts at the same place and is longer, suppresses the alias hit. Kept for
-  names whose company sense dominates otherwise (Meta, Oracle, Amazon, Zoom, Arm, Lucid, Ford). The
-  Chinese ones are common words straddling a name (提高通胀, 中美光伏, 欧美银行, 美国银行业, 西部数据中心,
-  反思科技, 带着礼来).
-- ``ZH_GUARDED``: Chinese names that are also everyday words (苹果 = apple, 应用材料 = applied
-  materials): they count only with one of ``ZH_STOCK_CUES`` within ``TickerCfg.zh_cue_window``
-  characters, or the symbol in the text.
-- ``SYMBOL_STOPLIST``: upper-case symbols that are ordinary words or acronyms when written without
-  ``$`` (bare match skipped; cashtags still count): dictionary words among listed symbols, minus those
-  whose ticker sense dominates in market text (META, COIN, HOOD, SNOW, PATH, DELL, PLUG, SHOP, ...),
-  plus acronyms.
-- ``OTHER_EXCHANGES`` / ``OTHER_COUNTRIES``: what marks a cashtag as a listing outside the US (``$SHOP.TSX``,
-  ``$SHOP:CA``).
-- ``CRYPTO_COLLISIONS``: listed symbols that are also crypto tokens: their cashtags / bare symbols are
-  dropped in crypto text (a ``CRYPTO_TAGS`` cashtag, or a ``CRYPTO_WORDS`` word).
-- ``ALIASES``: ``alias = SYMBOL`` common names the ticker collection does not carry; they override
-  derived aliases.
-- ``PREFERRED``: for several symbols of one company (share classes; names also renamed tickers), the
-  one to report. Only entries known to be right; other groups take the shortest symbol, then
-  alphabetical.
-- ``ZH_NAMES``: ``Chinese name = SYMBOL`` for the most-discussed US stocks in Chinese market media
-  (2026-12).
+- ``NAME_STOPLIST``: match only as a cashtag or symbol, their name mostly means something else.
+- ``BLOCK_PHRASES``: contain an alias but are not the company (提高通胀, 美国银行业).
+- ``ZH_GUARDED``: also everyday words (苹果), so they need one of ``ZH_STOCK_CUES`` nearby.
+- ``SYMBOL_STOPLIST``: ordinary words when written without ``$``.
+- ``CRYPTO_COLLISIONS``: also crypto tokens, dropped in crypto text.
+- ``PREFERRED``: the symbol to report among share classes.
 """
 from __future__ import annotations
 
+LEGAL_SUFFIXES = (
+    'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'companies', 'ltd',
+    'limited', 'plc', 'llc', 'lp', 'l.p', 'n.v', 'nv', 's.a', 'sa', 'ag', 'se', 'holdings',
+    'holding', 'group', 'reit', 'new', 'common', 'stock', 'class', 'a', 'b', 'c', 'and', 'of',
+    '&', 'the')
+DESCRIPTORS = (
+    'technologies', 'technology', 'pharmaceuticals', 'pharmaceutical', 'therapeutics',
+    'biosciences', 'bioscience', 'biotherapeutics', 'biopharma', 'pharma', 'sciences',
+    'systems', 'solutions', 'software', 'semiconductor', 'semiconductors', 'networks',
+    'entertainment', 'communications', 'industries', 'enterprises', 'enterprise', 'brands',
+    'international', 'worldwide', 'global', 'automotive', 'laboratories', 'labs',
+    'interactive', 'platforms', 'media', 'motor', 'motors', 'robotics', 'transportation',
+    'markets', 'computing', 'quantum')
+
 
 def _lines(block: str) -> list[str]:
-    """Non-empty lines without ``#`` comments; several entries per line are separated by `` | ``."""
     out = []
     for line in block.splitlines():
         line = line.split('#', 1)[0].strip()
@@ -48,7 +33,6 @@ def _lines(block: str) -> list[str]:
 
 
 def _pairs(block: str) -> dict[str, str]:
-    """``alias = SYMBOL`` lines."""
     out = {}
     for entry in _lines(block):
         alias, symbol = (s.strip() for s in entry.split('=', 1))

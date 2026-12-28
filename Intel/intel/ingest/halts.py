@@ -1,9 +1,3 @@
-"""Nasdaq's trade halt feed (every US exchange): one readable news item per halt that concerns a company.
-
-An entry's title is only the symbol and it has no id; the facts are in ``ndaq:`` fields. Pauses for volatility, new
-issues and market-wide halts are left out: a busy day has hundreds, one per symbol. The feed updates a halt's row
-(news released, resumption), which stays the same item.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -31,8 +25,6 @@ def is_halt(entry) -> bool:
 
 
 def halt_item(entry, source: Source, now: datetime) -> Item | None:
-    """The item of one halt, or None when its reason is not about the company. KeyError or ValueError when a fact is
-    missing or its time cannot be read."""
     code = entry['ndaq_reasoncode'].strip()
     reason = _COMPANY_REASONS.get(code)
     if reason is None:

@@ -1,11 +1,3 @@
-"""Layer contracts: the only definition of every shape the intel layers exchange and store.
-
-Every layer reads and writes Mongo documents of these shapes (``intel.store`` maps each to
-its collection). Changing a field here means changing every producer, consumer and test
-that uses it; only the integrator edits this file.
-
-Datetimes are naive UTC everywhere: aware values are converted once, here, at the boundary.
-"""
 from __future__ import annotations
 
 import re
@@ -56,15 +48,6 @@ class Stance(StrEnum):
 
 
 class ThemeStage(StrEnum):
-    """Life-cycle stage of a theme; the notes give the Chinese labels.
-
-    ``NASCENT``: 萌芽.
-    ``EMERGING``: 升温.
-    ``MAINSTREAM``: 主流.
-    ``CROWDED``: 拥挤见顶.
-    ``FADING``: 降温.
-    ``DORMANT``: 沉寂.
-    """
     NASCENT = 'nascent'
     EMERGING = 'emerging'
     MAINSTREAM = 'mainstream'
@@ -90,11 +73,6 @@ class Period(StrEnum):
 
 
 class AlertKind(StrEnum):
-    """What an ``Alert`` announces.
-
-    ``BRIEF``: daily pre-market brief / close report (one claim per ET day). ``NEW_THEME`` and ``VIDEO``: Discord
-    posts.
-    """
     BREAKING = 'breaking'
     STAGE_CHANGE = 'stage_change'
     RISE = 'rise'
@@ -113,10 +91,6 @@ class YoutubeStatus(StrEnum):
 
 
 class MentionSource(StrEnum):
-    """How a ticker mention was found.
-
-    ``SYMBOL``: upper-case symbol without $ (WP2.2).
-    """
     CASHTAG = 'cashtag'
     SYMBOL = 'symbol'
     NAME = 'name'
@@ -124,14 +98,12 @@ class MentionSource(StrEnum):
 
 
 def _naive_utc(value: datetime) -> datetime:
-    """Aware -> UTC; drop tzinfo; truncate to milliseconds (what BSON stores)."""
     if value.tzinfo is not None:
         value = value.astimezone(timezone.utc).replace(tzinfo=None)
     return value.replace(microsecond=value.microsecond // 1000 * 1000)
 
 
 def utcnow() -> datetime:
-    """The current time as the contracts store it. The only way package code reads the clock."""
     return _naive_utc(datetime.now(timezone.utc))
 
 
@@ -157,12 +129,7 @@ def new_theme_id() -> str:
     return f'th_{uuid.uuid4().hex[:12]}'
 
 
-def new_story_id() -> str:
-    return f'st_{uuid.uuid4().hex[:12]}'
-
-
 def alert_id(kind: str, ref_id: str) -> str:
-    """Deterministic alert key: one alert per (kind, subject), so a claim is idempotent."""
     return f'{kind}:{ref_id}'
 
 
@@ -175,13 +142,6 @@ StaleHours = Annotated[int, Field(ge=1)]
 
 
 class Source(Contract):
-    """A collected feed, list or channel.
-
-    ``flash``: 快讯源: one post is enough for a breaking candidate.
-    ``fetch_minutes`` (RSS): asked at most this often; None: in every news round.
-    ``stale_hours`` (RSS): without a newer entry for this long the feed counts as failed; None:
-    ``news.stale_feed_hours``.
-    """
     key: Annotated[str, Field(pattern=r'^(xlist|x|yt|rss|gdelt):.+')]
     kind: SourceKind
     name: str
@@ -222,15 +182,6 @@ _KIND_BY_PREFIX = {'x': ItemKind.TWEET, 'yt': ItemKind.VIDEO, 'rss': ItemKind.NE
 
 
 class Item(Contract):
-    """One collected post, article or video, with its enrichment state.
-
-    ``ann_attempts``: failed/refused annotation tries; capped by config.
-    ``embedded_at``: vector written to Qdrant (backlog marker).
-    ``vector_losses``: times that vector was gone again; capped by config.
-    ``linked_at``: ticker linker ran (backlog marker).
-    ``clustered_at``: story clustering ran (backlog marker; blank items too).
-    ``date_estimated``: published_at is fetch time (feed gave no usable date).
-    """
     item_id: Annotated[str, Field(pattern=r'^(x|yt|rss|gdelt):.+')]
     kind: ItemKind
     source_key: str
@@ -253,7 +204,6 @@ class Item(Contract):
     ann_attempts: int = 0
     ann_error: str = ''
     embedded_at: UtcDatetime | None = None
-    vector_losses: int = 0
     linked_at: UtcDatetime | None = None
     clustered_at: UtcDatetime | None = None
     date_estimated: bool = False
@@ -267,10 +217,6 @@ class Item(Contract):
 
 
 class XAuthor(Contract):
-    """An X account seen in collected posts; reach feeds the diffusion indicator.
-
-    ``username``: lower-cased handle.
-    """
     username: Annotated[str, Field(pattern=r'^[a-z0-9_]{1,15}$')]
     display_name: str = ''
     followers: int | None = None
@@ -279,7 +225,6 @@ class XAuthor(Contract):
 
 
 class VideoView(Contract):
-    """What a video's author thinks of one stock, fund, index or sector; ``symbol`` is '' for one without a US ticker."""
     name: str
     symbol: Symbol | Literal[''] = ''
     stance: Stance
@@ -287,9 +232,6 @@ class VideoView(Contract):
 
 
 class YoutubeVideo(Contract):
-    """``summary_*``: the Chinese summary of the transcript (``intel.process.videos``), complete once ``summarized_at``
-    is set. ``listen_*``: speech recognition (``intel.ingest.listening``); ``listen_refused_at``: YouTube refused the
-    audio."""
     video_id: str
     channel_id: str
     title: str
@@ -313,18 +255,6 @@ class YoutubeVideo(Contract):
 
 
 class Story(Contract):
-    """A cluster of items about one event.
-
-    ``breaking_checked_at``/``_authors``/``_check_requests`` and ``breaking_reason`` are WP3.2's
-    breaking judgment memory (it survives restarts): the last LLM check, the author count it saw, how
-    many requests were actually sent, and the confirmed reason (kept for resent alerts).
-    ``discover_rejected_at``/``discover_failed_at`` are WP4.2's discovery memory: judged not market
-    relevant / naming failed; both expire by config TTL.
-
-    ``item_count``: 0 only once merged into another story.
-    ``merged_into``: set when clustering folded this story into another.
-    ``assigned_at``: theme assignment ran (null theme = unassigned pool).
-    """
     story_id: StoryId
     first_seen: UtcDatetime
     last_seen: UtcDatetime
@@ -343,8 +273,7 @@ class Story(Contract):
     breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
     breaking_check_requests: Annotated[int, Field(ge=0)] = 0
     breaking_reason: str = ''
-    discover_rejected_at: UtcDatetime | None = None
-    discover_failed_at: UtcDatetime | None = None
+    discover_after: UtcDatetime | None = None
 
     @model_validator(mode='after')
     def _consistent(self) -> Story:
@@ -380,12 +309,6 @@ def _check_basket(basket: list[BasketMember]) -> None:
 
 
 class Theme(Contract):
-    """A market narrative that groups stories.
-
-    ``first_seen``: its earliest story, which can be days before ``created_at``, when discovery made it.
-    ``reactivated_at``: last return from dormancy (novelty signal).
-    ``split_candidate``: centroid drifted far from the seed (§9.3).
-    """
     theme_id: ThemeId
     name_zh: str
     name_en: str
@@ -415,9 +338,6 @@ class Theme(Contract):
 
 
 class ThemeMetric(Contract):
-    """One row per theme per hour (``ts`` = start of the UTC hour) or per trading day
-    (``ts`` = 00:00 of the US/Eastern trade date, e.g. 2026-12-11 00:00 for that session).
-    ``basket``: the members a daily row was scored with (the theme's own basket changes later)."""
     theme_id: ThemeId
     period: Period
     ts: UtcDatetime
@@ -457,10 +377,6 @@ class ThemeMetric(Contract):
 
 
 class Call(Contract):
-    """A rise/fade call on a theme for one trading day.
-
-    ``as_of``: newest data the call used (look-ahead audit).
-    """
     theme_id: ThemeId
     trade_date: TradeDate
     as_of: UtcDatetime
@@ -483,7 +399,6 @@ class Call(Contract):
 
 
 class Brief(Contract):
-    """The rendered text of one pre-market brief or close report; ``day``: its ET date."""
     kind: Literal['premarket', 'close']
     day: Annotated[str, Field(pattern=r'^\d{4}-\d{2}-\d{2}$')]
     created_at: UtcDatetime
@@ -497,10 +412,6 @@ class AlertUpdate(Contract):
 
 
 class Alert(Contract):
-    """Claimed (``insert_new``, status pending) before sending; marked sent afterwards.
-    ``channels`` have it completely; ``mailed_to``: the mail receivers who have it (hashes). ``subject`` and
-    ``body``: a health mail, or a Discord post that was refused, as it was written, so that it can be sent again.
-    ``parts_sent``: how many messages of a long Discord post arrived before one was refused."""
     alert_id: str
     kind: AlertKind
     ref_id: str
@@ -516,7 +427,6 @@ class Alert(Contract):
     last_error: str = ''
 
     def reached(self) -> list[str]:
-        """The channels on which anyone has the alert, so that its updates make sense there."""
         mail = ['email'] if self.mailed_to and 'email' not in self.channels else []
         return [*self.channels, *mail]
 
@@ -528,11 +438,6 @@ class Alert(Contract):
 
 
 class StageState(Contract):
-    """Health and bookkeeping of one stage (``intel_state`` row).
-
-    ``since``: first recorded round (staleness of never-ok stages).
-    ``data``: a stage's own round memory (JSON-safe values).
-    """
     name: str
     since: UtcDatetime | None = None
     last_ok_at: UtcDatetime | None = None
@@ -543,8 +448,6 @@ class StageState(Contract):
 
 
 class LlmUsage(Contract):
-    """One ledger row per (date, model, purpose). ``estimated_calls`` were requests whose reply was
-    lost; ``usd`` includes an upper-bound estimate for them, the token counters do not."""
     date: TradeDate
     model: str
     purpose: str
@@ -558,13 +461,6 @@ class LlmUsage(Contract):
 
 
 class LlmBatch(Contract):
-    """A submitted Message Batches job; results are collected on a later run.
-
-    ``submitting``: written before the batch is sent, under an id of our own (``submit:...``); the record under
-    the batch's id replaces it once that id is known.
-    ``ended``: results readable and delivered to the caller until it acks (``collected``).
-    ``usage_booked_at``: the batch's usage is on the ledger; re-reads must not book it again.
-    """
     batch_id: str
     purpose: str
     model: str
@@ -579,10 +475,6 @@ class LlmBatch(Contract):
 
 @dataclass
 class RoundResult:
-    """Outcome of one collector or stage round.
-
-    ``skipped``: deliberate non-runs (disabled, overflow notes); ok unchanged.
-    """
     ok: bool = True
     saved: int = 0
     errors: list[str] = field(default_factory=list)
@@ -590,7 +482,9 @@ class RoundResult:
 
     def fail(self, msg: str) -> None:
         self.ok = False
-        self.errors.append(msg)
+        if msg not in self.errors:
+            self.errors.append(msg)
 
     def skip(self, msg: str) -> None:
-        self.skipped.append(msg)
+        if msg not in self.skipped:
+            self.skipped.append(msg)

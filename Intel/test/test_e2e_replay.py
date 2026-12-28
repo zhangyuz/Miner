@@ -1,11 +1,6 @@
-"""WP8.2: the recorded two-day corpus through the real task bodies, from collector to inbox, API and MCP.
-
-Each test is one line of the master plan's acceptance list. Nothing leaves the machine: see ``_e2e_world``.
-"""
 from __future__ import annotations
 
 import importlib.util
-import sys
 from datetime import date, datetime, timedelta
 from unittest import TestCase
 
@@ -13,8 +8,9 @@ from _e2e_world import DAY2, FED_TITLE, GLP1, RECEIVER, VIDEO_POINT, World, requ
 from _wp73 import REPO, import_safely, test_mongo_env
 
 import test_corpus as corpus
-from intel.config import DEFAULTS
 from intel.contracts import Alert, Call, Item, Period, StageState, Story, Theme, ThemeMetric, YoutubeVideo
+from intel.health import STALE_MINUTES
+from intel.process.videos import MIN_TRANSCRIPT_CHARS
 from intel.store import find, get
 
 NUCLEAR_ZH = 'AI 数据中心核电'
@@ -23,7 +19,6 @@ GRADE_DAY = date(2026, 12, 16)
 
 
 def _load_mcp_test_server():
-    """MinerMCP's own in-process server helpers."""
     spec = importlib.util.spec_from_file_location('mcp_test_server', REPO / 'MinerMCP/test/test_server.py')
     module = importlib.util.module_from_spec(spec)
     with test_mongo_env():
@@ -32,8 +27,6 @@ def _load_mcp_test_server():
 
 
 class TwoDaysTest(TestCase):
-    """The whole period once, then the same feeds again, then five more sessions of bars."""
-
     @classmethod
     def setUpClass(cls):
         require_services()
@@ -88,13 +81,13 @@ class TwoDaysTest(TestCase):
 
     def test_every_video_with_a_transcript_is_summarized_and_mailed(self):
         videos = find(self.db, YoutubeVideo, {'status': 'transcribed'})
-        long_enough = [v for v in videos if len(v.transcript) >= DEFAULTS.videos.min_transcript_chars]
+        long_enough = [v for v in videos if len(v.transcript) >= MIN_TRANSCRIPT_CHARS]
         self.assertGreater(len(long_enough), 0)
         briefs = '\n'.join(m.text for m in (*self.mails('盘前简报'), *self.mails('收盘')))
         for video in long_enough:
             self.assertEqual(video.summary_points, [VIDEO_POINT], video.video_id)
             self.assertIn(video.summary_zh, briefs)
-        self.assertIn(f'  · {VIDEO_POINT}', briefs)
+        self.assertIn(f'  - {VIDEO_POINT}', briefs)
 
     def test_every_item_is_embedded_and_linked_to_its_tickers(self):
         items = {i.item_id: i for i in find(self.db, Item, {'item_id': {'$ne': 'x:1'}})}
@@ -107,7 +100,7 @@ class TwoDaysTest(TestCase):
         self.assertEqual(wrong, {})
 
     def test_the_planted_event_breaks_once(self):
-        stories = find(self.db, Story, {'breaking': True})
+        stories = find(self.db, Story, {'breaking': True, 'merged_into': None})
         self.assertEqual([s.title_zh for s in stories], [FED_TITLE])
         alerts = find(self.db, Alert, {'kind': 'breaking'})
         self.assertEqual([(a.status, a.channels) for a in alerts], [('sent', ['email', 'discord'])])
@@ -117,6 +110,14 @@ class TwoDaysTest(TestCase):
         told = [m for m in self.world.mails if m.subject.startswith('【突发')]
         self.assertEqual([p.at for p in self.posts('11')], [m.at for m in told])
         self.assertTrue(all(FED_TITLE in p.text for p in self.posts('11')))
+
+    def test_the_themes_hold_the_planted_stories(self):
+        planted = {item_id: item['theme'] for item_id, item in corpus.key()['items'].items()}
+        for theme, theme_id, share in (('glp1', GLP1, 1.0), ('ai_nuclear', self.theme(NUCLEAR_ZH).theme_id, 0.6)):
+            held = [s.story_id for s in find(self.db, Story, {'primary_theme_id': theme_id, 'merged_into': None})]
+            got = [planted.get(i.item_id) for i in find(self.db, Item, {'story_id': {'$in': held}})]
+            self.assertGreaterEqual(got.count(theme), 10, theme)
+            self.assertGreaterEqual(got.count(theme), share * len(got), theme)
 
     def test_the_rising_theme(self):
         theme = self.theme(NUCLEAR_ZH)
@@ -224,8 +225,6 @@ class TwoDaysTest(TestCase):
 
 
 class OutageTest(TestCase):
-    """The first rounds with one outside service failing part of the way."""
-
     @classmethod
     def setUpClass(cls):
         require_services()
@@ -255,7 +254,7 @@ class OutageTest(TestCase):
         world = self.world
         world.collect(self.rounds[0])
         world.x_down = True
-        down_after = DEFAULTS.health.stale_minutes.x
+        down_after = STALE_MINUTES['x']
         for minutes in (down_after + 1, down_after + 16):
             world.at(datetime.fromisoformat(self.rounds[0]['at']) + timedelta(minutes=minutes))
             world.everything_but_x()

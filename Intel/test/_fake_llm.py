@@ -1,20 +1,3 @@
-"""``FakeLLM``: an in-memory ``LLMClient`` that replays fixture JSON, for tests and the offline e2e.
-
-Fixture shape::
-
-    {"annotate": {"<item_id>": <AnnotationOut fields>},
-     "generate": {"<purpose>": [{"match": "<substring of the prompt, '' = any>",
-                                 "output": <fields of the requested schema>}]}}
-
-Scripted failures: ``rate_limit_after`` (requests after the first N return RATE_LIMITED; set it to
-None to lift), ``refuse`` / ``truncate`` (item ids or purposes), ``over_budget`` (purposes),
-``available=False``, ``collect_delay`` (collect runs a batch stays open), ``synthesize_missing``
-(annotate items without a fixture from their own text instead of failing them).
-
-Recorded for assertions: ``calls`` counts requests that "reached the API"; ``requests`` lists
-(purpose, prompt or item id). An invalid annotation fixture fails its item (``ValueError`` also
-covers pydantic's ``ValidationError``).
-"""
 from __future__ import annotations
 
 import json
@@ -26,8 +9,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from intel.config import PURPOSES
-from intel.contracts import Item, utcnow
-from intel.llm import prompts
+from intel import contracts
+from intel.contracts import Item
 from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T, TokenUsage,
                             encode_custom_id)
 from intel.llm.schemas import AnnotationOut, to_annotation
@@ -96,10 +79,6 @@ class FakeLLM:
                     return answer(Outcome.FAILED, error=f'fixture does not fit schema: {exc.error_count()} errors')
         return LlmResult(Outcome.FAILED, model=self.model, error=f'fake: no fixture for {purpose}')
 
-    def summarize(self, purpose: Purpose, schema: type[T], text: str, *,
-                  system: str = prompts.SUMMARY_SYSTEM) -> LlmResult[T]:
-        return self.generate(purpose, schema, prompts.summarize_user(text), system=system)
-
     def in_flight(self) -> set[str]:
         return {item.item_id for batch in self._batches.values() for item in batch['items']}
 
@@ -107,7 +86,6 @@ class FakeLLM:
         return next((batch['submitted_at'] for batch in self._batches.values()), None)
 
     def submit_annotations(self, items: Sequence[Item]) -> BatchSubmit:
-        """Nothing to send is not a request: it does not count toward ``rate_limit_after``."""
         flying = self.in_flight()
         todo, skipped, failed = [], [], []
         for item in items:
@@ -126,14 +104,13 @@ class FakeLLM:
                                error=f'fake: {blocked}')
         self._seq += 1
         batch_id = f'fake_batch_{self._seq}'
-        self._batches[batch_id] = {'items': todo, 'polls': 0, 'submitted_at': utcnow()}
+        self._batches[batch_id] = {'items': todo, 'polls': 0, 'submitted_at': contracts.utcnow()}
         self.requests.extend((ANNOTATE, item.item_id) for item in todo)
         return BatchSubmit(Outcome.OK, batch_id=batch_id,
                            item_ids=tuple(i.item_id for i in todo), in_flight=tuple(skipped),
                            failed=tuple(failed))
 
     def collect_annotations(self) -> list[BatchCollect]:
-        """Like the real client: ended batches come back on every run until acked."""
         if not self._available:
             return []
         out = []
@@ -169,6 +146,6 @@ class FakeLLM:
         try:
             out = AnnotationOut.model_validate(raw)
             return ItemAnnotation(item.item_id, Outcome.OK,
-                                  annotation=to_annotation(out, model=self.model, now=utcnow()))
+                                  annotation=to_annotation(out, model=self.model, now=contracts.utcnow()))
         except ValueError as exc:
             return ItemAnnotation(item.item_id, Outcome.FAILED, error=f'fake fixture invalid: {exc}')

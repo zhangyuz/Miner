@@ -1,4 +1,3 @@
-"""Which collection each contract lives in, its natural key, and its indexes."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,13 +9,9 @@ from pymongo.database import Database
 from intel.contracts import (Alert, Brief, Call, Item, LlmBatch, LlmUsage, Source, StageState, Story, Theme,
                              ThemeMetric, XAuthor, YoutubeVideo)
 
-SETTINGS_COLLECTION = 'intel_setting'
-
 
 @dataclass(frozen=True)
 class Spec:
-    """A collection: its contract model, key fields and indexes. ``immutable`` fields are fixed once
-    stored; a spec with any is append-only (no whole-document replace)."""
     name: str
     model: type[BaseModel]
     key: tuple[str, ...]
@@ -68,6 +63,5 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
 
 
 def ensure_indexes(db: Database) -> None:
-    """Create every collection's indexes. Run at worker start (WP0.3) and by the test harness."""
     for spec in SPECS.values():
         db[spec.name].create_indexes(spec.all_indexes())

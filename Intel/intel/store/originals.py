@@ -13,9 +13,9 @@ from intel.store.collections import SPECS
 from intel.store.repo import insert_new
 
 LONGEST_PAUSE = timedelta(hours=1)
+_IDENTITY = ('item_id', 'part', 'source_key')
 
 _log = logging.getLogger(__name__)
-_IDENTITY = ('item_id', 'part', 'source_key')
 
 
 def _version(original: Original) -> str:

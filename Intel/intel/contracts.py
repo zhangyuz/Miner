@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class SourceKind(StrEnum):
@@ -135,6 +135,11 @@ def alert_id(kind: str, ref_id: str) -> str:
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra='forbid', use_enum_values=True, validate_default=True)
+
+    @field_validator('*', mode='before')
+    @classmethod
+    def _whole_characters(cls, value: Any) -> Any:
+        return value.encode('utf-16', 'surrogatepass').decode('utf-16', 'replace') if isinstance(value, str) else value
 
 
 FetchMinutes = Annotated[int, Field(ge=1, le=24 * 60)]

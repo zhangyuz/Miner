@@ -72,12 +72,22 @@ class BackupTest(IntelDbTestCase):
         self.assertTrue(self.run_at(NIGHT + timedelta(days=1)).ok)
         self.assertEqual({p.name for p in self.folder.iterdir()}, {'2026-12-28', '2026-12-29'})
 
-    def test_a_missing_copy_on_the_external_disk_is_told(self):
-        self.assertEqual(self.run_at().skipped, [NOT_MIRRORED_NOTE])
-        for mirrored, told in (('2026-12-26', []), ('2026-12-25', [NOT_MIRRORED_NOTE]), ('', [NOT_MIRRORED_NOTE])):
+    def test_a_night_that_waits_for_the_external_disk_is_told(self):
+        def notes(days, mirrored):
             (self.folder / MIRRORED).write_text(mirrored)
-            result = self.run_at()
-            self.assertEqual((result.ok, result.skipped), (True, told), mirrored)
+            result = self.run_at(NIGHT + timedelta(days=days))
+            self.assertTrue(result.ok)
+            return result.skipped
+        self.assertEqual(self.run_at().skipped, [])
+        self.assertEqual(notes(1, ''), [])
+        self.assertEqual(notes(2, ''), [NOT_MIRRORED_NOTE])
+        self.assertEqual(notes(2, '2026-12-28'), [])
+        self.assertEqual(notes(3, '2026-12-28'), [NOT_MIRRORED_NOTE])
+
+    def test_nights_without_a_backup_are_no_missing_copies(self):
+        self.run_at()
+        (self.folder / MIRRORED).write_text('2026-12-28')
+        self.assertEqual(self.run_at(NIGHT + timedelta(days=5)).skipped, [])
 
     def test_a_failed_copy_gives_its_space_back(self):
         (self.folder / '2026-02-02').write_text('a file, not a night')

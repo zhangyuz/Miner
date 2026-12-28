@@ -198,10 +198,20 @@ class _Frame:
             heading=html.escape(self.heading), meta=badge + html.escape(self.meta), body=body))
 
 
-def _shorter(section: Section) -> Section:
-    if any(b.points for b in section.blocks):
-        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in section.blocks))
-    return replace(section, blocks=section.blocks[:len(section.blocks) // 2])
+def _importance(section: Section) -> int:
+    return 3 if section.boxed else 2 if section.numbered else 1 if section.columns else 0
+
+
+def _shorter(sections: Sequence[Section]) -> list[Section]:
+    least = min(_importance(s) for s in sections if s.blocks)
+    due = [s for s in sections if _importance(s) == least]
+    explained = any(b.points for s in due for b in s.blocks)
+
+    def halved(section: Section) -> Section:
+        blocks = section.blocks
+        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in blocks)
+                       if explained else blocks[:len(blocks) // 2])
+    return [halved(s) if s in due else s for s in sections]
 
 
 def render(heading: str, meta: str, sections: Sequence[Section], ref: str, *, subject: str = '', badge: str = '',
@@ -210,6 +220,6 @@ def render(heading: str, meta: str, sections: Sequence[Section], ref: str, *, su
     frame = _Frame(heading, meta, ref, cut(subject, TITLE_CHARS) or heading, badge, note)
     page = frame.page(sections)
     while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES and any(s.blocks for s in sections):
-        sections = [_shorter(s) for s in sections]
+        sections = _shorter(sections)
         page = frame.page(sections, SHORTENED)
     return page

@@ -77,9 +77,10 @@ def story_title(story: Story, items: Sequence[Item]) -> str:
 def story_block(db: Database, story: Story, items: Sequence[Item]) -> Block:
     title, names = story_title(story, items), author_names(db, items)
     writers = distinct(items, lambda i: '')[:ITEMS_PER_STORY]
+    statements = distinct(items, item_text, said=[title, story.breaking_reason])[:ITEMS_PER_STORY]
     return Block(title, why=cut(story.breaking_reason, TEXT_CHARS), meta=f'{_authors(items)} 位作者',
                  tickers=shared_tickers(items), sources=tuple(Link(names[i.item_id], i.url) for i in writers),
-                 facts=tuple(cut(item_text(i), TEXT_CHARS) for i in distinct(items, item_text, said=[title])))
+                 points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements))
 
 
 def _breaking(db: Database, start: datetime, end: datetime) -> list[tuple[Alert, Story]]:
@@ -123,7 +124,7 @@ def _video_block(title: str, channel: str, at: datetime, summary: str, url: str,
                  points: Sequence[str] = ()) -> Block:
     named: dict[Stance, list[str]] = defaultdict(list)
     for view in views:
-        named[view.stance].append(view.symbol or view.name)
+        named[view.stance].append(view.symbol or cut(view.name, NAME_CHARS))
     said = (f'{_STANCE_ZH[v.stance]} {v.name if v.symbol in v.name else f"{v.name} {v.symbol}"}：{v.reason_zh}'
             for v in views)
     return Block(cut(title, TITLE_CHARS), f'{cut(channel, NAME_CHARS) or "—"} · {new_york(at):%m-%d}',
@@ -154,10 +155,9 @@ def recent_videos(db: Database, start: datetime, end: datetime, limit: int = MAX
 
 def video_sections(db: Database, start: datetime, end: datetime) -> list[Section]:
     videos = list(recent_videos(db, start, end).values())
-    short = (replace(v, why=cut(v.why, TEXT_CHARS), facts=(v.why,), points=(),
-                     meta=f'{len(v.points)} 条要点见文末' if v.points else '') for v in videos)
+    short = (replace(v, why='', points=(), meta='要点见文末', facts=(v.why, *v.points)) for v in videos)
     return [Section('视频观点', tuple(short), numbered=True),
-            Section('附：视频要点全文', tuple(replace(v, rows=()) for v in videos if v.points))]
+            Section('附：视频要点全文', tuple(replace(v, rows=()) for v in videos))]
 
 
 def theme_table(heading: str, rows: Iterable[tuple[Theme, ThemeMetric]], settings: IntelSettings, note: str = '',

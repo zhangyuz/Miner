@@ -115,8 +115,8 @@ class NameTest(IntelDbTestCase):
                              Source(key='rss:wire', kind='rss', name='Flash Wire', added_at=now),
                              Source(key='xlist:1', kind='x_list', name='我的列表', added_at=now)])
         for item_id, kind, source, author, name in (
-                ('x:1', 'tweet', 'xlist:1', 'DeItaone', '*Walter Bloomberg'), ('x:2', 'tweet', 'xlist:1', 'shy', 'shy'),
-                ('x:3', 'tweet', 'xlist:1', 'new', 'new'), ('rss:1', 'news', 'rss:wire', 'wire.example.com', 'Flash Wire'),
+                ('x:1', 'tweet', 'xlist:1', 'DeItaone', '*Walter Bloomberg'), ('x:2', 'tweet', 'xlist:1', 'shy', 'X 用户'),
+                ('x:3', 'tweet', 'xlist:1', 'new', 'X 用户'), ('rss:1', 'news', 'rss:wire', 'wire.example.com', 'Flash Wire'),
                 ('rss:2', 'news', 'rss:gone', 'gone.example.com', 'gone.example.com'),
                 ('rss:3', 'news', 'rss:gone', '', 'gone'), ('yt:v', 'video', 'yt:c', '频道', '频道')):
             with self.subTest(item_id):

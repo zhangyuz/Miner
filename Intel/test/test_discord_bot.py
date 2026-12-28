@@ -44,7 +44,8 @@ class AnswerTest(IntelDbTestCase):
             self.call(GLP1, '20261201', 'fade', excess_5d=-0.03, graded_5d_at=NOW),
             self.story('a1', NUCLEAR, title_zh='Oklo 签购电协议'),
             self.story('a2', GLP1, secondary_theme_ids=[NUCLEAR]),
-            XAuthor(username='alice', display_name='爱丽丝', updated_at=NOW)])
+            XAuthor(username='alice', display_name='爱丽丝', updated_at=NOW),
+            XAuthor(username='carol', display_name='卡罗尔', updated_at=NOW)])
         mark_scored(self.db, '20261209')
         save_items(self.db, [
             self.item('rss:1', 'news', text='plant', story_id='st_0000000000a2', ann=annotation('反应堆提前重启')),
@@ -123,7 +124,7 @@ class AnswerTest(IntelDbTestCase):
                                    (self.ask(answers.theme, NUCLEAR), '收盘日 12-10', '收盘日 12-09'),
                                    (self.ask(answers.ticker, 'OKLO', NOW), 'GLP-1', '核电'),
                                    (self.ask(answers.ticker, 'OKLO', NOW), '反应堆提前重启', 'Oklo 签购电协议'),
-                                   (self.ask(answers.search, 'oklo', NOW), 'carol', '爱丽丝')):
+                                   (self.ask(answers.search, 'oklo', NOW), '卡罗尔', '爱丽丝')):
             self.assertLess(text.index(newer), text.index(older), text)
         set_fields(self.db, Story, {'story_id': 'st_0000000000a1'}, author_count=3)
         by_authors = self.ask(answers.ticker, 'OKLO', NOW)

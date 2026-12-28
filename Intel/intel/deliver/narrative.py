@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from itertools import count
@@ -12,9 +13,9 @@ from intel.llm.base import LLMClient, Outcome
 
 log = logging.getLogger(__name__)
 
-PROMPT_CHARS = 16_000
-FACTS_SHOWN = 3
-FACT_CHARS = 160
+PROMPT_CHARS = 30_000
+FACTS_SHOWN = 4
+FACT_CHARS = 200
 MAX_TOP = 5
 HEADLINE_CHARS = 60
 LINE_CHARS = 120
@@ -54,13 +55,12 @@ class BriefOut(_Out):
 
 def _fact_line(section: Section, block: Block, number: int) -> str:
     if section.columns:
-        why = '；'.join(block.points[:FACTS_SHOWN])
         line = f'- {named_cells(section.columns, block)} {tickers_line(block.tickers)}'.rstrip()
     else:
-        why = '；'.join([*filter(None, [block.why]), *(cut(f, FACT_CHARS) for f in block.facts[:FACTS_SHOWN])])
         about = block.label or block.meta
         line = f'{number}. {block.title}' + (f'（{about}）' if about else '')
-    return line + (f'：{why}' if why else '')
+    facts = [cut(f, FACT_CHARS) for f in (block.why, *block.points, *block.facts) if f][:FACTS_SHOWN]
+    return line + (f'：{"；".join(facts)}' if facts else '')
 
 
 def _facts(heading: str, sections: Sequence[Section]) -> str:
@@ -89,7 +89,7 @@ def _retold(block: Block, line: EntryLine | None) -> Block:
     if line is None:
         return block
     return replace(block, title=cut(line.headline_zh, HEADLINE_CHARS) or block.title,
-                   why=cut(line.line_zh, LINE_CHARS) or block.why)
+                   why=cut(line.line_zh, LINE_CHARS) or block.why, points=())
 
 
 def retell(heading: str, sections: Sequence[Section], client: LLMClient) -> tuple[list[Section], bool]:
@@ -101,7 +101,8 @@ def retell(heading: str, sections: Sequence[Section], client: LLMClient) -> tupl
            if (title := cut(t.headline_zh, HEADLINE_CHARS))][:MAX_TOP]
     if not top:
         return list(sections), False
-    lines, numbers = {e.number: e for e in answer.entries}, count(1)
+    times, numbers = Counter(e.number for e in answer.entries), count(1)
+    lines = {e.number: e for e in answer.entries if times[e.number] == 1}
     return [Section(f'先看这 {len(top)} 条', tuple(top), boxed=True),
             *(replace(s, blocks=tuple(_retold(b, lines.get(next(numbers))) for b in s.blocks)) if s.numbered else s
               for s in sections)], True

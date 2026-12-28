@@ -21,6 +21,7 @@ _IDENT = {
     SourceKind.YOUTUBE: (re.compile(r'UC[A-Za-z0-9_-]{22}'), 'a YouTube channel id (UC + 22 chars)'),
     SourceKind.RSS: (re.compile(r'[a-z0-9_-]{1,64}'), 'a slug of [a-z0-9_-]'),
 }
+NAMELESS = 'X 用户'
 _CANONICAL = re.compile(
     r'<link[^>]*rel="canonical"[^>]*href="[^"]*/channel/(UC[A-Za-z0-9_-]{22})"')
 
@@ -73,8 +74,8 @@ def author_names(db: Database, items: Iterable[Item]) -> dict[str, str]:
     handles = sorted({i.author.lower() for i in items if i.kind == ItemKind.TWEET})
     people = {a.username: a.display_name for a in find(db, XAuthor, {'username': {'$in': handles}})}
     outlets = {s.key: s.name for s in find(db, Source, {'kind': SourceKind.RSS.value})}
-    return {i.item_id: people.get(i.author.lower()) or outlets.get(i.source_key) or i.author
-            or i.source_key.split(':', 1)[-1] for i in items}
+    return {i.item_id: people.get(i.author.lower()) or NAMELESS if i.kind == ItemKind.TWEET
+            else outlets.get(i.source_key) or i.author or i.source_key.split(':', 1)[1] for i in items}
 
 
 def set_enabled(db: Database, key: str, enabled: bool) -> bool:

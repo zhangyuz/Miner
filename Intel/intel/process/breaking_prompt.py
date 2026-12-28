@@ -48,7 +48,8 @@ title_zh: a Simplified Chinese headline of at most 30 characters stating what ha
 and numbers as written.
 
 what_zh: one sentence of at most 60 characters in Simplified Chinese with the facts the headline leaves \
-out: numbers, names, what comes next. Do not repeat the headline.
+out: numbers, names, what comes next. Use only facts stated in the items; an empty string if they state no \
+more than the headline.
 
 why_zh: one sentence of at most 60 characters in Simplified Chinese saying what it could mean for US \
 stocks, sectors, rates or commodities. Do not repeat what_zh.

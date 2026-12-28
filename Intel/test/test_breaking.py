@@ -122,7 +122,7 @@ class TestRule(BreakingTestCase):
         self.story([self.item('User0', 0), self.item('user1', 1), self.item('slow.example.com', 2, source='rss:slow')])
         self.go()
         payload, = self.sender.sent
-        self.assertEqual([payload.names[i.item_id] for i in payload.items], ['宏观边际', 'user1', 'Slow Daily'])
+        self.assertEqual([payload.names[i.item_id] for i in payload.items], ['宏观边际', 'X 用户', 'Slow Daily'])
 
     def test_the_alert_carries_every_post_for_the_mail_to_choose_from(self):
         self.burst(9)

@@ -78,7 +78,8 @@ def peak_authors(items: Iterable[Item], minutes: int) -> int:
                 for last in own), default=0)
 
 
-def burst_posts(items: Sequence[Item], since: datetime) -> Sequence[Item]:
+def event_posts(alert: Alert, items: Sequence[Item]) -> Sequence[Item]:
+    since = alert.since or alert.created_at - FLASH_MAX_AGE
     posts = independent(items) or items
     return [i for i in posts if i.published_at >= since and (not i.ann or i.ann.market_relevant)] or posts
 
@@ -101,7 +102,6 @@ class _Round:
 
     def __post_init__(self):
         self.cfg = self.settings.breaking
-        self.burst = timedelta(minutes=self.cfg.window_minutes) + BURST_LAG
         self.sources = {s.key: s for s in find(self.db, Source, {})}
         known_for = timedelta(hours=max(self.settings.story.window_hours, KNOWN_ALERTS_HOURS)) + FLASH_MAX_AGE
         self.alerts: dict[str, Alert] = {}
@@ -124,13 +124,12 @@ class _Round:
         alerted = get(self.db, Story, story_id=alert.ref_id)
         story = survivor(self.db, Story, story_id=alert.ref_id)
         items = story_items(self.db, story.story_id)
-        shown = burst_posts(items, alert.created_at - self.burst)
-        by_authors = peak_authors(items, self.cfg.window_minutes) >= self.cfg.min_authors
+        shown = event_posts(alert, items)
         return BreakingPayload(
             alert.alert_id,
             story.model_copy(update={'title_zh': _title(story, items), 'first_seen': alerted.first_seen}), tuple(shown),
             {i.source_key: self.sources[i.source_key].name for i in shown if i.source_key in self.sources},
-            AUTHORS if by_authors else FLASH, self.now)
+            alert.trigger, self.now)
 
     def unsent(self) -> list[Alert]:
         return find(self.db, Alert, {'kind': AlertKind.BREAKING.value, 'status': {'$in': ['pending', 'failed']},
@@ -163,14 +162,15 @@ class _Round:
         add_to_set(self.db, Alert, {'alert_id': payload.alert_id}, channels=[sender.channel])
         return ''
 
-    def _flash_stories(self, story_ids: Sequence[str]) -> set[str]:
+    def _flash_times(self, story_ids: Sequence[str]) -> dict[str, datetime]:
         flash = [s for s in self.sources.values() if s.flash and s.enabled]
         lists = [s.key.split(':', 1)[1] for s in flash if s.kind == SourceKind.X_LIST]
         found = find(self.db, Item, {
             'story_id': {'$in': list(story_ids)}, 'published_at': {'$gte': self.now - FLASH_MAX_AGE, '$lte': self.now},
             'retweeted_id': None,
-            '$or': [{'source_key': {'$in': [s.key for s in flash]}}, {'list_ids': {'$in': lists}}]})
-        return {i.story_id for i in found}
+            '$or': [{'source_key': {'$in': [s.key for s in flash]}}, {'list_ids': {'$in': lists}}]},
+            sort=[('published_at', -1)])
+        return {i.story_id: i.published_at for i in found}
 
     def _to_be_judged(self, story: Story, authors: int) -> bool:
         checked = story.breaking_checked_authors
@@ -180,22 +180,22 @@ class _Round:
             checked < self.cfg.min_authors <= authors or authors >= checked + JUDGED_AGAIN_WITH_MORE_AUTHORS)
 
     def candidates(self) -> list[_Candidate]:
+        burst = self.now - timedelta(minutes=self.cfg.window_minutes) - BURST_LAG
         stories = [s for s in find(self.db, Story, {
-            'last_seen': {'$gte': self.now - max(self.burst, FLASH_MAX_AGE)}, 'merged_into': None, 'breaking': False})
+            'last_seen': {'$gte': min(burst, self.now - FLASH_MAX_AGE)}, 'merged_into': None, 'breaking': False})
             if s.story_id not in self.alerts]
-        flash, out = self._flash_stories([s.story_id for s in stories]), []
+        flash, out = self._flash_times([s.story_id for s in stories]), []
         for story in stories:
             if not (story.author_count >= self.cfg.min_authors or story.story_id in flash) or \
                     not self._to_be_judged(story, story.author_count):
                 continue
             items = story_items(self.db, story.story_id)
-            peak = peak_authors([i for i in items if self.now - self.burst <= i.published_at <= self.now],
-                                self.cfg.window_minutes)
+            peak = peak_authors([i for i in items if burst <= i.published_at <= self.now], self.cfg.window_minutes)
             many = peak >= self.cfg.min_authors
             if (many or story.story_id in flash) and self._to_be_judged(story, peak):
-                since = self.now - (self.burst if many else FLASH_MAX_AGE)
-                burst_first = sorted(items, key=lambda i: i.published_at < since)
-                out.append(_Candidate(story, burst_first, peak, AUTHORS if many else FLASH, since))
+                since = burst if many else flash[story.story_id]
+                event_first = sorted(items, key=lambda i: i.published_at < since)
+                out.append(_Candidate(story, event_first, peak, AUTHORS if many else FLASH, since))
         return sorted(out, key=lambda c: (c.trigger != AUTHORS, -c.peak, -c.story.last_seen.timestamp()))
 
     def _known_events(self) -> list[tuple[datetime, Story]]:
@@ -273,7 +273,7 @@ class _Round:
     def _alert(self, cand: _Candidate, title: str, confirmed_at: datetime | None = None, reason: str = '') -> None:
         story_id = cand.story.story_id
         alert = Alert(alert_id=alert_id(AlertKind.BREAKING, story_id), kind=AlertKind.BREAKING, ref_id=story_id,
-                      created_at=self.now)
+                      created_at=self.now, trigger=cand.trigger, since=cand.since)
         self.result.saved += insert_new(self.db, [alert])
         set_fields(self.db, Story, {'story_id': story_id}, breaking=True, breaking_confirmed_at=confirmed_at,
                    breaking_reason=reason, title_zh=cand.story.title_zh or title or _title(cand.story, cand.items))

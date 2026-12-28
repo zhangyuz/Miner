@@ -11,7 +11,7 @@ from intel.contracts import (Alert, AlertKind, Call, Direction, Item, ItemKind, 
                              ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.render import TEXT_CHARS, TITLE_CHARS, Block, Section, cut, kinds_zh, repeats, tickers_line, time_et
-from intel.process.breaking import BURST_LAG, burst_posts
+from intel.process.breaking import event_posts
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
@@ -65,23 +65,16 @@ def story_block(story: Story, items: Sequence[Item]) -> Block:
                        for i in distinct(items, item_text, said=[title])[:ITEMS_PER_STORY]))
 
 
-def _breaking(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[tuple[datetime, Story]]:
-    window = {'$gte': start, '$lt': end}
-    flagged = find(db, Story, {'last_seen': {'$gte': start - timedelta(hours=settings.story.window_hours)},
-                               'breaking': True, 'breaking_confirmed_at': window},
-                   sort=[('breaking_confirmed_at', -1)], limit=MAX_BREAKING)
-    alerts = find(db, Alert, {'alert_id': {'$regex': f'^{AlertKind.BREAKING.value}:'}, 'created_at': window},
+def _breaking(db: Database, start: datetime, end: datetime) -> list[tuple[Alert, Story]]:
+    out: dict[str, tuple[Alert, Story]] = {}
+    newest = find(db, Alert, {'kind': AlertKind.BREAKING.value, 'created_at': {'$gte': start, '$lt': end}},
                   sort=[('created_at', -1)], limit=MAX_BREAKING)
-    found = [(s.breaking_confirmed_at, s) for s in flagged]
-    found += [(a.created_at, s) for a in alerts if (s := get(db, Story, story_id=a.ref_id))]
-    out: dict[str, tuple[datetime, Story]] = {}
-    for at, story in found:
-        live = survivor(db, Story, story_id=story.story_id)
-        if live is not None:
-            before = out.get(live.story_id, (at, live))[0]
-            out[live.story_id] = (min(at, before), live.model_copy(update={'first_seen': story.first_seen}))
-    newest = sorted(out.values(), key=lambda pair: pair[0], reverse=True)[:MAX_BREAKING]
-    return newest[::-1]
+    for alert in reversed(newest):
+        alerted = get(db, Story, story_id=alert.ref_id)
+        story = survivor(db, Story, story_id=alert.ref_id)
+        if story:
+            out.setdefault(story.story_id, (alert, story.model_copy(update={'first_seen': alerted.first_seen})))
+    return list(out.values())
 
 
 def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Story, list[Item]]]:
@@ -96,11 +89,10 @@ def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Sto
     return [(s, by_story[s.story_id]) for s in found]
 
 
-def story_sections(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
-    burst = timedelta(minutes=settings.breaking.window_minutes) + BURST_LAG
-    found = _breaking(db, settings, start, end)
+def story_sections(db: Database, start: datetime, end: datetime) -> list[Section]:
+    found = _breaking(db, start, end)
     listed = {s.story_id for _, s in found}
-    breaking = [story_block(s, burst_posts(story_items(db, s.story_id), at - burst)) for at, s in found]
+    breaking = [story_block(s, event_posts(alert, story_items(db, s.story_id))) for alert, s in found]
     top: list[Block] = []
     for story, items in _top_stories(db, start, end):
         block = story_block(story, items)
@@ -212,5 +204,5 @@ def calls_section(db: Database, start: datetime, end: datetime) -> list[Section]
 
 
 def collect(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
-    return [*story_sections(db, settings, start, end), *theme_sections(db, settings, end),
+    return [*story_sections(db, start, end), *theme_sections(db, settings, end),
             Section('视频摘要', tuple(recent_videos(db, start, end).values())), *calls_section(db, start, end)]

@@ -133,6 +133,7 @@ class AnswerTest(IntelDbTestCase):
         text = self.ask(answers.calls)
         self.assertLess(text.index('12-09'), text.index('12-01'))
         self.assertIn('命中 1/1，平均超额 -3.0%', text)
+        self.assertNotIn('未列出', text)
 
     def test_source_changes_only_what_a_good_request_names(self):
         for action, kind, ident in (('add', 'x', 'not a handle!'), ('flag', 'x', 'nobody'), ('add', 'youtube', 'abc')):

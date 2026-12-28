@@ -118,6 +118,7 @@ class RenderTest(unittest.TestCase):
             '【热门事件】按讨论人数', '1. 频道 · 12-09：标题 https://a.example.com/v', '  一句话', '  $LMT $CVX',
             '  看多：原油', '  9 位作者 · CNN https://a.example.com/1 · 外汇交易员', '  - 要点', '2. 二'])
         page = render.render('h', 'm', [Section('s', (entry,), numbered=True)], 'ref').html
+        self.assertRegex(page, r'<td [^>]*>1</td>')
         shown = [page.index(part) for part in ('频道 · 12-09', '>标题<', '一句话', 'LMT', '看多', '9 位作者', '>CNN<', '要点')]
         self.assertEqual(shown, sorted(shown))
 
@@ -205,6 +206,8 @@ class CollectTest(IntelDbTestCase):
             item('x:99', 'd', 'old0', T, summary='余波'),
             *(item(f'x:5{n}', 'e', f'late{n}', T - timedelta(days=9), summary='补抓的旧文', clustered_at=T)
               for n in range(9))])
+        self.assertEqual([s.heading for s in collect(self.db, DEFAULTS, OPEN, CLOSE) if s.numbered],
+                         ['突发', '热门事件', '视频观点'])
         first, second = self.sections()['热门事件']
         self.assertEqual((first.title, first.meta, second.title), ('标题甲', '4 位作者', '美联储降息'))
         self.assertEqual(first.sources, (Link('爱丽丝', 'https://x.com/alice/status/1'), Link('carol'), Link('erin')))
@@ -356,7 +359,9 @@ class NarrativeTest(unittest.TestCase):
             '热门事件：', '1. Oklo 与云厂商签署二十年购电协议。（3 位作者）：首座反应堆提前', '2. 金价新高',
             '活跃主题：', '- 核电 · 阶段 升温 $OKLO']))
         retell('h', [Section('s', (Block('长' * 299),) * 90, numbered=True)], client)
-        self.assertLessEqual(len(client.requests[1][1]), PROMPT_CHARS)
+        cut_short = client.requests[1][1]
+        self.assertLessEqual(len(cut_short), PROMPT_CHARS)
+        self.assertEqual({len(line.split('. ')[1]) for line in cut_short.splitlines()[2:]}, {299})
 
     def test_what_matters_most_comes_first_and_entries_get_short_headlines(self):
         (top, _, events, themes, _), written = retell('收盘日报', self.SECTIONS, brief_llm())

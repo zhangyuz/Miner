@@ -51,7 +51,7 @@ class _FakeTimeline:
     def __init__(self, pages: list[dict]):
         self.pages = pages
 
-    async def list_timeline_raw(self, list_id: int):
+    async def _gql_items(self, _op: str, _kv: dict, toggles):
         for page in self.pages:
             yield page
 

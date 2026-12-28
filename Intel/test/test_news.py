@@ -96,8 +96,8 @@ class FetchTest(unittest.TestCase):
         response.__enter__.return_value = response
         response.raw.read1.side_effect = [*chunks, b'']
         with mock.patch.object(fetching.requests, 'get', return_value=response) as get, \
-                mock.patch.object(fetching, 'MAX_BODY_BYTES', 10), mock.patch.object(fetching.time, 'monotonic', clock):
-            body = fetching.fetch('https://www.example.com/rss')
+                mock.patch.object(fetching.time, 'monotonic', clock):
+            body = fetching.fetch('https://www.example.com/rss', max_bytes=10)
         self.assertTrue(get.call_args.kwargs['stream'])
         self.assertTrue(response.raw.read1.call_args.kwargs['decode_content'])
         return body

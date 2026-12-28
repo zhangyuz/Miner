@@ -27,6 +27,7 @@ task_queues = (
     Queue('maintainer'),
     Queue('intel_ingest'),
     Queue('intel_process'),
+    Queue('intel_media'),
 )
 
 task_routes = {
@@ -37,6 +38,7 @@ task_routes = {
     'intel.tasks.process.check_health': {'queue': 'intel_ingest'},
     'intel.tasks.process.discord_posts': {'queue': 'intel_ingest'},
     'intel.tasks.ingest.*': {'queue': 'intel_ingest'},
+    'intel.tasks.media.*': {'queue': 'intel_media'},
     'intel.tasks.process.*': {'queue': 'intel_process'},
     'intel.*': {'queue': 'intel_process'},
 }

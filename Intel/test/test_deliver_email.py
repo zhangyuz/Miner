@@ -337,7 +337,7 @@ class RenderTest(unittest.TestCase):
                               rising=(ThemeLine('th_000000000001', EVIL, EVIL, EVIL, 1.0,
                                                 (ReasonTerm(EVIL, EVIL, 0.5),), (EVIL,)),),
                               videos=(VideoLine(EVIL, EVIL, EVIL, _at('2026-12-09T14:00:00'),
-                                                'vbscript:x'),),
+                                                'vbscript:x', points=(EVIL,)),),
                               calls=(CallLine('th_000000000001', EVIL, EVIL, 1.0, '20261209'),))
         page = em.render_brief(brief, S).html
         self.assertNotIn('<script', page)
@@ -492,7 +492,9 @@ class CollectTest(IntelDbTestCase):
         ])
         insert_new(self.db, [YoutubeVideo(video_id='vid1', channel_id='UCx', title='视频甲',
                                           url='https://www.youtube.com/watch?v=vid1', published_at=t,
-                                          summary_zh='长摘要')])
+                                          summary_zh='长摘要', summary_points=['要点一'], summarized_at=t,
+                                          summary_views=[{'name': '英伟达', 'symbol': 'NVDA', 'stance': 'bullish',
+                                                          'reason_zh': '订单强'}])])
 
     def test_close_sections(self):
         brief = em.collect_close(self.db, S, CLOSE_NOW)
@@ -509,6 +511,13 @@ class CollectTest(IntelDbTestCase):
         self.assertIsNone(brief.fading)
         self.assertIsNone(brief.calls)
 
+    def test_a_video_shows_its_points_and_the_views_on_tickers(self):
+        out = em.render_brief(em.collect_close(self.db, S, CLOSE_NOW), S)
+        for part in ('长摘要', '要点一', '看多 英伟达 NVDA：订单强'):
+            self.assertIn(part, out.text)
+            self.assertIn(part, out.html)
+        self.assertIn('  · 要点一\n  · 看多 英伟达 NVDA：订单强\n', out.text)
+
     def test_video_list_capped(self):
         settings = IntelSettings.model_validate({'email': {'max_videos': 1}})
         self.assertEqual([v.title for v in em.collect_close(self.db, settings, CLOSE_NOW).videos], ['视频甲'])
@@ -520,7 +529,8 @@ class CollectTest(IntelDbTestCase):
             at = t + timedelta(hours=hours)
             if hours == 1:
                 insert_new(self.db, [YoutubeVideo(video_id='new1', channel_id='UCx', title=title, published_at=at,
-                                                  url='https://www.youtube.com/watch?v=new1', summary_zh='长')])
+                                                  url='https://www.youtube.com/watch?v=new1', summary_zh='长',
+                                                  summarized_at=at)])
             else:
                 item = _item('yt:new2', at, None, '频道', kind='video', title=title)
                 save_items(self.db, [item.model_copy(update={'ann': _ann_of('短').model_copy(
@@ -539,14 +549,19 @@ class CollectTest(IntelDbTestCase):
         brief = em.collect_premarket(self.db, S, _at('2026-12-10T13:30:00'))
         self.assertIn(('晚到的视频', '晚到摘要'), [(v.title, v.summary) for v in brief.videos])
 
-    def test_youtube_summary_within_lookback(self):
-        old = _at('2026-12-09T15:00:00') - timedelta(hours=S.email.video_lookback_hours + 1)
-        insert_new(self.db, [YoutubeVideo(video_id='old1', channel_id='UCx', title='太旧',
-                                          url='https://www.youtube.com/watch?v=old1', published_at=old,
-                                          summary_zh='旧摘要')])
-        titles = [v.title for v in em.collect_premarket(self.db, S, _at('2026-12-10T13:30:00')).videos]
-        self.assertIn('视频甲', titles)                    # published Dec 9 15:00 UTC, in lookback
-        self.assertNotIn('太旧', titles)
+    def test_a_full_summary_is_listed_once_in_the_brief_after_it_was_written(self):
+        published = _at('2026-12-06T15:00:00')
+        insert_new(self.db, [YoutubeVideo(video_id='late2', channel_id='UCx', title='迟到的完整摘要',
+                                          url='https://www.youtube.com/watch?v=late2', published_at=published,
+                                          summary_zh='全文', summarized_at=_at('2026-12-10T02:00:00'))])
+        item = _item('yt:late2', published, None, '频道', kind='video', title='迟到的完整摘要')
+        save_items(self.db, [item.model_copy(update={'ann': _ann_of('一句话').model_copy(
+            update={'annotated_at': _at('2026-12-10T15:00:00')})})])
+        listed = [[v.summary for v in brief.videos if v.title == '迟到的完整摘要'] for brief in (
+            em.collect_close(self.db, S, CLOSE_NOW),
+            em.collect_premarket(self.db, S, _at('2026-12-10T13:30:00')),
+            em.collect_close(self.db, S, CLOSE_NOW + timedelta(days=1)))]
+        self.assertEqual(listed, [[], ['全文'], []])
 
     def test_breaking_keeps_newest_and_reads_are_bounded(self):
         stories = []

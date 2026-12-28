@@ -277,7 +277,17 @@ class XAuthor(Contract):
     updated_at: UtcDatetime
 
 
+class VideoView(Contract):
+    """What a video's author thinks of one stock, fund, index or sector; ``symbol`` is '' for one without a US ticker."""
+    name: str
+    symbol: Symbol | Literal[''] = ''
+    stance: Stance
+    reason_zh: str
+
+
 class YoutubeVideo(Contract):
+    """``summary_*``: the Chinese summary of the transcript (``intel.process.videos``), complete once ``summarized_at``
+    is set."""
     video_id: str
     channel_id: str
     title: str
@@ -289,6 +299,10 @@ class YoutubeVideo(Contract):
     transcript_lang: str = ''
     transcript_generated: bool = False
     summary_zh: str = ''
+    summary_points: list[str] = []
+    summary_views: list[VideoView] = []
+    summarized_at: UtcDatetime | None = None
+    summary_attempts: int = 0
     attempts: int = 0
     last_attempt_at: UtcDatetime | None = None
     last_error: str = ''

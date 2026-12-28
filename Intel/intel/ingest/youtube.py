@@ -29,6 +29,7 @@ from intel.config.defaults import IntelSettings, YoutubeCfg
 from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, YoutubeStatus,
                              YoutubeVideo, utcnow)
 from intel.ingest._tally import SourceTally
+from intel.sources import channel_id_of
 from intel.store import find, insert_new, save_items, set_fields
 
 log = logging.getLogger(__name__)
@@ -124,11 +125,6 @@ def short_error(exc: BaseException, limit: int) -> str:
 
 
 FeedFetch = Callable[[str], bytes]
-_KEY_PREFIX = 'yt:'
-
-
-def channel_id_of(source: Source) -> str:
-    return source.key.removeprefix(_KEY_PREFIX)
 
 
 def poll_channels(db: Database, cfg: YoutubeCfg, sources: list[Source], feed_fetch: FeedFetch,

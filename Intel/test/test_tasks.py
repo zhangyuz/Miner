@@ -16,7 +16,7 @@ from intel.config import DEFAULTS
 from intel.config.defaults import STAGE_TIME_LIMIT_MINUTES, IntelSettings
 from intel.contracts import Alert, RoundResult, StageState
 from intel.store import find, get
-from intel.tasks import UtcCrontab, build_schedules, ingest, process, register_schedules
+from intel.tasks import UtcCrontab, build_schedules, ingest, media, process, register_schedules
 from intel.tasks._stage import NotWired, run_stage
 
 from _intel_testdb import IntelDbTestCase
@@ -212,6 +212,14 @@ class RoutingTest(unittest.TestCase):
             self.assertEqual(queue_of(task.name), 'intel_ingest')
         for task in (process.enrich, process.annotate, process.after_close):
             self.assertEqual(queue_of(task.name), 'intel_process')
+
+    def test_long_video_work_has_a_worker_of_its_own(self):
+        """A summary takes minutes: neither the collectors nor breaking news may wait behind it."""
+        self.assertEqual(queue_of(media.summarize_videos.name), 'intel_media')
+        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
+        worker = re.search(r'celery --app=intel worker -Q intel_media[^&]*', entry).group(0)
+        self.assertIn('--concurrency=1 --prefetch-multiplier=1', worker)
+        self.assertIn('intel-video-summaries', {e.name for e in build_schedules(DEFAULTS)})
 
     def test_health_check_runs_outside_the_queue_it_watches(self):
         """A wedged or backlogged intel_process worker must not hold up the check that reports it."""
@@ -415,6 +423,21 @@ class StageRunnerTest(IntelDbTestCase):
                 patch.object(process.enrich, 'apply_async') as enrich:
             self.assertTrue(ingest.collect_news())
         enrich.assert_called_once_with(expires=DEFAULTS.runtime.chain_expires_minutes * 60)
+
+    def test_new_videos_are_summarized_right_away(self):
+        for saved, chained in ((2, 1), (0, 0)):
+            with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                    patch.object(ingest, 'run_youtube_round', return_value=RoundResult(saved=saved)), \
+                    patch.object(process.enrich, 'apply_async') as enrich, \
+                    patch.object(media.summarize_videos, 'apply_async') as summarize:
+                ingest.collect_youtube()
+            self.assertEqual((enrich.call_count, summarize.call_count), (chained, chained))
+
+    def test_the_summary_task_runs_its_stage(self):
+        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                patch.dict(os.environ, {'ANTHROPIC_API_KEY': ''}):
+            self.assertTrue(media.summarize_videos())
+        self.assertIsNotNone(get(self.db, StageState, name='video_summaries').last_ok_at)
 
     def test_every_after_close_round_is_followed_by_the_close_report(self):
         for done in (RoundResult(saved=2), RoundResult(ok=False, errors=['a theme failed'])):

@@ -167,6 +167,7 @@ class StaleMinutes(Section):
     ``discover_themes``: four cadence.discover intervals (discovery + maintenance).
     ``discord_bot``: six heartbeats; the stage exists only once the bot has connected.
     ``gdelt``: one daily run and half a day. ``theme_metrics``: four hourly runs.
+    ``video_summaries``: eight cadence.youtube intervals.
     """
     x: Minutes = 30
     news: Minutes = 30
@@ -179,6 +180,7 @@ class StaleMinutes(Section):
     discord_bot: Minutes = 30
     gdelt: Minutes = 2160
     theme_metrics: Minutes = 240
+    video_summaries: Minutes = 240
 
 
 class Health(Section):
@@ -346,6 +348,24 @@ class YoutubeCfg(Section):
             raise ValueError(f'default_language_set {self.default_language_set!r} '
                              'is not a key of language_sets')
         return self
+
+
+class VideosCfg(Section):
+    """Chinese summaries of videos with a transcript.
+
+    ``max_age_days``: older videos get none. ``min_transcript_chars``: a shorter transcript says too little.
+    ``max_transcript_chars``: what the model reads, the cost bound: Chinese has about one token per character.
+    ``max_attempts``: answers without a usable summary before a video is given up.
+    """
+    summaries_per_round: Count = 3
+    max_age_days: Count = 7
+    max_attempts: Count = 3
+    min_transcript_chars: Count = 200
+    max_transcript_chars: Count = 60_000
+    summary_chars: Count = 500
+    max_points: Count = 10
+    max_views: Count = 12
+    point_chars: Count = 200
 
 
 def _ordered_range(value: tuple[float, float]) -> tuple[float, float]:
@@ -571,7 +591,7 @@ STAGE_TIME_LIMIT_MINUTES: dict[str, int] = {
     'enrich': 20, 'annotate': 30, 'assign_themes': 20, 'discover_themes': 30,
     'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30,
     'premarket_brief': 15, 'close_report': 15, 'health': 5,
-    'discord_posts': 10,
+    'discord_posts': 10, 'video_summaries': 30,
 }
 DEFAULT_STAGE_TIME_LIMIT_MINUTES = 15
 SOFT_TIME_LIMIT_MARGIN_S = 60
@@ -1254,6 +1274,7 @@ class IntelSettings(Section):
     health: Health = Health()
     news: NewsCfg = NewsCfg()
     youtube: YoutubeCfg = YoutubeCfg()
+    videos: VideosCfg = VideosCfg()
     x: XCfg = XCfg()
     gdelt_client: GdeltClient = GdeltClient()
     price: PriceCfg = PriceCfg()

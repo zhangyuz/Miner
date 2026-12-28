@@ -8,11 +8,11 @@ from itertools import count
 from pydantic import BaseModel, ConfigDict, Field
 
 from intel.deliver.render import Block, Section, cut, named_cells, tickers_line
-from intel.llm.base import LLMClient, Outcome
+from intel.llm.base import LLMClient, Outcome, Purpose, T
 
 log = logging.getLogger(__name__)
 
-PROMPT_CHARS = 30_000
+PROMPT_CHARS = 60_000
 FACTS_SHOWN = 4
 FACT_CHARS = 200
 MAX_TOP = 5
@@ -68,18 +68,19 @@ def _facts(heading: str, sections: Sequence[Section]) -> str:
         if section.blocks and (section.numbered or section.columns):
             lines.append(f'{section.heading}：')
             lines += [_fact_line(section, b, next(numbers) if section.numbered else 0) for b in section.blocks]
-    text = '\n'.join(lines)
-    return text if len(text) <= PROMPT_CHARS else text[:PROMPT_CHARS].rsplit('\n', 1)[0]
+    return '\n'.join(lines)
 
 
-def _ask(heading: str, sections: Sequence[Section], client: LLMClient) -> BriefOut | None:
+def ask(client: LLMClient, purpose: Purpose, schema: type[T], prompt: str, system: str) -> T | None:
+    if len(prompt) > PROMPT_CHARS:
+        prompt = prompt[:PROMPT_CHARS].rsplit('\n', 1)[0]
     try:
-        result = client.generate('brief', BriefOut, _facts(heading, sections), system=SYSTEM)
+        result = client.generate(purpose, schema, prompt, system=system)
     except Exception:  # pylint: disable=broad-exception-caught
-        log.exception('brief headlines: LLM client raised')
+        log.exception('%s: LLM client raised', purpose)
         return None
     if result.outcome is not Outcome.OK:
-        log.warning('brief headlines unavailable (%s: %s)', result.outcome, result.error)
+        log.warning('%s unavailable (%s: %s)', purpose, result.outcome, result.error)
         return None
     return result.value
 
@@ -95,7 +96,7 @@ def retell(heading: str, sections: Sequence[Section], client: LLMClient) -> tupl
     """The sections with short headlines, and whether the model wrote them or was not needed."""
     if not any(s.blocks for s in sections):
         return list(sections), True
-    answer = _ask(heading, sections, client)
+    answer = ask(client, 'brief', BriefOut, _facts(heading, sections), SYSTEM)
     top = [Block(title, why=cut(t.effect_zh, LINE_CHARS)) for t in (answer.top if answer else [])
            if (title := cut(t.headline_zh, HEADLINE_CHARS))][:MAX_TOP]
     if not top:

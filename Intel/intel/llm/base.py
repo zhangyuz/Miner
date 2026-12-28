@@ -15,7 +15,7 @@ from intel.config import PURPOSES
 from intel.contracts import Annotation, Item
 
 Purpose = Literal['annotate', 'breaking_confirm', 'theme_name', 'theme_assign', 'brief',
-                  'video_summary']
+                  'video_summary', 'day_summary']
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
 
 T = TypeVar('T', bound=BaseModel)

@@ -45,6 +45,7 @@ class LlmModels(Section):
     theme_assign: str = OPUS
     brief: str = OPUS
     video_summary: str = OPUS
+    day_summary: str = HAIKU
 
 
 PURPOSES = tuple(LlmModels.model_fields)
@@ -57,6 +58,7 @@ class LlmCaps(Section):
     theme_assign: Usd = 0.7
     brief: Usd = 1.5
     video_summary: Usd = 2.0
+    day_summary: Usd = 0.5
 
 
 class Llm(Section):

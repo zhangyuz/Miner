@@ -145,6 +145,12 @@ class GenerateTest(ClaudeTestCase):
         self.assertAlmostEqual(row.usd, (1000 * 4 + 200 * 20 + 3000 * 0.2) / 1e6)
         self.assertAlmostEqual(got.usd, row.usd)
 
+    def test_haiku_is_asked_without_a_fallback(self):
+        self.create.return_value = reply(VERDICT)
+        self.assertEqual(self.generate('day_summary', 'news').outcome, OK)
+        sent = self.create.call_args.kwargs
+        self.assertEqual((sent['model'], {'fallbacks', 'betas'} & set(sent)), (HAIKU, set()))
+
     def test_a_request_that_costs_money_is_never_repeated_by_the_sdk(self):
         self.sdk.with_options.assert_called_once_with(max_retries=0)
 

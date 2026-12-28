@@ -14,6 +14,7 @@ from intel.deliver.channels import breaking_senders
 from intel.deliver.email import EmailSender
 from intel.store import find, insert_new, save_items, set_fields
 
+from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
 from test_deliver_email import annotation, payload
 
@@ -175,7 +176,7 @@ class RoundTest(IntelDbTestCase):
         for channels, senders in (('breaking=11', [EmailSender, dc.DiscordSender]), ('brief=12', [EmailSender]),
                                   ('???', [EmailSender])):
             with mock.patch.dict(os.environ, {**ENV, 'INTEL_DISCORD_CHANNELS': channels}):
-                self.assertEqual([type(s) for s in breaking_senders(self.db)], senders)
+                self.assertEqual([type(s) for s in breaking_senders(self.db, FakeLLM())], senders)
 
 
 if __name__ == '__main__':

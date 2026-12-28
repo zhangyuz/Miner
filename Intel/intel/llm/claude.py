@@ -3,7 +3,8 @@
   estimate is booked, so that the daily caps keep binding.
 - A batch is recorded before it is sent. After a lost reply it is looked for by creation time and request count, and
   adopted only when it fits exactly one submission.
-- The Batches API rejects ``fallbacks``; ``budget_tokens`` and disabled thinking are 400s on Haiku and Opus 5.5.
+- Haiku and the Batches API reject ``fallbacks``.
+- ``budget_tokens`` and disabled thinking are 400s on Haiku and Opus 5.5.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ from anthropic import transform_schema
 from pydantic import BaseModel, ValidationError
 from pymongo.database import Database
 
-from intel.config import PURPOSES, IntelSettings
+from intel.config import HAIKU, PURPOSES, IntelSettings
 from intel.contracts import Item, LlmBatch, utcnow
 from intel.llm import prompts, quota
 from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T,
@@ -34,15 +35,15 @@ log = logging.getLogger(__name__)
 
 EFFORT = {
     'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
-    'theme_assign': 'medium', 'brief': 'medium', 'video_summary': 'medium',
+    'theme_assign': 'medium', 'brief': 'medium', 'video_summary': 'medium', 'day_summary': 'medium',
 }
 MAX_TOKENS = {
     'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
-    'theme_assign': 8192, 'brief': 16000, 'video_summary': 16000,
+    'theme_assign': 8192, 'brief': 16000, 'video_summary': 16000, 'day_summary': 16000,
 }
 TIMEOUT_S = {
     'annotate': 60.0, 'breaking_confirm': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
-    'brief': 420.0, 'video_summary': 420.0,
+    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0,
 }
 REQUEST_TIMEOUT_S = 60.0
 SDK_MAX_RETRIES = 1
@@ -192,9 +193,10 @@ class ClaudeClient:
         params = {'model': model, 'max_tokens': MAX_TOKENS[purpose], 'system': _system(system),
                   'messages': [{'role': 'user', 'content': prompt}],
                   'output_config': {'effort': EFFORT[purpose], 'format': _format(schema)}}
+        fallback = {} if model == HAIKU else {'betas': [FALLBACK_BETA], 'fallbacks': 'default'}
         try:
             message = self._posting.beta.messages.create(
-                **params, betas=[FALLBACK_BETA], fallbacks='default', timeout=TIMEOUT_S[purpose])
+                **params, **fallback, timeout=TIMEOUT_S[purpose])
         except anthropic.APIConnectionError as exc:
             usd = quota.record(self._db, purpose, model,
                                         _upper_bound_usage(params), calls=1, batch=False, now=now, estimated=True)

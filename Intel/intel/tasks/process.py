@@ -37,8 +37,9 @@ def cluster_stories(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def breaking(db: Database, settings: IntelSettings) -> RoundResult:
+    client = llm_client(db, settings)
     return late('intel.process.breaking:run_breaking_round')(
-        db, settings, llm_client(db, settings), late('intel.deliver.channels:breaking_senders')(db))
+        db, settings, client, late('intel.deliver.channels:breaking_senders')(db, client))
 
 
 def _run_stages(db: Database, settings: IntelSettings, stages: tuple[Round, ...]) -> RoundResult:

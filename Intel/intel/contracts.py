@@ -416,6 +416,8 @@ class Alert(Contract):
     kind: AlertKind
     ref_id: str
     created_at: UtcDatetime
+    trigger: Literal['authors', 'flash'] = 'authors'
+    since: UtcDatetime | None = None
     status: Literal['pending', 'sent', 'failed'] = 'pending'
     sent_at: UtcDatetime | None = None
     channels: list[str] = []

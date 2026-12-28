@@ -50,6 +50,12 @@ def story(n: str, authors: int, first=T, last=T, **fields) -> Story:
                     'author_count': authors, 'source_kinds': ['x_account'], **fields})
 
 
+def breaking(n: str, at=T, since=None) -> Alert:
+    ref = f'st_{n:0>12}'
+    return Alert(alert_id=alert_id(AlertKind.BREAKING, ref), kind=AlertKind.BREAKING, ref_id=ref, created_at=at,
+                 since=since or at)
+
+
 def payload(items=(), **fields) -> BreakingPayload:
     subject = story('b1', 4, OPEN, title_zh='紧急降息', breaking_reason='影响全市场', tickers=['JPM'],
                     breaking_confirmed_at=OPEN, **fields) if not fields else story('b1', 4, OPEN, **fields)
@@ -205,11 +211,9 @@ class CollectTest(IntelDbTestCase):
     def test_a_breaking_event_is_listed_once_from_its_burst_on(self):
         burst = T + timedelta(hours=3)
         insert_new(self.db, [
-            story('1', 9, T - timedelta(days=2), burst, title_zh='降息', breaking=True, breaking_confirmed_at=burst),
+            story('1', 9, T - timedelta(days=2), burst, title_zh='降息'),
             story('2', 0, burst, burst, merged_into='st_000000000001'), story('3', 2, title_zh='未确认'),
-            *(Alert(alert_id=alert_id(AlertKind.BREAKING, f'st_{n:0>12}'), kind=AlertKind.BREAKING,
-                    ref_id=f'st_{n:0>12}',
-                    created_at=at) for n, at in (('2', burst + timedelta(minutes=1)), ('3', T)))])
+            breaking('2', burst + timedelta(minutes=5), burst), breaking('1', burst + timedelta(minutes=9)), breaking('3')])
         save_items(self.db, [item(f'x:8{n}', '1', who, at, text=text) for n, (who, at, text) in enumerate([
             ('chat1', T, 'gold'), ('chat2', T + timedelta(hours=1), 'oil'), ('flash', burst, 'rate cut'),
             ('wire', burst + timedelta(minutes=1), 'dollar falls')])])
@@ -222,33 +226,27 @@ class CollectTest(IntelDbTestCase):
         self.assertEqual([p.title.split(' · ')[0] for p in cut_.points], ['flash', 'wire'])
         self.assertEqual(self.titles('热门事件（按作者数）'), [])
 
-    def test_a_breaking_event_shows_the_flash_that_caused_its_alert(self):
-        insert_new(self.db, [story('1', 2, title_zh='降息', breaking=True, breaking_confirmed_at=T)])
-        save_items(self.db, [item(f'x:8{n}', '1', who, T - timedelta(minutes=age), text=text) for n, (who, age, text) in
-                             enumerate((('old', 70, 'gold'), ('flash', 50, 'rate cut'), ('chat', 5, 'dollar falls')))])
-        block, = self.sections()['突发']
-        self.assertEqual([p.title.split(' · ')[0] for p in block.points], ['flash', 'chat'])
-
     def test_a_breaking_event_never_stands_without_a_source(self):
         noise = annotation('降息').model_copy(update={'market_relevant': False})
-        for name, post in (('older than the burst', item('rss:1', '1', '', T - timedelta(minutes=70), summary='降息')),
+        for name, post in (('older than the burst', item('rss:1', '1', '', T - timedelta(minutes=1), summary='降息')),
                            ('found irrelevant later', item('rss:1', '1', '').model_copy(update={'ann': noise}))):
             with self.subTest(name):
                 self.db.intel_story.delete_many({})
                 self.db.intel_item.delete_many({})
-                insert_new(self.db, [story('1', 1, breaking=True, breaking_confirmed_at=T)])
+                self.db.intel_alert.delete_many({})
+                insert_new(self.db, [story('1', 1), breaking('1')])
                 save_items(self.db, [post.model_copy(update={'url': 'https://wire.example.com/1'})])
                 block, = self.sections()['突发']
                 self.assertIn('1 位作者 · 1 条', block.meta)
                 self.assertEqual((block.title, block.url), ('降息', 'https://wire.example.com/1'))
 
     def test_a_breaking_event_without_known_words_in_its_title_is_no_top_story_too(self):
-        insert_new(self.db, [story('1', 3, title_zh='🔥', breaking=True, breaking_confirmed_at=T)])
+        insert_new(self.db, [story('1', 3, title_zh='🔥'), breaking('1')])
         save_items(self.db, [item(f'x:{n}', '1', f'who{n}') for n in range(3)])
         self.assertEqual((self.titles('突发'), self.titles('热门事件（按作者数）')), (['🔥'], []))
 
     def test_an_event_that_fell_into_two_stories_is_listed_once(self):
-        insert_new(self.db, [story('1', 3, title_zh='美国对古巴发动精确打击', breaking=True, breaking_confirmed_at=T),
+        insert_new(self.db, [story('1', 3, title_zh='美国对古巴发动精确打击'), breaking('1'),
                              *(story(n, 3) for n in 'abcd')])
         save_items(self.db, [item(f'x:{k}{n}', s, f'who{n}', summary=text) for k, (s, text) in enumerate((
             ('a', '星座能源宣布核电供电大单'), ('b', '星座能源宣布与云厂商签订核电供电协议'), ('c', '美国对古巴发动精确打击'),
@@ -256,7 +254,7 @@ class CollectTest(IntelDbTestCase):
         self.assertEqual(self.titles('热门事件（按作者数）'), ['星座能源宣布核电供电大单', '星座能源股价大跌'])
 
     def test_breaking_events_take_no_place_of_the_top_stories(self):
-        insert_new(self.db, [*(story(f'c{n}', 20 + n, breaking=True, breaking_confirmed_at=T) for n in range(3)),
+        insert_new(self.db, [*(story(f'c{n}', 20 + n) for n in range(3)), *(breaking(f'c{n}') for n in range(3)),
                              *(story(f'a{n}', 9 - n, title_zh=title) for n, title in enumerate(('金价', '原油', '美元')))])
         save_items(self.db, [item(f'x:{k}{n}{m}', f'{k}{n}', f'who{m}') for k in 'ca' for n in range(3)
                              for m in range(9 if k == 'c' else 5 - n)])
@@ -280,8 +278,7 @@ class CollectTest(IntelDbTestCase):
     def test_of_too_many_the_newest_are_shown_and_of_equal_stories_the_one_with_more_posts(self):
         later = T + timedelta(hours=1)
         insert_new(self.db, [
-            story('1', 3, title_zh='早', breaking=True, breaking_confirmed_at=T),
-            story('2', 3, title_zh='晚', breaking=True, breaking_confirmed_at=later),
+            story('1', 3, title_zh='早'), breaking('1'), story('2', 3, title_zh='晚'), breaking('2', later),
             story('3', 3, title_zh='少'), story('4', 3, title_zh='多'),
             *(YoutubeVideo(video_id=name, channel_id='UCx', title=name, published_at=at, summarized_at=later,
                            url=f'https://www.youtube.com/watch?v={name}', summary_zh='摘要')

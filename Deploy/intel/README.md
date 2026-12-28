@@ -11,7 +11,7 @@ afterwards. The container's limit is 5.5 GB.
    `INTEL_MAIL_RECEIVERS` (comma separated; without it alerts, briefs and health notes only reach the
    log) and, for X, `INTEL_X_ACCOUNTS` wrapped in single quotes (`deploy.sh` sources the file).
 2. **Spend limit**: give intel its own Anthropic API key in its own workspace and set a monthly
-   spend limit there in the Anthropic Console. The daily USD caps in `llm.daily_usd_caps` are booked
+   spend limit there in the Anthropic Console. The daily USD caps (`LlmCaps` in `intel/config/defaults.py`) are booked
    by the pipeline itself; the provider-side spend limit is the backstop if they are ever wrong.
 3. **Deploy** intel and Qdrant (see `deploy.sh`), then check both run: `docker ps --filter name=miner-`.
 4. **Seed sources**: with no sources every collector reports an ok round, so health stays green while
@@ -32,15 +32,6 @@ afterwards. The container's limit is 5.5 GB.
    docker exec miner-intel python -m intel.sources stale-after rss:<slug> 336   # hours, or "default"
    ```
 
-   An image built before these settings (`b0a518502d`) cannot read a source that has them. Before going back to it,
-   `$unset` `fetch_minutes` and `stale_hours` in every document of `intel_source`.
-
-   Neither can it read a video that waits for speech recognition or has a full summary. Before going back to
-   `b0a518502d` or `709f96489b`, set `status: 'to_listen'` back to `'pending'` in `intel_youtube` and `$unset`
-   `summary_points`, `summary_views`, `summarized_at`, `summary_attempts`, `listen_attempts` and
-   `listen_refused_at` there. Also remove `videos` and `youtube.speech` from the stored settings overrides: an image
-   that does not know them ignores **all** overrides.
-
 5. **Prune the build cache**: the intel image (onnxruntime, yt-dlp) is large and the Docker VM disk
    has filled up after deploys before (ENOSPC stopped RabbitMQ and Redis). After every deploy:
 
@@ -49,18 +40,35 @@ afterwards. The container's limit is 5.5 GB.
    docker system df
    ```
 
+## Container logs
+
+The shared `logging` block of `compose.yaml` keeps every container's log below 100 MB. A changed block reaches a
+container only when it is recreated: the first full deploy after the change recreates MongoDB, Redis and RabbitMQ too
+(a short stop, their old logs are gone), so keep it out of the evening chain (17:00 to about 20:45 ET).
+
+## Going back to an older image
+
+Images up to `97be92c2b12c` reject documents with fields they do not know. Stop `miner-intel` first (it writes them
+all the time), then change the documents, then start the older image:
+
+| To | In | Do |
+|---|---|---|
+| `97be92c2b12c` or older | `intel_story` | `$unset` `discover_after` |
+| `709f96489b` or older | `intel_youtube` | set `status: 'to_listen'` to `'pending'`; `$unset` `summary_points`, `summary_views`, `summarized_at`, `summary_attempts`, `listen_attempts`, `listen_refused_at` |
+| `b0a518502d` or older | `intel_source` | `$unset` `fetch_minutes`, `stale_hours` |
+
 ## Videos without subtitles
 
 A video still without subtitles 3 hours after its publication is listened to: `yt-dlp` downloads the audio track
 only (needs `deno`, in the image), Whisper `small` writes down what is said (no API, 7 to 11 minutes for a
 20 minute video), and the audio is deleted. The first video downloads the model (about 480 MB) into the volume
-`intel-models`. All limits are in `youtube.speech` of the settings; `enabled: false` switches it off.
+`intel-models`. `SpeechCfg.enabled = False` in `intel/config/defaults.py` switches it off.
 
 A video that gets no transcript this way (longer than 2 hours, nobody speaks, three failed attempts) waits for
 subtitles again, and is given up like any other video a day after its publication.
 
-When YouTube refuses a download, all downloads stop for 6 hours and the health mail says so once a day.
-YouTube's terms do not allow downloads; if the refusals stay, switch it off.
+When YouTube refuses a download, all downloads stop for 6 hours and a health mail says so once a day.
+YouTube's terms do not allow downloads; if the refusals stay, switch speech recognition off.
 
 ## Discord (optional)
 
@@ -84,21 +92,19 @@ retried every two minutes. Collection and email never depend on Discord.
 ## Running intel CLIs
 
 Never `docker exec` a CLI that loads the embedding model (for example
-`python -m intel.store.rebuild_vectors`) into `miner-intel`: a second model beside the process
+`python -m intel.rebuild_vectors`) into `miner-intel`: a second model beside the process
 worker exceeds the memory limit and the kernel kills a worker. Run it as a one-off container of the
 same image, with the service's environment and volumes, from `Deploy/`:
 
 ```bash
 docker compose --env-file "$MINER_ENV" --profile intel run --rm --no-deps \
-    --entrypoint python intel -m intel.store.rebuild_vectors --yes
+    --entrypoint python intel -m intel.rebuild_vectors --yes
 ```
 
 `--entrypoint python` is required: the image's entry script ignores arguments and would start a
 second set of workers and a second beat. `--no-deps` leaves the running services alone; Mongo,
-RabbitMQ and Qdrant must already be up. The one-off gets the same env as the service
-(`INTEL_QDRANT_URL`, `INTEL_EMBED_CACHE_DIR`, `INTEL_X_POOL_DB`, ...) and
-the same volumes, so it reads the model files the worker already downloaded, provided the CLI
-resolves its settings with `intel.tasks._env.with_env_paths` (stage tasks always do).
+RabbitMQ and Qdrant must already be up. The one-off gets the environment and the volumes of the service, so it reads
+the model files the worker already downloaded.
 
 Read-only CLIs that do not load the model (`python -m intel.sources ...`) may use `docker exec`.
 

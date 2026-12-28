@@ -13,9 +13,15 @@ def compose() -> dict:
     return yaml.safe_load((DEPLOY / 'compose.yaml').read_text(encoding='utf-8'))
 
 
-class QdrantExposureTest(unittest.TestCase):
+class ComposeTest(unittest.TestCase):
     def test_qdrant_is_not_published_on_the_host(self):
         self.assertNotIn('ports', compose()['services']['qdrant'])
+
+    def test_the_log_of_every_container_stays_below_100_mb(self):
+        for name, service in compose()['services'].items():
+            with self.subTest(name):
+                options = service['logging']['options']
+                self.assertEqual(int(options['max-size'].removesuffix('m')) * int(options['max-file']), 100)
 
 
 ENV_EXAMPLE = DEPLOY / '.env.example'

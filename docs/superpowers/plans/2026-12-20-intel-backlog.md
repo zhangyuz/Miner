@@ -1,111 +1,47 @@
-# Intel: remaining work (2026-12-20)
+# Intel: remaining work (2026-12-27)
 
-State (2026-12-27): everything built is merged into the local branch `intel`; the reviews are approved. `miner-intel`
-and Qdrant run in production, since 2026-12-27 21:21 ET from `72dcdccbb3` (full video summaries, speech recognition).
+`miner-intel` and Qdrant run in production from `72dcdccbb3` since 2026-12-27 21:21 ET. The local branch `intel` is ahead
+of it.
 
-## Order
-1. Done: Codex review of the whole branch, Critical and Important findings fixed.
-2. GDELT download, replay run, report `docs/superpowers/reports/2026-12-intel-replay.md` (Chinese).
-3. Done: R1 deploy (2026-12-27).
-4. Done: last Epic (WP8.2, WP7.2), the X query id batch, the Epics `intel-ready` and `intel-sources`, and two batches of
-   minors (`intel-tail`, `intel-minors`). The minors below are open.
-5. Done: Epic YouTube content (full video summaries; speech recognition of videos without subtitles; the minors of
-   `intel-sources`). Trial of 2026-12-27: Whisper `small` made 3.4 to 3.8 % character errors against the human subtitles
-   of a 20 minute video, in 7 to 11 minutes with at most 2.1 GB; the larger `turbo` was no better on two minutes and
-   needed more than 3 GB for the whole video. A summary cost 0.04 to 0.12 USD.
-6. Final independent review (our own reviewer), then R2 deploy (owner approval).
+## Next
+1. Deploy the current `intel` branch (owner approval).
+2. R2: the intel endpoints of MinerService and MinerMCP (owner approval).
+3. After about three months of live calls: evaluate them against the thresholds. The replay of three years of GDELT found
+   no edge in news volume alone (`docs/superpowers/reports/2026-12-intel-replay.md`), so calls mean "worth a look".
+4. Owner decides whether the replay code (`intel/evaluate/replay*.py`) stays.
 
-## Replay
-Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the worktree. Data lives in `~/miner-data/intel-replay/`.
-1. Points: GDELT's search API refuses most requests (429 even for the first one from a new address), so the themes are
-   counted in its Article List files, one static file a minute with each article's title and summary:
-   `python -m intel.evaluate.replay articles --raw <existing directory> --counts ~/miner-data/intel-replay/articles-counts
-   --out ~/miner-data/intel-replay/points_articles.json`. About 180 GB and 6-10 hours for the whole plan; it needs no
-   disk space beyond four days (~600 MB) unless `--keep` leaves the days in `--raw`, so that new keywords can be counted
-   without a download. An interrupted run continues where it stopped; about 14 minutes
-   without a network end it (five days in a row that cannot be downloaded). Exit code 3 means that GDELT refused: wait
-   some hours before the next run. `--wide` writes the points that count the dropped
-   keywords too, from the same counts.
-   Counts of titles and summaries are lower than the API's, which reads whole articles: use the points of all 30 themes
-   from one source. `glp1`, `nuclear` and `ai_compute` are in `points.json` from the API, for comparison only. Themes
-   with a handful of articles a day (`optics`, `steel`, `meme_stocks`, `regional_banks`, `deepseek`, `memory`) are
-   noisy; the report must say so.
-   Look at the days with far fewer English articles than their neighbours before the replay: GDELT had real outages, but
-   a wrong 404 would look the same. Delete such a day's file in `--counts`, and in `--raw` with
-   `--keep`, and run the command again.
-   Before the replay, list the days per weekday that the `norm` gate of `gdelt_breadth` drops: English article counts fall
-   further at weekends than the API's norm (a Sunday was 0.58 of the next Tuesday, the gate is 0.5 of the 90-day median).
-   Another gate needs no new download. The report must also name the themes whose counts are too low for `attn_ratio`
-   (likely `optics`, `meme_stocks`, `steel`) or for the fading peak of 20 per 100,000.
-2. `python -m intel.evaluate.replay run --points ~/miner-data/intel-replay/points_articles.json --bars-uri mongodb://127.0.0.1:27017 --bars-db mongogo --out ~/miner-data/intel-replay/out` (bars are read only).
-3. Report: mark it "初步结果 (N/30 主题)" if themes are missing. State n, intervals, grid points tried, level caps, and that the per-rule-set fit tables have no embargo. Propose a config diff only if the check half supports it; the owner decides.
-
-## Codex review 2026-12-20: accepted or postponed
-Accepted, with the reason:
-- X: after a long outage a list reads the newest `x.page_limit` (400) tweets and skips older ones. The skip is
-  mailed; old tweets are of little use for breaking news, and reading further costs account rate limits.
-- LLM caps: spend of a running annotation batch is booked when it is collected, and one synchronous call may pass a
-  cap. `annotate.max_in_flight_items` (300) bounds the overshoot: the code's own upper-bound estimate is
-  0.0017 USD an item, so at most about 0.51 USD. The Console limit is the hard stop.
-- A Claude batch is recorded before it is sent. After a lost reply or a server error its items wait about 3 minutes
-  (`request_timeout_s` + 2 minutes) for the batch to appear before they are sent again. One that cannot be told from
-  another of the same size keeps its items in flight for `llm_runtime.batch_give_up_hours` (30), then they are sent
-  again.
-- The close report goes out once the day is scored (near 20:45 ET), not at the spec's 17:30 (owner, 2026-12-27). On a
-  holiday, or when the scores never come, it goes out at `after_close.last_run_time` with the last session's lists.
-- A crash between the mail server's acceptance and the stored "sent" sends that mail twice. Chosen over losing it.
-
-Postponed (minor):
-- X query id: after X's current id is found, an error other than 404 keeps it for the round's other lists. Going back
-  to the refused id cannot read them; the new id is remembered only once it has read a list.
-- The skip note of a day on which the whole daily chain is down can only say "holiday, or bars very late": the
-  calendar has no row for that day either.
-- `resend_skip_notes` sends the stored subject and body; a skip-note row written before these fields existed would
-  give an empty mail. There are none: the first deployed version had these fields.
-
-## Minors: replay
-- The 30 themes and their baskets were chosen in December 2026, knowing what happened. The report must call its result
-  a conditional look back, and live results must confirm a threshold before it changes.
-- The trend steps by calendar day, production by session hour (ratio differs by up to ~0.09).
-- The sweep pools both polarities (7 of 30 themes are -1).
-- Per-rule-set fit tables are not embargoed; the `break_start` cut drops ~20 sessions of calls.
-- Fade level factor depends on level on days without a share.
-- `fetch_all` without `--until` retries forever; replay and production do not share a rate limiter.
+## Accepted, with the reason
+- X: after a long outage a list reads its newest 400 tweets and skips older ones; the skip is mailed.
+- LLM caps: a running annotation batch is booked when it is collected, and one synchronous call may pass a cap. At most
+  300 items are in flight (about 0.51 USD). The Console limit is the hard stop.
+- A Claude batch is recorded before it is sent. One whose fate is unknown keeps its items in flight for 30 hours when
+  another batch of the same size makes it impossible to tell them apart.
+- The close report goes out once the day is scored (near 20:45 ET); on a holiday, or without scores, at 22:15 ET with the
+  last session's lists.
+- A crash between a mail server's or Discord's acceptance and the stored "sent" sends the message twice. Chosen over
+  losing it.
+- After a crash between a breaking alert and the flag on its story, the alert is labelled unconfirmed.
 
 ## Minors: delivery
-- A post that Discord accepted can appear twice when no answer comes back for longer than the few minutes it remembers
-  a nonce. Chosen over losing the post.
-- A crash between two parts of a long Discord post, or between two receivers of a close mail, is not remembered: the
-  first parts are posted again; the next brief leaves the first receiver a gap up to the retry.
-- After Discord was off for more than `health.stale_minutes`, switching it on can mail "down" and then "recovered".
-- `/search` matches words; search by meaning needs the embedding model, and the container has room for only one.
+- After Discord was off for more than an hour, switching it on can mail "down" and then "recovered".
+- `/search` matches words; search by meaning needs a second embedding model, and the container has room for one.
 
 ## Minors: pipeline
-- A cashtag names an exchange only from the lists in `ticker_data` (`OTHER_EXCHANGES`, `OTHER_COUNTRIES`), in upper
-  case: `$SHOP.tsx` and `$shop:ca` still give the US company.
-- `news.fetch_feed`: the total timeout does not cover response headers, so a server that trickles them can hold a
-  download until the stage's soft time limit.
-- `gdelt_breadth`: an outage that looks like a rejected query for every theme (a 404, or plain text instead of JSON)
-  is noted for the first `attention.gdelt_failed_runs_noted` runs only, and its days are stored as None. A second run
-  on one day that asks only themes that always fail ends as failed.
-- Video summaries: a lost connection books its estimate (about 0.4 USD for the longest transcript) against the daily
-  cap, so some hours without a network use up that day's cap; the videos wait for the next day. A video whose answer
-  always takes longer than `llm_runtime.timeout_s` fails every round, holds up the older ones and can use up the daily
-  cap, so that no video is summarized, until it is 7 days old (never seen; the stage's errors would show it).
-- Video summaries: a typical one costs 0.04 to 0.12 USD, the longest transcript and answer about 0.6 USD. The daily cap
-  holds, with an overshoot of one request.
-- Speech recognition: a stream that still runs costs a model load (seconds) before the round finds out.
-- News: with fewer than about five feeds, a majority that fails while the healthy ones are asked rarely looks like an
-  outage until a healthy one is due.
-- Speech recognition cuts the audio every `youtube.speech.chunk_minutes` (5), wherever that falls: a word can be lost
-  at each cut.
-- Speech recognition: a transcript that could not be parsed, or an unexpected error of yt-dlp's subtitle lookup, counts
-  as "there are none", so a video found late (after `wait_hours`) is listened to although subtitles may exist.
+- A cashtag names an exchange only from the lists in `ticker_data`, in upper case: `$SHOP.tsx` and `$shop:ca` still give
+  the US company.
+- The total timeout of a feed does not cover its response headers: a server that trickles them can hold a download until
+  the soft time limit of the stage.
+- `gdelt_breadth`: an outage that looks like a rejected query for every theme stores the days as None.
+- Video summaries: a lost connection books its estimate (up to about 0.4 USD) against the daily cap; a video whose answer
+  always takes too long holds up the older ones until it is 7 days old (never seen).
+- Speech recognition cuts the audio every 5 minutes: a word can be lost at each cut.
+- Speech recognition: an unexpected error of the subtitle lookup counts as "there are none", so a video may be listened
+  to although subtitles exist.
+- Theme rounds have no time budget of their own: five naming calls that all time out would hold the worker that also sends
+  breaking alerts for up to 15 minutes, once in two hours.
+- `attention.py` loads the whole items of 30 days per theme every hour, and clustering all items of each near story for
+  every new item: measure both once there are themes, then read only the fields they need.
+- An ambiguous story is judged again with each new item, and loses its secondary themes while the judge is down.
+- When X refuses the list query and publishes no newer one, the public table is fetched once per list and round.
 - USTR: the text of an entry begins with its title, the name of the editor and the date.
-- Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
-- WP3.2 `title_zh` / `duplicate_of` LLM fields.
-
-## Minors: tests
-- A task that a test forgets to patch cannot reach the production broker any more, but nobody notices: `run_stage` only
-  logs the failed follow-up. The guard could record such a call and fail the test.
-- 26 test modules that do not import `_intel_testdb` run without that guard when started alone. None of them publishes.
+- Mongo has no retention for old items; Qdrant's size is not watched.

@@ -7,9 +7,9 @@ import unittest
 from unittest import mock
 
 from intel import sources
-from intel.contracts import Source
+from intel.contracts import Item, Source, XAuthor, utcnow
 from intel.feeds import DEFAULT_FEEDS
-from intel.store import connection, count, get
+from intel.store import connection, count, get, insert_new
 
 from _intel_testdb import IntelDbTestCase
 
@@ -105,6 +105,24 @@ class CommandTest(IntelDbTestCase):
                      ['add-rss', 'x', '']):
             self.assertEqual(self.run_command(*argv), 'exit 1', argv)
         self.assertEqual(count(self.db, Source, {}), 1)
+
+
+class NameTest(IntelDbTestCase):
+    def test_a_post_is_shown_under_the_name_its_writer_shows(self):
+        now = utcnow()
+        insert_new(self.db, [XAuthor(username='deitaone', display_name='*Walter Bloomberg', updated_at=now),
+                             XAuthor(username='shy', updated_at=now),
+                             Source(key='rss:wire', kind='rss', name='Flash Wire', added_at=now),
+                             Source(key='xlist:1', kind='x_list', name='我的列表', added_at=now)])
+        for item_id, kind, source, author, name in (
+                ('x:1', 'tweet', 'xlist:1', 'DeItaone', '*Walter Bloomberg'), ('x:2', 'tweet', 'xlist:1', 'shy', 'X 用户'),
+                ('x:3', 'tweet', 'xlist:1', 'new', 'X 用户'), ('rss:1', 'news', 'rss:wire', 'wire.example.com', 'Flash Wire'),
+                ('rss:2', 'news', 'rss:gone', 'gone.example.com', 'gone.example.com'),
+                ('rss:3', 'news', 'rss:gone', '', 'gone'), ('yt:v', 'video', 'yt:c', '频道', '频道')):
+            with self.subTest(item_id):
+                item = Item(item_id=item_id, kind=kind, source_key=source, author=author, text='', published_at=now,
+                            fetched_at=now)
+                self.assertEqual(sources.author_names(self.db, [item]), {item_id: name})
 
 
 if __name__ == '__main__':

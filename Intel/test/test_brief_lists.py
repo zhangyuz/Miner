@@ -60,25 +60,28 @@ class BriefListsTest(IntelDbTestCase):
         return next(s for s in collect(self.db, DEFAULTS, OPEN, end) if s.heading == heading)
 
     def names(self, heading: str, end=CLOSE) -> list[str]:
-        return [b.title.split('（')[0].split(' · ')[0] for b in self.section(heading, end).blocks]
+        return [b.title.split('（')[0] for b in self.section(heading, end).blocks]
 
     def test_the_lists_show_live_themes_with_stage_score_and_three_reasons(self):
         self.assertEqual([self.names(h) for h in ('即将上涨', '即将向下', '活跃主题')],
                          [['核电'], ['减肥药'], ['减肥药', '核电', '安静']])
         rising, = self.section('即将上涨').blocks
         score = score_both(RISING, DEFAULTS.scores)[0].value
-        self.assertEqual((rising.meta, len(rising.points)), (f'阶段 升温 · 分数 {score:.2f} · 篮子 $CEG $OKLO', 3))
-        self.assertIn('关注度加速 2.1 倍', ''.join(p.title for p in rising.points))
-        self.assertIn('观点一边倒看多（看多 95%）', ''.join(p.title for p in self.section('即将向下').blocks[0].points))
-        self.assertEqual([self.section(name).basis for name in ('活跃主题', '判断记录')], ['（基于 12月10日收盘）'] * 2)
+        self.assertEqual((rising.cells, rising.tickers, len(rising.points)), (('升温', f'{score:.2f}'), ('CEG', 'OKLO'), 3))
+        self.assertIn('关注度加速 2.1 倍', ''.join(rising.points))
+        self.assertIn('观点一边倒看多（看多 95%）', ''.join(self.section('即将向下').blocks[0].points))
+        self.assertEqual([(s.columns, s.note) for s in map(self.section, ('即将上涨', '活跃主题'))],
+                         [(('主题', '阶段', '分数'), '基于 12月10日收盘'), (('主题', '阶段'), '基于 12月10日收盘')])
+        self.assertEqual([b.cells for b in self.section('活跃主题').blocks], [('降温',), ('升温',), ('主流',)])
 
     def test_calls_made_or_graded_in_the_window_under_the_name_of_the_live_theme(self):
         insert_new(self.db, [
             a_call(4, 'rise', CLOSE), a_call(3, 'rise', datetime(2026, 12, 2)),
             a_call(2, 'fade', datetime(2026, 12, 1), excess_5d=-0.02, graded_5d_at=OPEN)])
-        self.assertEqual([b.title for b in self.section('判断记录').blocks],
-                         ['核电 · 即将上涨 · 分数 0.60 · 20261210 · 5日超额 — · 20日超额 —',
-                          '减肥药 · 即将向下 · 分数 0.60 · 20261201 · 5日超额 -2.0% · 20日超额 —'])
+        self.assertEqual(section_text(self.section('判断记录')),
+                         ['【判断记录】基于 12月10日收盘',
+                          '- 核电 · 判断 即将上涨 · 分数 0.60 · 收盘日 12-10 · 5日超额 — · 20日超额 —',
+                          '- 减肥药 · 判断 即将向下 · 分数 0.60 · 收盘日 12-01 · 5日超额 -2.0% · 20日超额 —'])
 
     def test_the_calls_of_the_day_come_first_and_the_ones_left_out_are_counted(self):
         late = {'created_at': CLOSE - timedelta(minutes=14)}
@@ -87,11 +90,12 @@ class BriefListsTest(IntelDbTestCase):
         self.assertEqual((len(self.section('判断记录').blocks), self.section('判断记录').left_out), (5, 0))
         with mock.patch.object(brief, 'MAX_CALLS', 3):
             section = self.section('判断记录')
-        self.assertEqual([b.title.split(' · ')[3] for b in section.blocks], ['20261210', '20261210', '20261209'])
+        self.assertEqual([b.cells[2] for b in section.blocks], ['12-10', '12-10', '12-09'])
         self.assertEqual(section_text(section)[-1], '  另有 2 条未列出')
 
     def test_a_call_made_a_day_late_is_listed_once(self):
         insert_new(self.db, [a_call(1, 'rise', datetime(2026, 12, 9), created_at=CLOSE - timedelta(minutes=14))])
-        self.assertEqual(self.names('判断记录'), ['核电'])
+        self.assertEqual([(b.title, b.meta) for b in self.section('判断记录').blocks],
+                         [('核电', '补算：12月10日生成，自该日收盘起评')])
         sections = collect(self.db, DEFAULTS, CLOSE, CLOSE + timedelta(days=1))
-        self.assertEqual(sections[-1].blocks, ())
+        self.assertEqual(next(s.blocks for s in sections if s.heading == '判断记录'), ())

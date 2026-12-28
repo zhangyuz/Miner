@@ -20,7 +20,9 @@ class BreakingVerdict(BaseModel):
     market_relevant: bool = Field(description='could move US stocks, sectors, indexes, rates or '
                                               'commodities within days')
     title_zh: str = Field(description='Simplified Chinese headline, at most 30 characters')
-    reason: str = Field(description='one sentence in Simplified Chinese: what happened and why it matters')
+    what_zh: str = Field(description='one sentence in Simplified Chinese: what happened; empty if not breaking')
+    why_zh: str = Field(description='one sentence in Simplified Chinese: what it means for the market; '
+                                    'empty if not breaking')
     duplicate_of: str | None = Field(description='story_id from recent_alerts this story repeats, or null')
 
 
@@ -45,8 +47,14 @@ interest rates or commodities within days.
 title_zh: a Simplified Chinese headline of at most 30 characters stating what happened; keep tickers \
 and numbers as written.
 
-reason: one sentence in Simplified Chinese saying what happened and why it matters (or why it is not \
-breaking).
+what_zh: one sentence of at most 60 characters in Simplified Chinese with the facts the headline leaves \
+out: numbers, names, what comes next. Use only facts stated in the items; an empty string if they state no \
+more than the headline.
+
+why_zh: one sentence of at most 60 characters in Simplified Chinese saying what it could mean for US \
+stocks, sectors, rates or commodities. Do not repeat what_zh.
+
+what_zh and why_zh are empty strings if new_event or market_relevant is false.
 
 duplicate_of: the story_id of the recent_alerts entry this story repeats or follows up, else null.
 

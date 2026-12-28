@@ -111,7 +111,7 @@ class RoundTest(IntelDbTestCase):
         self.round(10)
         first, second = self.out.to('youtube')
         self.assertIn('视频摘要内容', first)
-        self.assertRegex(second, r'全文 .*\n  - 要点一')
+        self.assertEqual(second.splitlines()[1:], ['  全文', '  - 要点一'])
 
     def test_a_new_theme_is_announced_once(self):
         self.add_theme(created=NOW - timedelta(hours=2), stages=('nascent',))

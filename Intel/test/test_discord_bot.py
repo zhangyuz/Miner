@@ -12,7 +12,7 @@ import discord
 from pymongo.errors import ExecutionTimeout
 
 from intel.config import DEFAULTS
-from intel.contracts import Brief, Call, Item, Source, StageState, Story, Theme, ThemeMetric
+from intel.contracts import Brief, Call, Item, Source, StageState, Story, Theme, ThemeMetric, XAuthor
 from intel.deliver import discord_answers as answers
 from intel.deliver.discord_bot import MAX_MESSAGES, IntelBot, main
 from intel.scoring.daily import mark_scored
@@ -43,7 +43,9 @@ class AnswerTest(IntelDbTestCase):
             self.call(NUCLEAR, '20261209', 'rise'),
             self.call(GLP1, '20261201', 'fade', excess_5d=-0.03, graded_5d_at=NOW),
             self.story('a1', NUCLEAR, title_zh='Oklo 签购电协议'),
-            self.story('a2', GLP1, secondary_theme_ids=[NUCLEAR])])
+            self.story('a2', GLP1, secondary_theme_ids=[NUCLEAR]),
+            XAuthor(username='alice', display_name='爱丽丝', updated_at=NOW),
+            XAuthor(username='carol', display_name='卡罗尔', updated_at=NOW)])
         mark_scored(self.db, '20261209')
         save_items(self.db, [
             self.item('rss:1', 'news', text='plant', story_id='st_0000000000a2', ann=annotation('反应堆提前重启')),
@@ -85,7 +87,7 @@ class AnswerTest(IntelDbTestCase):
     def test_theme_is_found_by_id_name_or_keyword(self):
         for asked in (NUCLEAR, '核电', 'nuclear', 'smr'):
             text = self.ask(answers.theme, asked)
-            for part in ('AI 数据中心核电', '用电需求', '$OKLO', 'Oklo 签购电协议', '反应堆提前重启', '即将上涨', '20261209'):
+            for part in ('AI 数据中心核电', '用电需求', '$OKLO', 'Oklo 签购电协议', '反应堆提前重启', '即将上涨', '12-09'):
                 self.assertIn(part, text, asked)
         both = self.ask(answers.theme, 'p')
         self.assertTrue(NUCLEAR in both and GLP1 in both)
@@ -102,7 +104,7 @@ class AnswerTest(IntelDbTestCase):
         most = answers.SEARCH_MAX_WORDS
         for query in ('oklo', ' '.join(['oklo'] * most)):
             text = self.ask(answers.search, query, NOW)
-            self.assertIn('https://x.com/alice/status/1', text)
+            self.assertEqual(text, '- 爱丽丝 · 12-09 18:00 ET：Oklo signs a PPA https://x.com/alice/status/1')
             self.assertNotIn('bob', text)
         for query in ('.*', '  '):
             self.assertIn('没有', self.ask(answers.search, query, NOW))
@@ -119,10 +121,10 @@ class AnswerTest(IntelDbTestCase):
         save_items(self.db, [self.item('x:3', author='carol', text='Oklo again', published_at=NOW + timedelta(hours=1))])
         for text, newer, older in ((self.ask(answers.theme, 'p'), 'GLP-1', '核电'),
                                    (self.ask(answers.theme, NUCLEAR), '反应堆提前重启', 'Oklo 签购电协议'),
-                                   (self.ask(answers.theme, NUCLEAR), '20261210', '20261209'),
+                                   (self.ask(answers.theme, NUCLEAR), '收盘日 12-10', '收盘日 12-09'),
                                    (self.ask(answers.ticker, 'OKLO', NOW), 'GLP-1', '核电'),
                                    (self.ask(answers.ticker, 'OKLO', NOW), '反应堆提前重启', 'Oklo 签购电协议'),
-                                   (self.ask(answers.search, 'oklo', NOW), 'carol', 'alice')):
+                                   (self.ask(answers.search, 'oklo', NOW), '卡罗尔', '爱丽丝')):
             self.assertLess(text.index(newer), text.index(older), text)
         set_fields(self.db, Story, {'story_id': 'st_0000000000a1'}, author_count=3)
         by_authors = self.ask(answers.ticker, 'OKLO', NOW)
@@ -130,8 +132,9 @@ class AnswerTest(IntelDbTestCase):
 
     def test_calls_show_results_and_the_hit_rate(self):
         text = self.ask(answers.calls)
-        self.assertLess(text.index('20261209'), text.index('20261201'))
+        self.assertLess(text.index('12-09'), text.index('12-01'))
         self.assertIn('命中 1/1，平均超额 -3.0%', text)
+        self.assertNotIn('未列出', text)
 
     def test_source_changes_only_what_a_good_request_names(self):
         for action, kind, ident in (('add', 'x', 'not a handle!'), ('flag', 'x', 'nobody'), ('add', 'youtube', 'abc')):

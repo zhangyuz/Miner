@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import Alert, Annotation, Item, Source, Story
+from intel.contracts import Alert, Annotation, Item, Source, Story, XAuthor
 from intel.process import breaking as brk
 from intel.process.breaking import (ABANDONED_NOTE, HOUR_CAP_NOTE, MAX_JUDGMENTS_PER_STORY, PARTLY_SENT_NOTE,
                                     RETRY_NOTE, ROUND_CAP_NOTE, SENT_WITHIN, UNCONFIRMED_MAX_PER_HOUR,
@@ -19,8 +19,8 @@ from _intel_testdb import IntelDbTestCase
 
 T0 = datetime(2026, 12, 9, 13, 30)
 YES = {'new_event': True, 'market_relevant': True, 'title_zh': '美联储紧急降息50基点',
-       'reason': '非例行会议紧急降息，影响全市场。', 'duplicate_of': None}
-NO = {'new_event': False, 'market_relevant': False, 'title_zh': '例行公告', 'reason': '例行数据。', 'duplicate_of': None}
+       'what_zh': '非例行会议紧急降息50基点。', 'why_zh': '影响全市场。', 'duplicate_of': None}
+NO = {'new_event': False, 'market_relevant': False, 'title_zh': '例行公告', 'what_zh': '', 'why_zh': '', 'duplicate_of': None}
 
 
 class Crash(BaseException):
@@ -81,7 +81,8 @@ class BreakingTestCase(IntelDbTestCase):
             set_fields(self.db, Item, {'item_id': item.item_id}, story_id=into)
         flagged = get(self.db, Story, story_id=loser)
         refresh_story(self.db, into, breaking=flagged.breaking, breaking_confirmed_at=flagged.breaking_confirmed_at,
-                      breaking_reason=flagged.breaking_reason, title_zh=flagged.title_zh)
+                      breaking_what=flagged.breaking_what, breaking_reason=flagged.breaking_reason,
+                      title_zh=flagged.title_zh)
         set_fields(self.db, Story, {'story_id': loser}, merged_into=into, item_count=0, author_count=0)
 
     def go(self, client=None, minute=10, senders=None):
@@ -108,12 +109,20 @@ class TestRule(BreakingTestCase):
         sid = self.burst(3)
         self.assertEqual(self.go().saved, 1)
         payload, = self.sender.sent
-        self.assertEqual((self.alerted(), payload.trigger, payload.story.title_zh, payload.story.breaking_reason),
-                         ([sid], 'authors', YES['title_zh'], YES['reason']))
+        told = payload.story
+        self.assertEqual((self.alerted(), payload.trigger, told.title_zh, told.breaking_what, told.breaking_reason),
+                         ([sid], 'authors', YES['title_zh'], YES['what_zh'], YES['why_zh']))
         self.assertEqual([i.author for i in payload.items], ['user0', 'user1', 'user2'])
         self.assertIsNotNone(self.get_story(sid).breaking_confirmed_at)
         client = llm()
         self.assertEqual((self.go(client, 12).saved, client.calls, len(self.sender.sent)), (0, 0, 1))
+
+    def test_the_alert_names_who_wrote_each_post(self):
+        insert_new(self.db, [XAuthor(username='user0', display_name='宏观边际', updated_at=T0)])
+        self.story([self.item('User0', 0), self.item('user1', 1), self.item('slow.example.com', 2, source='rss:slow')])
+        self.go()
+        payload, = self.sender.sent
+        self.assertEqual([payload.names[i.item_id] for i in payload.items], ['宏观边际', 'X 用户', 'Slow Daily'])
 
     def test_the_alert_carries_every_post_for_the_mail_to_choose_from(self):
         self.burst(9)
@@ -161,9 +170,9 @@ class TestRule(BreakingTestCase):
                 self.assertEqual((payload.trigger, [i.author for i in payload.items]),
                                  ('flash', ['flash.example.com', 'chat', 'flash.example.com']))
 
-    def test_an_alert_stored_without_the_start_of_its_event_shows_the_hour_before_it(self):
+    def test_an_alert_stored_without_the_start_of_its_event_shows_the_burst_before_it(self):
         alert = Alert(alert_id='breaking:st_1', kind='breaking', ref_id='st_1', created_at=T0)
-        self.assertEqual([i.author for i in event_posts(alert, [self.item('old', -61), self.item('near', -59)])], ['near'])
+        self.assertEqual([i.author for i in event_posts(alert, [self.item('chat', -26), self.item('near', -24)])], ['near'])
 
     def test_posts_that_arrive_after_a_flash_alert_do_not_change_its_trigger(self):
         sid = self.story([self.item('flash.example.com', -45, source='rss:flash'), self.item('chat', 5)])
@@ -426,7 +435,7 @@ class TestOneMailPerEvent(BreakingTestCase):
         self.go(minute=11)
         payload, = self.sender.sent
         self.assertEqual((payload.story.story_id, payload.story.breaking_reason, payload.story.title_zh),
-                         (old, YES['reason'], YES['title_zh']))
+                         (old, YES['why_zh'], YES['title_zh']))
         self.assertEqual([i.author for i in payload.items], ['user0', 'user1', 'user2'])
         self.assertEqual(payload.story.first_seen, T0 + timedelta(minutes=4))
 

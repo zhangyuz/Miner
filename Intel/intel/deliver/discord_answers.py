@@ -10,10 +10,12 @@ from pymongo.errors import ExecutionTimeout
 from intel import sources
 from intel.config import IntelSettings
 from intel.contracts import Brief, Call, Direction, Item, Period, Source, Story, Theme, ThemeMetric, ThemeStatus, utcnow
-from intel.deliver.brief import DIRECTION_ZH, call_blocks, evidence, item_text, story_block, theme_block, theme_sections
+from intel.deliver.brief import (DIRECTION_ZH, calls_table, evidence, item_text, story_title, theme_sections,
+                                 theme_table)
 from intel.deliver.render import block_text, section_text
 from intel.evaluate.forward import ALL_STAGES, HORIZONS, hit_rates
 from intel.process.stories import story_items
+from intel.sources import author_names
 from intel.store import find, get
 
 SEARCH_DAYS = 7
@@ -45,7 +47,7 @@ def _bullets(lines: Iterable[str]) -> list[str]:
 
 def _story_lines(db: Database, stories: Iterable[Story]) -> list[str]:
     def line(story: Story) -> str:
-        title = story_block(story, story_items(db, story.story_id)).title
+        title = story_title(story, story_items(db, story.story_id))
         return f'{title}（{story.author_count} 位作者，{story.last_seen:%m-%d}）'
     return _bullets(map(line, stories))
 
@@ -69,14 +71,14 @@ def _theme_detail(db: Database, settings: IntelSettings, found: Theme) -> str:
                     limit=1):
         lines.append(f'\n基于 {day.ts:%Y-%m-%d} 收盘：')
         for direction in Direction:
-            lines += [f'{DIRECTION_ZH[direction.value]}：',
-                      *block_text(theme_block(found, day, settings, direction))[1:]]
+            lines += section_text(theme_table(DIRECTION_ZH[direction.value], [(found, day)], settings,
+                                              direction=direction))
     stories = find(db, Story, {'merged_into': None, '$or': [{'primary_theme_id': found.theme_id},
                                                             {'secondary_theme_ids': found.theme_id}]},
                    sort=[('last_seen', -1)], limit=LIST_LIMIT)
     calls_ = find(db, Call, {'theme_id': found.theme_id}, sort=[('trade_date', -1)], limit=LIST_LIMIT)
     return '\n'.join([*lines, '\n最近事件：', *_story_lines(db, stories),
-                      '\n判断记录：', *_bullets(b.title for b in call_blocks(db, calls_))])
+                      '', *section_text(calls_table(db, calls_))])
 
 
 def ticker(db: Database, _settings: IntelSettings, symbol: str, now: datetime | None = None) -> str:
@@ -105,15 +107,16 @@ def search(db: Database, _settings: IntelSettings, query: str, now: datetime | N
         return '搜索超时，请换更具体的词。'
     if not items:
         return f'最近 {SEARCH_DAYS} 天没有包含“{query.strip()}”的内容。'
+    names = author_names(db, items)
     return '\n'.join(line for i in items for line in block_text(
-        evidence(i.author or i.source_key, i.kind, i.published_at, item_text(i), i.url)))
+        evidence(names[i.item_id], i.published_at, item_text(i), i.url)))
 
 
 def calls(db: Database, _settings: IntelSettings) -> str:
     newest = find(db, Call, {}, sort=[('trade_date', -1), ('theme_id', 1)], limit=LIST_LIMIT)
     if not newest:
         return '还没有判断记录。'
-    lines = _bullets(b.title for b in call_blocks(db, newest))
+    lines = section_text(calls_table(db, newest))
     for horizon, (value_field, _) in HORIZONS.items():
         graded = find(db, Call, {value_field: {'$ne': None}})
         rates = hit_rates(graded, horizon)

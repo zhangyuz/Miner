@@ -7,6 +7,7 @@
 2. After about three months of live calls: evaluate them against the thresholds. The replay of three years of GDELT found
    no edge in news volume alone (`docs/superpowers/reports/2026-12-intel-replay.md`), so calls mean "worth a look".
 3. Owner decides whether the replay code (`intel/evaluate/replay*.py`) stays.
+4. From 2027-01-04 on: delete `BURST_OF_OLD_ALERTS` in `breaking.py`; by then every alert in a brief stores its start.
 
 ## Accepted, with the reason
 - X: after a long outage a list reads its newest 400 tweets and skips older ones; the skip is mailed.
@@ -27,6 +28,10 @@
 - Events of one brief count as the same when half of the words of the shorter title are the same. Short headlines of one
   pattern ("<company> beats estimates") could be taken for one event: check it in the earnings season (January 2027).
 - An event with one author before a brief and one after it is in no brief.
+- A story shows only the tickers that a quarter of its authors name: a story of 53 authors about Cuba carried ABNB and
+  AMD from single posts. The story itself keeps all of them for `/ticker`.
+- The short headlines of a brief come from one model call. Without an answer the collected texts stay, without the box
+  of what matters most.
 
 ## Minors: delivery
 - While the model is down, one event that fell into two stories can alert twice (at most 3 unconfirmed alerts an hour).
@@ -35,7 +40,8 @@
 
 ## Minors: pipeline
 - A feed that answers now and then is never reported, because one success ends its failure. `nasdaq_halts` got a bot page
-  in 12 of 13 rounds on 2026-12-28; its halts arrive with the next good answer, so they are late and not lost.
+  in 12 of 13 rounds on 2026-12-28; its halts arrive with the next good answer, so they are late and not lost. The
+  owner keeps it: the public table of NYSE names the reasons less precisely.
 - A cashtag names an exchange only from the lists in `ticker_data`, in upper case: `$SHOP.tsx` and `$shop:ca` still give
   the US company.
 - The total timeout of a feed does not cover its response headers: a server that trickles them can hold a download until

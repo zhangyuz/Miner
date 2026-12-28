@@ -62,13 +62,15 @@ class ClusterTest(IndexTestCase):
         self.add('x:1', e(0))
         self.add('x:6', LIKE_FIRST, minutes=5, story_id=S6)
         self.cluster()
-        set_fields(self.db, Story, {'story_id': S6}, breaking=True, title_zh='突发')
+        set_fields(self.db, Story, {'story_id': S6}, breaking=True, title_zh='突发', breaking_what='降息',
+                   breaking_reason='利好')
         self.add('x:8', NEAR_BOTH_ALIKE, minutes=7)
         self.cluster()
         self.assertEqual({self.story_of(f'x:{n}') for n in (1, 6, 8)}, {S1})
         self.assertEqual({p['story_id'] for p in self.payload(self.vectors.items, 'item_id').values()}, {S1})
         winner, loser = self.get_story(S1), self.get_story(S6)
-        self.assertEqual((winner.item_count, winner.breaking, winner.title_zh), (3, True, '突发'))
+        self.assertEqual((winner.item_count, winner.breaking, winner.title_zh, winner.breaking_what,
+                          winner.breaking_reason), (3, True, '突发', '降息', '利好'))
         self.assertEqual((loser.merged_into, loser.item_count, loser.source_kinds), (S1, 0, []))
 
     def test_an_item_near_two_different_events_joins_the_nearer_one_and_merges_nothing(self):

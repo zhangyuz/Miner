@@ -1,7 +1,9 @@
 """Disposable Qdrant collections for intel tests. Never the production server.
 
 The test server (started by the integrator):
-    docker run -d --name miner-intel-test-qdrant -p 127.0.0.1:6343:6333 qdrant/qdrant:<tag>
+    docker run -d --name miner-intel-test-qdrant --tmpfs /qdrant/storage:size=1g -p 127.0.0.1:6343:6333 \\
+        qdrant/qdrant:<tag>
+In memory, because every new index is flushed to the disk: on a busy one that took over a minute (2026-12-27).
 
 Each test gets ``self.qdrant`` (a client) and ``self.qprefix`` (``test_<32 hex>_``); build stores with
 ``VectorStore(self.qdrant, dim, prefix=self.qprefix)``. Every collection with the prefix is deleted

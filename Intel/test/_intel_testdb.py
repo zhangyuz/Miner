@@ -19,10 +19,16 @@ from urllib.parse import urlparse
 
 from pymongo import MongoClient
 
+from intel.config import IntelSettings
 from intel.store import ensure_indexes
 
-# Outside Docker the Celery settings point at the production RabbitMQ: a task that a test forgot to patch would go there.
+# Outside Docker the Celery settings point at the production RabbitMQ: a task a test forgot to patch would go there.
 os.environ['CELERY_BROKER_URL'] = 'amqp://a-test-must-not-publish.invalid//'
+
+UNHURRIED_OVERRIDES = {'theme_assign': {'round_budget_s': 1e6, 'maintain_budget_s': 1e6},
+                       'discover': {'round_budget_s': 1e6}, 'breaking': {'round_budget_s': 1e6}}
+UNHURRIED = IntelSettings.model_validate(UNHURRIED_OVERRIDES)
+"""The defaults without the rounds' wall-clock budgets: on a loaded machine a round would stop half way."""
 
 DEFAULT_URI = 'mongodb://127.0.0.1:27028'
 _PREFIX = 'intel_test_'

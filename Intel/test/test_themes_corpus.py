@@ -17,7 +17,7 @@ from intel.store import find, insert_new, save_items
 from intel.store.vectors import ItemPoint, VectorStore
 from intel.themes.assign import mean_vector, run_assign_round
 
-from _intel_testdb import IntelDbTestCase
+from _intel_testdb import UNHURRIED, IntelDbTestCase
 from _intel_testqdrant import IntelQdrantTestCase
 from test_corpus import MODELS, all_items, key
 
@@ -78,7 +78,7 @@ class CorpusAssignTest(IntelDbTestCase, IntelQdrantTestCase):
         results = []
         for batch in (day1, [sid for sid in first if sid not in day1]):
             self.add(batch)
-            results.append(run_assign_round(self.db, DEFAULTS, self.vectors, client))
+            results.append(run_assign_round(self.db, UNHURRIED, self.vectors, client))
             self.assertTrue(results[-1].ok, results[-1].errors)
         return results
 

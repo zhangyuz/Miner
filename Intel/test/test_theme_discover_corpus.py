@@ -33,7 +33,7 @@ from intel.store import find, get, insert_new, save_items, set_fields
 from intel.store.vectors import VectorStore
 from intel.themes.discover import run_discover_round
 
-from _intel_testdb import IntelDbTestCase
+from _intel_testdb import UNHURRIED, IntelDbTestCase
 from _intel_testqdrant import IntelQdrantTestCase
 
 END = datetime(2026, 12, 10, 0, 0)
@@ -131,7 +131,7 @@ class CorpusDiscoveryTest(IntelDbTestCase, IntelQdrantTestCase):
         return out
 
     def discover(self, now: datetime):
-        res = run_discover_round(self.db, DEFAULTS, self.vectors, self.client, now=now)
+        res = run_discover_round(self.db, UNHURRIED, self.vectors, self.client, now=now)
         self.assertTrue(res.ok, res.errors)
         return res
 

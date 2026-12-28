@@ -13,7 +13,7 @@ from intel.process.stories import story_members, write_story
 from intel.store import get, insert_new, save_items, set_fields
 from intel.store.vectors import ItemPoint, VectorStore
 
-from _intel_testdb import IntelDbTestCase
+from _intel_testdb import UNHURRIED, IntelDbTestCase
 from _intel_testqdrant import IntelQdrantTestCase
 
 DIM = 16
@@ -75,8 +75,8 @@ def tid(n):
 
 
 def settings(**theme_assign):
-    return DEFAULTS.model_copy(update={
-        'theme_assign': DEFAULTS.theme_assign.model_copy(update=theme_assign)})
+    return UNHURRIED.model_copy(update={
+        'theme_assign': UNHURRIED.theme_assign.model_copy(update=theme_assign)})
 
 
 class ThemeDbTest(IntelDbTestCase, IntelQdrantTestCase):

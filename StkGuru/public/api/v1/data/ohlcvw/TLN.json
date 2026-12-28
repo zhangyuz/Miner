@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,29,00,00,00,000000",
-    "ticker": "TLN",
-    "open": 63.25,
-    "high": 69.9899978638,
-    "low": 62.75,
-    "close": 64.0,
-    "volume": 17700.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,02,00,00,00,000000",
     "ticker": "TLN",
     "open": 64.0,

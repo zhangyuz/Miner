@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,29,00,00,00,000000",
-    "ticker": "FLUT",
-    "open": 174.0,
-    "high": 179.0,
-    "low": 174.0,
-    "close": 179.0,
-    "volume": 500.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,02,00,00,00,000000",
     "ticker": "FLUT",
     "open": 177.1499938965,

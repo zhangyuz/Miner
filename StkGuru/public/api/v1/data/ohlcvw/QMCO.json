@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,29,00,00,00,000000",
-    "ticker": "QMCO",
-    "open": 6.5999999046,
-    "high": 7.0,
-    "low": 6.5999999046,
-    "close": 7.0,
-    "volume": 11660.0,
-    "wedge_status": "pop"
-  },
-  {
     "trade_date": "2024,01,02,00,00,00,000000",
     "ticker": "QMCO",
     "open": 7.0,

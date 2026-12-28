@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,29,00,00,00,000000",
-    "ticker": "CBIO",
-    "open": 248.0,
-    "high": 251.0,
-    "low": 233.0,
-    "close": 236.0,
-    "volume": 1525.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,02,00,00,00,000000",
     "ticker": "CBIO",
     "open": 232.0,

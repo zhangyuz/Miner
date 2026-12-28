@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2023,12,29,00,00,00,000000",
-    "ticker": "IRLA",
-    "open": 224.0,
-    "high": 224.0,
-    "low": 202.0,
-    "close": 210.0,
-    "volume": 424.0,
-    "wedge_status": "drop"
-  },
-  {
     "trade_date": "2024,01,02,00,00,00,000000",
     "ticker": "IRLA",
     "open": 210.0,

@@ -177,7 +177,7 @@ class StageTest(IntelDbTestCase):
 
     def test_new_items_are_annotated_in_time_for_the_breaking_check(self):
         self.assertEqual([stage.__name__ for stage in process.ENRICH],
-                         ['link_tickers', 'embed', 'cluster_stories', 'annotate', 'breaking'])
+                         ['link_tickers', 'embed', 'cluster_stories', 'annotate', 'breaking', 'digest'])
 
 
 class StagesInOneTaskTest(unittest.TestCase):

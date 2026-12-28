@@ -15,19 +15,18 @@ class PricingTest(unittest.TestCase):
     def test_cost_formula(self):
         usage = TokenUsage(input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION,
                            cache_write_tokens=MILLION)
-        self.assertAlmostEqual(quota.cost_usd(OPUS, usage, batch=False), 29.2)
-        self.assertAlmostEqual(quota.cost_usd(OPUS, usage, batch=True), 14.6)
-        self.assertAlmostEqual(quota.cost_usd(HAIKU, usage, batch=False), 0.735)
+        self.assertAlmostEqual(quota.cost_usd(OPUS, usage), 29.2)
+        self.assertAlmostEqual(quota.cost_usd(HAIKU, usage), 0.735)
 
     def test_unpriced_model_priced_at_most_expensive(self):
         usage = TokenUsage(input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION)
-        self.assertAlmostEqual(quota.cost_usd('claude-opus-4-8', usage, batch=False), 24.4)
+        self.assertAlmostEqual(quota.cost_usd('claude-opus-4-8', usage), 24.4)
 
 
 class LedgerTest(IntelDbTestCase):
     def test_spending_is_summed_per_purpose_and_eastern_day(self):
-        quota.record(self.db, 'brief', OPUS, TokenUsage(input_tokens=200_000), calls=1, batch=False, now=NOW)
-        quota.record(self.db, 'brief', HAIKU, TokenUsage(output_tokens=MILLION), calls=1, batch=False,
+        quota.record(self.db, 'brief', OPUS, TokenUsage(input_tokens=200_000), calls=1, now=NOW)
+        quota.record(self.db, 'brief', HAIKU, TokenUsage(output_tokens=MILLION), calls=1,
                      now=datetime(2026, 12, 14, 3, 0))
         self.assertAlmostEqual(quota.spent_today(self.db, 'brief', NOW), 1.3)
         self.assertEqual(quota.spent_today(self.db, 'theme_name', NOW), 0)

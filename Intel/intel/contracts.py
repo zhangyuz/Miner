@@ -79,6 +79,7 @@ class AlertKind(StrEnum):
     FADE = 'fade'
     HEALTH = 'health'
     BRIEF = 'brief'
+    DIGEST = 'digest'
     NEW_THEME = 'new_theme'
     VIDEO = 'video'
 

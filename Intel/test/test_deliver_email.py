@@ -12,8 +12,9 @@ from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Brief, I
                              alert_id)
 from intel.deliver import brief, render
 from intel.deliver.brief import collect
-from intel.deliver.email import (CLAIM_EXPIRES, NARRATIVE_NOTE, NO_RECEIVERS_NOTE, OUTSIDE_WINDOW_NOTE, SEND_FAILED,
-                                 EmailSender, render_breaking, run_brief, window_start)
+from intel.deliver.email import (NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, EmailSender, render_breaking, run_brief,
+                                 window_start)
+from intel.deliver.mailing import CLAIM_EXPIRES, NO_RECEIVERS_NOTE, SEND_FAILED
 from intel.deliver.narrative import MAX_TOP, PROMPT_CHARS, retell
 from intel.deliver.render import NOTHING, SHORTENED, Block, Link, Section, cut, safe_url, section_text
 from intel.mail import receiver_mark
@@ -388,9 +389,9 @@ class NarrativeTest(unittest.TestCase):
         self.assertEqual((purpose, prompt.splitlines()[1:]), ('brief', [
             '热门事件：', '1. Oklo 与云厂商签署二十年购电协议。（3 位作者）：首座反应堆提前', '2. 金价新高：央行买入；只给模型',
             '活跃主题：', '- 核电 · 阶段 升温 $OKLO']))
-        retell('h', [Section('s', (Block('长' * 299),) * 90, numbered=True)], client)
+        retell('h', [Section('s', (Block('长' * 299),) * (PROMPT_CHARS // 299), numbered=True)], client)
         cut_short = client.requests[1][1]
-        self.assertLessEqual(len(cut_short), PROMPT_CHARS)
+        self.assertTrue(PROMPT_CHARS - 310 < len(cut_short) <= PROMPT_CHARS)
         self.assertEqual({len(line.split('. ')[1]) for line in cut_short.splitlines()[2:]}, {299})
 
     def test_what_matters_most_comes_first_and_entries_get_short_headlines(self):

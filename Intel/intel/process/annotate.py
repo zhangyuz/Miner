@@ -121,7 +121,7 @@ def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> Round
         for items in batched(waiting, AT_ONCE):
             answers = list(pool.map(partial(_ask, client), items))
             stopped = _stopped(answers, result)
-            for item, answer in zip(items, answers):
+            for item, answer in zip(items, answers, strict=True):
                 if answer.answered or not stopped:
                     result.saved += _save(db, linker, item, answer)
             if stopped:

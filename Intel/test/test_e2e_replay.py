@@ -67,6 +67,15 @@ class TwoDaysTest(TestCase):
     def mails(self, start: str) -> list:
         return [m for m in self.world.mails if m.subject.startswith(start)]
 
+    def test_digests_fill_the_hours_without_another_news_mail(self):
+        news = [m for m in self.world.mails if not m.subject.startswith('Intel')]
+        digests = [n for n, m in enumerate(news) if m.subject.startswith('新闻速递')]
+        self.assertTrue(digests)
+        for n in digests:
+            self.assertIn('【今日总结】', news[n].text)
+            if n:
+                self.assertGreaterEqual(news[n].at - news[n - 1].at, timedelta(hours=1))
+
     def test_every_item_is_stored_once_and_a_second_pass_changes_nothing(self):
         stored = [i.item_id for i in find(self.db, Item, {'item_id': {'$ne': 'x:1'}})]
         self.assertEqual(sorted(stored), sorted(corpus.all_items()))
@@ -157,8 +166,9 @@ class TwoDaysTest(TestCase):
         self.assertEqual([m.subject for m in briefs], ['盘前简报 · 12月8日 周二', '盘前简报 · 12月9日 周三',
                                                        '收盘日报 · 12月8日 周二', '收盘日报 · 12月9日 周三'])
         report = briefs[-1].text
-        for part in (FED_TITLE, '热门事件', '视频观点', '先看这 1 条', NUCLEAR_ZH, 'GLP-1 减肥药'):
+        for part in (FED_TITLE, '热门事件', '视频观点', '【今日总结】', NUCLEAR_ZH, 'GLP-1 减肥药'):
             self.assertIn(part, report)
+        self.assertIn('先看这 1 条', briefs[1].text)
         rising, rest = report.split('【即将上涨】')[1].split('【即将向下】')
         fading = rest.split('活跃主题')[0]
         self.assertIn(NUCLEAR_ZH, rising)
@@ -250,6 +260,9 @@ class OutageTest(TestCase):
         world.collect(self.rounds[4])
         self.assertEqual(find(world.db, Item, {'ann': None, 'item_id': {'$ne': 'x:1'}}), [])
 
+    def health_mails(self) -> list[str]:
+        return [m.subject for m in self.world.mails if m.subject.startswith('Intel')]
+
     def test_x_down_for_31_minutes_alerts_once_and_recovers_once(self):
         world = self.world
         world.collect(self.rounds[0])
@@ -260,11 +273,11 @@ class OutageTest(TestCase):
             world.everything_but_x()
             world.collect_x()
             world.health_check()
-        self.assertEqual([m.subject for m in world.mails], ['Intel: x down'])
+        self.assertEqual(self.health_mails(), ['Intel: x down'])
         world.x_down = False
         for _ in range(2):
             world.at(world.now + timedelta(minutes=10))
             world.everything_but_x()
             world.collect_x()
             world.health_check()
-        self.assertEqual([m.subject for m in world.mails], ['Intel: x down', 'Intel: x recovered'])
+        self.assertEqual(self.health_mails(), ['Intel: x down', 'Intel: x recovered'])

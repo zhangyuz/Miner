@@ -83,7 +83,7 @@ def story_block(db: Database, story: Story, items: Sequence[Item]) -> Block:
                  points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements))
 
 
-def _breaking(db: Database, start: datetime, end: datetime) -> list[tuple[Alert, Story]]:
+def breaking_events(db: Database, start: datetime, end: datetime) -> list[tuple[Alert, Story]]:
     out: dict[str, tuple[Alert, Story]] = {}
     for alert in find(db, Alert, {'kind': AlertKind.BREAKING.value, 'created_at': {'$gte': start, '$lt': end}},
                       sort=[('created_at', 1)]):
@@ -106,7 +106,7 @@ def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Sto
 
 
 def story_sections(db: Database, start: datetime, end: datetime) -> list[Section]:
-    found = _breaking(db, start, end)
+    found = breaking_events(db, start, end)
     listed = {s.story_id for _, s in found}
     breaking = [story_block(db, s, event_posts(alert, story_items(db, s.story_id))) for alert, s in found]
     top: list[Block] = []

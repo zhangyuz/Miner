@@ -77,7 +77,7 @@ def matcher_for(plan: ReplayPlan, settings: IntelSettings) -> Matcher:
     def spaced(keywords: Iterable[str]) -> tuple[str, ...]:
         return tuple(words for keyword in keywords if (words := _spaced_words(keyword)).strip())
 
-    return Matcher(narrow={t.key: spaced(query_terms(t.keywords, settings.gdelt_client)) for t in plan.themes},
+    return Matcher(narrow={t.key: spaced(query_terms(t.keywords)) for t in plan.themes},
                    wide={t.key: spaced([*t.keywords, *t.dropped_keywords]) for t in plan.themes})
 
 

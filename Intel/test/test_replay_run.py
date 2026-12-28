@@ -13,7 +13,7 @@ from intel.config import DEFAULTS
 from intel.config.defaults import IntelSettings
 from intel.contracts import BasketMember, Period, ThemeMetric
 from intel.evaluate import replay, replay_report
-from intel.evaluate.replay_data import ReplayTheme, read_points, theme_id
+from intel.evaluate.replay_data import Fetched, ReplayTheme, theme_id, write_points
 from intel.evaluate.replay_report import (BREAK, CHECK, SELECT, WARMUP, SweepPoint, monthly_norm, period_of,
                                           run_replay, suggest, weekday_profile, with_thresholds, write_outputs, _jsonable)
 from intel.evaluate.replay_run import (GDELT, PRODUCTION, BarIndex, Day, ReplayCall, attention_on, daily_shares,
@@ -29,7 +29,7 @@ from intel.scoring.scores import Score, ScoreInputs
 
 from _intel_testdb import IntelDbTestCase, test_mongo_uri
 from test_price import insert_bars, weekdays, ymd
-from test_replay import FakeTimeline, a_theme, plan_with
+from test_replay import a_theme, plan_with
 
 SESSIONS = weekdays(date(2024, 1, 1), 200)
 BASKET5 = ('AAA', 'BBB', 'CCC', 'DDD', 'EEE')
@@ -682,7 +682,7 @@ class RunReplayTest(unittest.TestCase):
 
 
 class ReplayCliTest(IntelDbTestCase):
-    def test_fetch_writes_points_and_run_writes_the_results_from_mongo_bars(self):
+    def test_run_writes_the_results_from_points_and_mongo_bars(self):
         plan = scenario_plan()
         days = weekdays(date(2023, 9, 1), 250)
         for sym in ('SPY', *BASKET5, 'FFF', 'GGG', 'HHH', 'III', 'JJJ'):
@@ -690,17 +690,14 @@ class ReplayCliTest(IntelDbTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             themes, points, out = Path(tmp) / 'themes.json', Path(tmp) / 'points.json', Path(tmp) / 'out'
             themes.write_text(plan.model_dump_json())
-            with patch.object(replay, 'GdeltClient', return_value=FakeTimeline(share=scenario_share)):
-                self.assertEqual(replay.main(['fetch', '--themes', str(themes), '--cache', tmp,
-                                              '--out', str(points)]), 0)
-            self.assertEqual(sorted(read_points(points).points), ['alpha', 'beta'])
+            write_points(points, Fetched({key: points_from(scenario_share) for key in ('alpha', 'beta')}))
             with patch.object(replay, 'DEFAULTS', small()):
                 code = replay.main(['run', '--themes', str(themes), '--points', str(points),
                                     '--bars-uri', test_mongo_uri(), '--bars-db', self.db.name, '--out', str(out)])
             self.assertEqual(code, 0)
             summary = json.loads((out / 'summary.json').read_text())
             rows = list(csv.DictReader((out / 'calls.csv').open()))
-        self.assertEqual((summary['themes'], summary['source']), (['alpha', 'beta'], 'api'))
+        self.assertEqual((summary['themes'], summary['source']), (['alpha', 'beta'], 'articles'))
         self.assertIn('rise|5', summary['rules'][GDELT]['fit'])
         self.assertIn({'rules': GDELT, 'key': 'alpha', 'trade_date': '20240311', 'direction': 'rise',
                        'stage': 'emerging', 'trigger': 'stage'},

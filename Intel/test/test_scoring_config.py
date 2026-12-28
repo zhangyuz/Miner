@@ -3,7 +3,7 @@ import unittest
 from pydantic import ValidationError
 
 from intel.config import DEFAULTS
-from intel.config.defaults import (AttentionCfg, CallCfg, IntelSettings, LifecycleCfg, ScoreCfg,
+from intel.config.defaults import (AttentionCfg, CallCfg, IntelSettings, ScoreCfg,
                                    RISE_TERMS, FADE_TERMS)
 
 
@@ -11,10 +11,6 @@ class ScoringConfigTest(unittest.TestCase):
     def test_sections_are_the_last_settings_fields(self):
         self.assertEqual(list(IntelSettings.model_fields)[-6:],
                          ['attention', 'lifecycle', 'scores', 'calls', 'after_close', 'replay'])
-
-    def test_every_section_documents_that_it_is_uncalibrated(self):
-        for section in (AttentionCfg, LifecycleCfg, ScoreCfg, CallCfg):
-            self.assertIn('uncalibrated', section.__doc__, section.__name__)
 
     def test_default_weights_cover_every_term_and_sum_to_one(self):
         self.assertEqual(set(DEFAULTS.scores.rise_weights), set(RISE_TERMS))

@@ -96,7 +96,7 @@ docker compose --env-file "$MINER_ENV" --profile intel run --rm --no-deps \
 `--entrypoint python` is required: the image's entry script ignores arguments and would start a
 second set of workers and a second beat. `--no-deps` leaves the running services alone; Mongo,
 RabbitMQ and Qdrant must already be up. The one-off gets the same env as the service
-(`INTEL_QDRANT_URL`, `INTEL_EMBED_CACHE_DIR`, `INTEL_GDELT_CACHE_DIR`, `INTEL_X_POOL_DB`, ...) and
+(`INTEL_QDRANT_URL`, `INTEL_EMBED_CACHE_DIR`, `INTEL_X_POOL_DB`, ...) and
 the same volumes, so it reads the model files the worker already downloaded, provided the CLI
 resolves its settings with `intel.tasks._env.with_env_paths` (stage tasks always do).
 
@@ -108,7 +108,6 @@ Read-only CLIs that do not load the model (`python -m intel.sources ...`) may us
 |---|---|---|
 | `/home/miner/intel/celerybeat-schedule` | intel-data | beat state |
 | `/home/miner/intel/x_accounts.db` | intel-data | twscrape account pool (`INTEL_X_POOL_DB`) |
-| `/home/miner/intel/gdelt` | intel-data | GDELT response cache (`INTEL_GDELT_CACHE_DIR`) |
 | `/home/miner/models/fastembed` | intel-models | embedding model files (`INTEL_EMBED_CACHE_DIR`) |
 
 ## Reaching Qdrant

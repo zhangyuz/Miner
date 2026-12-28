@@ -61,7 +61,7 @@ run_discord_bot() {
 
 DATA_DIR=$HOME/intel
 mkdir -p "$DATA_DIR" "$FASTEMBED_CACHE_PATH" "$HF_HOME" \
-    ${INTEL_EMBED_CACHE_DIR:+"$INTEL_EMBED_CACHE_DIR"} ${INTEL_GDELT_CACHE_DIR:+"$INTEL_GDELT_CACHE_DIR"}
+    ${INTEL_EMBED_CACHE_DIR:+"$INTEL_EMBED_CACHE_DIR"}
 
 echo "Waiting for RabbitMQ ..."
 until nc -z rabbitmq 5672; do

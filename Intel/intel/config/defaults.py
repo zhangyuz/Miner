@@ -45,11 +45,6 @@ class Cadence(Section):
         return self
 
 
-class Gdelt(Section):
-    min_interval_s: Annotated[float, Field(gt=0)] = 30.0
-    max_timespan_days: Count = 365
-
-
 _JUDGE = 'claude-opus-5-5'
 
 KNOWN_MODELS = frozenset({'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'})
@@ -113,8 +108,6 @@ class Llm(Section):
 
 class StoryCfg(Section):
     window_hours: Count = 48
-    breaking_window_minutes: Count = 15
-    breaking_min_authors: Count = 3
 
 
 class ThemeCfg(Section):
@@ -330,35 +323,6 @@ class XCfg(Section):
 
 
 Seconds = Annotated[float, Field(gt=0)]
-
-
-class GdeltClient(Section):
-    """GDELT picks the bucket size from the span (<72 h: 15 minutes, <=1 week: hour, longer: day): ``chunk_hours`` stays
-    inside its band. Its 429s are sticky, so the back-off is long.
-    """
-    base_url: str = 'https://api.gdeltproject.org/api/v2/doc/doc'
-    user_agent: str = 'miner-intel/0.1'
-    timeout_s: Seconds = 60.0
-    max_attempts: Count = 4
-    backoff_base_s: Seconds = 30.0
-    backoff_max_s: Seconds = 240.0
-    cache_dir: str = '~/.cache/miner-intel/gdelt'
-    recent_ttl_s: Annotated[float, Field(ge=0)] = 900.0
-    settle_hours: Count = 24
-    min_keyword_chars: Count = 3
-    max_terms: Count = 20
-    max_query_chars: Count = 500
-    chunk_hours: dict[str, Count] = {'day': 365 * 24, 'hour': 144, '15min': 48}
-
-    @model_validator(mode='after')
-    def _resolutions(self) -> GdeltClient:
-        if set(self.chunk_hours) != {'day', 'hour', '15min'}:
-            raise ValueError(f'chunk_hours keys must be day, hour, 15min: {sorted(self.chunk_hours)}')
-        if self.chunk_hours['hour'] >= 168 or self.chunk_hours['15min'] >= 72:
-            raise ValueError('chunk_hours too long for the resolution GDELT would return')
-        if self.chunk_hours['day'] % 24:
-            raise ValueError('chunk_hours.day must be whole days')
-        return self
 
 
 class PriceCfg(Section):
@@ -822,12 +786,6 @@ class AfterCloseCfg(Section):
 
 
 class ReplayCfg(Section):
-    gdelt_window_days: Count = 365
-    max_keywords: Count = 3
-    client_attempts: Count = 1
-    cool_off_minutes: tuple[Positive, ...] = (15.0, 30.0, 60.0)
-    max_rate_limits_in_a_row: Count = 8
-    node_rest_minutes: tuple[Positive, ...] = (60.0, 120.0, 240.0)
     share_scale: Positive = 100_000.0
     horizons: tuple[Count, ...] = (5, 20)
     block_horizons: Count = 2
@@ -851,7 +809,6 @@ class ReplayCfg(Section):
 
 class IntelSettings(Section):
     cadence: Cadence = Cadence()
-    gdelt: Gdelt = Gdelt()
     llm: Llm = Llm()
     story: StoryCfg = StoryCfg()
     theme: ThemeCfg = ThemeCfg()
@@ -860,7 +817,6 @@ class IntelSettings(Section):
     youtube: YoutubeCfg = YoutubeCfg()
     videos: VideosCfg = VideosCfg()
     x: XCfg = XCfg()
-    gdelt_client: GdeltClient = GdeltClient()
     price: PriceCfg = PriceCfg()
     llm_runtime: LlmRuntime = LlmRuntime()
     runtime: Runtime = Runtime()

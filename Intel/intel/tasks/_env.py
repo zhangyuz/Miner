@@ -6,12 +6,10 @@ from collections.abc import Mapping
 from intel.config import IntelSettings
 
 EMBED_CACHE_ENV = 'INTEL_EMBED_CACHE_DIR'
-GDELT_CACHE_ENV = 'INTEL_GDELT_CACHE_DIR'
 X_POOL_DB_ENV = 'INTEL_X_POOL_DB'
 
 _SECTION_AND_FIELD_BY_ENV = {
     EMBED_CACHE_ENV: ('embed', 'cache_dir'),
-    GDELT_CACHE_ENV: ('gdelt_client', 'cache_dir'),
     X_POOL_DB_ENV: ('x', 'pool_db'),
 }
 

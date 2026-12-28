@@ -92,10 +92,8 @@ class _Base(IntelDbTestCase):
 
 
 class TestConfigAndPrompt(_Base):
-    def test_defaults_agree_with_story_section(self):
+    def test_unordered_milestones_are_refused(self):
         cfg = DEFAULTS.breaking
-        self.assertEqual(cfg.window_minutes, DEFAULTS.story.breaking_window_minutes)
-        self.assertEqual(cfg.min_authors, DEFAULTS.story.breaking_min_authors)
         with self.assertRaises(ValueError):
             type(cfg)(update_author_milestones=(12, 6))
 

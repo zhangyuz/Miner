@@ -27,7 +27,7 @@ def run_youtube_round(db: Database, settings: IntelSettings) -> RoundResult:
 def run_gdelt_round(db: Database, settings: IntelSettings) -> RoundResult:
     from intel.ingest.gdelt import GdeltClient
     from intel.scoring.gdelt_breadth import run_gdelt_breadth_round
-    return run_gdelt_breadth_round(db, settings, GdeltClient(settings))
+    return run_gdelt_breadth_round(db, settings, GdeltClient())
 
 
 def _chain_enrich(db: Database, settings: IntelSettings, result: RoundResult) -> None:

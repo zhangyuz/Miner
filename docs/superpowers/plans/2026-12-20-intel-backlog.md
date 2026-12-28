@@ -33,7 +33,6 @@ Run from `Intel/` with `PYTHONPATH` = `Intel:Detonator:MinerWorkers` of the work
    Look at the days with far fewer English articles than their neighbours before the replay: GDELT had real outages, but
    a wrong 404 would look the same. Delete such a day's file in `--counts`, and in `--raw` with
    `--keep`, and run the command again.
-   The other ways stay: `urls` and `import` (answers saved by hand from a browser) and `fetch --nodes`.
    Before the replay, list the days per weekday that the `norm` gate of `gdelt_breadth` drops: English article counts fall
    further at weekends than the API's norm (a Sunday was 0.58 of the next Tuesday, the gate is 0.5 of the 90-day median).
    Another gate needs no new download. The report must also name the themes whose counts are too low for `attn_ratio`
@@ -104,32 +103,9 @@ Postponed (minor):
   as "there are none", so a video found late (after `wait_hours`) is listened to although subtitles may exist.
 - USTR: the text of an entry begins with its title, the name of the editor and the date.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
-- Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.
+- WP3.2 `title_zh` / `duplicate_of` LLM fields.
 
 ## Minors: tests
 - A task that a test forgets to patch cannot reach the production broker any more, but nobody notices: `run_stage` only
   logs the failed follow-up. The guard could record such a call and fail the test.
 - 26 test modules that do not import `_intel_testdb` run without that guard when started alone. None of them publishes.
-
-## Replay fetch from several machines
-
-`replay fetch --nodes nodes.json` sends GDELT requests from the listed machines over ssh, one at a time, at one
-pace shared by all of them. This machine coordinates; a node needs only `python3` and passwordless ssh.
-
-`nodes.json` (kept outside git): `[{"name": "mac"}, {"name": "v1", "ssh": "user@host"}]`
-
-1. `python -m intel.evaluate.replay check-nodes --nodes nodes.json` tests ssh, python3 and the route to GDELT
-   without sending a GDELT request.
-2. `python -m intel.evaluate.replay fetch --nodes nodes.json --cache <dir> --out <dir>/points.json
-   --min-interval 600 --window-days 1200`
-
-A 429 pauses every node and rests the limited one for 1, 2, then 4 hours. Eight refusals in a row end the fetch.
-A 401/403 ends it at once and it stays stopped until someone deletes `nodes-state.json`. Finished themes are cached.
-
-Open minors:
-- A node request that ends itself by SIGALRM may look like an unreachable node (ssh exit 255); use a handler that
-  exits 1.
-- The longer-than-daily check uses the smallest gap; the median gap of sorted rows is sturdier. It should apply to
-  DAY requests only.
-- A `nodes-state.json` written before 7a3c5e12c6 fails to load with an unclear message.
-- A node with ssh but no route to GDELT stays in rotation; run `check-nodes` before each fetch.

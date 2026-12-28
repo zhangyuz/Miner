@@ -403,25 +403,25 @@ class TestKey(unittest.TestCase):
 
     def test_breaking_rule(self):
         k = key()['breaking']
-        cfg = DEFAULTS.story
+        cfg = DEFAULTS.breaking
         burst = [(_at(b['published_at']), b['author']) for b in k['burst']]
         x_authors = {a for _, a in burst if a.startswith('syn_')}
         self.assertEqual(len(x_authors), 5)
         self.assertLessEqual(max(t for t, _ in burst) - min(t for t, _ in burst), timedelta(minutes=10))
-        self.assertGreaterEqual(_max_authors_in_window(burst, cfg.breaking_window_minutes),
-                                cfg.breaking_min_authors)
+        self.assertGreaterEqual(_max_authors_in_window(burst, cfg.window_minutes),
+                                cfg.min_authors)
         flash = key()['items'][k['flash_item']]
         self.assertTrue(flash['flash'])
         self.assertEqual(flash['story'], k['story'])
         self.assertTrue(all(key()['items'][b['item_id']]['story'] == k['story'] for b in k['burst']))
 
     def test_no_other_breaking_bursts(self):
-        cfg = DEFAULTS.story
+        cfg = DEFAULTS.breaking
         groups: dict[str, list] = defaultdict(list)
         for it in key()['items'].values():
             groups[it['group']].append((_at(it['published_at']), it['author']))
         hits = {g for g, rows in groups.items()
-                if _max_authors_in_window(rows, cfg.breaking_window_minutes) >= cfg.breaking_min_authors}
+                if _max_authors_in_window(rows, cfg.window_minutes) >= cfg.min_authors}
         self.assertEqual(hits, {key()['breaking']['story']})
         flash_items = {i for i, it in key()['items'].items() if it.get('flash')}
         self.assertEqual(flash_items - set(key()['stories']['brk_fed_cut']['items']),
@@ -667,13 +667,13 @@ class TestEmbeddingHygiene(unittest.TestCase):
         return story_of, members
 
     def test_only_planted_bursts(self):
-        cfg = DEFAULTS.story
+        cfg = DEFAULTS.breaking
         allowed = {key()['breaking']['story']} | set(key().get('embedding_bursts_to_reject', []))
         bad = {}
         for sid, mem in self.members.items():
             rows = [(self.items[k].published_at, (self.items[k].author or self.items[k].source_key).lower())
                     for k in mem]
-            if _max_authors_in_window(rows, cfg.breaking_window_minutes) >= cfg.breaking_min_authors:
+            if _max_authors_in_window(rows, cfg.window_minutes) >= cfg.min_authors:
                 groups = {key()['items'][k]['group'] for k in mem}
                 if not groups <= allowed:
                     bad[sid] = sorted(groups)[:6]

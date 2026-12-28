@@ -2,28 +2,20 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import os
-import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from intel.config import DEFAULTS
-from intel.config.defaults import IntelSettings
-from intel.contracts import Symbol, utcnow
-from intel.ingest.gdelt import (GdeltBlocked, GdeltCoarseResolution, GdeltDeadlineExceeded, GdeltError,
-                                GdeltRateLimited, Resolution, VolumePoint, build_query)
-from intel.scoring.gdelt_breadth import Timeline
-
-log = logging.getLogger(__name__)
+from intel.contracts import Symbol
+from intel.ingest.gdelt import VolumePoint, build_query
 
 REPLAY_THEMES = Path(__file__).with_name('replay_themes.json')
 MIN_BASKET, MAX_BASKET = 5, 15
+MAX_KEYWORDS = 3
 
 
 class ReplayTheme(BaseModel):
@@ -32,7 +24,7 @@ class ReplayTheme(BaseModel):
     name_zh: str
     name_en: str
     polarity: Literal[1, -1]
-    keywords: list[str] = Field(min_length=1)
+    keywords: list[str] = Field(min_length=1, max_length=MAX_KEYWORDS)
     dropped_keywords: list[str] = []
     basket: list[Symbol] = Field(min_length=MIN_BASKET, max_length=MAX_BASKET)
 
@@ -61,9 +53,7 @@ class ReplayPlan(BaseModel):
         if len(set(keys)) != len(keys):
             raise ValueError('theme keys repeat')
         for theme in self.themes:
-            if len(theme.keywords) > DEFAULTS.replay.max_keywords:
-                raise ValueError(f'{theme.key}: more than {DEFAULTS.replay.max_keywords} query keywords')
-            build_query(theme.keywords, DEFAULTS.gdelt_client)
+            build_query(theme.keywords)
         return self
 
 
@@ -75,28 +65,6 @@ def theme_id(key: str) -> str:
     return 'th_' + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 
-def _midnight(day: date) -> datetime:
-    return datetime(day.year, day.month, day.day)
-
-
-def fetch_windows(start: date, end: date, max_days: int) -> list[tuple[datetime, datetime]]:
-    out, lo, stop = [], _midnight(start), _midnight(end)
-    while lo < stop:
-        hi = min(lo + timedelta(days=max_days), stop)
-        out.append((lo, hi))
-        lo = hi
-    return out
-
-
-def fetch_points(client: Timeline, theme: ReplayTheme, plan: ReplayPlan,
-                 settings: IntelSettings) -> list[VolumePoint]:
-    query = build_query(theme.keywords, settings.gdelt_client)
-    points: list[VolumePoint] = []
-    for lo, hi in fetch_windows(plan.fetch_start, plan.end, settings.replay.gdelt_window_days):
-        points.extend(client.timeline(query, lo, hi, Resolution.DAY.value))
-    return sorted({p.ts: p for p in points}.values(), key=lambda p: p.ts)
-
-
 PointSource = Literal['api', 'articles', 'articles-wide']
 
 
@@ -104,61 +72,7 @@ PointSource = Literal['api', 'articles', 'articles-wide']
 class Fetched:
     points: dict[str, list[VolumePoint]] = field(default_factory=dict)
     missing: list[str] = field(default_factory=list)
-    source: PointSource = 'api'
-
-
-def fetch_all(client: Timeline, plan: ReplayPlan, settings: IntelSettings, *,
-              pause: Callable[[float], None] = time.sleep, clock: Callable[[], datetime] = utcnow,
-              until: datetime | None = None) -> Fetched:
-    out = Fetched()
-    cool_offs = settings.replay.cool_off_minutes
-    strikes = 0
-    themes = list(plan.themes)
-    for index, theme in enumerate(themes):
-        while True:
-            try:
-                out.points[theme.key] = fetch_points(client, theme, plan, settings)
-                strikes = 0
-                break
-            except (GdeltRateLimited, GdeltDeadlineExceeded) as exc:
-                minutes = cool_offs[min(strikes, len(cool_offs) - 1)]
-                resume = clock() + timedelta(minutes=minutes)
-                if until is not None and resume > until:
-                    out.missing.extend(t.key for t in themes[index:])
-                    log.info('stopping at %s: the next request (%s) would be after %s', theme.key, resume, until)
-                    return out
-                strikes += 1
-                if strikes >= settings.replay.max_rate_limits_in_a_row:
-                    out.missing.extend(t.key for t in themes[index:])
-                    log.warning('stopping at %s: %d refusals in a row', theme.key, strikes)
-                    return out
-                log.info('GDELT rate limited at %s (%r); next request at %s', theme.key, exc, resume)
-                pause(minutes * 60)
-            except (GdeltBlocked, GdeltCoarseResolution) as exc:
-                out.missing.extend(t.key for t in themes[index:])
-                log.error('stopping at %s: %r', theme.key, exc)
-                return out
-            except GdeltError as exc:
-                log.warning('GDELT gave no answer for %s: %r', theme.key, exc)
-                out.missing.append(theme.key)
-                break
-        log.info('%d/%d themes fetched, %d missing', len(out.points), len(themes), len(out.missing))
-    return out
-
-
-def settings_with_cache(cache_dir: str, base: IntelSettings = DEFAULTS,
-                        min_interval_s: float | None = None, window_days: int | None = None) -> IntelSettings:
-    raw = base.model_dump()
-    raw['gdelt_client']['cache_dir'] = cache_dir
-    raw['gdelt_client']['max_attempts'] = base.replay.client_attempts
-    window = base.replay.gdelt_window_days if window_days is None else window_days
-    raw['replay']['gdelt_window_days'] = window
-    if window > base.gdelt.max_timespan_days:
-        raw['gdelt']['max_timespan_days'] = window
-        raw['gdelt_client']['chunk_hours']['day'] = window * 24
-    if min_interval_s is not None:
-        raw['gdelt']['min_interval_s'] = min_interval_s
-    return IntelSettings.model_validate(raw)
+    source: PointSource = 'articles'
 
 
 def write_whole(path: Path, text: str) -> None:

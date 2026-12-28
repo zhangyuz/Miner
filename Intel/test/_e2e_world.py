@@ -26,7 +26,7 @@ from intel.config import DEFAULTS, save_overrides
 from intel.contracts import Item, Period, Source, Theme, ThemeMetric
 from intel.ingest.youtube import SubtitlesNotFound
 from intel.llm.fake import FakeLLM
-from intel.process.embed import FastEmbedder, item_text
+from intel.process.embed import FastEmbedder
 from intel.scoring.price import DAILY_COLLECTION
 from intel.store import ensure_indexes, find, insert_new, save_items
 from intel.store.vectors import VectorStore

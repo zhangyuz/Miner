@@ -3,8 +3,7 @@ from datetime import datetime, timedelta
 
 from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import StageState, ThemeMetric
-from intel.ingest.gdelt import (GdeltBlocked, GdeltCoarseResolution, GdeltError, GdeltQueryError, GdeltRateLimited,
-                                VolumePoint)
+from intel.ingest.gdelt import GdeltError, GdeltQueryError, GdeltRefused, VolumePoint
 from intel.scoring.gdelt_breadth import STATE_NAME, gated_share, run_gdelt_breadth_round
 from intel.store import find, get, upsert
 
@@ -85,8 +84,8 @@ class FakeGdelt:
     def __init__(self, points=None, fail=None):
         self.points, self.fail, self.queries = points or history(), fail or {}, []
 
-    def timeline(self, query, start, end, resolution='day', *, deadline=None):
-        self.queries.append((query, start, end, resolution))
+    def daily(self, query, start, end):
+        self.queries.append((query, start, end))
         if query in self.fail:
             raise self.fail[query]
         return [p for p in self.points if start <= p.ts < end]
@@ -112,10 +111,9 @@ class GdeltRoundTest(IntelDbTestCase):
         self.assertTrue(result.ok)
         self.assertEqual(result.saved, 1)
         self.assertEqual(stored(self.db)['20261209'], {hexid('th', 1): 0.01, hexid('th', 2): None})
-        (query, start, end, resolution), = client.queries
+        (query, start, end), = client.queries
         oldest = DAY - timedelta(days=CFG.gdelt_catch_up_days - 1)
-        self.assertEqual((start, end, resolution),
-                         (oldest - timedelta(days=CFG.gdelt_baseline_days), DAY + timedelta(days=1), 'day'))
+        self.assertEqual((start, end), (oldest - timedelta(days=CFG.gdelt_baseline_days), DAY + timedelta(days=1)))
         self.assertIn('nuclear', query)
 
     def test_rerun_skips_themes_already_done(self):
@@ -124,14 +122,12 @@ class GdeltRoundTest(IntelDbTestCase):
         run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
         self.assertEqual(client.queries, [])
 
-    def test_a_rate_limit_or_block_stops_the_run_and_keeps_nothing_for_the_rest(self):
-        for error in (GdeltRateLimited('429'), GdeltBlocked('403')):
-            with self.subTest(error=error):
-                client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': error})
-                result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
-                self.assertFalse(result.ok)
-                self.assertEqual(stored(self.db), {})
-                self.assertEqual(len(client.queries), 1)
+    def test_a_refusal_stops_the_run_and_keeps_nothing_for_the_rest(self):
+        client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltRefused('429')})
+        result = run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
+        self.assertFalse(result.ok)
+        self.assertEqual(stored(self.db), {})
+        self.assertEqual(len(client.queries), 1)
 
     def test_days_a_stopped_run_missed_are_caught_up_with_one_request_per_theme(self):
         upsert(self.db, StageState(name=STATE_NAME, data={'days': {
@@ -179,11 +175,6 @@ class GdeltRoundTest(IntelDbTestCase):
         self.assertEqual({q[0] for q in down.queries}, set(queries))
         one_down = FakeGdelt(fail={queries[0]: GdeltError('HTTP 503 after 4 attempts')})
         self.assertTrue(run_gdelt_breadth_round(self.db, DEFAULTS, one_down, now=NOW + timedelta(days=20)).ok)
-
-    def test_an_answer_too_coarse_is_none_for_good(self):
-        client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltCoarseResolution('weekly')})
-        run_gdelt_breadth_round(self.db, DEFAULTS, client, now=NOW)
-        self.assertIsNone(stored(self.db)['20261209'][hexid('th', 1)])
 
     def test_a_rejected_query_is_none_for_good_and_the_run_goes_on(self):
         client = FakeGdelt(fail={'(nuclear OR SMR) sourcelang:english': GdeltQueryError('bad')})

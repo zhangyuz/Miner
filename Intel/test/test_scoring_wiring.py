@@ -47,13 +47,13 @@ class ScoringHooksTest(IntelDbTestCase):
 
 
 class GdeltHookTest(IntelDbTestCase):
-    def test_gdelt_hook_builds_the_client_from_settings_and_writes_the_breadth(self):
+    def test_gdelt_hook_writes_the_breadth(self):
         store(self.db, themes=[theme(1, datetime(2026, 11, 1)).model_copy(update={'keywords': ['nuclear']})])
         fake = FakeGdelt()
         with patch('intel.ingest.gdelt.GdeltClient', return_value=fake) as client, \
                 patch('intel.scoring.gdelt_breadth.utcnow', return_value=datetime(2026, 12, 10, 6)):
             result = ingest.run_gdelt_round(self.db, DEFAULTS)
-        client.assert_called_once_with(DEFAULTS)
+        client.assert_called_once_with()
         self.assertEqual((result.ok, result.saved), (True, 1))
         state = get(self.db, StageState, name=STATE_NAME)
         self.assertEqual(state.data['days']['20261209'], {hexid('th', 1): 0.01})

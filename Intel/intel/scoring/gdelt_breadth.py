@@ -4,14 +4,12 @@ import logging
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from statistics import median
-from typing import Protocol
 
 from pymongo.database import Database
 
 from intel.config.defaults import AttentionCfg, IntelSettings
 from intel.contracts import Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStatus, utcnow
-from intel.ingest.gdelt import (GdeltBlocked, GdeltCoarseResolution, GdeltDeadlineExceeded, GdeltError,
-                                GdeltQueryError, GdeltRateLimited, Resolution, VolumePoint, build_query)
+from intel.ingest.gdelt import GdeltClient, GdeltError, GdeltQueryError, GdeltRefused, VolumePoint, build_query
 from intel.store import find, get, set_fields, upsert
 
 log = logging.getLogger(__name__)
@@ -19,17 +17,9 @@ log = logging.getLogger(__name__)
 STATE_NAME = 'gdelt_breadth'
 DAYS_KEY = 'days'
 FAILED_RUNS_KEY = 'failed_runs'
-STOPPED_NOTE = 'gdelt_breadth: GDELT rate limit or deadline; the other themes wait for the next run'
+STOPPED_NOTE = 'gdelt_breadth: GDELT refused; the other themes wait for the next run'
 QUERY_FAILED_NOTE = 'gdelt_breadth: a theme query failed; see the log'
 NO_ANSWER_NOTE = 'gdelt_breadth: GDELT answered no query; see the log'
-
-
-class Timeline(Protocol):
-    def timeline(self, query: str, start: datetime, end: datetime, resolution: Resolution | str = ...,
-                 *, deadline: datetime | None = ...) -> list[VolumePoint]: ...
-
-STOPS_THE_RUN = (GdeltBlocked, GdeltRateLimited, GdeltDeadlineExceeded)
-NEVER_ANSWERED = (GdeltQueryError, GdeltCoarseResolution)
 
 
 def day_key(day: datetime) -> str:
@@ -83,15 +73,15 @@ def _missing_days(days: dict, theme_id: str, wanted: list[datetime]) -> list[dat
     return [day for day in wanted if theme_id not in days.get(day_key(day), {})]
 
 
-def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
+def _theme_points(client: GdeltClient, theme: Theme, start: datetime, end: datetime, settings: IntelSettings,
                   result: RoundResult, failed_runs: dict[str, int]) -> list[VolumePoint] | None:
     try:
-        query = build_query(theme.keywords, settings.gdelt_client)
+        query = build_query(theme.keywords)
     except ValueError:
         return []
     try:
-        points = client.timeline(query, start, end, Resolution.DAY.value)
-    except STOPS_THE_RUN:
+        points = client.daily(query, start, end)
+    except GdeltRefused:
         raise
     except GdeltError as exc:
         log.exception('gdelt breadth query failed for %s', theme.theme_id)
@@ -99,7 +89,7 @@ def _theme_points(client: Timeline, theme: Theme, start: datetime, end: datetime
         news = failed_runs[theme.theme_id] <= settings.attention.gdelt_failed_runs_noted
         if news and QUERY_FAILED_NOTE not in result.skipped:
             result.skip(QUERY_FAILED_NOTE)
-        return [] if isinstance(exc, NEVER_ANSWERED) else None
+        return [] if isinstance(exc, GdeltQueryError) else None
     failed_runs.pop(theme.theme_id, None)
     result.saved += 1
     return points
@@ -114,7 +104,7 @@ def _store_days(db: Database, days: dict, theme_id: str, missing: Sequence[datet
             fill_rows(db, theme_id, day, share)
 
 
-def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timeline,
+def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: GdeltClient,
                             now: datetime | None = None) -> RoundResult:
     cfg = settings.attention
     today = (now or utcnow()).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -132,7 +122,7 @@ def run_gdelt_breadth_round(db: Database, settings: IntelSettings, client: Timel
         try:
             points = _theme_points(client, theme, missing[0] - timedelta(days=cfg.gdelt_baseline_days), today,
                                    settings, result, failed_runs)
-        except STOPS_THE_RUN as exc:
+        except GdeltRefused as exc:
             log.warning('gdelt breadth stopped at %s: %r', theme.theme_id, exc)
             result.fail(STOPPED_NOTE)
             break

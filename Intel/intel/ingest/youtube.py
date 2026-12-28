@@ -22,8 +22,10 @@ from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, Yo
                              YoutubeVideo, utcnow)
 from intel.fetch import fetch
 from intel.ingest._tally import SourceTally
+from intel.ingest.entries import entry_original, entry_time
+from intel.originals import Original, OriginalPart
 from intel.sources import channel_id_of, enabled_sources
-from intel.store import find, insert_new, save_items, set_fields
+from intel.store import find, insert_new, record_reading, save_items, save_originals, set_fields
 
 log = logging.getLogger(__name__)
 
@@ -58,25 +60,17 @@ class Transcript:
     generated: bool
 
 
-def parse_channel_feed(xml: bytes | str, channel_id: str, now: datetime) -> list[YoutubeVideo]:
+def channel_entries(xml: bytes | str) -> list[Any]:
     feed = feedparser.parse(xml)
     if feed.bozo and not feed.entries:
         raise ValueError(f'unreadable channel feed: {feed.get("bozo_exception")!r}')
-    videos = []
-    for entry in feed.entries:
-        video_id = entry.get('yt_videoid')
-        if not video_id:
-            continue
-        parsed = entry.get('published_parsed') or entry.get('updated_parsed')
-        videos.append(YoutubeVideo(
-            video_id=video_id,
-            channel_id=channel_id,
-            title=entry.get('title', ''),
-            description=entry.get('summary', ''),
-            url=entry.get('link', ''),
-            published_at=datetime(*parsed[:6]) if parsed else now,
-        ))
-    return videos
+    return [entry for entry in feed.entries if entry.get('yt_videoid')]
+
+
+def new_video(entry: Any, channel_id: str, now: datetime) -> YoutubeVideo:
+    return YoutubeVideo(video_id=entry.yt_videoid, channel_id=channel_id, title=entry.get('title', ''),
+                        description=entry.get('summary', ''), url=entry.get('link', ''),
+                        published_at=entry_time(entry) or now)
 
 
 def resolve_languages(source_langs: list[str]) -> list[str]:
@@ -131,9 +125,10 @@ def poll_channels(db: Database, sources: list[Source], feed_fetch: FeedFetch,
     for source in sources:
         channel_id = channel_id_of(source)
         try:
-            videos = parse_channel_feed(feed_fetch(FEED_URL.format(channel_id=channel_id)),
-                                        channel_id, now)
-            added = insert_new(db, videos)
+            entries = channel_entries(feed_fetch(FEED_URL.format(channel_id=channel_id)))
+            save_originals(db, [entry_original(e, source, now, f'yt:{e.yt_videoid}') for e in entries])
+            added = insert_new(db, [new_video(e, channel_id, now) for e in entries])
+            record_reading(db, source.key, now)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -256,8 +251,14 @@ def video_item(video: YoutubeVideo, source: Source, fetched_at: datetime) -> Ite
 
 
 def finish_video(db: Database, video: YoutubeVideo, source: Source, **fields) -> int:
-    final = video.model_copy(update=fields)
-    saved = save_items(db, [video_item(final, source, utcnow())])
+    final, now = video.model_copy(update=fields), utcnow()
+    if final.transcript:
+        save_originals(db, [Original(
+            item_id=f'yt:{final.video_id}', part=OriginalPart.TRANSCRIPT, source_key=source.key, fetched_at=now,
+            published_at=final.published_at, author=source.name, author_name=source.name, title=final.title,
+            text=final.transcript, url=final.url, lang=final.transcript_lang,
+            raw={'generated': final.transcript_generated})])
+    saved = save_items(db, [video_item(final, source, now)])
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
     return saved
 

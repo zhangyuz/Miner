@@ -8,6 +8,7 @@ from pymongo.database import Database
 
 from intel.contracts import (Alert, Brief, Call, Item, LlmBatch, LlmUsage, Source, StageState, Story, Theme,
                              ThemeMetric, XAuthor, YoutubeVideo)
+from intel.originals import Original, Reading
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,9 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
          immutable=frozenset({'item_id', 'kind', 'source_key', 'author', 'published_at',
                               'fetched_at', 'title', 'text', 'url', 'links', 'media',
                               'quoted_id', 'retweeted_id', 'reply_to_id'})),
+    Spec('intel_original', Original, ('item_id', 'part', 'source_key', 'fetched_at'), (_ix('fetched_at'),),
+         immutable=frozenset(Original.model_fields)),
+    Spec('intel_reading', Reading, ('source_key', 'since')),
     Spec('intel_x_author', XAuthor, ('username',)),
     Spec('intel_youtube', YoutubeVideo, ('video_id',), (_ix('status', 'published_at'), _ix('-published_at'))),
     Spec('intel_story', Story, ('story_id',), (_ix('-last_seen'), _ix('primary_theme_id'),

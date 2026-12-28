@@ -25,6 +25,7 @@ from intel.ingest.youtube import (CHANNEL_FAILED_NOTE, GIVE_UP_HOURS, LANGUAGE_S
                                   SubtitlesNotFound,
                                   Transcript, YoutubeUnavailable, pick_subtitle_track, resolve_languages,
                                   run_youtube_round, ytdlp_subtitles)
+from intel.originals import Original, Reading
 from intel.store import find, get, insert_new
 
 from _intel_testdb import IntelDbTestCase
@@ -95,6 +96,10 @@ class ChannelTest(YoutubeTestCase):
             self.assertTrue(self.round(NOTHING_FOUND, feed=fixture('channel_feed.xml')).ok)
         self.feed.assert_called_once_with(f'https://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL}')
         self.assertEqual({v.video_id for v in find(self.db, YoutubeVideo, {})}, {'vidAAAA0001', 'vidAAAA0002'})
+        video, (kept, _) = self.video('vidAAAA0001'), find(self.db, Original, {}, sort=[('item_id', 1)])
+        self.assertEqual((kept.item_id, kept.part, kept.title, kept.url, kept.published_at, kept.fetched_at),
+                         ('yt:vidAAAA0001', 'entry', video.title, video.url, video.published_at, NOW))
+        self.assertEqual([r.source_key for r in find(self.db, Reading, {})], [f'yt:{CHANNEL}'])
 
     def test_a_channel_that_fails_does_not_stop_the_others(self):
         sources.add_source(self.db, 'youtube', 'UCsynthChannel0000000009')
@@ -116,6 +121,10 @@ class TranscriptTest(YoutubeTestCase):
                          (YoutubeStatus.TRANSCRIBED, '一\n二', 'zh-Hans', False, 1))
         self.assertEqual((item.kind, item.source_key, item.author, item.title, item.text, item.lang, item.published_at),
                          ('video', f'yt:{CHANNEL}', '美股频道', 'title vidA', '一\n二', 'zh', got.published_at))
+        kept, = find(self.db, Original, {})
+        self.assertEqual((kept.item_id, kept.part, kept.source_key, kept.text, kept.lang, kept.fetched_at, kept.raw),
+                         ('yt:vidA', 'transcript', f'yt:{CHANNEL}', '一\n二', 'zh-Hans', item.fetched_at,
+                          {'generated': False}))
 
     def test_ytdlp_is_asked_where_the_api_has_nothing(self):
         for n, answer in enumerate((NOTHING_FOUND, TranscriptsDisabled('x'), ('  \n ', 'en', True))):

@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Iterator, Sequence
+from datetime import datetime, timedelta
+
+from pymongo.database import Database
+
+from intel.originals import Original, Reading
+from intel.store.collections import SPECS
+from intel.store.repo import insert_new
+
+LONGEST_PAUSE = timedelta(hours=1)
+_IDENTITY = ('item_id', 'part', 'source_key')
+
+
+def _version(original: Original) -> str:
+    return hashlib.sha256(f'{original.title}\0{original.text}'.encode()).hexdigest()[:16]
+
+
+def _newest(db: Database, filter: dict) -> Iterator[Original]:
+    for group in db[SPECS[Original].name].aggregate([
+            {'$match': filter}, {'$sort': {'fetched_at': 1}},
+            {'$group': {'_id': {name: f'${name}' for name in _IDENTITY}, 'newest': {'$last': '$$ROOT'}}},
+            {'$sort': {'newest.fetched_at': 1}}, {'$unset': 'newest._id'}]):
+        yield Original.model_validate(group['newest'])
+
+
+def save_originals(db: Database, originals: Sequence[Original]) -> int:
+    def identity(original: Original) -> tuple[str, ...]:
+        return tuple(getattr(original, name) for name in _IDENTITY)
+    known = {identity(o): o.version for o in _newest(db, {'item_id': {'$in': [o.item_id for o in originals]}})}
+    fresh = [o.model_copy(update={'version': _version(o)}) for o in originals if known.get(identity(o)) != _version(o)]
+    return insert_new(db, fresh)
+
+
+def originals_as_of(db: Database, at: datetime, after: datetime = datetime.min) -> Iterator[Original]:
+    """What had been fetched by then; the stated publication time is no proof that a text was known."""
+    return _newest(db, {'fetched_at': {'$gt': after, '$lte': at}})
+
+
+def record_reading(db: Database, source_key: str, at: datetime) -> None:
+    continued = db[SPECS[Reading].name].update_one(
+        {'source_key': source_key, 'until': {'$gte': at - LONGEST_PAUSE}}, {'$max': {'until': at}})
+    if not continued.matched_count:
+        insert_new(db, [Reading(source_key=source_key, since=at, until=at)])

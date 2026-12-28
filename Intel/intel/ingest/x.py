@@ -24,6 +24,7 @@ from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, XAu
 from intel.fetch import fetch
 from intel.ingest import x_query
 from intel.ingest._tally import SourceTally
+from intel.originals import Original
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +87,14 @@ def _item(tweet: Tweet, list_id: str, list_key: str, now: datetime) -> Item:
 
 def tweet_to_items(tweet: Tweet, list_id: str, list_key: str, now: datetime) -> list[Item]:
     return [_item(t, list_id, list_key, now) for t in _with_originals(tweet)]
+
+
+def tweet_originals(tweet: Tweet, list_key: str, now: datetime) -> list[Original]:
+    return [Original(item_id=f'x:{t.id_str}', source_key=f'x:{_handle(t)}' if _handle(t) else list_key, fetched_at=now,
+                     published_at=t.date, author_id=t.user.id_str, author=_handle(t), author_name=t.user.displayname,
+                     text=t.rawContent, url=t.url, lang=t.lang or '',
+                     raw={k: v for k, v in t.dict().items() if k not in ('retweetedTweet', 'quotedTweet')})
+            for t in _with_originals(tweet)]
 
 
 def tweet_authors(tweet: Tweet, now: datetime) -> list[XAuthor]:
@@ -283,6 +292,7 @@ class _Lists:
         now, list_id = utcnow(), source.key.split(':', 1)[1]
         items: dict[str, Item] = {}
         authors: dict[str, XAuthor] = {}
+        store.save_originals(self.db, [o for tweet in got.new for o in tweet_originals(tweet, source.key, now)])
         for tweet in got.new:
             try:
                 mapped, known = tweet_to_items(tweet, list_id, source.key, now), tweet_authors(tweet, now)
@@ -298,6 +308,7 @@ class _Lists:
         self.result.saved += store.save_items(self.db, list(items.values()))
         for author in authors.values():
             store.upsert(self.db, author)
+        store.record_reading(self.db, source.key, now)
         if got.newest != source.cursor:
             store.set_fields(self.db, Source, {'key': source.key}, cursor=got.newest)
         if got.overflow:

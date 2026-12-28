@@ -15,7 +15,7 @@ from youtube_transcript_api import NoTranscriptFound
 from intel.contracts import Item, Source, YoutubeVideo
 from intel.ingest.news import entries_to_items, parse_feed
 from intel.ingest.x import PAGE_LIMIT, collect_list, tweet_authors, tweet_to_items
-from intel.ingest.youtube import parse_channel_feed, video_item
+from intel.ingest.youtube import channel_entries, new_video, video_item
 from intel.process.embed import CACHE_DIR_ENV, DEFAULT_CACHE_DIR
 from intel.process.tickers import build_dictionary
 
@@ -105,8 +105,8 @@ def youtube_items() -> dict[str, Item]:
     transcripts = _json(manifest()['transcripts'])
     for rnd in manifest()['rounds']:
         for channel, rel in rnd['youtube'].items():
-            for video in parse_channel_feed((CORPUS / rel).read_bytes(), channel, _at(rnd['at'])):
-                videos.setdefault(video.video_id, video)
+            for entry in channel_entries((CORPUS / rel).read_bytes()):
+                videos.setdefault(entry.yt_videoid, new_video(entry, channel, _at(rnd['at'])))
     items = {}
     for vid, video in videos.items():
         tr = transcripts[vid]

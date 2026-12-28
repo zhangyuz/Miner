@@ -21,6 +21,7 @@ from intel.ingest import x
 from intel.ingest.x import (ACCOUNT_ENTRY_NOTE, DISABLED, LIST_FAILED_NOTE, TWEET_SKIPPED_NOTE, collect_list, make_api,
                             parse_accounts, run_x_round, sync_accounts, tweet_authors, tweet_to_items)
 from intel.ingest.x_query import OPERATION, PINNED, query_id_in_use
+from intel.originals import Original, Reading
 from intel.store import find, get, upsert
 
 import _x_graphql as gql
@@ -219,6 +220,21 @@ class RoundTest(RoundTestCase):
         self.assertEqual({a.username for a in find(self.db, XAuthor, {})}, {'synth_alpha', 'synth_beta', 'synth_gamma'})
         self.assertEqual((self.cursor(), self.cursor(SECOND_KEY)), ('12', '12'))
         self.assertEqual(set(self.in_pool()), {'burner_one', 'burner_two'})
+
+    def test_the_archive_keeps_a_tweet_with_its_author_and_its_counts(self):
+        self.add_list()
+        quoting = gql.page([gql.entry(gql.tweet(12, quoted=gql.tweet(5, 'synth_gamma')))])
+        with mock.patch.object(x, 'tweet_to_items', side_effect=ValueError('synthetic')):
+            self.run_round({FIRST: [quoting]})
+        kept = {o.item_id: o for o in find(self.db, Original, {})}
+        self.assertEqual(set(kept), {'x:12', 'x:5'})
+        got = kept['x:12']
+        self.assertEqual((got.source_key, got.author, got.author_name, got.author_id, got.text, got.published_at),
+                         ('x:synth_alpha', 'synth_alpha', got.raw['user']['displayname'], got.raw['user']['id_str'],
+                          got.raw['rawContent'], got.raw['date']))
+        self.assertLessEqual({'likeCount', 'viewCount', 'links', 'media', 'quotedTweetIdStr'}, got.raw.keys())
+        self.assertNotIn('quotedTweet', got.raw)
+        self.assertEqual([r.source_key for r in find(self.db, Reading, {})], [FIRST_KEY])
 
     def test_a_failing_list_keeps_its_cursor_and_does_not_stop_the_others(self):
         self.add_list(cursor='3')

@@ -15,6 +15,7 @@ from intel.config import DEFAULTS
 from intel.contracts import Item, Source
 from intel.ingest import news
 from intel.ingest.news import FAILING_NOTE_HOURS, MAX_ENTRY_AGE_DAYS, entries_to_items, parse_feed, run_news_round
+from intel.originals import Original, Reading
 from intel.store import find
 
 from _intel_testdb import IntelDbTestCase
@@ -128,6 +129,38 @@ class RoundTest(IntelDbTestCase):
         self.add('second', fixture('rss_basic.xml'))
         self.assertEqual([self.run_at().saved for _ in range(2)], [3, 0])
         self.assertEqual({i.source_key for i in find(self.db, Item, {})}, {'rss:first'})
+
+    def test_the_archive_keeps_every_entry_in_full(self):
+        long = '长' * 3000
+        self.add('first', feed(entry('Old', NOW - timedelta(days=60)), entry('ACME Stock Price & Latest News'),
+                               f'{entry("Long news")}<description>&lt;p&gt;{long}&lt;/p&gt;</description>'
+                               '<author>Jane Doe</author><link>https://www.example.com/a</link>',
+                               '<title>No id</title>', '<title>From the future</title><guid>f</guid>'
+                               '<pubDate>Fri, 01 Jan 2027 00:00:00 GMT</pubDate>'))
+        self.run_at()
+        kept = {o.title: o for o in find(self.db, Original, {})}
+        self.assertEqual(set(kept), {'Old', 'ACME Stock Price & Latest News', 'Long news', 'No id', 'From the future'})
+        got, item = kept['Long news'], find(self.db, Item, {'title': 'Long news'})[0]
+        self.assertEqual((got.item_id, got.text, got.author, got.author_name, got.url, got.published_at, got.fetched_at),
+                         (item.item_id, long, 'example.com', 'Jane Doe', 'https://www.example.com/a', NOW, NOW))
+        self.assertEqual((got.raw['summary'], got.raw['published']), (f'<p>{long}</p>', 'Sun, 13 Dec 2026 15:00:00 GMT'))
+        self.assertEqual((kept['No id'].published_at, kept['From the future'].published_at), (None, datetime(2027, 1, 1)))
+
+    def test_a_corrected_headline_is_kept_beside_the_first_one(self):
+        for hours, title in ((0, 'Fed cuts'), (1, 'Fed cuts'), (2, 'Fed holds')):
+            self.add('first', feed(entry('x').replace('<title>x', f'<title>{title}'))) if not hours else \
+                self.bodies.update(first=feed(entry('x').replace('<title>x', f'<title>{title}')))
+            self.run_at(hours)
+        self.assertEqual([(o.title, o.fetched_at) for o in find(self.db, Original, {}, sort=[('fetched_at', 1)])],
+                         [('Fed cuts', NOW), ('Fed holds', NOW + timedelta(hours=2))])
+
+    def test_only_a_successful_reading_counts_as_one(self):
+        self.add('first', feed(entry('news')))
+        self.run_at()
+        self.bodies['first'] = ConnectionError('down')
+        self.run_at(0.5)
+        self.assertEqual([(r.source_key, r.since, r.until) for r in find(self.db, Reading, {})],
+                         [('rss:first', NOW, NOW)])
 
     def test_a_feed_is_asked_at_its_own_interval(self):
         self.add('slow', feed())

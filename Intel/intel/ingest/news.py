@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-import hashlib
 import io
 import logging
 import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from html.parser import HTMLParser
-from urllib.parse import urlparse
 
 import feedparser
 from celery.exceptions import SoftTimeLimitExceeded
@@ -17,10 +14,11 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, StageState, utcnow
 from intel.fetch import fetch
+from intel.ingest.entries import entry_id, entry_original, entry_time, host_of, plain_text
 from intel.ingest.halts import halt_item, is_halt
 from intel.redact import redact_urls
 from intel.sources import enabled_sources
-from intel.store import get, save_items, upsert
+from intel.store import get, record_reading, save_items, save_originals, upsert
 
 MAX_ENTRIES_PER_FEED = 100
 MAX_TITLE_CHARS = 500
@@ -33,7 +31,6 @@ NO_NEWS_TITLE = re.compile(
     r'Stock Price & Latest News|Stock Analysis: Prediction|\| Breaking Stock Market News|^[!-~]+$')
 
 FEEDS_STATE = 'feed_times'
-_SPACE = re.compile(r'\s+')
 
 _log = logging.getLogger(__name__)
 
@@ -47,59 +44,32 @@ def parse_feed(body: bytes, url: str = '') -> feedparser.FeedParserDict:
     return parsed
 
 
-class _TextOnly(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-
-    def handle_data(self, data: str) -> None:
-        self.parts.append(data)
-
-
-def _plain(html: str) -> str:
-    parser = _TextOnly()
-    parser.feed(html)
-    parser.close()
-    return _SPACE.sub(' ', ' '.join(parser.parts)).strip()
-
-
-def _entry_time(entry) -> datetime | None:
-    parsed = entry.get('published_parsed') or entry.get('updated_parsed')
-    return datetime(*parsed[:6]) if parsed else None
-
-
-def _host(url: str) -> str:
-    host = (urlparse(url).hostname or '').lower()
-    return host.removeprefix('www.')
-
-
 def _entry_item(entry, source: Source, now: datetime, lang: str) -> Item | None:
     if is_halt(entry):
         return halt_item(entry, source, now)
-    ident = entry.get('id') or entry.get('link')
-    if not ident:
+    if not (entry.get('id') or entry.get('link')):
         raise ValueError('neither an id nor a link')
     link = entry.get('link', '')
     if not link.startswith(('http://', 'https://')):
         link = ''
-    title = _plain(entry.get('title', ''))
+    title = plain_text(entry.get('title', ''))
     publisher = entry.get('source') or {}
     aggregator_entry = bool(publisher.get('title'))
     if aggregator_entry:
         title = title.removesuffix(f' - {publisher["title"]}').strip()[:MAX_TITLE_CHARS]
         text = title
-        author = _host(publisher.get('href', ''))
+        author = host_of(publisher.get('href', ''))
     else:
         title = title[:MAX_TITLE_CHARS]
-        text = _plain(entry.get('summary', '')) or title
-        author = _host(link)
+        text = plain_text(entry.get('summary', '')) or title
+        author = host_of(link)
     if not text:
         return None
-    stated = _entry_time(entry)
+    stated = entry_time(entry)
     clock_skew = timedelta(minutes=FUTURE_TOLERANCE_MINUTES)
     estimated = stated is None or stated > now + clock_skew
     published = now if estimated else min(stated, now)
-    return Item(item_id='rss:' + hashlib.sha1(ident.encode()).hexdigest(), kind=ItemKind.NEWS,
+    return Item(item_id=entry_id(entry), kind=ItemKind.NEWS,
                 source_key=source.key, author=author or source.name, published_at=published,
                 fetched_at=now, title=title, text=text[:MAX_TEXT_CHARS], url=link, lang=lang,
                 date_estimated=estimated)
@@ -110,7 +80,7 @@ def _stale_after(source: Source) -> timedelta:
 
 
 def entries_to_items(parsed, source: Source, now: datetime) -> list[Item]:
-    newest = max(filter(None, map(_entry_time, parsed.entries)), default=None)
+    newest = max(filter(None, map(entry_time, parsed.entries)), default=None)
     if newest is not None and now - newest > _stale_after(source):
         raise ValueError(f'stale feed: newest entry {newest:%Y-%m-%d %H:%M} UTC')
     lang = (parsed.feed.get('language') or '').split('-')[0].strip().lower()
@@ -157,11 +127,13 @@ class _FeedTimes:
 
 def _collect(db: Database, source: Source, body: bytes, times: _FeedTimes) -> int:
     parsed = parse_feed(body, source.url)
+    save_originals(db, [entry_original(e, source, times.now, entry_id(e)) for e in parsed.entries])
     items = entries_to_items(parsed, source, times.now)
     filled_at = times.now if parsed.entries else times.filled.get(source.key, times.now)
     times.filled[source.key] = filled_at
     if times.now - filled_at > _stale_after(source):
         raise ValueError(f'no entries since {filled_at:%Y-%m-%d %H:%M} UTC')
+    record_reading(db, source.key, times.now)
     return save_items(db, items)
 
 

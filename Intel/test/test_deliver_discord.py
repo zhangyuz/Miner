@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 from detonator import DiscordSendResult
 
 from intel.config import DEFAULTS, IntelSettings
-from intel.contracts import Alert, Brief, Call, Item, Theme, ThemeMetric
+from intel.contracts import Alert, Brief, Call, Item, Theme, ThemeMetric, YoutubeVideo
 from intel.deliver import discord as dc
 from intel.deliver.email import EmailSender
 from intel.store import ensure_indexes, find, insert_new, save_items, set_fields
@@ -171,6 +171,27 @@ class RoundTest(IntelDbTestCase):
         count = DEFAULTS.email.max_videos + 3
         self.add_videos(count)
         self.assertEqual(self.round(now=NOW + timedelta(minutes=1)).saved, count)
+
+    def test_a_full_summary_is_posted_with_its_points(self):
+        insert_new(self.db, [YoutubeVideo(video_id='full', channel_id='UCx', title='核电解析', published_at=NOW,
+                                          url='https://www.youtube.com/watch?v=full', summary_zh='全文',
+                                          summary_points=['要点一', '要点二'], summarized_at=NOW)])
+        self.round(now=NOW + timedelta(minutes=1))
+        [text] = self.out.to('youtube')
+        self.assertIn('全文\n  · 要点一\n  · 要点二\n<https://www.youtube.com/watch?v=full>', text)
+
+    def test_a_full_summary_is_posted_once_after_the_annotation(self):
+        self.add_videos(1)
+        insert_new(self.db, [YoutubeVideo(video_id='vid0', channel_id='UCx', title='核电解析', published_at=NOW,
+                                          url='https://www.youtube.com/watch?v=vid0')])
+        self.round(now=NOW + timedelta(minutes=1))
+        set_fields(self.db, YoutubeVideo, {'video_id': 'vid0'}, summary_zh='全文', summary_points=['要点一'],
+                   summarized_at=NOW + timedelta(minutes=2))
+        for minute in (5, 10):
+            self.round(now=NOW + timedelta(minutes=minute))
+        first, second = self.out.to('youtube')
+        self.assertIn('视频摘要内容', first)
+        self.assertIn('全文\n  · 要点一', second)
 
     def test_nothing_is_posted_when_discord_is_not_configured(self):
         self.add_brief()

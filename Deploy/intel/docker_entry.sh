@@ -3,6 +3,7 @@
 # stdout/stderr (size-capped by the compose logging options):
 #   worker intel_ingest   collectors, short tasks, health check, concurrency 2
 #   worker intel_process  embedding, clustering, LLM, scoring, concurrency 1
+#   worker intel_media    video summaries and speech recognition, minutes per video, concurrency 1, low priority
 #   beat                  this container's own beat; it schedules intel tasks only
 #   discord bot           slash commands, only with INTEL_DISCORD_BOT_TOKEN; restarted on its own, so a Discord
 #                         outage or a revoked token never stops collection
@@ -73,6 +74,9 @@ celery --app=intel worker -Q intel_ingest --concurrency=2 --hostname=intel-inges
 PIDS+=($!)
 celery --app=intel worker -Q intel_process --concurrency=1 --prefetch-multiplier=1 \
     --hostname=intel-process@miner-intel --loglevel INFO &
+PIDS+=($!)
+nice -n 10 celery --app=intel worker -Q intel_media --concurrency=1 --prefetch-multiplier=1 --max-tasks-per-child=1 \
+    --hostname=intel-media@miner-intel --loglevel INFO &
 PIDS+=($!)
 celery --app=intel beat --loglevel INFO --schedule "$DATA_DIR/celerybeat-schedule" &
 PIDS+=($!)

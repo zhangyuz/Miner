@@ -167,6 +167,7 @@ class StaleMinutes(Section):
     ``discover_themes``: four cadence.discover intervals (discovery + maintenance).
     ``discord_bot``: six heartbeats; the stage exists only once the bot has connected.
     ``gdelt``: one daily run and half a day. ``theme_metrics``: four hourly runs.
+    ``video_summaries``, ``video_speech``: eight cadence.youtube intervals (a long video takes most of an hour).
     """
     x: Minutes = 30
     news: Minutes = 30
@@ -179,6 +180,8 @@ class StaleMinutes(Section):
     discord_bot: Minutes = 30
     gdelt: Minutes = 2160
     theme_metrics: Minutes = 240
+    video_summaries: Minutes = 240
+    video_speech: Minutes = 240
 
 
 class Health(Section):
@@ -310,11 +313,38 @@ class NewsCfg(Section):
         return self
 
 
+class SpeechCfg(Section):
+    """Speech recognition of videos without subtitles, with a local Whisper model: free, but minutes of CPU per video.
+
+    ``wait_hours``: subtitles may still come that long after publication. ``max_age_days``, ``max_minutes``: older or
+    longer videos are not listened to. ``max_attempts``: failed or killed attempts, then only subtitles are waited for.
+    ``refused_pause_hours``: no download at all that long after YouTube refused one (``refusal_markers`` in the error).
+    ``audio_formats``: yt-dlp's choice of track, the smallest that is good enough; 233 comes in segments, the others as
+    one file, which YouTube refused in 7 of 17 tries (2026-12-27). ``chunk_minutes``: how much audio
+    the model gets at once, which bounds its memory. ``audio_dir`` is emptied before and after every download.
+    """
+    enabled: bool = True
+    model: str = 'Systran/faster-whisper-small'
+    revision: str = '536b0662742c02347bc0e980a01041f333bce120'
+    threads: Count = 4
+    beam_size: Count = 5
+    chunk_minutes: Count = 5
+    wait_hours: Count = 3
+    max_age_days: Count = 7
+    max_minutes: Count = 120
+    max_attempts: Count = 3
+    refused_pause_hours: Count = 6
+    audio_formats: str = '233/139/249/worstaudio'
+    max_audio_mb: Count = 100
+    refusal_markers: list[str] = ['HTTP Error 403', 'HTTP Error 429', 'Too Many Requests', 'not a bot']
+    audio_dir: str = '~/.cache/miner-intel/audio'
+
+
 class YoutubeCfg(Section):
     """WP1.3 collector: channel RSS feeds, transcripts, yt-dlp auto-subtitle fallback.
 
-    A pending video becomes no_transcript only when both ``give_up_hours`` (24 h: spec) and
-    ``min_attempts`` (a floor for an old backlog) hold. An unplayable video (scheduled
+    A pending video is handed to ``speech`` when that wants it; else it becomes no_transcript only when both
+    ``give_up_hours`` (24 h: spec) and ``min_attempts`` (a floor for an old backlog) hold. An unplayable video (scheduled
     live/premiere, private, members-only) counts no attempt; it gives up only
     ``unplayable_give_up_days`` after published_at. ``language_sets``: named language sets a
     source's ``languages`` may refer to; order = preference. ``ytdlp_block_markers``: yt-dlp error
@@ -339,6 +369,7 @@ class YoutubeCfg(Section):
     ytdlp_block_markers: list[str] = ["not a bot", 'HTTP Error 429', 'Too Many Requests']
     error_max_chars: Count = 300
     transcript_max_chars: Count = 2_000_000
+    speech: SpeechCfg = SpeechCfg()
 
     @model_validator(mode='after')
     def _default_set_exists(self) -> YoutubeCfg:
@@ -346,6 +377,24 @@ class YoutubeCfg(Section):
             raise ValueError(f'default_language_set {self.default_language_set!r} '
                              'is not a key of language_sets')
         return self
+
+
+class VideosCfg(Section):
+    """Chinese summaries of videos with a transcript.
+
+    ``max_age_days``: older videos get none. ``min_transcript_chars``: a shorter transcript says too little.
+    ``max_transcript_chars``: what the model reads, the cost bound: Chinese has about one token per character.
+    ``max_attempts``: answers without a usable summary before a video is given up.
+    """
+    summaries_per_round: Count = 3
+    max_age_days: Count = 7
+    max_attempts: Count = 3
+    min_transcript_chars: Count = 200
+    max_transcript_chars: Count = 60_000
+    summary_chars: Count = 500
+    max_points: Count = 10
+    max_views: Count = 12
+    point_chars: Count = 200
 
 
 def _ordered_range(value: tuple[float, float]) -> tuple[float, float]:
@@ -571,7 +620,7 @@ STAGE_TIME_LIMIT_MINUTES: dict[str, int] = {
     'enrich': 20, 'annotate': 30, 'assign_themes': 20, 'discover_themes': 30,
     'theme_metrics': 20, 'after_close': 30, 'grade_calls': 30,
     'premarket_brief': 15, 'close_report': 15, 'health': 5,
-    'discord_posts': 10,
+    'discord_posts': 10, 'video_summaries': 30, 'video_speech': 90,
 }
 DEFAULT_STAGE_TIME_LIMIT_MINUTES = 15
 SOFT_TIME_LIMIT_MARGIN_S = 60
@@ -1254,6 +1303,7 @@ class IntelSettings(Section):
     health: Health = Health()
     news: NewsCfg = NewsCfg()
     youtube: YoutubeCfg = YoutubeCfg()
+    videos: VideosCfg = VideosCfg()
     x: XCfg = XCfg()
     gdelt_client: GdeltClient = GdeltClient()
     price: PriceCfg = PriceCfg()

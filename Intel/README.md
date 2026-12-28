@@ -1,7 +1,8 @@
 # Intel
 
 Market intel pipeline (design: `docs/superpowers/specs/2026-12-13-market-intel-v2-design.md`).
-Runs in the native arm64 `miner-intel` container on Celery queues `intel_ingest` and `intel_process`.
+Runs in the native arm64 `miner-intel` container on Celery queues `intel_ingest`, `intel_process` and
+`intel_media`.
 
 Tests: `cd Intel/test && PYTHON=/path/to/python ./run.sh [module]` (needs the test Mongo on 127.0.0.1:27028).
 
@@ -10,8 +11,9 @@ Tests: `cd Intel/test && PYTHON=/path/to/python ./run.sh [module]` (needs the te
 - Image: `Deploy/intel/Dockerfile`, native linux/arm64 from `python:3.12-slim-bookworm`; build context is the
   repository root, limited by `Deploy/intel/Dockerfile.dockerignore`.
 - Processes (`Deploy/intel/docker_entry.sh`, children of the entry script, no pidfiles): worker `intel_ingest`
-  (concurrency 2; collectors and the health check), worker `intel_process` (concurrency 1, prefetch 1), and
-  this container's own beat
+  (concurrency 2; collectors and the health check), worker `intel_process` (concurrency 1, prefetch 1),
+  worker `intel_media` (concurrency 1, prefetch 1, low CPU priority, a new process per task; video summaries and
+  speech recognition) and this container's own beat
   (`celery --app=intel beat`; intel schedules only, production only). If one exits, the others are stopped
   and the container exits and restarts.
 - Schedules: `intel.tasks.build_schedules(settings)` (spec §3.3; cadences from `cadence`/`runtime` settings,

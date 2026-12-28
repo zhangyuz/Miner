@@ -1,8 +1,9 @@
 """Intel Celery tasks and the spec §3.3 schedule table (ET; Celery timezone America/Toronto).
 
-``ingest`` tasks run on queue ``intel_ingest``, ``process`` tasks on ``intel_process`` (routes in
-``minerworkers.celeryconfig``). The table is built from ``settings.cadence``/``settings.runtime`` when
-the intel beat starts; US market holidays count as weekdays (the stages themselves find no new bars).
+``ingest`` tasks run on queue ``intel_ingest``, ``process`` tasks on ``intel_process``, ``media`` tasks on
+``intel_media`` (routes in ``minerworkers.celeryconfig``). The table is built from ``settings.cadence``/
+``settings.runtime`` when the intel beat starts; US market holidays count as weekdays (the stages
+themselves find no new bars).
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from celery.schedules import crontab
 from celery.utils.time import ffwd
 
 from intel.config import IntelSettings
-from intel.tasks import ingest, process
+from intel.tasks import ingest, media, process
 
 WEEKDAYS = 'mon-fri'
 WEEKEND = 'sat,sun'
@@ -131,6 +132,8 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         *_x_entries(settings, expires),
         every('intel-news', ingest.collect_news, c.news_minutes),
         every('intel-youtube', ingest.collect_youtube, c.youtube_minutes),
+        every('intel-video-summaries', media.summarize_videos, c.youtube_minutes),
+        every('intel-video-speech', media.listen_to_videos, c.youtube_minutes),
         every('intel-enrich', process.enrich, c.enrich_minutes),
         Entry('intel-gdelt', ingest.collect_gdelt, _daily_utc(r.gdelt_time_utc),
               r.daily_expires_minutes * 60),
@@ -158,4 +161,4 @@ def register_schedules(sender, settings: IntelSettings) -> int:
     return len(entries)
 
 
-__all__ = ['Entry', 'UtcCrontab', 'build_schedules', 'ingest', 'process', 'register_schedules']
+__all__ = ['Entry', 'UtcCrontab', 'build_schedules', 'ingest', 'media', 'process', 'register_schedules']

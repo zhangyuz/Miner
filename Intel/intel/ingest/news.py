@@ -166,35 +166,35 @@ def entries_to_items(parsed, source: Source, cfg: NewsCfg, now: datetime) -> lis
 
 
 class _FeedLog:
-    """What outlives a round (``intel_state`` row ``FEEDS_STATE``): times of each enabled feed, and ``down_since``, the
-    start of an outage of every feed.
+    """What outlives a round (``intel_state`` row ``FEEDS_STATE``): ``worked_at``, the last time any feed worked, and by
+    enabled feed
 
-    ``BROKEN_SINCE``: the first failed answer in a row. ``FAILING_SINCE``/``FAILING_UNTIL``: the first and the last one
-    while other feeds worked; an outage of every feed erases them, as it says nothing about one feed.
+    ``ASKED_AT``: the last request; ``EMPTY_SINCE``: the first answer without entries in a row;
+    ``BROKEN_SINCE``/``FAILED_AT``: the first and the last failure in a row;
+    ``FAILED_S``: seconds between failures in a row, counted only where a feed worked between the two.
     """
     ASKED_AT, EMPTY_SINCE, BROKEN_SINCE = 'asked_at', 'empty_since', 'broken_since'
-    FAILING_SINCE, FAILING_UNTIL = 'failing_since', 'failing_until'
-    _DOWN_SINCE = 'down_since'
+    FAILED_AT, FAILED_S = 'failed_at', 'failed_s'
+    _WORKED_AT = 'worked_at'
 
     def __init__(self, db: Database, enabled: Collection[str]):
-        self._db = db
+        self._db, self._enabled = db, enabled
         state = get(db, StageState, name=FEEDS_STATE)
         stored = state.data if state else {}
-        self._times = {what: {key: at for key, at in stored.get(what, {}).items() if key in enabled}
-                       for what in (self.ASKED_AT, self.EMPTY_SINCE, self.BROKEN_SINCE, self.FAILING_SINCE,
-                                    self.FAILING_UNTIL)}
-        down_since = stored.get(self._DOWN_SINCE)
-        self.down_since = datetime.fromisoformat(down_since) if down_since else None
+        self._by_feed = {what: {key: value for key, value in stored.get(what, {}).items() if key in enabled}
+                         for what in (self.ASKED_AT, self.EMPTY_SINCE, self.BROKEN_SINCE, self.FAILED_AT, self.FAILED_S)}
+        worked_at = stored.get(self._WORKED_AT)
+        self.worked_at = datetime.fromisoformat(worked_at) if worked_at else None
 
     def set(self, what: str, key: str, now: datetime) -> None:
-        self._times[what][key] = now.isoformat()
+        self._by_feed[what][key] = now.isoformat()
 
     def clear(self, key: str, *whats: str) -> None:
         for what in whats:
-            self._times[what].pop(key, None)
+            self._by_feed[what].pop(key, None)
 
     def get(self, what: str, key: str) -> datetime | None:
-        at = self._times[what].get(key)
+        at = self._by_feed[what].get(key)
         return datetime.fromisoformat(at) if at else None
 
     def since(self, what: str, key: str, now: datetime) -> datetime:
@@ -203,29 +203,36 @@ class _FeedLog:
             self.set(what, key, now)
         return self.get(what, key)
 
-    def settle(self, failed: Collection[str], others_work: bool, now: datetime) -> None:
-        """Take in a round's failed feeds. An outage starts when a feed that worked fails and none works in that round;
-        it ends when one works, or none is left that fails."""
-        newly_failed = any(self.get(self.BROKEN_SINCE, key) is None for key in failed)
+    def settle(self, failed: Collection[str], any_works: bool, now: datetime) -> None:
+        """Take in a round: the feeds that failed, and whether another one worked."""
+        if any_works:
+            self.worked_at = now
         for key in failed:
             self.since(self.BROKEN_SINCE, key, now)
-            if others_work:
-                self.since(self.FAILING_SINCE, key, now)
-                self.set(self.FAILING_UNTIL, key, now)
-        if others_work or not self._times[self.BROKEN_SINCE]:
-            self.down_since = None
-        elif newly_failed:
-            self.down_since = self.down_since or now
-        if self.down_since:
-            self._times[self.FAILING_SINCE], self._times[self.FAILING_UNTIL] = {}, {}
+            before = self.get(self.FAILED_AT, key)
+            if before and self.worked_at and self.worked_at > before:
+                failed_s = self._by_feed[self.FAILED_S]
+                failed_s[key] = failed_s.get(key, 0) + (now - before).total_seconds()
+            self.set(self.FAILED_AT, key, now)
+
+    def outage(self) -> bool:
+        """Whether every feed seems to be down: since one last worked, feeds have failed, and they are most of those that
+        could work. The others are known to be dead (they failed before it) or have no entries."""
+        broken = set(self._by_feed[self.BROKEN_SINCE])
+        if self.worked_at is None:
+            fresh, failed_since = broken, bool(broken)
+        else:
+            fresh = {key for key in broken if self.get(self.BROKEN_SINCE, key) >= self.worked_at}
+            failed_since = any(self.get(self.FAILED_AT, key) > self.worked_at for key in fresh)
+        could_work = set(self._enabled) - (broken - fresh) - (set(self._by_feed[self.EMPTY_SINCE]) - broken)
+        return failed_since and 2 * len(fresh) > len(could_work)
 
     def failing_for(self, limit: timedelta) -> list[str]:
-        return sorted(key for key in self._times[self.FAILING_SINCE]
-                      if self.get(self.FAILING_UNTIL, key) - self.get(self.FAILING_SINCE, key) >= limit)
+        return sorted(key for key, failed_s in self._by_feed[self.FAILED_S].items() if failed_s >= limit.total_seconds())
 
     def save(self) -> None:
-        down_since = self.down_since.isoformat() if self.down_since else None
-        upsert(self._db, StageState(name=FEEDS_STATE, data={**self._times, self._DOWN_SINCE: down_since}))
+        worked_at = self.worked_at.isoformat() if self.worked_at else None
+        upsert(self._db, StageState(name=FEEDS_STATE, data={**self._by_feed, self._WORKED_AT: worked_at}))
 
 
 def _due(source: Source, feeds: _FeedLog, now: datetime, round_every: timedelta) -> bool:
@@ -254,7 +261,7 @@ def _ask(db: Database, source: Source, fetch: Callable[[str], bytes], cfg: NewsC
     """``_collect`` of one feed, which ``feeds`` learns to be asked and, if this returns, not broken."""
     feeds.set(feeds.ASKED_AT, source.key, now)
     saved, has_entries = _collect(db, source, fetch(source.url), cfg, feeds)
-    feeds.clear(source.key, feeds.BROKEN_SINCE, feeds.FAILING_SINCE, feeds.FAILING_UNTIL)
+    feeds.clear(source.key, feeds.BROKEN_SINCE, feeds.FAILED_AT, feeds.FAILED_S)
     if not has_entries:
         _log.info('%s: the feed has no entries', source.key)
     return saved, has_entries
@@ -263,7 +270,7 @@ def _ask(db: Database, source: Source, fetch: Callable[[str], bytes], cfg: NewsC
 def run_news_round(db: Database, settings: IntelSettings,
                    fetch: Callable[[str], bytes] | None = None) -> RoundResult:
     """Fetch every enabled RSS source that is due, once; ``saved`` counts items new to ``intel_item``. The round fails
-    during an outage of every feed (``_FeedLog.settle``), also when none is due. A feed without entries counts neither
+    during an outage of every feed (``_FeedLog.outage``), also when none is due. A feed without entries counts neither
     as working nor as failed. The Celery task's soft time limit ends the whole round."""
     cfg = settings.news
     if fetch is None:
@@ -292,9 +299,11 @@ def run_news_round(db: Database, settings: IntelSettings,
         feeds.settle(errors, any_works, started)
     finally:
         feeds.save()
-    if feeds.down_since:
-        for error in errors.values() or [f'no feed has worked since {feeds.down_since:%Y-%m-%d %H:%M} UTC']:
+    if feeds.outage():
+        since = f'since {feeds.worked_at:%Y-%m-%d %H:%M} UTC' if feeds.worked_at else 'yet'
+        for error in errors.values() or [f'no feed has worked {since}']:
             result.fail(error)
+        return result
     for key in feeds.failing_for(timedelta(hours=cfg.failing_note_hours)):
         slug = key.removeprefix('rss:')
         result.skip(f'news: the feed {slug} has failed for more than {cfg.failing_note_hours} hours while others work')

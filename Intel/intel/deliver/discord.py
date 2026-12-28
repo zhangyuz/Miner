@@ -32,7 +32,7 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import (Alert, AlertKind, Brief, Call, Period, RoundResult, Theme, ThemeMetric, ThemeStatus,
                              utcnow)
-from intel.deliver.email import DIRECTION_ZH, BreakingPayloadLike, recent_videos, render_breaking, video_line
+from intel.deliver.email import DIRECTION_ZH, BreakingPayloadLike, recent_videos, render_breaking, video_text
 from intel.scoring.calls import STAGE_ZH
 from intel.store import find, get, insert_new, set_fields
 
@@ -153,7 +153,8 @@ def _briefs(db: Database, since: datetime) -> Iterator[Message]:
 
 def _videos(db: Database, settings: IntelSettings, since: datetime, now: datetime) -> Iterator[Message]:
     for video in recent_videos(db, settings, since, now, settings.discord.videos_scan):
-        yield Message('youtube', AlertKind.VIDEO, video.video_id, f'{video_line(video, settings)}\n{video.url}')
+        ref = f'{video.video_id}:full' if video.is_full else video.video_id
+        yield Message('youtube', AlertKind.VIDEO, ref, '\n'.join([*video_text(video, settings), video.url]))
 
 
 def _theme_changes(db: Database, since: datetime) -> Iterator[Message]:

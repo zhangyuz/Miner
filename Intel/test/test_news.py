@@ -348,7 +348,8 @@ class RoundTest(IntelDbTestCase):
         self.add('basic', fixture('rss_basic.xml'))
         limit = CFG.failing_note_hours
         self.run_at(0)
-        self.assertEqual(self.run_at(limit - 0.1).skipped, [])
+        half_a_second = 0.5 / 3600
+        self.assertEqual(self.run_at(limit - half_a_second).skipped, [])
         notes = self.run_at(limit).skipped
         named = [slug for slug in ('down', 'gone', 'basic') if f' {slug} ' in ' '.join(notes)]
         self.assertEqual(named, ['down', 'gone'])
@@ -389,6 +390,18 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(self.run_at(hours).skipped, [])
         self.recover('slow')
         self.assertEqual([self.run_at(hours + late).skipped for late in (0.1, 0.5, 0.6)], [[], [], []])
+
+    def test_the_time_of_an_outage_does_not_count_for_a_slow_feed_that_failed_before_it(self):
+        hours = CFG.failing_note_hours + 1
+        self.add_every(60 * hours, 'slow')
+        self.add_every(5, 'basic')
+        self.refuse('slow')
+        self.run_at(0)
+        self.refuse('basic')
+        self.run_at(5 / 60)
+        self.run_at(hours)
+        self.recover('basic')
+        self.assertEqual(self.run_at(hours + 5 / 60).skipped, [])
 
     def test_one_failed_request_is_not_a_failing_feed(self):
         self.add('daily', requests.ConnectionError('connection refused'))
@@ -485,10 +498,10 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, []))
         self.refuse('slow')
         self.assertFalse(self.run_at(1).ok)
-        since_16_utc = ['no feed has worked since 2026-12-13 16:00 UTC']
-        self.assertEqual(self.run_at(65 / 60).errors, since_16_utc)
+        since_15_utc = ['no feed has worked since 2026-12-13 15:00 UTC']
+        self.assertEqual(self.run_at(65 / 60).errors, since_15_utc)
         self.assertIn('unreachable', self.run_at(2).errors[0])
-        self.assertEqual(self.run_at(125 / 60).errors, since_16_utc)
+        self.assertEqual(self.run_at(125 / 60).errors, since_15_utc)
         self.recover('slow')
         self.assertTrue(self.run_at(3).ok)
         self.assertTrue(self.run_at(185 / 60).ok)
@@ -502,6 +515,68 @@ class RoundTest(IntelDbTestCase):
         self.refuse('slow')
         self.assertFalse(self.run_at(1).ok)
         self.assertFalse(self.run_at(65 / 60).ok)
+
+    def test_no_feed_has_ever_worked(self):
+        self.add('dead', requests.ConnectionError('connection refused'))
+        sources.set_fetch_minutes(self.db, 'rss:dead', 60)
+        self.run_at(0)
+        self.assertEqual(self.run_at(5 / 60).errors, ['no feed has worked yet'])
+
+    def add_every(self, minutes, *slugs):
+        for slug in slugs:
+            self.add(slug, fixture('rss_basic.xml'))
+            sources.set_fetch_minutes(self.db, f'rss:{slug}', minutes)
+
+    def rounds(self, start, end):
+        five_minutes = 1 / 12
+        return [self.run_at(start + n * five_minutes) for n in range(round((end - start) / five_minutes))]
+
+    def test_a_dead_feed_is_named_although_all_fail_now_and_then(self):
+        self.add_every(5, 'dead', 'one', 'two')
+        self.refuse('dead')
+        notes = []
+        for hour in range(0, 10, 2):
+            self.recover('one', 'two')
+            notes += self.rounds(hour, hour + 23 / 12)
+            self.refuse('one', 'two')
+            self.assertFalse(self.run_at(hour + 23 / 12).ok)
+        named = {note for result in notes for note in result.skipped}
+        self.assertEqual([('dead' in note) for note in named], [True])
+
+    def test_a_dead_feed_is_named_although_the_others_are_asked_in_other_rounds(self):
+        self.add_every(30, 'dead')
+        self.refuse('dead')
+        self.run_at(0)
+        self.add_every(30, 'good')
+        results = self.rounds(0.25, CFG.failing_note_hours + 1)
+        self.assertEqual(self.asked('good'), self.asked('dead'))
+        self.assertTrue(all(result.ok for result in results[1:]))
+        self.assertIn('dead', results[-1].skipped[0])
+
+    def test_one_failed_request_is_no_outage_while_another_feed_worked_lately(self):
+        self.add_every(60, 'first')
+        self.run_at(0)
+        self.add_every(60, 'second')
+        self.run_at(0.75)
+        self.refuse('first')
+        self.assertTrue(all(result.ok for result in self.rounds(1, 1.75)))
+        self.refuse('second')
+        self.assertFalse(self.run_at(1.75).ok)
+
+    def test_an_outage_that_begins_inside_a_round_is_seen_in_the_next_one(self):
+        self.add_every(1440, 'slow')
+        self.add_every(5, 'one', 'two')
+        self.refuse('one', 'two')
+        self.assertTrue(self.run_at(0).ok)
+        self.assertFalse(self.run_at(5 / 60).ok)
+
+    def test_known_dead_feeds_asked_alone_are_no_outage(self):
+        self.add_every(5, 'dead', 'gone')
+        self.add_every(60, 'slow')
+        self.run_at(0)
+        self.refuse('dead', 'gone')
+        self.rounds(5 / 60, 1)
+        self.assertTrue(all(result.ok for result in self.rounds(1, 3)))
 
     def test_an_outage_ends_with_the_last_failing_feed_switched_off(self):
         self.add('dead', requests.ConnectionError('connection refused'))

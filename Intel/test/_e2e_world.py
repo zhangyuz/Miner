@@ -24,7 +24,7 @@ from pymongo import MongoClient
 import intel
 import test_corpus as corpus
 from detonator import DiscordSendResult
-from intel.config import DEFAULTS
+from intel.config import DEFAULTS, save_overrides
 from intel.contracts import Item, Period, Source, Theme, ThemeMetric
 from intel.ingest.youtube import SubtitlesNotFound
 from intel.llm.fake import FakeLLM
@@ -293,6 +293,7 @@ class World:
         key = corpus.key()
         glp1 = Theme.model_validate(key['seed_themes']['glp1']['theme'])
         insert_new(self.db, [glp1])
+        save_overrides(self.db, {'youtube': {'speech': {'enabled': False}}})
         texts = np.array(self.embedder.embed(key['seed_themes']['glp1']['seed_texts']))
         seed = (texts / np.linalg.norm(texts, axis=1, keepdims=True)).mean(0)
         seed = (seed / np.linalg.norm(seed)).tolist()

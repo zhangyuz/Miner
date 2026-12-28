@@ -123,6 +123,11 @@ def list_sources(db: Database, kind: SourceKind | str | None = None) -> list[Sou
     return find(db, Source, flt, sort=[('key', 1)])
 
 
+def channel_id_of(source: Source) -> str:
+    """The channel of a YouTube source."""
+    return source.key.removeprefix('yt:')
+
+
 def enabled_sources(db: Database, kind: SourceKind | str) -> list[Source]:
     """Enabled sources of one kind, oldest first (what each collector iterates)."""
     return find(db, Source, {'kind': SourceKind(kind).value, 'enabled': True},

@@ -51,8 +51,8 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import (Alert, AlertKind, AlertUpdate, Brief, Call, Direction, Item, ItemKind, Period,
-                             RoundResult, Story, Theme, ThemeMetric, ThemeStage, ThemeStatus, YoutubeVideo,
-                             alert_id, utcnow)
+                             RoundResult, Stance, Story, Theme, ThemeMetric, ThemeStage, ThemeStatus, VideoView,
+                             YoutubeVideo, alert_id, utcnow)
 from intel.deliver import templates as tpl
 from intel.health import mail_each, mail_receivers, receiver_mark
 from intel.llm.base import LLMClient, Outcome
@@ -180,6 +180,8 @@ class VideoLine:
     published_at: datetime
     url: str = ''
     video_id: str = ''
+    points: tuple[str, ...] = ()
+    is_full: bool = False
 
 
 @dataclass(frozen=True)
@@ -426,7 +428,26 @@ def call_line(c: CallLine, settings: IntelSettings) -> str:
 
 def video_line(v: VideoLine, settings: IntelSettings) -> str:
     return (f'{cut(v.channel, 40) or "—"}《{cut(v.title, settings.email.title_chars)}》'
-            f'（{_fmt(v.published_at, settings)}）：{cut(v.summary, settings.email.text_chars)}')
+            f'（{_fmt(v.published_at, settings)}）：{cut(v.summary, settings.videos.summary_chars)}')
+
+
+def video_points(v: VideoLine, settings: IntelSettings) -> list[str]:
+    return [cut(point, settings.email.text_chars) for point in v.points]
+
+
+def _video_html(v: VideoLine, settings: IntelSettings) -> str:
+    points = ''.join(tpl.ROW.substitute(content=_esc(point)) for point in video_points(v, settings))
+    return tpl.ROW.substitute(content=_esc(video_line(v, settings)) + _link(v.url)
+                              + (tpl.LIST.substitute(rows=points) if points else ''))
+
+
+def video_text(v: VideoLine, settings: IntelSettings) -> list[str]:
+    return [video_line(v, settings), *(f'  · {point}' for point in video_points(v, settings))]
+
+
+def _video_mail_text(v: VideoLine, settings: IntelSettings) -> list[str]:
+    title, *points = video_text(v, settings)
+    return [f'- {title}' + (f' {safe_url(v.url)}' if safe_url(v.url) else ''), *points]
 
 
 def _footer(ref: str) -> str:
@@ -508,9 +529,7 @@ def _sections(brief: BriefInput, settings: IntelSettings) -> list[tuple[str, lis
     add(f'即将向下{scored}', brief.fading, lambda t: _theme_html(t, settings), lambda t: theme_text(t, settings))
     add(f'活跃主题{scored}', brief.themes, lambda t: _theme_html(t, settings), lambda t: theme_text(t, settings))
     add('视频摘要', brief.videos,
-        lambda v: tpl.ROW.substitute(content=_esc(video_line(v, settings)) + _link(v.url)),
-        lambda v: [f'- {video_line(v, settings)}' + (f' {safe_url(v.url)}' if safe_url(v.url) else '')],
-        rows=True)
+        lambda v: _video_html(v, settings), lambda v: _video_mail_text(v, settings), rows=True)
     add(f'判断记录{scored}', brief.calls,
         lambda c: tpl.ROW.substitute(content=_esc(call_line(c, settings))),
         lambda c: [f'- {call_line(c, settings)}'], rows=True, total=brief.calls_total)
@@ -729,32 +748,41 @@ def _breaking(db: Database, settings: IntelSettings, start: datetime,
     return sorted(newest, key=lambda pair: pair[0])
 
 
+_STANCE_ZH = {Stance.BULLISH: '看多', Stance.BEARISH: '看空', Stance.NEUTRAL: '中性', Stance.MIXED: '多空都有'}
+
+
+def _view_line(view: VideoView) -> str:
+    return f'{_STANCE_ZH[view.stance]} {view.name} {view.symbol}'.rstrip() + f'：{view.reason_zh}'
+
+
 def recent_videos(db: Database, settings: IntelSettings, start: datetime, end: datetime,
                   limit: int) -> list[VideoLine]:
-    """Videos whose zh summary became available in the window, newest first (two bounded reads).
+    """Videos whose zh summary became available in the window, newest first (bounded reads): a video published at
+    16:00 ET and summarized at 19:00 ET belongs in the next pre-market brief.
 
-    Annotated video items are selected by ``ann.annotated_at`` (a video published at 16:00 ET and
-    summarized at 19:00 ET belongs in the next pre-market brief). ``intel_youtube.summary_zh`` has no
-    timestamp yet (CONTRACT REQUEST ``YoutubeVideo.summarized_at``): those videos are taken when
-    published within ``email.video_lookback_hours`` before the window, so one can repeat in later
-    briefs inside that lookback. The long summary is preferred when both exist.
+    Listed with the full summary once ``summarized_at`` is in the window. A video without one is listed with its
+    annotation (``ann.annotated_at``, published within ``email.video_lookback_hours`` before the window); if its full
+    summary follows later, it is listed again with that.
     """
     cfg = settings.email
     oldest = start - timedelta(hours=cfg.video_lookback_hours)
     out: dict[str, tuple[datetime, VideoLine]] = {}
-    for video in find(db, YoutubeVideo, {'summary_zh': {'$ne': ''},
-                                         'published_at': {'$gte': oldest, '$lt': end}},
+    for video in find(db, YoutubeVideo, {'summarized_at': {'$gte': start, '$lt': end}},
                       sort=[('published_at', -1)], limit=limit, omit=['transcript']):
         item = get(db, Item, item_id=f'yt:{video.video_id}')
         out[video.video_id] = (video.published_at, VideoLine(
             title=cut(video.title, cfg.title_chars), channel=cut(item.author, 40) if item else '',
-            summary=cut(video.summary_zh, cfg.text_chars), published_at=video.published_at,
-            url=safe_url(video.url), video_id=video.video_id))
+            summary=video.summary_zh, published_at=video.published_at,
+            url=safe_url(video.url), video_id=video.video_id,
+            points=(*video.summary_points, *map(_view_line, video.summary_views)), is_full=True))
     for item in find(db, Item, {'kind': ItemKind.VIDEO.value,
                                 'published_at': {'$gte': oldest, '$lt': end},
                                 'ann.annotated_at': {'$gte': start, '$lt': end}},
                      sort=[('ann.annotated_at', -1)], limit=limit):
         video_id = item.item_id.split(':', 1)[1]
+        video = get(db, YoutubeVideo, video_id=video_id)
+        if video and video.summarized_at:
+            continue
         out.setdefault(video_id, (item.ann.annotated_at, VideoLine(
             title=cut(item.title, cfg.title_chars), channel=cut(item.author, 40),
             summary=cut(item.ann.summary_zh, cfg.text_chars), published_at=item.published_at,

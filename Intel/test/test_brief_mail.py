@@ -1,206 +1,32 @@
 from __future__ import annotations
 
-import os
-import re
 import unittest
-from dataclasses import replace
 from datetime import date, datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import (Alert, AlertKind, AlertUpdate, Annotation, Brief, Item, Story, XAuthor, YoutubeVideo,
-                             alert_id)
-from intel.deliver import brief, render
+from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, XAuthor, YoutubeVideo
+from intel.deliver import brief
 from intel.deliver.brief import collect
-from intel.deliver.email import (NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, EmailSender, render_breaking, run_brief,
-                                 window_start)
+from intel.deliver.brief_mail import NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, run_brief, window_start
 from intel.deliver.mailing import CLAIM_EXPIRES, NO_RECEIVERS_NOTE, SEND_FAILED
-from intel.deliver.narrative import MAX_TOP, PROMPT_CHARS, retell
-from intel.deliver.render import NOTHING, SHORTENED, Block, Link, Section, cut, safe_url, section_text
-from intel.mail import receiver_mark
-from intel.process.breaking import BreakingPayload
+from intel.deliver.narrative import MAX_TOP, retell
+from intel.deliver.render import Block, Link, Section
+from intel.llm.ask import PROMPT_CHARS
 from intel.scoring.daily import mark_scored
-from intel.store import find, get, insert_new, save_items, upsert
+from intel.store import find, get, insert_new, save_items
 
 from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
+from _mail_kit import ME, OPEN, OTHER, Mailbox, T, annotation, breaking, item, receivers, story
 
-ME, OTHER = 'me@example.com', 'second@example.com'
-OPEN = datetime(2026, 12, 9, 13, 30)
 CLOSE = datetime(2026, 12, 9, 22, 30)
-T = datetime(2026, 12, 9, 15)
-EVIL = '<script>alert(1)</script>"><img src=x onerror=alert(2)>&'
-
-
-def receivers(*addresses):
-    return mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ', '.join(addresses)})
-
-
-def annotation(summary: str) -> Annotation:
-    return Annotation(lang='en', market_relevant=True, event_type='other', stance='neutral', is_fact=True,
-                      breaking_candidate=False, summary_zh=summary, model='fake', annotated_at=T)
-
-
-def item(item_id: str, story: str | None = None, author='a', at=T, *, summary='', text='text', **fields) -> Item:
-    kind, source = {'x': ('tweet', 'xlist:1'), 'yt': ('video', 'yt:c'),
-                    'rss': ('news', 'rss:feed')}[item_id.split(':')[0]]
-    return Item(item_id=item_id, kind=kind, source_key=source, author=author, published_at=at, text=text,
-                story_id=story and f'st_{story:0>12}', ann=annotation(summary) if summary else None,
-                **{'fetched_at': at, 'clustered_at': at, **fields})
-
-
-def story(n: str, authors: int, first=T, last=T, **fields) -> Story:
-    return Story(**{'story_id': f'st_{n:0>12}', 'first_seen': first, 'last_seen': last, 'item_count': authors,
-                    'author_count': authors, 'source_kinds': ['x_account'], **fields})
-
-
-def breaking(n: str, at=T, since=None) -> Alert:
-    ref = f'st_{n:0>12}'
-    return Alert(alert_id=alert_id(AlertKind.BREAKING, ref), kind=AlertKind.BREAKING, ref_id=ref, created_at=at,
-                 since=since or at)
-
-
-def payload(items=(), **fields) -> BreakingPayload:
-    subject = story('b1', 4, OPEN, title_zh='紧急降息', breaking_what='降息50基点', breaking_reason='影响全市场',
-                    breaking_confirmed_at=OPEN, **fields) if not fields else story('b1', 4, OPEN, **fields)
-    return BreakingPayload(f'breaking:{subject.story_id}', subject, tuple(items),
-                           {i.item_id: i.author or 'Flash Wire' for i in items}, 'authors',
-                           OPEN + timedelta(minutes=5))
-
-
-class Mailbox:
-    def __init__(self, *refused: str):
-        self.refused, self.sent = refused, []
-
-    def __call__(self, subject, text, html, to):
-        self.sent.append((to, subject, text, html))
-        return not set(to) & set(self.refused)
-
-    def to(self) -> list[str]:
-        return [address for to, *_ in self.sent for address in to]
 
 
 def brief_llm(**kwargs) -> FakeLLM:
     told = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}],
             'entries': [{'number': 1, 'headline_zh': '短标题', 'line_zh': '为何重要'}]}
     return FakeLLM({'generate': {'brief': [{'match': '', 'output': told}]}}, **kwargs)
-
-
-class RenderTest(unittest.TestCase):
-    def test_a_breaking_mail_says_what_happened_why_it_matters_and_who_reports_it(self):
-        news = item('rss:1', author='', title='Fed cuts', text='The Federal Reserve', tickers=['JPM'],
-                    url='https://wire.example.com/1')
-        mail = render_breaking(payload(items=[news, item('x:9', author='Alice', text='Cut now')]))
-        self.assertEqual(mail.subject, '【突发】紧急降息')
-        self.assertEqual(mail.text.splitlines(), [
-            '紧急降息', '突发 · 已确认 · 12-09 08:35 ET', '',
-            '- 发生什么：降息50基点', '- 为何重要：影响全市场', '- 相关股票：$JPM', '',
-            '【来源】', '- Flash Wire · 12-09 10:00 ET：Fed cuts https://wire.example.com/1',
-            '- Alice · 12-09 10:00 ET：Cut now', '',
-            '首次 12-09 08:30 ET · 4 位作者 · 由多位作者触发', '',
-            'Miner 情报 · st_0000000000b1 · 只发给本人，请勿转发'])
-        unsure = render_breaking(payload(title_zh='传闻'))
-        self.assertEqual((unsure.subject, unsure.text.splitlines()[1]),
-                         ('【突发·未确认】传闻', '突发 · 未确认 · 12-09 08:35 ET'))
-        self.assertNotIn('发生什么', unsure.text)
-
-    def test_a_breaking_mail_says_when_only_one_author_reports_it(self):
-        for authors, badge in ((['Alice', 'Alice'], '单一来源'), (['Alice', 'Bob'], '已确认')):
-            posts = [item(f'x:{n}', author=who, text=f'post {n}') for n, who in enumerate(authors)]
-            sent = replace(payload(items=posts, title_zh='传闻', breaking_confirmed_at=OPEN), trigger='flash')
-            lines = render_breaking(sent).text.splitlines()
-            self.assertEqual((lines[1], lines[-3]), (f'突发 · {badge} · 12-09 08:35 ET',
-                                                     '首次 12-09 08:30 ET · 4 位作者 · 由单条快讯触发'))
-
-    def test_a_breaking_mail_does_not_repeat_what_another_source_says(self):
-        posts = [item(f'x:{n}', author=who, text=text) for n, (who, text) in enumerate([
-            ('wire', 'BREAKING: Trump will not sign the chip export bill https://t.co/a1'),
-            ('echo', 'Trump: I will not sign chip export bill https://t.co/b2'),
-            ('other', 'Nvidia rises 3% after hours https://t.co/c3' + '。长文' * 99)])]
-        mail = render_breaking(payload(items=posts)).text
-        self.assertEqual([who in mail for who in ('wire', 'echo', 'other')], [True, False, True])
-        self.assertLess(max(map(len, mail.splitlines())), 160)
-
-    def test_an_entry_reads_from_headline_to_sources(self):
-        entry = Block('标题', label='频道 · 12-09', why='一句话', meta='9 位作者', url='https://a.example.com/v',
-                      tickers=('LMT', 'CVX'), rows=(('看多', '原油'),), sources=(Link('CNN', 'https://a.example.com/1'),
-                                                                          Link('外汇交易员')), points=('要点',))
-        self.assertEqual(section_text(Section('热门事件', (entry, Block('二')), note='按讨论人数', numbered=True)), [
-            '【热门事件】按讨论人数', '1. 频道 · 12-09：标题 https://a.example.com/v', '  一句话', '  $LMT $CVX',
-            '  看多：原油', '  9 位作者 · CNN https://a.example.com/1 · 外汇交易员', '  - 要点', '2. 二'])
-        page = render.render('h', 'm', [Section('s', (entry,), numbered=True)], 'ref').html
-        self.assertRegex(page, r'<td [^>]*>1</td>')
-        shown = [page.index(part) for part in ('频道 · 12-09', '>标题<', '一句话', 'LMT', '看多', '9 位作者', '>CNN<', '要点')]
-        self.assertEqual(shown, sorted(shown))
-
-    def test_a_table_names_its_columns(self):
-        table = Section('判断记录', (Block('核电', cells=('升温', '0.60')),), columns=('主题', '阶段', '分数'), left_out=2)
-        self.assertEqual(section_text(table), ['【判断记录】', '- 核电 · 阶段 升温 · 分数 0.60', '  另有 2 条未列出'])
-        page = render.render('h', 'm', [table], 'ref').html
-        self.assertEqual((page.count('<th '), page.count('另有 2 条未列出')), (3, 1))
-
-    def test_a_section_without_entries_is_left_out_of_the_mail(self):
-        page = render.render('h', 'm', [Section('空'), Section('满', (Block('a'),))], 'ref')
-        self.assertEqual(('空' in page.html + page.text, NOTHING in page.html + page.text), (False, False))
-        empty = render.render('h', 'm', [Section('空')], 'ref')
-        self.assertEqual((NOTHING in empty.html, NOTHING in empty.text), (True, True))
-
-    def test_text_from_the_web_cannot_add_markup_links_or_headers(self):
-        link = Link(EVIL, 'https://ok.example.com/a?b="><script>')
-        block = Block(EVIL, EVIL, EVIL, EVIL, 'javascript:alert(3)', (EVIL,), ((EVIL, EVIL),), (EVIL,),
-                      (Link(EVIL, 'javascript:alert(4)'), link), (EVIL,))
-        page = render.render(EVIL, EVIL, [Section(EVIL, (block,), note=EVIL, rows=((EVIL, EVIL),), **kind) for kind in (
-            {}, {'boxed': True}, {'numbered': True}, {'columns': (EVIL, EVIL)})], EVIL, badge=EVIL, note=EVIL).html
-        for tag in ('<script', '<img', 'javascript:'):
-            self.assertNotIn(tag, page)
-        self.assertEqual((page.count('href='), page.count('href="https://ok.example.com/a?b=&quot;&gt;&lt;script&gt;"')),
-                         (4, 4))
-        subject = render_breaking(payload(title_zh='第一行\r\nBcc: x@example.com' + '长' * 200)).subject
-        self.assertNotRegex(subject, r'[\r\n]')
-        self.assertLessEqual(len(subject), render.TITLE_CHARS)
-
-    def test_invisible_characters_are_removed(self):
-        hidden = map(chr, [*range(0x202a, 0x202f), *range(0x2066, 0x206a), *range(0x200b, 0x2010), 0xfeff,
-                           *range(0x80, 0xa0)])
-        self.assertEqual(cut(f'a{"".join(hidden)}b', 50), 'ab')
-
-    def test_a_text_repeats_another_when_a_quarter_of_the_shorter_one_is_the_same(self):
-        for said, text, repeated in (
-                ('fed cuts rates today', 'gold and fed up traders in a long text', True),
-                ('fed cuts rates again today', 'gold and fed up traders in a long text', False),
-                ('gold and fed up traders in a long text', 'Fed cuts rates today', True),
-                ('see https://a.example/fed', 'https://a.example/fed again', False),
-                ('🔥🔥', 'fed cuts rates', False), ('fed cuts rates', '🔥🔥', False)):
-            with self.subTest(said=said, text=text):
-                self.assertEqual(render.repeats(text, ['', said]), repeated)
-
-    def test_only_plain_web_addresses_become_links(self):
-        self.assertEqual(safe_url(' https://a.example.com/x '), 'https://a.example.com/x')
-        for bad in ('JaVaScRiPt:x', 'data:text/html,x', 'ftp://a.example.com', '//a.example.com/x', 'https://', '',
-                    'https://a.example.com/a b', 'https://a\n.com', 'https://a.example.com/\u202ex', 'https://[bad'):
-            self.assertEqual(safe_url(bad), '', bad)
-
-    def test_a_long_mail_loses_its_points_before_its_entries(self):
-        sections = [Section('s', tuple(Block(f'标题{n:03}', points=('细节' * 100,) * 8) for n in range(60)))]
-        for limit, points in ((60_000, True), (15_000, False), (6_000, False)):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                page = render.render('h', 'm', sections, 'ref').html
-                self.assertLessEqual(len(page.encode()), limit)
-                self.assertIn(SHORTENED, page)
-                self.assertEqual(('细节' in page, page.count('标题') == 60), (points, limit > 6_000))
-
-    def test_a_long_mail_loses_what_matters_least_first(self):
-        def blocks(name, points=0):
-            return tuple(Block(f'{name}{n}', points=(f'{name}要点' + '长' * 200,) * points) for n in range(4))
-        sections = [Section('先看', blocks('盒'), boxed=True), Section('突发', blocks('事件', 2), numbered=True),
-                    Section('主题', blocks('主题', 8), columns=('主题',)), Section('附', blocks('视频', 8))]
-        for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (40_000, (4, 4, 8, 4, 32, 8)),
-                            (32_000, (4, 4, 8, 4, 32, 0)), (25_000, (4, 4, 8, 4, 16, 0)),
-                            (8_000, (4, 4, 8, 0, 0, 0)), (6_000, (4, 4, 4, 0, 0, 0)), (4_000, (4, 4, 0, 0, 0, 0))):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                text = render.render('h', 'm', sections, 'ref').text
-                self.assertEqual(tuple(len(re.findall(part, text)) for part in (
-                    r'盒\d', r'事件\d', '事件要点', r'主题\d', '主题要点', '视频要点')), kept)
 
 
 class CollectTest(IntelDbTestCase):
@@ -533,38 +359,6 @@ class SendBriefTest(IntelDbTestCase):
         for monday, after_friday in ((date(2026, 3, 9), datetime(2026, 3, 6, 22, 15)),
                                      (date(2026, 11, 2), datetime(2026, 10, 30, 21, 15))):
             self.assertEqual(start(monday), after_friday)
-
-
-class EmailSenderTest(IntelDbTestCase):
-    def send(self, mailbox, given, *to) -> bool:
-        with receivers(*to):
-            return EmailSender(self.db, FakeLLM(), mailbox).send(given)
-
-    def test_a_refused_receiver_is_tried_again_alone(self):
-        alert = payload()
-        insert_new(self.db,
-                   [Alert(alert_id=alert.alert_id, kind=AlertKind.BREAKING, ref_id=alert.story.story_id, created_at=T)])
-        mailbox = Mailbox(OTHER)
-        for mailed in ([ME, OTHER], [OTHER]):
-            mailbox.sent.clear()
-            self.assertEqual((self.send(mailbox, alert, ME, OTHER), mailbox.to()), (False, mailed))
-        mailbox.refused = ()
-        self.assertTrue(self.send(mailbox, alert, ME, OTHER))
-        self.assertEqual(get(self.db, Alert, alert_id=alert.alert_id).mailed_to,
-                         [receiver_mark(ME), receiver_mark(OTHER)])
-
-    def test_an_alert_that_was_mailed_is_not_mailed_to_a_new_receiver(self):
-        alert, mailbox = payload(), Mailbox()
-        upsert(self.db,
-               Alert(alert_id=alert.alert_id, kind=AlertKind.BREAKING, ref_id=alert.story.story_id, created_at=T,
-                     channels=['email']))
-        self.assertTrue(self.send(mailbox, alert, ME))
-        self.assertEqual(mailbox.sent, [])
-
-    def test_without_receivers_the_alert_goes_to_the_log(self):
-        with receivers():
-            sender = EmailSender(self.db, FakeLLM(), mock.Mock(side_effect=AssertionError))
-        self.assertEqual((sender.channel, sender.send(payload())), ('log', True))
 
 
 if __name__ == '__main__':

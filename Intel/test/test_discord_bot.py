@@ -20,7 +20,7 @@ from intel.store import find, get, insert_new, save_items, set_fields
 
 from _intel_testdb import IntelDbTestCase
 from test_deliver_discord import CONFIG, ENV
-from test_deliver_email import annotation
+from _mail_kit import annotation
 
 NOW = datetime(2026, 12, 9, 23)
 NUCLEAR, GLP1 = 'th_0000000000a1', 'th_0000000000a2'

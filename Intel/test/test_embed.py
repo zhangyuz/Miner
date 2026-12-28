@@ -70,7 +70,7 @@ class EmbedPendingTest(IndexTestCase):
                 self.assertRaises(RuntimeError):
             self.run_round()
         self.run_round()
-        self.assertEqual((self.vectors.count_items(), self.pending()), (1, []))
+        self.assertEqual((self.indexed(), self.pending()), (1, []))
 
 
 if __name__ == '__main__':

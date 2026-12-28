@@ -131,7 +131,7 @@ class CommandTest(IndexTestCase):
         code, said = self.run_command()
         self.assertEqual(code, 0)
         self.assertIn('rebuilt: 1 item points, ok=True', said)
-        self.assertEqual(self.vectors.count_items(), 1)
+        self.assertEqual(self.indexed(), 1)
 
     def test_the_command_fails_when_the_rebuild_does(self):
         with mock.patch.object(rebuild_vectors, 'rebuild', return_value=RoundResult(ok=False, errors=['no space'])), \

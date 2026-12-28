@@ -3,23 +3,20 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import Field, ValidationError
 
 from intel.contracts import Annotation, EventType, MentionSource, Stance, TickerMention
+from intel.llm.base import Answer
 
 SUMMARY_MAX = 280
 
 
-class _Out(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
-
-class TickerHint(_Out):
+class TickerHint(Answer):
     symbol: str = Field(description='US-listed ticker symbol, upper case, without $')
     stance: Stance | None = Field(description="this ticker's direction in the item, or null")
 
 
-class AnnotationOut(_Out):
+class AnnotationOut(Answer):
     lang: str = Field(description='ISO 639-1 code of the main language')
     market_relevant: bool
     event_type: EventType

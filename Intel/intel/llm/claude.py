@@ -80,18 +80,17 @@ def _final_text(content: Sequence[Any]) -> str:
     return ''.join(block.text for block in content[start:] if block.type == 'text')
 
 
-def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str, str | None]:
+def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str]:
     stop = message.stop_reason
     if stop == 'refusal':
-        details = getattr(message, 'stop_details', None)
-        category = getattr(details, 'category', None) if details is not None else None
-        return Outcome.REFUSED, None, f'refusal ({category or "uncategorised"})', category
+        category = getattr(message.stop_details, 'category', None)
+        return Outcome.REFUSED, None, f'refusal ({category or "uncategorised"})'
     if stop in _TRUNCATED:
-        return Outcome.TRUNCATED, None, f'stop_reason {stop}', None
+        return Outcome.TRUNCATED, None, f'stop_reason {stop}'
     try:
-        return Outcome.OK, schema.model_validate_json(_final_text(message.content)), '', None
+        return Outcome.OK, schema.model_validate_json(_final_text(message.content)), ''
     except ValidationError as exc:
-        return Outcome.FAILED, None, f'invalid output (stop_reason {stop}): {exc.error_count()} errors', None
+        return Outcome.FAILED, None, f'invalid output (stop_reason {stop}): {exc.error_count()} errors'
 
 
 def _upper_bound_usage(params: dict) -> TokenUsage:
@@ -179,6 +178,5 @@ class ClaudeClient:
         for i, (ran, part) in enumerate(_usage_by_model(message.usage, model).items()):
             usage += part
             usd += quota.record(self._db, purpose, ran, part, calls=int(i == 0), now=now)
-        outcome, value, error, category = _classify(message, schema)
-        return LlmResult(outcome, value=value, model=message.model, error=error,
-                         refusal_category=category, usage=usage, usd=usd)
+        outcome, value, error = _classify(message, schema)
+        return LlmResult(outcome, value=value, model=message.model, error=error, usage=usage, usd=usd)

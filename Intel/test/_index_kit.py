@@ -69,6 +69,9 @@ class IndexTestCase(IntelDbTestCase, IntelQdrantTestCase):
             self.vectors.upsert_items([ItemPoint(item.item_id, vector, item.published_at, item.story_id)])
         return item
 
+    def indexed(self) -> int:
+        return self.qdrant.count(self.vectors.items, exact=True).count
+
     def story(self, n, *vectors, minutes=0, tickers=(), **fields):
         for k, vector in enumerate(vectors or [None]):
             self.add(f'x:{n}{k:02}{minutes}', vector, minutes=minutes + k, tickers=list(tickers), story_id=sid(n),

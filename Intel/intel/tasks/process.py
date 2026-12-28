@@ -101,11 +101,11 @@ def run_discover_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_premarket_brief(db: Database, settings: IntelSettings) -> RoundResult:
-    return late('intel.deliver.email:run_brief')('premarket', db, settings, llm_client(db, settings))
+    return late('intel.deliver.brief_mail:run_brief')('premarket', db, settings, llm_client(db, settings))
 
 
 def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
-    return late('intel.deliver.email:run_brief')('close', db, settings, llm_client(db, settings))
+    return late('intel.deliver.brief_mail:run_brief')('close', db, settings, llm_client(db, settings))
 
 
 def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:

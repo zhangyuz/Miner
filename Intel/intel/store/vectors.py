@@ -181,9 +181,6 @@ class VectorStore:
             out |= {r.payload['item_id']: np.asarray(r.vector, dtype=np.float32) for r in found}
         return out
 
-    def count_items(self) -> int:
-        return self.client.count(self.items, exact=True).count
-
     def search_items(self, vector: Sequence[float], *, limit: int, since: datetime, until: datetime,
                      score_threshold: float, exclude_ids: Sequence[str] = ()) -> list[Hit]:
         """Only items that already belong to a story."""

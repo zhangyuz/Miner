@@ -7,7 +7,8 @@ from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import Annotation, Item, Story
-from intel.deliver.email import EmailSender, run_brief
+from intel.deliver.breaking_mail import EmailSender
+from intel.deliver.brief_mail import run_brief
 from intel.deliver.render import Section
 from intel.deliver.summary import MAX_TOPICS, day_summary
 from intel.process.breaking import run_breaking_round
@@ -96,7 +97,7 @@ class CollectTest(NewsTestCase):
         for authors in 'a', 'abc', 'ab':
             self.news('降息', *authors)
         whole = self.told().splitlines()
-        with mock.patch('intel.deliver.narrative.PROMPT_CHARS', len('\n'.join(whole)) - 1):
+        with mock.patch('intel.llm.ask.PROMPT_CHARS', len('\n'.join(whole)) - 1):
             self.assertEqual(self.told().splitlines(), whole[:2])
 
 

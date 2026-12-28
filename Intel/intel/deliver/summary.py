@@ -5,14 +5,14 @@ from collections import defaultdict
 from dataclasses import replace
 from datetime import datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from pymongo.database import Database
 
 from intel.contracts import Item, ItemKind
 from intel.deliver.brief import item_text
-from intel.deliver.narrative import ask
 from intel.deliver.render import Section, cut
-from intel.llm.base import LLMClient, Purpose
+from intel.llm.ask import ask
+from intel.llm.base import Answer, LLMClient, Purpose
 from intel.market_time import new_york, utc_at
 from intel.process.stories import author_key
 from intel.store import find
@@ -56,16 +56,12 @@ class NoText(Exception):
     pass
 
 
-class _Out(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
-
-class Topic(_Out):
+class Topic(Answer):
     topic_zh: str = Field(description='不超过 6 字的主题名')
     text_zh: str = Field(description='发生了什么，写明关键数字和公司')
 
 
-class SummaryOut(_Out):
+class SummaryOut(Answer):
     topics: list[Topic] = Field(description='按对美股的影响从大到小排列')
 
 

@@ -222,6 +222,9 @@ class Item(Contract):
         return self
 
 
+NOT_FINISHED = 'not finished'
+
+
 class Download(Contract):
     url: str
     kind: DownloadKind

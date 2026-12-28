@@ -5,12 +5,20 @@ from datetime import datetime, timedelta
 
 from pymongo.database import Database
 
-from intel.contracts import Download, DownloadKind, Item
+from intel.contracts import Download, DownloadKind, Item, ItemKind
 from intel.store.collections import SPECS
 
 LOOK_BACK = timedelta(days=7)
-_URLS = {DownloadKind.PICTURE: '$media'}
-_WANTED = {DownloadKind.PICTURE: re.compile(r'^https://pbs\.twimg\.com/')}
+_NO_PAGE = (r'(([\w-]+\.)*(x|twitter|youtube|spotify|instagram|facebook|tiktok)\.com'
+            r'|youtu\.be|(podcasts|apps)\.apple\.com)([/:?#]|$)')
+_URLS = {DownloadKind.PICTURE: '$media',
+         DownloadKind.PAGE: {'$cond': [{'$eq': ['$kind', ItemKind.NEWS.value]}, ['$url'], '$links']}}
+_WANTED = {DownloadKind.PICTURE: re.compile(r'^https://pbs\.twimg\.com/'),
+           DownloadKind.PAGE: re.compile(rf'^https?://(?!{_NO_PAGE})', re.IGNORECASE)}
+
+
+def is_page(url: str) -> bool:
+    return bool(_WANTED[DownloadKind.PAGE].match(url))
 
 
 def due_urls(db: Database, kind: DownloadKind, now: datetime, limit: int) -> list[str]:

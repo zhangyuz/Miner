@@ -10,7 +10,7 @@ from typing import Any
 import requests
 from pymongo.database import Database
 
-from intel.contracts import Download, DownloadKind, RoundResult
+from intel.contracts import NOT_FINISHED, Download, DownloadKind, RoundResult
 from intel.store import get, upsert
 
 MAX_ATTEMPTS = 6
@@ -48,7 +48,7 @@ class Downloader:
         attempts = known.attempts + 1 if known else 1
         later = None if attempts >= MAX_ATTEMPTS else self.now + FIRST_WAIT * 2 ** (attempts - 1)
         booked = Download(url=url, kind=self.kind, attempts=attempts, asked_at=self.now, retry_at=later,
-                          error='not finished')
+                          error=NOT_FINISHED)
         upsert(self.db, booked)
         try:
             got = self.read(url)

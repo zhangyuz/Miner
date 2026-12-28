@@ -1,0 +1,249 @@
+from __future__ import annotations
+
+import socket
+import threading
+import unittest
+from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
+
+import requests
+
+from intel.contracts import Download, DownloadKind, Item, ItemKind
+from intel.ingest import _public_web as web
+from intel.ingest import pages
+from intel.ingest._downloads import Refused
+from intel.ingest.pages import run_pages_round
+from intel.originals import Original, OriginalPart, page_id
+from intel.store import find, get, save_items, upsert
+
+from _intel_testdb import IntelDbTestCase
+
+NOW = datetime(2026, 12, 28, 15, 0)
+ARTICLE = '<html><head><title>Fed holds rates</title></head><body><article>' + ''.join(
+    f'<p>Paragraph {n}: the committee left the target range unchanged and said that inflation eased.</p>'
+    for n in range(6)) + '</article></body></html>'
+PAYWALLED = ARTICLE.replace(
+    '</head>', '<script type="application/ld+json">{"isAccessibleForFree": "False"}</script></head>')
+
+
+class Site(BaseHTTPRequestHandler):
+    answers: dict[str, tuple[int, dict, bytes]] = {}
+    asked: list[tuple[str, dict]] = []
+
+    def do_GET(self):
+        self.asked.append((self.path, dict(self.headers)))
+        status, headers, body = self.answers.get(self.path, (404, {}, b''))
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
+class SiteTestCase:
+    def start_site(self):
+        Site.answers, Site.asked = {}, []
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Site)
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.site = f'http://news.example:{server.server_port}'
+        patched = mock.patch.object(web, 'public_address', return_value='127.0.0.1')
+        self.public_address = patched.start()
+        self.addCleanup(patched.stop)
+
+    def serve(self, path, body='', status=200, **headers):
+        Site.answers[path] = status, {'Content-Type': 'text/html', **headers}, body.encode()
+
+    def paths(self):
+        return [path for path, _ in Site.asked]
+
+
+class PublicAddressTest(unittest.TestCase):
+    def resolve(self, *addresses, port=443):
+        found = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (address, port)) for address in addresses]
+        with mock.patch.object(web.socket, 'getaddrinfo', return_value=found) as asked:
+            got = web.public_address('a.example', port)
+        self.assertEqual(asked.call_args.args, ('a.example', port, socket.AF_INET, socket.SOCK_STREAM))
+        return got
+
+    def test_only_public_addresses_and_web_ports_are_used(self):
+        self.assertEqual([self.resolve('93.184.215.14', port=port) for port in (80, 443)], ['93.184.215.14'] * 2)
+        for addresses in (['127.0.0.1'], ['10.0.0.8'], ['172.18.0.3'], ['192.168.1.1'], ['169.254.169.254'],
+                          ['100.100.1.1'], ['0.0.0.0'], ['224.0.0.1'], ['93.184.215.14', '127.0.0.1'],
+                          ['127.0.0.1', '93.184.215.14']):
+            with self.subTest(addresses), self.assertRaisesRegex(Refused, 'not a public address'):
+                self.resolve(*addresses)
+        for port in (22, 8080, 27017):
+            with self.subTest(port), self.assertRaisesRegex(Refused, 'port'):
+                self.resolve('93.184.215.14', port=port)
+
+    def test_no_request_reaches_this_machine(self):
+        with socket.create_server(('127.0.0.1', 0)) as server:
+            server.settimeout(0.2)
+            port = server.getsockname()[1]
+            for url in (f'http://127.0.0.1:{port}/', f'https://localhost:{port}/', f'http://2130706433:{port}/',
+                        f'http://[::1]:{port}/'):
+                with self.subTest(url), mock.patch.object(web, 'WEB_PORTS', (port,)), \
+                        self.assertRaises((Refused, requests.ConnectionError)):
+                    web.fetch_public(url)
+            with self.assertRaises(TimeoutError):
+                server.accept()
+
+    def test_the_checked_address_is_the_one_that_is_called(self):
+        with mock.patch.object(web, 'public_address', return_value='93.184.215.14') as checked, \
+                mock.patch.object(web.socket, 'create_connection', side_effect=OSError('no net in tests')) as called:
+            for url in ('http://a.example/', 'https://a.example/'):
+                with self.assertRaises(requests.ConnectionError):
+                    web.fetch_public(url)
+        self.assertEqual([c.args[0] for c in called.call_args_list], [('93.184.215.14', 80), ('93.184.215.14', 443)])
+        self.assertEqual([c.args for c in checked.call_args_list], [('a.example', 80), ('a.example', 443)])
+
+    def test_other_schemes_are_refused(self):
+        for url in ('file:///etc/passwd', 'ftp://a.example/x'):
+            with self.subTest(url), self.assertRaisesRegex(Refused, 'not a web address'):
+                web.fetch_public(url)
+
+
+class FetchTest(SiteTestCase, unittest.TestCase):
+    def setUp(self):
+        self.start_site()
+
+    def test_a_redirect_is_followed_and_checked_at_every_step(self):
+        self.serve('/a', status=302, Location='/b')
+        self.serve('/b', status=301, Location=f'{self.site}/c')
+        self.serve('/c', 'the page')
+        seen = []
+        got = web.fetch_public(f'{self.site}/a', check=seen.append)
+        self.assertEqual((got.url, got.body, got.content_type), (f'{self.site}/c', b'the page', 'text/html'))
+        self.assertEqual(seen, [f'{self.site}/{name}' for name in 'abc'])
+        self.serve('/a', status=302, Location='http://inside.example/')
+        self.public_address.side_effect = lambda host, port: web.public_address.return_value \
+            if host == 'news.example' else self.refuse(host)
+        with self.assertRaisesRegex(Refused, 'inside'):
+            web.fetch_public(f'{self.site}/a')
+
+    def refuse(self, host):
+        raise Refused(host)
+
+    def test_a_circle_of_redirects_ends(self):
+        self.serve('/a', status=302, Location='/a')
+        with self.assertRaisesRegex(Refused, 'redirects'):
+            web.fetch_public(f'{self.site}/a')
+        self.assertEqual(len(self.paths()), web.MAX_REDIRECTS + 1)
+
+    def test_a_large_or_slow_answer_is_cut_off(self):
+        self.serve('/a', 'x' * 2000)
+        with self.assertRaisesRegex(ValueError, 'over 1999 bytes'):
+            web.fetch_public(f'{self.site}/a', max_bytes=1999)
+        with mock.patch.object(web, 'DEADLINE_S', -1), self.assertRaises(TimeoutError):
+            web.fetch_public(f'{self.site}/a')
+
+    def test_nothing_of_this_machine_is_told(self):
+        self.serve('/a', 'x')
+        with mock.patch.dict('os.environ', {'HTTP_PROXY': 'http://127.0.0.1:1', 'http_proxy': 'http://127.0.0.1:1'}):
+            web.fetch_public(f'{self.site}/a')
+        self.assertEqual(Site.asked[0][1]['User-Agent'], web.USER_AGENT)
+        self.assertNotIn('Authorization', Site.asked[0][1])
+
+
+def post(n: int, *links: str, **fields) -> Item:
+    return Item(**{'item_id': f'x:{n}', 'kind': ItemKind.TWEET, 'source_key': 'x:a', 'published_at': NOW,
+                   'fetched_at': NOW, 'text': 't', 'links': list(links), **fields})
+
+
+class PagesTest(SiteTestCase, IntelDbTestCase):
+    def setUp(self):
+        super().setUp()
+        self.start_site()
+
+    def run_at(self, now=NOW):
+        return run_pages_round(self.db, None, now)
+
+    def link(self, path: str) -> str:
+        return self.site + path
+
+    def errors(self) -> dict[str, str]:
+        return {d.url.removeprefix(self.site): d.error for d in find(self.db, Download, {}, sort=[('url', 1)])}
+
+    def test_the_text_behind_a_link_goes_into_the_archive(self):
+        self.serve('/short', status=301, Location='/a')
+        self.serve('/a', ARTICLE)
+        self.serve('/b', ARTICLE.replace('Fed holds', 'Fed cuts'))
+        save_items(self.db, [post(1, self.link('/short')), post(2, self.link('/short')), Item(
+            item_id='rss:1', kind=ItemKind.NEWS, source_key='rss:a', published_at=NOW, fetched_at=NOW, text='t',
+            url=self.link('/b'))])
+        self.assertEqual([(r.saved, r.errors) for r in (self.run_at(), self.run_at())], [(2, []), (0, [])])
+        page = get(self.db, Original, item_id=page_id(self.link('/short')))
+        self.assertEqual((page.part, page.title, page.url, page.source_key),
+                         (OriginalPart.PAGE, 'Fed holds rates', self.link('/a'), 'web:news.example'))
+        self.assertIn('Paragraph 5: the committee left the target range', page.text)
+        self.assertGreater(page.fetched_at, NOW - timedelta(days=365))
+        self.assertEqual(self.errors(), {'/short': '', '/b': ''})
+
+    def test_links_to_posts_and_videos_are_no_pages(self):
+        save_items(self.db, [post(1, 'https://x.com/a/status/1', 'https://www.youtube.com/watch?v=1', 'https://youtu.be/1',
+                                  'https://open.spotify.com/x', 'https://podcasts.apple.com/x', 'ftp://news.example/a',
+                                  'https://twitter.com')])
+        self.assertEqual((self.run_at().saved, self.errors(), self.paths()), (0, {}, []))
+
+    def test_what_a_site_does_not_give_is_only_noted(self):
+        self.serve('/robots.txt', 'User-agent: *\nDisallow: /private')
+        self.serve('/paywall', PAYWALLED)
+        self.serve('/empty', '<html><body>Checking your browser</body></html>')
+        self.serve('/file', ARTICLE, **{'Content-Type': 'application/pdf'})
+        self.serve('/login', status=403)
+        for path in ('/paywall', '/empty', '/file', '/login', '/private/a'):
+            save_items(self.db, [post(1, self.link(path))])
+            self.run_at()
+            self.db.intel_item.delete_many({})
+        errors = self.errors()
+        self.assertTrue(errors.pop('/login').startswith('403 '))
+        self.assertEqual(errors, {'/paywall': 'paywall', '/empty': 'no article text', '/private/a': 'robots.txt',
+                                  '/file': 'application/pdf is no web page'})
+        self.assertNotIn('/private/a', self.paths())
+        self.assertEqual((find(self.db, Original, {}), find(self.db, Download, {'retry_at': {'$ne': None}})), ([], []))
+
+    def test_a_site_whose_rules_cannot_be_read_is_asked_later(self):
+        self.serve('/robots.txt', status=503)
+        self.serve('/a', ARTICLE)
+        save_items(self.db, [post(1, self.link('/a'))])
+        self.assertEqual((self.run_at().ok, self.paths()), (False, ['/robots.txt']))
+        self.serve('/robots.txt', status=404)
+        self.assertEqual(self.run_at(NOW + timedelta(hours=1)).saved, 1)
+
+    def test_a_site_is_asked_for_few_pages_at_a_time(self):
+        for n in range(5):
+            self.serve(f'/{n}', ARTICLE)
+        save_items(self.db, [post(1, *(self.link(f'/{n}') for n in range(5)))])
+        self.assertEqual([self.run_at().saved for _ in range(4)], [2, 2, 1, 0])
+        self.assertEqual(self.paths().count('/robots.txt'), 3)
+
+    def test_a_site_that_refuses_is_left_alone_for_a_day(self):
+        links = [self.link(f'/{n}') for n in range(9)]
+        for n in range(9):
+            self.serve(f'/{n}', status=403)
+        save_items(self.db, [post(1, *links[:8])])
+        for _ in range(3):
+            self.run_at()
+        self.assertEqual(len([p for p in self.paths() if p != '/robots.txt']), 4)
+        self.assertEqual(list(self.errors().values()).count(pages.NOT_ASKED), 4)
+        save_items(self.db, [post(2, links[8], fetched_at=NOW + timedelta(days=1, hours=1))])
+        self.run_at(NOW + timedelta(days=1, hours=1))
+        self.assertIn('/8', self.paths())
+
+    def test_missing_pages_do_not_close_a_site(self):
+        for n in range(4):
+            upsert(self.db, Download(url=self.link(f'/{n}'), kind=DownloadKind.PAGE, attempts=1, asked_at=NOW,
+                                     error='404 Client Error'))
+        self.serve('/a', ARTICLE)
+        save_items(self.db, [post(1, self.link('/a'))])
+        self.assertEqual(self.run_at().saved, 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

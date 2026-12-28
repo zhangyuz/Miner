@@ -49,7 +49,7 @@ SPECS: dict[type[BaseModel], Spec] = {s.model: s for s in (
     Spec('intel_original', Original, ('item_id', 'part', 'source_key', 'fetched_at'), (_ix('fetched_at'),),
          immutable=frozenset(Original.model_fields)),
     Spec('intel_reading', Reading, ('source_key', 'since')),
-    Spec('intel_download', Download, ('url',)),
+    Spec('intel_download', Download, ('url',), (_ix('asked_at'),)),
     Spec('intel_x_author', XAuthor, ('username',)),
     Spec('intel_youtube', YoutubeVideo, ('video_id',), (_ix('status', 'published_at'), _ix('-published_at'))),
     Spec('intel_story', Story, ('story_id',), (_ix('-last_seen'), _ix('primary_theme_id'),

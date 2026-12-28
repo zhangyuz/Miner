@@ -396,12 +396,18 @@ class NarrativeTest(unittest.TestCase):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
             'top': [{'headline_zh': ' ', 'effect_zh': 'x'}, *[long] * 9],
             'entries': [{'number': n, 'headline_zh': title, 'line_zh': line} for n, title, line in (
-                (7, '无此条', 'x'), (1, '甲', 'x'), (1, '乙', 'x'), (2, '', '仍在涨'))]}}]}})
+                (7, '无此条', 'x'), (1, '只有标题', ''), (2, '', '仍在涨'))]}}]}})
         (top, _, events, *_), _ = retell('h', self.SECTIONS, client)
         self.assertEqual(len(top.blocks), MAX_TOP)
         self.assertLess(len(top.blocks[0].title + top.blocks[0].why), 200)
-        self.assertEqual([(b.title, b.why) for b in events.blocks],
-                         [('Oklo 与云厂商签署二十年购电协议。', ''), ('金价新高', '仍在涨')])
+        self.assertEqual([(b.title, b.why, b.points) for b in events.blocks],
+                         [('只有标题', '', ('首座反应堆提前',)), ('金价新高', '仍在涨', ())])
+
+    def test_an_answer_that_counts_again_in_each_section_is_not_joined(self):
+        lines = [{'number': n, 'headline_zh': f'第 {n} 条', 'line_zh': 'x'} for n in (1, 1, 2)]
+        client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
+            'top': [{'headline_zh': '要点', 'effect_zh': 'x'}], 'entries': lines}}]}})
+        self.assertEqual(retell('h', self.SECTIONS, client)[0][1:], self.SECTIONS)
 
     def test_without_an_answer_the_sections_stay_as_they_are(self):
         class Broken(FakeLLM):

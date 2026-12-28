@@ -40,8 +40,9 @@ def annotation(summary: str) -> Annotation:
 def item(item_id: str, story: str | None = None, author='a', at=T, *, summary='', text='text', **fields) -> Item:
     kind, source = {'x': ('tweet', 'xlist:1'), 'yt': ('video', 'yt:c'),
                     'rss': ('news', 'rss:feed')}[item_id.split(':')[0]]
-    return Item(item_id=item_id, kind=kind, source_key=source, author=author, published_at=at, fetched_at=at, text=text,
-                story_id=story and f'st_{story:0>12}', ann=annotation(summary) if summary else None, **fields)
+    return Item(item_id=item_id, kind=kind, source_key=source, author=author, published_at=at, text=text,
+                story_id=story and f'st_{story:0>12}', ann=annotation(summary) if summary else None,
+                **{'fetched_at': at, 'clustered_at': at, **fields})
 
 
 def story(n: str, authors: int, first=T, last=T, **fields) -> Story:
@@ -49,11 +50,11 @@ def story(n: str, authors: int, first=T, last=T, **fields) -> Story:
                     'author_count': authors, 'source_kinds': ['x_account'], **fields})
 
 
-def payload(update_text='', items=(), **fields) -> BreakingPayload:
+def payload(items=(), **fields) -> BreakingPayload:
     subject = story('b1', 4, OPEN, title_zh='紧急降息', breaking_reason='影响全市场', tickers=['JPM'],
                     breaking_confirmed_at=OPEN, **fields) if not fields else story('b1', 4, OPEN, **fields)
     return BreakingPayload(f'breaking:{subject.story_id}', subject, tuple(items), {'rss:feed': 'Flash Wire'}, 'authors',
-                           OPEN + timedelta(minutes=5), update_text)
+                           OPEN + timedelta(minutes=5))
 
 
 class Mailbox:
@@ -81,13 +82,20 @@ class RenderTest(unittest.TestCase):
                 (payload(items=[news, tweet]), '【突发】紧急降息',
                  ['首次 12-09 08:30 ET', '4 位作者', '确认 12-09 08:35 ET', '相关股票：$JPM', '确认理由：影响全市场',
                   '- Flash Wire · 新闻 · 12-09 10:00 ET: Fed cuts https://wire.example.com/1', 'ET: Cut now']),
-                (payload('[authors>=6] 美债大跌'), '【突发·更新】紧急降息', ['更新 12-09 08:35 ET', '进展：美债大跌']),
                 (payload(title_zh='传闻'), '【突发·未确认】传闻', ['检测 12-09 08:35 ET'])):
             with self.subTest(subject):
                 mail = render_breaking(given)
                 self.assertEqual(mail.subject, subject)
                 for part in parts:
                     self.assertIn(part, mail.text)
+
+    def test_a_breaking_mail_does_not_repeat_what_another_source_says(self):
+        posts = [item(f'x:{n}', author=who, text=text) for n, (who, text) in enumerate([
+            ('wire', 'BREAKING: Trump will not sign the chip export bill https://t.co/a1'),
+            ('echo', 'Trump: I will not sign chip export bill https://t.co/b2'),
+            ('other', 'Nvidia rises 3% after hours https://t.co/c3')])]
+        mail = render_breaking(payload(items=posts)).text
+        self.assertEqual([who in mail for who in ('wire', 'echo', 'other')], [True, False, True])
 
     def test_text_from_the_web_cannot_add_markup_links_or_headers(self):
         block = Block(EVIL, EVIL, 'javascript:alert(3)', (Block(EVIL, url='https://ok.example.com/a?b="><script>'),))
@@ -104,6 +112,16 @@ class RenderTest(unittest.TestCase):
         hidden = map(chr, [*range(0x202a, 0x202f), *range(0x2066, 0x206a), *range(0x200b, 0x2010), 0xfeff,
                            *range(0x80, 0xa0)])
         self.assertEqual(cut(f'a{"".join(hidden)}b', 50), 'ab')
+
+    def test_a_text_repeats_another_when_a_quarter_of_the_shorter_one_is_the_same(self):
+        for said, text, repeated in (
+                ('fed cuts rates today', 'gold and fed up traders in a long text', True),
+                ('fed cuts rates again today', 'gold and fed up traders in a long text', False),
+                ('gold and fed up traders in a long text', 'Fed cuts rates today', True),
+                ('see https://a.example/fed', 'https://a.example/fed again', False),
+                ('🔥🔥', 'fed cuts rates', False), ('fed cuts rates', '🔥🔥', False)):
+            with self.subTest(said=said, text=text):
+                self.assertEqual(render.repeats(text, ['', said]), repeated)
 
     def test_only_plain_web_addresses_become_links(self):
         self.assertEqual(safe_url(' https://a.example.com/x '), 'https://a.example.com/x')
@@ -133,20 +151,56 @@ class CollectTest(IntelDbTestCase):
         return [b.title for b in self.sections(**window)[heading]]
 
     def test_the_stories_of_the_window_by_authors_with_one_post_per_author(self):
-        insert_new(self.db, [
-            story('a', 5, title_zh='标题甲'), story('b', 3), story('c', 1), story('e', 9, merged_into='st_00000000000a'),
-            story('d', 9, T - timedelta(days=2), T - timedelta(days=2))])
+        insert_new(self.db, [story('a', 5, title_zh='标题甲'), story('b', 3), story('c', 1), story('e', 9),
+                             story('d', 9, title_zh='旧事', first=T - timedelta(days=1))])
         save_items(self.db, [
             item('x:1', 'a', 'alice', summary='甲摘要', url='https://x.com/alice/status/1'),
             item('x:2', 'a', 'alice', T + timedelta(minutes=1), summary='同作者'),
             item('x:3', 'a', 'bob', T + timedelta(minutes=2), retweeted_id='x:1'),
             item('x:4', 'a', 'carol', T + timedelta(minutes=3), url='javascript:alert(1)', text='carol text'),
-            item('x:5', 'b', 'dan', summary='乙的摘要')])
+            item('x:5', 'a', 'erin', T + timedelta(minutes=4), summary='第三人的说法'),
+            item('x:30', 'a', 'gil', T + timedelta(minutes=5), summary='甲摘要'),
+            item('x:70', 'b', 'eve', T - timedelta(minutes=1), text='not annotated yet'),
+            item('x:6', 'b', 'dan', summary='美联储降息', url='https://x.com/dan/status/6'),
+            item('rss:7', 'b', '', T + timedelta(minutes=1), summary='黄金大涨'),
+            *(item(f'x:7{n}', 'b', 'dan', T + timedelta(minutes=n), summary='美联储降息') for n in range(1, 5)),
+            item('x:8', 'c', 'gus', summary='只有一人'),
+            *(item(f'x:9{n}', 'd', f'old{n}', T - timedelta(days=1), summary='昨天报过') for n in range(5)),
+            item('x:99', 'd', 'old0', T, summary='余波'),
+            *(item(f'x:5{n}', 'e', f'late{n}', T - timedelta(days=9), summary='补抓的旧文', clustered_at=T)
+              for n in range(9))])
         first, second = self.sections()['热门事件（按作者数）']
-        self.assertEqual((first.title, second.title), ('标题甲', '乙的摘要'))
+        self.assertEqual((first.title, second.title), ('标题甲', '美联储降息'))
+        self.assertIn('4 位作者 · 5 条', first.meta)
         self.assertEqual([(p.title.split(' · ')[0], p.title.split(': ')[1], p.url) for p in first.points],
-                         [('alice', '甲摘要', 'https://x.com/alice/status/1'), ('carol', 'carol text', '')])
+                         [('alice', '甲摘要', 'https://x.com/alice/status/1'), ('carol', 'carol text', ''),
+                          ('erin', '第三人的说法', '')])
+        self.assertEqual((second.url, [(p.title.split(' · ')[0], p.title.split(': ')[1]) for p in second.points]),
+                         ('https://x.com/dan/status/6', [('eve', 'not annotated yet'), ('feed', '黄金大涨')]))
         self.assertEqual(self.titles('热门事件（按作者数）', start=OPEN - timedelta(hours=1), end=OPEN), [])
+
+    def test_a_story_is_told_once_however_many_say_it(self):
+        insert_new(self.db, [story('a', 4)])
+        save_items(self.db, [item(f'x:{n}', 'a', f'who{n}', T + timedelta(minutes=n), summary=text) for n, text in enumerate([
+            '特朗普宣布不会签署芯片出口法案，称其严重损害美中关系。', '特朗普表示不会签署芯片出口法案，因为损害美中关系。',
+            '中方回应：将采取坚决反制措施。', '中方称将采取坚决的反制措施作为回应。'])])
+        block, = self.sections()['热门事件（按作者数）']
+        self.assertEqual([p.title.split(': ')[1] for p in block.points], ['中方回应：将采取坚决反制措施。'])
+
+    def test_a_post_that_got_its_story_after_the_brief_is_in_the_next_one(self):
+        insert_new(self.db, [story('a', 3, title_zh='事件')])
+        save_items(self.db, [item(f'x:{n}', 'a', f'who{n}', CLOSE - timedelta(minutes=5),
+                                  clustered_at=CLOSE + timedelta(minutes=1)) for n in range(2)])
+        later = {'start': CLOSE, 'end': CLOSE + timedelta(hours=15)}
+        self.assertEqual([self.titles('热门事件（按作者数）', **window) for window in ({}, later)], [[], ['事件']])
+
+    def test_what_has_nothing_to_do_with_the_market_and_videos_are_no_top_story(self):
+        insert_new(self.db, [story('a', 3), story('b', 2)])
+        greeting = annotation('圣诞快乐').model_copy(update={'market_relevant': False})
+        save_items(self.db, [
+            *(item(f'x:{n}', 'a', f'who{n}').model_copy(update={'ann': greeting}) for n in range(3)),
+            item('x:8', 'b', 'dan', summary='新闻'), item('yt:v', 'b', '频道', title='视频', summary='视频摘要')])
+        self.assertEqual(self.titles('热门事件（按作者数）'), [])
 
     def test_a_breaking_event_is_listed_once_from_its_burst_on(self):
         burst = T + timedelta(hours=3)
@@ -156,20 +210,51 @@ class CollectTest(IntelDbTestCase):
             *(Alert(alert_id=alert_id(AlertKind.BREAKING, f'st_{n:0>12}'), kind=AlertKind.BREAKING,
                     ref_id=f'st_{n:0>12}',
                     created_at=at) for n, at in (('2', burst + timedelta(minutes=1)), ('3', T)))])
-        save_items(self.db, [item(f'x:8{n}', '1', who, at) for n, (who, at) in enumerate([
-            ('chat1', T), ('chat2', T + timedelta(hours=1)), ('flash', burst),
-            ('wire', burst + timedelta(minutes=1))])])
+        save_items(self.db, [item(f'x:8{n}', '1', who, at, text=text) for n, (who, at, text) in enumerate([
+            ('chat1', T, 'gold'), ('chat2', T + timedelta(hours=1), 'oil'), ('flash', burst, 'rate cut'),
+            ('wire', burst + timedelta(minutes=1), 'dollar falls')])])
+        greeting = annotation('圣诞快乐').model_copy(update={'market_relevant': False})
+        save_items(self.db, [item('x:90', '1', 'joker', burst).model_copy(update={'ann': greeting}),
+                             item('x:91', '1', 'echo', burst, text='yen soars', retweeted_id='x:82')])
         early, cut_ = self.sections()['突发']
         self.assertEqual((early.title, cut_.title), ('未确认', '降息'))
         self.assertIn(f'首次 {render.time_et(burst)}', cut_.meta)
-        self.assertEqual([p.title.split(' · ')[0] for p in cut_.points], ['flash', 'wire', 'chat1'])
+        self.assertEqual([p.title.split(' · ')[0] for p in cut_.points], ['flash', 'wire'])
         self.assertEqual(self.titles('热门事件（按作者数）'), [])
+
+    def test_a_breaking_event_never_stands_without_a_source(self):
+        noise = annotation('降息').model_copy(update={'market_relevant': False})
+        for name, post in (('older than the burst', item('rss:1', '1', '', T - timedelta(minutes=50), summary='降息')),
+                           ('found irrelevant later', item('rss:1', '1', '').model_copy(update={'ann': noise}))):
+            with self.subTest(name):
+                self.db.intel_story.delete_many({})
+                self.db.intel_item.delete_many({})
+                insert_new(self.db, [story('1', 1, breaking=True, breaking_confirmed_at=T)])
+                save_items(self.db, [post.model_copy(update={'url': 'https://wire.example.com/1'})])
+                block, = self.sections()['突发']
+                self.assertIn('1 位作者 · 1 条', block.meta)
+                self.assertEqual((block.title, block.url), ('降息', 'https://wire.example.com/1'))
+
+    def test_a_breaking_event_without_known_words_in_its_title_is_no_top_story_too(self):
+        insert_new(self.db, [story('1', 3, title_zh='🔥', breaking=True, breaking_confirmed_at=T)])
+        save_items(self.db, [item(f'x:{n}', '1', f'who{n}') for n in range(3)])
+        self.assertEqual((self.titles('突发'), self.titles('热门事件（按作者数）')), (['🔥'], []))
+
+    def test_an_event_that_fell_into_two_stories_is_listed_once(self):
+        insert_new(self.db, [story('1', 3, title_zh='美国对古巴发动精确打击', breaking=True, breaking_confirmed_at=T),
+                             *(story(n, 3) for n in 'abcd')])
+        save_items(self.db, [item(f'x:{k}{n}', s, f'who{n}', summary=text) for k, (s, text) in enumerate((
+            ('a', '星座能源宣布核电供电大单'), ('b', '星座能源宣布与云厂商签订核电供电协议'), ('c', '美国对古巴发动精确打击'),
+            ('d', '星座能源股价大跌'))) for n in range(5 - k)])
+        self.assertEqual(self.titles('热门事件（按作者数）'), ['星座能源宣布核电供电大单', '星座能源股价大跌'])
 
     def test_breaking_events_take_no_place_of_the_top_stories(self):
         insert_new(self.db, [*(story(f'c{n}', 20 + n, breaking=True, breaking_confirmed_at=T) for n in range(3)),
-                             *(story(f'a{n}', 9 - n, title_zh=f'事件{n}') for n in range(3))])
+                             *(story(f'a{n}', 9 - n, title_zh=title) for n, title in enumerate(('金价', '原油', '美元')))])
+        save_items(self.db, [item(f'x:{k}{n}{m}', f'{k}{n}', f'who{m}') for k in 'ca' for n in range(3)
+                             for m in range(9 if k == 'c' else 5 - n)])
         with mock.patch.object(brief, 'MAX_TOP_STORIES', 2):
-            self.assertEqual(self.titles('热门事件（按作者数）'), ['事件0', '事件1'])
+            self.assertEqual(self.titles('热门事件（按作者数）'), ['金价', '原油'])
 
     def test_a_video_shows_its_points_and_the_views_on_tickers(self):
         save_items(self.db, [item('yt:vid1', author='频道', title='视频甲'),
@@ -190,12 +275,13 @@ class CollectTest(IntelDbTestCase):
         insert_new(self.db, [
             story('1', 3, title_zh='早', breaking=True, breaking_confirmed_at=T),
             story('2', 3, title_zh='晚', breaking=True, breaking_confirmed_at=later),
-            story('3', 3, title_zh='少'), story('4', 3, title_zh='多', item_count=9),
+            story('3', 3, title_zh='少'), story('4', 3, title_zh='多'),
             *(YoutubeVideo(video_id=name, channel_id='UCx', title=name, published_at=at, summarized_at=later,
                            url=f'https://www.youtube.com/watch?v={name}', summary_zh='摘要')
               for name, at in (('old', T), ('new', later)))])
         newest = annotation('注释').model_copy(update={'annotated_at': later + timedelta(hours=1)})
-        save_items(self.db, [item('yt:short', title='short').model_copy(update={'ann': newest})])
+        save_items(self.db, [item('yt:short', title='short').model_copy(update={'ann': newest}),
+                             *(item(f'x:{s}{n}', s, f'who{n % 3}') for s, posts in (('3', 3), ('4', 9)) for n in range(posts))])
         with mock.patch.multiple(brief, MAX_BREAKING=1, MAX_TOP_STORIES=1):
             self.assertEqual((self.titles('突发'), self.titles('热门事件（按作者数）')), (['晚'], ['多']))
         for limit in (3, 1):
@@ -228,6 +314,7 @@ class SendBriefTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
         insert_new(self.db, [story('a', 3, title_zh='核电<b>升温</b>')])
+        save_items(self.db, [item(f'x:{n}', 'a', f'who{n}') for n in range(3)])
         mark_scored(self.db, '20261209')
 
     def close(self, mailbox, now=CLOSE, to=(ME,), client=None):
@@ -301,6 +388,13 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, [NARRATIVE_NOTE, NO_RECEIVERS_NOTE]))
         self.assertEqual((mailbox.sent, self.alert().channels), ([], ['log']))
 
+    def test_the_close_report_starts_where_the_premarket_mail_ended(self):
+        day, late = date(2026, 12, 9), OPEN + timedelta(minutes=75)
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), OPEN)
+        with receivers(ME):
+            run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
+
     def test_the_premarket_brief_starts_where_the_close_mail_ended(self):
         def start(day=date(2026, 12, 10)):
             return window_start('premarket', self.db, DEFAULTS, day)
@@ -320,14 +414,14 @@ class EmailSenderTest(IntelDbTestCase):
         with receivers(*to):
             return EmailSender(self.db, mailbox).send(given)
 
-    def test_a_refused_receiver_is_tried_again_alone_and_updates_go_to_those_who_have_the_alert(self):
-        alert, update = payload(), payload('进展')
+    def test_a_refused_receiver_is_tried_again_alone(self):
+        alert = payload()
         insert_new(self.db,
                    [Alert(alert_id=alert.alert_id, kind=AlertKind.BREAKING, ref_id=alert.story.story_id, created_at=T)])
         mailbox = Mailbox(OTHER)
-        for given, ok, mailed in ((alert, False, [ME, OTHER]), (update, True, [ME]), (alert, False, [OTHER])):
+        for mailed in ([ME, OTHER], [OTHER]):
             mailbox.sent.clear()
-            self.assertEqual((self.send(mailbox, given, ME, OTHER), mailbox.to()), (ok, mailed))
+            self.assertEqual((self.send(mailbox, alert, ME, OTHER), mailbox.to()), (False, mailed))
         mailbox.refused = ()
         self.assertTrue(self.send(mailbox, alert, ME, OTHER))
         self.assertEqual(get(self.db, Alert, alert_id=alert.alert_id).mailed_to,

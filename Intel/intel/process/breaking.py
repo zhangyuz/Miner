@@ -10,8 +10,7 @@ from typing import Any, Protocol
 from pymongo.database import Database
 
 from intel.config import IntelSettings
-from intel.contracts import (Alert, AlertKind, AlertUpdate, Item, RoundResult, Source, SourceKind, Story, alert_id,
-                             utcnow)
+from intel.contracts import Alert, AlertKind, Item, RoundResult, Source, SourceKind, Story, alert_id, utcnow
 from intel.llm.base import LLMClient, Outcome
 from intel.process.breaking_prompt import SYSTEM, BreakingVerdict, breaking_prompt, clip
 from intel.process.stories import FAMILY, author_key, source_kind, story_items
@@ -29,11 +28,7 @@ UNCONFIRMED_MIN_FAMILIES = 2
 UNCONFIRMED_MAX_PER_HOUR = 3
 KNOWN_ALERTS_HOURS = 24
 KNOWN_ALERTS_SHOWN = 20
-AUTHOR_MILESTONES = (6, 12, 24)
-MAX_UPDATES_PER_ALERT = 5
-UPDATED_FOR = timedelta(hours=24)
 SENT_WITHIN = timedelta(minutes=30)
-PAYLOAD_ITEMS = 5
 TITLE_CHARS = 60
 REASON_CHARS = 200
 ERROR_CHARS = 300
@@ -56,7 +51,6 @@ class BreakingPayload:
     source_names: dict[str, str]
     trigger: str
     at: datetime
-    update_text: str = ''
 
 
 class Sender(Protocol):
@@ -84,8 +78,9 @@ def peak_authors(items: Iterable[Item], minutes: int) -> int:
                 for last in own), default=0)
 
 
-def _burst_first(items: Sequence[Item], since: datetime) -> list[Item]:
-    return sorted(items, key=lambda i: i.published_at < since)
+def burst_posts(items: Sequence[Item], since: datetime) -> Sequence[Item]:
+    posts = independent(items) or items
+    return [i for i in posts if i.published_at >= since and (not i.ann or i.ann.market_relevant)] or posts
 
 
 def _title(story: Story, items: Sequence[Item]) -> str:
@@ -125,17 +120,17 @@ class _Round:
                 log.exception('breaking: %s failed', step.__name__)
                 self.result.fail(f'{step.__name__}: {type(exc).__name__}: {exc}')
 
-    def payload(self, alert: Alert, update_text: str = '') -> BreakingPayload:
+    def payload(self, alert: Alert) -> BreakingPayload:
         alerted = get(self.db, Story, story_id=alert.ref_id)
         story = survivor(self.db, Story, story_id=alert.ref_id)
         items = story_items(self.db, story.story_id)
-        shown = _burst_first(independent(items) or items, alert.created_at - self.burst)[:PAYLOAD_ITEMS]
+        shown = burst_posts(items, alert.created_at - self.burst)
         by_authors = peak_authors(items, self.cfg.window_minutes) >= self.cfg.min_authors
         return BreakingPayload(
             alert.alert_id,
             story.model_copy(update={'title_zh': _title(story, items), 'first_seen': alerted.first_seen}), tuple(shown),
             {i.source_key: self.sources[i.source_key].name for i in shown if i.source_key in self.sources},
-            AUTHORS if by_authors else FLASH, self.now, update_text)
+            AUTHORS if by_authors else FLASH, self.now)
 
     def unsent(self) -> list[Alert]:
         return find(self.db, Alert, {'kind': AlertKind.BREAKING.value, 'status': {'$in': ['pending', 'failed']},
@@ -168,31 +163,6 @@ class _Round:
         add_to_set(self.db, Alert, {'alert_id': payload.alert_id}, channels=[sender.channel])
         return ''
 
-    def update(self, alert: Alert, tag: str, text: str) -> None:
-        alert = get(self.db, Alert, alert_id=alert.alert_id)
-        if len(alert.updates) >= MAX_UPDATES_PER_ALERT or any(u.text.startswith(tag) for u in alert.updates):
-            return
-        text = f'{tag} {text}'
-        add_to_set(self.db, Alert, {'alert_id': alert.alert_id}, updates=[AlertUpdate(at=self.now, text=text)])
-        payload = self.payload(alert, text)
-        for sender in self.senders:
-            if sender.channel in alert.reached():
-                self.each(sender.send, [payload])
-
-    def follow(self, story_id: str) -> None:
-        alert = self.alerts[story_id]
-        if not alert.reached() or self.now - alert.created_at > UPDATED_FOR:
-            return
-        items = story_items(self.db, story_id)
-        event = [i for i in independent(items) if i.published_at >= alert.created_at - self.burst]
-        authors = len({author_key(i) for i in event})
-        known_then = len({author_key(i) for i in event if i.fetched_at <= alert.created_at})
-        passed = [m for m in AUTHOR_MILESTONES if known_then < m <= authors]
-        if passed:
-            kinds = ', '.join(sorted({source_kind(i) for i in items}))
-            self.update(alert, f'[authors>={passed[-1]}]',
-                        f'已有 {authors} 位独立作者报道（共 {len(items)} 条，{kinds}）')
-
     def _flash_stories(self, story_ids: Sequence[str]) -> set[str]:
         flash = [s for s in self.sources.values() if s.flash and s.enabled]
         lists = [s.key.split(':', 1)[1] for s in flash if s.kind == SourceKind.X_LIST]
@@ -224,7 +194,8 @@ class _Round:
             many = peak >= self.cfg.min_authors
             if (many or story.story_id in flash) and self._to_be_judged(story, peak):
                 since = self.now - (self.burst if many else FLASH_MAX_AGE)
-                out.append(_Candidate(story, _burst_first(items, since), peak, AUTHORS if many else FLASH, since))
+                burst_first = sorted(items, key=lambda i: i.published_at < since)
+                out.append(_Candidate(story, burst_first, peak, AUTHORS if many else FLASH, since))
         return sorted(out, key=lambda c: (c.trigger != AUTHORS, -c.peak, -c.story.last_seen.timestamp()))
 
     def _known_events(self) -> list[tuple[datetime, Story]]:
@@ -279,8 +250,6 @@ class _Round:
                         reason=clip(verdict.reason, REASON_CHARS))
             return
         self._reject(cand)
-        if known and (verdict.market_relevant or verdict.new_event):
-            self.update(known, f'[related {cand.story.story_id}]', f'相关报道：{_title(cand.story, cand.items)}')
 
     def _reject(self, cand: _Candidate) -> None:
         log.info('breaking candidate %s rejected', cand.story.story_id)
@@ -316,6 +285,5 @@ def run_breaking_round(db: Database, settings: IntelSettings, client: LLMClient,
                        now: datetime | None = None) -> RoundResult:
     rnd = _Round(db, settings, client, senders, now or utcnow())
     rnd.each(rnd.deliver, rnd.unsent())
-    rnd.each(rnd.follow, list(rnd.alerts))
     rnd.each(rnd.judge, rnd.candidates())
     return rnd.result

@@ -21,8 +21,17 @@ of it.
 - A crash between a mail server's or Discord's acceptance and the stored "sent" sends the message twice. Chosen over
   losing it.
 - After a crash between a breaking alert and the flag on its story, the alert is labelled unconfirmed.
+- One mail per event: the updates at 6, 12 and 24 authors and for related stories are gone since 2026-12-28, because the
+  owner found the mails repeat. Later developments are in the briefs. A post is in one brief only.
+- Posts count as the same news when they share a quarter of the words of the shorter one. On 1,023 pairs of real
+  summaries this finds 88 % of the repeats and wrongly drops 15 % of the pairs of different news. A contradiction with
+  the same words ("raises" / "cuts") is dropped too.
+- Events of one brief count as the same when half of the words of the shorter title are the same. Short headlines of one
+  pattern ("<company> beats estimates") could be taken for one event: check it in the earnings season (January 2027).
+- An event with one author before a brief and one after it is in no brief.
 
 ## Minors: delivery
+- While the model is down, one event that fell into two stories can alert twice (at most 3 unconfirmed alerts an hour).
 - After Discord was off for more than an hour, switching it on can mail "down" and then "recovered".
 - `/search` matches words; search by meaning needs a second embedding model, and the container has room for one.
 

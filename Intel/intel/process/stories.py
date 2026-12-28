@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 
 MAX_PER_ROUND = 300
 SEARCH_LIMIT = 20
+SAME_EVENT_CENTRES = 0.75
 NO_VECTOR_NOTE = 'stories: embedded items without a vector; embedding them again'
 REBUILD_NOTE = 'stories: vector rebuild in progress; clustering skipped'
 
@@ -68,14 +69,14 @@ class _Round:
         self.db, self.cfg, self.store = db, settings.story, store
         self.window = timedelta(hours=settings.story.window_hours)
 
-    def _closeness(self, story: Story, vec: np.ndarray) -> float:
+    def _centre(self, story: Story) -> np.ndarray | None:
         items = story_items(self.db, story.story_id)
         ids = {i.item_id for i in items}
         vecs = self.store.item_vectors([i.item_id for i in items if i.retweeted_id not in ids])
-        return float(unit(np.sum(list(vecs.values()), axis=0)) @ vec) if vecs else 0.0
+        return unit(np.sum(list(vecs.values()), axis=0)) if vecs else None
 
     def _joined(self, first: Story, others: Sequence[Story], item: Item) -> list[Story]:
-        """The stories, oldest first, that together with the item stay within the window."""
+        """The first story and those of the others that together with it and the item stay within the window."""
         out = []
         start = end = item.published_at
         for story in (first, *others):
@@ -95,10 +96,13 @@ class _Round:
             vec, limit=SEARCH_LIMIT, since=item.published_at - self.window, until=item.published_at + self.window,
             exclude_ids=[item.item_id], score_threshold=self.cfg.same_story_threshold)
         near = (survivor(self.db, Story, story_id=sid) for sid in dict.fromkeys(h.payload['story_id'] for h in hits))
-        close = [s for s in {s.story_id: s for s in near if s}.values()
-                 if self._joined(s, [], item) and self._closeness(s, vec) >= self.cfg.centroid_min]
-        close.sort(key=lambda s: (s.first_seen, s.story_id))
-        return self._joined(close[0], close[1:], item) if close else []
+        centres = {s.story_id: (s, centre) for s in near if s and self._joined(s, [], item)
+                   and (centre := self._centre(s)) is not None and centre @ vec >= self.cfg.centroid_min}
+        if not centres:
+            return []
+        nearest, centre = max(centres.values(), key=lambda pair: float(pair[1] @ vec))
+        same_event = [s for s, other in centres.values() if s is not nearest and other @ centre >= SAME_EVENT_CENTRES]
+        return sorted(self._joined(nearest, same_event, item), key=lambda s: (s.first_seen, s.story_id))
 
     def _move_items(self, merged: Story) -> None:
         target = survivor(self.db, Story, story_id=merged.story_id)

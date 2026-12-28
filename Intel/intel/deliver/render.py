@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import html
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -16,6 +16,7 @@ MAX_TICKERS = 12
 MAX_URL_CHARS = 2000
 GMAIL_CLIPS_ABOVE_BYTES = 95_000
 SHORTENED = '内容过长，列表已截短。'
+SAME_NEWS_OVERLAP = 0.25
 
 _KIND_ZH = {'x': 'X', 'x_list': 'X', 'x_account': 'X', 'tweet': 'X', 'youtube': 'YouTube', 'video': 'YouTube',
             'rss': '新闻', 'news': '新闻', 'gdelt': 'GDELT'}
@@ -48,6 +49,17 @@ class Rendered:
     subject: str
     text: str
     html: str
+
+
+def _words(text: str) -> set[str]:
+    plain = re.sub(r'https?://\S+', ' ', text.lower())
+    return {*re.findall(r'[a-z0-9]+', plain), *re.findall(r'(?=([\u4e00-\u9fff]{2}))', plain)}
+
+
+def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) -> bool:
+    words = _words(text)
+    return any(words & other and len(words & other) >= overlap * min(len(words), len(other))
+               for other in map(_words, said))
 
 
 def cut(value: str, limit: int) -> str:

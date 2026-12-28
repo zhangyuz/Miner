@@ -13,6 +13,7 @@ from intel.contracts import Brief, Call, Direction, Item, Period, Source, Story,
 from intel.deliver.brief import DIRECTION_ZH, call_blocks, evidence, item_text, story_block, theme_block, theme_sections
 from intel.deliver.render import block_text, section_text
 from intel.evaluate.forward import ALL_STAGES, HORIZONS, hit_rates
+from intel.process.stories import story_items
 from intel.store import find, get
 
 SEARCH_DAYS = 7
@@ -44,7 +45,7 @@ def _bullets(lines: Iterable[str]) -> list[str]:
 
 def _story_lines(db: Database, stories: Iterable[Story]) -> list[str]:
     def line(story: Story) -> str:
-        title = story_block(db, story, story.last_seen - timedelta(days=1)).title
+        title = story_block(story, story_items(db, story.story_id)).title
         return f'{title}（{story.author_count} 位作者，{story.last_seen:%m-%d}）'
     return _bullets(map(line, stories))
 

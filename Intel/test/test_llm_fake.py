@@ -102,6 +102,16 @@ class FakeLLMTest(unittest.TestCase):
         self.assertEqual(miss.outcome, Outcome.FAILED)
         self.assertEqual([r[0] for r in fake.requests], ['breaking_confirm'] * 2 + ['theme_judge'])
 
+    def test_what_the_model_answered_has_a_usage_like_a_real_answer(self):
+        good, bad = {'new_event': True, 'reason': 'x'}, {'reason': 'x'}
+        fake = FakeLLM({'generate': {'brief': [{'output': good}], 'video_summary': [{'output': bad}]}},
+                       refuse=['theme_judge'], truncate=['theme_name'], over_budget=['breaking_confirm'])
+        got = {purpose: fake.generate(purpose, Verdict, 'x', system='')
+               for purpose in ('brief', 'video_summary', 'theme_judge', 'theme_name', 'breaking_confirm')}
+        self.assertEqual([result.outcome for result in got.values()],
+                         [Outcome.OK, Outcome.FAILED, Outcome.REFUSED, Outcome.TRUNCATED, Outcome.OVER_BUDGET])
+        self.assertEqual([result.usage is not None for result in got.values()], [True, True, True, True, False])
+
     def test_fake_collect_delay_and_in_flight(self):
         fake = FakeLLM.from_file(FIXTURE, collect_delay=1)
         fake.submit_annotations([_item('x:1001')])

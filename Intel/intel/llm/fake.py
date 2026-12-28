@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Sequence
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -27,7 +28,7 @@ from pydantic import ValidationError
 from intel.config import PURPOSES
 from intel.contracts import Item, utcnow
 from intel.llm import prompts
-from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T,
+from intel.llm.base import (BatchCollect, BatchSubmit, ItemAnnotation, LlmResult, Outcome, Purpose, T, TokenUsage,
                             encode_custom_id)
 from intel.llm.schemas import AnnotationOut, to_annotation
 
@@ -82,18 +83,17 @@ class FakeLLM:
         if blocked:
             return LlmResult(blocked, error=f'fake: {blocked}')
         self.requests.append((purpose, prompt))
+        answer = partial(LlmResult, model=self.model, usage=TokenUsage())
         if purpose in self.refuse:
-            return LlmResult(Outcome.REFUSED, model=self.model, error='fake refusal')
+            return answer(Outcome.REFUSED, error='fake refusal')
         if purpose in self.truncate:
-            return LlmResult(Outcome.TRUNCATED, model=self.model, error='fake max_tokens')
+            return answer(Outcome.TRUNCATED, error='fake max_tokens')
         for entry in self.generations.get(purpose, []):
             if entry.get('match', '') in prompt:
                 try:
-                    return LlmResult(Outcome.OK, value=schema.model_validate(entry['output']),
-                                     model=self.model)
+                    return answer(Outcome.OK, value=schema.model_validate(entry['output']))
                 except ValidationError as exc:
-                    return LlmResult(Outcome.FAILED, model=self.model,
-                                     error=f'fixture does not fit schema: {exc.error_count()} errors')
+                    return answer(Outcome.FAILED, error=f'fixture does not fit schema: {exc.error_count()} errors')
         return LlmResult(Outcome.FAILED, model=self.model, error=f'fake: no fixture for {purpose}')
 
     def summarize(self, purpose: Purpose, schema: type[T], text: str, *,

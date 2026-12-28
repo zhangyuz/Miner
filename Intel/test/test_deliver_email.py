@@ -382,12 +382,34 @@ class RenderTest(unittest.TestCase):
         story = _story_line('rs1_oklo_ppa')
         big = replace(story, title='很长的标题' * 50,
                       items=tuple(replace(i, text='很长的正文' * 100) for i in story.items))
-        brief = replace_brief(breaking=(big,) * 500, top_stories=(big,) * 500)
         settings = IntelSettings.model_validate({'email': {'max_breaking': 500, 'max_top_stories': 500,
                                                            'max_html_bytes': 20_000}})
-        out = em.render_brief(brief, settings)
-        self.assertLessEqual(len(out.html.encode()), 20_000)
-        self.assertIn('内容过长，列表已截短。', out.html)
+        for videos in (None, ()):
+            brief = replace_brief(breaking=(big,) * 500, top_stories=(big,) * 500, videos=videos)
+            out = em.render_brief(brief, settings)
+            self.assertLessEqual(len(out.html.encode()), 20_000)
+            self.assertIn('内容过长，列表已截短。', out.html)
+
+    def test_a_long_mail_loses_video_points_before_anything_else(self):
+        points = tuple(f'{n} ' + '细节' * 100 for n in range(20))
+        video = VideoLine('标题', '频道', '摘要', _at('2026-12-09T15:00:00'), points=points)
+        brief = replace_brief(videos=(video,) * 5)
+        without = em.render_brief(replace_brief(videos=(replace(video, points=()),) * 5), S)
+        for room, points_left in ((5_000, True), (100, False)):
+            limit = len(without.html.encode()) + room
+            settings = IntelSettings.model_validate({'email': {'max_html_bytes': limit}})
+            out = em.render_brief(brief, settings)
+            self.assertLessEqual(len(out.html.encode()), limit)
+            self.assertIn('内容过长，列表已截短。', out.html)
+            self.assertEqual(out.html.count('标题'), 5)
+            self.assertEqual('细节' in out.html, points_left)
+            for story in (*brief.breaking, *brief.top_stories):
+                self.assertIn(story.title, _visible(out.html))
+
+    def test_a_mail_exactly_as_long_as_allowed_is_not_shortened(self):
+        whole = em.render_brief(close_report_input(), S)
+        settings = IntelSettings.model_validate({'email': {'max_html_bytes': len(whole.html.encode())}})
+        self.assertEqual(em.render_brief(close_report_input(), settings), whole)
 
     def test_safe_url(self):
         self.assertEqual(em.safe_url(' https://a.example.com/x '), 'https://a.example.com/x')

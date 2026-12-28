@@ -299,10 +299,11 @@ def worth_listening(cfg: SpeechCfg, video: YoutubeVideo, now: datetime) -> bool:
 
 
 def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, now: datetime,
-            error: str) -> int:
+            error: str, *, none_there: bool) -> int:
+    """``none_there``: YouTube said so; after another error only ``min_attempts`` make it likely."""
     attempts = video.attempts + 1
     fields = {'attempts': attempts, 'last_attempt_at': now, 'last_error': error}
-    if worth_listening(cfg.speech, video, now):
+    if worth_listening(cfg.speech, video, now) and (none_there or attempts >= cfg.min_attempts):
         fields['status'] = YoutubeStatus.TO_LISTEN
     elif attempts >= cfg.min_attempts and now - video.published_at >= timedelta(
             hours=cfg.give_up_hours):
@@ -351,14 +352,14 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
         except _MISSING as exc:
             error = (str(exc)[:cfg.error_max_chars] if isinstance(exc, _BothMissing)
                      else short_error(exc, cfg.error_max_chars))
-            write = partial(_missed, db, cfg, video, source, now, error)
+            write = partial(_missed, db, cfg, video, source, now, error, none_there=True)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             log.exception('youtube transcript %s failed', video.video_id)
             error = short_error(exc, cfg.error_max_chars)
             _note_once(result, TRANSCRIPT_FAILED_NOTE)
-            write = partial(_missed, db, cfg, video, source, now, error)
+            write = partial(_missed, db, cfg, video, source, now, error, none_there=False)
         else:
             write = partial(finish_video, db, video, source, status=YoutubeStatus.TRANSCRIBED,
                             transcript=got.text[:cfg.transcript_max_chars],

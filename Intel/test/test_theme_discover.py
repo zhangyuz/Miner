@@ -22,7 +22,7 @@ from intel.themes.discover import (CALL_CAP_NOTE, NAME_FAILED_NOTE, NO_LLM_NOTE,
                                    POOL_CAP_NOTE, RATE_LIMIT_NOTE, REBUILD_NOTE, load_pool,
                                    run_discover_round)
 
-from _intel_testdb import IntelDbTestCase
+from _intel_testdb import UNHURRIED, IntelDbTestCase
 from _intel_testqdrant import IntelQdrantTestCase
 
 NOW = datetime(2026, 12, 13, 12, 0)
@@ -42,7 +42,7 @@ def unit(*parts):
 
 
 def settings(**discover):
-    return DEFAULTS.model_copy(update={'discover': DEFAULTS.discover.model_copy(update=discover)})
+    return UNHURRIED.model_copy(update={'discover': UNHURRIED.discover.model_copy(update=discover)})
 
 
 class DiscoverCfgTest(unittest.TestCase):

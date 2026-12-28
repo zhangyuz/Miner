@@ -11,12 +11,12 @@ def utc_text() -> str:
 def epoch_text(epoch: Any) -> str:
     """ISO text of an epoch in seconds or milliseconds; the current time when there is none."""
     try:
-        value = float(epoch or 0)
-    except (TypeError, ValueError):
-        value = 0
-    if not value:
+        seconds = float(epoch or 'nan')
+        if seconds >= _FIRST_MILLISECONDS:
+            seconds /= 1000
+        return datetime.fromtimestamp(seconds, timezone.utc).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
         return utc_text()
-    return datetime.fromtimestamp(value / 1000 if value >= _FIRST_MILLISECONDS else value, timezone.utc).isoformat()
 
 
 def parse_time(text: str) -> datetime:

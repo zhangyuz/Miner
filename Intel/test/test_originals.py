@@ -48,10 +48,11 @@ class ArchiveTest(IntelDbTestCase):
     def test_nothing_in_the_archive_can_be_changed(self):
         self.assertEqual(SPECS[Original].immutable, frozenset(Original.model_fields))
 
-
     def test_of_entries_with_one_id_the_first_is_followed(self):
-        for minutes in range(3):
-            save_originals(self.db, [original('a', minutes), original('b', minutes)])
+        with self.assertLogs('intel.store.originals', 'WARNING') as logs:
+            for minutes in range(3):
+                save_originals(self.db, [original('a', minutes), original('b', minutes), original('a', minutes)])
+        self.assertEqual(len(logs.output), 3)
         self.assertEqual([o.text for o in find(self.db, Original, {})], ['a'])
 
 

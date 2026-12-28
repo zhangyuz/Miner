@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from collections.abc import Iterator, Sequence
 from datetime import datetime, timedelta
 
@@ -12,6 +13,8 @@ from intel.store.collections import SPECS
 from intel.store.repo import insert_new
 
 LONGEST_PAUSE = timedelta(hours=1)
+
+_log = logging.getLogger(__name__)
 _IDENTITY = ('item_id', 'part', 'source_key')
 
 
@@ -31,7 +34,11 @@ def save_originals(db: Database, originals: Sequence[Original]) -> int:
     def identity(original: Original) -> tuple[str, ...]:
         return tuple(getattr(original, name) for name in _IDENTITY)
     known = {identity(o): o.version for o in _newest(db, {'item_id': {'$in': [o.item_id for o in originals]}})}
-    first = {identity(o): o.model_copy(update={'version': _version(o)}) for o in reversed(originals)}
+    versioned = [o.model_copy(update={'version': _version(o)}) for o in originals]
+    first = {identity(o): o for o in reversed(versioned)}
+    for other in versioned:
+        if other.version != first[identity(other)].version:
+            _log.warning('%s of %s: not kept, an entry before it has the same id', other.item_id, other.source_key)
     return insert_new(db, [o for key, o in first.items() if known.get(key) != o.version])
 
 

@@ -54,6 +54,7 @@ class ScheduleTest(unittest.TestCase):
         by_name = {e.name: e for e in build_schedules(with_cadence(annotate_minutes=7))}
         self.assertEqual(by_name['intel-news'].schedule.minute, set(range(0, 60, 5)))
         self.assertEqual(by_name['intel-news'].expires_s, 240)
+        self.assertGreater(by_name['intel-backup'].expires_s, 2 * media.listen_to_videos.time_limit)
         self.assertEqual(by_name['intel-discover-themes'].schedule.hour, set(range(0, 24, 2)))
         self.assertEqual(by_name['intel-annotate'].schedule, timedelta(minutes=7))
 

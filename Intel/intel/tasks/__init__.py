@@ -19,6 +19,7 @@ DISCORD_POST_MINUTES = 5
 EVENING_RUN_EVERY = timedelta(minutes=30)
 BRIEF_RETRIES = (timedelta(minutes=30), timedelta(minutes=60))
 DAILY_EXPIRES = timedelta(minutes=60)
+BACKUP_EXPIRES = timedelta(hours=8)
 EXPIRES_FRACTION = 0.8
 
 WEEKDAYS, WEEKEND = 'mon-fri', 'sat,sun'
@@ -93,7 +94,7 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         Entry('intel-gdelt', ingest.collect_gdelt, UtcCrontab(hour=gdelt.hour, minute=gdelt.minute),
               DAILY_EXPIRES.total_seconds()),
         Entry('intel-backup', media.back_up, UtcCrontab(hour=BACKUP_HOUR_UTC, minute=0),
-              DAILY_EXPIRES.total_seconds()),
+              BACKUP_EXPIRES.total_seconds()),
         _every('intel-annotate', process.annotate, c.annotate_minutes),
         _every('intel-assign-themes', process.assign_themes, c.assign_minutes),
         _every('intel-discover-themes', process.discover_themes, c.discover_minutes),

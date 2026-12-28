@@ -121,6 +121,10 @@ The backup keeps 14 nights and the first night of every month, and is read back 
 the BSON of one collection, so one night is restored with
 `mongorestore --gzip --db mongogo --collection intel_item <night>/intel_item.bson.gz` (one call per collection).
 
+`mirror_backups.py` copies new nights to the external disk and notes the newest one in the backup folder; the backup
+stage mails a note when that is more than two days old. A LaunchAgent on the host runs it at 03:30 and 12:30 through a
+small app, because macOS grants access to a removable disk per app.
+
 ## Reaching Qdrant
 
 Qdrant has no API key, so it is not published on the host (any local process or a DNS-rebinding web

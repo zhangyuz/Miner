@@ -2,10 +2,11 @@
 
 import json
 import os
-from datetime import datetime
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Query
+
+from ...utils.clock import utc_text
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -42,7 +43,7 @@ async def add_to_watchlist(ticker: str = Query(..., description="Ticker symbol t
         if ticker.upper() not in [item['ticker'] for item in watchlist]:
             watchlist.append({
                 'ticker': ticker.upper(),
-                'added_at': datetime.now().isoformat()
+                'added_at': utc_text()
             })
 
             with open(watchlist_file, 'w') as f:

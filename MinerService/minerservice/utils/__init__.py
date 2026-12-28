@@ -3,12 +3,14 @@ import logging
 import os
 import smtplib
 import ssl
-from datetime import datetime
+from datetime import datetime, timezone
 from email.message import EmailMessage
 from typing import Any, Dict, List, Optional, Tuple
 
 from detonator import get_logger
 from fastapi import WebSocket
+
+from .clock import utc_text
 
 _l = get_logger('Utils', logging.DEBUG)
 
@@ -18,7 +20,7 @@ async def send_message(websocket: WebSocket, client_id: str, type: str, message:
         d = message.copy()
         d['type'] = type
         # Keep a caller-supplied timestamp; otherwise stamp the send time.
-        d.setdefault('timestamp', datetime.now().isoformat())
+        d.setdefault('timestamp', utc_text())
         text = json.dumps(d)
         _l.debug('%s <- %s', client_id, text)
         await websocket.send_text(text)
@@ -58,7 +60,7 @@ def send_email(message: Dict[str, Any], html_body: Optional[str] = None,
         return False
 
     msg = EmailMessage()
-    msg['Subject'] = subject or f'Signal @ {datetime.now()}'
+    msg['Subject'] = subject or f'Signal @ {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M:%S %Z}'
     msg['From'] = 'Miner'
     msg['To'] = ', '.join(mail_receivers)
     msg.set_content(json.dumps(message))

@@ -1,11 +1,12 @@
 """Integration service for BarsManager to handle subscriptions and data flow"""
 
 import logging
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from dataminer import BarsManager
 from detonator import get_logger
+
+from ..utils.clock import utc_text
 
 
 class BarsManagerIntegration:
@@ -128,7 +129,7 @@ class BarsManagerIntegration:
                     'change': 0,
                     'changePercent': 0,
                     'volume': 0,
-                    'timestamp': datetime.now().isoformat(),
+                    'timestamp': utc_text(),
                     'status': 'subscribed_waiting_for_data'
                 }
             else:
@@ -142,7 +143,7 @@ class BarsManagerIntegration:
             'change': float(quote_data.get('change', 0)),
             'changePercent': float(quote_data.get('change_percent', 0)),
             'volume': int(quote_data.get('day_volume', 0)),
-            'timestamp': quote_data.get('timestamp', datetime.now().isoformat())
+            'timestamp': quote_data.get('timestamp', utc_text())
         }
         return quote
 

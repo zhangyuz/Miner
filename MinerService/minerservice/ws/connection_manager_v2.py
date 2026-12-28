@@ -5,7 +5,7 @@ import enum
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import Lock
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -17,6 +17,7 @@ from starlette.websockets import WebSocketState
 from ..services.bars_manager_integration import BarsManagerIntegration
 from ..services.redis_subscription_service import (RedisKeys,
                                                    RedisSubscriptionService)
+from ..utils.clock import parse_time, utc_text
 from .room_manager import RoomManager
 
 
@@ -174,8 +175,8 @@ class WebSocketConnectionManager:
         connection_info = {
             'client_id': client_id,
             'process_id': self.process_id,
-            'connected_at': datetime.now().isoformat(),
-            'last_heartbeat': datetime.now().isoformat()
+            'connected_at': utc_text(),
+            'last_heartbeat': utc_text()
         }
 
         async with redis_client.pipeline() as pipe:
@@ -688,7 +689,7 @@ class WebSocketConnectionManager:
             await redis_client.publish(RedisKeys.KEY_WS_BROADCAST, json.dumps({
                 'message': message,
                 'process_id': self.process_id,
-                'timestamp': datetime.now().isoformat()
+                'timestamp': utc_text()
             }))
         except Exception as e:
             self.logger.error(f"Error broadcasting message: {e}")
@@ -855,7 +856,7 @@ class WebSocketConnectionManager:
 
                     # Update heartbeat for all local connections
                     redis_client = await self.get_redis()
-                    current_time = datetime.now().isoformat()
+                    current_time = utc_text()
 
                     for client_id in list(self.local_connections.keys()):
                         try:
@@ -882,7 +883,7 @@ class WebSocketConnectionManager:
         """Clean up stale connections from other processes"""
         try:
             redis_client = await self.get_redis()
-            current_time = datetime.now()
+            current_time = datetime.now(timezone.utc)
 
             # Get all connection keys
             connection_keys = await redis_client.keys('websocket:connections:*')
@@ -892,8 +893,7 @@ class WebSocketConnectionManager:
                     # Check if connection is stale (no heartbeat for 2 minutes)
                     last_heartbeat_str = await redis_client.hget(key, 'last_heartbeat')
                     if last_heartbeat_str:
-                        last_heartbeat = datetime.fromisoformat(
-                            last_heartbeat_str)
+                        last_heartbeat = parse_time(last_heartbeat_str)
                         if (current_time - last_heartbeat).total_seconds() > 120:
                             # Connection is stale, remove it
                             await redis_client.delete(key)
@@ -1142,7 +1142,7 @@ class WebSocketConnectionManager:
                 self.logger.warning(
                     "⚠️ Integrity verification already in progress, skipping to prevent loops")
                 return {
-                    'timestamp': datetime.now().isoformat(),
+                    'timestamp': utc_text(),
                     'overall_status': 'skipped_due_to_concurrent_verification',
                     'message': 'Verification skipped to prevent infinite loops'
                 }
@@ -1151,7 +1151,7 @@ class WebSocketConnectionManager:
 
             try:
                 verification_results = {
-                    'timestamp': datetime.now().isoformat(),
+                    'timestamp': utc_text(),
                     'process_id': self.process_id,
                     'redis_connections': {},
                     'room_integrity': {},
@@ -1215,7 +1215,7 @@ class WebSocketConnectionManager:
             if hasattr(self, '_integrity_verification_in_progress'):
                 self._integrity_verification_in_progress = False
             return {
-                'timestamp': datetime.now().isoformat(),
+                'timestamp': utc_text(),
                 'overall_status': 'error',
                 'error': str(e)
             }

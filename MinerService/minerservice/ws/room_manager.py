@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import StrEnum
 from threading import Lock
 from typing import Any, Dict, List, Optional, Set
@@ -13,6 +13,7 @@ import redis.asyncio as redis
 from detonator import get_logger
 
 from ..services.bars_manager_integration import BarsManagerIntegration
+from ..utils.clock import parse_time, utc_text
 
 
 class RoomKeys(StrEnum):
@@ -228,10 +229,10 @@ class RoomManager:
 
             room_data = {
                 'room_id': room_id,
-                'created_at': datetime.now().isoformat(),
+                'created_at': utc_text(),
                 'created_by': self.process_id,
                 'metadata': metadata_str,
-                'last_activity': datetime.now().isoformat()
+                'last_activity': utc_text()
             }
             # Store room info in Redis
             await self.redis_client.hset(f"room:{room_id}", mapping=room_data)
@@ -287,7 +288,7 @@ class RoomManager:
                 self.local_clients_rooms[client_id] = set()
             self.local_clients_rooms[client_id].add(room_id)
             # Update room activity
-            await self.redis_client.hset(f"room:{room_id}", 'last_activity', datetime.now().isoformat())
+            await self.redis_client.hset(f"room:{room_id}", 'last_activity', utc_text())
             self.logger.info(f"Client {client_id} joined room {room_id}")
             return True
         except Exception as e:
@@ -306,7 +307,7 @@ class RoomManager:
             if client_id in self.local_clients_rooms:
                 self.local_clients_rooms[client_id].discard(room_id)
             # Update room activity
-            await self.redis_client.hset(f"room:{room_id}", 'last_activity', datetime.now().isoformat())
+            await self.redis_client.hset(f"room:{room_id}", 'last_activity', utc_text())
             self.logger.info(f"✅ Client {client_id} left room {room_id}")
             await self._check_and_cleanup_empty_room(room_id)
             return True
@@ -420,7 +421,7 @@ class RoomManager:
                 'message': message,
                 'exclude_client': exclude_client,
                 'process_id': self.process_id,
-                'timestamp': datetime.now().isoformat()
+                'timestamp': utc_text()
             }
 
             await self.redis_client.publish('websocket:room_broadcast', json.dumps(broadcast_data))
@@ -478,7 +479,7 @@ class RoomManager:
         try:
             # Update in Redis
             await self.redis_client.hset(f"room:{room_id}", 'metadata', json.dumps(metadata))
-            await self.redis_client.hset(f"room:{room_id}", 'last_activity', datetime.now().isoformat())
+            await self.redis_client.hset(f"room:{room_id}", 'last_activity', utc_text())
             # Update local tracking
             self.local_rooms_metadata[room_id] = metadata
             self.logger.info(f"Updated metadata for room {room_id}")
@@ -493,10 +494,8 @@ class RoomManager:
         try:
             if room_id not in self.local_rooms_metadata:
                 self.local_rooms_metadata[room_id] = {}
-            self.local_rooms_metadata[room_id]['last_bar_update'] = datetime.now(
-            ).timestamp()
-            self.local_rooms_metadata[room_id]['last_activity'] = datetime.now(
-            ).isoformat()
+            self.local_rooms_metadata[room_id]['last_bar_update'] = datetime.now(timezone.utc).timestamp()
+            self.local_rooms_metadata[room_id]['last_activity'] = utc_text()
         except Exception as e:
             self.logger.error(
                 f"Error updating bar activity for room {room_id}: {e}")
@@ -535,7 +534,7 @@ class RoomManager:
                     for room_id in all_client_rooms:
                         await pipe.srem(f"room:{room_id}:clients", client_id)
                         await pipe.hset(
-                            f"room:{room_id}", 'last_activity', datetime.now().isoformat())
+                            f"room:{room_id}", 'last_activity', utc_text())
 
                     # Execute all operations atomically
                     results = await pipe.execute()
@@ -859,7 +858,7 @@ class RoomManager:
 
             # Update room activity
             try:
-                await redis_client.hset(f"room:{room_id}", 'last_activity', datetime.now().isoformat())
+                await redis_client.hset(f"room:{room_id}", 'last_activity', utc_text())
             except Exception as e:
                 self.logger.warning(
                     f"Warning: Could not update room activity: {e}")
@@ -1060,7 +1059,7 @@ class RoomManager:
 
                 # Get all rooms
                 rooms = await self.list_rooms()
-                current_time = datetime.now()
+                current_time = datetime.now(timezone.utc)
 
                 for room in rooms:
                     try:
@@ -1075,8 +1074,7 @@ class RoomManager:
                             continue
 
                         # Check if room is stale (no activity for 1 hour)
-                        last_activity = datetime.fromisoformat(
-                            room['last_activity'])
+                        last_activity = parse_time(room['last_activity'])
                         if (current_time - last_activity).total_seconds() > 3600:
                             # Room is stale, check if it's empty
                             if client_count == 0:
@@ -1111,7 +1109,7 @@ class RoomManager:
                         # This prevents spam when Redis subscription service is working
                         last_activity = self.local_rooms_metadata.get(
                             room_id, {}).get('last_quote_update', 0)
-                        current_time = datetime.now().timestamp()
+                        current_time = datetime.now(timezone.utc).timestamp()
 
                         if current_time - last_activity > 30:  # Only if no recent updates
                             # Get latest quote data
@@ -1121,7 +1119,7 @@ class RoomManager:
                                 message = json.dumps({
                                     'type': 'quote_update',
                                     'data': quote_data,
-                                    'timestamp': datetime.now().isoformat()
+                                    'timestamp': utc_text()
                                 })
                                 await self.broadcast_to_room(room_id, message)
 

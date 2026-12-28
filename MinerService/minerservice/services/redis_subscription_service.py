@@ -4,11 +4,12 @@ import asyncio
 import enum
 import json
 import logging
-from datetime import datetime
 from typing import Any, Awaitable, Callable, Dict, Optional
 
 import redis.asyncio as redis
 from detonator import get_logger
+
+from ..utils.clock import epoch_text, utc_text
 
 
 class RedisKeys(enum.StrEnum):
@@ -377,24 +378,7 @@ class RedisSubscriptionService:
             volume = data.get('day_volume', 0)
 
             # BarsManager uses 'time' field for timestamp
-            timestamp = data.get('time')
-            if timestamp:
-                # Convert Unix timestamp to ISO format
-                # Handle both seconds and milliseconds
-                try:
-                    timestamp_int = int(timestamp)
-                    # If timestamp is less than 1 billion, assume it's in seconds
-                    # If greater, assume it's in milliseconds
-                    if timestamp_int < 1_000_000_000:
-                        timestamp = datetime.fromtimestamp(
-                            timestamp_int).isoformat()
-                    else:
-                        timestamp = datetime.fromtimestamp(
-                            timestamp_int / 1000).isoformat()
-                except (ValueError, TypeError):
-                    timestamp = datetime.now().isoformat()
-            else:
-                timestamp = datetime.now().isoformat()
+            timestamp = epoch_text(data.get('time'))
 
             # Format quote message for WebSocket
             quote_message = {
@@ -407,7 +391,7 @@ class RedisSubscriptionService:
                     'volume': volume,
                     'timestamp': timestamp
                 },
-                'timestamp': datetime.now().isoformat()
+                'timestamp': utc_text()
             }
             self.logger.debug(
                 f"Formatted quote message for WebSocket: {quote_message}")
@@ -448,7 +432,7 @@ class RedisSubscriptionService:
                     }],
                     'is_snapshot': False
                 },
-                'timestamp': datetime.now().isoformat()
+                'timestamp': utc_text()
             }
 
             # Use room-based broadcasting if available, otherwise fall back to global broadcast

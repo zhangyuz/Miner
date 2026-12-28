@@ -9,7 +9,7 @@ from unittest import mock
 import bson
 
 from intel import backup
-from intel.backup import KEPT_DAYS, run_backup_round
+from intel.backup import KEPT_DAYS, MIRRORED, NOT_MIRRORED_NOTE, run_backup_round
 from intel.config import DEFAULTS
 from intel.originals import Original
 from intel.store import save_originals
@@ -67,10 +67,17 @@ class BackupTest(IntelDbTestCase):
             return rename(path, target)
         with mock.patch.object(Path, 'rename', killed_before_the_new_night), self.assertRaises(OSError):
             self.run_at()
-        self.assertTrue((self.folder / 'replaced' / 'intel_original.bson.gz').exists())
-        for _ in range(2):
-            self.assertTrue(self.run_at().ok)
-            self.assertEqual({p.name for p in self.folder.iterdir()}, {'2026-12-28'})
+        self.assertTrue((self.folder / '2026-12-28' / 'intel_original.bson.gz').exists())
+        (self.folder / '2026-12-28').rename(self.folder / '2026-12-28.replaced')
+        self.assertTrue(self.run_at(NIGHT + timedelta(days=1)).ok)
+        self.assertEqual({p.name for p in self.folder.iterdir()}, {'2026-12-28', '2026-12-29'})
+
+    def test_a_missing_copy_on_the_external_disk_is_told(self):
+        self.assertEqual(self.run_at().skipped, [NOT_MIRRORED_NOTE])
+        for mirrored, told in (('2026-12-26', []), ('2026-12-25', [NOT_MIRRORED_NOTE]), ('', [NOT_MIRRORED_NOTE])):
+            (self.folder / MIRRORED).write_text(mirrored)
+            result = self.run_at()
+            self.assertEqual((result.ok, result.skipped), (True, told), mirrored)
 
     def test_a_failed_copy_gives_its_space_back(self):
         (self.folder / '2026-02-02').write_text('a file, not a night')

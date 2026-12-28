@@ -62,9 +62,10 @@ class ClaudeTestCase(IntelDbTestCase):
         super().setUp()
         self.new_client()
 
-    def new_client(self, **caps):
+    def new_client(self, monthly=100, **caps):
         limits = DEFAULTS.llm.daily_usd_caps.model_copy(update=caps)
-        settings = DEFAULTS.model_copy(update={'llm': DEFAULTS.llm.model_copy(update={'daily_usd_caps': limits})})
+        settings = DEFAULTS.model_copy(update={'llm': DEFAULTS.llm.model_copy(
+            update={'daily_usd_caps': limits, 'monthly_usd_cap': monthly})})
         with mock.patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-not-a-key'}, clear=True), \
                 mock.patch.object(claude.anthropic, 'Anthropic') as built:
             self.client = claude.ClaudeClient(self.db, settings)
@@ -144,6 +145,13 @@ class GenerateTest(ClaudeTestCase):
             self.assertEqual((got.outcome, got.error, got.answered), (NO_ANSWER, f'client error: {name}', False))
             self.assertGreater(got.usd, 0)
         self.assertEqual([(r.calls, r.estimated_calls) for r in self.booked()], [(0, 4)])
+
+    def test_the_month_has_a_cap_for_all_purposes_together(self):
+        self.new_client(monthly=0.002)
+        self.create.side_effect = lambda **_: reply(VERDICT)
+        got = [self.generate(purpose) for purpose in ('brief', 'theme_name', 'brief')]
+        self.assertEqual([g.outcome for g in got], [OK, OK, Outcome.OVER_BUDGET])
+        self.assertEqual(got[-1].error, 'monthly cap 0.002 USD reached')
 
     def test_a_refused_request_costs_nothing(self):
         credit = 'Your credit balance is too low to access the Anthropic API.'

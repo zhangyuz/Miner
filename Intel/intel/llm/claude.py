@@ -147,6 +147,9 @@ class ClaudeClient:
         cap = getattr(self._llm.daily_usd_caps, purpose)
         if quota.spent_today(self._db, purpose, now) >= cap:
             return Outcome.OVER_BUDGET, f'daily cap {cap} USD reached'
+        cap = self._llm.monthly_usd_cap
+        if quota.spent_this_month(self._db, now) >= cap:
+            return Outcome.OVER_BUDGET, f'monthly cap {cap} USD reached'
         return None
 
     def _rate_limited(self, model: str, exc: anthropic.AnthropicError, now: datetime) -> None:

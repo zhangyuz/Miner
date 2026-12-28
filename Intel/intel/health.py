@@ -11,8 +11,9 @@ from pymongo.database import Database
 
 from intel.config import LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, StageState, alert_id, utcnow
+from intel.llm.quota import spent_this_month
 from intel.mail import mail_each, mail_receivers
-from intel.market_time import new_york, previous_weekday, utc_at
+from intel.market_time import new_york, previous_weekday, trade_date, utc_at
 from intel.redact import redact_urls
 from intel.store import find, get, insert_new, set_fields
 
@@ -28,6 +29,7 @@ MAIL_BUDGET_S = 120.0
 UNSENT_KEPT = timedelta(days=7)
 NOTES_MAILED_PER_STAGE_AND_DAY = 5
 ERROR_CHARS = 500
+BUDGET_MARKS = (80, 100)
 
 Send = Callable[[str, str, list[str]], bool]
 
@@ -120,6 +122,17 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime) -> None:
                 notify(db, f'{ref}:recovered', f'{name}:up', f'{name} recovered',
                        f'An outage of stage {name} is over.\nReported down: {_fmt(past.created_at)}\n'
                        f'{_state_lines(state, now)}', now)
+
+
+
+def check_budget(db: Database, settings: IntelSettings, now: datetime) -> None:
+    cap, spent = settings.llm.monthly_usd_cap, spent_this_month(db, now)
+    for percent in BUDGET_MARKS:
+        if spent >= cap * percent / 100:
+            ref = f'llm_budget:{trade_date(now)[:6]}:{percent}'
+            notify(db, ref, ref, f'{percent}% of the monthly Claude budget is spent',
+                   f'{spent:.2f} of {cap:g} USD are spent this month. At the cap no model is asked until the next '
+                   'month; collecting and archiving go on.\n', now)
 
 
 _PREFIXED_ID = re.compile(r'\b[\w.-]+:[\w.-]+')

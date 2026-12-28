@@ -65,6 +65,7 @@ class LlmCaps(Section):
 class Llm(Section):
     models: LlmModels = LlmModels()
     daily_usd_caps: LlmCaps = LlmCaps()
+    monthly_usd_cap: Usd = 100.0
 
 
 class SpeechCfg(Section):

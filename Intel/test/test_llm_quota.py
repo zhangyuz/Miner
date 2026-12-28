@@ -32,6 +32,14 @@ class LedgerTest(IntelDbTestCase):
         self.assertEqual(quota.spent_today(self.db, 'theme_name', NOW), 0)
         self.assertEqual(quota.spent_today(self.db, 'brief', NOW + timedelta(days=1)), 0)
 
+    def test_spending_is_summed_over_the_eastern_month(self):
+        for purpose, model, now in (('brief', OPUS, datetime(2026, 12, 1, 5, 0)), ('digest', HAIKU, NOW),
+                                    ('brief', OPUS, datetime(2027, 1, 1, 4, 59)),
+                                    ('brief', OPUS, datetime(2026, 12, 1, 4, 59)),
+                                    ('brief', OPUS, datetime(2027, 1, 1, 5, 0))):
+            quota.record(self.db, purpose, model, TokenUsage(input_tokens=MILLION), calls=1, now=now)
+        self.assertAlmostEqual(quota.spent_this_month(self.db, NOW), 8.1)
+
 
 class BackoffTest(unittest.TestCase):
     def test_backoff_window(self):

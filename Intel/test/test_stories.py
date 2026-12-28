@@ -79,6 +79,15 @@ class ClusterTest(IndexTestCase):
         self.cluster()
         self.assertEqual([self.story_of(f'x:{n}') for n in (1, 6, 8)], [S1, S6, S6])
 
+    def test_an_item_too_late_for_the_nearest_story_joins_the_next_one(self):
+        self.add('x:1', at_cos(0, 2, 0.95))
+        self.add('x:2', NEAR_BOTH_ALIKE, minutes=40 * 60, story_id=S1)
+        self.add('x:6', e(1), minutes=41 * 60)
+        self.cluster()
+        self.add('x:8', NEAR_BOTH, minutes=60 * 60)
+        self.cluster()
+        self.assertEqual(self.story_of('x:8'), S6)
+
     def test_stories_are_not_merged_beyond_the_window(self):
         self.add('x:1', NEAR_BOTH_ALIKE)
         self.add('x:2', LIKE_FIRST, minutes=50 * 60)

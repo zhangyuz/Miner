@@ -43,7 +43,7 @@ _TRIGGER_ZH = {'authors': '多位作者', 'flash': '快讯源'}
 
 
 def _headline(item: Item) -> str:
-    return item.title if item.kind == 'news' and item.title.strip() else item.text or item.title
+    return item.title.strip() or item.text
 
 
 def render_breaking(payload: BreakingPayload) -> Rendered:

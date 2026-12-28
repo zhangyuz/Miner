@@ -95,7 +95,7 @@ def _top_stories(db: Database, start: datetime, end: datetime, listed: set[str])
                                    'published_at': {'$gte': start - LOOKBACK}}):
         by_story[item.story_id].append(item)
     enough = [s for s, items in by_story.items() if s not in listed and _authors(items) >= MIN_STORY_AUTHORS]
-    found = find(db, Story, {'story_id': {'$in': enough}, 'merged_into': None}, sort=[('last_seen', -1)])
+    found = find(db, Story, {'story_id': {'$in': enough}}, sort=[('last_seen', -1)])
     found.sort(key=lambda s: (_authors(by_story[s.story_id]), len(by_story[s.story_id])), reverse=True)
     return [(s, by_story[s.story_id]) for s in found[:MAX_TOP_STORIES]]
 

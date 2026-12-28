@@ -113,9 +113,15 @@ class RenderTest(unittest.TestCase):
                            *range(0x80, 0xa0)])
         self.assertEqual(cut(f'a{"".join(hidden)}b', 50), 'ab')
 
-    def test_a_text_without_known_words_repeats_nothing_and_is_repeated_by_nothing(self):
-        for said, text in (('🔥🔥', 'Fed cuts rates'), ('Fed cuts rates', '🔥🔥')):
-            self.assertFalse(render.repeats(text, [said]))
+    def test_a_text_repeats_another_when_a_quarter_of_the_shorter_one_is_the_same(self):
+        for said, text, repeated in (
+                ('fed cuts rates today', 'gold and fed up traders in a long text', True),
+                ('fed cuts rates again today', 'gold and fed up traders in a long text', False),
+                ('gold and fed up traders in a long text', 'Fed cuts rates today', True),
+                ('see https://a.example/fed', 'https://a.example/fed again', False),
+                ('🔥🔥', 'fed cuts rates', False), ('fed cuts rates', '🔥🔥', False)):
+            with self.subTest(said=said, text=text):
+                self.assertEqual(render.repeats(text, ['', said]), repeated)
 
     def test_only_plain_web_addresses_become_links(self):
         self.assertEqual(safe_url(' https://a.example.com/x '), 'https://a.example.com/x')
@@ -145,7 +151,7 @@ class CollectTest(IntelDbTestCase):
         return [b.title for b in self.sections(**window)[heading]]
 
     def test_the_stories_of_the_window_by_authors_with_one_post_per_author(self):
-        insert_new(self.db, [story('a', 5, title_zh='标题甲'), story('b', 3), story('c', 1),
+        insert_new(self.db, [story('a', 5, title_zh='标题甲'), story('b', 3), story('c', 1), story('e', 9),
                              story('d', 9, title_zh='旧事', first=T - timedelta(days=1))])
         save_items(self.db, [
             item('x:1', 'a', 'alice', summary='甲摘要', url='https://x.com/alice/status/1'),
@@ -153,19 +159,24 @@ class CollectTest(IntelDbTestCase):
             item('x:3', 'a', 'bob', T + timedelta(minutes=2), retweeted_id='x:1'),
             item('x:4', 'a', 'carol', T + timedelta(minutes=3), url='javascript:alert(1)', text='carol text'),
             item('x:5', 'a', 'erin', T + timedelta(minutes=4), summary='第三人的说法'),
+            item('x:30', 'a', 'gil', T + timedelta(minutes=5), summary='甲摘要'),
+            item('x:70', 'b', 'eve', T - timedelta(minutes=1), text='not annotated yet'),
             item('x:6', 'b', 'dan', summary='美联储降息', url='https://x.com/dan/status/6'),
-            item('x:7', 'b', 'fay', T + timedelta(minutes=1), summary='黄金大涨'),
+            item('rss:7', 'b', '', T + timedelta(minutes=1), summary='黄金大涨'),
+            *(item(f'x:7{n}', 'b', 'dan', T + timedelta(minutes=n), summary='美联储降息') for n in range(1, 5)),
             item('x:8', 'c', 'gus', summary='只有一人'),
             *(item(f'x:9{n}', 'd', f'old{n}', T - timedelta(days=1), summary='昨天报过') for n in range(5)),
-            item('x:99', 'd', 'old0', T, summary='余波')])
+            item('x:99', 'd', 'old0', T, summary='余波'),
+            *(item(f'x:5{n}', 'e', f'late{n}', T - timedelta(days=9), summary='补抓的旧文', clustered_at=T)
+              for n in range(9))])
         first, second = self.sections()['热门事件（按作者数）']
         self.assertEqual((first.title, second.title), ('标题甲', '美联储降息'))
-        self.assertIn('3 位作者 · 4 条', first.meta)
+        self.assertIn('4 位作者 · 5 条', first.meta)
         self.assertEqual([(p.title.split(' · ')[0], p.title.split(': ')[1], p.url) for p in first.points],
                          [('alice', '甲摘要', 'https://x.com/alice/status/1'), ('carol', 'carol text', ''),
                           ('erin', '第三人的说法', '')])
-        self.assertEqual((second.url, [p.title.split(': ')[1] for p in second.points]),
-                         ('https://x.com/dan/status/6', ['黄金大涨']))
+        self.assertEqual((second.url, [(p.title.split(' · ')[0], p.title.split(': ')[1]) for p in second.points]),
+                         ('https://x.com/dan/status/6', [('eve', 'not annotated yet'), ('feed', '黄金大涨')]))
         self.assertEqual(self.titles('热门事件（按作者数）', start=OPEN - timedelta(hours=1), end=OPEN), [])
 
     def test_a_story_is_told_once_however_many_say_it(self):
@@ -179,7 +190,7 @@ class CollectTest(IntelDbTestCase):
     def test_a_post_that_got_its_story_after_the_brief_is_in_the_next_one(self):
         insert_new(self.db, [story('a', 3, title_zh='事件')])
         save_items(self.db, [item(f'x:{n}', 'a', f'who{n}', CLOSE - timedelta(minutes=5),
-                                  clustered_at=CLOSE + timedelta(minutes=1)) for n in range(3)])
+                                  clustered_at=CLOSE + timedelta(minutes=1)) for n in range(2)])
         later = {'start': CLOSE, 'end': CLOSE + timedelta(hours=15)}
         self.assertEqual([self.titles('热门事件（按作者数）', **window) for window in ({}, later)], [[], ['事件']])
 

@@ -173,13 +173,15 @@ class _Round:
             sort=[('published_at', -1)])
         return {i.story_id: i.published_at for i in found}
 
+    def _first_burst(self, story: Story, authors: int) -> bool:
+        return story.breaking_checked_authors < self.cfg.min_authors <= authors
+
     def _to_be_judged(self, story: Story, authors: int) -> bool:
-        checked = story.breaking_checked_authors
         if story.breaking_checked_at is None or self.now - story.breaking_checked_at >= JUDGED_AGAIN_AFTER:
             return True
-        return checked < self.cfg.min_authors <= authors or (
+        return self._first_burst(story, authors) or (
             story.breaking_check_requests < MAX_JUDGMENTS_PER_STORY
-            and authors >= checked + JUDGED_AGAIN_WITH_MORE_AUTHORS)
+            and authors >= story.breaking_checked_authors + JUDGED_AGAIN_WITH_MORE_AUTHORS)
 
     def candidates(self) -> list[_Candidate]:
         burst = self.now - timedelta(minutes=self.cfg.window_minutes) - BURST_LAG
@@ -206,9 +208,10 @@ class _Round:
 
     def _forget_the_last_episode(self, cand: _Candidate) -> _Candidate:
         checked_at = cand.story.breaking_checked_at
-        if checked_at is None or self.now - checked_at < JUDGED_AGAIN_AFTER:
+        long_ago = checked_at is not None and self.now - checked_at >= JUDGED_AGAIN_AFTER
+        if not long_ago and not self._first_burst(cand.story, cand.peak):
             return cand
-        fresh = {'breaking_checked_at': None, 'breaking_checked_authors': 0, 'breaking_check_requests': 0}
+        fresh = {'breaking_checked_at': None, 'breaking_checked_authors': cand.peak, 'breaking_check_requests': 0}
         set_fields(self.db, Story, {'story_id': cand.story.story_id}, **fresh)
         return replace(cand, story=cand.story.model_copy(update=fresh))
 

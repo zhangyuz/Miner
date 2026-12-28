@@ -364,17 +364,40 @@ class TestWithoutTheModel(BreakingTestCase):
         self.assertEqual(client.calls, 2 * MAX_JUDGMENTS_PER_STORY)
         self.assertIsNotNone(self.get_story(flash).breaking_checked_at)
 
-    def test_a_single_post_whose_judgments_failed_does_not_silence_the_burst_that_follows(self):
+    def test_failed_judgments_of_a_single_post_do_not_count_against_the_burst_that_follows(self):
         down = llm(refuse=['breaking_confirm'])
-        for name, client, authors in (('the model is back', llm(), 4), ('it still fails', down, 5)):
-            with self.subTest(name):
-                self.clear()
-                sid = self.story([self.item('alone', 0, ann=ann())])
-                for n in range(MAX_JUDGMENTS_PER_STORY + 1):
-                    self.go(down, n)
-                self.burst(authors, start=10, sid=sid)
-                self.go(client, 15)
-                self.assertEqual(self.alerted(), [sid])
+        for alone in range(1, MAX_JUDGMENTS_PER_STORY + 1):
+            for burst in range(MAX_JUDGMENTS_PER_STORY):
+                with self.subTest(failed_alone=alone, failed_burst=burst):
+                    self.clear()
+                    sid = self.story([self.item('alone', 0, ann=ann())])
+                    for n in range(alone):
+                        self.go(down, n)
+                    self.burst(4, start=20, sid=sid)
+                    for n in range(burst):
+                        self.go(down, 24 + n)
+                    self.assertEqual(self.alerted(), [])
+                    self.burst(12, start=20, sid=sid, who='more')
+                    self.go(minute=32)
+                    self.assertEqual(self.alerted(), [sid])
+
+    def test_a_burst_after_a_failed_single_post_alerts_unconfirmed_like_any_other(self):
+        sid, down = self.story([self.item('alone', 0, ann=ann())]), llm(refuse=['breaking_confirm'])
+        for n in range(MAX_JUDGMENTS_PER_STORY):
+            self.go(down, n)
+        self.burst(5, start=20, sid=sid)
+        for n in range(MAX_JUDGMENTS_PER_STORY):
+            self.assertEqual(self.alerted(), [])
+            self.go(down, 25 + n)
+        self.assertEqual((self.alerted(), down.calls), ([sid], 2 * MAX_JUDGMENTS_PER_STORY))
+
+    def test_a_grown_burst_whose_judgment_failed_is_judged_again(self):
+        sid = self.burst(3)
+        self.go(llm(('', NO)), 5)
+        self.burst(6, start=5, sid=sid, who='more')
+        self.go(llm(refuse=['breaking_confirm']), 11)
+        self.go(minute=12)
+        self.assertEqual(self.alerted(), [sid])
 
     def test_a_story_rejected_hours_ago_gets_no_more_failed_judgments_than_a_new_one(self):
         sid = self.burst(3)

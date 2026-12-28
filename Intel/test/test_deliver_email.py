@@ -104,11 +104,12 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn('发生什么', unsure.text)
 
     def test_a_breaking_mail_says_when_only_one_author_reports_it(self):
-        sent = payload(title_zh='传闻', breaking_confirmed_at=OPEN)
-        alone = replace(sent, trigger='flash', story=sent.story.model_copy(update={'author_count': 1}))
-        lines = render_breaking(alone).text.splitlines()
-        self.assertEqual((lines[1], lines[-3]), ('突发 · 单一来源 · 12-09 08:35 ET',
-                                                 '首次 12-09 08:30 ET · 1 位作者 · 由单条快讯触发'))
+        for authors, badge in ((['Alice', 'Alice'], '单一来源'), (['Alice', 'Bob'], '已确认')):
+            posts = [item(f'x:{n}', author=who, text=f'post {n}') for n, who in enumerate(authors)]
+            sent = replace(payload(items=posts, title_zh='传闻', breaking_confirmed_at=OPEN), trigger='flash')
+            lines = render_breaking(sent).text.splitlines()
+            self.assertEqual((lines[1], lines[-3]), (f'突发 · {badge} · 12-09 08:35 ET',
+                                                     '首次 12-09 08:30 ET · 4 位作者 · 由单条快讯触发'))
 
     def test_a_breaking_mail_does_not_repeat_what_another_source_says(self):
         posts = [item(f'x:{n}', author=who, text=text) for n, (who, text) in enumerate([

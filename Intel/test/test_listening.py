@@ -423,12 +423,15 @@ class DownloadTest(unittest.TestCase):
             return {'format_id': number, 'url': f'https://x.example/{number}/{language}', 'ext': 'm4a',
                     'vcodec': 'none', 'acodec': name, 'abr': 48, 'tbr': 48, 'language': language,
                     'language_preference': preference}
-        original, dubbed = ('zh', 10), ('en', -1)
-        for languages in ([original], [dubbed, original], [original, dubbed]):
-            formats = [track(number, *language, 'mp4a.40.5') for number in ('233', '139') for language in languages]
+        original, dubbed, default_dub, unnamed = ('zh', 10), ('en', -1), ('en', 5), ('zh', None)
+        for numbers, languages in ((('233', '139'), [original]), (('233', '139'), [dubbed, original]),
+                                   (('233', '139'), [original, dubbed]), (('233', '139'), [default_dub, original]),
+                                   (('233', '139'), [('zh', 5), dubbed]), (('140',), [unnamed])):
+            formats = [track(number, *language, 'mp4a.40.5') for number in numbers for language in languages]
             info = {'id': 'a', 'title': 't', 'extractor': 'youtube', 'extractor_key': 'Youtube',
                     'webpage_url': 'https://x.example', 'formats': formats}
-            with self.subTest(languages), YoutubeDL({'format': CFG.audio_formats, 'quiet': True}) as ydl:
+            options = {'format': CFG.audio_formats, 'quiet': True}
+            with self.subTest(numbers + tuple(languages)), YoutubeDL(options) as ydl:
                 self.assertEqual(ydl.process_ie_result(info, download=False)['language'], 'zh')
 
     def test_too_long_or_unfinished_videos_are_not_downloaded(self):

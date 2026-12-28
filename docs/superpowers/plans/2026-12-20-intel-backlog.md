@@ -100,9 +100,16 @@ Postponed (minor):
   outage until a healthy one is due.
 - Speech recognition cuts the audio every `youtube.speech.chunk_minutes` (5), wherever that falls: a word can be lost
   at each cut.
+- Speech recognition: a transcript that could not be parsed, or an unexpected error of yt-dlp's subtitle lookup, counts
+  as "there are none", so a video found late (after `wait_hours`) is listened to although subtitles may exist.
 - USTR: the text of an entry begins with its title, the name of the editor and the date.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.
+
+## Minors: tests
+- A task that a test forgets to patch cannot reach the production broker any more, but nobody notices: `run_stage` only
+  logs the failed follow-up. The guard could record such a call and fail the test.
+- 26 test modules that do not import `_intel_testdb` run without that guard when started alone. None of them publishes.
 
 ## Replay fetch from several machines
 

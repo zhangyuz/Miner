@@ -92,7 +92,7 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         _every('intel-enrich', process.enrich, c.enrich_minutes),
         Entry('intel-gdelt', ingest.collect_gdelt, UtcCrontab(hour=gdelt.hour, minute=gdelt.minute),
               DAILY_EXPIRES.total_seconds()),
-        Entry('intel-backup', ingest.back_up, UtcCrontab(hour=BACKUP_HOUR_UTC, minute=0),
+        Entry('intel-backup', media.back_up, UtcCrontab(hour=BACKUP_HOUR_UTC, minute=0),
               DAILY_EXPIRES.total_seconds()),
         _every('intel-annotate', process.annotate, c.annotate_minutes),
         _every('intel-assign-themes', process.assign_themes, c.assign_minutes),

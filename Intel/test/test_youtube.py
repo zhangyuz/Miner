@@ -87,7 +87,8 @@ class YoutubeTestCase(IntelDbTestCase):
     def round(self, answer=('字幕', 'zh-Hans', False), fallback=SubtitlesNotFound('none'), hours=0.0,
               feed=fixture('empty_feed.xml'), settings=DEFAULTS):
         self.api, self.ytdlp, self.feed = transcript_api(answer), answering(fallback), answering(feed)
-        return run_youtube_round(self.db, settings, self.feed, self.api, self.ytdlp, NOW + timedelta(hours=hours))
+        return run_youtube_round(self.db, settings, self.feed, self.api, self.ytdlp,
+                                 lambda: NOW + timedelta(hours=hours))
 
 
 class ChannelTest(YoutubeTestCase):
@@ -107,7 +108,7 @@ class ChannelTest(YoutubeTestCase):
                 ([b'<html>nope', fixture('channel_feed.xml')], True, 0, [CHANNEL_FAILED_NOTE]),
                 ([ConnectionError('down')] * 2, False, 2, [])):
             result = run_youtube_round(self.db, DEFAULTS, mock.Mock(side_effect=bodies), transcript_api(NOTHING_FOUND),
-                                       answering(SubtitlesNotFound('none')), NOW)
+                                       answering(SubtitlesNotFound('none')), lambda: NOW)
             self.assertEqual((result.ok, len(result.errors), result.skipped), (ok, errors, skipped))
         self.assertEqual(len(find(self.db, YoutubeVideo, {})), 2)
 

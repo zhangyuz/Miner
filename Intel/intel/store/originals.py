@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from pymongo.database import Database
 
+from intel.contracts import Source
 from intel.originals import Original, Reading
 from intel.store.collections import SPECS
 from intel.store.repo import insert_new
@@ -30,8 +31,8 @@ def save_originals(db: Database, originals: Sequence[Original]) -> int:
     def identity(original: Original) -> tuple[str, ...]:
         return tuple(getattr(original, name) for name in _IDENTITY)
     known = {identity(o): o.version for o in _newest(db, {'item_id': {'$in': [o.item_id for o in originals]}})}
-    fresh = [o.model_copy(update={'version': _version(o)}) for o in originals if known.get(identity(o)) != _version(o)]
-    return insert_new(db, fresh)
+    first = {identity(o): o.model_copy(update={'version': _version(o)}) for o in reversed(originals)}
+    return insert_new(db, [o for key, o in first.items() if known.get(key) != o.version])
 
 
 def originals_as_of(db: Database, at: datetime, after: datetime = datetime.min) -> Iterator[Original]:
@@ -39,8 +40,8 @@ def originals_as_of(db: Database, at: datetime, after: datetime = datetime.min) 
     return _newest(db, {'fetched_at': {'$gt': after, '$lte': at}})
 
 
-def record_reading(db: Database, source_key: str, at: datetime) -> None:
-    continued = db[SPECS[Reading].name].update_one(
-        {'source_key': source_key, 'until': {'$gte': at - LONGEST_PAUSE}}, {'$max': {'until': at}})
-    if not continued.matched_count:
-        insert_new(db, [Reading(source_key=source_key, since=at, until=at)])
+def record_reading(db: Database, source: Source, at: datetime, complete: bool = True) -> None:
+    pause = max(LONGEST_PAUSE, 2 * timedelta(minutes=source.fetch_minutes or 0))
+    if not complete or not db[SPECS[Reading].name].find_one_and_update(
+            {'source_key': source.key, 'until': {'$gte': at - pause}}, {'$max': {'until': at}}, sort=[('since', -1)]):
+        insert_new(db, [Reading(source_key=source.key, since=at, until=at)])

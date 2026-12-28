@@ -21,6 +21,7 @@ from intel.config import IntelSettings
 from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, YoutubeStatus,
                              YoutubeVideo, utcnow)
 from intel.fetch import fetch
+from intel.ingest._archive import archive
 from intel.ingest._tally import SourceTally
 from intel.ingest.entries import entry_original, entry_time
 from intel.originals import Original, OriginalPart
@@ -118,17 +119,22 @@ def short_error(exc: BaseException) -> str:
 FeedFetch = Callable[[str], bytes]
 
 
+def _archive_listing(db: Database, entries: list[Any], source: Source, now: datetime, result: RoundResult) -> None:
+    archive(db, entries, lambda entry: [entry_original(entry, source, now, f'yt:{entry.yt_videoid}')], result)
+
+
 def poll_channels(db: Database, sources: list[Source], feed_fetch: FeedFetch,
-                  now: datetime) -> RoundResult:
+                  clock: Callable[[], datetime]) -> RoundResult:
     result = RoundResult()
     tally = SourceTally(CHANNEL_FAILED_NOTE, log)
     for source in sources:
         channel_id = channel_id_of(source)
         try:
             entries = channel_entries(feed_fetch(FEED_URL.format(channel_id=channel_id)))
-            save_originals(db, [entry_original(e, source, now, f'yt:{e.yt_videoid}') for e in entries])
+            now = clock()
+            _archive_listing(db, entries, source, now, result)
             added = insert_new(db, [new_video(e, channel_id, now) for e in entries])
-            record_reading(db, source.key, now)
+            record_reading(db, source, now)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -326,9 +332,10 @@ class _TimeoutSession(requests.Session):
 
 
 def run_youtube_round(db: Database, settings: IntelSettings, feed_fetch: FeedFetch = fetch, transcript_api: Any = None,
-                      ytdlp: YtdlpFetch | None = None, now: datetime | None = None) -> RoundResult:
-    now, sources = now or utcnow(), enabled_sources(db, SourceKind.YOUTUBE)
-    polled = poll_channels(db, sources, feed_fetch, now)
+                      ytdlp: YtdlpFetch | None = None, clock: Callable[[], datetime] | None = None) -> RoundResult:
+    clock = clock or utcnow
+    now, sources = clock(), enabled_sources(db, SourceKind.YOUTUBE)
+    polled = poll_channels(db, sources, feed_fetch, clock)
     api = transcript_api or YouTubeTranscriptApi(http_client=_TimeoutSession(HTTP_TIMEOUT_S))
     transcribed = transcribe_pending(db, settings, sources, api, ytdlp or ytdlp_subtitles, now)
     return RoundResult(ok=polled.ok and transcribed.ok, saved=polled.saved + transcribed.saved,

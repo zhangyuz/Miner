@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from intel.contracts import Source
 from intel.originals import Original, Reading
 from intel.store import SPECS, find, originals_as_of, record_reading, save_originals
 
@@ -48,10 +49,29 @@ class ArchiveTest(IntelDbTestCase):
         self.assertEqual(SPECS[Original].immutable, frozenset(Original.model_fields))
 
 
+    def test_of_entries_with_one_id_the_first_is_followed(self):
+        for minutes in range(3):
+            save_originals(self.db, [original('a', minutes), original('b', minutes)])
+        self.assertEqual([o.text for o in find(self.db, Original, {})], ['a'])
+
+
 class ReadingTest(IntelDbTestCase):
+    def spans(self, minutes, **fields) -> list[tuple[float, float]]:
+        source = Source(key='rss:a', kind='rss', name='a', url='https://a.example', added_at=T, **fields)
+        self.db.intel_reading.delete_many({'source_key': source.key})
+        for minute in minutes:
+            record_reading(self.db, source, T + minute * MINUTE)
+        return [((r.since - T) / MINUTE, (r.until - T) / MINUTE)
+                for r in find(self.db, Reading, {'source_key': source.key}, sort=[('since', 1)])]
+
     def test_a_long_pause_starts_another_span(self):
-        for minutes in (0, 5, 60, 180, 185):
-            record_reading(self.db, 'rss:cnbc', T + minutes * MINUTE)
-        record_reading(self.db, 'rss:wsj', T + 60 * MINUTE)
-        spans = find(self.db, Reading, {'source_key': 'rss:cnbc'}, sort=[('since', 1)])
-        self.assertEqual([((r.since - T) / MINUTE, (r.until - T) / MINUTE) for r in spans], [(0, 60), (180, 185)])
+        record_reading(self.db, Source(key='rss:b', kind='rss', name='b', url='https://b.example', added_at=T), T)
+        self.assertEqual(self.spans((0, 5, 65, 126, 130)), [(0, 65), (126, 130)])
+        self.assertEqual(self.spans((0, 61, 181, 302), fetch_minutes=60), [(0, 181), (302, 302)])
+
+    def test_a_reading_that_skipped_something_starts_another_span(self):
+        source = Source(key='xlist:1', kind='x_list', name='a', added_at=T)
+        for minute, complete in ((0, True), (5, False), (10, True)):
+            record_reading(self.db, source, T + minute * MINUTE, complete)
+        self.assertEqual([((r.since - T) / MINUTE, (r.until - T) / MINUTE)
+                          for r in find(self.db, Reading, {}, sort=[('since', 1)])], [(0, 0), (5, 10)])

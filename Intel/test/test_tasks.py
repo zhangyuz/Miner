@@ -91,7 +91,7 @@ class WorkerTest(unittest.TestCase):
             self.assertLess(task.soft_time_limit, task.time_limit, task.name)
 
     def test_long_work_and_the_health_check_stay_out_of_the_process_queue(self):
-        self.assertEqual([queue_of(t) for t in (media.summarize_videos, media.listen_to_videos, process.check_health)],
+        self.assertEqual([queue_of(t) for t in (media.listen_to_videos, media.back_up, process.check_health)],
                          ['intel_media', 'intel_media', 'intel_ingest'])
         self.assertIn('--concurrency=1 --prefetch-multiplier=1', self.worker('intel_media'))
         self.assertIn('--prefetch-multiplier=1', self.worker('intel_process'))

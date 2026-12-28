@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 from enum import Enum
 from typing import Annotated, Any
 
-from pydantic import Field
+import bson
+from pydantic import Field, field_validator
 
 from intel.contracts import Contract, UtcDatetime
 
@@ -28,6 +30,15 @@ class Original(Contract):
     lang: str = ''
     version: str = ''
     raw: dict[str, Any] = {}
+
+    @field_validator('raw')
+    @classmethod
+    def _storable(cls, raw: dict[str, Any]) -> dict[str, Any]:
+        try:
+            bson.encode(raw)
+        except (OverflowError, ValueError, bson.errors.BSONError):
+            return {'json': json.dumps(raw, default=str)}
+        return raw
 
 
 class Reading(Contract):

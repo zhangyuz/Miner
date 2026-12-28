@@ -16,5 +16,4 @@ collect_x = stage_task('ingest.collect_x', 'x', late('intel.ingest.x:run_x_round
 collect_news = stage_task('ingest.collect_news', 'news', late('intel.ingest.news:run_news_round'), _enrich_new)
 collect_youtube = stage_task('ingest.collect_youtube', 'youtube', late('intel.ingest.youtube:run_youtube_round'),
                              media.chain_new_videos)
-back_up = stage_task('ingest.back_up', 'backup', late('intel.backup:run_backup_round'))
 collect_gdelt = stage_task('ingest.collect_gdelt', 'gdelt', late('intel.scoring.gdelt_breadth:run_gdelt_breadth_round'))

@@ -35,8 +35,10 @@ def entry_time(entry) -> datetime | None:
 
 
 def host_of(url: str) -> str:
-    host = (urlparse(url).hostname or '').lower()
-    return host.removeprefix('www.')
+    try:
+        return (urlparse(url).hostname or '').lower().removeprefix('www.')
+    except ValueError:
+        return ''
 
 
 def entry_id(entry) -> str:

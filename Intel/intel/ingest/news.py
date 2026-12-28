@@ -14,11 +14,12 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, StageState, utcnow
 from intel.fetch import fetch
+from intel.ingest._archive import archive
 from intel.ingest.entries import entry_id, entry_original, entry_time, host_of, plain_text
 from intel.ingest.halts import halt_item, is_halt
 from intel.redact import redact_urls
 from intel.sources import enabled_sources
-from intel.store import get, record_reading, save_items, save_originals, upsert
+from intel.store import get, record_reading, save_items, upsert
 
 MAX_ENTRIES_PER_FEED = 100
 MAX_TITLE_CHARS = 500
@@ -125,28 +126,30 @@ class _FeedTimes:
             'asked': self.asked, 'filled': self.filled, 'failing': self.failing}))
 
 
-def _collect(db: Database, source: Source, body: bytes, times: _FeedTimes) -> int:
+def _collect(db: Database, source: Source, body: bytes, read_at: datetime, times: _FeedTimes,
+             result: RoundResult) -> None:
     parsed = parse_feed(body, source.url)
-    save_originals(db, [entry_original(e, source, times.now, entry_id(e)) for e in parsed.entries])
-    items = entries_to_items(parsed, source, times.now)
-    filled_at = times.now if parsed.entries else times.filled.get(source.key, times.now)
+    archive(db, parsed.entries, lambda entry: [entry_original(entry, source, read_at, entry_id(entry))], result)
+    items = entries_to_items(parsed, source, read_at)
+    filled_at = read_at if parsed.entries else times.filled.get(source.key, read_at)
     times.filled[source.key] = filled_at
-    if times.now - filled_at > _stale_after(source):
+    if read_at - filled_at > _stale_after(source):
         raise ValueError(f'no entries since {filled_at:%Y-%m-%d %H:%M} UTC')
-    record_reading(db, source.key, times.now)
-    return save_items(db, items)
+    record_reading(db, source, read_at)
+    result.saved += save_items(db, items)
 
 
 def run_news_round(db: Database, settings: IntelSettings, fetch: Callable[[str], bytes] = fetch,
-                   now: datetime | None = None) -> RoundResult:
-    result, errors = RoundResult(), {}
+                   clock: Callable[[], datetime] | None = None) -> RoundResult:
+    result, errors, clock = RoundResult(), {}, clock or utcnow
     sources = enabled_sources(db, SourceKind.RSS)
-    times = _FeedTimes(db, [s.key for s in sources], now or utcnow())
+    times = _FeedTimes(db, [s.key for s in sources], clock())
     due = [s for s in sources if times.due(s, timedelta(minutes=settings.cadence.news_minutes))]
     for source in due:
         times.asked[source.key] = times.now
         try:
-            result.saved += _collect(db, source, fetch(source.url), times)
+            body = fetch(source.url)
+            _collect(db, source, body, clock(), times, result)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught

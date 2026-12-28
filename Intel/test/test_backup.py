@@ -52,9 +52,33 @@ class BackupTest(IntelDbTestCase):
     def test_a_damaged_copy_fails_and_replaces_nothing(self):
         self.run_at()
         kept = (self.folder / '2026-12-28' / 'intel_original.bson.gz').read_bytes()
-        with mock.patch.object(backup, '_documents_in', return_value=1), self.assertRaisesRegex(ValueError, 'read back'):
+        with mock.patch.object(backup, '_documents_in', return_value=1), \
+                self.assertRaisesRegex(ValueError, 'read back'):
             self.run_at()
         self.assertEqual((self.folder / '2026-12-28' / 'intel_original.bson.gz').read_bytes(), kept)
+
+    def test_a_crash_while_a_night_is_replaced_loses_no_copy(self):
+        self.run_at()
+        rename = Path.rename
+
+        def killed_before_the_new_night(path, target):
+            if path.name == 'unfinished':
+                raise OSError('killed')
+            return rename(path, target)
+        with mock.patch.object(Path, 'rename', killed_before_the_new_night), self.assertRaises(OSError):
+            self.run_at()
+        self.assertTrue((self.folder / 'replaced' / 'intel_original.bson.gz').exists())
+        for _ in range(2):
+            self.assertTrue(self.run_at().ok)
+            self.assertEqual({p.name for p in self.folder.iterdir()}, {'2026-12-28'})
+
+    def test_a_failed_copy_gives_its_space_back(self):
+        (self.folder / '2026-02-02').write_text('a file, not a night')
+        with mock.patch.object(backup, '_copy', side_effect=OSError('disk full')), self.assertRaises(OSError):
+            self.run_at()
+        self.assertEqual({p.name for p in self.folder.iterdir()}, {'2026-02-02'})
+        self.assertTrue(self.run_at().ok)
+        self.assertEqual({p.name for p in self.folder.iterdir()}, {'2026-02-02', '2026-12-28'})
 
     def test_without_the_mounted_folder_nothing_is_written(self):
         with self.assertRaises(FileNotFoundError):

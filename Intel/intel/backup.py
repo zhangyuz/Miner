@@ -37,18 +37,24 @@ def _copy(db: Database, name: str, folder: Path) -> int:
 def _remove_old(folder: Path, now: datetime) -> None:
     oldest = f'{now - timedelta(days=KEPT_DAYS):%Y-%m-%d}'
     for night in folder.iterdir():
-        if _NIGHT.fullmatch(night.name) and night.name < oldest and not night.name.endswith('-01'):
+        if night.is_dir() and _NIGHT.fullmatch(night.name) and night.name < oldest and not night.name.endswith('-01'):
             shutil.rmtree(night)
 
 
 def run_backup_round(db: Database, _settings: IntelSettings, folder: Path = BACKUP_DIR,
                      now: datetime | None = None) -> RoundResult:
     now = now or utcnow()
-    night, unfinished = folder / f'{now:%Y-%m-%d}', folder / 'unfinished'
+    night, unfinished, replaced = (folder / name for name in (f'{now:%Y-%m-%d}', 'unfinished', 'replaced'))
     shutil.rmtree(unfinished, ignore_errors=True)
     unfinished.mkdir()
-    saved = sum(_copy(db, spec.name, unfinished) for spec in SPECS.values())
-    shutil.rmtree(night, ignore_errors=True)
-    unfinished.rename(night)
+    try:
+        saved = sum(_copy(db, spec.name, unfinished) for spec in SPECS.values())
+        if night.exists():
+            shutil.rmtree(replaced, ignore_errors=True)
+            night.rename(replaced)
+        unfinished.rename(night)
+    finally:
+        shutil.rmtree(unfinished, ignore_errors=True)
+    shutil.rmtree(replaced, ignore_errors=True)
     _remove_old(folder, now)
     return RoundResult(saved=saved)

@@ -21,6 +21,9 @@ from pymongo import MongoClient
 
 from intel.store import ensure_indexes
 
+# Outside Docker the Celery settings point at the production RabbitMQ: a task that a test forgot to patch would go there.
+os.environ['CELERY_BROKER_URL'] = 'amqp://a-test-must-not-publish.invalid//'
+
 DEFAULT_URI = 'mongodb://127.0.0.1:27028'
 _PREFIX = 'intel_test_'
 _GENERATED = re.compile(rf'{_PREFIX}[0-9a-f]{{32}}\Z')

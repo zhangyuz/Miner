@@ -225,7 +225,7 @@ class World:
 
     def _patches(self) -> list:
         from intel.ingest import news, x, x_query, youtube
-        from intel.tasks import _resources, _stage, ingest, process
+        from intel.tasks import _resources, _stage, ingest, media, process
         transcripts = corpus._Transcripts(corpus._json(corpus.manifest()['transcripts']))
 
         class Transcripts:
@@ -266,6 +266,8 @@ class World:
             patch.object(process.enrich, 'apply_async', lambda **k: self.chained.append(process.enrich)),
             patch.object(process.annotate, 'apply_async', lambda **k: self.chained.append(process.annotate)),
             patch.object(process.close_report, 'apply_async', lambda **k: self.chained.append(process.close_report)),
+            patch.object(media.summarize_videos, 'apply_async',
+                         lambda **k: self.chained.append(media.summarize_videos)),
         ]
 
     def _feeds(self) -> dict[str, str]:

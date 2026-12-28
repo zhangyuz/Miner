@@ -13,13 +13,14 @@ from unittest import mock
 
 from celery.exceptions import SoftTimeLimitExceeded
 from twscrape import AccountsPool, Media, MediaPhoto, MediaVideo, NoAccountError, TextLink, Tweet, User
+from twscrape.models import parse_tweets
 from twscrape.queue_client import AbortReqError
 
 from intel.config import DEFAULTS
 from intel.contracts import Item, Source, XAuthor
 from intel.ingest import x
 from intel.ingest.x import (ACCOUNT_ENTRY_NOTE, DISABLED, LIST_FAILED_NOTE, TWEET_SKIPPED_NOTE, collect_list, make_api,
-                            parse_accounts, run_x_round, sync_accounts, tweet_authors, tweet_to_items)
+                            parse_accounts, run_x_round, sync_accounts, tweet_authors, tweet_originals, tweet_to_items)
 from intel.ingest.x_query import OPERATION, PINNED, query_id_in_use
 from intel.originals import Original, Reading
 from intel.store import find, get, upsert
@@ -63,12 +64,8 @@ class FakeApi:
         self.asked: list[tuple[str, str]] = []
         self.pages_read, self.closed = 0, False
 
-    async def list_timeline_raw(self, list_id: int):
-        async with aclosing(self._read(str(list_id), PINNED)) as pages:
-            async for page in pages:
-                yield page
-
-    async def _gql_items(self, op: str, kv: dict, toggles=None):
+    async def _gql_items(self, op: str, kv: dict, toggles):
+        assert toggles == {'withArticleRichContentState': True}
         async with aclosing(self._read(kv['listId'], op.split('/')[0])) as pages:
             async for page in pages:
                 yield page
@@ -108,6 +105,16 @@ class MappingTest(unittest.TestCase):
                          (['https://example.com/a'], ['https://pbs.example/p1.jpg'], datetime(2026, 12, 11, 14, 30),
                           NOW,
                           [FIRST], 'tweet 200', 'https://x.com/Synth_Beta/status/200'))
+
+    def test_an_article_is_kept_in_full(self):
+        blocks = [{'text': '第一段'}, {'type': 'atomic', 'text': ' '}, {'text': '第二段'}]
+        article = {'rest_id': '9', 'title': '标题', 'preview_text': '开头'}
+        for content, text in (({'content_state': {'blocks': blocks}}, '第一段\n第二段'), ({}, '开头')):
+            entry = {**gql.tweet(5), 'article': {'article_results': {'result': {**article, **content}}}}
+            parsed, = parse_tweets(gql.page([gql.entry(entry)]))
+            item, original = *tweet_to_items(parsed, FIRST, FIRST_KEY, NOW), *tweet_originals(parsed, FIRST_KEY, NOW)
+            for got in (item, original):
+                self.assertEqual((got.title, got.text), ('标题', f'synthetic tweet 5\n\n{text}'))
 
     def test_an_author_without_a_profile_is_not_kept_as_one(self):
         placeholder = tweet(100, user('Synth_Gamma', followers=0, avatar=''))

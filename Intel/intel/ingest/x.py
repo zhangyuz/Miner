@@ -58,6 +58,15 @@ def _handle(tweet: Tweet) -> str:
     return (tweet.user.username or '').lower() if tweet.user else ''
 
 
+def _written(tweet: Tweet) -> dict[str, str]:
+    article = tweet.article
+    if article is None:
+        return {'text': tweet.rawContent or ''}
+    blocks = article.contentState.blocks if article.contentState else []
+    body = '\n'.join(b.text for b in blocks if b.text.strip()) or article.previewText
+    return {'title': article.title, 'text': f'{tweet.rawContent}\n\n{body}'.strip()}
+
+
 def _with_originals(tweet: Tweet) -> list[Tweet]:
     out: list[Tweet] = []
     seen: set[str] = set()
@@ -77,7 +86,7 @@ def _item(tweet: Tweet, list_id: str, list_key: str, now: datetime) -> Item:
     return Item(
         item_id=f'x:{tweet.id_str}', kind=ItemKind.TWEET,
         source_key=f'x:{author}' if author else list_key, author=author,
-        published_at=tweet.date, fetched_at=now, text=tweet.rawContent or '', url=tweet.url or '',
+        published_at=tweet.date, fetched_at=now, url=tweet.url or '', **_written(tweet),
         links=list(dict.fromkeys(link.url for link in tweet.links or [] if link.url)),
         media=list(dict.fromkeys(p.url for p in (tweet.media.photos if tweet.media else [])
                                  if p.url)),
@@ -93,7 +102,7 @@ def tweet_to_items(tweet: Tweet, list_id: str, list_key: str, now: datetime) -> 
 def tweet_originals(tweet: Tweet, list_key: str, now: datetime) -> list[Original]:
     return [Original(item_id=f'x:{t.id_str}', source_key=f'x:{_handle(t)}' if _handle(t) else list_key, fetched_at=now,
                      published_at=t.date, author_id=t.user.id_str, author=_handle(t),
-                     author_name=t.user.displayname or '', text=t.rawContent or '', url=t.url or '', lang=t.lang or '',
+                     author_name=t.user.displayname or '', url=t.url or '', lang=t.lang or '', **_written(t),
                      raw={k: v for k, v in t.dict().items() if k not in ('retweetedTweet', 'quotedTweet')})
             for t in _with_originals(tweet)]
 

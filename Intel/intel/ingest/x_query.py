@@ -21,7 +21,7 @@ PINNED = twscrape_api.OP_ListLatestTweetsTimeline.split('/')[0]
 STATE_NAME = 'x_query_id'
 
 _QUERY_ID = re.compile(r'[A-Za-z0-9_-]{16,40}')
-_TOGGLES = {'withArticleRichContentState': False}
+_WITH_ARTICLE_TEXT = {'withArticleRichContentState': True}
 
 Fetch = Callable[[str], bytes]
 
@@ -68,7 +68,5 @@ def is_refused(exc: BaseException) -> bool:
 
 
 def list_pages(api, list_id: int, query_id: str):
-    if query_id == PINNED:
-        return api.list_timeline_raw(list_id)
     return api._gql_items(f'{query_id}/{OPERATION}', {'listId': str(list_id), 'count': 20},
-                          toggles=_TOGGLES)  # pylint: disable=protected-access
+                          toggles=_WITH_ARTICLE_TEXT)  # pylint: disable=protected-access

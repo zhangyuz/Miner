@@ -40,8 +40,10 @@ class MirrorTest(unittest.TestCase):
     def test_the_disk_keeps_two_weeks_before_the_newest_night_and_every_first_of_a_month(self):
         for name in ('2026-11-01', '2026-12-13', '2026-12-14'):
             self.add_night(self.disk / 'intel-nightly', name)
-        self.mirror()
-        self.assertEqual(self.nights(), {'2026-11-01', '2026-12-14', '2026-12-28'})
+        self.add_night(self.source, '2026-12-20')
+        for _ in range(2):
+            self.mirror()
+            self.assertEqual(self.nights(), {'2026-11-01', '2026-12-14', '2026-12-20', '2026-12-28'})
 
     def test_without_any_backup_nothing_goes(self):
         self.add_night(self.disk / 'intel-nightly', '2026-10-02')

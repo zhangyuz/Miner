@@ -329,6 +329,12 @@ class _Transcripts:
         return SimpleNamespace(find_transcript=find_transcript)
 
 
+def without_speech(settings):
+    """The corpus has no sound: its videos wait for their subtitles, however late."""
+    speech = settings.youtube.speech.model_copy(update={'enabled': False})
+    return settings.model_copy(update={'youtube': settings.youtube.model_copy(update={'speech': speech})})
+
+
 class TestYoutubeReplay(IntelDbTestCase):
     def test_states_follow_the_key(self):
         insert_new(self.db, [s for s in sources().values() if s.kind == 'youtube'])
@@ -338,11 +344,12 @@ class TestYoutubeReplay(IntelDbTestCase):
             raise SubtitlesNotFound('no subtitles')
 
         first: dict[str, str] = {}
+        settings = without_speech(DEFAULTS)
         for rnd in manifest()['rounds']:
             api.now = _at(rnd['at'])
             urls = {DEFAULTS.youtube.feed_url.format(channel_id=c): CORPUS / rel
                     for c, rel in rnd['youtube'].items()}
-            run_youtube_round(self.db, DEFAULTS, feed_fetch=lambda url: urls[url].read_bytes(),
+            run_youtube_round(self.db, settings, feed_fetch=lambda url: urls[url].read_bytes(),
                               transcript_api=api, ytdlp=no_subs, now=api.now)
             for item in find(self.db, Item, {'kind': 'video'}):
                 first.setdefault(item.item_id.removeprefix('yt:'), rnd['id'])

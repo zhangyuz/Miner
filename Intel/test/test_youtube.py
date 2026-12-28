@@ -34,6 +34,7 @@ NOW = datetime(2026, 12, 13, 17, 0)
 CFG = DEFAULTS.youtube
 ZH = CFG.language_sets['zh']
 EN = CFG.language_sets['en']
+NOT_LISTENING = CFG.model_copy(update={'speech': CFG.speech.model_copy(update={'enabled': False})})
 
 
 def fixture(name: str) -> bytes:
@@ -358,11 +359,11 @@ class TranscribeTest(IntelDbTestCase):
         seed_video(self.db, 'vidOld', t0 - timedelta(hours=29))
         api = FakeApi(no_transcript)
         ytdlp = FakeYtdlp(raise_(SubtitlesNotFound('no subtitles')))
-        first = self.run_round(api, ytdlp, now=t0 + timedelta(hours=1))
+        first = self.run_round(api, ytdlp, now=t0 + timedelta(hours=1), cfg=NOT_LISTENING)
         self.assertTrue(first.ok, first.errors)
         old = self.video('vidOld')                    # 30 h old but only 1 attempt: keep trying
         self.assertEqual((old.status, old.attempts), (YoutubeStatus.PENDING, 1))
-        self.run_round(api, ytdlp, now=t0 + timedelta(hours=2))
+        self.run_round(api, ytdlp, now=t0 + timedelta(hours=2), cfg=NOT_LISTENING)
         new = self.video('vidNew')
         self.assertEqual((new.status, new.attempts), (YoutubeStatus.PENDING, 2))
         self.assertEqual(new.last_attempt_at, t0 + timedelta(hours=2))
@@ -370,21 +371,21 @@ class TranscribeTest(IntelDbTestCase):
         self.assertIn('SubtitlesNotFound', new.last_error)
         self.assertLessEqual(len(new.last_error), CFG.error_max_chars)
         self.assertEqual(self.items(), [])
-        result = self.run_round(api, ytdlp, now=t0 + timedelta(hours=25))
+        result = self.run_round(api, ytdlp, now=t0 + timedelta(hours=CFG.give_up_hours), cfg=NOT_LISTENING)
         self.assertEqual(result.saved, 2)
         new = self.video('vidNew')
         self.assertEqual((new.status, new.attempts), (YoutubeStatus.NO_TRANSCRIPT, 3))
         items = {i.item_id: i for i in self.items()}
         self.assertEqual(items['yt:vidNew'].text, 'about vidNew')
         self.assertEqual(items['yt:vidNew'].lang, '')
-        self.run_round(api, ytdlp, now=t0 + timedelta(hours=26))
+        self.run_round(api, ytdlp, now=t0 + timedelta(hours=26), cfg=NOT_LISTENING)
         self.assertEqual(len(api.calls), 6)           # given-up videos are not retried
 
     def test_text_falls_back_to_title_without_description(self):
         seed_video(self.db, 'vidA', NOW - timedelta(days=3), attempts=2,
                    last_attempt_at=NOW - timedelta(hours=1))
         self.db.intel_youtube.update_one({'video_id': 'vidA'}, {'$set': {'description': ''}})
-        self.run_round(FakeApi(no_transcript), FakeYtdlp(raise_(SubtitlesNotFound('none'))))
+        self.run_round(FakeApi(no_transcript), FakeYtdlp(raise_(SubtitlesNotFound('none'))), cfg=NOT_LISTENING)
         self.assertEqual(self.items()[0].text, 'title vidA')
 
     def test_blocked_stops_round_without_counting(self):
@@ -644,6 +645,7 @@ class LibraryAdaptersTest(unittest.TestCase):
             'download wrapping transport': DownloadError(
                 'ERROR: timed out', (TransportError, TransportError('timed out'), None)),
             'extractor 503': wrapped(ydl_http_error(503)),
+            'extractor 500': wrapped(ydl_http_error(500)),
         }
         for name, exc in transient.items():
             with self.subTest(name), self.assertRaises(YoutubeUnavailable):

@@ -49,12 +49,6 @@ def _chain_enrich(db: Database, settings: IntelSettings, result: RoundResult) ->
         process.enrich.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
 
 
-def _chain_videos(db: Database, settings: IntelSettings, result: RoundResult) -> None:
-    _chain_enrich(db, settings, result)
-    if result.saved > 0:
-        media.summarize_videos.apply_async(expires=settings.runtime.chain_expires_minutes * 60)
-
-
 def _collect(name: str, fn: Round) -> bool | None:
     return outcome(run_stage(name, fn, then=_chain_enrich))
 
@@ -71,7 +65,7 @@ def collect_news() -> bool | None:
 
 @app.task(ignore_result=True, **time_limits('youtube'))
 def collect_youtube() -> bool | None:
-    return outcome(run_stage('youtube', run_youtube_round, then=_chain_videos))
+    return outcome(run_stage('youtube', run_youtube_round, then=media.chain_new_videos))
 
 
 @app.task(ignore_result=True, **time_limits('gdelt'))

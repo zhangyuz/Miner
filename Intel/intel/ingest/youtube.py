@@ -2,9 +2,10 @@
 
 A round (``run_youtube_round``) polls every enabled ``youtube`` source's RSS feed and records
 new videos as ``YoutubeVideo`` (pending), then works on a few pending videos: transcript via
-youtube-transcript-api, yt-dlp auto-subtitles as fallback when the first finds none. A video
-gets its ``yt:<video_id>`` item only once its state is final (transcribed / no_transcript),
-because items are append-only and could never receive a later transcript.
+youtube-transcript-api, yt-dlp auto-subtitles as fallback when the first finds none. A video still
+without subtitles after ``speech.wait_hours`` is handed to speech recognition (``to_listen``,
+``intel.ingest.listening``). A video gets its ``yt:<video_id>`` item only once its state is final
+(transcribed / no_transcript), because items are append-only and could never receive a later transcript.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from youtube_transcript_api import (CouldNotRetrieveTranscript, NoTranscriptFoun
                                     TranscriptsDisabled, VideoUnplayable, YouTubeRequestFailed,
                                     YouTubeTranscriptApi)
 
-from intel.config.defaults import IntelSettings, YoutubeCfg
+from intel.config.defaults import IntelSettings, SpeechCfg, YoutubeCfg
 from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, YoutubeStatus,
                              YoutubeVideo, utcnow)
 from intel.ingest._tally import SourceTally
@@ -218,7 +219,7 @@ def _causes(exc: BaseException):
                  getattr(cur, 'cause', None), cur.__cause__, cur.__context__]
 
 
-def _ytdlp_transient(exc: BaseException) -> bool:
+def ytdlp_transient(exc: BaseException) -> bool:
     """A yt-dlp network failure or HTTP 5xx anywhere in the error chain."""
     # pylint: disable-next=import-outside-toplevel
     from yt_dlp.networking.exceptions import HTTPError, TransportError
@@ -251,7 +252,7 @@ def ytdlp_subtitles(video_id: str, languages: list[str], cfg: YoutubeCfg) -> Tra
         msg = short_error(exc, cfg.error_max_chars)
         if any(marker in str(exc) for marker in cfg.ytdlp_block_markers):
             raise SubtitlesBlocked(msg) from exc
-        if _ytdlp_transient(exc):
+        if ytdlp_transient(exc):
             raise YoutubeUnavailable(msg) from exc
         raise SubtitlesNotFound(msg) from exc
     if not text:
@@ -282,7 +283,7 @@ def video_item(video: YoutubeVideo, source: Source, fetched_at: datetime) -> Ite
                 lang=video.transcript_lang.split('-')[0].lower() if video.transcript else '')
 
 
-def _finish(db: Database, video: YoutubeVideo, source: Source, **fields) -> int:
+def finish_video(db: Database, video: YoutubeVideo, source: Source, **fields) -> int:
     """Item first, then the state: a crash in between only repeats an idempotent item write.
     The item's ``fetched_at`` is the save time, not the round start (pollers)."""
     final = video.model_copy(update=fields)
@@ -291,13 +292,19 @@ def _finish(db: Database, video: YoutubeVideo, source: Source, **fields) -> int:
     return saved
 
 
+def _worth_listening(cfg: SpeechCfg, age: timedelta) -> bool:
+    return cfg.enabled and timedelta(hours=cfg.wait_hours) <= age <= timedelta(days=cfg.max_age_days)
+
+
 def _missed(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Source, now: datetime,
             error: str) -> int:
     attempts = video.attempts + 1
     fields = {'attempts': attempts, 'last_attempt_at': now, 'last_error': error}
-    if attempts >= cfg.min_attempts and now - video.published_at >= timedelta(
+    if _worth_listening(cfg.speech, now - video.published_at):
+        fields['status'] = YoutubeStatus.TO_LISTEN
+    elif attempts >= cfg.min_attempts and now - video.published_at >= timedelta(
             hours=cfg.give_up_hours):
-        return _finish(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
+        return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
     return 0
 
@@ -307,7 +314,7 @@ def _unplayable(db: Database, cfg: YoutubeCfg, video: YoutubeVideo, source: Sour
     """Not yet airing (or private): note it, count no attempt; give up after days."""
     fields = {'last_attempt_at': now, 'last_error': error}
     if now - video.published_at >= timedelta(days=cfg.unplayable_give_up_days):
-        return _finish(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
+        return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT, **fields)
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, **fields)
     return 0
 
@@ -351,7 +358,7 @@ def transcribe_pending(db: Database, cfg: YoutubeCfg, sources: list[Source], tra
             _note_once(result, TRANSCRIPT_FAILED_NOTE)
             write = partial(_missed, db, cfg, video, source, now, error)
         else:
-            write = partial(_finish, db, video, source, status=YoutubeStatus.TRANSCRIBED,
+            write = partial(finish_video, db, video, source, status=YoutubeStatus.TRANSCRIBED,
                             transcript=got.text[:cfg.transcript_max_chars],
                             transcript_lang=got.lang, transcript_generated=got.generated,
                             attempts=video.attempts + 1, last_attempt_at=now, last_error='')

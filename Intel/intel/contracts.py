@@ -107,6 +107,7 @@ class AlertKind(StrEnum):
 
 class YoutubeStatus(StrEnum):
     PENDING = 'pending'
+    TO_LISTEN = 'to_listen'
     TRANSCRIBED = 'transcribed'
     NO_TRANSCRIPT = 'no_transcript'
 
@@ -287,7 +288,8 @@ class VideoView(Contract):
 
 class YoutubeVideo(Contract):
     """``summary_*``: the Chinese summary of the transcript (``intel.process.videos``), complete once ``summarized_at``
-    is set."""
+    is set. ``listen_*``: speech recognition (``intel.ingest.listening``); ``listen_refused_at``: YouTube refused the
+    audio."""
     video_id: str
     channel_id: str
     title: str
@@ -306,6 +308,8 @@ class YoutubeVideo(Contract):
     attempts: int = 0
     last_attempt_at: UtcDatetime | None = None
     last_error: str = ''
+    listen_attempts: int = 0
+    listen_refused_at: UtcDatetime | None = None
 
 
 class Story(Contract):

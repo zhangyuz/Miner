@@ -78,7 +78,7 @@ class StoreTest(IntelDbTestCase):
         self.assertEqual(set(SPECS), stored)
         self.assertEqual(set(SAMPLES), stored)
         nested = {'Contract', 'Annotation', 'TickerMention', 'BasketMember', 'LineageEvent',
-                  'AlertUpdate'}
+                  'AlertUpdate', 'VideoView'}
         declared = {name for name, obj in inspect.getmembers(contracts, inspect.isclass)
                     if issubclass(obj, BaseModel) and obj.__module__ == contracts.__name__}
         self.assertEqual(declared - nested, {m.__name__ for m in stored})

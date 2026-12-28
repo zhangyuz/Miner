@@ -215,11 +215,21 @@ class RoutingTest(unittest.TestCase):
 
     def test_long_video_work_has_a_worker_of_its_own(self):
         """A summary takes minutes: neither the collectors nor breaking news may wait behind it."""
-        self.assertEqual(queue_of(media.summarize_videos.name), 'intel_media')
+        for task in (media.summarize_videos, media.listen_to_videos):
+            self.assertEqual(queue_of(task.name), 'intel_media')
         entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
-        worker = re.search(r'celery --app=intel worker -Q intel_media[^&]*', entry).group(0)
+        worker = re.search(r'^.*celery --app=intel worker -Q intel_media[^&]*', entry, re.M).group(0)
         self.assertIn('--concurrency=1 --prefetch-multiplier=1', worker)
-        self.assertIn('intel-video-summaries', {e.name for e in build_schedules(DEFAULTS)})
+
+    def test_the_speech_models_memory_and_cpu_do_not_stay_in_the_way(self):
+        entry = (REPO / 'Deploy' / 'intel' / 'docker_entry.sh').read_text()
+        worker = re.search(r'^.*celery --app=intel worker -Q intel_media[^&]*', entry, re.M).group(0)
+        self.assertIn('--max-tasks-per-child=1', worker)
+        self.assertTrue(worker.startswith('nice -n 10 '), worker)
+
+    def test_summaries_come_before_the_next_long_recognition(self):
+        names = [e.name for e in build_schedules(DEFAULTS)]
+        self.assertLess(names.index('intel-video-summaries'), names.index('intel-video-speech'))
 
     def test_health_check_runs_outside_the_queue_it_watches(self):
         """A wedged or backlogged intel_process worker must not hold up the check that reports it."""
@@ -433,6 +443,20 @@ class StageRunnerTest(IntelDbTestCase):
                 ingest.collect_youtube()
             self.assertEqual(enrich.call_args_list, summarize.call_args_list)
             self.assertEqual(summarize.call_args_list, [call(expires=600)] * chained)
+
+    def test_a_video_that_was_listened_to_is_enriched_and_summarized_right_away(self):
+        with patch('intel.tasks._stage.stage_db', return_value=self.db), \
+                patch.object(media, 'run_video_speech', return_value=RoundResult(saved=1)), \
+                patch.object(process.enrich, 'apply_async') as enrich, \
+                patch.object(media.summarize_videos, 'apply_async') as summarize:
+            self.assertTrue(media.listen_to_videos())
+        enrich.assert_called_once_with(expires=600)
+        summarize.assert_called_once_with(expires=600)
+
+    def test_the_speech_task_runs_its_stage(self):
+        with patch('intel.tasks._stage.stage_db', return_value=self.db):
+            self.assertTrue(media.listen_to_videos())
+        self.assertIsNotNone(get(self.db, StageState, name='video_speech').last_ok_at)
 
     def test_the_summary_task_runs_its_stage(self):
         with patch('intel.tasks._stage.stage_db', return_value=self.db), \

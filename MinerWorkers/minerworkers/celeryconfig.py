@@ -1,5 +1,6 @@
 """Celery settings of every Miner worker. ``task_routes`` patterns match in order, so the catch-all
-``intel.*`` comes after the specific intel routes."""
+``intel.*`` comes after the specific intel routes. ``x-consumer-timeout``: RabbitMQ closes a connection that leaves a
+message unacknowledged for 30 minutes, and a worker holds its next message while it works on a longer task."""
 from detonator import is_in_docker
 from kombu import Queue
 
@@ -27,7 +28,7 @@ task_queues = (
     Queue('maintainer'),
     Queue('intel_ingest'),
     Queue('intel_process'),
-    Queue('intel_media'),
+    Queue('intel_media', queue_arguments={'x-consumer-timeout': 3 * 3600 * 1000}),
 )
 
 task_routes = {

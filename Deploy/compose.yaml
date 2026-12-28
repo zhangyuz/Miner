@@ -243,7 +243,7 @@ services:
     ports:
       - "127.0.0.1:80:80"
 
-  # Market intel (Intel/). Native arm64, its own two workers + beat (Deploy/intel/docker_entry.sh).
+  # Market intel (Intel/). Native arm64, its own three workers + beat (Deploy/intel/docker_entry.sh).
   # Profile "intel": the main `up` of deploy.sh never builds or starts it; deploy.sh runs a
   # separate, non-fatal step. May be (re)deployed any time, independently of the daily chain:
   #   cd Deploy && docker compose --env-file "$MINER_ENV" --profile intel up -d --build --no-deps intel qdrant
@@ -256,13 +256,12 @@ services:
     restart: unless-stopped
     container_name: miner-intel
     hostname: miner-intel
-    # Measured 2026-12-14 on a full synthetic day (6000 items, 2M-char transcripts): anonymous
-    # memory peaks ~2.7 GB at model load and holds ~2.6 GB; ingest collectors were idle then.
-    mem_limit: 3584m
+    # Embedding holds ~2.7 GB all the time; speech recognition adds up to ~2 GB while it listens to a video.
+    mem_limit: 5632m
     deploy:
       resources:
         limits:
-          memory: 3584M
+          memory: 5632M
     stop_grace_period: 60s
     depends_on:
       redis:
@@ -293,7 +292,7 @@ services:
       - TWS_TELEMETRY=0                                          # twscrape: no usage telemetry
     volumes:
       - intel-data:/home/miner/intel        # beat schedule, X account pool, GDELT cache
-      - intel-models:/home/miner/models     # embedding model cache (downloaded on first use)
+      - intel-models:/home/miner/models     # embedding and speech model cache (downloaded on first use)
     # Workers and beat log to stdout (`docker logs miner-intel`), capped here.
     logging:
       driver: json-file

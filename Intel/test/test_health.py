@@ -156,7 +156,7 @@ class HealthTest(IntelDbTestCase):
         names = {s.name for s in find(self.db, StageState, {})}
         self.assertEqual(names, {'x', 'news', 'youtube', 'enrich', 'annotate', 'assign_themes', 'discover_themes',
                                  'discord_posts', 'gdelt', 'theme_metrics', 'after_close', 'grade_calls',
-                                 'premarket_brief', 'close_report'})
+                                 'premarket_brief', 'close_report', 'video_summaries', 'video_speech'})
 
     def test_the_bot_is_watched_only_while_discord_is_switched_on(self):
         long_silent = minutes(DEFAULTS.health.stale_minutes.discord_bot + 1)

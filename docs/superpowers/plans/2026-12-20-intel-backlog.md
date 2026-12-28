@@ -1,8 +1,8 @@
 # Intel: remaining work (2026-12-20)
 
 State (2026-12-27): everything built is merged into the local branch `intel`; the reviews are approved. `miner-intel`
-and Qdrant run in production since 2026-12-27, from `b0a518502d`. With the next image: `intel.sources seed` (official
-feeds), then `fetch-every rss:reuters_markets 15` and `fetch-every rss:reuters_business 15`, which seeding leaves alone.
+and Qdrant run in production, since 2026-12-27 18:52 ET from `709f96489b`. The next image brings full video summaries
+and speech recognition; it needs the container's new memory limit (5.5 GB), so recreate it from `compose.yaml`.
 
 ## Order
 1. Done: Codex review of the whole branch, Critical and Important findings fixed.
@@ -10,10 +10,10 @@ feeds), then `fetch-every rss:reuters_markets 15` and `fetch-every rss:reuters_b
 3. Done: R1 deploy (2026-12-27).
 4. Done: last Epic (WP8.2, WP7.2), the X query id batch, the Epics `intel-ready` and `intel-sources`, and two batches of
    minors (`intel-tail`, `intel-minors`). The minors below are open.
-5. Video summaries: nothing writes `YoutubeVideo.summary_zh`, so the purpose `video_summary` (its model, daily cap and
-   the brief's preference for a long summary) is unused. A video gets only the annotation: one sentence from the first
-   `annotate.max_text_chars` (6000) characters of its transcript. Some channels publish no subtitles at all (three of
-   the owner's first six), so there is no transcript to read.
+5. Done: Epic YouTube content (full video summaries; speech recognition of videos without subtitles; the minors of
+   `intel-sources`). Trial of 2026-12-27: Whisper `small` made 3.4 to 3.8 % character errors against the human subtitles
+   of a 20 minute video, in 7 to 11 minutes with at most 2.1 GB; the larger `turbo` was no better on two minutes and
+   needed more than 3 GB for the whole video. A summary cost 0.04 to 0.12 USD.
 6. Final independent review (our own reviewer), then R2 deploy (owner approval).
 
 ## Replay
@@ -90,6 +90,8 @@ Postponed (minor):
 - `gdelt_breadth`: an outage that looks like a rejected query for every theme (a 404, or plain text instead of JSON)
   is noted for the first `attention.gdelt_failed_runs_noted` runs only, and its days are stored as None. A second run
   on one day that asks only themes that always fail ends as failed.
+- Speech recognition cuts the audio every `youtube.speech.chunk_minutes` (5), wherever that falls: a word can be lost
+  at each cut.
 - USTR: the text of an entry begins with its title, the name of the editor and the date.
 - Heavy item reads need projections; `ann` index; poison-pill counter; Mongo retention; Qdrant size in health.
 - Duplicate `story.breaking_*` settings; WP3.2 `title_zh` / `duplicate_of` LLM fields.

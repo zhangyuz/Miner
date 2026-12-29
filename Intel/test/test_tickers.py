@@ -176,6 +176,16 @@ class LinkerTest(unittest.TestCase):
             with self.subTest(raw):
                 self.assertEqual(name_forms(raw)[0][0], expected)
 
+    def test_a_word_that_is_also_a_company_needs_more_than_its_capitals(self):
+        linker = build_dictionary(universe_rows() + [{'ticker': 'TTRX', 'name': 'Turn Therapeutics Inc.'},
+                                                     {'ticker': 'HAS', 'name': 'Hasbro, Inc.'}])
+        for text, expected in {'European Gas Prices Rise as Weather Set to Turn Colder': [],
+                               'FRAUD HAS NO TIME LIMIT!\nThe finished report is still classified.': [],
+                               'Turn Therapeutics files': ['TTRX'], 'Hasbro beats': ['HAS'],
+                               '$TTRX and $HAS rally': ['TTRX', 'HAS']}.items():
+            with self.subTest(text=text):
+                self.assertEqual(symbols(linker, text), expected)
+
     def test_shouting_disables_case_dependent_names(self):
         self.check({'BREAKING: APPLE TO ACQUIRE PERPLEXITY': [],
                     'BREAKING: NVDA AND AMD HALTED AFTER HEADLINE': [],

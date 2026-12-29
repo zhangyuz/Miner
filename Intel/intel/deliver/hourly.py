@@ -10,9 +10,9 @@ from pydantic import Field
 from intel.contracts import EventType, Item
 from intel.deliver.brief import item_text, shared_tickers
 from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
-from intel.deliver.render import Block, Link, Section, clock_et, cut, number_zh
+from intel.deliver.render import Block, Link, Section, clock_et, cut, number_zh, tickers_line
 from intel.deliver.summary import reports_line
-from intel.deliver.told import REPEATED_RULE, line_of
+from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, line_of, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 
@@ -21,6 +21,7 @@ LINE_CHARS = 120
 MAX_POINTS = 3
 MAX_SOURCES = 4
 EVENT_CHARS = 3000
+MAX_EARLIER = 3
 TOLD_CHARS = 40_000
 MAX_ASKED = 100
 MAX_LINE_TICKERS = 4
@@ -47,13 +48,16 @@ _NUMBERS = (('赞', 'likes'), ('转', 'reposts'), ('浏览', 'views'))
 
 SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单每行是一个事件：编号，报道的家数，\
-再是各条消息的美东时间和内容，最新的在前。“已经发过的”是前面的邮件写过的事。
+涉及的股票代码，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件在上一封邮件以前的消息。\
+“已经发过的”是前面的邮件写过的事。
 
 events：每个编号都要出现，而且只出现一次。
 - numbers：这一条包含的编号。几个编号说的是同一件事或同一件事的后续时合成一条；只是主题相近的不同事件要分开写。
 - category：最合适的一类。
-- {REPEATED_RULE}
-- headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。
+- {NEWS_RULE}
+- headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。补充细节和已说过的也要写，\
+写最新一条消息里最关键的事实。
+- {SUBJECT_RULE}
 - text_zh：合计两家以上报道的事件用一句不超过 60 字的话补充标题里没有的事实；没有可补充的，或者只有一家报道时，\
 留空字符串。
 - points_zh：合计两家以上报道、而且有几个先后进展的事件，写 2 到 {MAX_POINTS} 条，每条以消息的时间开头，例如\
@@ -67,8 +71,9 @@ events：每个编号都要出现，而且只出现一次。
 class EventLine(Answer):
     numbers: list[int] = Field(description='这一条包含的编号')
     category: Category
-    repeated: bool = Field(description='已经发过而且没有新进展')
+    news: News
     headline_zh: str = Field(description='不超过 30 字的完整标题')
+    tickers: list[str] = Field(description='标题主角的代码，或空列表')
     text_zh: str = Field(description='一句不超过 60 字的补充，或空字符串')
     points_zh: list[str] = Field(description='以时间开头的进展，或空列表')
 
@@ -82,13 +87,14 @@ class Entry:
     event: HotEvent
     category: Category
     headline: str
+    tickers: tuple[str, ...]
     text: str = ''
     points: tuple[str, ...] = ()
     repeated: bool = False
 
     @property
-    def tickers(self) -> tuple[str, ...]:
-        return shared_tickers(self.event.new)
+    def shown(self) -> bool:
+        return not self.repeated or self.event.level is not Level.LOW
 
     @property
     def told(self) -> str:
@@ -98,18 +104,28 @@ class Entry:
 def _as_annotated(event: HotEvent) -> Entry:
     newest = event.new[-1]
     return Entry(event, _CATEGORY_OF.get(newest.ann.event_type if newest.ann else None, Category.MARKET),
-                 cut(item_text(newest).split('。')[0], HEADLINE_CHARS))
+                 cut(item_text(newest).split('。')[0], HEADLINE_CHARS), shared_tickers(event.new))
+
+
+def _listed(event: HotEvent) -> list[str]:
+    return sorted({t for p in event.new for t in p.tickers})
 
 
 def _written(line: EventLine, event: HotEvent) -> Entry:
     points = tuple(filter(None, (cut(p, LINE_CHARS) for p in line.points_zh)))[:MAX_POINTS]
     return Entry(event, line.category, cut(line.headline_zh, HEADLINE_CHARS) or _as_annotated(event).headline,
-                 cut(line.text_zh, LINE_CHARS), points, line.repeated)
+                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news.repeated)
+
+
+def _event_line(number: int, event: HotEvent, now: datetime) -> str:
+    about = f'{number}. {event.heat} 家 {tickers_line(_listed(event))}'.rstrip()
+    earlier = [p for p in event.posts if p.clustered_at <= event.since][-MAX_EARLIER:]
+    return (cut(f'{about}：{reports_line(reversed(event.new), now)}', EVENT_CHARS)
+            + (f'。之前：{reports_line(reversed(earlier), now)}' if earlier else ''))
 
 
 def _request(events: Sequence[HotEvent], told: str, now: datetime) -> str:
-    lines = (cut(f'{n}. {e.heat} 家：{reports_line(reversed(e.new), now)}', EVENT_CHARS)
-             for n, e in enumerate(events, 1))
+    lines = (_event_line(n, e, now) for n, e in enumerate(events, 1))
     return '\n'.join([f'已经发过的：\n{told[-TOLD_CHARS:] or "无"}\n\n新闻清单：', *lines])
 
 
@@ -157,8 +173,7 @@ def _line(entry: Entry, names: Mapping[str, str]) -> Block:
 
 def _still_hot(entry: Entry, heading: str, names: Mapping[str, str]) -> Block:
     line = _line(entry, names)
-    return replace(line, title=_as_annotated(entry.event).headline, group=heading,
-                   meta=' · '.join(filter(None, [f'1 小时 {entry.event.heat} 家', line.meta])))
+    return replace(line, group=heading, meta=' · '.join(filter(None, [f'1 小时 {entry.event.heat} 家', line.meta])))
 
 
 def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[Section]:
@@ -175,5 +190,5 @@ def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[S
 
 
 def repeated_note(entries: Sequence[Entry]) -> str:
-    quiet = [e.headline for e in entries if e.repeated and e.event.level is Level.LOW]
+    quiet = [e.headline for e in entries if not e.shown]
     return f'已报过、暂无新进展：{"；".join(quiet)}' if quiet else ''

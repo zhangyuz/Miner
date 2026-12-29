@@ -12,6 +12,7 @@ from intel.deliver.hourly import MAX_ASKED, TOLD_CHARS
 from intel.deliver.mailing import SEND_FAILED
 from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED
 from intel.deliver.summary import NO_SUMMARY_NOTE
+from intel.llm.claude import MAX_TOKENS
 from intel.originals import Reach
 from intel.store import get, insert_new
 
@@ -22,12 +23,13 @@ NOW = datetime(2026, 12, 9, 19)
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
+MOST_TOKENS_AN_EVENT_TOOK = 320
 ME, OTHER = 'me@example.com', 'second@example.com'
 
 
 def line(headline: str, *numbers: int, **fields) -> dict:
-    return {'numbers': numbers, 'category': '商品', 'repeated': False, 'headline_zh': headline, 'text_zh': '',
-            'points_zh': [], **fields}
+    return {'numbers': numbers, 'category': '商品', 'news': '新事件', 'headline_zh': headline, 'tickers': [],
+            'text_zh': '', 'points_zh': [], **fields}
 
 
 def llm(*lines: dict, summary=SUMMARY, **options) -> FakeLLM:
@@ -69,7 +71,7 @@ class WhenTest(DigestTestCase):
     def test_a_mail_an_hour_by_day_but_none_in_the_hour_of_a_report(self):
         for day, hhmm, expected in (
                 (9, '05:59', False), (9, '06:00', True), (9, '07:59', True), (9, '08:00', False), (9, '08:59', False),
-                (9, '09:00', True), (9, '19:59', True), (9, '20:00', False), (9, '20:59', False), (9, '21:00', True),
+                (9, '10:00', True), (9, '19:59', True), (9, '20:00', False), (9, '20:59', False), (9, '21:00', True),
                 (9, '22:00', False), (9, '23:00', False), (12, '08:30', True), (12, '20:45', True),
                 (12, '22:59', True), (12, '23:00', False)):
             with self.subTest(day=day, at=hhmm):
@@ -87,6 +89,17 @@ class WhenTest(DigestTestCase):
                 self.mailed(self.at(9, reported_at), AlertKind.BRIEF, ref, **fields)
                 self.assertEqual(self.sent_at(self.at(9, hhmm)), expected)
 
+    def test_no_mail_goes_out_while_a_report_can_still_be_tried_again(self):
+        for hhmm, kind, reported_at, expected in (
+                ('09:00', 'premarket', None, False), ('09:59', 'premarket', None, False), ('10:00', 'premarket', None, True),
+                ('09:00', 'premarket', '08:30', True), ('23:15', 'close', None, False), ('23:15', 'close', '22:15', True),
+                ('00:00', 'close', None, True)):
+            with self.subTest(at=hhmm, reported_at=reported_at):
+                self.db.intel_alert.delete_many({})
+                if reported_at:
+                    self.mailed(self.at(9, reported_at), AlertKind.BRIEF, f'{kind}:2026-12-09')
+                self.assertEqual(self.sent_at(self.at(9, hhmm), 'a', 'b', 'c'), expected)
+
     def test_the_first_round_of_each_clock_hour_sends(self):
         sent = [self.sent_at(NOW + minutes * MINUTE) for minutes in (0, 15, 59, 60, 119, 170, 180)]
         self.assertEqual(sent, [True, False, False, True, False, True, True])
@@ -98,7 +111,7 @@ class WhenTest(DigestTestCase):
         self.assertEqual([self.sent_at(night + n * MINUTE, 'a', 'b', 'c') for n in (15, 30)], [True, False])
 
     def test_at_night_no_mail_repeats_a_hot_event(self):
-        night, client = self.at(9, '03:00'), llm(line('降息', 1, repeated=True), line('油价', 2))
+        night, client = self.at(9, '03:00'), llm(line('降息', 1, news='已说过'), line('油价', 2))
         self.news('降息', 'a', 'b', 'c', at=night - MINUTE)
         self.news('油价', at=night - MINUTE)
         self.assertEqual([self.run_round(client, night + n * MINUTE).saved for n in (0, 15, 60)], [0, 0, 0])
@@ -137,7 +150,7 @@ class WhenTest(DigestTestCase):
     def test_when_everything_was_told_before_the_next_hour_asks_again(self):
         self.mailed()
         self.news('降息')
-        client = llm(line('降息', 1, repeated=True))
+        client = llm(line('降息', 1, news='已说过'))
         self.assertEqual([self.run_round(client, NOW + n * MINUTE).saved for n in (0, 15, 45, 60)], [0] * 4)
         self.assertEqual(len(client.requests), 2)
         self.assertEqual(get(self.db, Alert, alert_id=f'digest:{NOW.isoformat()}').last_error, NOTHING)
@@ -172,14 +185,15 @@ class WhatTest(DigestTestCase):
         self.mailed()
         insert_new(self.db, [XAuthor(username=who, display_name=name, updated_at=NOW)
                              for who, name in zip('abcd', ('彭博', '路透', '华尔街日报', 'CNBC'))])
-        self.news('甲', *'abcde', tickers=['XOM'], url='https://x.example.com/1')
+        self.news('甲', *'abcde', tickers=['USO', 'XOM'], url='https://x.example.com/1')
         self.news('乙', 'a', 'b', at=NOW - 40 * MINUTE)
         self.news('丙', 'c', at=NOW - 40 * MINUTE, url='https://x.example.com/3')
         self.news('丁', 'd', at=NOW - 9 * MINUTE)
         self.news('戊', 'a', 'b')
         self.news('己', 'd', at=NOW - 45 * MINUTE)
-        client = llm(line('涨跌互现', 4, category='公司'), line('不涨', 5, category='宏观'),
-                     line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。'), line('旧闻', 2, repeated=True), line('琐事', 6, repeated=True),
+        client = llm(line('涨跌互现', 4, category='公司', news='新进展'), line('不涨', 5, category='宏观'),
+                     line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。', tickers=['$XOM', 'NVDA', 'XOM']),
+                     line('旧闻', 2, news='补充细节'), line('琐事', 6, news='已说过'),
                      line('会谈', 3, points_zh=['13:20 开始', '13:55 达成协议'], category='地缘'))
         self.assertEqual(self.run_round(client).saved, 1)
         self.assertEqual(self.text().splitlines(), [
@@ -191,13 +205,13 @@ class WhatTest(DigestTestCase):
             '  - 13:20 开始', '  - 13:55 达成协议', '',
             '【其他新闻 2】各 1 家报道，按类别', '宏观', '- 13:20 不涨 · 华尔街日报 https://x.example.com/3', '公司',
             '- 13:51 涨跌互现 · CNBC', '',
-            '【持续发酵 1】已报过，仍有 2 家以上在报道，列出最新一条', '升温', '- 13:55 戊 · 1 小时 2 家 · 路透', '',
+            '【持续发酵 1】已报过，仍有 2 家以上在报道，列出最新一条', '升温', '- 13:55 旧闻 · 1 小时 2 家 · 路透', '',
             '【今日总结】12月9日 00:00–14:00（美东时间）', '- 宏观', '  - 美联储紧急降息50基点',
             '  - 十年期美债跌至4%', '- 芯片', '  - 英伟达下跌', '',
             '已报过、暂无新进展：琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
         alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
-            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
+            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
 
     def test_likes_reposts_and_views_are_shown_when_known(self):
         self.mailed()
@@ -222,7 +236,7 @@ class WhatTest(DigestTestCase):
         self.assertIn('1 小时 3 家 · 24 小时 3 家', self.text())
         self.assertNotIn('又一次', self.text())
 
-    def test_a_hot_event_called_repeated_is_listed_with_its_latest_report(self):
+    def test_a_hot_event_called_repeated_is_listed_with_its_headline_and_latest_report(self):
         self.mailed()
         self.news('地震', 'a', 'b')
         breach = self.news('谷歌数据外泄', 'a', 'b', at=NOW - 9 * MINUTE)
@@ -230,15 +244,17 @@ class WhatTest(DigestTestCase):
         self.news('谷歌两款模型代码被盗。或影响股价。', 'c', at=NOW - 7 * MINUTE, story_id=breach, tickers=['GOOGL'],
                   url='https://x.example.com/2')
         insert_new(self.db, [Reach(item_id='x:3', read_at=NOW, likes=9, reposts=8, replies=1, quotes=1, views=7)])
-        self.run_round(llm(line('外泄', 1, repeated=True), line('地震了', 2, repeated=True), line('下雨', 3)))
+        self.run_round(llm(line('两款模型代码被盗', 1, news='补充细节', tickers=['GOOGL']),
+                           line('地震了', 2, news='已说过'), line('下雨', 3)))
         listed = self.text().split('【持续发酵 2】')[1].split('\n\n')[0]
         self.assertEqual(listed.splitlines()[1:], [
-            '热门', '- 13:53 谷歌两款模型代码被盗 $GOOGL · 1 小时 3 家 · 赞 9 · 转 8 · 浏览 7'
+            '热门', '- 13:53 两款模型代码被盗 $GOOGL · 1 小时 3 家 · 赞 9 · 转 8 · 浏览 7'
             ' · X 用户 https://x.example.com/2',
-            '升温', '- 13:55 地震 · 1 小时 2 家 · X 用户'])
+            '升温', '- 13:55 地震了 · 1 小时 2 家 · X 用户'])
         self.assertNotIn('暂无新进展', self.text())
         self.assertIn(' · 1 个事件 · ', self.text())
-        self.assertEqual(get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00').body, '下雨')
+        self.assertEqual(get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00').body.splitlines(),
+                         ['两款模型代码被盗 $GOOGL', '地震了', '下雨'])
 
     def test_an_event_that_the_answer_leaves_out_is_added(self):
         self.mailed()
@@ -270,6 +286,7 @@ class WhatTest(DigestTestCase):
         client = llm(line('改写过', 1), line('没问过', MAX_ASKED + 1))
         self.run_round(client)
         self.assertEqual(client.requests[0][1].split(LIST)[1].count('第'), MAX_ASKED)
+        self.assertGreaterEqual(MAX_TOKENS['digest'] / MAX_ASKED, 2 * MOST_TOKENS_AN_EVENT_TOOK)
         self.assertNotIn('没问过', self.text())
         self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
         self.assertEqual([n for n in range(1, MAX_ASKED + 5) if f'第{n}号' not in self.text()], [])
@@ -284,6 +301,12 @@ class WhatTest(DigestTestCase):
         self.assertEqual([part in told for part in ('日报', '速递1', '速递2')], [True, True, False])
         self.assertEqual((len(news), len(told) < TOLD_CHARS + 50), (1, True))
 
+    def test_the_events_after_a_long_summary_of_the_close_report_are_told(self):
+        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='长' * 5900 + '停火')])
+        self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
+        self.news('降息')
+        self.assertIn('停火', self.read()[0])
+
     def read(self) -> tuple[str, list[str]]:
         client = llm()
         self.run_round(client)
@@ -292,11 +315,15 @@ class WhatTest(DigestTestCase):
 
     def test_the_model_reads_every_new_report_the_hottest_event_first(self):
         self.mailed()
-        story = self.news('已经知道', at=SINCE - MINUTE)
-        self.news('有了进展', 'b', at=NOW - 9 * MINUTE, story_id=story)
+        story = self.news('最早', at=SINCE - 9 * MINUTE)
+        for n, said in enumerate(('更早', '已经知道', '也知道'), 1):
+            self.news(said, at=SINCE - (4 - n) * MINUTE, story_id=story, tickers=['OLD'])
+        self.news('有了进展', 'b', at=NOW - 9 * MINUTE, story_id=story, tickers=['XOM', 'CVX'])
         self.news('刚读到', at=SINCE - 2 * MINUTE, clustered_at=NOW - MINUTE)
         self.news('油价涨', 'a', 'b', at=NOW - 3 * MINUTE)
-        self.assertEqual(self.read()[1], ['1. 2 家：13:57 油价涨；13:57 油价涨', '2. 2 家：13:51 有了进展', '3. 1 家：12:58 刚读到'])
+        self.assertEqual(self.read()[1], [
+            '1. 2 家：13:57 油价涨；13:57 油价涨',
+            '2. 2 家 $CVX $XOM：13:51 有了进展。之前：12:59 也知道；12:58 已经知道；12:57 更早', '3. 1 家：12:58 刚读到'])
 
     def test_a_brief_does_not_hide_the_news_of_its_hour(self):
         self.mailed(NOW - 3 * HOUR)

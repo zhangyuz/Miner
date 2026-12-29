@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from detonator import send_html_email
 from pymongo.database import Database
 
-from intel.config import LAST_EVENING_RUN, IntelSettings
+from intel.config import BRIEF_RETRIES, LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, RoundResult, alert_id, utcnow
 from intel.deliver.heat import HotEvent, Level, hot_events, outlets
 from intel.deliver.hourly import Entry, entry_sections, repeated_note, write_entries
@@ -20,19 +20,25 @@ from intel.sources import author_names
 from intel.store import find, insert_new, set_fields
 
 NOT_TRIED_AGAIN_FOR = timedelta(minutes=10)
-CLOSE_REPORT_AROUND = '20:45'
+CLOSE_REPORT_AROUND = time(20, 45)
 AWAKE = range(6, 23)
 TOLD_WITHIN = timedelta(hours=24)
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
 
 
+def _hours_of_tries(first: str) -> list[int]:
+    at = datetime.strptime(first, '%H:%M')
+    return [(at + wait).hour for wait in (timedelta(), *BRIEF_RETRIES)]
+
+
 def _report_to_come(mails: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:
     local, out = new_york(now), {m.ref_id for m in mails}
-    reports = {'premarket': [settings.cadence.brief_time], 'close': [CLOSE_REPORT_AROUND, LAST_EVENING_RUN]}
+    reports = {'premarket': _hours_of_tries(settings.cadence.brief_time),
+               'close': [CLOSE_REPORT_AROUND.hour, *_hours_of_tries(LAST_EVENING_RUN)]}
     return local.weekday() < 5 and any(
-        f'{kind}:{local.date()}' not in out and local.hour in [int(at[:2]) for at in times]
-        for kind, times in reports.items())
+        f'{kind}:{local.date()}' not in out and local.hour in hours
+        for kind, hours in reports.items())
 
 
 def _due(alerts: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:
@@ -79,6 +85,6 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, s
         set_fields(db, Alert, {'alert_id': digest.alert_id}, status='failed',
                    last_error=NOTHING if entries else NO_TEXT_NOTE)
         return result
-    set_fields(db, Alert, {'alert_id': digest.alert_id}, body='\n'.join(e.told for e in news))
+    set_fields(db, Alert, {'alert_id': digest.alert_id}, body='\n'.join(e.told for e in entries if e.shown))
     deliver(db, digest, _rendered(db, client, entries, len(news), result), sender, result)
     return result

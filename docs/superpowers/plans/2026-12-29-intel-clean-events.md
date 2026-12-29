@@ -60,9 +60,9 @@ computed from the joined outlets, never by the model.
 - [x] 今日总结 has a heading per topic and below it 1 to 6 facts, each in a line of its own and without a remark on the
       market; the code parts facts that the model joined by a semicolon. It is never shortened in a long mail.
 - [x] An event told before that has only repeated reports is named in one last line, so nothing is missing. One of 高 or
-      中 is a line of its own under 持续发酵 instead, with the first sentence and the link of its latest report: in the
+      中 is a line of its own under 持续发酵 instead, with its headline and the link of its latest report: in the
       first mail in production the model called the theft of code at Google told, because the breach had been. These
-      lines are not stored as told, so a fact that was judged wrongly can still come as a card an hour later.
+      lines were not stored as told, so the theft came back in the next two mails; since the Epic "told once" they are.
 - [x] A mail of 39 events, and the one of 06:00 with about 60, stays below the size at which Gmail cuts it.
 - [x] After an outage of a day about 300 events are in one mail: the model writes the first 100, the code the rest,
       without a comparison with what was told; the mail gives up points and links but no event, and Gmail offers the

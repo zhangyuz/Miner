@@ -8,13 +8,20 @@ with the deploy and the one-time change of stored data in Story 4.
 
 ## Terms
 - **Outlet:** who reports. The website and the X accounts of one publisher are one outlet.
-- **Heat:** outlets that reported the event since the last full hour. **Spread:** outlets within 24 hours.
-- **Level:** 高 from 4 outlets in the hour, 中 from 2, 低 with 1. Only posts that report a fact with a market angle
-  count.
+- **New:** a post that we fetched since the last mail. The time of the fetch decides, because it says what we knew.
+- **Heat:** the most outlets that published on the event within any 60 minutes ending with a new post. **Speed:** the
+  same within 30 minutes. **Spread:** outlets within 24 hours. The time of publication decides all three.
+- **Level:** 高 with a heat of 4 or a speed of 3, 中 with a heat of 2, 低 with 1. Only posts that report a fact with a
+  market angle count, and none that was older than 2 hours when we fetched it.
 
 ## What was measured (3,744 posts since 12-26; 42 hours up to 12-29 11:00 New York time)
-- 高 13 entries, all of them the strikes on Cuba; 中 53; 低 466. A daytime hour has 0 to 2 高, 0 to 7 中 and about 11 低.
-- Two of 28 daytime hours had neither 高 nor 中. Four of 14 night hours had a 高.
+- 高 26 entries, 中 62, 低 444. A daytime hour has 0 to 3 高 and 0 to 7 中. Five of 14 night hours had a 高.
+- By full hours and without speed there were 13 高, all of them the strikes on Cuba. Speed adds the record trade
+  deficit (third outlet after 7 minutes) and the break-in at Google (13), but also two Italian events (17 and 18).
+  Every other event since 12-28 took 89 minutes or more to its third outlet.
+- A post is fetched 2 minutes after its publication on X and 5 to 45 minutes after it on websites (medians). 109 of 804
+  posts were published in one clock hour and known in a later one, 32 of 151 from websites: by publication alone the
+  mail would lose them, by the fetch alone an event would look later and slower than it was.
 - Spread cannot set the level: a story with 16 outlets in 24 hours stays on top for a day with trivial follow-ups.
   It is shown, and it orders events of one level.
 - Bloomberg by RSS and on X counted twice before. Reposts change little (15 more 中) and are not counted.
@@ -25,13 +32,16 @@ with the deploy and the one-time change of stored data in Story 4.
 - Reading two hours back takes about 6 pages of 20 posts, at most 11, beside the 60 requests an hour of today.
 
 ## Story 1: one place that measures heat
-New `deliver/heat.py`: `outlet(item: Item) -> str`, `level(heat: int) -> Level`, and `hot_events(db: Database,
-since: datetime, now: datetime) -> list[HotEvent]` with story, posts, heat and spread, ordered by level, heat,
-spread. Publishers with several accounts are listed once in `sources.py`.
+New `deliver/heat.py`: `outlet(item: Item) -> str`, `level(heat: int, speed: int) -> Level`, and
+`hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]` with story, posts, heat, speed, spread and
+the time of the first report, ordered by level, heat, speed, spread. Publishers with several accounts are listed once in `sources.py`.
 - [ ] bloomberg.com and @business are one outlet; an unknown author is its own outlet.
 - [ ] Opinions, posts without a market angle, videos and reposts do not count.
 - [ ] A post without an annotation counts, so an outage of the model does not empty the list.
-- [ ] 1, 2, 3 and 4 outlets give 低, 中, 中, 高.
+- [ ] 1, 2, 3 and 4 outlets within 60 minutes give 低, 中, 中, 高; 3 within 30 minutes give 高.
+- [ ] Two outlets at 9:55 and two at 10:05 are one heat of 4 in the mail of 11:00.
+- [ ] A post published at 9:50 and fetched at 10:20 is new in the mail of 11:00 and counted at 9:50.
+- [ ] An old post that is fetched now, for instance because somebody quotes it, adds nothing.
 
 ## Story 2: the hourly mail
 `run_digest_round` sends in the first round after every full hour from 06:00 to 22:00 New York time, at night only
@@ -39,7 +49,7 @@ when there is a 高. The request numbers the events; the answer names the number
 join events that are the same, and the level is computed from the joined outlets, never by the model.
 - [ ] All 高 and 中 are offered first; 低 fills the mail up to 10 lines, chosen by the model for their effect on US
       stocks.
-- [ ] Every line shows level, heat and spread; 高 comes first.
+- [ ] Every line shows level, heat, spread and the time of the first report in New York time; 高 comes first.
 - [ ] An event told before appears only with its new development, and only that is written.
 - [ ] No second mail within one clock hour, none in an hour in which a brief or the close report goes out, and none
       when nothing is new.
@@ -74,7 +84,8 @@ reading, so a later study sees what was known at the time. No post is requested 
 - [ ] A post read in two hours has two rows; a repeated round adds none.
 - [ ] A line of the mail shows the sums over the posts of the event, from the last reading before the mail; an event
       known from websites only shows none.
-- [ ] Events of one level with the same heat are ordered by reposts. The level does not depend on the numbers.
+- [ ] Events of one level with the same heat and speed are ordered by reposts per hour since publication, so an older
+      post has no advantage. The level does not depend on the numbers.
 - [ ] A failed or refused reading leaves the mail without numbers and does not delay it; the normal collection goes on.
 - [ ] A normal round neither moves its cursor nor counts posts as new because of the longer reading.
 

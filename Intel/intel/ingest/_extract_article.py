@@ -1,5 +1,6 @@
 """A process of its own: a hostile page can keep trafilatura busy for hours, and only a process can be stopped."""
 import json
+import resource
 import sys
 
 from trafilatura import bare_extraction
@@ -14,4 +15,6 @@ def article(body: bytes, url: str) -> dict[str, str | None] | None:
 
 
 if __name__ == '__main__':
-    print(json.dumps(article(sys.stdin.buffer.read(), sys.argv[1])))
+    address, seconds = sys.argv[1], int(sys.argv[2])
+    resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds))
+    print(json.dumps(article(sys.stdin.buffer.read(), address)))

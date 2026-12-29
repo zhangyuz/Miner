@@ -40,8 +40,13 @@ _NOT_FREE = re.compile(rb'"isAccessibleForFree"\s*:\s*"?false', re.IGNORECASE)
 
 def _article(page: Page) -> dict[str, str | None]:
     with _ONE_EXTRACTION:
-        done = subprocess.run([*_EXTRACT, page.url], input=page.body, stdout=subprocess.PIPE, timeout=EXTRACTION_S,
-                              check=True)
+        try:
+            done = subprocess.run([*_EXTRACT, page.url, str(EXTRACTION_S)], input=page.body, stdout=subprocess.PIPE,
+                                  timeout=EXTRACTION_S, env={}, check=False)
+        except subprocess.TimeoutExpired:
+            raise TimeoutError('the text was not found in time') from None
+    if done.returncode:
+        raise ChildProcessError(f'the extraction ended with {done.returncode}')
     return json.loads(done.stdout) or {}
 
 

@@ -2,42 +2,50 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from urllib.parse import urlsplit
+from typing import NamedTuple
+from urllib.parse import unquote_to_bytes, urlsplit
 
 import requests
-from requests.utils import requote_uri
 
 from intel.ingest._downloads import ASK_AGAIN, Refused
 
 ROBOT = 'NewsArchiveBot'
 
 
-def _comparable(path: str) -> str:
-    return re.sub('%..', lambda octet: octet[0].upper(), requote_uri(path))
+class _Rule(NamedTuple):
+    octets: int
+    allows: bool
+    start: bytes
+    parts: list[bytes]
+    anchored: bool
 
+    @classmethod
+    def read(cls, pattern: str, allows: bool) -> _Rule:
+        """Cut at the wildcards before it is decoded: ``%2A`` is a star in the address."""
+        anchored = pattern.endswith('$')
+        start, *parts = map(unquote_to_bytes, pattern.removesuffix('$').split('*'))
+        return cls(len(b'*'.join([start, *parts])) + anchored, allows, start, parts, anchored)
 
-def _matches(pattern: str, path: str) -> bool:
-    anchored = pattern.endswith('$')
-    start, *parts = pattern.removesuffix('$').split('*')
-    if not path.startswith(start):
-        return False
-    at = len(start)
-    if not parts:
-        return at == len(path) or not anchored
-    *parts, last = parts
-    for part in parts:
-        found = path.find(part, at)
-        if found < 0:
+    def matches(self, path: bytes) -> bool:
+        if not path.startswith(self.start):
             return False
-        at = found + len(part)
-    return path.endswith(last, at) if anchored else path.find(last, at) >= 0
+        at = len(self.start)
+        if not self.parts:
+            return at == len(path) or not self.anchored
+        *parts, last = self.parts
+        for part in parts:
+            found = path.find(part, at)
+            if found < 0:
+                return False
+            at = found + len(part)
+        return path.endswith(last, at) if self.anchored else path.find(last, at) >= 0
 
 
 class Rules:
     """RFC 9309 for this robot. The parser of Python 3.12 knows no ``*`` and takes the first rule, not the longest."""
 
     def __init__(self, text: str):
-        groups: dict[str, list[tuple[str, bool]]] = {}
+        groups: dict[str, list[_Rule]] = {}
         names: set[str] = set()
         naming = False
         for line in text.removeprefix('\ufeff').splitlines():
@@ -46,22 +54,20 @@ class Rules:
             if field == 'user-agent':
                 names = names if naming else set()
                 naming = True
-                name = value.partition('/')[0].lower()
+                name = re.split(r'[\s/]', value, maxsplit=1)[0].lower()
                 if name in (ROBOT.lower(), '*'):
                     names.add(name)
                     groups.setdefault(name, [])
-            elif field not in ('', 'sitemap'):
+            elif field in ('allow', 'disallow'):
                 naming = False
-                if value and field in ('allow', 'disallow'):
-                    for name in names:
-                        groups[name].append((_comparable(value), field == 'allow'))
+                for name in names if value else ():
+                    groups[name].append(_Rule.read(value, field == 'allow'))
         self._rules = groups.get(ROBOT.lower(), groups.get('*', []))
 
     def allow(self, url: str) -> bool:
         parts = urlsplit(url)
-        path = _comparable((parts.path or '/') + (f'?{parts.query}' if parts.query else ''))
-        return max(((len(pattern), allow) for pattern, allow in self._rules if _matches(pattern, path)),
-                   default=(0, True))[1]
+        path = unquote_to_bytes((parts.path or '/') + (f'?{parts.query}' if parts.query else ''))
+        return max((rule[:2] for rule in self._rules if rule.matches(path)), default=(0, True))[1]
 
 
 class Robots:

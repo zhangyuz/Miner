@@ -116,6 +116,7 @@ def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_
     deadline = time.monotonic() + DEADLINE_S
     with _session() as session:
         for _ in range(MAX_REDIRECTS + 1):
+            url = requests.Request('GET', url).prepare().url
             if urlsplit(url).scheme not in ('http', 'https'):
                 raise Refused('not a web address')
             if time.monotonic() > deadline:

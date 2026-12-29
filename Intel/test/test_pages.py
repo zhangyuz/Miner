@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import gzip
+import os
+import signal
 import socket
+import subprocess
+import sys
 import threading
 import time
 import unittest
@@ -139,14 +143,20 @@ class RulesTest(unittest.TestCase):
                 ('Disallow: /*?', '/news', '/news?id=1 /?a'),
                 ('Disallow: /*.pdf$', '/a.pdf?b /a.pdf/b', '/a.pdf /a.pdf.pdf'),
                 ('Disallow: /a$', '/a/ /ab', '/a'),
-                ('Disallow: /a*b*c', '/acb /ab', '/abc /a1b2c3 /aabbcc'),
+                ('Disallow: /a*b*c', '/acb /ab /ac', '/abc /a1b2c3 /aabbcc'),
+                ('Disallow: */b*c', '/b /c', '/b1c /a/bc'),
+                ('Disallow: /a:b', '/a', '/a:b'),
                 ('Disallow: /a*b$', '/a /abc', '/ab /abab'),
                 ('Disallow: *', '', '/ /a'),
                 ('Allow: /\nDisallow: /members/', '/a', '/members/a'),
                 ('Disallow: /\nAllow: /news/', '/news/a', '/ /a'),
                 ('Disallow: /a\nAllow: /a', '/a', ''),
+                ('Disallow: /%61%62\nAllow: /a*c', '/abc', '/ab'),
+                ('Disallow: /*a\nAllow: /b$', '/b', '/ba'),
                 ('Disallow: /新闻', '/新', '/新闻/1 /%E6%96%B0%E9%97%BB'),
                 ('Disallow: /caf%c3%a9\nDisallow: /%61b', '/a', '/café /ab'),
+                ('Disallow: /a%2A\nDisallow: /b%24\nDisallow: /c$d', '/ab /b /c', '/a* /a%2ab /b$ /b%24c /c$d'),
+                ('Disallow: /a?b=https://c.d', '/a?b=https', '/a?b=https%3A%2F%2Fc.d /a?b=https://c.d/e'),
                 ('Disallow:', '/a', ''),
                 ('disallow : /a # not /b\nDisallow /c', '/b', '/a /c')):
             for path in may.split() + may_not.split():
@@ -159,9 +169,9 @@ class RulesTest(unittest.TestCase):
         for text, forbidden in (
                 ('User-agent: *\nDisallow: /a\n\nUser-agent: *\nDisallow: /b', '/a /b'),
                 ('User-agent: x\nUser-agent: *\n\nDisallow: /a\nUser-agent: y\nDisallow: /b', '/a'),
-                ('User-agent: *\nCrawl-delay: 9\nUser-agent: x\nDisallow: /a', ''),
-                ('User-agent: *\nSitemap: https://a.example/s\nUser-agent: x\nDisallow: /a', '/a'),
+                ('User-agent: *\nCrawl-delay: 9\nSitemap: https://a.example/s\nUser-agent: x\nDisallow: /a', '/a'),
                 ('User-agent: *\nDisallow: /a\nUser-Agent: NewsArchiveBot/2\nDisallow: /b', '/b'),
+                ('User-agent: *\nDisallow: /a\nUser-Agent: NewsArchiveBot 2\nDisallow: /b', '/b'),
                 ('User-agent: *\nDisallow: /a\nUser-agent: newsarchivebot\nDisallow:', ''),
                 ('\ufeffUser-agent: *\nDisallow: /a', '/a'),
                 ('Disallow: /a', ''), ('<html>Not found: /a</html>', '')):
@@ -191,6 +201,14 @@ class FetchTest(SiteTestCase, unittest.TestCase):
 
     def refuse(self, host):
         raise Refused(host)
+
+    def test_the_address_that_is_checked_is_the_one_that_is_sent(self):
+        seen = []
+        for path in ('/x/../private/a', '/x/./%7Ea', '/50%/é'):
+            with self.assertRaises(requests.HTTPError):
+                web.fetch_public(self.site + path, check=seen.append)
+        self.assertEqual([url.removeprefix(self.site) for url in seen], self.paths())
+        self.assertEqual(self.paths()[0], '/private/a')
 
     def test_a_circle_of_redirects_ends(self):
         self.serve('/a', status=302, Location='/a')
@@ -293,13 +311,26 @@ class PagesTest(SiteTestCase, IntelDbTestCase):
         self.assertNotIn('/private/a', self.paths())
         self.assertEqual((find(self.db, Original, {}), find(self.db, Download, {'retry_at': {'$ne': None}})), ([], []))
 
-    def test_a_page_that_keeps_the_extraction_busy_is_given_up_and_tried_again(self):
-        self.serve('/a', ARTICLE)
+    def test_a_page_whose_extraction_hangs_or_breaks_is_tried_again(self):
+        self.serve('/a', '<html' + ' ' * 1_000_000 + 'x/>\n' + ARTICLE)
         save_items(self.db, [post(1, self.link('/a'))])
-        with mock.patch.object(pages, 'EXTRACTION_S', 0.001):
-            self.assertFalse(self.run_at().ok)
-        self.assertIn('timed out', self.errors()['/a'])
-        self.assertEqual(self.run_at(NOW + timedelta(hours=1)).saved, 1)
+        for hours, name, value, error in (
+                (0, 'EXTRACTION_S', 1, 'the text was not found in time'),
+                (1, '_EXTRACT', [sys.executable, '-c', 'raise SystemExit(3)'], 'the extraction ended with 3')):
+            with mock.patch.object(pages, name, value):
+                self.assertFalse(self.run_at(NOW + timedelta(hours=hours)).ok)
+            self.assertEqual(self.errors()['/a'], error)
+        self.serve('/a', ARTICLE)
+        self.assertEqual(self.run_at(NOW + timedelta(hours=3)).saved, 1)
+
+    def test_the_extraction_knows_no_secrets_and_ends_by_itself(self):
+        tell = 'import json, os; print(json.dumps({"text": " ".join(os.environ)}))'
+        with mock.patch.dict(os.environ, A_KEY='secret'), \
+                mock.patch.object(pages, '_EXTRACT', [sys.executable, '-c', tell]):
+            self.assertNotIn('A_KEY', pages._article(web.Page('', '', b''))['text'])
+        slow = b'<html' + b' ' * 1_000_000 + b'x/>'
+        done = subprocess.run([*pages._EXTRACT, 'u', '1'], input=slow, capture_output=True, timeout=60)
+        self.assertIn(done.returncode, (-signal.SIGXCPU, -signal.SIGKILL))
 
     def test_a_site_whose_rules_cannot_be_read_is_asked_later(self):
         self.serve('/a', ARTICLE)

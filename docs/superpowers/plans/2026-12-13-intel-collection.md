@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No paid data service of any kind (spec §2.1). Never call a paid Databento API.
-- X: read-only (no posting, liking, following) (§2.3).
+- X: read-only (no posting, liking, following) (§2.2).
 - Never read `Deploy/.env`, `~/.config/databento/key` or any secret; never print cookies or passwords. The user adds the env lines themselves.
 - Intel raw text and the X list membership never go into the public repo or the GitHub Pages export (§2.2, §2.9): no seed data with list IDs or accounts in code; YouTube channels and X lists are added at deploy time with the CLI.
 - A collector failure must not affect other Miner tasks: own queue, own container, failures only alert (§2.2).

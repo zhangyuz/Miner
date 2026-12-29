@@ -278,7 +278,7 @@ class RoundTest(RoundTestCase):
                                  ('0 of 2 accounts active', 'inactive: account_one, account_two',
                                   'paste fresh cookies into INTEL_X_ACCOUNTS'))):
             for username in inactive:
-                asyncio.run(self.pool.mark_inactive(username, '(64) Your account is suspended'))
+                asyncio.run(self.pool.mark_inactive(username, '(32) Could not authenticate you'))
             error, = self.run_round({FIRST: [NoAccountError('No account available')], SECOND: [[40]]}).errors
             self.assertEqual(self.api.asked, [(FIRST, PINNED)])
             for part in parts:

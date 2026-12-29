@@ -283,7 +283,7 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual([to for to, *_ in mailbox.sent], [[ME], [OTHER]])
         _, subject, text, html = mailbox.sent[0]
         self.assertEqual((subject, text.splitlines()[:6]), ('收盘日报 · 12月9日 周三', [
-            subject, '今天 08:30 至今天 17:30（美东时间）', '', '【先看这 1 条】', '- 核电升温', '  利好电力股']))
+            subject, '08:30–17:30（美东时间）', '', '【先看这 1 条】', '- 核电升温', '  利好电力股']))
         self.assertIn('核电升温', html)
         self.assertEqual((self.alert().status, self.alert().sent_at, self.alert().channels), ('sent', CLOSE, ['email']))
         self.assertEqual(find(self.db, Brief, {})[0].text, text)

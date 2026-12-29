@@ -5,6 +5,7 @@ import unittest
 from unittest import mock
 
 from intel.deliver import render
+from intel.deliver import templates as tpl
 from intel.deliver.render import NOTHING, SHORTENED, Block, Link, Section, cut, safe_url, section_text
 
 EVIL = '<script>alert(1)</script>"><img src=x onerror=alert(2)>&'
@@ -23,6 +24,20 @@ class RenderTest(unittest.TestCase):
         shown = [page.index(part) for part in ('频道 · 12-09', '>标题<', '一句话', 'LMT', '看多', '9 位作者', '>CNN<', '要点')]
         self.assertEqual(shown, sorted(shown))
 
+    def test_cards_show_their_level_and_lines_their_group(self):
+        def entry(title, **fields):
+            return Block(title, tickers=('XOM',), sources=(Link('CNN', 'https://a.example.com/1'),), **fields)
+        page = render.render('h', 'm', [
+            *(Section(level, (entry(f'{level}卡', why='一句话', meta='宏观', points=('要点',)),), cards=level)
+              for level in ('热门', '升温')),
+            Section('其他', (entry('一', label='10:32', group='宏观'), entry('二', label='10:31', group='宏观'),
+                           entry('三', label='10:30', group='公司')), lines=True)], 'ref').html
+        shown = [page.index(part) for part in (
+            tpl.CARDS['热门'], '热门卡', '>XOM<', '一句话', '要点', '宏观', '>CNN<', tpl.CARDS['升温'], '升温卡', '其他',
+            '10:32', '一 ', '10:31', '二 ', '公司', '10:30', '三 ')]
+        self.assertEqual(shown, sorted(shown))
+        self.assertEqual((page.count('>宏观<'), page.count('>公司<'), page.count('>CNN<')), (3, 1, 5))
+
     def test_a_table_names_its_columns(self):
         table = Section('判断记录', (Block('核电', cells=('升温', '0.60')),), columns=('主题', '阶段', '分数'), left_out=2)
         self.assertEqual(section_text(table), ['【判断记录】', '- 核电 · 阶段 升温 · 分数 0.60', '  另有 2 条未列出'])
@@ -38,13 +53,14 @@ class RenderTest(unittest.TestCase):
     def test_text_from_the_web_cannot_add_markup_links_or_headers(self):
         link = Link(EVIL, 'https://ok.example.com/a?b="><script>')
         block = Block(EVIL, EVIL, EVIL, EVIL, 'javascript:alert(3)', (EVIL,), ((EVIL, EVIL),), (EVIL,),
-                      (Link(EVIL, 'javascript:alert(4)'), link), (EVIL,))
+                      (Link(EVIL, 'javascript:alert(4)'), link), (EVIL,), group=EVIL)
         page = render.render(EVIL, EVIL, [Section(EVIL, (block,), note=EVIL, rows=((EVIL, EVIL),), **kind) for kind in (
-            {}, {'boxed': True}, {'numbered': True}, {'columns': (EVIL, EVIL)})], EVIL, badge=EVIL, note=EVIL).html
+            {}, {'boxed': True}, {'numbered': True}, {'columns': (EVIL, EVIL)}, {'cards': '热门'}, {'lines': True})], EVIL,
+            badge=EVIL, note=EVIL).html
         for tag in ('<script', '<img', 'javascript:'):
             self.assertNotIn(tag, page)
         self.assertEqual((page.count('href='), page.count('href="https://ok.example.com/a?b=&quot;&gt;&lt;script&gt;"')),
-                         (4, 4))
+                         (6, 6))
 
     def test_invisible_characters_are_removed(self):
         hidden = map(chr, [*range(0x202a, 0x202f), *range(0x2066, 0x206a), *range(0x200b, 0x2010), 0xfeff,

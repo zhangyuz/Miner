@@ -6,7 +6,10 @@ from pymongo.database import Database
 
 from intel.contracts import Alert, AlertKind, Brief, Story
 from intel.deliver.mailing import LOG_CHANNEL
+from intel.deliver.render import cut
 from intel.store import get, survivor
+
+BRIEF_CHARS = 4000
 
 
 def mailed(alert: Alert) -> bool:
@@ -28,4 +31,8 @@ def told_briefs(db: Database, mails: Sequence[Alert]) -> list[Brief]:
 
 
 def told_digests(mails: Sequence[Alert]) -> list[str]:
-    return [m.body for m in mails if m.kind == AlertKind.DIGEST]
+    return [m.body for m in mails if m.kind in (AlertKind.DIGEST, AlertKind.BREAKING) and m.body]
+
+
+def told_text(db: Database, mails: Sequence[Alert]) -> str:
+    return '\n'.join([*(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails)), *told_digests(mails)])

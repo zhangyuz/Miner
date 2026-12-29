@@ -56,7 +56,9 @@ computed from the joined outlets, never by the model.
 - [x] The parts are 热门 (高) and 升温 (中) as cards with headline, one sentence or up to three dated points, tickers and
       linked sources; 其他新闻 (低) with one line per event under 宏观, 地缘, 政策与贸易, 公司, 商品 and 市场与资金; then
       今日总结. An empty part is left out. The head counts events and outlets.
-- [x] An event told before that has only repeated reports is named in one last line, so nothing is missing.
+- [x] An event told before that has only repeated reports is named in one last line, so nothing is missing. One of 高 or
+      中 is a line of its own under 持续发酵 instead, with the first sentence and the link of its latest report: in the
+      first mail in production the model called the theft of code at Google told, because the breach had been.
 - [x] A mail of 39 events, and the one of 06:00 with about 60, stays below the size at which Gmail cuts it.
 - [x] After an outage of a day about 300 events are in one mail: the model writes the first 100, the code the rest,
       without a comparison with what was told; the mail gives up points and links but no event, and Gmail offers the

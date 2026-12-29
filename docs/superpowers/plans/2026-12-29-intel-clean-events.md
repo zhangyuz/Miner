@@ -10,7 +10,7 @@ with the deploy and the one-time change of stored data in Story 4.
 - **Outlet:** who reports. The website and the X accounts of one publisher are one outlet.
 - **New:** a post that we fetched since the last hourly mail. The time of the fetch decides, because it says what we
   knew. So the mail of 06:00 holds the whole night, and the one after a brief holds the hour of the brief too.
-- **Heat:** the most outlets that published on the event within any 60 minutes ending with a new post. **Speed:** the
+- **Heat:** the most outlets that published on the event within any 60 minutes that hold a new post. **Speed:** the
   same within 30 minutes. **Spread:** outlets within 24 hours. The time of publication decides all three.
 - **Level:** 高 with a heat of 4 or a speed of 3, 中 with a heat of 2, 低 with 1. Only posts that report a fact with a
   market angle count, and none that was older than 2 hours when we fetched it.
@@ -37,67 +37,72 @@ New `deliver/heat.py`: `outlet(item: Item) -> str`, `level(heat: int, speed: int
 `hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]` with story, posts, heat, speed, spread and
 the time of the first report, ordered by level, heat, speed, spread. Publishers with several
 accounts are listed once in `sources.py`.
-- [ ] bloomberg.com and @business are one outlet; an unknown author is its own outlet.
-- [ ] Opinions, posts without a market angle, videos and reposts do not count.
-- [ ] A post without an annotation counts, so an outage of the model does not empty the list.
-- [ ] 1, 2, 3 and 4 outlets within 60 minutes give 低, 中, 中, 高; 3 within 30 minutes give 高.
-- [ ] Two outlets at 9:55 and two at 10:05 are one heat of 4 in the mail of 11:00.
-- [ ] A post published at 9:50 and fetched at 10:20 is new in the mail of 11:00 and counted at 9:50.
-- [ ] An old post that is fetched now, for instance because somebody quotes it, adds nothing.
+- [x] bloomberg.com and @business are one outlet; an unknown author is its own outlet.
+- [x] Opinions, posts without a market angle, videos and reposts do not count.
+- [x] A post without an annotation counts, so an outage of the model does not empty the list.
+- [x] 1, 2, 3 and 4 outlets within 60 minutes give 低, 中, 中, 高; 3 within 30 minutes give 高.
+- [x] Two outlets at 9:55 and two at 10:05 are one heat of 4 in the mail of 11:00.
+- [x] A post published at 9:50 and fetched at 10:20 is new in the mail of 11:00 and counted at 9:50.
+- [x] An old post that is fetched now, for instance because somebody quotes it, adds nothing.
 
 ## Story 2: the hourly mail
-`run_digest_round` sends in the first round after every full hour from 06:00 to 22:00 New York time, at night only
-when there is a 高. The request numbers the events; the answer names the numbers each line covers, so the model may
-join events that are the same, and the level is computed from the joined outlets, never by the model.
-- [ ] Every event since the last hourly mail is in the mail: all posts that report a fact with a market angle. There were
-      6 to 39 events an hour, 17 in the median. An event that the answer leaves out is added by the code with the first sentence of its
-      annotation.
-- [ ] The parts are 热门 (高) and 升温 (中) as cards with headline, one sentence or up to three dated points, tickers and
+`run_digest_round` sends in the first round after every full hour from 06:00 to 22:00 New York time. At night it sends
+only when there is a 高, in the next round of a quarter of an hour, and at most once an hour. The request numbers the
+events; the answer names the numbers each line covers, so the model may join events that are the same, and the level is
+computed from the joined outlets, never by the model.
+- [x] Every event since the last hourly mail is in the mail: all posts that report a fact with a market angle. There were
+      6 to 39 events an hour, 17 in the median. An event that the answer leaves out is added by the code with the first
+      sentence of its annotation.
+- [x] The parts are 热门 (高) and 升温 (中) as cards with headline, one sentence or up to three dated points, tickers and
       linked sources; 其他新闻 (低) with one line per event under 宏观, 地缘, 政策与贸易, 公司, 商品 and 市场与资金; then
       今日总结. An empty part is left out. The head counts events and outlets.
-- [ ] An event told before that has only repeated reports is named in one last line, so nothing is missing.
-- [ ] A mail of 39 events, and the one of 06:00 with about 60, stays below the size at which Gmail cuts it.
-- [ ] A card shows category, time of the first report, heat and spread; a line shows time and source. Times are New York
+- [x] An event told before that has only repeated reports is named in one last line, so nothing is missing.
+- [x] A mail of 39 events, and the one of 06:00 with about 60, stays below the size at which Gmail cuts it.
+- [x] A card shows category, time of the first report, heat and spread; a line shows time and source. Times are New York
       time, sources carry their display names.
-- [ ] An event told before appears only with its new development, and only that is written.
-- [ ] No second mail within one clock hour, none in an hour in which a brief or the close report goes out, and none
+- [x] An event told before appears only with its new development, and only that is written.
+- [x] No second mail within one clock hour, none in an hour in which a brief or the close report goes out, and none
       when nothing is new.
-- [ ] A number that is not in the request is ignored; a line without a valid number is dropped.
-- [ ] Without an answer of the model the round is tried again after 15 minutes, as today.
+- [x] A number that is not in the request is ignored; a line without a valid number is dropped.
+- [x] Without an answer of the model the next round, 15 minutes later, tries again.
 - The layout is the sample of 12-29, built from the posts of 12-28 10:00 to 11:00; it uses the present styles of
   `templates.py`.
 
 ## Story 3: briefs use the same ranking and repeat nothing
-热门事件 takes its order from `hot_events` over the time of the brief. `Brief` gets `titles: list[str] = []`. `retell`
-writes headlines for up to 15 events, then `fresh(blocks: Sequence[Block], told: Sequence[Block], limit: int) ->
-tuple[Block, ...]` drops repeats and keeps 10. Two headlines repeat each other when they share half of their words
-and their tickers do not contradict it.
-- [ ] A headline that repeats the previous brief or a line of an hourly mail of the 48 hours before is dropped.
-- [ ] "英伟达财报超预期" (NVDA) stays after "博通财报超预期" (AVGO) was told.
-- [ ] A dropped event makes room for the next one.
-- [ ] "先看这 N 条" gets the told headlines in its request and passes through `fresh`; an empty box is left out.
-- [ ] A brief stored before this change is compared by its story titles.
+热门事件 takes its order from `hot_events` and holds what came after the last hourly mail, because that mail told
+everything until its time. The comparison of headlines below catches the rest. `Brief` gets
+`titles: list[str] = []`. `retell` writes headlines for up to 15 events, then `fresh(blocks: Sequence[Block],
+told: Sequence[Block], limit: int) -> tuple[Block, ...]` drops repeats and keeps 10. Two headlines repeat each other
+when they share half of their words and their tickers do not contradict it.
+- [x] A headline that repeats the previous brief or a line of an hourly mail of the 48 hours before is dropped.
+- [x] "英伟达财报超预期" (NVDA) stays after "博通财报超预期" (AVGO) was told.
+- [x] A dropped event makes room for the next one.
+- [x] "先看这 N 条" gets the told headlines in its request and passes through `fresh`; an empty box is left out.
+- [x] A brief stored before this change is compared by its story titles.
 
 ## Story 4: the breaking judgment is removed
-`process/breaking.py`, `process/breaking_prompt.py`, `deliver/breaking_mail.py`, their tests, the purpose
-`breaking_confirm`, `BreakingCfg` and the fields `Story.breaking*` go. Stored alerts and usage rows stay readable.
-- [ ] No round asks the model for a breaking verdict, and no mail with 【突发】 is sent.
-- [ ] One-time change at the deploy: the text of the breaking mails of the last 48 hours is copied into
+`process/breaking.py`, `process/breaking_prompt.py`, `deliver/breaking_mail.py`, `deliver/channels.py`, their tests,
+the purpose `breaking_confirm`, `BreakingCfg`, the fields `Story.breaking*`, the flash mark of a source and the Discord
+channel for breaking news go. Stored alerts and usage rows stay readable.
+- [x] No round asks the model for a breaking verdict, and no mail with 【突发】 is sent.
+- [x] One-time change at the deploy: the text of the breaking mails of the last 48 hours is copied into
       `Alert.body`, so the first hourly mail does not tell them again; then the `breaking*` fields are removed from
       `intel_story`. A backup is taken before, and running it twice changes nothing.
-- [ ] `/stories` of the web API and `intel_read` work without the fields.
+- [x] `/stories` of the web API and `intel_read` work without the fields.
 
 ## Story 5: likes, reposts and views
-Once an hour, in the first X round from ten minutes before the full hour, the lists are read two hours back. The numbers
+Once an hour, in the first X round from ten minutes before the full hour, the lists are read a second time, two hours
+back. The numbers
 go to a new collection `intel_reach` (item, time of the reading, likes, reposts, replies, quotes, views), one row per
 reading, so a later study sees what was known at the time. No post is requested one by one.
-- [ ] A post read in two hours has two rows; a repeated round adds none.
-- [ ] A line of the mail shows the sums over the posts of the event, from the last reading before the mail; an event
+- [x] A post read in two hours has two rows; a repeated round adds none.
+- [x] A repost has no numbers of its own and gets no row.
+- [x] A line of the mail shows the sums over the posts of the event, from the last reading before the mail; an event
       known from websites only shows none.
-- [ ] Events of one level with the same heat and speed are ordered by reposts per hour since publication, so an older
+- [x] Events of one level with the same heat and speed are ordered by reposts per hour since publication, so an older
       post has no advantage. The level does not depend on the numbers.
-- [ ] A failed or refused reading leaves the mail without numbers and does not delay it; the normal collection goes on.
-- [ ] A normal round neither moves its cursor nor counts posts as new because of the longer reading.
+- [x] A failed or refused reading leaves the mail without numbers and does not delay it; the normal collection goes on.
+- [x] A normal round neither moves its cursor nor counts posts as new because of the longer reading.
 
 After two weeks the numbers are compared with the usual ones of the same author; then the owner decides whether an
 unusual number may raise a level.
@@ -118,7 +123,9 @@ unusual number may raise a level.
 ## Checks before the merge
 - Full Intel suite on Python 3.12 before the first review and on the head to be merged; mutation checks; one
   independent reviewer per round.
-- Replay of the hours since 12-28 with the real model (about 0.20 USD), entries read one by one.
-- Cost in production: about 0.10 USD a day for the hourly mails; the judgment cost 0.46 USD on 12-28 and 0.98 USD on
-  12-29 until 11:45.
-- Way back: image tag of today and the backup.
+- Replay of 12-28 06:00 to 12-29 12:00 with the real model, 26 mails read one by one, 0.17 USD with all trials. It led
+  to three changes: room for a night of 124 events in the answer, a stricter rule for what was told before, and briefs
+  that begin after the last hourly mail.
+- Cost in production: about 0.06 USD on 12-28 for the hourly mails and 0.04 for their summaries of the day; the judgment
+  cost 0.46 USD on 12-28 and 0.98 USD on 12-29 until 11:45.
+- Way back: the images of today and the backup.

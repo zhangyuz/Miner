@@ -39,12 +39,6 @@ def annotate(db: Database, settings: IntelSettings) -> RoundResult:
     return late('intel.process.annotate:run_annotate_round')(db, llm_client(db, settings), linker(db))
 
 
-def breaking(db: Database, settings: IntelSettings) -> RoundResult:
-    client = llm_client(db, settings)
-    return late('intel.process.breaking:run_breaking_round')(
-        db, settings, client, late('intel.deliver.channels:breaking_senders')(db, client))
-
-
 def digest(db: Database, settings: IntelSettings) -> RoundResult:
     return late('intel.deliver.digest:run_digest_round')(db, settings, llm_client(db, settings))
 
@@ -68,7 +62,7 @@ def _run_stages(db: Database, settings: IntelSettings, stages: tuple[Round, ...]
     return out
 
 
-ENRICH = (link_tickers, embed, cluster_stories, annotate, breaking, digest)
+ENRICH = (link_tickers, embed, cluster_stories, annotate, digest)
 
 
 def run_enrich_round(db: Database, settings: IntelSettings) -> RoundResult:

@@ -8,7 +8,7 @@ from _e2e_world import DAY2, FED_TITLE, GLP1, RECEIVER, VIDEO_POINT, World, requ
 from _wp73 import REPO, import_safely, test_mongo_env
 
 import test_corpus as corpus
-from intel.contracts import Alert, Call, Item, Period, StageState, Story, Theme, ThemeMetric, YoutubeVideo
+from intel.contracts import Call, Item, Period, StageState, Story, Theme, ThemeMetric, YoutubeVideo
 from intel.health import STALE_MINUTES
 from intel.process.videos import MIN_TRANSCRIPT_CHARS
 from intel.store import find, get
@@ -67,14 +67,13 @@ class TwoDaysTest(TestCase):
     def mails(self, start: str) -> list:
         return [m for m in self.world.mails if m.subject.startswith(start)]
 
-    def test_digests_fill_the_hours_without_another_news_mail(self):
-        news = [m for m in self.world.mails if not m.subject.startswith('Intel')]
-        digests = [n for n, m in enumerate(news) if m.subject.startswith('新闻速递')]
-        self.assertTrue(digests)
-        for n in digests:
-            self.assertIn('【今日总结】', news[n].text)
-            if n:
-                self.assertGreaterEqual(news[n].at - news[n - 1].at, timedelta(hours=1))
+    def test_an_hourly_mail_is_the_first_news_of_its_clock_hour(self):
+        news = [(f'{m.at:%d %H}', m) for m in self.world.mails if not m.subject.startswith('Intel')]
+        hourly = [n for n, (_, m) in enumerate(news) if m.subject.startswith('新闻速递')]
+        self.assertGreater(len(hourly), 10)
+        for n in hourly:
+            self.assertNotIn(news[n][0], [hour for hour, _ in news[:n]])
+            self.assertIn('【今日总结】', news[n][1].text)
 
     def test_every_item_is_stored_once_and_a_second_pass_changes_nothing(self):
         stored = [i.item_id for i in find(self.db, Item, {'item_id': {'$ne': 'x:1'}})]
@@ -108,17 +107,10 @@ class TwoDaysTest(TestCase):
                 wrong[item_id] = (item.tickers, known['tickers'])
         self.assertEqual(wrong, {})
 
-    def test_the_planted_event_breaks_once(self):
-        stories = find(self.db, Story, {'breaking': True, 'merged_into': None})
-        self.assertEqual([s.title_zh for s in stories], [FED_TITLE])
-        alerts = find(self.db, Alert, {'kind': 'breaking'})
-        self.assertEqual([(a.status, a.channels) for a in alerts], [('sent', ['email', 'discord'])])
-        first = self.mails('【突发】')
-        self.assertEqual([m.at for m in first], [datetime(2026, 12, 9, 13, 35)])
-        self.assertIn(FED_TITLE, first[0].subject)
-        told = [m for m in self.world.mails if m.subject.startswith('【突发')]
-        self.assertEqual([p.at for p in self.posts('11')], [m.at for m in told])
-        self.assertTrue(all(FED_TITLE in p.text for p in self.posts('11')))
+    def test_the_planted_event_is_told_once_as_a_hot_one(self):
+        told, = [m for m in self.mails('新闻速递') if f'- {FED_TITLE}' in m.text]
+        self.assertEqual(told.at, datetime(2026, 12, 9, 14))
+        self.assertIn(FED_TITLE, told.text.split('【热门 ')[1].split('【')[0])
 
     def test_the_themes_hold_the_planted_stories(self):
         planted = {item_id: item['theme'] for item_id, item in corpus.key()['items'].items()}
@@ -166,7 +158,7 @@ class TwoDaysTest(TestCase):
         self.assertEqual([m.subject for m in briefs], ['盘前简报 · 12月8日 周二', '盘前简报 · 12月9日 周三',
                                                        '收盘日报 · 12月8日 周二', '收盘日报 · 12月9日 周三'])
         report = briefs[-1].text
-        for part in ('热门事件', '视频观点', '【今日总结】', NUCLEAR_ZH, 'GLP-1 减肥药'):
+        for part in ('视频观点', '【今日总结】', NUCLEAR_ZH, 'GLP-1 减肥药'):
             self.assertIn(part, report)
         self.assertIn('先看这 1 条', briefs[1].text)
         rising, rest = report.split('【即将上涨】')[1].split('【即将向下】')
@@ -176,9 +168,7 @@ class TwoDaysTest(TestCase):
         self.assertEqual({tuple(m.to) for m in self.world.mails}, {(RECEIVER,)})
 
     def test_the_close_report_does_not_repeat_the_mailed_event(self):
-        report = self.mails('收盘日报')[-1].text
-        self.assertNotIn('【突发】', report)
-        self.assertNotIn(FED_TITLE, report.split('【热门事件】')[1])
+        self.assertNotIn(FED_TITLE, self.mails('收盘日报')[-1].text)
 
     def test_the_api_serves_the_planted_objects(self):
         from fastapi import FastAPI

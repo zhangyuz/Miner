@@ -128,8 +128,6 @@ def calls(db: Database, _settings: IntelSettings) -> str:
     return '\n'.join(lines)
 
 
-_SWITCHES = {'flag': (sources.set_flash, True), 'unflag': (sources.set_flash, False),
-             'enable': (sources.set_enabled, True), 'disable': (sources.set_enabled, False)}
 SOURCE_KINDS = {'x': 'x_account', 'xlist': 'x_list', 'youtube': 'youtube', 'rss': 'rss'}
 
 
@@ -139,11 +137,10 @@ def source(db: Database, _settings: IntelSettings, action: str, kind: str, ident
         if action == 'add':
             sources.add_source(db, SOURCE_KINDS[kind], ident, url=url)
         else:
-            setter, value = _SWITCHES[action]
-            setter(db, key, value)
+            sources.set_enabled(db, key, action == 'enable')
     except ValueError as exc:
         return f'没有改动：{exc}'
     stored = get(db, Source, key=key)
     if stored is None:
         return f'没有改动：没有这个来源 {key}'
-    return f'{key}：{"采集中" if stored.enabled else "已停用"}，{"快讯源" if stored.flash else "普通来源"}'
+    return f'{key}：{"采集中" if stored.enabled else "已停用"}'

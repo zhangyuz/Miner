@@ -178,9 +178,9 @@ class StageTest(IntelDbTestCase):
                 self.round(process.after_close, 'intel.scoring.daily.run_after_close_round', done)
             report.assert_called_once()
 
-    def test_new_items_are_annotated_in_time_for_the_breaking_check(self):
+    def test_new_items_are_annotated_in_time_for_the_hourly_mail(self):
         self.assertEqual([stage.__name__ for stage in process.ENRICH],
-                         ['link_tickers', 'embed', 'cluster_stories', 'annotate', 'breaking', 'digest'])
+                         ['link_tickers', 'embed', 'cluster_stories', 'annotate', 'digest'])
 
 
 class StagesInOneTaskTest(unittest.TestCase):

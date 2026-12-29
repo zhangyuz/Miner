@@ -53,7 +53,6 @@ class IntelReadTest(IntelDbTestCase):
         self.assertEqual([s.story_id for s in ir.list_stories(self.db)], [S.ST_AI, S.ST_INS, S.ST_LOOSE])
         self.assertEqual([s.story_id for s in ir.list_stories(self.db, ticker='amd')], [S.ST_AI])
         self.assertEqual([s.story_id for s in ir.list_stories(self.db, theme_id=S.TH_INS)], [S.ST_AI, S.ST_INS])
-        self.assertEqual([s.story_id for s in ir.list_stories(self.db, breaking=True)], [S.ST_AI])
         self.assertEqual([s.story_id for s in ir.list_stories(self.db, since=S.BASE)], [S.ST_AI, S.ST_INS])
 
         detail = ir.story_detail(self.db, S.ST_AI)

@@ -5,6 +5,7 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
+from itertools import groupby
 from urllib.parse import urlsplit
 
 from intel.deliver import templates as tpl
@@ -16,7 +17,7 @@ NAME_CHARS = 40
 MAX_TICKERS = 12
 MAX_URL_CHARS = 2000
 GMAIL_CLIPS_ABOVE_BYTES = 95_000
-SHORTENED = '内容过长，列表已截短。'
+SHORTENED = '内容过长，已省去部分内容。'
 NOTHING = '没有重要事件。'
 SAME_NEWS_OVERLAP = 0.25
 _WEEKDAYS = '一二三四五六日'
@@ -49,6 +50,7 @@ class Block:
     points: tuple[str, ...] = ()
     facts: tuple[str, ...] = ()
     ref: str = ''
+    group: str = ''
 
     def __post_init__(self):
         object.__setattr__(self, 'url', safe_url(self.url))
@@ -63,6 +65,8 @@ class Section:
     columns: tuple[str, ...] = ()
     numbered: bool = False
     boxed: bool = False
+    cards: str = ''
+    lines: bool = False
     left_out: int = 0
 
 
@@ -110,10 +114,20 @@ def day_zh(utc: datetime) -> str:
     return f'{day.month}月{day.day}日 周{_WEEKDAYS[day.weekday()]}'
 
 
+def clock_et(utc: datetime, now: datetime) -> str:
+    at = new_york(utc)
+    return f'{at:%H:%M}' if at.date() == new_york(now).date() else f'{at:%m-%d %H:%M}'
+
+
 def window_zh(start: datetime, end: datetime) -> str:
     first, last = new_york(start), new_york(end)
-    day = '今天' if first.date() == last.date() else day_zh(start)
-    return f'{day} {first:%H:%M} 至今天 {last:%H:%M}（美东时间）'
+    span = (f'{first:%H:%M}–{last:%H:%M}' if first.date() == last.date() else
+            f'{day_zh(start)} {first:%H:%M} 至今天 {last:%H:%M}')
+    return f'{span}（美东时间）'
+
+
+def number_zh(number: int) -> str:
+    return f'{number:,}' if number < 10_000 else f'{number / 10_000:,.1f}万'
 
 
 def tickers_line(symbols: Sequence[str]) -> str:
@@ -124,19 +138,35 @@ def named_cells(columns: Sequence[str], block: Block) -> str:
     return ' · '.join([block.title, *(f'{name} {cell}' for name, cell in zip(columns[1:], block.cells))])
 
 
+def _origin(block: Block) -> list[str]:
+    return [*filter(None, [block.meta]), *(f'{s.name} {s.url}'.rstrip() for s in block.sources)]
+
+
 def block_text(block: Block, mark: str = '- ', columns: Sequence[str] = ()) -> list[str]:
     title = f'{block.label}：{block.title}' if block.label else named_cells(columns, block)
-    origin = ' · '.join(filter(None, [block.meta, *(f'{s.name} {s.url}'.rstrip() for s in block.sources)]))
-    below = [block.why, tickers_line(block.tickers), *(f'{name}：{text}' for name, text in block.rows), origin,
+    below = [block.why, tickers_line(block.tickers), *(f'{name}：{text}' for name, text in block.rows),
+             ' · '.join(_origin(block)),
              *(f'- {point}' for point in block.points)]
     return [f'{mark}{title} {block.url}'.rstrip(), *(f'  {line}' for line in below if line)]
+
+
+def _groups(blocks: Iterable[Block]) -> list[tuple[str, list[Block]]]:
+    return [(group, list(members)) for group, members in groupby(blocks, key=lambda b: b.group)]
+
+
+def _line_text(block: Block) -> str:
+    about = ' '.join(filter(None, [block.label, block.title, tickers_line(block.tickers)]))
+    return ' · '.join([f'- {about}', *_origin(block)])
 
 
 def section_text(section: Section) -> list[str]:
     heading = [f'【{section.heading}】{section.note}'] if section.heading else []
     rows = [f'- {name}：{text}' for name, text in section.rows]
-    blocks = [line for n, block in enumerate(section.blocks, 1)
-              for line in block_text(block, f'{n}. ' if section.numbered else '- ', section.columns)]
+    if section.lines:
+        blocks = [line for group, members in _groups(section.blocks) for line in [group, *map(_line_text, members)]]
+    else:
+        blocks = [line for n, block in enumerate(section.blocks, 1)
+                  for line in block_text(block, f'{n}. ' if section.numbered else '- ', section.columns)]
     left_out = [f'  另有 {section.left_out} 条未列出'] if section.left_out else []
     return [*heading, *(rows + blocks or ['  无']), *left_out]
 
@@ -156,18 +186,51 @@ def _rows_html(rows: Sequence[tuple[str, str]]) -> str:
         f'{_tag("td", tpl.ROW_TEXT, html.escape(text))}</tr>' for name, text in rows))
 
 
+def _chips(block: Block) -> str:
+    return ''.join(_tag('span', tpl.CHIP, html.escape(t)) for t in block.tickers[:MAX_TICKERS])
+
+
+def _points_html(block: Block) -> str:
+    return _tag('ul', tpl.POINTS, ''.join(f'<li>{html.escape(p)}</li>' for p in block.points))
+
+
+def _links(block: Block) -> list[str]:
+    return [_link(s.name, s.url) for s in block.sources]
+
+
+def _origin_html(block: Block) -> str:
+    return ' · '.join(filter(None, [html.escape(block.meta), *_links(block)]))
+
+
 def _block_html(block: Block) -> str:
-    origin = ' · '.join(filter(None, [html.escape(block.meta), *(_link(s.name, s.url) for s in block.sources)]))
     return ''.join([
         _tag('div', tpl.SMALL, html.escape(block.label)),
         _tag('div', tpl.TITLE, _link(block.title, block.url, tpl.TITLE_LINK)),
-        _tag('div', tpl.TEXT, html.escape(block.why)),
-        ''.join(_tag('span', tpl.CHIP, html.escape(t)) for t in block.tickers[:MAX_TICKERS]), _rows_html(block.rows),
-        _tag('div', tpl.SMALL, origin),
-        _tag('ul', tpl.POINTS, ''.join(f'<li>{html.escape(p)}</li>' for p in block.points))])
+        _tag('div', tpl.TEXT, html.escape(block.why)), _chips(block), _rows_html(block.rows),
+        _tag('div', tpl.SMALL, _origin_html(block)), _points_html(block)])
+
+
+def _card_html(block: Block, style: str) -> str:
+    return _tag('div', style, ''.join([
+        _tag('div', tpl.TITLE, f'{html.escape(block.title)} {_chips(block)}'),
+        _tag('div', tpl.TEXT, html.escape(block.why)), _points_html(block),
+        _tag('div', tpl.SMALL, html.escape(block.meta)), _tag('div', tpl.SMALL, ' · '.join(_links(block)))]))
+
+
+def _lines_html(blocks: Iterable[Block]) -> str:
+    def row(block: Block) -> str:
+        origin = _tag('span', tpl.LINE_SOURCE, _origin_html(block))
+        return (f'<tr>{_tag("td", tpl.LINE_TIME, html.escape(block.label))}'
+                f'{_tag("td", tpl.LINE, f"{html.escape(block.title)} {_chips(block)} {origin}")}</tr>')
+    return ''.join(_tag('div', tpl.GROUP, html.escape(group)) + _tag('table', tpl.TABLE, ''.join(map(row, members)))
+                   for group, members in _groups(blocks))
 
 
 def _blocks_html(section: Section) -> str:
+    if section.cards:
+        return ''.join(_card_html(b, tpl.CARDS[section.cards]) for b in section.blocks)
+    if section.lines:
+        return _lines_html(section.blocks)
     if section.columns:
         head = ''.join(_tag('th', tpl.COLUMN, html.escape(c)) for c in section.columns)
         return _tag('table', tpl.TABLE, f'<tr>{head}</tr>' + ''.join(
@@ -195,8 +258,6 @@ class _Frame:
     heading: str
     meta: str
     ref: str
-    subject: str
-    badge: str
     note: str
 
     def page(self, sections: Sequence[Section], shortened: str = '') -> Rendered:
@@ -204,35 +265,40 @@ class _Frame:
         notes = [*filter(None, [NOTHING if not sections else shortened, self.note]),
                  f'Miner 情报 · {self.ref} · 只发给本人，请勿转发']
         body = ''.join([*map(_section_html, sections), *(_tag('div', tpl.NOTE, html.escape(n)) for n in notes)])
-        badge = f'<span style="{tpl.BADGE}">{html.escape(self.badge)}</span> · ' if self.badge else ''
-        lines = [self.heading, ' · '.join(filter(None, [self.badge, self.meta])), '',
+        lines = [self.heading, self.meta, '',
                  *(line for s in sections for line in [*section_text(s), '']), '\n\n'.join(notes), '']
-        return Rendered(self.subject, '\n'.join(lines), tpl.PAGE.substitute(
-            heading=html.escape(self.heading), meta=badge + html.escape(self.meta), body=body))
+        return Rendered(self.heading, '\n'.join(lines), tpl.PAGE.substitute(
+            heading=html.escape(self.heading), meta=html.escape(self.meta), body=body))
 
 
 def _importance(section: Section) -> int:
-    return 3 if section.boxed else 2 if section.numbered else 1 if section.columns else 0
+    if section.boxed:
+        return 3
+    return 2 if section.numbered or section.cards else 1 if section.columns or section.lines else 0
+
+
+def _with_less(section: Section, explained: bool) -> Section:
+    if explained:
+        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in section.blocks))
+    if section.cards or section.lines:
+        return replace(section, blocks=tuple(replace(b, sources=tuple(Link(s.name) for s in b.sources))
+                                             for b in section.blocks))
+    return replace(section, blocks=section.blocks[:len(section.blocks) // 2])
 
 
 def _shorter(sections: Sequence[Section]) -> list[Section]:
-    least = min(_importance(s) for s in sections if s.blocks)
-    due = [s for s in sections if _importance(s) == least]
-    explained = any(b.points for s in due for b in s.blocks)
-
-    def halved(section: Section) -> Section:
-        blocks = section.blocks
-        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in blocks)
-                       if explained else blocks[:len(blocks) // 2])
-    return [halved(s) if s in due else s for s in sections]
+    for importance in range(4):
+        due = [s for s in sections if _importance(s) == importance]
+        explained = any(b.points for s in due for b in s.blocks)
+        shorter = [_with_less(s, explained) if s in due else s for s in sections]
+        if shorter != list(sections):
+            return shorter
+    return list(sections)
 
 
-def render(heading: str, meta: str, sections: Sequence[Section], ref: str, *, subject: str = '', badge: str = '',
-           note: str = '') -> Rendered:
-    heading = cut(heading, TITLE_CHARS)
-    frame = _Frame(heading, meta, ref, cut(subject, TITLE_CHARS) or heading, badge, note)
+def render(heading: str, meta: str, sections: Sequence[Section], ref: str, note: str = '') -> Rendered:
+    frame = _Frame(cut(heading, TITLE_CHARS), meta, ref, note)
     page = frame.page(sections)
-    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES and any(s.blocks for s in sections):
-        sections = _shorter(sections)
-        page = frame.page(sections, SHORTENED)
+    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES and (shorter := _shorter(sections)) != list(sections):
+        sections, page = shorter, frame.page(shorter, SHORTENED)
     return page

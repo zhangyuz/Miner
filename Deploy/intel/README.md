@@ -79,9 +79,9 @@ programs must not share one bot's slash commands.
    `INTEL_DISCORD_BOT_TOKEN`. No privileged intents are needed. Turn **Public Bot** off.
 2. Invite it to a private server with the scopes `bot` and `applications.commands` and the permissions View
    Channels and Send Messages.
-3. Make the channels (突发, 简报, youtube, 主题, 预警), turn on Developer Mode in Discord and copy the ids:
+3. Make the channels (简报, youtube, 主题, 预警), turn on Developer Mode in Discord and copy the ids:
    the server's to `INTEL_DISCORD_GUILD_ID`, the channels' to
-   `INTEL_DISCORD_CHANNELS=breaking=<id>,brief=<id>,youtube=<id>,themes=<id>,calls=<id>`.
+   `INTEL_DISCORD_CHANNELS=brief=<id>,youtube=<id>,themes=<id>,calls=<id>`.
 4. Recreate the container. The log says `Discord bot is off (exit 2)` when a value or the token is wrong; the
    `discord_posts` stage then also reports an error through the health mail.
 

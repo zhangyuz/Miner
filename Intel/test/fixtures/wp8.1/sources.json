@@ -5,7 +5,6 @@
   "name": "synthetic mainstream list",
   "url": "",
   "enabled": true,
-  "flash": false,
   "languages": [],
   "added_at": "2026-12-01T00:00:00"
  },
@@ -15,7 +14,6 @@
   "name": "synthetic niche list",
   "url": "",
   "enabled": true,
-  "flash": false,
   "languages": [],
   "added_at": "2026-12-01T00:00:00"
  },
@@ -25,7 +23,6 @@
   "name": "Synthetic Flash Wire",
   "url": "https://flash.example.com/rss.xml",
   "enabled": true,
-  "flash": true,
   "languages": [
    "en"
   ],
@@ -37,7 +34,6 @@
   "name": "Synthetic Markets Daily",
   "url": "https://markets.example.com/rss",
   "enabled": true,
-  "flash": false,
   "languages": [
    "en"
   ],
@@ -49,7 +45,6 @@
   "name": "合成财经快报",
   "url": "https://cn.example.com/rss.xml",
   "enabled": true,
-  "flash": false,
   "languages": [
    "zh"
   ],
@@ -61,7 +56,6 @@
   "name": "Synthetic Power Trade Press",
   "url": "https://power.example.com/feed",
   "enabled": true,
-  "flash": false,
   "languages": [
    "en"
   ],
@@ -73,7 +67,6 @@
   "name": "\"site:wire.example.org\" - Synthetic Aggregator",
   "url": "https://aggr.example.com/rss/search",
   "enabled": true,
-  "flash": false,
   "languages": [
    "en"
   ],
@@ -85,7 +78,6 @@
   "name": "合成美股频道",
   "url": "",
   "enabled": true,
-  "flash": false,
   "languages": [
    "zh"
   ],
@@ -97,7 +89,6 @@
   "name": "Synthetic Markets TV",
   "url": "",
   "enabled": true,
-  "flash": false,
   "languages": [
    "en"
   ],

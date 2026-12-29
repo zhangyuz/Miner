@@ -117,10 +117,10 @@ class IntelBot(discord.Client):
         async def calls(interaction: discord.Interaction):
             await self.reply(interaction, answers.calls)
 
-        @command(name='source', description='添加来源，或修改快讯源标记与启用状态', guild=self.guild)
+        @command(name='source', description='添加来源，或启用、停用来源', guild=self.guild)
         @app_commands.default_permissions(manage_guild=True)
         async def source(interaction: discord.Interaction,
-                         action: Literal['add', 'flag', 'unflag', 'enable', 'disable'],
+                         action: Literal['add', 'enable', 'disable'],
                          kind: Literal['x', 'xlist', 'youtube', 'rss'], ident: str, url: str = ''):
             await self.reply(interaction, answers.source, action, kind, ident, url, manager=True)
 

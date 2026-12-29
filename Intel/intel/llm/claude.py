@@ -27,18 +27,18 @@ from intel.llm.base import LlmResult, Outcome, Purpose, T, TokenUsage
 log = logging.getLogger(__name__)
 
 EFFORT = {
-    'annotate': 'low', 'breaking_confirm': 'medium', 'theme_name': 'medium',
+    'annotate': 'low', 'theme_name': 'medium',
     'theme_assign': 'medium', 'brief': 'medium', 'video_summary': 'medium', 'day_summary': 'medium',
-    'digest': 'medium',
+    'digest': 'low',
 }
 MAX_TOKENS = {
-    'annotate': 2048, 'breaking_confirm': 4096, 'theme_name': 4096,
+    'annotate': 2048, 'theme_name': 4096,
     'theme_assign': 8192, 'brief': 16000, 'video_summary': 16000, 'day_summary': 16000,
-    'digest': 16000,
+    'digest': 32000,
 }
 TIMEOUT_S = {
-    'annotate': 60.0, 'breaking_confirm': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
-    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0, 'digest': 90.0,
+    'annotate': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
+    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0, 'digest': 240.0,
 }
 
 API_KEY_ENV = 'ANTHROPIC_API_KEY'

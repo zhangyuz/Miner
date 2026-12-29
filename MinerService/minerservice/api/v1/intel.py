@@ -116,10 +116,9 @@ def get_items(kind: Optional[str] = Query(None, description='tweet | video | new
 
 @router.get('/stories', response_model=ir.StoryList, description='Most recently active stories first')
 def get_stories(since: Optional[datetime] = None, ticker: Optional[str] = None,
-                theme_id: Optional[str] = None, breaking: Optional[bool] = None,
-                limit: int = Limit, db: Database = Depends(intel_db)) -> ir.StoryList:
-    return ir.StoryList(stories=_call(ir.list_stories, db, since=since, ticker=ticker, theme_id=theme_id,
-                                      breaking=breaking, limit=limit))
+                theme_id: Optional[str] = None, limit: int = Limit,
+                db: Database = Depends(intel_db)) -> ir.StoryList:
+    return ir.StoryList(stories=_call(ir.list_stories, db, since=since, ticker=ticker, theme_id=theme_id, limit=limit))
 
 
 @router.get('/stories/{story_id}', response_model=ir.StoryDetail, description='A story with its items')

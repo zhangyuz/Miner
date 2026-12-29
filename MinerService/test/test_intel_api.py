@@ -88,7 +88,7 @@ class IntelApiTest(TestCase):
         self.assertEqual((mixed.status_code, mixed.json()['detail']['field']), (422, 'fetched_since'))
 
     def test_stories(self):
-        stories = self.get('/stories', breaking='true').json()['stories']
+        stories = self.get('/stories', ticker='AMD').json()['stories']
         self.assertEqual([s['story_id'] for s in stories], [S.ST_AI])
         detail = self.get(f'/stories/{S.ST_AI}').json()
         self.assertEqual([i['item_id'] for i in detail['items']], ['x:1001', 'x:1002', 'yt:vid0001'])

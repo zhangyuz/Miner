@@ -7,11 +7,9 @@ from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import Annotation, Item, Story
-from intel.deliver.breaking_mail import EmailSender
 from intel.deliver.brief_mail import run_brief
 from intel.deliver.render import Section
 from intel.deliver.summary import MAX_TOPICS, NO_SUMMARY_NOTE, STORY_CHARS, day_summary
-from intel.process.breaking import run_breaking_round
 from intel.scoring.daily import mark_scored
 from intel.store import insert_new, save_items
 
@@ -22,14 +20,12 @@ MIDNIGHT = datetime(2026, 12, 9, 5)
 NOW = datetime(2026, 12, 9, 22, 30)
 SUMMARY = {'topics': [{'topic_zh': '宏观', 'text_zh': '美联储紧急降息50基点。'},
                       {'topic_zh': '芯片', 'text_zh': '英伟达下跌。'}]}
-CONFIRMED = {'new_event': True, 'market_relevant': True, 'title_zh': '紧急降息', 'what_zh': '降息50基点。',
-             'why_zh': '影响全市场。', 'duplicate_of': None}
 BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}], 'entries': []}
 KINDS = {'x': 'tweet', 'rss': 'news', 'yt': 'video'}
 
 
 def llm(summary=SUMMARY, **kwargs) -> FakeLLM:
-    answers = {'day_summary': summary, 'breaking_confirm': CONFIRMED, 'brief': BRIEF}
+    answers = {'day_summary': summary, 'brief': BRIEF}
     return FakeLLM({'generate': {purpose: [{'match': '', 'output': answer}] for purpose, answer in answers.items()}},
                    **kwargs)
 
@@ -41,18 +37,17 @@ class NewsTestCase(IntelDbTestCase):
 
     def news(self, said: str, *authors: str, at=NOW - timedelta(minutes=5), kind='x', title='', ann=None, **fields):
         story_id = f'st_{self.count:0>12}'
-        fields = {'story_id': story_id, **fields}
+        fields = {'story_id': story_id, 'fetched_at': at, 'clustered_at': at, **fields}
         for author in authors or ['who']:
             self.count += 1
             annotation = Annotation.model_validate({
                 'lang': 'en', 'market_relevant': True, 'event_type': 'other', 'stance': 'neutral', 'is_fact': True,
                 'breaking_candidate': False, 'summary_zh': said, 'model': 'fake', 'annotated_at': at, **(ann or {})})
             save_items(self.db, [Item(item_id=f'{kind}:{self.count}', kind=KINDS[kind], source_key=f'{kind}:feed',
-                                      author=author, published_at=at, fetched_at=at, clustered_at=at, text='text',
-                                      ann=annotation, **fields)])
+                                      author=author, published_at=at, text='text', ann=annotation, **fields)])
         insert_new(self.db, [Story(story_id=story_id, first_seen=at, last_seen=at, item_count=len(authors) or 1,
                                    author_count=len(authors) or 1, source_kinds=['x_account'], title_zh=title)])
-        return story_id
+        return fields['story_id']
 
 
 class CollectTest(NewsTestCase):
@@ -144,32 +139,6 @@ class SectionTest(NewsTestCase):
 
 @mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'me@example.com'})
 class MailTest(NewsTestCase):
-    def breaking(self, client) -> list[str]:
-        for said in ('降息', '停牌'):
-            self.news(said, ann={'breaking_candidate': True})
-        mailbox = mock.Mock(return_value=True)
-        run_breaking_round(self.db, DEFAULTS, client, [EmailSender(self.db, client, mailbox)], now=NOW)
-        return [call.args[1] for call in mailbox.call_args_list]
-
-    def test_the_breaking_mails_of_a_round_share_one_summary_below_their_news(self):
-        client = llm()
-        texts = self.breaking(client)
-        self.assertEqual([p for p, _ in client.requests].count('day_summary'), 1)
-        for text in texts:
-            self.assertLess(text.index('【来源】'), text.index('【今日总结】12月9日 00:00–17:30（美东时间）'))
-            self.assertIn('- 宏观：美联储紧急降息50基点。', text)
-        self.assertEqual(len(texts), 2)
-
-    def test_a_breaking_mail_is_sent_without_a_summary_when_the_model_fails(self):
-        client = llm(refuse=['day_summary'])
-        texts = self.breaking(client)
-        self.assertEqual((len(texts), [t for t in texts if '今日总结' in t]), (2, []))
-        self.assertEqual([p for p, _ in client.requests].count('day_summary'), 1)
-
-    def test_a_breaking_mail_is_sent_without_a_summary_when_the_news_cannot_be_read(self):
-        with mock.patch('intel.deliver.summary.find', side_effect=ValueError('bad item')):
-            self.assertEqual(len(self.breaking(llm())), 2)
-
     def brief(self, kind: str, client, now=NOW) -> str:
         self.news('降息50基点', 'a', 'b', 'c', title='紧急降息', at=now - timedelta(minutes=5))
         mark_scored(self.db, '20261209')
@@ -186,6 +155,10 @@ class MailTest(NewsTestCase):
     def test_the_close_report_keeps_its_first_lines_without_a_summary(self):
         self.assertEqual(self.brief('close', llm(refuse=['day_summary'])).splitlines()[3], '【先看这 1 条】')
         self.assertEqual(self.skipped, [NO_SUMMARY_NOTE])
+
+    def test_the_close_report_is_sent_when_the_news_of_the_day_cannot_be_read(self):
+        with mock.patch('intel.deliver.summary.find', side_effect=ValueError('bad item')):
+            self.assertIn('热门事件', self.brief('close', llm()))
 
     def test_the_premarket_brief_has_no_summary(self):
         client = llm()

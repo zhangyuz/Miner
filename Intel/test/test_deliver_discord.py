@@ -10,17 +10,14 @@ from detonator import DiscordSendResult
 from intel.config import DEFAULTS
 from intel.contracts import Alert, Brief, Call, Item, Theme, ThemeMetric, YoutubeVideo
 from intel.deliver import discord as dc
-from intel.deliver.breaking_mail import EmailSender
-from intel.deliver.channels import breaking_senders
 from intel.store import find, insert_new, save_items, set_fields
 
-from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
-from _mail_kit import annotation, payload
+from _mail_kit import annotation
 
 NOW = datetime(2026, 12, 9, 22, 35)
 ENV = {'INTEL_DISCORD_BOT_TOKEN': 'secret-token', 'INTEL_DISCORD_GUILD_ID': '99',
-       'INTEL_DISCORD_CHANNELS': 'breaking=11,brief=12,youtube=13,themes=14,calls=15'}
+       'INTEL_DISCORD_CHANNELS': 'brief=12,youtube=13,themes=14,calls=15'}
 CONFIG = dc.DiscordConfig.from_env(ENV)
 THEME = 'th_0000000000a1'
 BASKET = [{'symbol': 'OKLO', 'weight': 0.25}]
@@ -48,13 +45,6 @@ class PostTest(unittest.TestCase):
         fits = 'https://a.example/' + '_' * (dc.MAX_LINK_CHARS - 18)
         self.assertEqual(dc.plain(fits), f'<{fits}>')
         self.assertEqual(dc.plain(fits + '_'), 'https://a.example/' + r'\_' * (dc.MAX_LINK_CHARS - 17))
-
-    def test_an_alert_keeps_its_key_when_its_story_is_reworded(self):
-        out = Outbox()
-        sender = dc.DiscordSender(CONFIG, out)
-        for given in (payload(), payload(title_zh='改写')):
-            self.assertTrue(sender.send(given))
-        self.assertEqual(len({once for *_, once in out.posts}), 1)
 
     def test_a_channel_that_is_not_configured_is_settled_without_a_post(self):
         config = dc.DiscordConfig.from_env({**ENV, 'INTEL_DISCORD_CHANNELS': 'brief=12'})
@@ -166,17 +156,12 @@ class RoundTest(IntelDbTestCase):
 
     def test_without_a_configuration_nothing_happens_and_a_bad_one_is_named(self):
         self.add_brief()
-        for env, errors in (({}, []), ({**ENV, 'INTEL_DISCORD_GUILD_ID': 'x'}, ['INTEL_DISCORD_GUILD_ID'])):
+        for env, errors in (({}, []), ({**ENV, 'INTEL_DISCORD_GUILD_ID': 'x'}, ['INTEL_DISCORD_GUILD_ID']),
+                            ({**ENV, 'INTEL_DISCORD_CHANNELS': '???'}, ['INTEL_DISCORD_CHANNELS'])):
             with mock.patch.dict(os.environ, env, clear=True):
                 result = dc.run_discord_round(self.db, DEFAULTS, now=NOW)
             self.assertEqual((result.saved, [e.split()[1] for e in result.errors]), (0, errors))
         self.assertEqual(find(self.db, Alert, {}), [])
-
-    def test_a_bad_discord_setting_never_stops_the_breaking_mail(self):
-        for channels, senders in (('breaking=11', [EmailSender, dc.DiscordSender]), ('brief=12', [EmailSender]),
-                                  ('???', [EmailSender])):
-            with mock.patch.dict(os.environ, {**ENV, 'INTEL_DISCORD_CHANNELS': channels}):
-                self.assertEqual([type(s) for s in breaking_senders(self.db, FakeLLM())], senders)
 
 
 if __name__ == '__main__':

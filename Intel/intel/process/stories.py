@@ -110,11 +110,7 @@ class _Round:
         self.store.set_story(ids, target.story_id)
         for item_id in ids:
             set_fields(self.db, Item, {'item_id': item_id}, story_id=target.story_id)
-        inherited = {} if target.breaking or not merged.breaking else {
-            'breaking': True, 'breaking_confirmed_at': merged.breaking_confirmed_at,
-            'breaking_what': merged.breaking_what, 'breaking_reason': merged.breaking_reason,
-            'title_zh': target.title_zh or merged.title_zh}
-        refresh_story(self.db, target.story_id, assigned_at=None, **inherited)
+        refresh_story(self.db, target.story_id, assigned_at=None)
         set_fields(self.db, Story, {'story_id': merged.story_id}, item_count=0, author_count=0, source_kinds=[],
                    tickers=[])
 

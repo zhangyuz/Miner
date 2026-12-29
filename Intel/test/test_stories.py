@@ -48,7 +48,7 @@ class ClusterTest(IndexTestCase):
         self.add('x:1', e(0), author='Alice', tickers=['NVDA'])
         self.cluster()
         theme = new_theme_id()
-        set_fields(self.db, Story, {'story_id': S1}, breaking=True, primary_theme_id=theme, assigned_at=T0)
+        set_fields(self.db, Story, {'story_id': S1}, title_zh='标题', primary_theme_id=theme, assigned_at=T0)
         self.add('x:2', e(0), minutes=1, author='alice', tickers=['AMD'])
         self.add('rss:1', e(0), minutes=2, author='', source_key='rss:feed', tickers=['NVDA'])
         self.add('yt:v1', e(0), minutes=3, author='Chan')
@@ -57,21 +57,18 @@ class ClusterTest(IndexTestCase):
         self.assertEqual((story.item_count, story.author_count, story.source_kinds, story.tickers),
                          (4, 3, ['x_account', 'youtube', 'rss'], ['AMD', 'NVDA']))
         self.assertEqual((story.first_seen, story.last_seen), (T0, T0 + timedelta(minutes=3)))
-        self.assertEqual((story.breaking, story.primary_theme_id, story.assigned_at), (True, theme, None))
+        self.assertEqual((story.title_zh, story.primary_theme_id, story.assigned_at), ('标题', theme, None))
 
     def test_an_item_near_two_stories_merges_them_into_the_older_one(self):
         self.add('x:1', e(0))
         self.add('x:6', LIKE_FIRST, minutes=5, story_id=S6)
         self.cluster()
-        set_fields(self.db, Story, {'story_id': S6}, breaking=True, title_zh='突发', breaking_what='降息',
-                   breaking_reason='利好')
         self.add('x:8', NEAR_BOTH_ALIKE, minutes=7)
         self.cluster()
         self.assertEqual({self.story_of(f'x:{n}') for n in (1, 6, 8)}, {S1})
         self.assertEqual({p['story_id'] for p in self.payload(self.vectors.items, 'item_id').values()}, {S1})
         winner, loser = self.get_story(S1), self.get_story(S6)
-        self.assertEqual((winner.item_count, winner.breaking, winner.title_zh, winner.breaking_what,
-                          winner.breaking_reason), (3, True, '突发', '降息', '利好'))
+        self.assertEqual(winner.item_count, 3)
         self.assertEqual((loser.merged_into, loser.item_count, loser.source_kinds), (S1, 0, []))
 
     def test_an_item_near_two_different_events_joins_the_nearer_one_and_merges_nothing(self):

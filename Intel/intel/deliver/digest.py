@@ -1,60 +1,61 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from detonator import send_html_email
 from pymongo.database import Database
 
-from intel.config import IntelSettings
+from intel.config import LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, RoundResult, alert_id, utcnow
+from intel.deliver.heat import HotEvent, Level, hot_events, outlets
+from intel.deliver.hourly import Entry, entry_sections, repeated_note, write_entries
 from intel.deliver.mailing import HtmlSend, deliver
-from intel.deliver.render import Section, cut, day_zh, render, window_zh
-from intel.deliver.summary import NoText, day_summary, new_events, news_since
-from intel.deliver.told import mailed, sums_up_the_day, told_briefs, told_digests, told_events
+from intel.deliver.render import Rendered, day_zh, render, window_zh
+from intel.deliver.summary import day_summary
+from intel.deliver.told import NEWS_MAILS, mailed, told_text
 from intel.llm.base import LLMClient
-from intel.market_time import new_york, utc_at
+from intel.market_time import new_york
+from intel.sources import author_names
 from intel.store import find, insert_new, set_fields
 
-QUIET_FOR = timedelta(hours=1)
-TRY_AGAIN_AFTER = timedelta(minutes=15)
-NEAR_A_REPORT = timedelta(minutes=30)
+NOT_TRIED_AGAIN_FOR = timedelta(minutes=10)
 CLOSE_REPORT_AROUND = '20:45'
 AWAKE = range(6, 23)
 TOLD_WITHIN = timedelta(hours=24)
-BRIEF_CHARS = 4000
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
 
-NEWS_MAILS = [AlertKind.BREAKING.value, AlertKind.BRIEF.value, AlertKind.DIGEST.value]
+
+def _report_to_come(mails: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:
+    local, out = new_york(now), {m.ref_id for m in mails}
+    reports = {'premarket': [settings.cadence.brief_time], 'close': [CLOSE_REPORT_AROUND, LAST_EVENING_RUN]}
+    return local.weekday() < 5 and any(
+        f'{kind}:{local.date()}' not in out and local.hour in [int(at[:2]) for at in times]
+        for kind, times in reports.items())
 
 
-def _due(alerts: Sequence[Alert], since: datetime, settings: IntelSettings, now: datetime) -> bool:
-    local, out = new_york(now), {a.ref_id for a in alerts if mailed(a)}
-    reports = {'premarket': settings.cadence.brief_time, 'close': CLOSE_REPORT_AROUND}
-    near_a_report = local.weekday() < 5 and any(
-        abs(now - utc_at(local.date(), at)) <= NEAR_A_REPORT and f'{kind}:{local.date()}' not in out
-        for kind, at in reports.items())
-    just_tried = any(a.kind == AlertKind.DIGEST and now - a.created_at < TRY_AGAIN_AFTER for a in alerts)
-    return now - since >= QUIET_FOR and local.hour in AWAKE and not near_a_report and not just_tried
+def _due(alerts: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:
+    hour = now.replace(minute=0, second=0, microsecond=0)
+    mails = [a for a in alerts if mailed(a)]
+    served = any((a.sent_at or a.created_at) >= hour for a in alerts if a in mails or a.last_error == NOTHING)
+    just_tried = any(a.kind == AlertKind.DIGEST and now - a.created_at < NOT_TRIED_AGAIN_FOR
+                     for a in alerts if a not in mails)
+    return not (served or just_tried or _report_to_come(mails, settings, now))
 
 
-def _told(db: Database, mails: Sequence[Alert]) -> str:
-    briefs = [cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails)]
-    events = [f'{s.title_zh}：{s.breaking_what}' for s in told_events(db, mails)]
-    return '\n'.join([*briefs, *events, *told_digests(mails)])
+def _worth_a_mail(events: Sequence[HotEvent], now: datetime) -> bool:
+    return any(new_york(now).hour in AWAKE or e.level is Level.HOT for e in events)
 
 
-def _write(client: LLMClient, news: str, told: str, result: RoundResult) -> Section | None:
-    try:
-        return new_events(client, news, told)
-    except NoText:
-        result.skip(NO_TEXT_NOTE)
-        return None
-
-
-def _last(mails: Iterable[Alert], start: datetime) -> datetime:
-    return max((m.sent_at or m.created_at for m in mails), default=start)
+def _rendered(db: Database, client: LLMClient, entries: Sequence[Entry], result: RoundResult) -> Rendered:
+    now, since = entries[0].event.now, entries[0].event.since
+    told = [e for e in entries if not e.repeated]
+    posts = [p for e in entries for p in e.event.new]
+    sections = [*entry_sections(told, author_names(db, posts)), day_summary(db, client, now, result)]
+    meta = f'{window_zh(since, now)} · {len(told)} 个事件 · {outlets(posts)} 家来源'
+    return render(f'新闻速递 · {day_zh(now)} {new_york(now):%H:%M}', meta, list(filter(None, sections)),
+                  f'digest:{new_york(now):%Y-%m-%d %H:%M}', note=repeated_note([e for e in entries if e.repeated]))
 
 
 def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, sender: HtmlSend = send_html_email,
@@ -62,20 +63,23 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, s
     now, result = now or utcnow(), RoundResult()
     start, ref = now - TOLD_WITHIN, now.isoformat(timespec='seconds')
     alerts = find(db, Alert, {'kind': {'$in': NEWS_MAILS}, 'created_at': {'$gte': start}}, sort=[('created_at', 1)])
+    if not _due(alerts, settings, now):
+        return result
     mails = [a for a in alerts if mailed(a)]
-    since = _last(filter(sums_up_the_day, mails), start)
-    news = news_since(db, since, now) if _due(alerts, _last(mails, start), settings, now) else ''
-    if not news:
+    since = max((m.created_at for m in mails if m.kind == AlertKind.DIGEST), default=start)
+    events = hot_events(db, since, now)
+    if not _worth_a_mail(events, now):
         return result
     digest = Alert(alert_id=alert_id(AlertKind.DIGEST, ref), kind=AlertKind.DIGEST, ref_id=ref, created_at=now)
     insert_new(db, [digest])
-    events = _write(client, news, _told(db, mails), result)
-    outcome = ({'body': '\n'.join(map('：'.join, events.rows))} if events else
-               {'status': 'failed', 'last_error': (result.skipped or [NOTHING])[0]})
-    set_fields(db, Alert, {'alert_id': digest.alert_id}, **outcome)
-    if events:
-        sections = [events, *filter(None, [day_summary(db, client, now, result)])]
-        at = f'{new_york(now):%H:%M}'
-        deliver(db, digest, render(f'新闻速递 · {day_zh(now)} {at}', window_zh(since, now), sections,
-                                   f'digest:{new_york(now):%Y-%m-%d} {at}'), sender, result)
+    entries = write_entries(client, events, told_text(db, mails), now)
+    news = [e for e in entries if not e.repeated]
+    if not entries:
+        result.skip(NO_TEXT_NOTE)
+    if not _worth_a_mail([e.event for e in news], now):
+        set_fields(db, Alert, {'alert_id': digest.alert_id}, status='failed',
+                   last_error=NOTHING if entries else NO_TEXT_NOTE)
+        return result
+    set_fields(db, Alert, {'alert_id': digest.alert_id}, body='\n'.join(e.told for e in news))
+    deliver(db, digest, _rendered(db, client, entries, result), sender, result)
     return result

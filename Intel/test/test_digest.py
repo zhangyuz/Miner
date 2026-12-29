@@ -6,10 +6,13 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import Alert, AlertKind, Brief, Story, alert_id
+from intel.contracts import Alert, AlertKind, Brief, XAuthor, alert_id
 from intel.deliver.digest import NO_TEXT_NOTE, NOTHING, run_digest_round
+from intel.deliver.hourly import MAX_ASKED, TOLD_CHARS
 from intel.deliver.mailing import SEND_FAILED
-from intel.deliver.summary import MAX_NEWS, NO_SUMMARY_NOTE
+from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED
+from intel.deliver.summary import NO_SUMMARY_NOTE
+from intel.originals import Reach
 from intel.store import get, insert_new
 
 from _fake_llm import FakeLLM
@@ -19,17 +22,21 @@ NOW = datetime(2026, 12, 9, 19)
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
-NEWS = {'topics': [{'topic_zh': '原油', 'text_zh': '13:55 布油涨4%。'},
-                   {'topic_zh': '英伟达', 'text_zh': '13:40 下跌3%。'}]}
 ME, OTHER = 'me@example.com', 'second@example.com'
 
 
-def llm(news=NEWS, summary=SUMMARY, **options) -> FakeLLM:
-    return FakeLLM({'generate': {'digest': [{'output': news}], 'day_summary': [{'output': summary}]}}, **options)
+def line(headline: str, *numbers: int, **fields) -> dict:
+    return {'numbers': numbers, 'category': '商品', 'repeated': False, 'headline_zh': headline, 'text_zh': '',
+            'points_zh': [], **fields}
+
+
+def llm(*lines: dict, summary=SUMMARY, **options) -> FakeLLM:
+    return FakeLLM({'generate': {'digest': [{'output': {'events': lines or [line('布油涨4%', 1)]}}],
+                                 'day_summary': [{'output': summary}]}}, **options)
 
 
 @mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ME})
-class DigestTest(NewsTestCase):
+class DigestTestCase(NewsTestCase):
     def setUp(self):
         super().setUp()
         self.mailbox = mock.Mock(return_value=True)
@@ -37,7 +44,7 @@ class DigestTest(NewsTestCase):
     def news(self, said, *authors, at=NOW - 5 * MINUTE, **fields):
         return super().news(said, *authors, at=at, **fields)
 
-    def mailed(self, at=SINCE, kind=AlertKind.BREAKING, ref='st_1', **fields) -> None:
+    def mailed(self, at=SINCE, kind=AlertKind.DIGEST, ref='d', **fields) -> None:
         fields = {'status': 'sent', 'channels': ['email'], 'mailed_to': ['me'], **fields}
         sent_at = at if fields['status'] == 'sent' else None
         insert_new(self.db, [Alert(**{'alert_id': alert_id(kind, ref), 'kind': kind, 'ref_id': ref, 'created_at': at,
@@ -49,124 +56,57 @@ class DigestTest(NewsTestCase):
     def text(self) -> str:
         return self.mailbox.call_args.args[1]
 
-    def sent_at(self, now: datetime, last_mail: datetime) -> bool:
-        for name in ('intel_alert', 'intel_item', 'intel_story'):
-            self.db[name].delete_many({})
-        self.mailed(last_mail)
-        self.news('降息', at=now - MINUTE)
+
+@mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ME})
+class WhenTest(DigestTestCase):
+    def sent_at(self, now: datetime, *authors: str) -> bool:
+        self.news('降息', *authors, at=now - MINUTE)
         return self.run_round(now=now).saved == 1
 
-    def test_a_digest_follows_an_hour_without_a_news_mail(self):
-        self.assertEqual([self.sent_at(NOW, NOW - quiet) for quiet in (HOUR, HOUR - MINUTE / 60)], [True, False])
+    def at(self, day: int, hhmm: str) -> datetime:
+        return datetime.fromisoformat(f'2026-12-{day:02} {hhmm}') + 5 * HOUR
 
-    def test_no_digest_at_night_or_near_a_report(self):
+    def test_a_mail_an_hour_by_day_but_none_in_the_hour_of_a_report(self):
         for day, hhmm, expected in (
-                (9, '05:59', False), (9, '06:00', True), (9, '22:59', True), (9, '23:00', False), (9, '00:30', False),
-                (9, '07:59', True), (9, '08:00', False), (9, '09:00', False), (9, '09:01', True),
-                (9, '20:14', True), (9, '20:15', False), (9, '21:15', False), (9, '21:16', True),
-                (12, '08:30', True), (12, '20:45', True), (12, '23:00', False)):
+                (9, '05:59', False), (9, '06:00', True), (9, '07:59', True), (9, '08:00', False), (9, '08:59', False),
+                (9, '09:00', True), (9, '19:59', True), (9, '20:00', False), (9, '20:59', False), (9, '21:00', True),
+                (9, '22:00', False), (9, '23:00', False), (12, '08:30', True), (12, '20:45', True),
+                (12, '22:59', True), (12, '23:00', False)):
             with self.subTest(day=day, at=hhmm):
-                now = datetime.fromisoformat(f'2026-12-{day:02} {hhmm}') + 5 * HOUR
-                self.assertEqual(self.sent_at(now, now - 9 * HOUR), expected)
-
-    def test_a_report_that_is_out_holds_no_digest_back(self):
-        for hhmm, ref, fields, expected in (
-                ('20:45', 'close:2026-12-09', {}, 1), ('20:45', 'close:2026-12-08', {}, 0),
-                ('20:45', 'close:2026-12-09', {'status': 'failed', 'mailed_to': []}, 0),
-                ('09:00', 'premarket:2026-12-09', {}, 1), ('09:00', 'close:2026-12-09', {}, 0)):
-            with self.subTest(at=hhmm, ref=ref, **fields):
-                now = datetime.fromisoformat(f'2026-12-09 {hhmm}') + 5 * HOUR
                 self.db.intel_alert.delete_many({})
-                self.mailed(now - 2 * HOUR, kind=AlertKind.BRIEF, ref=ref, **fields)
-                self.news('降息', at=now - MINUTE)
-                self.assertEqual(self.run_round(now=now).saved, expected)
+                self.assertEqual(self.sent_at(self.at(day, hhmm)), expected)
 
-    def test_which_mails_restart_the_hour(self):
-        for restarts, fields in (
-                (True, {'kind': AlertKind.BREAKING}), (True, {'kind': AlertKind.BRIEF}),
-                (True, {'kind': AlertKind.BRIEF, 'ref': 'premarket:2026-12-09'}),
-                (True, {'kind': AlertKind.DIGEST, 'channels': ['log'], 'mailed_to': []}),
-                (True, {'kind': AlertKind.BREAKING, 'status': 'failed', 'channels': []}),
-                (True, {'at': SINCE - 5 * MINUTE, 'sent_at': NOW - 50 * MINUTE}),
-                (False, {'kind': AlertKind.HEALTH}),
-                (False, {'kind': AlertKind.BRIEF, 'channels': ['discord'], 'mailed_to': []}),
-                (False, {'kind': AlertKind.BREAKING, 'status': 'failed', 'mailed_to': []})):
-            with self.subTest(**fields):
+    def test_a_report_takes_the_place_of_the_mail_of_its_hour(self):
+        for hhmm, reported_at, ref, fields, expected in (
+                ('22:00', '20:45', 'close:2026-12-09', {}, True), ('22:00', '20:45', 'close:2026-12-08', {}, False),
+                ('22:00', '20:45', 'close:2026-12-09', {'status': 'failed', 'mailed_to': []}, False),
+                ('21:30', '21:05', 'close:2026-12-09', {}, False), ('22:00', '21:05', 'close:2026-12-09', {}, True),
+                ('09:30', '09:00', 'premarket:2026-12-09', {}, False)):
+            with self.subTest(at=hhmm, reported_at=reported_at, ref=ref, **fields):
                 self.db.intel_alert.delete_many({})
-                self.mailed()
-                self.mailed(**{'at': NOW - 5 * MINUTE, 'ref': 'later', **fields})
-                self.news('降息')
-                self.assertEqual(self.run_round().saved, 0 if restarts else 1)
+                self.mailed(self.at(9, reported_at), AlertKind.BRIEF, ref, **fields)
+                self.assertEqual(self.sent_at(self.at(9, hhmm)), expected)
 
-    def test_the_mail(self):
-        self.mailed()
-        self.news('布油涨4%', at=NOW - 5 * MINUTE)
-        self.assertEqual(self.run_round().saved, 1)
-        self.assertEqual(self.text().splitlines()[:10], [
-            '新闻速递 · 12月9日 周三 14:00', '今天 13:00 至今天 14:00（美东时间）', '',
-            '【这段时间的新闻】', '- 原油：13:55 布油涨4%。', '- 英伟达：13:40 下跌3%。', '',
-            '【今日总结】12月9日 00:00–14:00（美东时间）', '- 宏观：美联储紧急降息50基点。', '- 芯片：英伟达下跌。'])
-        alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
-        self.assertEqual((alert.status, alert.sent_at, alert.body),
-                         ('sent', NOW, '原油：13:55 布油涨4%。\n英伟达：13:40 下跌3%。'))
+    def test_the_first_round_of_each_clock_hour_sends(self):
+        sent = [self.sent_at(NOW + minutes * MINUTE) for minutes in (0, 15, 59, 60, 119, 170, 180)]
+        self.assertEqual(sent, [True, False, False, True, False, True, True])
 
-    def read(self, client=None) -> tuple[str, list[str]]:
-        client = client or llm()
-        self.run_round(client)
-        told, news = client.requests[0][1].split(LIST)
-        return told, news.strip().splitlines()
+    def test_at_night_only_a_hot_event_sends_a_mail(self):
+        night, client = self.at(9, '03:00'), llm()
+        self.news('降息', 'a', 'b', at=night - MINUTE)
+        self.assertEqual((self.run_round(client, night).saved, client.requests), (0, []))
+        self.assertEqual([self.sent_at(night + n * MINUTE, 'a', 'b', 'c') for n in (15, 30)], [True, False])
 
-    def test_it_tells_what_was_learnt_since_the_last_mail(self):
-        self.mailed()
-        story = self.news('已经知道', at=SINCE - MINUTE)
-        late = {'ann': {'annotated_at': NOW - MINUTE}}
-        self.news('有了进展', 'b', at=NOW - 9 * MINUTE, story_id=story)
-        self.news('刚读到', at=SINCE - 2 * MINUTE, **late)
-        self.news('旧帖', at=SINCE - HOUR - MINUTE, **late)
-        self.assertEqual(self.read()[1], ['1 位作者：13:51 有了进展', '1 位作者：12:58 刚读到'])
+    def test_at_night_no_mail_repeats_a_hot_event(self):
+        night, client = self.at(9, '03:00'), llm(line('降息', 1, repeated=True), line('油价', 2))
+        self.news('降息', 'a', 'b', 'c', at=night - MINUTE)
+        self.news('油价', at=night - MINUTE)
+        self.assertEqual([self.run_round(client, night + n * MINUTE).saved for n in (0, 15, 60)], [0, 0, 0])
+        self.assertEqual(len(client.requests), 2)
 
-    def test_news_before_a_brief_without_a_summary_of_the_day_is_told_after_it(self):
-        self.mailed(NOW - 3 * HOUR, AlertKind.DIGEST, 'd')
-        self.news('驱逐舰被击中', at=NOW - 2 * HOUR, ann={'annotated_at': NOW - 2 * HOUR})
-        self.news('降息')
-        early, late = '1 位作者：12:00 驱逐舰被击中', '1 位作者：13:55 降息'
-        for kind, news, since in (('close', [late], '13:00'), ('premarket', [late, early], '11:00')):
-            with self.subTest(kind):
-                self.db.intel_alert.delete_many({'kind': {'$ne': 'digest'}})
-                self.db.intel_alert.delete_many({'created_at': NOW})
-                self.mailed(kind=AlertKind.BRIEF, ref=f'{kind}:2026-12-09')
-                self.assertCountEqual(self.read()[1], news)
-                self.assertIn(f'今天 {since} 至今天 14:00', self.text())
-
-    def test_after_the_night_a_time_of_yesterday_has_its_date(self):
-        now = datetime(2026, 12, 9, 11)
-        self.mailed(now - 12 * HOUR)
-        for at in (now - 11 * HOUR, now - HOUR):
-            self.news('降息', at=at)
-        client = llm()
-        self.run_round(client, now)
-        self.assertEqual(client.requests[0][1].split(LIST)[1].strip().splitlines(),
-                         ['1 位作者：05:00 降息', '1 位作者：12-08 19:00 降息'])
-
-    def test_the_model_knows_what_was_mailed_within_a_day(self):
-        self.mailed()
-        for n, at in enumerate((NOW - 24 * HOUR + MINUTE, NOW - 24 * HOUR - MINUTE, NOW - 3 * HOUR)):
-            insert_new(self.db, [Story(story_id=f'st_{n:0>12}', first_seen=at, last_seen=at, item_count=1,
-                                       author_count=1, source_kinds=['x_account'], title_zh=f'突发{n}',
-                                       breaking_what=f'经过{n}')])
-            self.mailed(at, ref=f'st_{n:0>12}', **({'status': 'failed', 'mailed_to': []} if n == 2 else {}))
-            self.mailed(at, AlertKind.DIGEST, f'd{n}', body=f'速递{n}')
-            day = f'2026-12-0{8 - n}'
-            insert_new(self.db, [Brief(kind='close', day=day, created_at=at, subject='s', text=f'日报{n}' + '长' * 9000)])
-            self.mailed(at, AlertKind.BRIEF, f'close:{day}', **({'status': 'failed', 'mailed_to': []} if n == 2 else {}))
-        self.mailed(NOW - 2 * HOUR, AlertKind.DIGEST, 'failed', status='failed', mailed_to=[], body='没发出去')
-        self.news('降息')
-        told = self.read()[0]
-        for part in ('突发0：经过0', '速递0', '日报0'):
-            self.assertIn(part, told)
-        for part in ('突发1', '速递1', '日报1', '没发出去', '突发2', '日报2'):
-            self.assertNotIn(part, told)
-        self.assertLess(len(told), 9000)
+    def test_the_hour_that_the_clock_repeats_has_two_mails(self):
+        first = datetime(2026, 11, 1, 5, 30)
+        self.assertEqual([self.sent_at(first + n * HOUR, 'a', 'b', 'c') for n in (0, 1)], [True, True])
 
     def test_without_news_nothing_is_asked_or_sent(self):
         self.mailed()
@@ -177,7 +117,7 @@ class DigestTest(NewsTestCase):
         for name, client, mailbox, note, error, stored in (
                 ('refused', llm(refuse=['digest']), [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
                 ('over budget', llm(over_budget=['digest']), [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
-                ('all was told before', llm(news={'topics': []}), [], [], [], NOTHING),
+                ('an answer without a valid number', llm(line('无此条', 9)), [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
                 ('mail server down', llm(), [False], [], [SEND_FAILED], 'send failed')):
             with self.subTest(name):
                 self.db.intel_alert.delete_many({})
@@ -186,13 +126,21 @@ class DigestTest(NewsTestCase):
                 self.mailbox.side_effect = [*mailbox, True]
                 result = self.run_round(client)
                 self.assertEqual((result.skipped, result.errors, result.saved), (note, error, 0))
-                digest = get(self.db, Alert, kind=AlertKind.DIGEST.value)
+                digest = get(self.db, Alert, alert_id=f'digest:{NOW.isoformat()}')
                 self.assertEqual((digest.status, digest.last_error), ('failed', stored))
                 asked = len(client.requests)
-                self.assertEqual([self.run_round(client, NOW + n * MINUTE).saved for n in (3, 14)], [0, 0])
+                self.assertEqual([self.run_round(client, NOW + n * MINUTE).saved for n in (3, 9)], [0, 0])
                 self.assertEqual(len(client.requests), asked)
                 self.assertEqual(self.run_round(now=NOW + 15 * MINUTE).saved, 1)
-                self.assertIn('今天 13:00 至', self.text())
+                self.assertIn('13:00–14:15', self.text())
+
+    def test_when_everything_was_told_before_the_next_hour_asks_again(self):
+        self.mailed()
+        self.news('降息')
+        client = llm(line('降息', 1, repeated=True))
+        self.assertEqual([self.run_round(client, NOW + n * MINUTE).saved for n in (0, 15, 45, 60)], [0] * 4)
+        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(get(self.db, Alert, alert_id=f'digest:{NOW.isoformat()}').last_error, NOTHING)
 
     def test_a_round_that_was_killed_is_not_repeated_at_once(self):
         self.mailed()
@@ -200,35 +148,15 @@ class DigestTest(NewsTestCase):
         killed = mock.Mock(generate=mock.Mock(side_effect=KeyboardInterrupt))
         with self.assertRaises(KeyboardInterrupt):
             self.run_round(killed)
-        self.assertEqual([self.run_round(now=NOW + n * MINUTE).saved for n in (14, 15)], [0, 1])
+        self.assertEqual([self.run_round(now=NOW + n * MINUTE).saved for n in (9, 15)], [0, 1])
 
     @mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ''})
     def test_without_receivers_a_digest_goes_to_the_log_once_an_hour(self):
-        self.mailed()
-        for minutes, saved in ((0, 1), (30, 0), (60, 1)):
-            now = NOW + minutes * MINUTE
-            self.news('降息', at=now - MINUTE)
-            self.assertEqual(self.run_round(now=now).saved, saved)
+        self.assertEqual([self.sent_at(NOW + n * MINUTE) for n in (0, 30, 60)], [True, False, True])
         self.mailbox.assert_not_called()
-
-    def test_a_digest_goes_out_without_the_summary_of_the_day(self):
-        self.mailed()
-        self.news('降息')
-        self.assertEqual(self.run_round(llm(summary={})).skipped, [NO_SUMMARY_NOTE])
-        self.assertIn('【这段时间的新闻】', self.text())
-        self.assertNotIn('今日总结', self.text())
-
-    def test_only_the_first_events_are_told(self):
-        self.mailed()
-        self.news('降息')
-        topics = [{'topic_zh': f'事{n}', 'text_zh': '发生'} for n in range(MAX_NEWS + 1)]
-        self.run_round(llm(news={'topics': topics}))
-        self.assertIn(f'事{MAX_NEWS - 1}：', self.text())
-        self.assertNotIn(f'事{MAX_NEWS}：', self.text())
 
     @mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': f'{ME},{OTHER}'})
     def test_a_refused_receiver_does_not_hold_back_the_others(self):
-        self.mailed()
         self.mailbox.side_effect = lambda _subject, _text, _html, to: to == [ME]
         for hour in range(3):
             now = NOW + hour * HOUR
@@ -236,6 +164,156 @@ class DigestTest(NewsTestCase):
             self.assertEqual(self.run_round(now=now).errors, [SEND_FAILED])
             self.assertEqual(self.run_round(now=now + 20 * MINUTE).errors, [])
         self.assertEqual([call.args[3] for call in self.mailbox.call_args_list], [[ME], [OTHER]] * 3)
+
+
+@mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ME})
+class WhatTest(DigestTestCase):
+    def test_the_mail(self):
+        self.mailed()
+        insert_new(self.db, [XAuthor(username=who, display_name=name, updated_at=NOW)
+                             for who, name in zip('abcd', ('彭博', '路透', '华尔街日报', 'CNBC'))])
+        self.news('甲', *'abcde', tickers=['XOM'], url='https://x.example.com/1')
+        self.news('乙', 'a', 'b', at=NOW - 40 * MINUTE)
+        self.news('丙', 'c', at=NOW - 40 * MINUTE, url='https://x.example.com/3')
+        self.news('丁', 'd', at=NOW - 9 * MINUTE)
+        self.news('戊', 'a', 'b')
+        self.news('己', 'd', at=NOW - 45 * MINUTE)
+        client = llm(line('涨跌互现', 4, category='公司'), line('不涨', 5, category='宏观'),
+                     line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。'), line('旧闻', 2, repeated=True), line('琐事', 6, repeated=True),
+                     line('会谈', 3, points_zh=['13:20 开始', '13:55 达成协议'], category='地缘'))
+        self.assertEqual(self.run_round(client).saved, 1)
+        self.assertEqual(self.text().splitlines(), [
+            '新闻速递 · 12月9日 周三 14:00', '13:00–14:00（美东时间） · 4 个事件 · 5 家来源', '',
+            '【热门 1】1 小时 4 家以上，或 30 分钟 3 家以上', '- 布油涨4%', '  霍尔木兹海峡遭封锁。', '  $XOM',
+            '  商品 · 首发 13:55 · 1 小时 5 家 · 24 小时 5 家 · ' + ' · '.join(
+                f'{name} https://x.example.com/1' for name in ('彭博', '路透', '华尔街日报', 'CNBC')) + ' · 等', '',
+            '【升温 1】1 小时 2–3 家', '- 会谈', '  地缘 · 首发 13:20 · 1 小时 2 家 · 24 小时 2 家 · 彭博 · 路透',
+            '  - 13:20 开始', '  - 13:55 达成协议', '',
+            '【其他新闻 2】各 1 家报道，按类别', '宏观', '- 13:20 不涨 · 华尔街日报 https://x.example.com/3', '公司',
+            '- 13:51 涨跌互现 · CNBC', '',
+            '【今日总结】12月9日 00:00–14:00（美东时间）', '- 宏观：美联储紧急降息50基点。', '- 芯片：英伟达下跌。', '',
+            '已报过、暂无新进展：旧闻（1 小时 2 家）；琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
+        alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
+        self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
+            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
+
+    def test_likes_reposts_and_views_are_shown_when_known(self):
+        self.mailed()
+        self.news('降息', 'a', 'b')
+        self.news('停火', at=NOW - 6 * MINUTE)
+        self.news('加息', kind='rss')
+        insert_new(self.db, [
+            Reach(item_id=f'x:{n}', read_at=NOW, likes=likes, reposts=reposts, replies=1, quotes=1, views=views)
+            for n, likes, reposts, views in ((1, 9000, 321, 1_200_000), (2, 3400, 0, 34_567), (3, 0, 7, 0))])
+        self.run_round(llm(line('降息', 1), line('停火', 2), line('加息', 3)))
+        for shown in ('24 小时 2 家 · 赞 1.2万 · 转 321 · 浏览 123.5万 · X 用户', '- 13:54 停火 · 转 7 · X 用户',
+                      '- 13:55 加息 · who'):
+            self.assertIn(shown, self.text())
+        self.assertIn('转 7', self.mailbox.call_args.args[2])
+
+    def test_the_level_comes_from_the_outlets_of_the_joined_events(self):
+        self.mailed()
+        for said, authors in (('古巴甲', ['business', 'b']), ('古巴乙', ['bloomberg.com', 'c'])):
+            self.news(said, *authors)
+        self.run_round(llm(line('打击古巴', 2, 1, 2, 77), line('又一次', 1)))
+        self.assertIn('【热门 1】', self.text())
+        self.assertIn('1 小时 3 家 · 24 小时 3 家', self.text())
+        self.assertNotIn('又一次', self.text())
+
+    def test_an_event_that_the_answer_leaves_out_is_added(self):
+        self.mailed()
+        for n, (said, kind, tickers) in enumerate((('降息。影响全市场。', 'central_bank', list('ABCDE')),
+                                                   ('金价跌', 'other', []), ('停火', 'geopolitics', list('ABCD')))):
+            self.news(said, at=NOW - n * MINUTE, ann={'event_type': kind}, tickers=tickers)
+        self.run_round(llm(line('金价大跌', 2)))
+        listed = self.text().split('按类别\n')[1].split('\n\n')[0]
+        self.assertEqual(listed.splitlines(), ['宏观', '- 14:00 降息 · X 用户', '地缘', '- 13:58 停火 $A $B $C $D · X 用户', '商品',
+                                               '- 13:59 金价大跌 · X 用户'])
+
+    def test_every_event_of_a_busy_hour_fits_into_the_mail(self):
+        self.mailed()
+        for hot in range(8):
+            self.news('长' * 280, *'abcde', url='https://example.com/' + 'a' * 100, tickers=['NVDA', 'AVGO'])
+        for low in range(80):
+            self.news('长' * 280, url='https://example.com/' + 'a' * 100)
+        self.run_round(llm(*(line(f'第{n}号' + '长' * 50, n, points_zh=['长' * 200] * 5) for n in range(1, 9)),
+                           *(line(f'第{n}号' + '长' * 50, n) for n in range(9, 89))))
+        html = self.mailbox.call_args.args[2]
+        self.assertLess(len(html.encode()), GMAIL_CLIPS_ABOVE_BYTES)
+        self.assertNotIn(SHORTENED, html)
+        self.assertEqual([n for n in range(1, 89) if f'第{n}号' not in html], [])
+
+    def test_more_events_than_the_model_can_answer_are_still_in_the_mail(self):
+        self.mailed()
+        for n in range(MAX_ASKED + 5):
+            self.news(f'第{n}号', at=NOW - n * timedelta(seconds=1))
+        client = llm(line('改写过', 1), line('没问过', MAX_ASKED + 1))
+        self.run_round(client)
+        self.assertEqual(client.requests[0][1].split(LIST)[1].count('第'), MAX_ASKED)
+        self.assertNotIn('没问过', self.text())
+        self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
+        self.assertEqual([n for n in range(1, MAX_ASKED + 5) if f'第{n}号' not in self.text()], [])
+
+    def test_of_too_much_told_text_the_latest_stays(self):
+        for n in (2, 1):
+            self.mailed(NOW - n * HOUR, ref=f'd{n}', body=f'速递{n}' + '长' * (TOLD_CHARS - 100))
+        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='日报')])
+        self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
+        self.news('降息')
+        told, news = self.read()
+        self.assertEqual([part in told for part in ('日报', '速递1', '速递2')], [True, True, False])
+        self.assertEqual((len(news), len(told) < TOLD_CHARS + 50), (1, True))
+
+    def read(self) -> tuple[str, list[str]]:
+        client = llm()
+        self.run_round(client)
+        told, news = client.requests[0][1].split(LIST)
+        return told, news.strip().splitlines()
+
+    def test_the_model_reads_every_new_report_the_hottest_event_first(self):
+        self.mailed()
+        story = self.news('已经知道', at=SINCE - MINUTE)
+        self.news('有了进展', 'b', at=NOW - 9 * MINUTE, story_id=story)
+        self.news('刚读到', at=SINCE - 2 * MINUTE, clustered_at=NOW - MINUTE)
+        self.news('油价涨', 'a', 'b', at=NOW - 3 * MINUTE)
+        self.assertEqual(self.read()[1], ['1. 2 家：13:57 油价涨；13:57 油价涨', '2. 2 家：13:51 有了进展', '3. 1 家：12:58 刚读到'])
+
+    def test_a_brief_does_not_hide_the_news_of_its_hour(self):
+        self.mailed(NOW - 3 * HOUR)
+        self.mailed(NOW - 90 * MINUTE, AlertKind.BRIEF, 'premarket:2026-12-09')
+        self.news('驱逐舰被击中', at=NOW - 2 * HOUR)
+        self.assertEqual(self.read()[1], ['1. 1 家：12:00 驱逐舰被击中'])
+        self.assertIn('11:00–14:00', self.text())
+
+    def test_after_the_night_a_time_of_yesterday_has_its_date(self):
+        now = datetime(2026, 12, 9, 11)
+        self.mailed(now - 12 * HOUR)
+        self.news('降息', at=now - 11 * HOUR)
+        self.run_round(now=now)
+        self.assertIn('12月8日 周二 18:00 至今天 06:00（美东时间）', self.text())
+        self.assertIn('- 12-08 19:00 布油涨4%', self.text())
+
+    def test_the_model_knows_what_was_mailed_within_a_day(self):
+        self.mailed()
+        for n, at in enumerate((NOW - 24 * HOUR + MINUTE, NOW - 24 * HOUR - MINUTE, NOW - 3 * HOUR)):
+            failed = {'status': 'failed', 'mailed_to': []} if n == 2 else {}
+            self.mailed(at, AlertKind.BREAKING, f'st_{n}', body=f'突发{n}', **failed)
+            self.mailed(at, AlertKind.DIGEST, f'd{n}', body=f'速递{n}', **failed)
+            day = f'2026-12-0{8 - n}'
+            insert_new(self.db, [Brief(kind='close', day=day, created_at=at, subject='s', text=f'日报{n}' + '长' * 9000)])
+            self.mailed(at, AlertKind.BRIEF, f'close:{day}', **failed)
+        self.news('降息')
+        told = self.read()[0]
+        self.assertEqual([part for part in ('突发', '速递', '日报') for n in range(3) if f'{part}{n}' in told and n], [])
+        self.assertEqual([part in told for part in ('突发0', '速递0', '日报0')], [True] * 3)
+        self.assertLess(len(told), 9000)
+
+    def test_a_digest_goes_out_without_the_summary_of_the_day(self):
+        self.mailed()
+        self.news('降息')
+        self.assertEqual(self.run_round(llm(summary={})).skipped, [NO_SUMMARY_NOTE])
+        self.assertIn('【其他新闻 1】', self.text())
+        self.assertNotIn('今日总结', self.text())
 
     def test_the_first_digest_ever_covers_a_day(self):
         self.news('降息')

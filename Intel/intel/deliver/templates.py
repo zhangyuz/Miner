@@ -1,7 +1,7 @@
 from string import Template
 
-INK, GREY, LINE, RED = '#1f2328', '#6b7280', '#eceef1', '#b91c1c'
-LABEL_COLOURS = {'看多': '#15803d', '看空': RED, '分歧': '#b45309'}
+INK, GREY, RULE, RED, AMBER = '#1f2328', '#6b7280', '#eceef1', '#b91c1c', '#b45309'
+LABEL_COLOURS = {'看多': '#15803d', '看空': RED, '分歧': AMBER}
 
 PAGE = Template(f"""\
 <!DOCTYPE html>
@@ -21,12 +21,18 @@ TABLE = 'width:100%;border-collapse:collapse'
 HEADING = f'margin:26px 0 4px;font-size:17px;font-weight:700;border-bottom:2px solid {INK};padding-bottom:4px'
 BOX = 'background:#fff7ed;border-radius:8px;padding:10px 14px;margin-top:14px'
 BOX_HEADING = 'font-size:13px;font-weight:700;color:#c2410c'
-BADGE = f'color:{RED};font-weight:700'
 ENTRY = 'padding:8px 0'
-NUMBER = f'vertical-align:top;width:22px;padding:10px 0;color:{GREY};font-size:14px;border-bottom:1px solid {LINE}'
-NUMBERED = f'padding:10px 0;border-bottom:1px solid {LINE}'
+_CARD = 'padding:10px 12px;margin-top:10px;border-radius:0 6px 6px 0;border-left:4px solid '
+CARDS = {'热门': f'{_CARD}{RED};background:#fef2f2', '升温': f'{_CARD}{AMBER};background:#fffbeb'}
+GROUP = 'font-size:13px;font-weight:700;margin-top:14px;color:#374151'
+LINE_TIME = (f'width:44px;vertical-align:top;font-size:12px;color:{GREY};padding:6px 6px 6px 0;'
+             f'border-bottom:1px solid {RULE}')
+LINE = f'font-size:14px;line-height:1.5;padding:5px 0;border-bottom:1px solid {RULE}'
+LINE_SOURCE = 'font-size:12px'
+NUMBER = f'vertical-align:top;width:22px;padding:10px 0;color:{GREY};font-size:14px;border-bottom:1px solid {RULE}'
+NUMBERED = f'padding:10px 0;border-bottom:1px solid {RULE}'
 COLUMN = f'text-align:left;font-size:12px;font-weight:400;color:{GREY};padding:4px 8px 4px 0'
-CELL = f'vertical-align:top;font-size:13px;padding:8px 8px 8px 0;border-top:1px solid {LINE}'
+CELL = f'vertical-align:top;font-size:13px;padding:8px 8px 8px 0;border-top:1px solid {RULE}'
 TITLE = 'font-size:15px;font-weight:600;line-height:1.45'
 TEXT = 'font-size:14px;line-height:1.55;margin-top:2px'
 SMALL = f'font-size:12px;color:{GREY};margin-top:3px'

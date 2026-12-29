@@ -8,9 +8,9 @@ Operations: `Deploy/intel/README.md`.
 |---|---|
 | `contracts`, `config`, `store` | documents, settings (code, not database), access to Mongo and Qdrant |
 | `ingest`, `sources` | collectors, and the sources they read |
-| `llm`, `process` | Claude client with daily caps; tickers, embedding, annotation, stories, breaking news |
+| `llm`, `process` | Claude client with daily caps; tickers, embedding, annotation, stories |
 | `themes`, `scoring` | themes of stories; attention, price confirmation, scores, calls |
-| `deliver`, `health` | breaking mails, hourly digests, briefs, Discord; watch over the stages |
+| `deliver`, `health` | hourly mails, briefs, Discord; watch over the stages |
 | `evaluate` | replay of the theme scores over GDELT history |
 | `tasks`, `runtime` | Celery tasks and schedules |
 

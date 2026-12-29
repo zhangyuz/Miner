@@ -2,17 +2,18 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from pymongo.database import Database
 
 from intel.config import IntelSettings
-from intel.contracts import (Alert, AlertKind, Call, Direction, Item, ItemKind, Period, Stance, Story, Theme,
+from intel.contracts import (Alert, AlertKind, Brief, Call, Direction, Item, Period, Stance, Story, Theme,
                              ThemeMetric, ThemeStage, ThemeStatus, VideoView, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
+from intel.deliver.heat import HotEvent, hot_events, outlets
 from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut, repeats, time_et
-from intel.deliver.told import mailed, told_briefs, told_digests, told_events
+from intel.deliver.told import NEWS_MAILS, block_of, fresh, mailed, told_briefs, told_lines
 from intel.market_time import new_york
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
@@ -21,9 +22,8 @@ from intel.scoring.scores import reasons
 from intel.sources import author_names
 from intel.store import find, get, survivor
 
-MAX_TOP_STORIES = 10
-MIN_STORY_AUTHORS = 2
-SAME_EVENT_OVERLAP = 0.5
+MAX_CANDIDATES = 15
+MIN_OUTLETS = 2
 MAX_VIDEOS = 5
 MAX_THEMES = 10
 MAX_CALLS = 10
@@ -68,52 +68,51 @@ def shared_tickers(items: Iterable[Item]) -> tuple[str, ...]:
     return tuple(sorted(shared, key=lambda t: (-len(named[t]), t)))
 
 
-def story_title(story: Story, items: Sequence[Item]) -> str:
+def _posts_title(items: Sequence[Item]) -> str:
     lead = next((i for i in items if i.ann), items[0] if items else None)
-    return cut(story.title_zh or (item_text(lead) if lead else ''), TITLE_CHARS) or '（无标题）'
+    return cut(item_text(lead) if lead else '', TITLE_CHARS) or '（无标题）'
 
 
-def story_block(db: Database, story: Story, items: Sequence[Item]) -> Block:
-    title, names = story_title(story, items), author_names(db, items)
-    writers = distinct(items, lambda i: '')[:ITEMS_PER_STORY]
-    statements = distinct(items, item_text, said=[title, story.breaking_reason])[:ITEMS_PER_STORY]
-    return Block(title, why=cut(story.breaking_reason, TEXT_CHARS), meta=f'{_authors(items)} 位作者',
-                 tickers=shared_tickers(items), sources=tuple(Link(names[i.item_id], i.url) for i in writers),
-                 points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements), ref=story.story_id)
+def story_title(story: Story, items: Sequence[Item]) -> str:
+    return cut(story.title_zh, TITLE_CHARS) or _posts_title(items)
 
 
-def _told_before(db: Database, start: datetime, end: datetime) -> tuple[set[str], list[str]]:
-    mails = [a for a in find(db, Alert, {'created_at': {'$gte': start - LOOKBACK, '$lt': end}})
+@dataclass(frozen=True)
+class Told:
+    headlines: tuple[Block, ...] = ()
+    last_hourly: datetime = datetime.min
+
+
+def _titles_of_stories(db: Database, brief: Brief) -> list[str]:
+    stories = (survivor(db, Story, story_id=ref) for ref in brief.story_ids)
+    return [story_title(s, story_items(db, s.story_id)) for s in stories if s]
+
+
+def told_before(db: Database, start: datetime, end: datetime) -> Told:
+    recent = {'kind': {'$in': NEWS_MAILS}, 'created_at': {'$gte': start - LOOKBACK, '$lt': end}}
+    mails = [a for a in find(db, Alert, recent, sort=[('created_at', -1)])
              if mailed(a) and (a.kind != AlertKind.BRIEF or a.created_at <= start)]
-    listed = (survivor(db, Story, story_id=ref) for brief in told_briefs(db, mails) for ref in brief.story_ids)
-    stories = [*told_events(db, mails), *filter(None, listed)]
-    lines = [line for body in told_digests(mails) for line in body.splitlines()]
-    return {s.story_id for s in stories}, [*(story_title(s, story_items(db, s.story_id)) for s in stories), *lines]
+    titles = [title for b in told_briefs(db, mails) for title in b.titles or _titles_of_stories(db, b)]
+    last_hourly = max((m.created_at for m in mails if m.kind == AlertKind.DIGEST), default=datetime.min)
+    return Told(tuple(map(block_of, [*titles, *told_lines(mails)])), last_hourly)
 
 
-def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Story, list[Item]]]:
-    by_story: dict[str, list[Item]] = defaultdict(list)
-    for item in find(db, Item, {'clustered_at': {'$gte': start, '$lt': end}, 'published_at': {'$gte': start - LOOKBACK},
-                                'kind': {'$ne': ItemKind.VIDEO.value}, 'retweeted_id': None,
-                                'ann.market_relevant': {'$ne': False}}, sort=[('published_at', 1), ('item_id', 1)]):
-        by_story[item.story_id].append(item)
-    enough = [s for s, items in by_story.items() if _authors(items) >= MIN_STORY_AUTHORS]
-    found = find(db, Story, {'story_id': {'$in': enough}}, sort=[('last_seen', -1)])
-    found.sort(key=lambda s: (_authors(by_story[s.story_id]), len(by_story[s.story_id])), reverse=True)
-    return [(s, by_story[s.story_id]) for s in found]
+def _event_block(db: Database, event: HotEvent) -> Block:
+    items, (story_id,) = event.new, event.story_ids
+    title, names = _posts_title(items), author_names(db, items)
+    writers = distinct(items, lambda i: '')[:ITEMS_PER_STORY]
+    statements = distinct(items, item_text, said=[title])[:ITEMS_PER_STORY]
+    return Block(title, meta=f'{outlets(items)} 家报道', tickers=shared_tickers(items), ref=story_id,
+                 sources=tuple(Link(names[i.item_id], i.url) for i in writers),
+                 points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements))
 
 
-def story_section(db: Database, start: datetime, end: datetime) -> Section:
-    told, said = _told_before(db, start, end)
-    top: list[Block] = []
-    for story, items in _top_stories(db, start, end):
-        if len(top) == MAX_TOP_STORIES:
-            break
-        title = story_title(story, items)
-        if story.story_id not in told and not repeats(title, said, SAME_EVENT_OVERLAP):
-            top.append(story_block(db, story, items))
-            said.append(title)
-    return Section('热门事件', tuple(top), note='按讨论人数，已发过邮件的不再列', numbered=True)
+def event_section(db: Database, told: Told, start: datetime, end: datetime) -> Section:
+    """An hourly mail tells everything that is new until its time, so only what came after it is left."""
+    events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
+              if outlets(e.new) >= MIN_OUTLETS]
+    return Section('热门事件', fresh(events, told.headlines, MAX_CANDIDATES), note='上一封每小时速递之后的，按热度',
+                   numbered=True)
 
 
 def _video_block(title: str, channel: str, at: datetime, summary: str, url: str, views: Sequence[VideoView] = (),
@@ -231,7 +230,7 @@ def calls_section(db: Database, start: datetime, end: datetime) -> list[Section]
     return [calls_table(db, calls[:MAX_CALLS], _basis(scored), max(len(calls) - MAX_CALLS, 0))]
 
 
-def collect(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
+def collect(db: Database, settings: IntelSettings, told: Told, start: datetime, end: datetime) -> list[Section]:
     videos, points = video_sections(db, start, end)
-    return [story_section(db, start, end), *theme_sections(db, settings, end), videos,
+    return [event_section(db, told, start, end), *theme_sections(db, settings, end), videos,
             *calls_section(db, start, end), points]

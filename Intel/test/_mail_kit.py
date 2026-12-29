@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timedelta
+from datetime import datetime
 from unittest import mock
 
 from intel.contracts import Alert, AlertKind, Annotation, Item, Story, alert_id
-from intel.process.breaking import BreakingPayload
 
 ME, OTHER = 'me@example.com', 'second@example.com'
 OPEN = datetime(2026, 12, 9, 13, 30)
@@ -34,21 +33,9 @@ def story(n: str, authors: int, first=T, last=T, **fields) -> Story:
                     'author_count': authors, 'source_kinds': ['x_account'], **fields})
 
 
-def mailed(ref: str, at=T, kind=AlertKind.BREAKING, **fields) -> Alert:
+def mailed(ref: str, at=T, kind=AlertKind.DIGEST, **fields) -> Alert:
     return Alert(**{'alert_id': alert_id(kind, ref), 'kind': kind, 'ref_id': ref, 'created_at': at,
                     'mailed_to': ['me'], **fields})
-
-
-def breaking(n: str, at=T, **fields) -> Alert:
-    return mailed(f'st_{n:0>12}', at, **fields)
-
-
-def payload(items=(), **fields) -> BreakingPayload:
-    subject = story('b1', 4, OPEN, title_zh='紧急降息', breaking_what='降息50基点', breaking_reason='影响全市场',
-                    breaking_confirmed_at=OPEN, **fields) if not fields else story('b1', 4, OPEN, **fields)
-    return BreakingPayload(f'breaking:{subject.story_id}', subject, tuple(items),
-                           {i.item_id: i.author or 'Flash Wire' for i in items}, 'authors',
-                           OPEN + timedelta(minutes=5))
 
 
 class Mailbox:

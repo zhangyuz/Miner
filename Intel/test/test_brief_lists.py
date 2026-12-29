@@ -7,7 +7,7 @@ from unittest import mock
 from intel.config import DEFAULTS
 from intel.contracts import BasketMember, Call, ThemeMetric
 from intel.deliver import brief
-from intel.deliver.brief import collect
+from intel.deliver.brief import Told, collect
 from intel.deliver.render import Section, section_text
 from intel.scoring.daily import mark_scored
 from intel.scoring.scores import ScoreInputs, metric_contributions, score_both
@@ -57,7 +57,7 @@ class BriefListsTest(IntelDbTestCase):
             upsert(self.db, metric_row(n, inputs, stage))
 
     def section(self, heading: str, end=CLOSE) -> Section:
-        return next(s for s in collect(self.db, DEFAULTS, OPEN, end) if s.heading == heading)
+        return next(s for s in collect(self.db, DEFAULTS, Told(), OPEN, end) if s.heading == heading)
 
     def names(self, heading: str, end=CLOSE) -> list[str]:
         return [b.title.split('（')[0] for b in self.section(heading, end).blocks]
@@ -97,5 +97,5 @@ class BriefListsTest(IntelDbTestCase):
         insert_new(self.db, [a_call(1, 'rise', datetime(2026, 12, 9), created_at=CLOSE - timedelta(minutes=14))])
         self.assertEqual([(b.title, b.meta) for b in self.section('判断记录').blocks],
                          [('核电', '补算：12月10日生成，自该日收盘起评')])
-        sections = collect(self.db, DEFAULTS, CLOSE, CLOSE + timedelta(days=1))
+        sections = collect(self.db, DEFAULTS, Told(), CLOSE, CLOSE + timedelta(days=1))
         self.assertEqual(next(s.blocks for s in sections if s.heading == '判断记录'), ())

@@ -15,10 +15,8 @@ from intel.config import IntelSettings
 from intel.contracts import (Alert, AlertKind, Brief, Call, Period, RoundResult, Theme, ThemeMetric, ThemeStatus,
                              utcnow)
 from intel.deliver.brief import DIRECTION_ZH, recent_videos
-from intel.deliver.breaking_mail import render_breaking
 from intel.deliver.render import block_text
 from intel.health import BOT_TOKEN_ENV as TOKEN_ENV
-from intel.process.breaking import BreakingPayload
 from intel.scoring.calls import STAGE_ZH
 from intel.store import find, get, insert_new, set_fields
 
@@ -30,7 +28,7 @@ VIDEOS_SCANNED = 200
 
 GUILD_ENV = 'INTEL_DISCORD_GUILD_ID'
 CHANNELS_ENV = 'INTEL_DISCORD_CHANNELS'
-CHANNELS = ('breaking', 'brief', 'youtube', 'themes', 'calls')
+CHANNELS = ('brief', 'youtube', 'themes', 'calls')
 CHANNEL = 'discord'
 SUPPRESS_EMBEDS = 1 << 2
 POST_FAILED = 'discord_posts: a channel refused a post; see the log'
@@ -94,16 +92,6 @@ def poster(config: DiscordConfig) -> Post:
             message_fields={'allowed_mentions': {'parse': []}, 'flags': SUPPRESS_EMBEDS},
             once=once, parts_done=parts_done)
     return post
-
-
-class DiscordSender:
-    channel = CHANNEL
-
-    def __init__(self, config: DiscordConfig, post: Post | None = None):
-        self._post = post or poster(config)
-
-    def send(self, payload: BreakingPayload) -> bool:
-        return self._post('breaking', plain(render_breaking(payload).text), payload.alert_id).ok
 
 
 @dataclass(frozen=True)

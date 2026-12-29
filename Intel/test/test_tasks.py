@@ -166,7 +166,7 @@ class StageTest(IntelDbTestCase):
                 (ingest.collect_x, 'intel.ingest.x.run_x_round', ingest.collect_pages),
                 (ingest.collect_pages, 'intel.ingest.pages.run_pages_round', None),
                 (media.listen_to_videos, 'intel.ingest.listening.run_listening_round', media.summarize_videos)):
-            for saved in (0, 2):
+            for saved in (0, 1):
                 with patch('intel.tasks._stage.Task.apply_async', autospec=True) as sent:
                     self.round(task, target, RoundResult(saved=saved))
                 self.assertEqual([call.args[0].name for call in sent.call_args_list],

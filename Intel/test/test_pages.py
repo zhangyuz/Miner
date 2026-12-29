@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import gzip
 import socket
 import threading
+import time
 import unittest
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,12 +35,24 @@ class Site(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.asked.append((self.path, dict(self.headers)))
+        if self.path == '/drip':
+            self.drip()
+            return
         status, headers, body = self.answers.get(self.path, (404, {}, b''))
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
+
+    def drip(self):
+        try:
+            for _ in range(100):
+                self.wfile.write(b'X')
+                self.wfile.flush()
+                time.sleep(0.05)
+        except OSError:
+            pass
 
     def log_message(self, *_):
         pass
@@ -57,7 +71,8 @@ class SiteTestCase:
         self.addCleanup(patched.stop)
 
     def serve(self, path, body='', status=200, **headers):
-        Site.answers[path] = status, {'Content-Type': 'text/html', **headers}, body.encode()
+        body = body if isinstance(body, bytes) else body.encode()
+        Site.answers[path] = status, {'Content-Type': 'text/html', **headers}, body
 
     def paths(self):
         return [path for path, _ in Site.asked]
@@ -143,6 +158,22 @@ class FetchTest(SiteTestCase, unittest.TestCase):
         with mock.patch.object(web, 'DEADLINE_S', -1), self.assertRaises(TimeoutError):
             web.fetch_public(f'{self.site}/a')
 
+    def test_an_answer_that_never_begins_is_given_up(self):
+        started = time.monotonic()
+        with mock.patch.object(web, 'TIMEOUT_S', 0.3), self.assertRaises(requests.RequestException):
+            web.fetch_public(f'{self.site}/drip')
+        self.assertLess(time.monotonic() - started, 3)
+
+    def test_redirects_share_one_time_limit(self):
+        self.serve('/a', status=302, Location='/a')
+        with mock.patch.object(web, 'DEADLINE_S', 0.2), self.assertRaises(TimeoutError):
+            web.fetch_public(f'{self.site}/a', check=lambda _: time.sleep(0.1))
+
+    def test_a_redirect_to_an_address_in_chinese_is_followed(self):
+        self.serve('/a', status=302, Location='/新闻'.encode().decode('latin-1'))
+        self.serve('/%E6%96%B0%E9%97%BB', 'the page')
+        self.assertEqual(web.fetch_public(f'{self.site}/a').body, b'the page')
+
     def test_nothing_of_this_machine_is_told(self):
         self.serve('/a', 'x')
         with mock.patch.dict('os.environ', {'HTTP_PROXY': 'http://127.0.0.1:1', 'http_proxy': 'http://127.0.0.1:1'}):
@@ -197,24 +228,27 @@ class PagesTest(SiteTestCase, IntelDbTestCase):
         self.serve('/empty', '<html><body>Checking your browser</body></html>')
         self.serve('/file', ARTICLE, **{'Content-Type': 'application/pdf'})
         self.serve('/login', status=403)
-        for path in ('/paywall', '/empty', '/file', '/login', '/private/a'):
+        self.serve('/packed', gzip.compress(ARTICLE.encode()))
+        for path in ('/paywall', '/empty', '/file', '/login', '/private/a', '/packed'):
             save_items(self.db, [post(1, self.link(path))])
             self.run_at()
             self.db.intel_item.delete_many({})
         errors = self.errors()
         self.assertTrue(errors.pop('/login').startswith('403 '))
         self.assertEqual(errors, {'/paywall': 'paywall', '/empty': 'no article text', '/private/a': 'robots.txt',
-                                  '/file': 'application/pdf is no web page'})
+                                  '/packed': 'no article text', '/file': 'application/pdf is no web page'})
         self.assertNotIn('/private/a', self.paths())
         self.assertEqual((find(self.db, Original, {}), find(self.db, Download, {'retry_at': {'$ne': None}})), ([], []))
 
     def test_a_site_whose_rules_cannot_be_read_is_asked_later(self):
-        self.serve('/robots.txt', status=503)
         self.serve('/a', ARTICLE)
         save_items(self.db, [post(1, self.link('/a'))])
-        self.assertEqual((self.run_at().ok, self.paths()), (False, ['/robots.txt']))
+        for status, hours in ((500, 0), (429, 1)):
+            self.serve('/robots.txt', status=status)
+            self.assertFalse(self.run_at(NOW + timedelta(hours=hours)).ok)
+        self.assertEqual(self.paths(), ['/robots.txt'] * 2)
         self.serve('/robots.txt', status=404)
-        self.assertEqual(self.run_at(NOW + timedelta(hours=1)).saved, 1)
+        self.assertEqual(self.run_at(NOW + timedelta(hours=3)).saved, 1)
 
     def test_a_site_is_asked_for_few_pages_at_a_time(self):
         for n in range(5):
@@ -224,22 +258,35 @@ class PagesTest(SiteTestCase, IntelDbTestCase):
         self.assertEqual(self.paths().count('/robots.txt'), 3)
 
     def test_a_site_that_refuses_is_left_alone_for_a_day(self):
-        links = [self.link(f'/{n}') for n in range(9)]
+        def asked():
+            return [path for path in self.paths() if path != '/robots.txt']
         for n in range(9):
             self.serve(f'/{n}', status=403)
-        save_items(self.db, [post(1, *links[:8])])
+        save_items(self.db, [post(1, self.link('/0'))])
+        self.run_at()
+        save_items(self.db, [post(2, *(self.link(f'/{n}') for n in range(1, 9)))])
         for _ in range(3):
             self.run_at()
-        self.assertEqual(len([p for p in self.paths() if p != '/robots.txt']), 4)
-        self.assertEqual(list(self.errors().values()).count(pages.NOT_ASKED), 4)
-        save_items(self.db, [post(2, links[8], fetched_at=NOW + timedelta(days=1, hours=1))])
-        self.run_at(NOW + timedelta(days=1, hours=1))
-        self.assertIn('/8', self.paths())
+        self.assertEqual((len(asked()), list(self.errors().values()).count(pages.NOT_ASKED)), (3, 6))
+        self.run_at(NOW + timedelta(hours=23))
+        self.assertEqual(len(asked()), 3)
+        self.run_at(NOW + timedelta(days=1))
+        self.assertEqual(len(asked()), 5)
+
+    def test_a_refusal_counts_for_the_site_that_refused(self):
+        for n in range(4):
+            upsert(self.db, Download(url=f'https://short.example/{n}', kind=DownloadKind.PAGE, attempts=1, asked_at=NOW,
+                                     error=f'403 Client Error: Forbidden for url: {self.link("/x")}'))
+        self.serve('/a', ARTICLE)
+        save_items(self.db, [post(1, self.link('/a'), 'http://short.example/a')])
+        self.run_at()
+        self.assertEqual({path: self.errors()[path] == pages.NOT_ASKED for path in ('/a', 'http://short.example/a')},
+                         {'/a': True, 'http://short.example/a': False})
 
     def test_missing_pages_do_not_close_a_site(self):
         for n in range(4):
             upsert(self.db, Download(url=self.link(f'/{n}'), kind=DownloadKind.PAGE, attempts=1, asked_at=NOW,
-                                     error='404 Client Error'))
+                                     error=f'404 Client Error: Not Found for url: {self.link("/x")}'))
         self.serve('/a', ARTICLE)
         save_items(self.db, [post(1, self.link('/a'))])
         self.assertEqual(self.run_at().saved, 1)

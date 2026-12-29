@@ -16,7 +16,7 @@ from intel.store import get, upsert
 MAX_ATTEMPTS = 6
 FIRST_WAIT = timedelta(hours=1)
 ERROR_CHARS = 300
-_ASK_AGAIN = (408, 425, 429)
+ASK_AGAIN = (408, 425, 429)
 
 _log = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ class Refused(Exception):
 
 def _is_final(exc: Exception) -> bool:
     if isinstance(exc, requests.HTTPError):
-        return exc.response.status_code < 500 and exc.response.status_code not in _ASK_AGAIN
+        return exc.response.status_code < 500 and exc.response.status_code not in ASK_AGAIN
     return isinstance(exc, Refused)
 
 

@@ -41,7 +41,7 @@ class PicturesTest(IntelDbTestCase):
         super().setUp()
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.folder, self.web, self.asked = Path(folder.name), {}, []
+        self.folder, self.web, self.asked = Path(folder.name, 'new/pictures'), {}, []
 
     def get(self, url: str) -> bytes:
         self.asked.append(url)
@@ -68,6 +68,15 @@ class PicturesTest(IntelDbTestCase):
                          Download(url=media('A.jpg'), kind=DownloadKind.PICTURE, attempts=1, asked_at=NOW,
                                   path=paths[JPG], size=len(JPG)))
 
+    def test_the_newest_pictures_come_first(self):
+        self.web = {name: JPG for name in ('A.jpg', 'B.jpg', 'C.jpg')}
+        for n, name in enumerate(('A.jpg', 'C.jpg', 'B.jpg')):
+            save_items(self.db, [post(n, name, at=NOW - timedelta(hours=n))])
+        with mock.patch.object(pictures, 'PER_ROUND', 1):
+            for _ in range(3):
+                self.run_at()
+        self.assertEqual(self.asked, [f'{media(name)}?name=orig' for name in ('A.jpg', 'C.jpg', 'B.jpg')])
+
     def test_only_pictures_of_posts_are_asked_for(self):
         save_items(self.db, [post(1).model_copy(update={'media': ['https://pbs.twimg.com.evil.example/media/A.jpg',
                                                                   'http://127.0.0.1/media/A.jpg']}),
@@ -84,10 +93,10 @@ class PicturesTest(IntelDbTestCase):
                                   media('C.jpg'): ('not a picture', None)})
 
     def test_a_failed_download_is_tried_again_ever_later(self):
-        self.web = {'A.jpg': answer(503), 'B.jpg': answer(429), 'C.jpg': answer(408),
+        self.web = {'A.jpg': answer(500), 'B.jpg': answer(429), 'C.jpg': answer(408),
                     'D.jpg': requests.ConnectionError('reset')}
         save_items(self.db, [post(1, *self.web)])
-        self.assertEqual(self.run_at().errors, ['picture: 503 answer'])
+        self.assertEqual(self.run_at().errors, ['picture: 500 answer'])
         tried = [hour for hour in (0.9, 1, 2.9, 3, 6.9, 7, 14.9, 15, 30.9, 31, 100)
                  if self.asked.clear() or self.run_at(NOW + timedelta(hours=hour)) and len(self.asked) == 4]
         self.assertEqual((tried, len(tried) + 1), ([1, 3, 7, 15, 31], MAX_ATTEMPTS))
@@ -105,6 +114,7 @@ class PicturesTest(IntelDbTestCase):
     def test_a_full_disk_fails_the_round_and_costs_no_picture(self):
         self.web = {'A.jpg': JPG}
         save_items(self.db, [post(1, 'A.jpg')])
+        self.folder.mkdir(parents=True)
         self.folder.chmod(0o500)
         with self.assertRaises(PermissionError):
             self.run_at()
@@ -112,9 +122,9 @@ class PicturesTest(IntelDbTestCase):
         self.assertEqual(self.run_at(NOW + timedelta(hours=1)).saved, 1)
 
     def test_pictures_that_wait_two_days_for_the_external_disk_are_noted(self):
-        for name, noted in (('2026-12-27/a.jpg', []), ('2026-12-26/b.part', []),
+        for name, noted in (('2026-12-27/a.jpg', []), ('2026-12-26/b.part', []), ('2026-12-26/.DS_Store', []),
                             ('2026-12-26/c.jpg', [NOT_MOVED_NOTE])):
-            (self.folder / name).parent.mkdir(exist_ok=True)
+            (self.folder / name).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / name).touch()
             self.assertEqual(self.run_at().skipped, noted)
 

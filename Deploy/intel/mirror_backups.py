@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Copies the nightly intel backups to the external disk and moves the pictures there. Runs on the host."""
+import fcntl
 import filecmp
 import hashlib
 import os
@@ -7,6 +8,7 @@ import re
 import shutil
 import sys
 import tarfile
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -47,35 +49,41 @@ def mirror(source, disk):
             shutil.rmtree(target / name)
 
 
-
-def digest(file):
-    return hashlib.sha256(file.read()).hexdigest()
-
-
-def digests(paths):
-    found = {}
-    for path in paths:
-        with open(path, 'rb') as file:
-            found[f'{path.parent.name}/{path.name}'] = digest(file)
-    return found
+def matches_its_name(name, body):
+    return hashlib.sha256(body).hexdigest() == Path(name).stem
 
 
-def packed_digests(path):
-    with tarfile.open(path) as tar:
-        return {member.name: digest(tar.extractfile(member)) for member in tar}
+@contextmanager
+def uncached(path, mode):
+    """What is read back comes from the disk and not from memory."""
+    with open(path, mode) as file:
+        fcntl.fcntl(file.fileno(), fcntl.F_NOCACHE, 1)
+        yield file
+
+
+def flush_disk(path):
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+    finally:
+        os.close(descriptor)
+
+
+def packed(path):
+    with uncached(path, 'rb') as file, tarfile.open(fileobj=file) as tar:
+        return [m.name for m in tar if matches_its_name(m.name, tar.extractfile(m).read())]
 
 
 def move(pictures, target, name):
-    partial = target / 'partial.tar'
-    with open(partial, 'wb') as file:
-        with tarfile.open(fileobj=file, mode='w') as tar:
-            for path in pictures:
-                tar.add(path, arcname=f'{path.parent.name}/{path.name}')
-        file.flush()
-        os.fsync(file.fileno())
-    if packed_digests(partial) != digests(pictures):
+    names, partial = [f'{path.parent.name}/{path.name}' for path in pictures], target / 'partial.tar'
+    with uncached(partial, 'wb') as file, tarfile.open(fileobj=file, mode='w') as tar:
+        for path, member in zip(pictures, names):
+            tar.add(path, arcname=member)
+    flush_disk(partial)
+    if packed(partial) != names:
         sys.exit(f'{name}: the packed pictures differ')
     partial.rename(target / f'{name}.tar')
+    flush_disk(target)
     for path in pictures:
         path.unlink()
     print(f'{name}: {len(pictures)} pictures moved and compared', flush=True)
@@ -84,14 +92,31 @@ def move(pictures, target, name):
 def move_pictures(source, target, now):
     target.mkdir(exist_ok=True)
     for day in sorted(source.glob('????-??-??')):
-        pictures = sorted(p for p in day.iterdir() if p.suffix != '.part')
-        if pictures:
-            move(pictures, target, f'{day.name}T{now:%H%M%S}')
-        if day.name < f'{now - timedelta(days=1):%Y-%m-%d}':
+        found = sorted(p for p in day.glob('[!.]*') if p.suffix != '.part')
+        whole = [p for p in found if matches_its_name(p.name, p.read_bytes())]
+        if whole:
+            move(whole, target, f'{day.name}T{now:%H%M%S}')
+        for path in set(found) - set(whole):
+            print(f'{path}: damaged, left here', flush=True)
+        if found == whole and day.name < f'{now - timedelta(days=1):%Y-%m-%d}':
             shutil.rmtree(day)
 
 
+@contextmanager
+def only_run(source):
+    with open(source / 'mirror.lock', 'w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit('another run is at work')
+        yield
+
+
+def main(source, disk):
+    with only_run(source):
+        mirror(source, disk / 'backup')
+        move_pictures(source / 'pictures', disk / 'pictures', datetime.now(timezone.utc))
+
+
 if __name__ == '__main__':
-    BACKUPS, DISK = Path.home() / 'miner-data/backups/intel', Path('/Volumes/Data/miner')
-    mirror(BACKUPS, DISK / 'backup')
-    move_pictures(BACKUPS / 'pictures', DISK / 'pictures', datetime.now(timezone.utc))
+    main(Path.home() / 'miner-data/backups/intel', Path('/Volumes/Data/miner'))

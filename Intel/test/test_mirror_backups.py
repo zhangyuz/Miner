@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import sys
 import tarfile
@@ -81,12 +82,16 @@ class PicturesTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.source, self.target = Path(folder.name, 'source'), Path(folder.name, 'target')
-        self.add('2026-12-26/old.jpg.part', '2026-12-27/a.jpg', '2026-12-28/b.png', '2026-12-28/c.jpg.part')
+        self.old, self.new = self.add('2026-12-27', b'old'), self.add('2026-12-28', b'new')
+        for name in ('2026-12-26/x.part', '2026-12-26/.DS_Store', '2026-12-28/y.part'):
+            (self.source / name).parent.mkdir(exist_ok=True)
+            (self.source / name).touch()
 
-    def add(self, *names):
-        for name in names:
-            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.source / name).write_bytes(name.encode())
+    def add(self, day, body, name=None):
+        path = self.source / day / f'{name or hashlib.sha256(body).hexdigest()}.jpg'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+        return str(path.relative_to(self.source))
 
     def move(self, hour=8):
         mirror_backups.move_pictures(self.source, self.target, datetime(2026, 12, 28, hour))
@@ -103,26 +108,40 @@ class PicturesTest(unittest.TestCase):
 
     def test_pictures_move_to_the_disk_and_one_that_is_being_written_stays(self):
         self.move()
-        self.assertEqual(self.left(), {'2026-12-28/c.jpg.part'})
+        self.assertEqual(self.left(), {'2026-12-28/y.part'})
         self.assertEqual({p.name for p in self.source.iterdir()}, {'2026-12-27', '2026-12-28'})
-        self.add('2026-12-28/d.jpg')
+        later = self.add('2026-12-28', b'later')
         self.move(hour=17)
         self.move(hour=18)
-        self.assertEqual(self.packed(), {
-            '2026-12-27T080000.tar': {'2026-12-27/a.jpg': b'2026-12-27/a.jpg'},
-            '2026-12-28T080000.tar': {'2026-12-28/b.png': b'2026-12-28/b.png'},
-            '2026-12-28T170000.tar': {'2026-12-28/d.jpg': b'2026-12-28/d.jpg'}})
+        self.assertEqual(self.packed(), {'2026-12-27T080000.tar': {self.old: b'old'},
+                                         '2026-12-28T080000.tar': {self.new: b'new'},
+                                         '2026-12-28T170000.tar': {later: b'later'}})
+
+    def test_a_damaged_picture_is_left_where_it_is(self):
+        damaged = self.add('2026-12-25', b'cut', name='f' * 64)
+        self.move()
+        self.assertEqual(self.left(), {damaged, '2026-12-28/y.part'})
+        self.assertEqual({name for names in self.packed().values() for name in names}, {self.old, self.new})
 
     def test_a_picture_stays_until_its_copy_is_proven(self):
         def damaged(_, to, length, **__):
             to.write(b'x' * length)
-        for name, broken in (('os.fsync', mock.Mock(side_effect=OSError('disk gone'))),
+        for name, broken in (('fcntl.fcntl', mock.Mock(side_effect=OSError('disk gone'))),
                              ('tarfile.TarFile.addfile', mock.Mock()), ('tarfile.copyfileobj', damaged)):
             with mock.patch(f'mirror_backups.{name}', broken), self.assertRaises((OSError, SystemExit)):
                 self.move()
-            self.assertEqual((self.left() >= {'2026-12-27/a.jpg', '2026-12-28/b.png'}, self.packed()), (True, {}))
+            self.assertEqual((self.left() >= {self.old, self.new}, self.packed()), (True, {}))
         self.move()
         self.assertEqual(len(self.packed()), 2)
+
+    def test_a_second_run_at_the_same_time_does_nothing(self):
+        self.target.mkdir()
+        (self.target / 'backup').mkdir()
+        with mirror_backups.only_run(self.source), self.assertRaisesRegex(SystemExit, 'another run'):
+            mirror_backups.main(self.source, self.target)
+        self.assertEqual(self.packed(), {})
+        mirror_backups.main(self.source, self.target)
+        self.assertEqual(len(list((self.target / 'pictures').glob('*.tar'))), 0)
 
     def test_no_pictures_are_no_error(self):
         mirror_backups.move_pictures(self.source / 'none', self.target, datetime(2026, 12, 28))

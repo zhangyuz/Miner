@@ -111,20 +111,23 @@ class RoundTest(IntelDbTestCase):
             return item(f'x:{name}', text=text, links=[link(name), *others],
                         fetched_at=utcnow() - timedelta(minutes=minutes_ago))
         save_items(self.db, [
-            post('read'), post('asked'), post('waits'), post('late', minutes_ago=11), post('loading'),
-            post('partly', link('waits')), post('own', text='The Fed leaves its target range where it was https://t.co/1'),
-            item('x:quote', text='https://t.co/1', links=['https://x.com/a/status/1']), item('rss:1', text='Read this')])
+            post('read'), post('asked'), post('waits'), post('loading'), post('late', minutes_ago=11),
+            post('partly', link('waits')),
+            post('own', text='The Fed leaves its target range where it was https://t.co/1'),
+            item('x:quote', text='https://t.co/1', links=['https://x.com/a/status/1']),
+            item('rss:1', text='Read this')])
         upsert(self.db, Download(url=link('read'), kind=DownloadKind.PAGE, attempts=1, asked_at=utcnow()))
         for name, error in (('asked', '403 Client Error'), ('loading', NOT_FINISHED), ('partly', 'no article text')):
             upsert(self.db, Download(url=link(name), kind=DownloadKind.PAGE, attempts=1, asked_at=utcnow(),
                                      error=error))
         save_originals(self.db, [Original(item_id=page_id(link('read')), part=OriginalPart.PAGE, source_key='web:a',
-                                          fetched_at=utcnow(), title='<Fed>', text='字' * MAX_TEXT_CHARS)])
+                                          fetched_at=utcnow(), title='<Fed>', text='字' * MAX_TEXT_CHARS,
+                                          raw={'stated_date': '2026-11-02'})])
         client = llm()
         self.run_round(client)
         self.assertEqual({i.item_id for i in find(self.db, Item, {'ann': None})}, {'x:waits', 'x:loading', 'x:partly'})
         read, = [prompt for _, prompt in client.requests if '字' in prompt]
-        self.assertIn('Read this https://t.co/1\n\nThe page behind the link: &lt;Fed&gt;\n字字', read)
+        self.assertIn('Read this https://t.co/1\n\nThe page behind the link, dated 2026-11-02: &lt;Fed&gt;\n字字', read)
         self.assertLess(read.count('字'), MAX_TEXT_CHARS)
         self.assertEqual(self.item('x:read').text, 'Read this https://t.co/1')
 

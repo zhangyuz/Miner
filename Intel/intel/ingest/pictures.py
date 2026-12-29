@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import time
 import uuid
 from collections.abc import Callable
@@ -44,7 +45,10 @@ def _suffix(body: bytes) -> str:
 def _write(folder: Path, body: bytes, name: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     unfinished = folder / f'{uuid.uuid4().hex}{UNFINISHED}'
-    unfinished.write_bytes(body)
+    with open(unfinished, 'wb') as file:
+        file.write(body)
+        file.flush()
+        os.fsync(file.fileno())
     unfinished.rename(folder / name)
 
 
@@ -65,7 +69,7 @@ def run_pictures_round(db: Database, _settings: IntelSettings, folder: Path = PI
     download = Downloader(db, DownloadKind.PICTURE, read, keep, now, time.monotonic() + LONGEST_S)
     with ThreadPoolExecutor(AT_ONCE) as pool:
         result = round_result(list(pool.map(download, due_urls(db, DownloadKind.PICTURE, now, PER_ROUND))))
-    waiting = (p.parent.name for p in folder.glob('????-??-??/*') if p.suffix != UNFINISHED)
+    waiting = (p.parent.name for p in folder.glob('????-??-??/[!.]*') if p.suffix != UNFINISHED)
     if any(day <= f'{now - MOVE_MAY_LAG:%Y-%m-%d}' for day in waiting):
         result.skip(NOT_MOVED_NOTE)
     return result

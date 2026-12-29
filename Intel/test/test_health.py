@@ -122,6 +122,7 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.subjects()[:2], ['Intel: 80% of the monthly Claude budget is spent',
                                                'Intel: 100% of the monthly Claude budget is spent'])
         self.assertIn('100.00 of 100 USD', self.mails[1][1])
+        self.assertIn('breaking mails go out unconfirmed', self.mails[1][1])
 
     def test_a_note_is_mailed_once_a_day_whatever_its_numbers_and_ids(self):
         self.note(['3 of 12 lists failed: xlist:42'])

@@ -124,7 +124,6 @@ def check_stale(db: Database, settings: IntelSettings, now: datetime) -> None:
                        f'{_state_lines(state, now)}', now)
 
 
-
 def check_budget(db: Database, settings: IntelSettings, now: datetime) -> None:
     cap, spent = settings.llm.monthly_usd_cap, spent_this_month(db, now)
     for percent in BUDGET_MARKS:
@@ -132,7 +131,8 @@ def check_budget(db: Database, settings: IntelSettings, now: datetime) -> None:
             ref = f'llm_budget:{trade_date(now)[:6]}:{percent}'
             notify(db, ref, ref, f'{percent}% of the monthly Claude budget is spent',
                    f'{spent:.2f} of {cap:g} USD are spent this month. At the cap no model is asked until the next '
-                   'month; collecting and archiving go on.\n', now)
+                   'month: breaking mails go out unconfirmed, digests and summaries stop, collecting and archiving go '
+                   'on.\n', now)
 
 
 _PREFIXED_ID = re.compile(r'\b[\w.-]+:[\w.-]+')

@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import threading
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
@@ -15,7 +17,7 @@ from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
 from intel.fetch import read_body
-from intel.ingest._downloads import Refused
+from intel.ingest._downloads import ASK_AGAIN, Refused
 
 USER_AGENT = 'NewsArchiveBot/1.0'
 WEB_PORTS = (80, 443)
@@ -44,6 +46,23 @@ def public_address(host: str, port: int) -> str:
 class _ToPublicAddress:
     def _new_conn(self) -> socket.socket:
         return socket.create_connection((public_address(self.host, self.port), self.port), self.timeout)
+
+    def getresponse(self):
+        """The time limit of a socket starts anew with every byte; an answer that drips in would never reach it."""
+        sock, late = self.sock, threading.Event()
+
+        def hang_up() -> None:
+            late.set()
+            with suppress(OSError):
+                socket.socket.shutdown(sock, socket.SHUT_RDWR)
+        watchdog = threading.Timer(TIMEOUT_S, hang_up)
+        watchdog.start()
+        try:
+            return super().getresponse()
+        finally:
+            watchdog.cancel()
+            if late.is_set():
+                raise TimeoutError('the answer did not begin in time')
 
 
 class _HttpConnection(_ToPublicAddress, HTTPConnection):
@@ -83,13 +102,15 @@ def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_
         for _ in range(MAX_REDIRECTS + 1):
             if urlsplit(url).scheme not in ('http', 'https'):
                 raise Refused('not a web address')
+            if time.monotonic() > deadline:
+                raise TimeoutError('too slow')
             check(url)
             with session.get(url, timeout=TIMEOUT_S, stream=True, allow_redirects=False) as response:
                 if not response.is_redirect:
                     response.raise_for_status()
                     kind = response.headers.get('Content-Type', '').split(';')[0].strip().lower()
                     return Page(url, kind, read_body(response, deadline, max_bytes))
-                url = urljoin(url, response.headers['Location'])
+                url = urljoin(url, session.get_redirect_target(response))
     raise Refused('too many redirects')
 
 
@@ -110,7 +131,7 @@ class Robots:
         try:
             text = fetch_public(f'{site}/robots.txt').body.decode('utf-8', 'replace')
         except requests.HTTPError as exc:
-            if exc.response.status_code >= 500:
+            if exc.response.status_code >= 500 or exc.response.status_code in ASK_AGAIN:
                 raise
             text = ''
         rules = RobotFileParser()

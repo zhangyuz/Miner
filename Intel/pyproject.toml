@@ -26,6 +26,7 @@ dependencies = [
     "pymongo",
     "qdrant-client==1.20.1",
     "requests",
+    "trafilatura==2.0.0",
     "twscrape==0.21.1",
     "youtube-transcript-api==1.2.6",
     "yt-dlp==2026.12.12",

@@ -15,6 +15,7 @@ from intel.llm.base import MUST_WAIT, LLMClient, LlmResult, Outcome
 from intel.llm.prompts import ANNOTATE_SYSTEM, annotate_user
 from intel.llm.schemas import AnnotationOut, to_annotation
 from intel.process import ticker_data
+from intel.process.linked_pages import with_linked_pages
 from intel.process.stories import refresh_story
 from intel.process.tickers import MIN_UNIVERSE, Linker
 from intel.store import add_to_set, find, set_fields
@@ -114,7 +115,9 @@ def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> Round
     if len(linker.symbols) < MIN_UNIVERSE:
         result.fail(f'ticker universe has {len(linker.symbols)} symbols (< {MIN_UNIVERSE}); nothing annotated')
         return result
-    waiting = find(db, Item, _eligible(utcnow()), sort=[('published_at', -1)], limit=ITEMS_PER_ROUND)
+    now = utcnow()
+    waiting = with_linked_pages(
+        db, find(db, Item, _eligible(now), sort=[('published_at', -1)], limit=ITEMS_PER_ROUND), now)
     end, answered = time.monotonic() + LONGEST_S, False
     with ThreadPoolExecutor(AT_ONCE) as pool:
         for items in batched(waiting, AT_ONCE):

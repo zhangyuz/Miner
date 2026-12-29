@@ -56,6 +56,11 @@
 - A story rejected as a repeat of a mailed event is judged again for a new marked post; watch for a second mail.
 
 ## Minors: pipeline
+- A post that waits for the page behind its link has no annotation yet, so a story with such a post goes to the breaking
+  judge although no post is marked. On 2026-12-28: 13 posts in 12 stories. After a round of pages with refusals only, the
+  post waits for the next round of `enrich`.
+- An address that can never be read (IPv6 only) is asked for six times.
+- An answer with a hundred `Set-Cookie` lines of 64 KB costs up to 5 s, although cookies are of no use to us.
 - A feed that answers now and then is never reported, because one success ends its failure. `nasdaq_halts` got a bot page
   in 12 of 13 rounds on 2026-12-28; its halts arrive with the next good answer, so they are late and not lost. The
   owner keeps it: the public table of NYSE names the reasons less precisely.

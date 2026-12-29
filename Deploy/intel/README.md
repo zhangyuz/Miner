@@ -127,6 +127,28 @@ not copied again, and one with a wrong date (the clock was off) has to be remove
 on the host runs the script at 03:30 and 12:30 through a small app, because macOS grants access to a removable disk per
 app.
 
+## Pictures
+
+Every ten minutes the pictures of new posts (never videos) are saved in their original size under
+`~/miner-data/backups/intel/pictures/<UTC day>/<sha256>.<type>`; `intel_download` holds one row per address with the
+path or the reason why there is no picture. `mirror_backups.py` packs them into
+`/Volumes/Data/miner/pictures/<UTC day>_<time of the move>.tar`, reads the pack back from the disk and only then deletes
+them here. A picture whose content does not match its name is left here, a pack is never replaced, and only one run works
+at a time. Without the disk the pictures stay; the stage mails a note when one has waited two days.
+
+## Linked pages
+
+The text of public pages behind the links of posts and news entries goes into `intel_original` (part `page`, id
+`page:<address>`). `intel_download` keeps the reason when there is none: `robots.txt`, `paywall` (the page says that it is
+not free), a refusal such as `403`, or no article text. Nothing is done to get around a refusal, and the links to a site
+that refused three pages wait for a day. Addresses come from strangers, so only public IPv4 addresses on ports 80 and
+443 are called, checked again at every redirect. Posts and videos (X, YouTube and the like) are not read as pages.
+
+## Budget of the Claude API
+
+`Llm` in `intel/config/defaults.py`: a daily cap for each purpose and 100 USD a month for all of them (New York time).
+Mails tell when 80% and 100% are spent; at the cap no model is asked until the next month.
+
 ## Reaching Qdrant
 
 Qdrant has no API key, so it is not published on the host (any local process or a DNS-rebinding web

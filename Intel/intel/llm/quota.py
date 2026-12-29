@@ -38,6 +38,10 @@ def spent_today(db: Database, purpose: str, now: datetime) -> float:
     return sum(row.usd for row in find(db, LlmUsage, {'date': trade_date(now), 'purpose': purpose}))
 
 
+def spent_this_month(db: Database, now: datetime) -> float:
+    return sum(row.usd for row in find(db, LlmUsage, {'date': {'$regex': f'^{trade_date(now)[:6]}'}}))
+
+
 class Backoff:
     def __init__(self) -> None:
         self._until: dict[str, datetime] = {}

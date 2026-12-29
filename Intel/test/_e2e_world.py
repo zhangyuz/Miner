@@ -104,10 +104,10 @@ class FakeX:
     def __init__(self, world):
         self.world, self.pool = world, AccountPool()
 
-    async def list_timeline_raw(self, list_id):
+    async def _gql_items(self, _op, kv, toggles):
         if self.world.x_down:
             raise ConnectionError('X is down')
-        for page in corpus._json(self.world.round['x'][str(list_id)])['pages']:
+        for page in corpus._json(self.world.round['x'][kv['listId']])['pages']:
             yield page
 
 

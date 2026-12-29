@@ -4,11 +4,11 @@ from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from intel.config import DEFAULTS
-from intel.contracts import Alert, StageState
-from intel.health import (MAIL_BUDGET_S, NOTES_MAILED_PER_STAGE_AND_DAY, check_stale, expect_stages, note_skipped,
-                          record_error, record_ok, send_outbox)
-from intel.market_time import utc_at
-from intel.store import find, get
+from intel.contracts import Alert, LlmUsage, StageState
+from intel.health import (MAIL_BUDGET_S, NOTES_MAILED_PER_STAGE_AND_DAY, check_budget, check_stale, expect_stages,
+                          note_skipped, record_error, record_ok, send_outbox)
+from intel.market_time import trade_date, utc_at
+from intel.store import find, get, upsert
 
 from _intel_testdb import IntelDbTestCase
 
@@ -110,6 +110,19 @@ class HealthTest(IntelDbTestCase):
     def note(self, notes, now=T0):
         note_skipped(self.db, 'x', notes, now)
         send_outbox(self.db, now, self.send, ['me@example.com'])
+
+    def test_the_monthly_budget_warns_once_at_each_mark(self):
+        for spent, now, mails in ((79.9, T0, 0), (0.1, T0, 1), (15, T0, 1), (5, T0, 2), (1, T0, 2),
+                                  (85, T0 + timedelta(days=31), 3)):
+            upsert(self.db, LlmUsage(date=trade_date(now), model='m', purpose=f'p{spent}', usd=spent))
+            for _ in range(2):
+                check_budget(self.db, DEFAULTS, now)
+                self.check(now)
+            self.assertEqual(len(self.mails), mails, (spent, self.subjects()))
+        self.assertEqual(self.subjects()[:2], ['Intel: 80% of the monthly Claude budget is spent',
+                                               'Intel: 100% of the monthly Claude budget is spent'])
+        self.assertIn('100.00 of 100 USD', self.mails[1][1])
+        self.assertIn('breaking mails go out unconfirmed', self.mails[1][1])
 
     def test_a_note_is_mailed_once_a_day_whatever_its_numbers_and_ids(self):
         self.note(['3 of 12 lists failed: xlist:42'])

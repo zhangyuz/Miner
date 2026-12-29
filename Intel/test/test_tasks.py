@@ -102,7 +102,8 @@ class WorkerTest(unittest.TestCase):
     def test_a_worker_starts_without_heavy_libraries_and_only_beat_gets_schedules(self):
         code = ('import sys; sys.argv = ["celery", "--app=intel", "{}"]; from celery.app.utils import find_app; '
                 'print(len(find_app("intel").conf.beat_schedule), sorted({{"fastembed", "onnxruntime", '
-                '"qdrant_client", "twscrape", "feedparser", "yt_dlp", "faster_whisper"}} & set(sys.modules)))')
+                '"qdrant_client", "twscrape", "feedparser", "yt_dlp", "faster_whisper", "trafilatura"}} '
+                '& set(sys.modules)))')
         for role, schedules in (('worker', 0), ('beat', len(build_schedules(DEFAULTS)))):
             ran = subprocess.run([sys.executable, '-c', code.format(role)], capture_output=True, text=True, check=True,
                                  env={**os.environ, 'RUNTIME_ENV': 'PROD'})
@@ -161,13 +162,15 @@ class StageTest(IntelDbTestCase):
 
     def test_new_items_are_enriched_at_once(self):
         for task, target, also in (
-                (ingest.collect_news, 'intel.ingest.news.run_news_round', None),
+                (ingest.collect_news, 'intel.ingest.news.run_news_round', ingest.collect_pages),
+                (ingest.collect_x, 'intel.ingest.x.run_x_round', ingest.collect_pages),
+                (ingest.collect_pages, 'intel.ingest.pages.run_pages_round', None),
                 (media.listen_to_videos, 'intel.ingest.listening.run_listening_round', media.summarize_videos)):
-            for saved in (0, 2):
-                with patch.object(process.enrich, 'apply_async') as enrich, \
-                        patch.object(media.summarize_videos, 'apply_async') as summarize:
+            for saved in (0, 1):
+                with patch('intel.tasks._stage.Task.apply_async', autospec=True) as sent:
                     self.round(task, target, RoundResult(saved=saved))
-                self.assertEqual((enrich.call_count, summarize.call_count), (saved > 0, bool(saved and also)))
+                self.assertEqual([call.args[0].name for call in sent.call_args_list],
+                                 [t.name for t in (process.enrich, also) if t and saved])
 
     def test_every_after_close_round_is_followed_by_the_close_report(self):
         for done in (RoundResult(saved=2), RoundResult(ok=False, errors=['a theme failed'])):

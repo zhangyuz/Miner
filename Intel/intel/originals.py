@@ -13,6 +13,11 @@ from intel.contracts import Contract, UtcDatetime
 class OriginalPart(str, Enum):
     ENTRY = 'entry'
     TRANSCRIPT = 'transcript'
+    PAGE = 'page'
+
+
+def page_id(url: str) -> str:
+    return f'page:{url}'
 
 
 class Original(Contract):

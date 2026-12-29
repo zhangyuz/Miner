@@ -6,7 +6,7 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, utcnow
-from intel.health import check_stale, expect_stages, send_outbox
+from intel.health import check_budget, check_stale, expect_stages, send_outbox
 from intel.tasks import _resources
 from intel.tasks._resources import linker, llm_client, vector_store
 from intel.tasks._stage import Round, chain, late, stage_task
@@ -112,6 +112,7 @@ def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:
     now = utcnow()
     expect_stages(db, settings, now)
     check_stale(db, settings, now)
+    check_budget(db, settings, now)
     return RoundResult(saved=send_outbox(db, now))
 
 

@@ -7,13 +7,14 @@ from pathlib import Path
 from threading import Barrier
 from unittest import mock
 
-from intel.contracts import Annotation, Item, utcnow
+from intel.contracts import NOT_FINISHED, Annotation, Download, DownloadKind, Item, utcnow
 from intel.llm.base import LlmResult, Outcome, TokenUsage
+from intel.originals import Original, OriginalPart, page_id
 from intel.process import annotate
 from intel.process.annotate import (LONGEST_S, MAX_ATTEMPTS, MAX_TEXT_CHARS, SLOW_NOTE, annotation_input,
                                     run_annotate_round, validate_tickers)
 from intel.process.tickers import Linker, build_dictionary
-from intel.store import find, get, save_items
+from intel.store import find, get, save_items, save_originals, upsert
 
 from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
@@ -101,6 +102,34 @@ class RoundTest(IntelDbTestCase):
                 self.assertEqual({(r.ok, r.saved) for r in rounds}, {(True, 0)})
                 self.assertEqual((self.item('x:1').ann_attempts, len(client.requests)), (MAX_ATTEMPTS, MAX_ATTEMPTS))
                 self.assertIn(name, self.item('x:1').ann_error)
+
+    def test_a_post_that_is_only_a_link_is_read_with_its_page(self):
+        def link(name):
+            return f'https://news.example/{name}'
+
+        def post(name, *others, minutes_ago=0, text='Read this https://t.co/1'):
+            return item(f'x:{name}', text=text, links=[link(name), *others],
+                        fetched_at=utcnow() - timedelta(minutes=minutes_ago))
+        save_items(self.db, [
+            post('read'), post('asked'), post('waits'), post('loading'), post('late', minutes_ago=11),
+            post('partly', link('waits')),
+            post('own', text='The Fed leaves its target range where it was https://t.co/1'),
+            item('x:quote', text='https://t.co/1', links=['https://x.com/a/status/1']),
+            item('rss:1', text='Read this')])
+        upsert(self.db, Download(url=link('read'), kind=DownloadKind.PAGE, attempts=1, asked_at=utcnow()))
+        for name, error in (('asked', '403 Client Error'), ('loading', NOT_FINISHED), ('partly', 'no article text')):
+            upsert(self.db, Download(url=link(name), kind=DownloadKind.PAGE, attempts=1, asked_at=utcnow(),
+                                     error=error))
+        save_originals(self.db, [Original(item_id=page_id(link('read')), part=OriginalPart.PAGE, source_key='web:a',
+                                          fetched_at=utcnow(), title='<Fed>', text='字' * MAX_TEXT_CHARS,
+                                          raw={'stated_date': '2026-11-02'})])
+        client = llm()
+        self.run_round(client)
+        self.assertEqual({i.item_id for i in find(self.db, Item, {'ann': None})}, {'x:waits', 'x:loading', 'x:partly'})
+        read, = [prompt for _, prompt in client.requests if '字' in prompt]
+        self.assertIn('Read this https://t.co/1\n\nThe page behind the link, dated 2026-11-02: &lt;Fed&gt;\n字字', read)
+        self.assertLess(read.count('字'), MAX_TEXT_CHARS)
+        self.assertEqual(self.item('x:read').text, 'Read this https://t.co/1')
 
     def test_a_lost_answer_costs_no_attempt(self):
         save_items(self.db, [item('x:lost', text='lost'), item('x:good', 1, text='good')])

@@ -8,12 +8,12 @@ from datetime import datetime, timedelta
 from pymongo.database import Database
 
 from intel.config import IntelSettings
-from intel.contracts import (Alert, AlertKind, Call, Direction, Item, Period, Stance, Story, Theme,
+from intel.contracts import (Alert, AlertKind, Brief, Call, Direction, Item, Period, Stance, Story, Theme,
                              ThemeMetric, ThemeStage, ThemeStatus, VideoView, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.heat import HotEvent, hot_events, outlets
 from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut, repeats, time_et
-from intel.deliver.told import block_of, fresh, mailed, told_briefs, told_lines
+from intel.deliver.told import NEWS_MAILS, block_of, fresh, mailed, told_briefs, told_lines
 from intel.market_time import new_york
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
@@ -79,22 +79,22 @@ def story_title(story: Story, items: Sequence[Item]) -> str:
 
 @dataclass(frozen=True)
 class Told:
-    story_ids: frozenset[str] = frozenset()
     headlines: tuple[Block, ...] = ()
     last_hourly: datetime = datetime.min
 
 
+def _titles_of_stories(db: Database, brief: Brief) -> list[str]:
+    stories = (survivor(db, Story, story_id=ref) for ref in brief.story_ids)
+    return [story_title(s, story_items(db, s.story_id)) for s in stories if s]
+
+
 def told_before(db: Database, start: datetime, end: datetime) -> Told:
-    mails = [a for a in find(db, Alert, {'created_at': {'$gte': start - LOOKBACK, '$lt': end}},
-                             sort=[('created_at', -1)])
+    recent = {'kind': {'$in': NEWS_MAILS}, 'created_at': {'$gte': start - LOOKBACK, '$lt': end}}
+    mails = [a for a in find(db, Alert, recent, sort=[('created_at', -1)])
              if mailed(a) and (a.kind != AlertKind.BRIEF or a.created_at <= start)]
-    stories, titles = [], []
-    for brief in told_briefs(db, mails):
-        listed = [s for ref in brief.story_ids if (s := survivor(db, Story, story_id=ref))]
-        stories += [s.story_id for s in listed]
-        titles += brief.titles or [story_title(s, story_items(db, s.story_id)) for s in listed]
+    titles = [title for b in told_briefs(db, mails) for title in b.titles or _titles_of_stories(db, b)]
     last_hourly = max((m.created_at for m in mails if m.kind == AlertKind.DIGEST), default=datetime.min)
-    return Told(frozenset(stories), tuple(map(block_of, [*told_lines(mails), *titles])), last_hourly)
+    return Told(tuple(map(block_of, [*told_lines(mails), *titles])), last_hourly)
 
 
 def _event_block(db: Database, event: HotEvent) -> Block:
@@ -110,7 +110,7 @@ def _event_block(db: Database, event: HotEvent) -> Block:
 def event_section(db: Database, told: Told, start: datetime, end: datetime) -> Section:
     """An hourly mail tells everything that is new until its time, so only what came after it is left."""
     events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
-              if outlets(e.new) >= MIN_OUTLETS and told.story_ids.isdisjoint(e.story_ids)]
+              if outlets(e.new) >= MIN_OUTLETS]
     return Section('热门事件', fresh(events, told.headlines, MAX_CANDIDATES), note='上一封每小时速递之后的，按热度',
                    numbered=True)
 

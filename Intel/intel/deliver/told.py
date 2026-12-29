@@ -12,6 +12,8 @@ from intel.store import get
 
 BRIEF_CHARS = 4000
 SAME_EVENT_OVERLAP = 0.5
+NEWS_MAILS = (AlertKind.BREAKING, AlertKind.BRIEF, AlertKind.DIGEST)
+_AFTER_HEADLINE = '\t'
 _TICKER = re.compile(r'\$([A-Z][A-Z.]*)')
 
 
@@ -33,15 +35,17 @@ def told_lines(mails: Sequence[Alert]) -> list[str]:
 
 
 def told_text(db: Database, mails: Sequence[Alert]) -> str:
-    return '\n'.join([*(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails)), *told_lines(mails)])
+    lines = (line.replace(_AFTER_HEADLINE, '：') for line in told_lines(mails))
+    return '\n'.join([*(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails)), *lines])
 
 
 def line_of(title: str, tickers: Sequence[str], text: str = '') -> str:
-    return '：'.join(filter(None, [f'{title} {tickers_line(tickers)}'.rstrip(), text]))
+    return _AFTER_HEADLINE.join(filter(None, [f'{title} {tickers_line(tickers)}'.rstrip(), text]))
 
 
 def block_of(line: str) -> Block:
-    return Block(_TICKER.sub('', line), tickers=tuple(_TICKER.findall(line)))
+    headline = line.split(_AFTER_HEADLINE)[0]
+    return Block(_TICKER.sub('', headline), tickers=tuple(_TICKER.findall(headline)))
 
 
 def _same_event(one: Block, other: Block) -> bool:

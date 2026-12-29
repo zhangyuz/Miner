@@ -21,6 +21,8 @@ LINE_CHARS = 120
 MAX_POINTS = 3
 MAX_SOURCES = 4
 EVENT_CHARS = 3000
+TOLD_CHARS = 40_000
+MAX_ASKED = 100
 MAX_LINE_TICKERS = 4
 
 
@@ -109,12 +111,12 @@ def _written(line: EventLine, event: HotEvent) -> Entry:
 def _request(events: Sequence[HotEvent], told: str, now: datetime) -> str:
     lines = (cut(f'{n}. {e.heat} 家：{reports_line(reversed(e.new), now)}', EVENT_CHARS)
              for n, e in enumerate(events, 1))
-    return '\n'.join([f'已经发过的：\n{told or "无"}\n\n新闻清单：', *lines])
+    return '\n'.join([f'已经发过的：\n{told[-TOLD_CHARS:] or "无"}\n\n新闻清单：', *lines])
 
 
 def write_entries(client: LLMClient, events: Sequence[HotEvent], told: str, now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer."""
-    answer = ask(client, 'digest', HourOut, _request(events, told, now), SYSTEM)
+    answer = ask(client, 'digest', HourOut, _request(events[:MAX_ASKED], told, now), SYSTEM)
     left, entries = dict(enumerate(events, 1)), []
     for line in answer.events if answer else []:
         numbers = [n for n in dict.fromkeys(line.numbers) if n in left]

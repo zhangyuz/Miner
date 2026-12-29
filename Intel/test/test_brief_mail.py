@@ -13,6 +13,7 @@ from intel.deliver.brief_mail import NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, run_br
 from intel.deliver.mailing import CLAIM_EXPIRES, NO_RECEIVERS_NOTE, SEND_FAILED
 from intel.deliver.narrative import MAX_TOP, retell
 from intel.deliver.render import Block, Link, Section
+from intel.deliver.told import line_of
 from intel.llm.ask import PROMPT_CHARS
 from intel.scoring.daily import mark_scored
 from intel.store import find, get, insert_new, save_items
@@ -101,7 +102,8 @@ class CollectTest(IntelDbTestCase):
         for name, at, kind, fields, listed in (
                 ('since the last report', T - HOUR, AlertKind.DIGEST, {}, 1),
                 ('the day before', OPEN - 40 * HOUR, AlertKind.DIGEST, {}, 1),
-                ('as breaking news', T, AlertKind.BREAKING, {}, 1), ('too long ago', OPEN - 49 * HOUR, AlertKind.DIGEST, {}, 3),
+                ('as breaking news', T, AlertKind.BREAKING, {}, 1), ('in a health mail', T, AlertKind.HEALTH, {}, 3),
+                ('too long ago', OPEN - 49 * HOUR, AlertKind.DIGEST, {}, 3),
                 ('only logged, as nobody gets mails', T - HOUR, AlertKind.DIGEST, {'mailed_to': [], 'channels': ['log']}, 1),
                 ('never sent', T, AlertKind.DIGEST, {'mailed_to': [], 'status': 'failed'}, 3)):
             with self.subTest(name):
@@ -119,6 +121,15 @@ class CollectTest(IntelDbTestCase):
                 self.db.intel_alert.delete_many({})
                 insert_new(self.db, [mailed('d', T + HOUR, **fields)])
                 self.assertCountEqual(self.titles('热门事件'), listed)
+
+    def test_a_development_of_a_told_event_is_listed(self):
+        self.hot('美伊达成协议')
+        insert_new(self.db, [
+            mailed('d', T - HOUR, body=line_of('美伊开始谈判', [], '双方代表会面，白宫称有望本周达成协议。')),
+            mailed('close:2026-12-08', OPEN, AlertKind.BRIEF),
+            Brief(kind='close', day='2026-12-08', created_at=OPEN, subject='s', text='t',
+                  story_ids=['st_000000000001'], titles=['美伊开始谈判'])])
+        self.assertEqual(self.titles('热门事件'), ['美伊达成协议'])
 
     def test_words_from_several_lines_of_a_digest_make_no_told_event(self):
         self.hot('苹果股息')
@@ -354,7 +365,7 @@ class SendBriefTest(IntelDbTestCase):
     def more_posts(self, at):
         insert_new(self.db, [story('b', 3)])
         save_items(self.db, [item(f'x:{at:%d%H%M}{s}{n}', s, f'who{n}', at, text=title)
-                             for s, title in (('a', '核电大涨'), ('b', '金价')) for n in range(3)])
+                             for s, title in (('a', '核电继续升温'), ('b', '金价')) for n in range(3)])
 
     def test_an_event_of_an_earlier_brief_is_not_listed_again(self):
         morning, mailbox = datetime(2026, 12, 10, 13, 30), Mailbox()

@@ -8,6 +8,7 @@ from unittest import mock
 from intel.config import DEFAULTS
 from intel.contracts import Alert, AlertKind, Brief, XAuthor, alert_id
 from intel.deliver.digest import NO_TEXT_NOTE, NOTHING, run_digest_round
+from intel.deliver.hourly import MAX_ASKED, TOLD_CHARS
 from intel.deliver.mailing import SEND_FAILED
 from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED
 from intel.deliver.summary import NO_SUMMARY_NOTE
@@ -176,8 +177,9 @@ class WhatTest(DigestTestCase):
         self.news('丙', 'c', at=NOW - 40 * MINUTE, url='https://x.example.com/3')
         self.news('丁', 'd', at=NOW - 9 * MINUTE)
         self.news('戊', 'a', 'b')
+        self.news('己', 'd', at=NOW - 45 * MINUTE)
         client = llm(line('涨跌互现', 4, category='公司'), line('不涨', 5, category='宏观'),
-                     line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。'), line('旧闻', 2, repeated=True),
+                     line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。'), line('旧闻', 2, repeated=True), line('琐事', 6, repeated=True),
                      line('会谈', 3, points_zh=['13:20 开始', '13:55 达成协议'], category='地缘'))
         self.assertEqual(self.run_round(client).saved, 1)
         self.assertEqual(self.text().splitlines(), [
@@ -190,10 +192,10 @@ class WhatTest(DigestTestCase):
             '【其他新闻 2】各 1 家报道，按类别', '宏观', '- 13:20 不涨 · 华尔街日报 https://x.example.com/3', '公司',
             '- 13:51 涨跌互现 · CNBC', '',
             '【今日总结】12月9日 00:00–14:00（美东时间）', '- 宏观：美联储紧急降息50基点。', '- 芯片：英伟达下跌。', '',
-            '已报过、暂无新进展：旧闻（1 小时 2 家）', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
+            '已报过、暂无新进展：旧闻（1 小时 2 家）；琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
         alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
-            '布油涨4% $XOM：霍尔木兹海峡遭封锁。', '会谈：13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
+            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
 
     def test_likes_reposts_and_views_are_shown_when_known(self):
         self.mailed()
@@ -240,6 +242,23 @@ class WhatTest(DigestTestCase):
         self.assertLess(len(html.encode()), GMAIL_CLIPS_ABOVE_BYTES)
         self.assertNotIn(SHORTENED, html)
         self.assertEqual([n for n in range(1, 89) if f'第{n}号' not in html], [])
+
+    def test_more_events_than_the_model_can_answer_are_still_in_the_mail(self):
+        self.mailed()
+        for n in range(MAX_ASKED + 5):
+            self.news(f'第{n}号', at=NOW - n * timedelta(seconds=1))
+        client = llm(line('改写过', 1))
+        self.run_round(client)
+        self.assertEqual(client.requests[0][1].split(LIST)[1].count('第'), MAX_ASKED)
+        self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
+        self.assertEqual([n for n in range(1, MAX_ASKED + 5) if f'第{n}号' not in self.text()], [])
+
+    def test_of_too_much_told_text_the_latest_stays(self):
+        for n in (2, 1):
+            self.mailed(NOW - n * HOUR, ref=f'd{n}', body=f'速递{n}' + '长' * (TOLD_CHARS - 100))
+        self.news('降息')
+        told, news = self.read()
+        self.assertEqual(('速递1' in told, '速递2' in told, len(news), len(told) < TOLD_CHARS + 50), (True, False, 1, True))
 
     def read(self) -> tuple[str, list[str]]:
         client = llm()

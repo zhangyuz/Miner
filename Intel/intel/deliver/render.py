@@ -17,7 +17,7 @@ NAME_CHARS = 40
 MAX_TICKERS = 12
 MAX_URL_CHARS = 2000
 GMAIL_CLIPS_ABOVE_BYTES = 95_000
-SHORTENED = '内容过长，列表已截短。'
+SHORTENED = '内容过长，已省去部分内容。'
 NOTHING = '没有重要事件。'
 SAME_NEWS_OVERLAP = 0.25
 _WEEKDAYS = '一二三四五六日'
@@ -258,8 +258,6 @@ class _Frame:
     heading: str
     meta: str
     ref: str
-    subject: str
-    badge: str
     note: str
 
     def page(self, sections: Sequence[Section], shortened: str = '') -> Rendered:
@@ -267,36 +265,40 @@ class _Frame:
         notes = [*filter(None, [NOTHING if not sections else shortened, self.note]),
                  f'Miner 情报 · {self.ref} · 只发给本人，请勿转发']
         body = ''.join([*map(_section_html, sections), *(_tag('div', tpl.NOTE, html.escape(n)) for n in notes)])
-        badge = f'<span style="{tpl.BADGE}">{html.escape(self.badge)}</span> · ' if self.badge else ''
-        lines = [self.heading, ' · '.join(filter(None, [self.badge, self.meta])), '',
+        lines = [self.heading, self.meta, '',
                  *(line for s in sections for line in [*section_text(s), '']), '\n\n'.join(notes), '']
-        return Rendered(self.subject, '\n'.join(lines), tpl.PAGE.substitute(
-            heading=html.escape(self.heading), meta=badge + html.escape(self.meta), body=body))
+        return Rendered(self.heading, '\n'.join(lines), tpl.PAGE.substitute(
+            heading=html.escape(self.heading), meta=html.escape(self.meta), body=body))
 
 
 def _importance(section: Section) -> int:
-    listed = section.numbered or section.cards or section.lines
-    return 3 if section.boxed else 2 if listed else 1 if section.columns else 0
+    if section.boxed:
+        return 3
+    return 2 if section.numbered or section.cards else 1 if section.columns or section.lines else 0
+
+
+def _with_less(section: Section, explained: bool) -> Section:
+    if explained:
+        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in section.blocks))
+    if section.cards or section.lines:
+        return replace(section, blocks=tuple(replace(b, sources=tuple(Link(s.name) for s in b.sources))
+                                             for b in section.blocks))
+    return replace(section, blocks=section.blocks[:len(section.blocks) // 2])
 
 
 def _shorter(sections: Sequence[Section]) -> list[Section]:
-    least = min(_importance(s) for s in sections if s.blocks)
-    due = [s for s in sections if _importance(s) == least]
-    explained = any(b.points for s in due for b in s.blocks)
-
-    def halved(section: Section) -> Section:
-        blocks = section.blocks
-        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in blocks)
-                       if explained else blocks[:len(blocks) // 2])
-    return [halved(s) if s in due else s for s in sections]
+    for importance in range(4):
+        due = [s for s in sections if _importance(s) == importance]
+        explained = any(b.points for s in due for b in s.blocks)
+        shorter = [_with_less(s, explained) if s in due else s for s in sections]
+        if shorter != list(sections):
+            return shorter
+    return list(sections)
 
 
-def render(heading: str, meta: str, sections: Sequence[Section], ref: str, *, subject: str = '', badge: str = '',
-           note: str = '') -> Rendered:
-    heading = cut(heading, TITLE_CHARS)
-    frame = _Frame(heading, meta, ref, cut(subject, TITLE_CHARS) or heading, badge, note)
+def render(heading: str, meta: str, sections: Sequence[Section], ref: str, note: str = '') -> Rendered:
+    frame = _Frame(cut(heading, TITLE_CHARS), meta, ref, note)
     page = frame.page(sections)
-    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES and any(s.blocks for s in sections):
-        sections = _shorter(sections)
-        page = frame.page(sections, SHORTENED)
+    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES and (shorter := _shorter(sections)) != list(sections):
+        sections, page = shorter, frame.page(shorter, SHORTENED)
     return page

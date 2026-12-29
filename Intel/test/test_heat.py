@@ -91,12 +91,19 @@ class HotEventsTest(NewsTestCase):
         self.assertEqual((event.spread, event.first), (2, NOW - timedelta(hours=22)))
         self.assertEqual([p.author for p in event.new], ['c'])
 
+    def test_after_a_gap_of_a_day_the_event_counts_as_on_its_own_day(self):
+        self.reported(('a', -29.5 * 60, -28 * 60 + 10), ('b', -29 * 60, -28 * 60 + 10))
+        event, = hot_events(self.db, NOW - timedelta(hours=30), NOW)
+        self.assertEqual((event.first, event.heat, event.spread), (NOW - timedelta(hours=31.5), 2, 2))
+
     def test_the_hottest_comes_first(self):
         for n, reports in enumerate((
                 [('a', 70, 71)], [('a', 62, 63), ('b', 99, 100)], [('a', 70, 71), ('b', 72, 73)],
-                [(who, 70, 71) for who in 'abcd'], [('a', 70, 71), ('b', -300, -299)], [(who, 70, 71) for who in 'abc'])):
+                [(who, 70, 71) for who in 'abcd'], [('a', 70, 71), ('b', -300, -299)], [(who, 70, 71) for who in 'abc'],
+                [('a', 80, 81)])):
             self.reported(*reports, story=f'st_{n:0>12}')
-        self.assertEqual([e.story_ids[0][-1] for e in hot_events(self.db, SINCE, NOW)], ['3', '5', '2', '1', '4', '0'])
+        self.assertEqual([e.story_ids[0][-1] for e in hot_events(self.db, SINCE, NOW)],
+                         ['3', '5', '2', '1', '4', '6', '0'])
 
     def numbers(self, post: int, minutes: int, reposts: int, likes=0, views=None) -> None:
         insert_new(self.db, [Reach(item_id=f'x:{post}', read_at=NOW - minutes * MINUTE, likes=likes, reposts=reposts,
@@ -110,11 +117,11 @@ class HotEventsTest(NewsTestCase):
         self.assertEqual([event.total(name) for name in ('likes', 'reposts', 'views')], [100, 10, 900])
 
     def test_reposts_per_hour_order_the_events_of_one_heat_and_speed(self):
-        for n, (published, reposts) in enumerate(((70, 4), (-100, 9), (75, 5), (80, 0))):
-            self.reported(('a', published, 100), story=f'st_{n:0>12}')
+        for n, (published, reposts) in enumerate(((105, 4), (10, 7), (75, 5), (80, 0))):
+            self.reported(('a', published, 106), story=f'st_{n:0>12}')
             self.numbers(n + 1, 10, reposts)
         self.reported(('a', 60, 61), ('b', 90, 91), story='st_000000000009')
-        self.assertEqual([e.story_ids[0][-1] for e in hot_events(self.db, SINCE, NOW)], ['9', '2', '0', '3'])
+        self.assertEqual([e.story_ids[0][-1] for e in hot_events(self.db, SINCE, NOW)], ['9', '2', '1', '0', '3'])
         for post in (1, 2, 3):
             self.numbers(post, 1, 10 ** 6)
         self.assertEqual({e.level for e in hot_events(self.db, SINCE, NOW)}, {Level.LOW, Level.RISING})

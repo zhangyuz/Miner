@@ -68,7 +68,7 @@ def _facts(heading: str, sections: Sequence[Section], told: Sequence[Block]) -> 
             lines.append(f'{section.heading}：')
             lines += [_fact_line(section, b, next(numbers) if section.numbered else 0) for b in section.blocks]
     if told:
-        lines.append(cut(f'已经发过的：{"；".join(b.title.split("：")[0].strip() for b in told)}', TOLD_CHARS))
+        lines.append(cut(f'已经发过的：{"；".join(b.title.strip() for b in told)}', TOLD_CHARS))
     return '\n'.join(lines)
 
 

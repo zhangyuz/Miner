@@ -58,7 +58,7 @@ class HotEvent:
 
     @cached_property
     def _of_a_day(self) -> list[Item]:
-        return [p for p in self.posts if p.published_at > self.now - SPREAD_WINDOW]
+        return [p for p in self.posts if p.published_at > self.posts[-1].published_at - SPREAD_WINDOW]
 
     def _most_outlets_around_a_new_post(self, window: timedelta) -> int:
         new = {p.item_id for p in self.new}

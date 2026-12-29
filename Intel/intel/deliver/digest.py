@@ -13,7 +13,7 @@ from intel.deliver.hourly import Entry, entry_sections, repeated_note, write_ent
 from intel.deliver.mailing import HtmlSend, deliver
 from intel.deliver.render import Rendered, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
-from intel.deliver.told import mailed, told_text
+from intel.deliver.told import NEWS_MAILS, mailed, told_text
 from intel.llm.base import LLMClient
 from intel.market_time import new_york
 from intel.sources import author_names
@@ -25,8 +25,6 @@ AWAKE = range(6, 23)
 TOLD_WITHIN = timedelta(hours=24)
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
-
-NEWS_MAILS = [AlertKind.BREAKING.value, AlertKind.BRIEF.value, AlertKind.DIGEST.value]
 
 
 def _report_to_come(mails: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:

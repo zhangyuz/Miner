@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import unittest
+from dataclasses import replace
 from unittest import mock
 
 from intel.deliver import render
@@ -56,7 +57,7 @@ class RenderTest(unittest.TestCase):
                       (Link(EVIL, 'javascript:alert(4)'), link), (EVIL,), group=EVIL)
         page = render.render(EVIL, EVIL, [Section(EVIL, (block,), note=EVIL, rows=((EVIL, EVIL),), **kind) for kind in (
             {}, {'boxed': True}, {'numbered': True}, {'columns': (EVIL, EVIL)}, {'cards': '热门'}, {'lines': True})], EVIL,
-            badge=EVIL, note=EVIL).html
+            note=EVIL).html
         for tag in ('<script', '<img', 'javascript:'):
             self.assertNotIn(tag, page)
         self.assertEqual((page.count('href='), page.count('href="https://ok.example.com/a?b=&quot;&gt;&lt;script&gt;"')),
@@ -91,6 +92,17 @@ class RenderTest(unittest.TestCase):
                 self.assertLessEqual(len(page.encode()), limit)
                 self.assertIn(SHORTENED, page)
                 self.assertEqual(('细节' in page, page.count('标题') == 60), (points, limit > 6_000))
+
+    def test_cards_and_lines_lose_details_but_never_an_event(self):
+        cards, lines = (tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),))
+                              for n in range(9)) for name in ('card', 'line'))
+        sections = [Section('热门', tuple(replace(b, points=('要点',) * 2) for b in cards), cards='热门'),
+                    Section('其他', lines, lines=True), Section('总结', (Block('盒'),), boxed=True)]
+        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 1)), (7_100, (9, 9, 9, 0, 18, 1)), (0, (9, 9, 0, 0, 0, 0))):
+            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
+                text = render.render('h', 'm', sections, 'ref').text
+                self.assertEqual(tuple(len(re.findall(part, text)) for part in (
+                    r'card\d', r'line\d', 'https://card', 'https://line', '要点', '盒')), kept)
 
     def test_a_long_mail_loses_what_matters_least_first(self):
         def blocks(name, points=0):

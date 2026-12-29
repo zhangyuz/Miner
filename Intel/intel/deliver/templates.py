@@ -21,7 +21,6 @@ TABLE = 'width:100%;border-collapse:collapse'
 HEADING = f'margin:26px 0 4px;font-size:17px;font-weight:700;border-bottom:2px solid {INK};padding-bottom:4px'
 BOX = 'background:#fff7ed;border-radius:8px;padding:10px 14px;margin-top:14px'
 BOX_HEADING = 'font-size:13px;font-weight:700;color:#c2410c'
-BADGE = f'color:{RED};font-weight:700'
 ENTRY = 'padding:8px 0'
 _CARD = 'padding:10px 12px;margin-top:10px;border-radius:0 6px 6px 0;border-left:4px solid '
 CARDS = {'热门': f'{_CARD}{RED};background:#fef2f2', '升温': f'{_CARD}{AMBER};background:#fffbeb'}

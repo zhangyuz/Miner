@@ -421,6 +421,7 @@ class Brief(Contract):
     subject: str
     text: str
     story_ids: list[StoryId] = []
+    titles: list[str] = []
 
 
 class AlertUpdate(Contract):

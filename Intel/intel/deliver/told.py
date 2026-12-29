@@ -1,15 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+import re
+from collections.abc import Iterable, Sequence
 
 from pymongo.database import Database
 
-from intel.contracts import Alert, AlertKind, Brief, Story
+from intel.contracts import Alert, AlertKind, Brief
 from intel.deliver.mailing import LOG_CHANNEL
-from intel.deliver.render import cut
-from intel.store import get, survivor
+from intel.deliver.render import Block, cut, repeats, tickers_line
+from intel.store import get
 
 BRIEF_CHARS = 4000
+SAME_EVENT_OVERLAP = 0.5
+_TICKER = re.compile(r'\$([A-Z][A-Z.]*)')
 
 
 def mailed(alert: Alert) -> bool:
@@ -20,19 +23,35 @@ def sums_up_the_day(mail: Alert) -> bool:
     return not mail.ref_id.startswith('premarket:')
 
 
-def told_events(db: Database, mails: Sequence[Alert]) -> list[Story]:
-    found = (survivor(db, Story, story_id=m.ref_id) for m in mails if m.kind == AlertKind.BREAKING)
-    return list({s.story_id: s for s in found if s}.values())
-
-
 def told_briefs(db: Database, mails: Sequence[Alert]) -> list[Brief]:
     keys = (m.ref_id.split(':') for m in mails if m.kind == AlertKind.BRIEF)
     return [b for kind, day in keys if (b := get(db, Brief, kind=kind, day=day))]
 
 
-def told_digests(mails: Sequence[Alert]) -> list[str]:
-    return [m.body for m in mails if m.kind in (AlertKind.DIGEST, AlertKind.BREAKING) and m.body]
+def told_lines(mails: Sequence[Alert]) -> list[str]:
+    return [line for m in mails if m.kind != AlertKind.BRIEF for line in m.body.splitlines()]
 
 
 def told_text(db: Database, mails: Sequence[Alert]) -> str:
-    return '\n'.join([*(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails)), *told_digests(mails)])
+    return '\n'.join([*(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails)), *told_lines(mails)])
+
+
+def line_of(title: str, tickers: Sequence[str], text: str = '') -> str:
+    return '：'.join(filter(None, [f'{title} {tickers_line(tickers)}'.rstrip(), text]))
+
+
+def block_of(line: str) -> Block:
+    return Block(_TICKER.sub('', line), tickers=tuple(_TICKER.findall(line)))
+
+
+def _same_event(one: Block, other: Block) -> bool:
+    of_other_companies = one.tickers and other.tickers and not set(one.tickers) & set(other.tickers)
+    return not of_other_companies and repeats(one.title, [other.title], SAME_EVENT_OVERLAP)
+
+
+def fresh(blocks: Iterable[Block], told: Sequence[Block], limit: int) -> tuple[Block, ...]:
+    kept: list[Block] = []
+    for block in blocks:
+        if len(kept) < limit and not any(_same_event(block, other) for other in (*told, *kept)):
+            kept.append(block)
+    return tuple(kept)

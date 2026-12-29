@@ -8,6 +8,7 @@ from itertools import count
 from pydantic import Field
 
 from intel.deliver.render import Block, Section, cut, named_cells, tickers_line
+from intel.deliver.told import fresh
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 
@@ -15,7 +16,8 @@ log = logging.getLogger(__name__)
 
 FACTS_SHOWN = 4
 FACT_CHARS = 200
-MAX_TOP = 5
+MAX_TOP, MAX_EVENTS = 5, 10
+TOLD_CHARS = 6000
 HEADLINE_CHARS = 60
 LINE_CHARS = 120
 
@@ -24,7 +26,8 @@ SYSTEM = """\
 其余是主题数据。
 
 top：最重要的 3 到 5 条，按重要性排列，清单很短时可以更少；同一件事只写一条。headline_zh 是不超过 16 字的短标题；\
-effect_zh 用一句不超过 35 字的话说明对大盘、板块或个股的影响。
+effect_zh 用一句不超过 35 字的话说明对大盘、板块或个股的影响。“已经发过的”是前面的邮件报过的事，不再写进 top，\
+除非有新进展，这时只写新进展。
 
 entries：每个编号各一条，number 照抄编号。headline_zh 是不超过 24 字的短标题，说清发生了什么；line_zh 是一句不超过 \
 45 字的话，事件写为何重要，视频写作者的结论，不要重复标题。
@@ -58,12 +61,14 @@ def _fact_line(section: Section, block: Block, number: int) -> str:
     return line + (f'：{"；".join(facts)}' if facts else '')
 
 
-def _facts(heading: str, sections: Sequence[Section]) -> str:
+def _facts(heading: str, sections: Sequence[Section], told: Sequence[Block]) -> str:
     lines, numbers = [heading], count(1)
     for section in sections:
         if section.blocks and (section.numbered or section.columns):
             lines.append(f'{section.heading}：')
             lines += [_fact_line(section, b, next(numbers) if section.numbered else 0) for b in section.blocks]
+    if told:
+        lines.append(cut(f'已经发过的：{"；".join(b.title.split("：")[0].strip() for b in told)}', TOLD_CHARS))
     return '\n'.join(lines)
 
 
@@ -74,19 +79,24 @@ def _retold(block: Block, line: EntryLine | None) -> Block:
                    why=cut(line.line_zh, LINE_CHARS) or block.why, points=() if line.line_zh.strip() else block.points)
 
 
-def retell(heading: str, sections: Sequence[Section], client: LLMClient) -> tuple[list[Section], bool]:
+def _of_events(section: Section) -> bool:
+    return any(b.ref for b in section.blocks)
+
+
+def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
+           client: LLMClient) -> tuple[list[Section], bool]:
     """The sections with short headlines, and whether the model wrote them or was not needed."""
     if not any(s.blocks for s in sections):
         return list(sections), True
-    answer = ask(client, 'brief', BriefOut, _facts(heading, sections), SYSTEM)
+    answer = ask(client, 'brief', BriefOut, _facts(heading, sections, told), SYSTEM)
     top = [Block(title, why=cut(t.effect_zh, LINE_CHARS)) for t in (answer.top if answer else [])
-           if (title := cut(t.headline_zh, HEADLINE_CHARS))][:MAX_TOP]
-    if not top:
-        return list(sections), False
-    lines, numbers = {e.number: e for e in answer.entries}, count(1)
-    if len(lines) < len(answer.entries):
+           if (title := cut(t.headline_zh, HEADLINE_CHARS))]
+    lines, numbers = {e.number: e for e in answer.entries} if top else {}, count(1)
+    if top and len(lines) < len(answer.entries):
         log.warning('brief headlines not joined: the answer repeats a number')
         lines = {}
-    return [Section(f'先看这 {len(top)} 条', tuple(top), boxed=True),
-            *(replace(s, blocks=tuple(_retold(b, lines.get(next(numbers))) for b in s.blocks)) if s.numbered else s
-              for s in sections)], True
+    retold = [replace(s, blocks=tuple(_retold(b, lines.get(next(numbers))) for b in s.blocks)) if s.numbered else s
+              for s in sections]
+    shown = [replace(s, blocks=fresh(s.blocks, told, MAX_EVENTS)) if _of_events(s) else s for s in retold]
+    news = fresh(top, told, MAX_TOP)
+    return [*([Section(f'先看这 {len(news)} 条', news, boxed=True)] if news else []), *shown], bool(top)

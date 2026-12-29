@@ -205,11 +205,12 @@ class WhatTest(DigestTestCase):
 
     def test_an_event_that_the_answer_leaves_out_is_added(self):
         self.mailed()
-        for n, (said, kind) in enumerate((('降息。影响全市场。', 'central_bank'), ('金价跌', 'other'), ('停火', 'geopolitics'))):
-            self.news(said, at=NOW - n * MINUTE, ann={'event_type': kind})
+        for n, (said, kind, tickers) in enumerate((('降息。影响全市场。', 'central_bank', list('ABCDE')),
+                                                   ('金价跌', 'other', []), ('停火', 'geopolitics', list('ABCD')))):
+            self.news(said, at=NOW - n * MINUTE, ann={'event_type': kind}, tickers=tickers)
         self.run_round(llm(line('金价大跌', 2)))
         listed = self.text().split('按类别\n')[1].split('\n\n')[0]
-        self.assertEqual(listed.splitlines(), ['宏观', '- 14:00 降息 · X 用户', '地缘', '- 13:58 停火 · X 用户', '商品',
+        self.assertEqual(listed.splitlines(), ['宏观', '- 14:00 降息 · X 用户', '地缘', '- 13:58 停火 $A $B $C $D · X 用户', '商品',
                                                '- 13:59 金价大跌 · X 用户'])
 
     def test_every_event_of_a_busy_hour_fits_into_the_mail(self):

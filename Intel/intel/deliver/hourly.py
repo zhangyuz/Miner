@@ -10,8 +10,9 @@ from pydantic import Field
 from intel.contracts import EventType, Item
 from intel.deliver.brief import item_text, shared_tickers
 from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
-from intel.deliver.render import Block, Link, Section, clock_et, cut, tickers_line
+from intel.deliver.render import Block, Link, Section, clock_et, cut
 from intel.deliver.summary import reports_line
+from intel.deliver.told import line_of
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 
@@ -20,6 +21,7 @@ LINE_CHARS = 120
 MAX_POINTS = 3
 MAX_SOURCES = 4
 EVENT_CHARS = 3000
+MAX_LINE_TICKERS = 4
 
 
 class Category(StrEnum):
@@ -87,8 +89,7 @@ class Entry:
 
     @property
     def told(self) -> str:
-        headline = f'{self.headline} {tickers_line(self.tickers)}'.rstrip()
-        return '：'.join(filter(None, [headline, '；'.join(filter(None, [self.text, *self.points]))]))
+        return line_of(self.headline, self.tickers, '；'.join(filter(None, [self.text, *self.points])))
 
 
 def _as_annotated(event: HotEvent) -> Entry:
@@ -141,7 +142,8 @@ def _card(entry: Entry, names: Mapping[str, str]) -> Block:
 
 def _line(entry: Entry, names: Mapping[str, str]) -> Block:
     newest = entry.event.new[-1]
-    return Block(entry.headline, clock_et(newest.published_at, entry.event.now), tickers=entry.tickers,
+    return Block(entry.headline, clock_et(newest.published_at, entry.event.now),
+                 tickers=entry.tickers if len(entry.tickers) <= MAX_LINE_TICKERS else (),
                  sources=(Link(names[newest.item_id], newest.url),), group=entry.category)
 
 

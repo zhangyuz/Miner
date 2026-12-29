@@ -10,12 +10,12 @@ from pymongo.database import Database
 
 from intel.config import LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcnow
-from intel.deliver.brief import collect
+from intel.deliver.brief import collect, told_before
 from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
 from intel.deliver.narrative import retell
 from intel.deliver.render import Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
-from intel.deliver.told import sums_up_the_day, told_briefs
+from intel.deliver.told import line_of, sums_up_the_day, told_briefs
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, previous_weekday, utc_at
 from intel.scoring.daily import scored_dates
@@ -59,9 +59,11 @@ def _waits_for_scoring(kind: BriefKind, db: Database, now: datetime) -> bool:
     return kind == 'close' and now < utc_at(day, LAST_EVENING_RUN) and f'{day:%Y%m%d}' not in scored_dates(db)
 
 
-def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Section]) -> list[str]:
-    reached = told_briefs(db, [earlier]) if earlier and earlier.mailed_to else []
-    return reached[0].story_ids if reached else [b.ref for s in sections for b in s.blocks if b.ref]
+def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Section]) -> dict[str, list[str]]:
+    for brief in told_briefs(db, [earlier]) if earlier and earlier.mailed_to else []:
+        return {'story_ids': brief.story_ids, 'titles': brief.titles}
+    events = [b for s in sections for b in s.blocks if b.ref]
+    return {'story_ids': [b.ref for b in events], 'titles': [line_of(b.title, b.tickers) for b in events]}
 
 
 def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LLMClient,
@@ -78,7 +80,8 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
         return result
     start = window_start(kind, db, settings, day)
     heading = f'{_LABEL[kind]} · {day_zh(now)}'
-    sections, written = retell(heading, collect(db, settings, start, now), client)
+    told = told_before(db, start, now)
+    sections, written = retell(heading, collect(db, settings, told, start, now), told.headlines, client)
     if not written:
         result.skip(NARRATIVE_NOTE)
     summary = day_summary(db, client, now, result) if sums_up_the_day(mail) else None
@@ -86,6 +89,6 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
         sections = [summary, *(s for s in sections if not s.boxed)]
     rendered = render(heading, window_zh(start, now), sections, f'brief:{kind}:{day}')
     upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text,
-                     story_ids=_first_listed(db, earlier, sections)))
+                     **_first_listed(db, earlier, sections)))
     mail_once(db, mail, rendered, sender, result)
     return result

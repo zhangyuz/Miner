@@ -112,11 +112,21 @@ def _session() -> requests.Session:
     return session
 
 
+def _as_sent(url: str) -> str:
+    """requests cleans an address twice until it is sent: the first time decodes ``%2e%2e``, the second removes it."""
+    try:
+        for _ in range(2):
+            url = requests.Request('GET', url).prepare().url
+    except ValueError:
+        raise Refused('not a web address') from None
+    return url
+
+
 def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_bytes: int = MAX_PAGE_BYTES) -> Page:
     deadline = time.monotonic() + DEADLINE_S
     with _session() as session:
         for _ in range(MAX_REDIRECTS + 1):
-            url = requests.Request('GET', url).prepare().url
+            url = _as_sent(url)
             if urlsplit(url).scheme not in ('http', 'https'):
                 raise Refused('not a web address')
             if time.monotonic() > deadline:

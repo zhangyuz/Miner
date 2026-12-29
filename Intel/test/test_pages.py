@@ -130,7 +130,7 @@ class PublicAddressTest(unittest.TestCase):
         self.assertEqual([c.args for c in checked.call_args_list], [('a.example', 80), ('a.example', 443)])
 
     def test_other_schemes_are_refused(self):
-        for url in ('file:///etc/passwd', 'ftp://a.example/x'):
+        for url in ('file:///etc/passwd', 'ftp://a.example/x', 'a.example/x', '//a.example/x', 'http:///x', ''):
             with self.subTest(url), self.assertRaisesRegex(Refused, 'not a web address'):
                 web.fetch_public(url)
 
@@ -152,7 +152,7 @@ class RulesTest(unittest.TestCase):
                 ('Disallow: /\nAllow: /news/', '/news/a', '/ /a'),
                 ('Disallow: /a\nAllow: /a', '/a', ''),
                 ('Disallow: /%61%62\nAllow: /a*c', '/abc', '/ab'),
-                ('Disallow: /*a\nAllow: /b$', '/b', '/ba'),
+                ('Allow: /a\nDisallow: /a$', '/ab', '/a'),
                 ('Disallow: /新闻', '/新', '/新闻/1 /%E6%96%B0%E9%97%BB'),
                 ('Disallow: /caf%c3%a9\nDisallow: /%61b', '/a', '/café /ab'),
                 ('Disallow: /a%2A\nDisallow: /b%24\nDisallow: /c$d', '/ab /b /c', '/a* /a%2ab /b$ /b%24c /c$d'),
@@ -204,11 +204,11 @@ class FetchTest(SiteTestCase, unittest.TestCase):
 
     def test_the_address_that_is_checked_is_the_one_that_is_sent(self):
         seen = []
-        for path in ('/x/../private/a', '/x/./%7Ea', '/50%/é'):
+        for path in ('/x/../private/a', '/x/%2e%2e/private/a', '/%2E/private/a', '/x/./%7Ea', '/50%/é'):
             with self.assertRaises(requests.HTTPError):
                 web.fetch_public(self.site + path, check=seen.append)
         self.assertEqual([url.removeprefix(self.site) for url in seen], self.paths())
-        self.assertEqual(self.paths()[0], '/private/a')
+        self.assertEqual(self.paths()[:3], ['/private/a'] * 3)
 
     def test_a_circle_of_redirects_ends(self):
         self.serve('/a', status=302, Location='/a')
@@ -312,15 +312,13 @@ class PagesTest(SiteTestCase, IntelDbTestCase):
         self.assertEqual((find(self.db, Original, {}), find(self.db, Download, {'retry_at': {'$ne': None}})), ([], []))
 
     def test_a_page_whose_extraction_hangs_or_breaks_is_tried_again(self):
-        self.serve('/a', '<html' + ' ' * 1_000_000 + 'x/>\n' + ARTICLE)
+        self.serve('/a', ARTICLE)
         save_items(self.db, [post(1, self.link('/a'))])
-        for hours, name, value, error in (
-                (0, 'EXTRACTION_S', 1, 'the text was not found in time'),
-                (1, '_EXTRACT', [sys.executable, '-c', 'raise SystemExit(3)'], 'the extraction ended with 3')):
-            with mock.patch.object(pages, name, value):
+        for hours, code, limit, error in ((0, 'import time; time.sleep(60)', 0.1, 'the text was not found in time'),
+                                          (1, 'raise SystemExit(3)', 60, 'the extraction ended with 3')):
+            with mock.patch.multiple(pages, _EXTRACT=[sys.executable, '-c', code], EXTRACTION_S=limit):
                 self.assertFalse(self.run_at(NOW + timedelta(hours=hours)).ok)
             self.assertEqual(self.errors()['/a'], error)
-        self.serve('/a', ARTICLE)
         self.assertEqual(self.run_at(NOW + timedelta(hours=3)).saved, 1)
 
     def test_the_extraction_knows_no_secrets_and_ends_by_itself(self):

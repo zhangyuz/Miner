@@ -1,7 +1,7 @@
 # Epic: one mail an hour, ranked by how hot an event is and how far it has spread
 
-**Goal:** The model no longer decides what is breaking news. Every hour one mail lists the events of that hour,
-graded by the number of independent outlets that report them. Nothing a mail already told comes back.
+**Goal:** The model no longer decides what is breaking news. Every hour one mail lists all news of that hour, graded by
+the number of independent outlets that report it. Nothing a mail already told comes back.
 
 **Risk tier:** ordinary code (mutation checks on the touched functions). **Approval:** once, for the whole Epic,
 with the deploy and the one-time change of stored data in Story 4.
@@ -34,7 +34,8 @@ with the deploy and the one-time change of stored data in Story 4.
 ## Story 1: one place that measures heat
 New `deliver/heat.py`: `outlet(item: Item) -> str`, `level(heat: int, speed: int) -> Level`, and
 `hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]` with story, posts, heat, speed, spread and
-the time of the first report, ordered by level, heat, speed, spread. Publishers with several accounts are listed once in `sources.py`.
+the time of the first report, ordered by level, heat, speed, spread. Publishers with several
+accounts are listed once in `sources.py`.
 - [ ] bloomberg.com and @business are one outlet; an unknown author is its own outlet.
 - [ ] Opinions, posts without a market angle, videos and reposts do not count.
 - [ ] A post without an annotation counts, so an outage of the model does not empty the list.
@@ -47,15 +48,23 @@ the time of the first report, ordered by level, heat, speed, spread. Publishers 
 `run_digest_round` sends in the first round after every full hour from 06:00 to 22:00 New York time, at night only
 when there is a 高. The request numbers the events; the answer names the numbers each line covers, so the model may
 join events that are the same, and the level is computed from the joined outlets, never by the model.
-- [ ] All 高 and 中 are offered first; 低 fills the mail up to 10 lines, chosen by the model for their effect on US
-      stocks.
-- [ ] Every line shows level, heat, spread and the time of the first report in New York time; 高 comes first.
+- [ ] Every event of the hour is in the mail: all posts that report a fact with a market angle. There were 6 to 39 events
+      an hour, 17 in the median. An event that the answer leaves out is added by the code with the first sentence of its
+      annotation.
+- [ ] The parts are 热门 (高) and 升温 (中) as cards with headline, one sentence or up to three dated points, tickers and
+      linked sources; 其他新闻 (低) with one line per event under 宏观, 地缘, 政策与贸易, 公司, 商品 and 市场与资金; then
+      今日总结. An empty part is left out. The head counts events and outlets.
+- [ ] An event told before that has only repeated reports is named in one last line, so nothing is missing.
+- [ ] A mail of 39 events stays below the size at which Gmail cuts it.
+- [ ] A card shows category, time of the first report, heat and spread; a line shows time and source. Times are New York
+      time, sources carry their display names.
 - [ ] An event told before appears only with its new development, and only that is written.
 - [ ] No second mail within one clock hour, none in an hour in which a brief or the close report goes out, and none
       when nothing is new.
 - [ ] A number that is not in the request is ignored; a line without a valid number is dropped.
 - [ ] Without an answer of the model the round is tried again after 15 minutes, as today.
-- [ ] 今日总结 stays at the end of the mail.
+- The layout is the sample of 12-29, built from the posts of 12-28 10:00 to 11:00; it uses the present styles of
+  `templates.py`.
 
 ## Story 3: briefs use the same ranking and repeat nothing
 热门事件 takes its order from `hot_events` over the time of the brief. `Brief` gets `titles: list[str] = []`. `retell`
@@ -99,7 +108,7 @@ unusual number may raise a level.
 
 ## Review focus
 - One event split into several stories: the joined line must count each outlet once.
-- Many 高 and 中 in one hour (more than 10): the mail keeps the hottest and says how many were left out.
+- A very busy hour: every event is still there, with shorter cards rather than missing lines.
 - The hour of the clock change, a restart in the middle of an hour, and a late round must not give two mails or
   none.
 - A development of a told event ("开始谈判" → "达成协议") must stay.

@@ -84,6 +84,7 @@ class DigestTest(NewsTestCase):
     def test_which_mails_restart_the_hour(self):
         for restarts, fields in (
                 (True, {'kind': AlertKind.BREAKING}), (True, {'kind': AlertKind.BRIEF}),
+                (True, {'kind': AlertKind.BRIEF, 'ref': 'premarket:2026-12-09'}),
                 (True, {'kind': AlertKind.DIGEST, 'channels': ['log'], 'mailed_to': []}),
                 (True, {'kind': AlertKind.BREAKING, 'status': 'failed', 'channels': []}),
                 (True, {'at': SINCE - 5 * MINUTE, 'sent_at': NOW - 50 * MINUTE}),

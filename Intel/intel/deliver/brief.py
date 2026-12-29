@@ -14,7 +14,7 @@ from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut, repeats, time_et
 from intel.deliver.told import mailed, told_briefs, told_digests, told_events
 from intel.market_time import new_york
-from intel.process.stories import author_key
+from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
 from intel.scoring.scores import reasons
@@ -88,7 +88,7 @@ def _told_before(db: Database, start: datetime, end: datetime) -> tuple[set[str]
     listed = (survivor(db, Story, story_id=ref) for brief in told_briefs(db, mails) for ref in brief.story_ids)
     stories = [*told_events(db, mails), *filter(None, listed)]
     lines = [line for body in told_digests(mails) for line in body.splitlines()]
-    return {s.story_id for s in stories}, [*(s.title_zh for s in stories), *lines]
+    return {s.story_id for s in stories}, [*(story_title(s, story_items(db, s.story_id)) for s in stories), *lines]
 
 
 def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Story, list[Item]]]:

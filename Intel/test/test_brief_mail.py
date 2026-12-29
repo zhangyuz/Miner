@@ -138,11 +138,13 @@ class CollectTest(IntelDbTestCase):
         self.assertEqual(self.titles('热门事件'), ['苹果股息'])
 
     def test_an_event_that_an_earlier_brief_listed_is_no_top_story(self):
-        self.hot('降息', '美联储宣布降息50基点', '原油')
-        insert_new(self.db, [story('8', 0, merged_into='st_000000000001'),
-                             story('9', 2, title_zh='美联储宣布紧急降息50基点'), mailed('close:2026-12-08', OPEN, AlertKind.BRIEF),
+        self.hot('核电', '', '原油')
+        insert_new(self.db, [story('8', 0, merged_into='st_000000000001'), story('9', 2),
+                             mailed('close:2026-12-08', OPEN, AlertKind.BRIEF),
                              Brief(kind='close', day='2026-12-08', created_at=OPEN, subject='s', text='t',
                                    story_ids=['st_000000000008', 'st_000000000009'])])
+        save_items(self.db, [item('x:9', '9', 'wire', T - timedelta(days=1), summary='美联储宣布紧急降息50基点'),
+                             item('x:29', '2', 'who0', T - timedelta(minutes=1), summary='美联储宣布降息50基点')])
         self.assertEqual(self.titles('热门事件'), ['原油'])
 
     def test_a_mailed_event_without_known_words_in_its_title_is_no_top_story_too(self):
@@ -389,6 +391,15 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual([(to, '金价' in text, '核电' in text) for to, _, text, _ in mailbox.sent], [
             ([ME], False, True), ([OTHER], False, True), ([OTHER], True, True), ([ME], True, False),
             ([OTHER], True, False)])
+
+    def test_an_attempt_that_reached_nobody_told_nothing(self):
+        mailbox, morning = Mailbox(), datetime(2026, 12, 10, 13, 30)
+        self.close(Mailbox(ME), client=brief_llm(available=False))
+        self.more_posts(CLOSE + timedelta(minutes=10))
+        self.close(mailbox, CLOSE + timedelta(minutes=30), client=brief_llm(available=False))
+        self.more_posts(morning - timedelta(hours=1))
+        self.premarket(mailbox, morning)
+        self.assertEqual([('金价' in text, '核电' in text) for _, _, text, _ in mailbox.sent], [(True, True), (False, False)])
 
     def test_the_second_attempt_of_a_brief_lists_the_same_events(self):
         mailbox = Mailbox(OTHER)

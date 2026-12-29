@@ -29,7 +29,8 @@ PAYWALLED = ARTICLE.replace(
     '</head>', '<script type="application/ld+json">{"isAccessibleForFree": "False"}</script></head>')
 
 
-SLOW = {'/header': b'', '/chunk': b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n'}
+SLOW = {'/header': b'', '/chunk': b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n',
+        '/moved': b'HTTP/1.1 302 Found\r\nLocation: /a\r\nTransfer-Encoding: chunked\r\n\r\n'}
 
 
 class Site(BaseHTTPRequestHandler):
@@ -169,6 +170,11 @@ class FetchTest(SiteTestCase, unittest.TestCase):
                     self.assertRaises((requests.Timeout, TimeoutError)):
                 web.fetch_public(f'{self.site}{path}')
         self.assertEqual((self.paths(), Site.waited_out), (['/header', '/chunk'], []))
+
+    def test_the_body_of_a_redirect_is_not_read(self):
+        self.serve('/a', 'the page')
+        self.assertEqual(web.fetch_public(f'{self.site}/moved').body, b'the page')
+        self.assertEqual(Site.waited_out, [])
 
     def test_redirects_share_one_time_limit(self):
         self.serve('/a', status=302, Location='/a')

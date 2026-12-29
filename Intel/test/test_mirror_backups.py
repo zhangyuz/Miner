@@ -120,6 +120,21 @@ class PicturesTest(unittest.TestCase):
                                          '2026-12-28_2026-12-28T170000.tar': {later: b'later'},
                                          '2026-12-28_2026-12-29T080000.tar': {last: b'last'}})
 
+    def test_a_picture_that_arrives_during_the_move_goes_with_the_next_one(self):
+        self.add('2026-12-25', b'first')
+        move, late = mirror_backups.move, []
+
+        def move_while_one_arrives(*args):
+            move(*args)
+            if not late:
+                late.append(self.add('2026-12-25', b'late'))
+        with mock.patch('mirror_backups.move', move_while_one_arrives):
+            self.move()
+        self.assertEqual(self.left(), {late[0], '2026-12-28/y.part'})
+        self.move(hour=9)
+        self.assertEqual(self.packed()['2026-12-25_2026-12-28T090000.tar'], {late[0]: b'late'})
+        self.assertFalse((self.source / '2026-12-25').exists())
+
     def test_a_pack_is_never_replaced(self):
         self.move()
         later = self.add('2026-12-28', b'later')

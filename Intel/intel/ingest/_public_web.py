@@ -97,8 +97,14 @@ class _PublicAdapter(HTTPAdapter):
         self.poolmanager.pool_classes_by_scheme = {'http': _HttpPool, 'https': _HttpsPool}
 
 
+class _Session(requests.Session):
+    def resolve_redirects(self, *_args, **_kwargs) -> Iterator[requests.Response]:
+        """requests would read the whole body of a redirect here, even with ``allow_redirects=False``."""
+        return iter(())
+
+
 def _session() -> requests.Session:
-    session = requests.Session()
+    session = _Session()
     session.trust_env = False
     session.headers['User-Agent'] = USER_AGENT
     for scheme in ('http://', 'https://'):

@@ -8,8 +8,9 @@ import re
 import shutil
 import sys
 import tarfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta, timezone
+from itertools import filterfalse
 from pathlib import Path
 
 NIGHT = re.compile(r'\d{4}-\d{2}-\d{2}')
@@ -92,17 +93,24 @@ def move(pictures, target, name):
     print(f'{name}: {len(pictures)} pictures moved and compared', flush=True)
 
 
+def is_picture(path):
+    return path.suffix != '.part' and not path.name.startswith('.')
+
+
 def move_pictures(source, target, now):
     target.mkdir(exist_ok=True)
     for day in sorted(source.glob('????-??-??')):
-        found = sorted(p for p in day.glob('[!.]*') if p.suffix != '.part')
+        found = sorted(filter(is_picture, day.iterdir()))
         whole = [p for p in found if matches_its_name(p.name, p.read_bytes())]
         if whole:
             move(whole, target, f'{day.name}_{now:%Y-%m-%dT%H%M%S}')
         for path in set(found) - set(whole):
             print(f'{path}: damaged, left here', flush=True)
-        if found == whole and day.name < f'{now - timedelta(days=1):%Y-%m-%d}':
-            shutil.rmtree(day)
+        if day.name < f'{now - timedelta(days=1):%Y-%m-%d}':
+            for path in filterfalse(is_picture, list(day.iterdir())):
+                path.unlink()
+            with suppress(OSError):
+                day.rmdir()
 
 
 @contextmanager

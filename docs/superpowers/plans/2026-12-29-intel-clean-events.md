@@ -58,6 +58,8 @@ computed from the joined outlets, never by the model.
       今日总结. An empty part is left out. The head counts events and outlets.
 - [x] An event told before that has only repeated reports is named in one last line, so nothing is missing.
 - [x] A mail of 39 events, and the one of 06:00 with about 60, stays below the size at which Gmail cuts it.
+- [x] After an outage of a day about 300 events are in one mail: the model writes the first 100, the code the rest; the
+      mail gives up points and links but no event, and Gmail offers the rest behind "view entire message".
 - [x] A card shows category, time of the first report, heat and spread; a line shows time and source. Times are New York
       time, sources carry their display names.
 - [x] An event told before appears only with its new development, and only that is written.
@@ -73,7 +75,8 @@ computed from the joined outlets, never by the model.
 everything until its time. The comparison of headlines below catches the rest. `Brief` gets
 `titles: list[str] = []`. `retell` writes headlines for up to 15 events, then `fresh(blocks: Sequence[Block],
 told: Sequence[Block], limit: int) -> tuple[Block, ...]` drops repeats and keeps 10. Two headlines repeat each other
-when they share half of their words and their tickers do not contradict it.
+when they share half of their words and their tickers do not contradict it. Only headlines are compared, neither the text below them nor the story: a new
+fact in a told story is news.
 - [x] A headline that repeats the previous brief or a line of an hourly mail of the 48 hours before is dropped.
 - [x] "英伟达财报超预期" (NVDA) stays after "博通财报超预期" (AVGO) was told.
 - [x] A dropped event makes room for the next one.
@@ -86,8 +89,8 @@ the purpose `breaking_confirm`, `BreakingCfg`, the fields `Story.breaking*`, the
 channel for breaking news go. Stored alerts and usage rows stay readable.
 - [x] No round asks the model for a breaking verdict, and no mail with 【突发】 is sent.
 - [x] One-time change at the deploy: the text of the breaking mails of the last 48 hours is copied into
-      `Alert.body`, so the first hourly mail does not tell them again; then the `breaking*` fields are removed from
-      `intel_story`. A backup is taken before, and running it twice changes nothing.
+      `Alert.body`, so the first hourly mail does not tell them again; once the new image runs, the `breaking*` fields
+      are removed from `intel_story`. A backup is taken before, and running it twice changes nothing.
 - [x] `/stories` of the web API and `intel_read` work without the fields.
 
 ## Story 5: likes, reposts and views

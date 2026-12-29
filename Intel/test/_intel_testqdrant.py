@@ -29,25 +29,27 @@ def qdrant_test_client(timeout: int = 60) -> QdrantClient:
                         transport=QdrantTransport())
 
 
-def _ping() -> None:
-    client = qdrant_test_client()
+def _available() -> bool:
     try:
-        client.get_collections()
-    finally:
-        client.close()
+        client = qdrant_test_client()
+        try:
+            client.get_collections()
+            return True
+        finally:
+            client.close()
+    except Exception:  # pylint: disable=broad-exception-caught
+        return False
 
 
 class IntelQdrantTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        try:
-            _ping()
-        except Exception as error:  # pylint: disable=broad-exception-caught
+        if not _available():
             message = 'test Qdrant not reachable on ' + test_qdrant_url()
             if os.environ.get('INTEL_TEST_REQUIRE_QDRANT') == '1':
-                raise RuntimeError(message) from error
-            raise unittest.SkipTest(message) from error
+                raise RuntimeError(message)
+            raise unittest.SkipTest(message)
 
     def setUp(self):
         super().setUp()

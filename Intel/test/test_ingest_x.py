@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import aclosing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from celery.exceptions import SoftTimeLimitExceeded
@@ -22,7 +22,8 @@ from intel.ingest import x
 from intel.ingest.x import (ACCOUNT_ENTRY_NOTE, DISABLED, LIST_FAILED_NOTE, TWEET_SKIPPED_NOTE, collect_list, make_api,
                             parse_accounts, run_x_round, sync_accounts, tweet_authors, tweet_originals, tweet_to_items)
 from intel.ingest.x_query import OPERATION, PINNED, query_id_in_use
-from intel.originals import Original, Reading
+from intel.ingest.x_reach import NOT_READ_NOTE, id_at, own_numbers
+from intel.originals import Original, Reach, Reading
 from intel.store import find, get, upsert
 
 import _x_graphql as gql
@@ -105,6 +106,12 @@ class MappingTest(unittest.TestCase):
                          (['https://example.com/a'], ['https://pbs.example/p1.jpg'], datetime(2026, 12, 11, 14, 30),
                           NOW,
                           [FIRST], 'tweet 200', 'https://x.com/Synth_Beta/status/200'))
+
+    def test_a_repost_has_no_numbers_of_its_own(self):
+        original = tweet(100, user('Synth_Gamma'))
+        original.likeCount, original.retweetCount, original.replyCount, original.quoteCount = 5, 4, 3, 2
+        self.assertEqual(own_numbers([tweet(300, user('Synth_Alpha'), retweeted=original), original], NOW),
+                         [Reach(item_id='x:100', read_at=NOW, likes=5, reposts=4, replies=3, quotes=2, views=None)])
 
     def test_an_article_is_kept_in_full(self):
         blocks = [{'text': '第一段'}, {'type': 'atomic', 'text': ' '}, {'text': '第二段'}]
@@ -326,6 +333,47 @@ class RoundTest(RoundTestCase):
             self.run_round({}, refused={PINNED})
 
 
+class ReachTest(RoundTestCase):
+    def post(self, minutes: int, likes: int) -> dict:
+        found = gql.tweet(int(id_at(NOW + timedelta(minutes=minutes))))
+        found['legacy']['favorite_count'] = likes
+        return gql.entry(found)
+
+    def round_at(self, minutes: int, *pages, **options):
+        with mock.patch.object(x, 'utcnow', return_value=NOW + timedelta(minutes=minutes)):
+            return self.run_round({FIRST: list(pages)}, **options)
+
+    def read(self) -> list[tuple[int, int]]:
+        return [((r.read_at - NOW) // timedelta(minutes=1), r.likes)
+                for r in find(self.db, Reach, {}, [('read_at', 1)])]
+
+    def test_the_numbers_of_the_last_two_hours_are_read_once_an_hour(self):
+        self.add_list()
+        for minutes in (0, 3, 49, 50, 53, 59, 62, 109, 120):
+            self.round_at(minutes, gql.page([self.post(-1, minutes), self.post(-130, 7)]))
+        self.assertEqual(self.read(), [(0, 0), (50, 50)])
+
+    def test_the_longer_reading_leaves_the_collection_alone(self):
+        self.add_list(cursor=id_at(NOW))
+        result = self.round_at(1, gql.page([self.post(-1, 5)]), gql.page([self.post(-60, 6)]))
+        self.assertEqual((result.saved, result.ok, result.skipped, self.cursor()), (0, True, [], id_at(NOW)))
+        self.assertEqual(([likes for _, likes in self.read()], find(self.db, Item, {})), ([5, 6], []))
+
+    def test_without_the_numbers_the_round_is_still_good(self):
+        self.add_list(cursor='10')
+        normal = asyncio.run(collect_list(FakeApi({FIRST: [[12]]}), FIRST, '10', 9))
+        for error in (ConnectionError('down'), NoAccountError('rate-limited')):
+            with mock.patch.object(x, 'collect_list', side_effect=[normal, error]):
+                result = self.round_at(0)
+            self.assertEqual((result.ok, result.skipped, self.cursor(), self.read()), (True, [NOT_READ_NOTE], '12', []))
+
+    def test_a_list_that_cannot_be_read_is_not_asked_for_numbers(self):
+        self.add_list()
+        self.add_list(SECOND_KEY)
+        self.run_round({FIRST: [RuntimeError('boom')], SECOND: [[40]]})
+        self.assertEqual([asked for asked, _ in self.api.asked], [FIRST, SECOND, SECOND])
+
+
 class RetiredQueryTest(RoundTestCase):
     def setUp(self):
         super().setUp()
@@ -336,7 +384,7 @@ class RetiredQueryTest(RoundTestCase):
         timelines = {FIRST: [[12, 11]], SECOND: [[40]]}
         first = self.run_round(timelines, refused={PINNED})
         self.assertEqual((first.errors, first.saved), ([], 3))
-        self.assertEqual(self.api.asked, [(FIRST, PINNED), (FIRST, NEW_ID), (SECOND, NEW_ID)])
+        self.assertEqual(self.api.asked, [(FIRST, PINNED), *[(FIRST, NEW_ID), (SECOND, NEW_ID)] * 2])
         self.assertIn(f'X retired the list query id {PINNED}; now {NEW_ID}', first.skipped[0])
         self.assertEqual(self.run_round(timelines, refused={PINNED}).skipped, [])
         self.fetch.assert_called_once()

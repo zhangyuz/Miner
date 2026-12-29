@@ -4,6 +4,8 @@ import unittest
 from datetime import datetime, timedelta
 
 from intel.deliver.heat import Level, hot_events, joined, level, outlet
+from intel.originals import Reach
+from intel.store import insert_new
 
 from _mail_kit import item
 from test_summary import NewsTestCase
@@ -95,6 +97,27 @@ class HotEventsTest(NewsTestCase):
                 [(who, 70, 71) for who in 'abcd'], [('a', 70, 71), ('b', -300, -299)], [(who, 70, 71) for who in 'abc'])):
             self.reported(*reports, story=f'st_{n:0>12}')
         self.assertEqual([e.story_ids[0][-1] for e in hot_events(self.db, SINCE, NOW)], ['3', '5', '2', '1', '4', '0'])
+
+    def numbers(self, post: int, minutes: int, reposts: int, likes=0, views=None) -> None:
+        insert_new(self.db, [Reach(item_id=f'x:{post}', read_at=NOW - minutes * MINUTE, likes=likes, reposts=reposts,
+                                   replies=0, quotes=0, views=views)])
+
+    def test_the_numbers_of_an_event_are_those_of_the_last_reading_before_the_mail(self):
+        self.reported(('a', 10, 11), ('b', 70, 71), ('c', 75, 76))
+        for read in ((1, 65, 5, 50, 500), (1, 5, 9, 90, 900), (2, 5, 1, 10), (1, -5, 99, 99, 99), (7, 5, 8, 8, 8)):
+            self.numbers(*read)
+        event, = hot_events(self.db, SINCE, NOW)
+        self.assertEqual([event.total(name) for name in ('likes', 'reposts', 'views')], [100, 10, 900])
+
+    def test_reposts_per_hour_order_the_events_of_one_heat_and_speed(self):
+        for n, (published, reposts) in enumerate(((70, 4), (-100, 9), (75, 5), (80, 0))):
+            self.reported(('a', published, 100), story=f'st_{n:0>12}')
+            self.numbers(n + 1, 10, reposts)
+        self.reported(('a', 60, 61), ('b', 90, 91), story='st_000000000009')
+        self.assertEqual([e.story_ids[0][-1] for e in hot_events(self.db, SINCE, NOW)], ['9', '2', '0', '3'])
+        for post in (1, 2, 3):
+            self.numbers(post, 1, 10 ** 6)
+        self.assertEqual({e.level for e in hot_events(self.db, SINCE, NOW)}, {Level.LOW, Level.RISING})
 
     def test_joined_events_count_an_outlet_once(self):
         self.reported(('business', 70, 71), ('b', 75, 76), story='st_000000000001')

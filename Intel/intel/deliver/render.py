@@ -126,6 +126,10 @@ def window_zh(start: datetime, end: datetime) -> str:
     return f'{span}（美东时间）'
 
 
+def number_zh(number: int) -> str:
+    return f'{number:,}' if number < 10_000 else f'{number / 10_000:,.1f}万'
+
+
 def tickers_line(symbols: Sequence[str]) -> str:
     return ' '.join(f'${s}' for s in symbols[:MAX_TICKERS])
 
@@ -134,10 +138,14 @@ def named_cells(columns: Sequence[str], block: Block) -> str:
     return ' · '.join([block.title, *(f'{name} {cell}' for name, cell in zip(columns[1:], block.cells))])
 
 
+def _origin(block: Block) -> list[str]:
+    return [*filter(None, [block.meta]), *(f'{s.name} {s.url}'.rstrip() for s in block.sources)]
+
+
 def block_text(block: Block, mark: str = '- ', columns: Sequence[str] = ()) -> list[str]:
     title = f'{block.label}：{block.title}' if block.label else named_cells(columns, block)
-    origin = ' · '.join(filter(None, [block.meta, *(f'{s.name} {s.url}'.rstrip() for s in block.sources)]))
-    below = [block.why, tickers_line(block.tickers), *(f'{name}：{text}' for name, text in block.rows), origin,
+    below = [block.why, tickers_line(block.tickers), *(f'{name}：{text}' for name, text in block.rows),
+             ' · '.join(_origin(block)),
              *(f'- {point}' for point in block.points)]
     return [f'{mark}{title} {block.url}'.rstrip(), *(f'  {line}' for line in below if line)]
 
@@ -148,7 +156,7 @@ def _groups(blocks: Iterable[Block]) -> list[tuple[str, list[Block]]]:
 
 def _line_text(block: Block) -> str:
     about = ' '.join(filter(None, [block.label, block.title, tickers_line(block.tickers)]))
-    return ' · '.join([f'- {about}', *(f'{s.name} {s.url}'.rstrip() for s in block.sources)])
+    return ' · '.join([f'- {about}', *_origin(block)])
 
 
 def section_text(section: Section) -> list[str]:
@@ -190,13 +198,16 @@ def _links(block: Block) -> list[str]:
     return [_link(s.name, s.url) for s in block.sources]
 
 
+def _origin_html(block: Block) -> str:
+    return ' · '.join(filter(None, [html.escape(block.meta), *_links(block)]))
+
+
 def _block_html(block: Block) -> str:
-    origin = ' · '.join(filter(None, [html.escape(block.meta), *_links(block)]))
     return ''.join([
         _tag('div', tpl.SMALL, html.escape(block.label)),
         _tag('div', tpl.TITLE, _link(block.title, block.url, tpl.TITLE_LINK)),
         _tag('div', tpl.TEXT, html.escape(block.why)), _chips(block), _rows_html(block.rows),
-        _tag('div', tpl.SMALL, origin), _points_html(block)])
+        _tag('div', tpl.SMALL, _origin_html(block)), _points_html(block)])
 
 
 def _card_html(block: Block, style: str) -> str:
@@ -208,9 +219,9 @@ def _card_html(block: Block, style: str) -> str:
 
 def _lines_html(blocks: Iterable[Block]) -> str:
     def row(block: Block) -> str:
-        links = _tag('span', tpl.LINE_SOURCE, ' · '.join(_links(block)))
+        origin = _tag('span', tpl.LINE_SOURCE, _origin_html(block))
         return (f'<tr>{_tag("td", tpl.LINE_TIME, html.escape(block.label))}'
-                f'{_tag("td", tpl.LINE, f"{html.escape(block.title)} {_chips(block)} {links}")}</tr>')
+                f'{_tag("td", tpl.LINE, f"{html.escape(block.title)} {_chips(block)} {origin}")}</tr>')
     return ''.join(_tag('div', tpl.GROUP, html.escape(group)) + _tag('table', tpl.TABLE, ''.join(map(row, members)))
                    for group, members in _groups(blocks))
 

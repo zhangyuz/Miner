@@ -46,6 +46,16 @@ class Original(Contract):
         return raw
 
 
+class Reach(Contract):
+    item_id: Annotated[str, Field(min_length=1)]
+    read_at: UtcDatetime
+    likes: int
+    reposts: int
+    replies: int
+    quotes: int
+    views: int | None = None
+
+
 class Reading(Contract):
     source_key: str
     since: UtcDatetime

@@ -11,6 +11,7 @@ from intel.deliver.digest import NO_TEXT_NOTE, NOTHING, run_digest_round
 from intel.deliver.mailing import SEND_FAILED
 from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED
 from intel.deliver.summary import NO_SUMMARY_NOTE
+from intel.originals import Reach
 from intel.store import get, insert_new
 
 from _fake_llm import FakeLLM
@@ -193,6 +194,20 @@ class WhatTest(DigestTestCase):
         alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
             '布油涨4% $XOM：霍尔木兹海峡遭封锁。', '会谈：13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
+
+    def test_likes_reposts_and_views_are_shown_when_known(self):
+        self.mailed()
+        self.news('降息', 'a', 'b')
+        self.news('停火', at=NOW - 6 * MINUTE)
+        self.news('加息', kind='rss')
+        insert_new(self.db, [
+            Reach(item_id=f'x:{n}', read_at=NOW, likes=likes, reposts=reposts, replies=1, quotes=1, views=views)
+            for n, likes, reposts, views in ((1, 9000, 321, 1_200_000), (2, 3400, 0, 34_567), (3, 0, 7, 0))])
+        self.run_round(llm(line('降息', 1), line('停火', 2), line('加息', 3)))
+        for shown in ('24 小时 2 家 · 赞 1.2万 · 转 321 · 浏览 123.5万 · X 用户', '- 13:54 停火 · 转 7 · X 用户',
+                      '- 13:55 加息 · who'):
+            self.assertIn(shown, self.text())
+        self.assertIn('转 7', self.mailbox.call_args.args[2])
 
     def test_the_level_comes_from_the_outlets_of_the_joined_events(self):
         self.mailed()

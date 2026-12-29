@@ -10,7 +10,7 @@ from pydantic import Field
 from intel.contracts import EventType, Item
 from intel.deliver.brief import item_text, shared_tickers
 from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
-from intel.deliver.render import Block, Link, Section, clock_et, cut
+from intel.deliver.render import Block, Link, Section, clock_et, cut, number_zh
 from intel.deliver.summary import reports_line
 from intel.deliver.told import line_of
 from intel.llm.ask import ask
@@ -41,6 +41,7 @@ _CATEGORY_OF = {
     EventType.PRODUCT: Category.COMPANY, EventType.ANALYST: Category.COMPANY}
 _CARDS = ((Level.HOT, '热门', f'1 小时 {HOT_HEAT} 家以上，或 30 分钟 {HOT_SPEED} 家以上'),
           (Level.RISING, '升温', f'1 小时 {RISING_HEAT}–{HOT_HEAT - 1} 家'))
+_NUMBERS = (('赞', 'likes'), ('转', 'reposts'), ('浏览', 'views'))
 
 SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单每行是一个事件：编号，报道的家数，\
@@ -132,17 +133,21 @@ def _sources(event: HotEvent, names: Mapping[str, str]) -> tuple[Link, ...]:
     return tuple(links[:MAX_SOURCES] + ([Link('等')] if len(links) > MAX_SOURCES else []))
 
 
+def _reach(event: HotEvent) -> list[str]:
+    return [f'{name} {number_zh(total)}' for name, number in _NUMBERS if (total := event.total(number))]
+
+
 def _card(entry: Entry, names: Mapping[str, str]) -> Block:
     event = entry.event
-    meta = (f'{entry.category} · 首发 {clock_et(event.first, event.now)} · 1 小时 {event.heat} 家 · '
-            f'24 小时 {event.spread} 家')
-    return Block(entry.headline, why=entry.text, meta=meta, tickers=entry.tickers, points=entry.points,
+    meta = [entry.category, f'首发 {clock_et(event.first, event.now)}', f'1 小时 {event.heat} 家',
+            f'24 小时 {event.spread} 家', *_reach(event)]
+    return Block(entry.headline, why=entry.text, meta=' · '.join(meta), tickers=entry.tickers, points=entry.points,
                  sources=_sources(event, names))
 
 
 def _line(entry: Entry, names: Mapping[str, str]) -> Block:
     newest = entry.event.new[-1]
-    return Block(entry.headline, clock_et(newest.published_at, entry.event.now),
+    return Block(entry.headline, clock_et(newest.published_at, entry.event.now), meta=' · '.join(_reach(entry.event)),
                  tickers=entry.tickers if len(entry.tickers) <= MAX_LINE_TICKERS else (),
                  sources=(Link(names[newest.item_id], newest.url),), group=entry.category)
 

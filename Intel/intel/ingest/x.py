@@ -22,7 +22,7 @@ from intel import store
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, XAuthor, utcnow
 from intel.fetch import fetch
-from intel.ingest import x_query
+from intel.ingest import x_query, x_reach
 from intel.ingest._archive import archive
 from intel.ingest._tally import SourceTally
 from intel.originals import Original
@@ -39,6 +39,8 @@ _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 
 ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'
 POOL_DB_ENV = 'INTEL_X_POOL_DB'
+
+Wait = Callable[[tuple[float, float]], Awaitable]
 
 DISABLED = f'x: disabled (no accounts in {ACCOUNTS_ENV})'
 
@@ -252,8 +254,8 @@ class _Lists:
         self.db, self.api, self.fetch, self.result = db, api, fetch, result
         self.query_id = x_query.query_id_in_use(db)
 
-    async def read_all(self, sources: Sequence[Source], wait: Callable[[tuple[float, float]], Awaitable]) -> None:
-        tally = SourceTally(LIST_FAILED_NOTE, log)
+    async def read_all(self, sources: Sequence[Source], wait: Wait) -> list[Source]:
+        tally, read = SourceTally(LIST_FAILED_NOTE, log), []
         for source in sources:
             await wait(START_JITTER_S if source is sources[0] else LIST_JITTER_S)
             try:
@@ -268,12 +270,27 @@ class _Lists:
                 tally.failure(f'{source.key}: {kind}{exc}'[:ERROR_CHARS])
             else:
                 tally.success()
+                read.append(source)
         tally.settle(self.result)
+        return read
+
+    async def read_numbers(self, sources: Sequence[Source], wait: Wait) -> None:
+        """A second, longer reading after the normal one, so that its failure costs nothing but the numbers."""
+        now = utcnow()
+        for source in sources:
+            await wait(LIST_JITTER_S)
+            try:
+                got = await self._collect(source, self.query_id, x_reach.id_at(now - x_reach.BACK))
+                store.insert_new(self.db, x_reach.own_numbers(got.new, now))
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                _note(self.result, f'{source.key}: {exc!r}'[:ERROR_CHARS], x_reach.NOT_READ_NOTE)
 
     async def _read(self, source: Source) -> Collected:
         """X answers 'not found' when it has retired the query id; the current one is then looked up and remembered."""
         try:
-            return await self._collect(source, self.query_id)
+            return await self._collect(source, self.query_id, source.cursor)
         except Exception as exc:
             if not x_query.is_refused(exc):
                 raise
@@ -281,18 +298,18 @@ class _Lists:
             if current == old:
                 raise _ListError(f"X answered 'not found' to the list request although {old} is X's current query id; "
                                  'the request signing (x-client-transaction-id) may be broken') from exc
-        got = await self._collect(source, current)
+        got = await self._collect(source, current, source.cursor)
         self.query_id = current
         x_query.remember_query_id(self.db, current, utcnow())
         self.result.skip(f'x: X retired the list query id {old}; now {current} (twscrape pins {x_query.PINNED}; '
                          'a newer twscrape settles it)')
         return got
 
-    async def _collect(self, source: Source, query_id: str) -> Collected:
+    async def _collect(self, source: Source, query_id: str, cursor: str | None) -> Collected:
         list_id = source.key.split(':', 1)[1]
         if not _LIST_ID.fullmatch(list_id):
             raise _ListError('list id is not numeric')
-        got = await collect_list(self.api, list_id, source.cursor, PAGE_LIMIT, query_id)
+        got = await collect_list(self.api, list_id, cursor, PAGE_LIMIT, query_id)
         if got.seen == 0:
             raise _ListError('empty timeline (list private or deleted, or the session is broken)')
         return got
@@ -366,7 +383,10 @@ async def run_x_round_async(db: Database, api_factory: Callable[[str], API] = ma
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _fail(result, f'x account pool: {type(exc).__name__}: {exc}')
         return result
-    await _Lists(db, api, fetch, result).read_all(sources, lambda span: sleep(rng.uniform(*span)))
+    lists, wait = _Lists(db, api, fetch, result), lambda span: sleep(rng.uniform(*span))
+    read = await lists.read_all(sources, wait)
+    if result.ok and x_reach.due(db, utcnow()):
+        await lists.read_numbers(read, wait)
     return result
 
 

@@ -64,21 +64,20 @@ class CommandTest(IntelDbTestCase):
         self.run_command('add-rss', 'feed', 'https://example.com/a', '--name', 'Feed')
         for change in (['disable', 'rss:feed'], ['weight', 'rss:feed', '2.5']):
             self.run_command(*change)
-        self.run_command('add-rss', 'feed', 'https://example.com/b', '--flash')
+        self.run_command('add-rss', 'feed', 'https://example.com/b')
         got = self.source('rss:feed')
-        self.assertEqual((got.url, got.name, got.enabled, got.flash, got.weight),
-                         ('https://example.com/b', 'Feed', False, False, 2.5))
+        self.assertEqual((got.url, got.name, got.enabled, got.weight),
+                         ('https://example.com/b', 'Feed', False, 2.5))
         self.assertEqual(sources.enabled_sources(self.db, 'rss'), [])
 
     def test_every_kind_can_be_added_changed_and_listed(self):
-        for argv in (['add-rss', 'wire', 'https://example.com/w', '--flash'], ['add-x', '@Someone', '--flash'],
+        for argv in (['add-rss', 'wire', 'https://example.com/w'], ['add-x', '@Someone'],
                      ['add-xlist', '777', '--name', 'Lst'], ['add-youtube', UC, '--lang', 'zh-Hans, en'],
-                     ['unflash', 'x:someone'], ['fetch-every', 'rss:wire', '15'], ['stale-after', 'rss:wire', '336']):
+                     ['fetch-every', 'rss:wire', '15'], ['stale-after', 'rss:wire', '336']):
             self.assertNotIn('exit', self.run_command(*argv))
         listed = self.run_command('list')
         for part in ('x:someone', 'xlist:777', f'yt:{UC}', 'every 15 min', 'stale after 336 h', '4 source(s)'):
             self.assertIn(part, listed)
-        self.assertEqual([self.source(key).flash for key in ('rss:wire', 'x:someone', 'xlist:777')], [True, False, False])
         self.assertEqual(self.source(f'yt:{UC}').languages, ['zh-Hans', 'en'])
         self.run_command('fetch-every', 'rss:wire', 'default')
         self.assertIsNone(self.source('rss:wire').fetch_minutes)
@@ -100,10 +99,9 @@ class CommandTest(IntelDbTestCase):
 
     def test_switches_of_a_source(self):
         self.run_command('add-x', 'someone')
-        for command, field, value in (('disable', 'enabled', False), ('enable', 'enabled', True),
-                                      ('flash', 'flash', True), ('unflash', 'flash', False)):
+        for command, value in (('disable', False), ('enable', True)):
             self.run_command(command, 'x:someone')
-            self.assertIs(getattr(get(self.db, Source, key='x:someone'), field), value, command)
+            self.assertIs(self.source('x:someone').enabled, value, command)
 
     def test_a_bad_command_changes_nothing(self):
         self.run_command('add-xlist', '42')

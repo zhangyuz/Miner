@@ -211,8 +211,7 @@ def items_fetched_since(db: Database, *, fetched_since: datetime, fetched_since_
 
 
 def list_stories(db: Database, *, since: datetime | None = None, ticker: str | None = None,
-                 theme_id: str | None = None, breaking: bool | None = None,
-                 limit: int = L.DEFAULT_LIMIT) -> list[StoryView]:
+                 theme_id: str | None = None, limit: int = L.DEFAULT_LIMIT) -> list[StoryView]:
     """Most recently active live stories first (merged ones are left out; ``story_detail`` still
     resolves them); ``since`` is exclusive on ``last_seen``."""
     limit = _limit(limit)
@@ -223,8 +222,6 @@ def list_stories(db: Database, *, since: datetime | None = None, ticker: str | N
         flt['tickers'] = {'$in': _symbol_variants(normalize_symbol(ticker))}
     if _match(THEME_ID, theme_id, 'theme_id'):
         flt['$or'] = [{'primary_theme_id': theme_id}, {'secondary_theme_ids': theme_id}]
-    if breaking is not None:
-        flt['breaking'] = bool(breaking)
     return [StoryView.model_validate(d) for d in _find(db, STORIES, flt, [('last_seen', DESCENDING)], limit)]
 
 

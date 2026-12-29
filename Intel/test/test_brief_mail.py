@@ -35,7 +35,7 @@ class CollectTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
         insert_new(self.db, [XAuthor(username=who, display_name=who.title(), updated_at=T)
-                             for who in ('alice', 'carol', 'erin', 'eve', 'dan', 'flash', 'wire')])
+                             for who in ('alice', 'carol', 'erin', 'eve', 'dan')])
 
     def sections(self, start=OPEN, end=CLOSE) -> dict[str, tuple[Block, ...]]:
         return {s.heading: s.blocks for s in collect(self.db, DEFAULTS, told_before(self.db, start, end), start, end)}
@@ -111,12 +111,12 @@ class CollectTest(IntelDbTestCase):
 
     def test_words_from_several_lines_of_a_digest_make_no_told_event(self):
         self.hot('苹果股息')
-        insert_new(self.db, [mailed('d', kind=AlertKind.DIGEST, body='手机：苹果下调指引\n软件：微软上调股息')])
+        insert_new(self.db, [mailed('d', body='手机：苹果下调指引\n软件：微软上调股息')])
         self.assertEqual(self.titles('热门事件'), ['苹果股息'])
 
     def test_the_same_words_about_another_company_are_another_event(self):
         self.hot('英伟达财报超预期$NVDA', '迈威尔财报超预期$MRVL', '财报超预期')
-        insert_new(self.db, [mailed('d', kind=AlertKind.DIGEST, body='博通财报超预期 $AVGO：盘后上涨')])
+        insert_new(self.db, [mailed('d', body='博通财报超预期 $AVGO：盘后上涨')])
         self.assertCountEqual(self.titles('热门事件'), ['英伟达财报超预期$NVDA', '迈威尔财报超预期$MRVL'])
 
     def test_an_event_that_an_earlier_brief_listed_is_no_top_story(self):
@@ -142,7 +142,7 @@ class CollectTest(IntelDbTestCase):
 
     def test_a_told_event_takes_no_place_of_the_top_stories(self):
         self.hot('金价', '原油', '美元', '小麦')
-        insert_new(self.db, [mailed('d', kind=AlertKind.DIGEST, body='小麦\n美元')])
+        insert_new(self.db, [mailed('d', body='小麦\n美元')])
         with mock.patch.object(brief, 'MAX_CANDIDATES', 2):
             self.assertCountEqual(self.titles('热门事件'), ['金价', '原油'])
 

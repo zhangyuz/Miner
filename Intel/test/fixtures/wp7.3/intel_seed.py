@@ -70,16 +70,13 @@ OLD_ITEM = 'x:1003'
 
 STORIES = [
     {'story_id': ST_AI, 'first_seen': BASE, 'last_seen': BASE + timedelta(hours=2), 'item_count': 3,
-     'author_count': 3, 'source_kinds': ['x_list', 'youtube'], 'breaking': True,
-     'breaking_confirmed_at': BASE + timedelta(minutes=10), 'title_zh': '英伟达上调指引', 'tickers': ['NVDA', 'AMD'],
+     'author_count': 3, 'source_kinds': ['x_list', 'youtube'], 'title_zh': '英伟达上调指引', 'tickers': ['NVDA', 'AMD'],
      'primary_theme_id': TH_AI, 'secondary_theme_ids': [TH_INS]},
     {'story_id': ST_INS, 'first_seen': BASE + timedelta(hours=1), 'last_seen': BASE + timedelta(hours=1),
-     'item_count': 1, 'author_count': 1, 'source_kinds': ['rss'], 'breaking': False,
-     'breaking_confirmed_at': None, 'title_zh': '伯克希尔浮存金', 'tickers': ['BRK.B'],
+     'item_count': 1, 'author_count': 1, 'source_kinds': ['rss'], 'title_zh': '伯克希尔浮存金', 'tickers': ['BRK.B'],
      'primary_theme_id': TH_INS, 'secondary_theme_ids': []},
     {'story_id': ST_LOOSE, 'first_seen': BASE - timedelta(hours=1), 'last_seen': BASE - timedelta(hours=1),
-     'item_count': 1, 'author_count': 1, 'source_kinds': ['x_list'], 'breaking': False,
-     'breaking_confirmed_at': None, 'title_zh': '', 'tickers': [], 'primary_theme_id': None,
+     'item_count': 1, 'author_count': 1, 'source_kinds': ['x_list'], 'title_zh': '', 'tickers': [], 'primary_theme_id': None,
      'secondary_theme_ids': []},
 ]
 

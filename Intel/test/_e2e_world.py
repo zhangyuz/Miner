@@ -40,12 +40,12 @@ from _intel_testqdrant import qdrant_test_client
 
 RECEIVER = 'owner@example.com'
 ENV = {'INTEL_DISCORD_BOT_TOKEN': 'not-a-token', 'INTEL_DISCORD_GUILD_ID': '99',
-       'INTEL_DISCORD_CHANNELS': 'breaking=11,brief=12,youtube=13,themes=14,calls=15',
+       'INTEL_DISCORD_CHANNELS': 'brief=12,youtube=13,themes=14,calls=15',
        'INTEL_MAIL_RECEIVERS': RECEIVER, 'MAIL_SENDER': 'sender@example.com', 'MAIL_SENDER_PWD': 'not-a-secret',
        'INTEL_X_ACCOUNTS': json.dumps([{'username': 'syn_account', 'cookies': {'auth_token': 'x', 'ct0': 'y'}}])}
 CELERY_APP_MODULES = ('intel.app', 'intel.runtime')
 GLP1 = 'th_b151cb1bfcb7'
-FED_TITLE = '美联储非例行会议紧急降息50基点'
+FED_TITLE = '美联储在非例行会议上紧急降息50个基点'
 VIDEO_POINT = '作者认为估值已经偏高'
 DAY1, DAY2 = date(2026, 12, 8), date(2026, 12, 9)
 COLLECTION_STARTED = timedelta(days=40)
@@ -136,15 +136,11 @@ class Smtp:
 
 def llm_fixtures() -> dict:
     slots = corpus._json('llm_slots.json')
-    confirm = [{'match': s['match'], 'output': {
-        'title_zh': FED_TITLE if s.get('story') == 'brk_fed_cut' else '例行公告', 'duplicate_of': None, 'what_zh': '',
-        **s['output']}} for s in slots['breaking_confirm']]
     named = {s.get('theme', 'default'): s for s in slots['theme_name']}
     nuclear = [named['ai_nuclear'], {**named['ai_nuclear'], 'match': 'nuclear'}]
-    return {'generate': {'breaking_confirm': confirm, 'theme_name': [*nuclear, named['glp1'], named['default']],
+    return {'generate': {'theme_name': [*nuclear, named['glp1'], named['default']],
                          'brief': slots['brief'],
-                         **dict.fromkeys(('day_summary', 'digest'), [
-                             {'output': {'topics': [{'topic_zh': '要闻', 'text_zh': '合成新闻。'}]}}]),
+                         'day_summary': [{'output': {'topics': [{'topic_zh': '要闻', 'text_zh': '合成新闻。'}]}}],
                          'video_summary': [{**s, 'output': {'points_zh': [VIDEO_POINT], 'views': [], **s['output']}}
                                            for s in slots['video_summary']]}}
 
@@ -157,6 +153,11 @@ class ReadingLLM(FakeLLM):
     def outputs(self, purpose, prompt):
         if purpose == 'theme_assign':
             return [{'verdicts': self._verdicts(prompt)}]
+        if purpose == 'digest':
+            told, news = prompt.split('新闻清单：')
+            said = re.findall(r'^\d+\. .*?：(?:[\d-]{5} )?[\d:]{5} ([^；。]*)', news, re.M)
+            return [{'events': [{'numbers': [n], 'category': '宏观', 'repeated': line in told, 'headline_zh': line,
+                                 'text_zh': '', 'points_zh': []} for n, line in enumerate(said, 1)]}]
         if purpose == 'annotate':
             published_at = datetime.fromisoformat(re.search(r'^published_at: (.*)Z$', prompt, re.M)[1])
             return [self._annotations[i.item_id] for i in self._items_at(published_at) if annotate_user(i) == prompt]

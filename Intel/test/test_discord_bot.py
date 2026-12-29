@@ -137,13 +137,13 @@ class AnswerTest(IntelDbTestCase):
         self.assertNotIn('未列出', text)
 
     def test_source_changes_only_what_a_good_request_names(self):
-        for action, kind, ident in (('add', 'x', 'not a handle!'), ('flag', 'x', 'nobody'), ('add', 'youtube', 'abc')):
+        for action, kind, ident in (('add', 'x', 'not a handle!'), ('enable', 'x', 'nobody'), ('add', 'youtube', 'abc')):
             self.assertIn('没有改动', self.ask(answers.source, action, kind, ident))
         self.assertEqual(find(self.db, Source, {}), [])
-        for action, ident in (('add', '@DeItaone'), ('flag', 'deitaone'), ('disable', 'deitaone')):
+        for action, ident in (('add', '@DeItaone'), ('disable', 'deitaone')):
             self.assertIn('x:deitaone', self.ask(answers.source, action, 'x', ident))
-        stored = get(self.db, Source, key='x:deitaone')
-        self.assertEqual((stored.flash, stored.enabled), (True, False))
+            enabled = get(self.db, Source, key='x:deitaone').enabled
+            self.assertIs(enabled, action == 'add')
 
 
 def interaction(guild_id=99, manage=True):

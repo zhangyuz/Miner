@@ -148,7 +148,6 @@ class Source(Contract):
     name: str
     url: str = ''
     enabled: bool = True
-    flash: bool = False
     languages: list[str] = []
     cursor: str | None = None
     weight: Annotated[float, Field(ge=0, le=5)] = 1.0
@@ -276,19 +275,12 @@ class Story(Contract):
     item_count: Annotated[int, Field(ge=0)]
     author_count: Annotated[int, Field(ge=0)]
     source_kinds: list[SourceKind]
-    breaking: bool = False
-    breaking_confirmed_at: UtcDatetime | None = None
     title_zh: str = ''
     tickers: list[Symbol] = []
     primary_theme_id: ThemeId | None = None
     secondary_theme_ids: list[ThemeId] = []
     merged_into: StoryId | None = None
     assigned_at: UtcDatetime | None = None
-    breaking_checked_at: UtcDatetime | None = None
-    breaking_checked_authors: Annotated[int, Field(ge=0)] = 0
-    breaking_check_requests: Annotated[int, Field(ge=0)] = 0
-    breaking_what: str = ''
-    breaking_reason: str = ''
     discover_after: UtcDatetime | None = None
 
     @model_validator(mode='after')
@@ -434,8 +426,6 @@ class Alert(Contract):
     kind: AlertKind
     ref_id: str
     created_at: UtcDatetime
-    trigger: Literal['authors', 'flash'] = 'authors'
-    since: UtcDatetime | None = None
     status: Literal['pending', 'sent', 'failed'] = 'pending'
     sent_at: UtcDatetime | None = None
     channels: list[str] = []
@@ -445,10 +435,6 @@ class Alert(Contract):
     parts_sent: int = 0
     updates: list[AlertUpdate] = []
     last_error: str = ''
-
-    def reached(self) -> list[str]:
-        mail = ['email'] if self.mailed_to and 'email' not in self.channels else []
-        return [*self.channels, *mail]
 
     @model_validator(mode='after')
     def _consistent(self) -> Alert:

@@ -131,8 +131,7 @@ def check_budget(db: Database, settings: IntelSettings, now: datetime) -> None:
             ref = f'llm_budget:{trade_date(now)[:6]}:{percent}'
             notify(db, ref, ref, f'{percent}% of the monthly Claude budget is spent',
                    f'{spent:.2f} of {cap:g} USD are spent this month. At the cap no model is asked until the next '
-                   'month: breaking mails go out unconfirmed, digests and summaries stop, collecting and archiving go '
-                   'on.\n', now)
+                   'month: hourly mails and summaries stop, collecting and archiving go on.\n', now)
 
 
 _PREFIXED_ID = re.compile(r'\b[\w.-]+:[\w.-]+')

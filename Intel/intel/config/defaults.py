@@ -39,7 +39,6 @@ OPUS, HAIKU = 'claude-opus-5-5', 'claude-haiku-5-5'
 
 class LlmModels(Section):
     annotate: str = HAIKU
-    breaking_confirm: str = OPUS
     theme_name: str = OPUS
     theme_assign: str = OPUS
     brief: str = OPUS
@@ -53,7 +52,6 @@ PURPOSES = tuple(LlmModels.model_fields)
 
 class LlmCaps(Section):
     annotate: Usd = 1.0
-    breaking_confirm: Usd = 2.0
     theme_name: Usd = 1.0
     theme_assign: Usd = 0.7
     brief: Usd = 1.5
@@ -76,12 +74,6 @@ class StoryCfg(Section):
     window_hours: Count = 48
     same_story_threshold: Unit = 0.62
     centroid_min: Unit = 0.55
-
-
-class BreakingCfg(Section):
-    window_minutes: Count = 15
-    min_authors: Count = 3
-    unconfirmed_min_authors: Count = 5
 
 
 class ThemeCfg(Section):
@@ -164,7 +156,6 @@ class IntelSettings(Section):
     llm: Llm = Llm()
     speech: SpeechCfg = SpeechCfg()
     story: StoryCfg = StoryCfg()
-    breaking: BreakingCfg = BreakingCfg()
     theme: ThemeCfg = ThemeCfg()
     attention: AttentionCfg = AttentionCfg()
     lifecycle: LifecycleCfg = LifecycleCfg()

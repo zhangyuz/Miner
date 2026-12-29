@@ -82,7 +82,7 @@ class ClaudeTestCase(IntelDbTestCase):
 class GenerateTest(ClaudeTestCase):
     def test_an_answer_and_what_it_cost(self):
         self.create.return_value = reply(VERDICT, usage=tokens(1000, 200, read=3000))
-        got = self.generate('breaking_confirm', 'is this new?')
+        got = self.generate('theme_name', 'is this new?')
         self.assertEqual((got.outcome, got.value), (OK, Verdict(new_event=True, reason='first report')))
         sent = self.create.call_args.kwargs
         self.assertEqual((sent['model'], sent['fallbacks'], sent['betas'], sent['messages']),
@@ -92,7 +92,7 @@ class GenerateTest(ClaudeTestCase):
                                                                                 'schema': transform_schema(Verdict)}})
         row, = self.booked()
         self.assertEqual((row.purpose, row.model, row.calls, row.input_tokens, row.cache_read_tokens),
-                         ('breaking_confirm', OPUS, 1, 1000, 3000))
+                         ('theme_name', OPUS, 1, 1000, 3000))
         self.assertAlmostEqual(row.usd, (1000 * 4 + 200 * 20 + 3000 * 0.2) / 1e6)
         self.assertAlmostEqual(got.usd, row.usd)
 

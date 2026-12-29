@@ -84,8 +84,7 @@ class ItemPage(BaseModel):
 
 
 _STORY_PIPELINE_BOOKKEEPING = frozenset({
-    'assigned_at', 'breaking_checked_at', 'breaking_checked_authors', 'breaking_check_requests',
-    'breaking_what', 'breaking_reason', 'discover_after'})
+    'assigned_at', 'discover_after'})
 
 
 class StoryView(View):
@@ -96,8 +95,6 @@ class StoryView(View):
     item_count: int
     author_count: int
     source_kinds: list[str]
-    breaking: bool = False
-    breaking_confirmed_at: UtcTime | None = None
     title_zh: str = ''
     tickers: list[str] = []
     primary_theme_id: str | None = None

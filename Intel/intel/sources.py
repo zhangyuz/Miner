@@ -68,7 +68,7 @@ def source_key(kind: SourceKind | str, ident: str) -> str:
 
 
 def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = '', url: str = '',
-               flash: bool = False, languages: list[str] | None = None) -> Source:
+               languages: list[str] | None = None) -> Source:
     value = _kind(kind)
     key = source_key(value, ident)
     if value == SourceKind.RSS and url and not url.startswith(('http://', 'https://')):
@@ -76,8 +76,8 @@ def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = 
     if get(db, Source, key=key) is None:
         if value == SourceKind.RSS and not url:
             raise ValueError('an rss source needs a url')
-        insert_new(db, [Source(key=key, kind=value, name=name or ident.strip(), url=url,
-                               flash=flash, languages=languages or [], added_at=utcnow())])
+        insert_new(db, [Source(key=key, kind=value, name=name or ident.strip(), url=url, languages=languages or [],
+                               added_at=utcnow())])
     else:
         changes = {k: v for k, v in (('name', name), ('url', url), ('languages', languages)) if v}
         if changes:
@@ -96,10 +96,6 @@ def author_names(db: Database, items: Iterable[Item]) -> dict[str, str]:
 
 def set_enabled(db: Database, key: str, enabled: bool) -> bool:
     return set_fields(db, Source, {'key': key}, enabled=enabled)
-
-
-def set_flash(db: Database, key: str, flash: bool) -> bool:
-    return set_fields(db, Source, {'key': key}, flash=flash)
 
 
 def set_weight(db: Database, key: str, weight: float) -> bool:
@@ -170,19 +166,17 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument('slug')
     a.add_argument('url')
     a.add_argument('--name', default='')
-    a.add_argument('--flash', action='store_true', help='a 快讯源')
     a = sub.add_parser('add-xlist', help='add an X list by numeric id')
     a.add_argument('ident')
     a.add_argument('--name', default='')
     a = sub.add_parser('add-x', help='add an X account')
     a.add_argument('ident')
     a.add_argument('--name', default='')
-    a.add_argument('--flash', action='store_true', help='a 快讯源')
     a = sub.add_parser('add-youtube', help='add a YouTube channel (UC... id or @handle)')
     a.add_argument('ident')
     a.add_argument('--name', default='')
     a.add_argument('--lang', default='', help='comma-separated transcript languages, preferred first')
-    for cmd in ('enable', 'disable', 'flash', 'unflash'):
+    for cmd in ('enable', 'disable'):
         sub.add_parser(cmd).add_argument('key')
     for cmd, what in (('fetch-every', 'ask a feed at most every so many minutes'),
                       ('stale-after', 'count a feed as failed after so many hours without a newer entry')):
@@ -197,10 +191,9 @@ def _parser() -> argparse.ArgumentParser:
 
 def _print_sources(rows: Sequence[Source]) -> None:
     for s in rows:
-        flags = ('on ' if s.enabled else 'off') + (' flash' if s.flash else '      ')
         own = ''.join((f' every {s.fetch_minutes} min' if s.fetch_minutes else '',
                        f' stale after {s.stale_hours} h' if s.stale_hours else ''))
-        print(f'{s.key:<40} {s.kind:<9} {flags} w={s.weight:<4g}{own} {s.name}  {s.url}')
+        print(f'{s.key:<40} {s.kind:<9} {"on " if s.enabled else "off"} w={s.weight:<4g}{own} {s.name}  {s.url}')
     print(f'{len(rows)} source(s)')
 
 
@@ -218,8 +211,6 @@ def _add_youtube(db: Database, args: argparse.Namespace) -> Source:
 def _change(db: Database, args: argparse.Namespace) -> int:
     setter = {'enable': lambda k: set_enabled(db, k, True),
               'disable': lambda k: set_enabled(db, k, False),
-              'flash': lambda k: set_flash(db, k, True),
-              'unflash': lambda k: set_flash(db, k, False),
               'fetch-every': lambda k: set_fetch_minutes(db, k, args.number),
               'stale-after': lambda k: set_stale_hours(db, k, args.number),
               'weight': lambda k: set_weight(db, k, args.weight)}[args.cmd]
@@ -239,13 +230,11 @@ def _run(args: argparse.Namespace, db: Database) -> int:
             keys = seed_defaults(db)
             print(f'seeded {len(keys)} feed(s): {", ".join(keys) or "-"}')
         case 'add-rss':
-            added = add_source(db, SourceKind.RSS, args.slug, name=args.name, url=args.url,
-                               flash=args.flash)
+            added = add_source(db, SourceKind.RSS, args.slug, name=args.name, url=args.url)
         case 'add-xlist':
             added = add_source(db, SourceKind.X_LIST, args.ident, name=args.name)
         case 'add-x':
-            added = add_source(db, SourceKind.X_ACCOUNT, args.ident, name=args.name,
-                               flash=args.flash)
+            added = add_source(db, SourceKind.X_ACCOUNT, args.ident, name=args.name)
         case 'add-youtube':
             added = _add_youtube(db, args)
         case _:

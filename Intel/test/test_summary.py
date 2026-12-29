@@ -8,8 +8,8 @@ from unittest import mock
 from intel.config import DEFAULTS
 from intel.contracts import Annotation, Item, Story
 from intel.deliver.brief_mail import run_brief
-from intel.deliver.render import Section
-from intel.deliver.summary import MAX_TOPICS, NO_SUMMARY_NOTE, STORY_CHARS, day_summary
+from intel.deliver.render import Block, Section
+from intel.deliver.summary import MAX_POINTS, MAX_TOPICS, NO_SUMMARY_NOTE, POINT_CHARS, STORY_CHARS, day_summary
 from intel.scoring.daily import mark_scored
 from intel.store import insert_new, save_items
 
@@ -18,8 +18,8 @@ from _intel_testdb import IntelDbTestCase
 
 MIDNIGHT = datetime(2026, 12, 9, 5)
 NOW = datetime(2026, 12, 9, 22, 30)
-SUMMARY = {'topics': [{'topic_zh': '宏观', 'text_zh': '美联储紧急降息50基点。'},
-                      {'topic_zh': '芯片', 'text_zh': '英伟达下跌。'}]}
+SUMMARY = {'topics': [{'topic_zh': '宏观', 'points_zh': ['美联储紧急降息50基点', '十年期美债跌至4%']},
+                      {'topic_zh': '芯片', 'points_zh': ['英伟达下跌']}]}
 BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}], 'entries': []}
 KINDS = {'x': 'tweet', 'rss': 'news', 'yt': 'video'}
 
@@ -116,16 +116,23 @@ class SectionTest(NewsTestCase):
     def test_the_section_names_the_time_it_covers(self):
         self.news('降息')
         self.assertEqual(day_summary(self.db, llm(), NOW), Section(
-            '今日总结', note='12月9日 00:00–17:30（美东时间）', boxed=True,
-            rows=(('宏观', '美联储紧急降息50基点。'), ('芯片', '英伟达下跌。'))))
+            '今日总结', (Block('宏观', points=('美联储紧急降息50基点', '十年期美债跌至4%')),
+                     Block('芯片', points=('英伟达下跌',))),
+            '12月9日 00:00–17:30（美东时间）', boxed=True))
 
     def test_the_answer_is_cut_to_a_readable_size(self):
         self.news('降息')
-        topics = [{'topic_zh': ' ', 'text_zh': 'x'}, {'topic_zh': 'x', 'text_zh': ' '},
-                  *[{'topic_zh': '长' * 90, 'text_zh': '长' * 900}] * 20]
-        rows = day_summary(self.db, llm({'topics': topics}), NOW).rows
-        self.assertEqual(len(rows), MAX_TOPICS)
-        self.assertLess(max(len(topic) + len(text) for topic, text in rows), 320)
+        topics = [{'topic_zh': ' ', 'points_zh': ['x']}, {'topic_zh': 'x', 'points_zh': [' ']},
+                  *[{'topic_zh': '长' * 90, 'points_zh': [' ', *['长' * 900] * 9]}] * 20]
+        blocks = day_summary(self.db, llm({'topics': topics}), NOW).blocks
+        self.assertEqual([len(b.points) for b in blocks], [MAX_POINTS] * MAX_TOPICS)
+        self.assertEqual({(len(b.title), *map(len, b.points)) for b in blocks}, {(12, *[POINT_CHARS] * MAX_POINTS)})
+
+    def test_facts_joined_by_a_semicolon_become_points_of_their_own(self):
+        self.news('降息')
+        joined = {'topic_zh': '地缘', 'points_zh': ['停火；换俘。', '制裁']}
+        self.assertEqual(day_summary(self.db, llm({'topics': [joined]}), NOW).blocks,
+                         (Block('地缘', points=('停火', '换俘', '制裁')),))
 
     def test_without_news_or_without_an_answer_there_is_no_section(self):
         client = llm()

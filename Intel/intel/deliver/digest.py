@@ -48,12 +48,11 @@ def _worth_a_mail(events: Sequence[HotEvent], now: datetime) -> bool:
     return any(new_york(now).hour in AWAKE or e.level is Level.HOT for e in events)
 
 
-def _rendered(db: Database, client: LLMClient, entries: Sequence[Entry], result: RoundResult) -> Rendered:
+def _rendered(db: Database, client: LLMClient, entries: Sequence[Entry], news: int, result: RoundResult) -> Rendered:
     now, since = entries[0].event.now, entries[0].event.since
-    news = [e for e in entries if not e.repeated]
     posts = [p for e in entries for p in e.event.new]
     sections = [*entry_sections(entries, author_names(db, posts)), day_summary(db, client, now, result)]
-    meta = f'{window_zh(since, now)} · {len(news)} 个事件 · {outlets(posts)} 家来源'
+    meta = f'{window_zh(since, now)} · {news} 个事件 · {outlets(posts)} 家来源'
     return render(f'新闻速递 · {day_zh(now)} {new_york(now):%H:%M}', meta, list(filter(None, sections)),
                   f'digest:{new_york(now):%Y-%m-%d %H:%M}', note=repeated_note(entries))
 
@@ -81,5 +80,5 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, s
                    last_error=NOTHING if entries else NO_TEXT_NOTE)
         return result
     set_fields(db, Alert, {'alert_id': digest.alert_id}, body='\n'.join(e.told for e in news))
-    deliver(db, digest, _rendered(db, client, entries, result), sender, result)
+    deliver(db, digest, _rendered(db, client, entries, len(news), result), sender, result)
     return result

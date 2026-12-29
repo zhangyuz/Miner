@@ -61,7 +61,6 @@ class Section:
     heading: str = ''
     blocks: tuple[Block, ...] = ()
     note: str = ''
-    rows: tuple[tuple[str, str], ...] = ()
     columns: tuple[str, ...] = ()
     numbered: bool = False
     boxed: bool = False
@@ -161,14 +160,13 @@ def _line_text(block: Block) -> str:
 
 def section_text(section: Section) -> list[str]:
     heading = [f'【{section.heading}】{section.note}'] if section.heading else []
-    rows = [f'- {name}：{text}' for name, text in section.rows]
     if section.lines:
         blocks = [line for group, members in _groups(section.blocks) for line in [group, *map(_line_text, members)]]
     else:
         blocks = [line for n, block in enumerate(section.blocks, 1)
                   for line in block_text(block, f'{n}. ' if section.numbered else '- ', section.columns)]
     left_out = [f'  另有 {section.left_out} 条未列出'] if section.left_out else []
-    return [*heading, *(rows + blocks or ['  无']), *left_out]
+    return [*heading, *(blocks or ['  无']), *left_out]
 
 
 def _tag(name: str, style: str, content: str) -> str:
@@ -245,7 +243,7 @@ def _blocks_html(section: Section) -> str:
 
 def _section_html(section: Section) -> str:
     left_out = f'另有 {section.left_out} 条未列出' if section.left_out else ''
-    content = _rows_html(section.rows) + _blocks_html(section) + _tag('div', tpl.NOTE, left_out)
+    content = _blocks_html(section) + _tag('div', tpl.NOTE, left_out)
     heading = html.escape(section.heading) + (
         f' <span style="{tpl.NOTE_BESIDE}">{html.escape(section.note)}</span>' if section.note else '')
     if section.boxed:
@@ -261,7 +259,7 @@ class _Frame:
     note: str
 
     def page(self, sections: Sequence[Section], shortened: str = '') -> Rendered:
-        sections = [s for s in sections if s.blocks or s.rows]
+        sections = [s for s in sections if s.blocks]
         notes = [*filter(None, [NOTHING if not sections else shortened, self.note]),
                  f'Miner 情报 · {self.ref} · 只发给本人，请勿转发']
         body = ''.join([*map(_section_html, sections), *(_tag('div', tpl.NOTE, html.escape(n)) for n in notes)])
@@ -272,8 +270,6 @@ class _Frame:
 
 
 def _importance(section: Section) -> int:
-    if section.boxed:
-        return 3
     return 2 if section.numbered or section.cards else 1 if section.columns or section.lines else 0
 
 
@@ -287,8 +283,8 @@ def _with_less(section: Section, explained: bool) -> Section:
 
 
 def _shorter(sections: Sequence[Section]) -> list[Section]:
-    for importance in range(4):
-        due = [s for s in sections if _importance(s) == importance]
+    for importance in range(3):
+        due = [s for s in sections if _importance(s) == importance and not s.boxed]
         explained = any(b.points for s in due for b in s.blocks)
         shorter = [_with_less(s, explained) if s in due else s for s in sections]
         if shorter != list(sections):

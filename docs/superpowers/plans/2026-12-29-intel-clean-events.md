@@ -1,7 +1,8 @@
 # Epic: one mail an hour, ranked by how hot an event is and how far it has spread
 
 **Goal:** The model no longer decides what is breaking news. Every hour one mail lists all news of that hour, graded by
-the number of independent outlets that report it. Nothing a mail already told comes back.
+the number of independent outlets that report it. Nothing a mail already told comes back, except in 今日总结 and, while
+it is still 高 or 中, as one line under 持续发酵.
 
 **Risk tier:** ordinary code (mutation checks on the touched functions). **Approval:** once, for the whole Epic,
 with the deploy and the one-time change of stored data in Story 4.
@@ -54,18 +55,21 @@ computed from the joined outlets, never by the model.
       6 to 39 events an hour, 17 in the median. An event that the answer leaves out is added by the code with the first
       sentence of its annotation.
 - [x] The parts are 热门 (高) and 升温 (中) as cards with headline, one sentence or up to three dated points, tickers and
-      linked sources; 其他新闻 (低) with one line per event under 宏观, 地缘, 政策与贸易, 公司, 商品 and 市场与资金; then
-      今日总结. An empty part is left out. The head counts events and outlets.
+      linked sources; 其他新闻 (低) with one line per event under 宏观, 地缘, 政策与贸易, 公司, 商品 and 市场与资金;
+      持续发酵; then 今日总结. An empty part is left out. The head counts the events that are told, and outlets.
+- [x] 今日总结 has a heading per topic and below it 1 to 4 facts, each in a line of its own and without a remark on the
+      market; the code parts facts that the model joined by a semicolon. It is never shortened in a long mail.
 - [x] An event told before that has only repeated reports is named in one last line, so nothing is missing. One of 高 or
       中 is a line of its own under 持续发酵 instead, with the first sentence and the link of its latest report: in the
-      first mail in production the model called the theft of code at Google told, because the breach had been.
+      first mail in production the model called the theft of code at Google told, because the breach had been. These
+      lines are not stored as told, so a fact that was judged wrongly can still come as a card an hour later.
 - [x] A mail of 39 events, and the one of 06:00 with about 60, stays below the size at which Gmail cuts it.
 - [x] After an outage of a day about 300 events are in one mail: the model writes the first 100, the code the rest,
       without a comparison with what was told; the mail gives up points and links but no event, and Gmail offers the
       rest behind "view entire message".
 - [x] A card shows category, time of the first report, heat and spread; a line shows time and source. Times are New York
       time, sources carry their display names.
-- [x] An event told before appears only with its new development, and only that is written.
+- [x] An event told before appears as a card or among 其他新闻 only with its new development, and only that is written.
 - [x] No second mail within one clock hour, none in an hour in which a brief or the close report goes out, and none
       when nothing is new.
 - [x] A number that is not in the request is ignored; a line without a valid number is dropped.

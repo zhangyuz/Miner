@@ -81,6 +81,7 @@ def story_title(story: Story, items: Sequence[Item]) -> str:
 class Told:
     story_ids: frozenset[str] = frozenset()
     headlines: tuple[Block, ...] = ()
+    last_hourly: datetime = datetime.min
 
 
 def told_before(db: Database, start: datetime, end: datetime) -> Told:
@@ -92,7 +93,8 @@ def told_before(db: Database, start: datetime, end: datetime) -> Told:
         listed = [s for ref in brief.story_ids if (s := survivor(db, Story, story_id=ref))]
         stories += [s.story_id for s in listed]
         titles += brief.titles or [story_title(s, story_items(db, s.story_id)) for s in listed]
-    return Told(frozenset(stories), tuple(map(block_of, [*told_lines(mails), *titles])))
+    last_hourly = max((m.created_at for m in mails if m.kind == AlertKind.DIGEST), default=datetime.min)
+    return Told(frozenset(stories), tuple(map(block_of, [*told_lines(mails), *titles])), last_hourly)
 
 
 def _event_block(db: Database, event: HotEvent) -> Block:
@@ -106,9 +108,10 @@ def _event_block(db: Database, event: HotEvent) -> Block:
 
 
 def event_section(db: Database, told: Told, start: datetime, end: datetime) -> Section:
-    events = [_event_block(db, e) for e in hot_events(db, start, end)
+    """An hourly mail tells everything that is new until its time, so only what came after it is left."""
+    events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
               if outlets(e.new) >= MIN_OUTLETS and told.story_ids.isdisjoint(e.story_ids)]
-    return Section('热门事件', fresh(events, told.headlines, MAX_CANDIDATES), note='按热度，已发过邮件的不再列',
+    return Section('热门事件', fresh(events, told.headlines, MAX_CANDIDATES), note='上一封每小时速递之后的，按热度',
                    numbered=True)
 
 

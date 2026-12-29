@@ -99,9 +99,10 @@ class CollectTest(IntelDbTestCase):
         told = {'body': '芯片言论：19:27 特朗普称几乎所有芯片都产自台湾，台湾外交部批评。\n比特币升破4.9万美元 $MSTR：创新高'}
         self.hot('特朗普称几乎所有芯片产自台湾', '布伦特原油收于90美元', '比特币升破4.9万美元')
         for name, at, kind, fields, listed in (
-                ('since the last report', T, AlertKind.DIGEST, {}, 1), ('the day before', OPEN - 40 * HOUR, AlertKind.DIGEST, {}, 1),
+                ('since the last report', T - HOUR, AlertKind.DIGEST, {}, 1),
+                ('the day before', OPEN - 40 * HOUR, AlertKind.DIGEST, {}, 1),
                 ('as breaking news', T, AlertKind.BREAKING, {}, 1), ('too long ago', OPEN - 49 * HOUR, AlertKind.DIGEST, {}, 3),
-                ('only logged, as nobody gets mails', T, AlertKind.DIGEST, {'mailed_to': [], 'channels': ['log']}, 1),
+                ('only logged, as nobody gets mails', T - HOUR, AlertKind.DIGEST, {'mailed_to': [], 'channels': ['log']}, 1),
                 ('never sent', T, AlertKind.DIGEST, {'mailed_to': [], 'status': 'failed'}, 3)):
             with self.subTest(name):
                 self.db.intel_alert.delete_many({})
@@ -109,14 +110,24 @@ class CollectTest(IntelDbTestCase):
                 titles = self.titles('热门事件')
                 self.assertEqual((len(titles), '布伦特原油收于90美元' in titles), (listed, True))
 
+    def test_an_hourly_mail_told_everything_that_was_known_by_then(self):
+        self.hot('降息', '停火')
+        save_items(self.db, [item(f'x:9{n}', '2', f'late{n}', T + 2 * HOUR, summary='停火生效') for n in range(2)])
+        for name, fields, listed in (('mailed', {}, ['停火生效']),
+                                     ('never sent', {'mailed_to': [], 'status': 'failed'}, ['停火', '降息'])):
+            with self.subTest(name):
+                self.db.intel_alert.delete_many({})
+                insert_new(self.db, [mailed('d', T + HOUR, **fields)])
+                self.assertCountEqual(self.titles('热门事件'), listed)
+
     def test_words_from_several_lines_of_a_digest_make_no_told_event(self):
         self.hot('苹果股息')
-        insert_new(self.db, [mailed('d', body='手机：苹果下调指引\n软件：微软上调股息')])
+        insert_new(self.db, [mailed('d', T - HOUR, body='手机：苹果下调指引\n软件：微软上调股息')])
         self.assertEqual(self.titles('热门事件'), ['苹果股息'])
 
     def test_the_same_words_about_another_company_are_another_event(self):
         self.hot('英伟达财报超预期$NVDA', '迈威尔财报超预期$MRVL', '财报超预期')
-        insert_new(self.db, [mailed('d', body='博通财报超预期 $AVGO：盘后上涨')])
+        insert_new(self.db, [mailed('d', T - HOUR, body='博通财报超预期 $AVGO：盘后上涨')])
         self.assertCountEqual(self.titles('热门事件'), ['英伟达财报超预期$NVDA', '迈威尔财报超预期$MRVL'])
 
     def test_an_event_that_an_earlier_brief_listed_is_no_top_story(self):
@@ -142,7 +153,7 @@ class CollectTest(IntelDbTestCase):
 
     def test_a_told_event_takes_no_place_of_the_top_stories(self):
         self.hot('金价', '原油', '美元', '小麦')
-        insert_new(self.db, [mailed('d', body='小麦\n美元')])
+        insert_new(self.db, [mailed('d', T - HOUR, body='小麦\n美元')])
         with mock.patch.object(brief, 'MAX_CANDIDATES', 2):
             self.assertCountEqual(self.titles('热门事件'), ['金价', '原油'])
 

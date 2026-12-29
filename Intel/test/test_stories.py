@@ -3,11 +3,12 @@ import unittest
 from datetime import timedelta
 from unittest import mock
 
-from intel.contracts import Item, Story, new_theme_id
+from intel.contracts import Item, Story
 from intel.process import stories as stories_mod
 from intel.process.embed import claim_rebuild_lease, embed_pending
 from intel.process.stories import NO_VECTOR_NOTE, REBUILD_NOTE, cluster_pending, story_id_for
 from intel.store import find, set_fields
+from intel.themes.discover import new_theme_id
 
 from _index_kit import DIM, T0, IndexTestCase, at_cos, e, vec, with_settings
 from fake_embedder import FakeEmbedder

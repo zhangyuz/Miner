@@ -93,6 +93,17 @@ class MaintainTest(IndexTestCase):
         self.run_round()
         self.assertEqual({m.symbol: m.weight for m in self.get_theme(1).basket}, {'AAA': 0.25, 'BBB': 0.25})
 
+    def test_a_ticker_that_few_stories_of_the_theme_name_is_not_in_its_basket(self):
+        self.theme(1, e(0), basket=[{'symbol': 'OLD', 'weight': 0.25}])
+        for n in range(20):
+            tickers = [symbol for symbol, stories in (('AAA', 3), ('BBB', 2)) if n < stories]
+            self.story(n, e(0), tickers=tickers, primary_theme_id=tid(1))
+        self.run_round()
+        self.assertEqual([m.symbol for m in self.get_theme(1).basket], ['AAA'])
+        self.set_story(0, tickers=[])
+        self.run_round()
+        self.assertEqual(self.get_theme(1).basket, [])
+
     def test_a_theme_that_drifted_from_its_seed_is_a_split_candidate(self):
         self.theme(1, e(0))
         self.theme(2, e(2), split_candidate=True)

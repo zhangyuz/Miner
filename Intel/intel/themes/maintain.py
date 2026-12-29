@@ -21,7 +21,8 @@ log = logging.getLogger(__name__)
 
 LIVE = (ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value)
 BASKET_DAYS = 14
-BASKET_MIN_MENTIONS = 2
+BASKET_MIN_STORIES = 2
+BASKET_STORY_SHARE = 0.15
 STORIES_TO_REPLACE_A_BASKET = 5
 MERGE_SEARCH_LIMIT = 5
 
@@ -44,9 +45,10 @@ def _items_known_until(db: Database) -> datetime:
     return newest[0].fetched_at if newest else datetime.min
 
 
-def story_basket(stories: Sequence[Story], cfg: ThemeCfg, min_mentions: int = 1) -> list[BasketMember]:
-    mentions = Counter(symbol for story in stories for symbol in set(story.tickers))
-    return basket_weights({s: n for s, n in mentions.items() if n >= min_mentions}, cfg.basket_max_weight, MAX_BASKET)
+def story_basket(stories: Sequence[Story], cfg: ThemeCfg) -> list[BasketMember]:
+    named = Counter(symbol for story in stories for symbol in set(story.tickers))
+    enough = max(BASKET_MIN_STORIES, BASKET_STORY_SHARE * len(stories))
+    return basket_weights({s: n for s, n in named.items() if n >= enough}, cfg.basket_max_weight, MAX_BASKET)
 
 
 def _basket(db: Database, cfg: ThemeCfg, theme: Theme) -> list[BasketMember]:
@@ -54,7 +56,7 @@ def _basket(db: Database, cfg: ThemeCfg, theme: Theme) -> list[BasketMember]:
                                'last_seen': {'$gte': theme.last_active - timedelta(days=BASKET_DAYS)}})
     if theme.basket and len(stories) < STORIES_TO_REPLACE_A_BASKET:
         return theme.basket
-    return story_basket(stories, cfg, BASKET_MIN_MENTIONS) or theme.basket
+    return story_basket(stories, cfg)
 
 
 def _status_change(db: Database, cfg: ThemeCfg, theme: Theme, now: datetime) -> dict:

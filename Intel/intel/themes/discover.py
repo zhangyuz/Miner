@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -10,7 +11,7 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
-from intel.contracts import Item, RoundResult, Story, Theme, new_theme_id, utcnow
+from intel.contracts import Item, RoundResult, Story, Theme, utcnow
 from intel.llm.base import MUST_WAIT, LLMClient, Outcome
 from intel.process.embed import rebuild_running
 from intel.process.stories import author_key, source_kind
@@ -96,6 +97,10 @@ def find_candidates(cfg: ThemeCfg, stories: Sequence[Story], members: Mapping[st
 def _asked_lately(cand: Candidate, now: datetime) -> bool:
     waiting = sum(s.discover_after is not None and s.discover_after > now for s in cand.stories)
     return waiting >= SHARE_ALREADY_ASKED * len(cand.stories)
+
+
+def new_theme_id() -> str:
+    return f'th_{uuid.uuid4().hex[:12]}'
 
 
 def _create(db: Database, cfg: ThemeCfg, store: VectorStore, cand: Candidate, named: ThemeNameOut,

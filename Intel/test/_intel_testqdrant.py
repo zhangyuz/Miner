@@ -13,7 +13,6 @@ from intel.store.vectors import QdrantTransport
 DEFAULT_URL = 'http://127.0.0.1:6343'
 _ALLOWED = ('127.0.0.1', 6343)
 _PREFIX = re.compile(r'test_[0-9a-f]{32}_\Z')
-PING_TIMEOUT_S = 10
 
 
 def test_qdrant_url() -> str:
@@ -30,27 +29,25 @@ def qdrant_test_client(timeout: int = 60) -> QdrantClient:
                         transport=QdrantTransport())
 
 
-def _available() -> bool:
+def _ping() -> None:
+    client = qdrant_test_client()
     try:
-        client = qdrant_test_client(PING_TIMEOUT_S)
-        try:
-            client.get_collections()
-            return True
-        finally:
-            client.close()
-    except Exception:  # pylint: disable=broad-exception-caught
-        return False
+        client.get_collections()
+    finally:
+        client.close()
 
 
 class IntelQdrantTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        if not _available():
+        try:
+            _ping()
+        except Exception as error:  # pylint: disable=broad-exception-caught
             message = 'test Qdrant not reachable on ' + test_qdrant_url()
             if os.environ.get('INTEL_TEST_REQUIRE_QDRANT') == '1':
-                raise RuntimeError(message)
-            raise unittest.SkipTest(message)
+                raise RuntimeError(message) from error
+            raise unittest.SkipTest(message) from error
 
     def setUp(self):
         super().setUp()

@@ -18,7 +18,7 @@ from intel.store import find, get, insert_new, save_items
 
 from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
-from _mail_kit import ME, OPEN, OTHER, Mailbox, T, annotation, breaking, item, receivers, story
+from _mail_kit import ME, OPEN, OTHER, Mailbox, T, annotation, breaking, item, mailed, receivers, story
 
 CLOSE = datetime(2026, 12, 9, 22, 30)
 
@@ -61,7 +61,7 @@ class CollectTest(IntelDbTestCase):
             *(item(f'x:5{n}', 'e', f'late{n}', T - timedelta(days=9), summary='补抓的旧文', clustered_at=T)
               for n in range(9))])
         self.assertEqual([s.heading for s in collect(self.db, DEFAULTS, OPEN, CLOSE) if s.numbered],
-                         ['突发', '热门事件', '视频观点'])
+                         ['热门事件', '视频观点'])
         first, second = self.sections()['热门事件']
         self.assertEqual((first.title, first.meta, second.title), ('标题甲', '4 位作者', '美联储降息'))
         self.assertEqual(first.sources, (Link('Alice', 'https://x.com/alice/status/1'), Link('Carol'), Link('Erin')))
@@ -102,41 +102,40 @@ class CollectTest(IntelDbTestCase):
             item('x:8', 'b', 'dan', summary='新闻'), item('yt:v', 'b', '频道', title='视频', summary='视频摘要')])
         self.assertEqual(self.titles('热门事件'), [])
 
-    def test_a_breaking_event_is_listed_once_from_its_burst_on(self):
-        burst = T + timedelta(hours=3)
-        insert_new(self.db, [
-            story('1', 9, T - timedelta(days=2), burst, title_zh='降息'),
-            story('2', 0, burst, burst, merged_into='st_000000000001'), story('3', 2, title_zh='未确认'),
-            breaking('2', burst + timedelta(minutes=5), burst), breaking('1', burst + timedelta(minutes=9)), breaking('3')])
-        save_items(self.db, [item(f'x:8{n}', '1', who, at, text=text) for n, (who, at, text) in enumerate([
-            ('chat1', T, 'gold'), ('chat2', T + timedelta(hours=1), 'oil'), ('flash', burst, 'rate cut'),
-            ('wire', burst + timedelta(minutes=1), 'dollar falls')])])
-        greeting = annotation('圣诞快乐').model_copy(update={'market_relevant': False})
-        save_items(self.db, [item('x:90', '1', 'joker', burst).model_copy(update={'ann': greeting}),
-                             item('x:91', '1', 'echo', burst, text='yen soars', retweeted_id='x:82')])
-        early, cut_ = self.sections()['突发']
-        self.assertEqual((early.title, cut_.title), ('未确认', '降息'))
-        self.assertEqual([s.name for s in cut_.sources], ['Flash', 'Wire'])
-        self.assertEqual(self.titles('热门事件'), [])
+    def hot(self, *titles: str) -> None:
+        insert_new(self.db, [story(str(n), 3, title_zh=title) for n, title in enumerate(titles, 1)])
+        save_items(self.db, [item(f'x:{n}{who}', str(n), f'who{who}')
+                             for n in range(1, len(titles) + 1) for who in range(3)])
 
-    def test_a_breaking_event_never_stands_without_a_source(self):
-        noise = annotation('降息').model_copy(update={'market_relevant': False})
-        for name, post in (('older than the burst', item('rss:1', '1', '', T - timedelta(minutes=1), summary='降息')),
-                           ('found irrelevant later', item('rss:1', '1', '').model_copy(update={'ann': noise}))):
+    def test_an_event_that_was_mailed_is_no_top_story(self):
+        self.hot('降息', '金价', '原油')
+        insert_new(self.db, [story('9', 0, merged_into='st_000000000001')])
+        for name, alert, listed in (
+                ('mailed since the last report', breaking('1'), ['金价', '原油']),
+                ('mailed the day before', breaking('1', OPEN - timedelta(hours=40)), ['金价', '原油']),
+                ('merged since', breaking('9'), ['金价', '原油']),
+                ('only logged, as nobody gets mails', breaking('1', mailed_to=[], channels=['log']), ['金价', '原油']),
+                ('never sent', breaking('1', mailed_to=[], status='failed'), ['降息', '金价', '原油']),
+                ('only on Discord', breaking('1', mailed_to=[], channels=['discord']), ['降息', '金价', '原油'])):
             with self.subTest(name):
-                self.db.intel_story.delete_many({})
-                self.db.intel_item.delete_many({})
                 self.db.intel_alert.delete_many({})
-                insert_new(self.db, [story('1', 1), breaking('1')])
-                save_items(self.db, [post.model_copy(update={'url': 'https://wire.example.com/1'})])
-                block, = self.sections()['突发']
-                self.assertEqual((block.title, block.meta, block.sources),
-                                 ('降息', '1 位作者', (Link('feed', 'https://wire.example.com/1'),)))
+                insert_new(self.db, [alert])
+                self.assertCountEqual(self.titles('热门事件'), listed)
 
-    def test_a_breaking_event_without_known_words_in_its_title_is_no_top_story_too(self):
+    def test_an_event_that_a_digest_told_is_no_top_story(self):
+        self.hot('特朗普称几乎所有芯片产自台湾', '布伦特原油收于90美元')
+        told = '芯片言论：19:27 特朗普称几乎所有芯片都产自台湾，台湾外交部批评。\n比特币：18:47 比特币升破4.9万美元。'
+        for fields, listed in (({'body': told}, ['布伦特原油收于90美元']),
+                               ({'body': told, 'mailed_to': [], 'status': 'failed'},
+                                ['布伦特原油收于90美元', '特朗普称几乎所有芯片产自台湾'])):
+            self.db.intel_alert.delete_many({})
+            insert_new(self.db, [mailed('d', kind=AlertKind.DIGEST, **fields)])
+            self.assertCountEqual(self.titles('热门事件'), listed)
+
+    def test_a_mailed_event_without_known_words_in_its_title_is_no_top_story_too(self):
         insert_new(self.db, [story('1', 3, title_zh='🔥'), breaking('1')])
         save_items(self.db, [item(f'x:{n}', '1', f'who{n}') for n in range(3)])
-        self.assertEqual((self.titles('突发'), self.titles('热门事件')), (['🔥'], []))
+        self.assertEqual(self.titles('热门事件'), [])
 
     def test_an_event_that_fell_into_two_stories_is_listed_once(self):
         insert_new(self.db, [story('1', 3, title_zh='美国对古巴发动精确打击'), breaking('1'),
@@ -174,18 +173,10 @@ class CollectTest(IntelDbTestCase):
                          ('视频甲', '频道 · 12-09', '长摘要', (), said))
         self.assertEqual((short.title, short.why, short.points), ('视频乙', '注释摘要', ()))
 
-    def test_of_many_alerts_a_merged_event_costs_no_other_its_place(self):
-        insert_new(self.db, [story('1', 3, title_zh='甲'), story('2', 3, title_zh='乙'),
-                             story('3', 0, merged_into='st_000000000002'), breaking('1', T),
-                             *(breaking(n, T + timedelta(minutes=int(n))) for n in '23')])
-        with mock.patch.object(brief, 'MAX_BREAKING', 2):
-            self.assertEqual(self.titles('突发'), ['甲', '乙'])
-
 
     def test_of_too_many_the_newest_are_shown_and_of_equal_stories_the_one_with_more_posts(self):
         later = T + timedelta(hours=1)
         insert_new(self.db, [
-            story('1', 3, title_zh='早'), breaking('1'), story('2', 3, title_zh='晚'), breaking('2', later),
             story('3', 3, title_zh='少'), story('4', 3, title_zh='多'),
             *(YoutubeVideo(video_id=name, channel_id='UCx', title=name, published_at=at, summarized_at=later,
                            url=f'https://www.youtube.com/watch?v={name}', summary_zh='摘要')
@@ -193,15 +184,15 @@ class CollectTest(IntelDbTestCase):
         newest = annotation('注释').model_copy(update={'annotated_at': later + timedelta(hours=1)})
         save_items(self.db, [item('yt:short', title='short').model_copy(update={'ann': newest}),
                              *(item(f'x:{s}{n}', s, f'who{n % 3}') for s, posts in (('3', 3), ('4', 9)) for n in range(posts))])
-        with mock.patch.multiple(brief, MAX_BREAKING=1, MAX_TOP_STORIES=1):
-            self.assertEqual((self.titles('突发'), self.titles('热门事件')), (['晚'], ['多']))
+        with mock.patch.object(brief, 'MAX_TOP_STORIES', 1):
+            self.assertEqual(self.titles('热门事件'), ['多'])
         for limit in (3, 1):
             self.assertEqual(list(brief.recent_videos(self.db, OPEN, CLOSE, limit)),
                              ['short', 'new:full', 'old:full'][:limit])
 
 
 class NarrativeTest(unittest.TestCase):
-    SECTIONS = [Section('突发', numbered=True),
+    SECTIONS = [Section('视频观点', numbered=True),
                 Section('热门事件', (Block('Oklo 与云厂商签署二十年购电协议。', meta='3 位作者', points=('首座反应堆提前',),
                                      sources=(Link('CNN', 'https://a.example.com'),)),
                                  Block('金价新高', points=('央行买入',), facts=('只给模型',))), numbered=True),
@@ -252,7 +243,7 @@ class NarrativeTest(unittest.TestCase):
         blank = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': []}}]}})
         for client in (brief_llm(available=False), brief_llm(refuse=['brief']), blank, Broken()):
             self.assertEqual(retell('h', self.SECTIONS, client), (self.SECTIONS, False))
-        self.assertEqual(retell('h', [Section('突发')], Broken()), ([Section('突发')], True))
+        self.assertEqual(retell('h', [Section('空')], Broken()), ([Section('空')], True))
 
 
 class SendBriefTest(IntelDbTestCase):
@@ -346,6 +337,40 @@ class SendBriefTest(IntelDbTestCase):
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
+
+    def premarket(self, mailbox, now, to=(ME,)):
+        with receivers(*to):
+            return run_brief('premarket', self.db, DEFAULTS, brief_llm(available=False), mailbox, now)
+
+    def more_posts(self, at):
+        insert_new(self.db, [story('b', 3, title_zh='金价')])
+        save_items(self.db, [item(f'x:{at:%d%H%M}{s}{n}', s, f'who{n}', at) for s in 'ab' for n in range(3)])
+
+    def test_an_event_of_an_earlier_brief_is_not_listed_again(self):
+        morning, mailbox = datetime(2026, 12, 10, 13, 30), Mailbox()
+        self.close(mailbox, client=brief_llm(available=False))
+        self.more_posts(morning - timedelta(hours=1))
+        self.premarket(mailbox, morning)
+        evening, brief_ = (mail[2] for mail in mailbox.sent)
+        self.assertIn('核电', evening)
+        self.assertIn('1. 金价', brief_)
+        self.assertNotIn('核电', brief_)
+        self.assertEqual([b.story_ids for b in find(self.db, Brief, {}, sort=[('created_at', 1)])],
+                         [['st_00000000000a'], ['st_00000000000b']])
+
+    def test_an_event_of_a_brief_that_nobody_got_is_listed(self):
+        mailbox = Mailbox()
+        self.close(Mailbox(ME), client=brief_llm(available=False))
+        for morning in (datetime(2026, 12, 10, 13, 30), datetime(2026, 12, 11, 13, 30)):
+            self.more_posts(morning - timedelta(hours=1))
+            self.premarket(mailbox, morning)
+        self.assertEqual(['核电' in mail[2] for mail in mailbox.sent], [True, False])
+
+    def test_the_second_attempt_of_a_brief_lists_the_same_events(self):
+        mailbox = Mailbox(OTHER)
+        for minutes in (0, 30):
+            self.close(mailbox, CLOSE + timedelta(minutes=minutes), (ME, OTHER), brief_llm(available=False))
+        self.assertEqual([('核电' in text) for _, _, text, _ in mailbox.sent], [True] * 3)
 
     def test_the_premarket_brief_starts_where_the_close_mail_ended(self):
         def start(day=date(2026, 12, 10)):

@@ -1,6 +1,6 @@
 # Intel: remaining work (2026-12-28)
 
-`miner-intel` runs in production from `5bbd2b97fa` since 2026-12-28 17:12 ET.
+`miner-intel` runs in production from `35a0c0f834` since 2026-12-28 20:42 ET.
 
 ## Next
 1. R2: the intel endpoints of MinerService and MinerMCP (owner approval).
@@ -22,7 +22,12 @@
   losing it.
 - After a crash between a breaking alert and the flag on its story, the alert is labelled unconfirmed.
 - One mail per event: the updates at 6, 12 and 24 authors and for related stories are gone since 2026-12-28, because the
-  owner found the mails repeat. Later developments are in the briefs. A post is in one brief only.
+  owner found the mails repeat. A brief lists no event that a breaking mail, a digest or an earlier brief told in the
+  48 hours before it, so later developments are in the digests and in the summary of the day only.
+- An event that was told by a digest is known by its words, because the rows of a digest name no story. The same event in
+  other words can come again: gold after the strike on Cuba shared a third of the words on 2026-12-28.
+- The basket of a theme holds the tickers that at least two and 15 % of its stories name. Chosen on the seven themes of
+  2026-12-28: Cuba loses COIN, MU, NVDA and NYT, the chip export bills keep NVDA and lose ASML. Check it with more themes.
 - Posts count as the same news when they share a quarter of the words of the shorter one. On 1,023 pairs of real
   summaries this finds 88 % of the repeats and wrongly drops 15 % of the pairs of different news. A contradiction with
   the same words ("raises" / "cuts") is dropped too.

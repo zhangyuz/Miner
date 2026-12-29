@@ -77,7 +77,8 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
     if summary:
         sections = [summary, *(s for s in sections if not s.boxed)]
     rendered = render(heading, window_zh(start, now), sections, f'brief:{kind}:{day}')
-    upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text))
+    upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text,
+                     story_ids=[b.ref for s in sections for b in s.blocks if b.ref]))
     mail_once(db, Alert(alert_id=aid, kind=AlertKind.BRIEF, ref_id=f'{kind}:{day}', created_at=now), rendered, sender,
               result)
     return result

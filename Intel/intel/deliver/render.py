@@ -48,6 +48,7 @@ class Block:
     sources: tuple[Link, ...] = ()
     points: tuple[str, ...] = ()
     facts: tuple[str, ...] = ()
+    ref: str = ''
 
     def __post_init__(self):
         object.__setattr__(self, 'url', safe_url(self.url))

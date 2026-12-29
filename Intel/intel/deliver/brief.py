@@ -12,8 +12,8 @@ from intel.contracts import (Alert, AlertKind, Call, Direction, Item, ItemKind, 
                              ThemeMetric, ThemeStage, ThemeStatus, VideoView, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut, repeats, time_et
+from intel.deliver.told import mailed, told_briefs, told_digests, told_events
 from intel.market_time import new_york
-from intel.process.breaking import event_posts
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
@@ -21,7 +21,6 @@ from intel.scoring.scores import reasons
 from intel.sources import author_names
 from intel.store import find, get, survivor
 
-MAX_BREAKING = 10
 MAX_TOP_STORIES = 10
 MIN_STORY_AUTHORS = 2
 SAME_EVENT_OVERLAP = 0.5
@@ -80,17 +79,16 @@ def story_block(db: Database, story: Story, items: Sequence[Item]) -> Block:
     statements = distinct(items, item_text, said=[title, story.breaking_reason])[:ITEMS_PER_STORY]
     return Block(title, why=cut(story.breaking_reason, TEXT_CHARS), meta=f'{_authors(items)} 位作者',
                  tickers=shared_tickers(items), sources=tuple(Link(names[i.item_id], i.url) for i in writers),
-                 points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements))
+                 points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements), ref=story.story_id)
 
 
-def breaking_events(db: Database, start: datetime, end: datetime) -> list[tuple[Alert, Story]]:
-    out: dict[str, tuple[Alert, Story]] = {}
-    for alert in find(db, Alert, {'kind': AlertKind.BREAKING.value, 'created_at': {'$gte': start, '$lt': end}},
-                      sort=[('created_at', 1)]):
-        story = survivor(db, Story, story_id=alert.ref_id)
-        if story:
-            out.setdefault(story.story_id, (alert, story))
-    return list(out.values())[-MAX_BREAKING:]
+def _told_before(db: Database, start: datetime, end: datetime) -> tuple[set[str], list[str]]:
+    mails = [a for a in find(db, Alert, {'created_at': {'$gte': start - LOOKBACK, '$lt': end}})
+             if mailed(a) and (a.kind != AlertKind.BRIEF or a.created_at <= start)]
+    listed = (survivor(db, Story, story_id=ref) for brief in told_briefs(db, mails) for ref in brief.story_ids)
+    stories = [*told_events(db, mails), *filter(None, listed)]
+    lines = [line for body in told_digests(mails) for line in body.splitlines()]
+    return {s.story_id for s in stories}, [*(story_title(s, story_items(db, s.story_id)) for s in stories), *lines]
 
 
 def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Story, list[Item]]]:
@@ -105,19 +103,17 @@ def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Sto
     return [(s, by_story[s.story_id]) for s in found]
 
 
-def story_sections(db: Database, start: datetime, end: datetime) -> list[Section]:
-    found = breaking_events(db, start, end)
-    listed = {s.story_id for _, s in found}
-    breaking = [story_block(db, s, event_posts(alert, story_items(db, s.story_id))) for alert, s in found]
+def story_section(db: Database, start: datetime, end: datetime) -> Section:
+    told, said = _told_before(db, start, end)
     top: list[Block] = []
     for story, items in _top_stories(db, start, end):
         if len(top) == MAX_TOP_STORIES:
             break
-        told = repeats(story_title(story, items), (b.title for b in (*breaking, *top)), SAME_EVENT_OVERLAP)
-        if story.story_id not in listed and not told:
+        title = story_title(story, items)
+        if story.story_id not in told and not repeats(title, said, SAME_EVENT_OVERLAP):
             top.append(story_block(db, story, items))
-    return [Section('突发', tuple(breaking), numbered=True),
-            Section('热门事件', tuple(top), note='按讨论人数', numbered=True)]
+            said.append(title)
+    return Section('热门事件', tuple(top), note='按讨论人数，已发过邮件的不再列', numbered=True)
 
 
 def _video_block(title: str, channel: str, at: datetime, summary: str, url: str, views: Sequence[VideoView] = (),
@@ -237,5 +233,5 @@ def calls_section(db: Database, start: datetime, end: datetime) -> list[Section]
 
 def collect(db: Database, settings: IntelSettings, start: datetime, end: datetime) -> list[Section]:
     videos, points = video_sections(db, start, end)
-    return [*story_sections(db, start, end), *theme_sections(db, settings, end), videos,
+    return [story_section(db, start, end), *theme_sections(db, settings, end), videos,
             *calls_section(db, start, end), points]

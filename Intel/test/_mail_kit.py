@@ -34,10 +34,13 @@ def story(n: str, authors: int, first=T, last=T, **fields) -> Story:
                     'author_count': authors, 'source_kinds': ['x_account'], **fields})
 
 
-def breaking(n: str, at=T, since=None) -> Alert:
-    ref = f'st_{n:0>12}'
-    return Alert(alert_id=alert_id(AlertKind.BREAKING, ref), kind=AlertKind.BREAKING, ref_id=ref, created_at=at,
-                 since=since or at)
+def mailed(ref: str, at=T, kind=AlertKind.BREAKING, **fields) -> Alert:
+    return Alert(**{'alert_id': alert_id(kind, ref), 'kind': kind, 'ref_id': ref, 'created_at': at,
+                    'mailed_to': ['me'], **fields})
+
+
+def breaking(n: str, at=T, **fields) -> Alert:
+    return mailed(f'st_{n:0>12}', at, **fields)
 
 
 def payload(items=(), **fields) -> BreakingPayload:

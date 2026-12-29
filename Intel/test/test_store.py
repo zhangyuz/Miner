@@ -8,9 +8,10 @@ from unittest import mock
 from pymongo.errors import DuplicateKeyError
 
 from intel.contracts import (Alert, Annotation, BasketMember, Brief, Call, Item, LlmUsage, Source,
-                             StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo, new_theme_id)
+                             StageState, Story, Theme, ThemeMetric, XAuthor, YoutubeVideo)
 from intel.store import (find, get, increment, insert_new, save_items,
                          set_fields, upsert)
+from intel.themes.discover import new_theme_id
 
 from _intel_testdb import IntelDbTestCase, test_mongo_uri
 

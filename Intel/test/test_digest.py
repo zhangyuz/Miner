@@ -84,6 +84,7 @@ class DigestTest(NewsTestCase):
     def test_which_mails_restart_the_hour(self):
         for restarts, fields in (
                 (True, {'kind': AlertKind.BREAKING}), (True, {'kind': AlertKind.BRIEF}),
+                (True, {'kind': AlertKind.BRIEF, 'ref': 'premarket:2026-12-09'}),
                 (True, {'kind': AlertKind.DIGEST, 'channels': ['log'], 'mailed_to': []}),
                 (True, {'kind': AlertKind.BREAKING, 'status': 'failed', 'channels': []}),
                 (True, {'at': SINCE - 5 * MINUTE, 'sent_at': NOW - 50 * MINUTE}),
@@ -123,6 +124,19 @@ class DigestTest(NewsTestCase):
         self.news('刚读到', at=SINCE - 2 * MINUTE, **late)
         self.news('旧帖', at=SINCE - HOUR - MINUTE, **late)
         self.assertEqual(self.read()[1], ['1 位作者：13:51 有了进展', '1 位作者：12:58 刚读到'])
+
+    def test_news_before_a_brief_without_a_summary_of_the_day_is_told_after_it(self):
+        self.mailed(NOW - 3 * HOUR, AlertKind.DIGEST, 'd')
+        self.news('驱逐舰被击中', at=NOW - 2 * HOUR, ann={'annotated_at': NOW - 2 * HOUR})
+        self.news('降息')
+        early, late = '1 位作者：12:00 驱逐舰被击中', '1 位作者：13:55 降息'
+        for kind, news, since in (('close', [late], '13:00'), ('premarket', [late, early], '11:00')):
+            with self.subTest(kind):
+                self.db.intel_alert.delete_many({'kind': {'$ne': 'digest'}})
+                self.db.intel_alert.delete_many({'created_at': NOW})
+                self.mailed(kind=AlertKind.BRIEF, ref=f'{kind}:2026-12-09')
+                self.assertCountEqual(self.read()[1], news)
+                self.assertIn(f'今天 {since} 至今天 14:00', self.text())
 
     def test_after_the_night_a_time_of_yesterday_has_its_date(self):
         now = datetime(2026, 12, 9, 11)

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
@@ -129,10 +128,6 @@ Symbol = Annotated[str, AfterValidator(_symbol)]
 TradeDate = Annotated[str, Field(pattern=r'^\d{8}$')]
 ThemeId = Annotated[str, Field(pattern=r'^th_[0-9a-f]{12}$')]
 StoryId = Annotated[str, Field(pattern=r'^st_[0-9a-f]{12}$')]
-
-
-def new_theme_id() -> str:
-    return f'th_{uuid.uuid4().hex[:12]}'
 
 
 def alert_id(kind: str, ref_id: str) -> str:
@@ -425,6 +420,7 @@ class Brief(Contract):
     created_at: UtcDatetime
     subject: str
     text: str
+    story_ids: list[StoryId] = []
 
 
 class AlertUpdate(Contract):

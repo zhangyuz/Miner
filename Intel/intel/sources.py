@@ -22,6 +22,22 @@ _IDENT = {
     SourceKind.RSS: (re.compile(r'[a-z0-9_-]{1,64}'), 'a slug of [a-z0-9_-]'),
 }
 NAMELESS = 'X 用户'
+_PUBLISHERS = {
+    'bloomberg': ('bloomberg.com', 'business', 'markets', 'bloomberglive'),
+    'reuters': ('reuters.com', 'reutersbiz'),
+    'wsj': ('wsj.com', 'wsjmarkets', 'chinesewsj'),
+    'cnbc': ('cnbc.com', 'cnbcnow'),
+    'marketwatch': ('marketwatch.com',),
+    'ft': ('ft.com', 'financialtimes', 'ftchina', 'ftchinese'),
+    'nytimes': ('nytimes.com', 'nytchinese'),
+    'federalreserve': ('federalreserve.gov',),
+    'whitehouse': ('whitehouse.gov',),
+    'secgov': ('sec.gov',),
+    'us_fda': ('fda.gov',),
+    'ustraderep': ('ustr.gov',),
+    'bea_news': ('bea.gov',),
+}
+PUBLISHER_OF = {account: publisher for publisher, accounts in _PUBLISHERS.items() for account in accounts}
 _CANONICAL = re.compile(
     r'<link[^>]*rel="canonical"[^>]*href="[^"]*/channel/(UC[A-Za-z0-9_-]{22})"')
 

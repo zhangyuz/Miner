@@ -41,18 +41,17 @@ class NewsTestCase(IntelDbTestCase):
 
     def news(self, said: str, *authors: str, at=NOW - timedelta(minutes=5), kind='x', title='', ann=None, **fields):
         story_id = f'st_{self.count:0>12}'
-        fields = {'story_id': story_id, **fields}
+        fields = {'story_id': story_id, 'fetched_at': at, 'clustered_at': at, **fields}
         for author in authors or ['who']:
             self.count += 1
             annotation = Annotation.model_validate({
                 'lang': 'en', 'market_relevant': True, 'event_type': 'other', 'stance': 'neutral', 'is_fact': True,
                 'breaking_candidate': False, 'summary_zh': said, 'model': 'fake', 'annotated_at': at, **(ann or {})})
             save_items(self.db, [Item(item_id=f'{kind}:{self.count}', kind=KINDS[kind], source_key=f'{kind}:feed',
-                                      author=author, published_at=at, fetched_at=at, clustered_at=at, text='text',
-                                      ann=annotation, **fields)])
+                                      author=author, published_at=at, text='text', ann=annotation, **fields)])
         insert_new(self.db, [Story(story_id=story_id, first_seen=at, last_seen=at, item_count=len(authors) or 1,
                                    author_count=len(authors) or 1, source_kinds=['x_account'], title_zh=title)])
-        return story_id
+        return fields['story_id']
 
 
 class CollectTest(NewsTestCase):

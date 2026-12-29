@@ -191,8 +191,9 @@ class WhatTest(DigestTestCase):
             '  - 13:20 开始', '  - 13:55 达成协议', '',
             '【其他新闻 2】各 1 家报道，按类别', '宏观', '- 13:20 不涨 · 华尔街日报 https://x.example.com/3', '公司',
             '- 13:51 涨跌互现 · CNBC', '',
+            '【持续发酵 1】已报过，仍有 2 家以上在报道，列出最新一条', '升温', '- 13:55 戊 · 1 小时 2 家 · 路透', '',
             '【今日总结】12月9日 00:00–14:00（美东时间）', '- 宏观：美联储紧急降息50基点。', '- 芯片：英伟达下跌。', '',
-            '已报过、暂无新进展：旧闻（1 小时 2 家）；琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
+            '已报过、暂无新进展：琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
         alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
             '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
@@ -219,6 +220,22 @@ class WhatTest(DigestTestCase):
         self.assertIn('【热门 1】', self.text())
         self.assertIn('1 小时 3 家 · 24 小时 3 家', self.text())
         self.assertNotIn('又一次', self.text())
+
+    def test_a_hot_event_called_repeated_is_listed_with_its_latest_report(self):
+        self.mailed()
+        self.news('地震', 'a', 'b')
+        breach = self.news('谷歌数据外泄', 'a', 'b', at=NOW - 9 * MINUTE)
+        self.news('降雨', at=NOW - 8 * MINUTE)
+        self.news('谷歌两款模型代码被盗。或影响股价。', 'c', at=NOW - 7 * MINUTE, story_id=breach, tickers=['GOOGL'],
+                  url='https://x.example.com/2')
+        self.run_round(llm(line('外泄', 1, repeated=True), line('地震了', 2, repeated=True), line('下雨', 3)))
+        listed = self.text().split('【持续发酵 2】')[1].split('\n\n')[0]
+        self.assertEqual(listed.splitlines()[1:], [
+            '热门', '- 13:53 谷歌两款模型代码被盗 $GOOGL · 1 小时 3 家 · X 用户 https://x.example.com/2',
+            '升温', '- 13:55 地震 · 1 小时 2 家 · X 用户'])
+        self.assertNotIn('暂无新进展', self.text())
+        self.assertIn(' · 1 个事件 · ', self.text())
+        self.assertEqual(get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00').body, '下雨')
 
     def test_an_event_that_the_answer_leaves_out_is_added(self):
         self.mailed()

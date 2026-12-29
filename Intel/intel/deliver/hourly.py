@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
@@ -155,16 +155,25 @@ def _line(entry: Entry, names: Mapping[str, str]) -> Block:
                  sources=(Link(names[newest.item_id], newest.url),), group=entry.category)
 
 
+def _still_hot(entry: Entry, heading: str, names: Mapping[str, str]) -> Block:
+    line = _line(entry, names)
+    return replace(line, title=_as_annotated(entry.event).headline, group=heading,
+                   meta=' · '.join(filter(None, [f'1 小时 {entry.event.heat} 家', line.meta])))
+
+
 def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[Section]:
-    of_level = {level: [e for e in entries if e.event.level is level] for level in Level}
+    of_level = {level: [e for e in entries if e.event.level is level and not e.repeated] for level in Level}
+    still_hot = tuple(_still_hot(e, heading, names) for level, heading, _ in _CARDS for e in entries
+                      if e.event.level is level and e.repeated)
     order = list(Category)
     lines = sorted(of_level[Level.LOW], key=lambda e: order.index(e.category))
     return [*(Section(f'{heading} {len(of_level[level])}', tuple(_card(e, names) for e in of_level[level]), note,
                       cards=heading) for level, heading, note in _CARDS),
-            Section(f'其他新闻 {len(lines)}', tuple(_line(e, names) for e in lines), '各 1 家报道，按类别', lines=True)]
+            Section(f'其他新闻 {len(lines)}', tuple(_line(e, names) for e in lines), '各 1 家报道，按类别', lines=True),
+            Section(f'持续发酵 {len(still_hot)}', still_hot, f'已报过，仍有 {RISING_HEAT} 家以上在报道，列出最新一条',
+                    lines=True)]
 
 
 def repeated_note(entries: Sequence[Entry]) -> str:
-    def named(entry: Entry) -> str:
-        return entry.headline + (f'（1 小时 {entry.event.heat} 家）' if entry.event.level > Level.LOW else '')
-    return f'已报过、暂无新进展：{"；".join(map(named, entries))}' if entries else ''
+    quiet = [e.headline for e in entries if e.repeated and e.event.level is Level.LOW]
+    return f'已报过、暂无新进展：{"；".join(quiet)}' if quiet else ''

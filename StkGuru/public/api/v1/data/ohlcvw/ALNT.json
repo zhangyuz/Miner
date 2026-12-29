@@ -7488,5 +7488,15 @@
     "close": 81.51000213623047,
     "volume": 45500.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ALNT",
+    "open": 81.0,
+    "high": 81.907699585,
+    "low": 79.7399978638,
+    "close": 81.3300018311,
+    "volume": 115052.0,
+    "wedge_status": "none"
   }
 ]

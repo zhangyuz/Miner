@@ -7488,5 +7488,15 @@
     "close": 29.239999771118164,
     "volume": 870800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "HOG",
+    "open": 29.0,
+    "high": 30.3276996613,
+    "low": 29.0,
+    "close": 30.1399993896,
+    "volume": 1592955.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 31.0,
     "volume": 395700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "PRCT",
+    "open": 31.2099990845,
+    "high": 31.2099990845,
+    "low": 30.3500003815,
+    "close": 30.4300003052,
+    "volume": 385612.0,
+    "wedge_status": "none"
   }
 ]

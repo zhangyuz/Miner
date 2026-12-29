@@ -7488,5 +7488,15 @@
     "close": 56.5,
     "volume": 676100.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "CART",
+    "open": 56.5,
+    "high": 56.5999984741,
+    "low": 56.2449989319,
+    "close": 56.3499984741,
+    "volume": 899683.0,
+    "wedge_status": "none"
   }
 ]

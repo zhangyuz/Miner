@@ -7488,5 +7488,15 @@
     "close": 56.91999816894531,
     "volume": 84100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "LMB",
+    "open": 56.6199989319,
+    "high": 57.0,
+    "low": 52.7999992371,
+    "close": 55.6100006104,
+    "volume": 69100.0,
+    "wedge_status": "drop"
   }
 ]

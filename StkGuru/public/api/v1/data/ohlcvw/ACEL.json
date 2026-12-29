@@ -7488,5 +7488,15 @@
     "close": 13.25,
     "volume": 79300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ACEL",
+    "open": 13.1499996185,
+    "high": 13.3800001144,
+    "low": 13.154999733,
+    "close": 13.2600002289,
+    "volume": 267853.0,
+    "wedge_status": "pop"
   }
 ]

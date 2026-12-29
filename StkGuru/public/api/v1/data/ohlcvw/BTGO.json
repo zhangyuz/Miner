@@ -1908,5 +1908,15 @@
     "close": 3.75,
     "volume": 1129000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "BTGO",
+    "open": 3.6900000572,
+    "high": 3.8099000454,
+    "low": 3.6600000858,
+    "close": 3.6800000668,
+    "volume": 1458977.0,
+    "wedge_status": "none"
   }
 ]

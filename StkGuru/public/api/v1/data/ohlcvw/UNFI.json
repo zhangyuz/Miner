@@ -7488,5 +7488,15 @@
     "close": 54.54999923706055,
     "volume": 141300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "UNFI",
+    "open": 54.5499992371,
+    "high": 54.9768981934,
+    "low": 53.8800010681,
+    "close": 54.25,
+    "volume": 270409.0,
+    "wedge_status": "none"
   }
 ]

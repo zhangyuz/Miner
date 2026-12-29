@@ -7488,5 +7488,15 @@
     "close": 4.739999771118164,
     "volume": 546400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "XPOF",
+    "open": 4.6799998283,
+    "high": 4.7199997902,
+    "low": 4.4650001526,
+    "close": 4.5,
+    "volume": 230718.0,
+    "wedge_status": "drop"
   }
 ]

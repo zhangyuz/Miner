@@ -7488,5 +7488,15 @@
     "close": 11.130000114440918,
     "volume": 51600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ASUR",
+    "open": 11.1999998093,
+    "high": 12.0,
+    "low": 10.7910003662,
+    "close": 10.8500003815,
+    "volume": 128993.0,
+    "wedge_status": "drop"
   }
 ]

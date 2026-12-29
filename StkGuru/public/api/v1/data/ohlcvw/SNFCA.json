@@ -7488,5 +7488,15 @@
     "close": 8.539999961853027,
     "volume": 17700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SNFCA",
+    "open": 8.4849996567,
+    "high": 8.6300001144,
+    "low": 8.4849996567,
+    "close": 8.5600004196,
+    "volume": 29029.0,
+    "wedge_status": "none"
   }
 ]

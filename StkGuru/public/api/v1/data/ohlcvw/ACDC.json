@@ -7488,5 +7488,15 @@
     "close": 3.5299999713897705,
     "volume": 524200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ACDC",
+    "open": 3.5,
+    "high": 3.7899999619,
+    "low": 3.5,
+    "close": 3.7699999809,
+    "volume": 1224260.0,
+    "wedge_status": "none"
   }
 ]

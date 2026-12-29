@@ -7488,5 +7488,15 @@
     "close": 667.25,
     "volume": 135500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "TDY",
+    "open": 668.0,
+    "high": 685.0,
+    "low": 663.6099853516,
+    "close": 666.700012207,
+    "volume": 187096.0,
+    "wedge_status": "none"
   }
 ]

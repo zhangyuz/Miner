@@ -7488,5 +7488,15 @@
     "close": 41.779998779296875,
     "volume": 38300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "EQBK",
+    "open": 41.8100013733,
+    "high": 42.0,
+    "low": 41.4124984741,
+    "close": 41.7000007629,
+    "volume": 78795.0,
+    "wedge_status": "none"
   }
 ]

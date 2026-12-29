@@ -7488,5 +7488,15 @@
     "close": 10.0,
     "volume": 2335800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ADT",
+    "open": 9.9899997711,
+    "high": 9.9899997711,
+    "low": 9.970000267,
+    "close": 9.970000267,
+    "volume": 3351469.0,
+    "wedge_status": "none"
   }
 ]

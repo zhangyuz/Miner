@@ -6258,5 +6258,15 @@
     "close": 61.75,
     "volume": 362200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "MRX",
+    "open": 61.5900001526,
+    "high": 63.0,
+    "low": 61.2649993896,
+    "close": 61.9399986267,
+    "volume": 333276.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 37.70000076293945,
     "volume": 895500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "AXTA",
+    "open": 37.5800018311,
+    "high": 37.8300018311,
+    "low": 37.5,
+    "close": 37.7299995422,
+    "volume": 815386.0,
+    "wedge_status": "none"
   }
 ]

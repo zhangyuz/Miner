@@ -7488,5 +7488,15 @@
     "close": 2.0799999237060547,
     "volume": 897300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "CTMX",
+    "open": 2.0599999428,
+    "high": 2.0899999142,
+    "low": 2.0,
+    "close": 2.0099999905,
+    "volume": 2480070.0,
+    "wedge_status": "none"
   }
 ]

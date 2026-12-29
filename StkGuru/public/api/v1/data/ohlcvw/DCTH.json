@@ -7488,5 +7488,15 @@
     "close": 20.219999313354492,
     "volume": 300700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "DCTH",
+    "open": 20.1399993896,
+    "high": 20.5,
+    "low": 19.4011993408,
+    "close": 19.6000003815,
+    "volume": 374179.0,
+    "wedge_status": "drop"
   }
 ]

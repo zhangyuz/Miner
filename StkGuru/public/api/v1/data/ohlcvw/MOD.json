@@ -7488,5 +7488,15 @@
     "close": 252.47999572753906,
     "volume": 539800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "MOD",
+    "open": 253.25,
+    "high": 253.75,
+    "low": 252.9700012207,
+    "close": 253.75,
+    "volume": 789110.0,
+    "wedge_status": "none"
   }
 ]

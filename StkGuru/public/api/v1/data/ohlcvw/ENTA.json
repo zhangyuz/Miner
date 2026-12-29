@@ -7488,5 +7488,15 @@
     "close": 8.8100004196167,
     "volume": 44300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ENTA",
+    "open": 8.7700004578,
+    "high": 8.8699998856,
+    "low": 8.404999733,
+    "close": 8.4799995422,
+    "volume": 153242.0,
+    "wedge_status": "none"
   }
 ]

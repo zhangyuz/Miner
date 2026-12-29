@@ -7488,5 +7488,15 @@
     "close": 2.4600000381469727,
     "volume": 2069100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "UROY",
+    "open": 2.4100000858,
+    "high": 2.5299999714,
+    "low": 2.3900001049,
+    "close": 2.5,
+    "volume": 4275312.0,
+    "wedge_status": "none"
   }
 ]

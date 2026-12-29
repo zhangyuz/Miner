@@ -7488,5 +7488,15 @@
     "close": 56.130001068115234,
     "volume": 99300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "TGLS",
+    "open": 55.9900016785,
+    "high": 56.5,
+    "low": 54.6100006104,
+    "close": 55.0400009155,
+    "volume": 210268.0,
+    "wedge_status": "none"
   }
 ]

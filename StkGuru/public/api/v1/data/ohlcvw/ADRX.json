@@ -198,5 +198,15 @@
     "close": 14.59000015258789,
     "volume": 184200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ADRX",
+    "open": 14.5,
+    "high": 14.8699998856,
+    "low": 14.0,
+    "close": 14.1099996567,
+    "volume": 715673.0,
+    "wedge_status": "none"
   }
 ]

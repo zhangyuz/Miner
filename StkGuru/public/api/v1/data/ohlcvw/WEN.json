@@ -7488,5 +7488,15 @@
     "close": 9.710000038146973,
     "volume": 2633800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "WEN",
+    "open": 9.6300001144,
+    "high": 9.7049999237,
+    "low": 9.5,
+    "close": 9.6099996567,
+    "volume": 6266638.0,
+    "wedge_status": "none"
   }
 ]

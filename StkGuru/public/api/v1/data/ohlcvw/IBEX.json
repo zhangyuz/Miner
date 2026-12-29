@@ -7488,5 +7488,15 @@
     "close": 61.18000030517578,
     "volume": 17500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "IBEX",
+    "open": 61.2700004578,
+    "high": 61.9399986267,
+    "low": 60.5,
+    "close": 60.8300018311,
+    "volume": 60656.0,
+    "wedge_status": "none"
   }
 ]

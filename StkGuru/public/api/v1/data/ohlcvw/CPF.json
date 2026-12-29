@@ -7488,5 +7488,15 @@
     "close": 32.75,
     "volume": 79800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "CPF",
+    "open": 32.7299995422,
+    "high": 33.0999984741,
+    "low": 32.6500015259,
+    "close": 32.9399986267,
+    "volume": 120678.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 190.0399932861328,
     "volume": 554100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "MTZ",
+    "open": 191.5,
+    "high": 199.0,
+    "low": 191.8500061035,
+    "close": 193.7599945068,
+    "volume": 1483066.0,
+    "wedge_status": "none"
   }
 ]

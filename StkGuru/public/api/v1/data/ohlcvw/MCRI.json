@@ -7488,5 +7488,15 @@
     "close": 105.0,
     "volume": 26100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "MCRI",
+    "open": 104.8899993896,
+    "high": 105.25,
+    "low": 104.4599990845,
+    "close": 105.1600036621,
+    "volume": 64576.0,
+    "wedge_status": "none"
   }
 ]

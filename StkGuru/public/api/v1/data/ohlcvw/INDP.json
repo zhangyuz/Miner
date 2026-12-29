@@ -7488,5 +7488,15 @@
     "close": 3.450000047683716,
     "volume": 296300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "INDP",
+    "open": 3.4100000858,
+    "high": 3.5,
+    "low": 2.9900999069,
+    "close": 3.0199999809,
+    "volume": 487008.0,
+    "wedge_status": "none"
   }
 ]

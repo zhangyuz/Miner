@@ -5958,5 +5958,15 @@
     "close": 22.75,
     "volume": 134100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "RAPP",
+    "open": 22.5,
+    "high": 22.75,
+    "low": 22.0650005341,
+    "close": 22.3199996948,
+    "volume": 267589.0,
+    "wedge_status": "none"
   }
 ]

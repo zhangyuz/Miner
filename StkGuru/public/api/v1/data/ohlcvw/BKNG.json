@@ -7488,5 +7488,15 @@
     "close": 153.0,
     "volume": 2105900.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "BKNG",
+    "open": 152.2149963379,
+    "high": 152.4199981689,
+    "low": 150.25,
+    "close": 151.5800018311,
+    "volume": 3040976.0,
+    "wedge_status": "none"
   }
 ]

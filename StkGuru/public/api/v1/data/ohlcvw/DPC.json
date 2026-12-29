@@ -838,5 +838,15 @@
     "close": 36.349998474121094,
     "volume": 882000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "DPC",
+    "open": 35.9700012207,
+    "high": 36.5,
+    "low": 35.3400001526,
+    "close": 36.0,
+    "volume": 2108736.0,
+    "wedge_status": "none"
   }
 ]

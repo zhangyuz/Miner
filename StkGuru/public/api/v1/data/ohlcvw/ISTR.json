@@ -7488,5 +7488,15 @@
     "close": 24.8799991607666,
     "volume": 42600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ISTR",
+    "open": 24.9599990845,
+    "high": 25.0,
+    "low": 24.8099994659,
+    "close": 24.8299999237,
+    "volume": 87691.0,
+    "wedge_status": "none"
   }
 ]

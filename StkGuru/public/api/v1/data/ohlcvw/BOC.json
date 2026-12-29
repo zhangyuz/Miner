@@ -7488,5 +7488,15 @@
     "close": 13.25,
     "volume": 56700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "BOC",
+    "open": 13.2100000381,
+    "high": 13.2399997711,
+    "low": 13.0150003433,
+    "close": 13.0699996948,
+    "volume": 111113.0,
+    "wedge_status": "none"
   }
 ]

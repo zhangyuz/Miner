@@ -7488,5 +7488,15 @@
     "close": 136.27000427246094,
     "volume": 3525900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "DIS",
+    "open": 136.0,
+    "high": 136.0,
+    "low": 134.8399963379,
+    "close": 135.3000030518,
+    "volume": 7581217.0,
+    "wedge_status": "none"
   }
 ]

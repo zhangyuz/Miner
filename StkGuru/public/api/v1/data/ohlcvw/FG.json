@@ -7488,5 +7488,15 @@
     "close": 19.5,
     "volume": 198100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FG",
+    "open": 19.4099998474,
+    "high": 19.6968994141,
+    "low": 19.3799991608,
+    "close": 19.4799995422,
+    "volume": 328962.0,
+    "wedge_status": "none"
   }
 ]

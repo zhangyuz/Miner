@@ -7488,5 +7488,15 @@
     "close": 9.829999923706055,
     "volume": 118000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "LXU",
+    "open": 9.8299999237,
+    "high": 10.0749998093,
+    "low": 9.7700004578,
+    "close": 10.0,
+    "volume": 399418.0,
+    "wedge_status": "none"
   }
 ]

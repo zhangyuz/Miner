@@ -7488,5 +7488,15 @@
     "close": 102.36000061035156,
     "volume": 186400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "TPC",
+    "open": 102.6500015259,
+    "high": 105.0,
+    "low": 102.5,
+    "close": 103.7099990845,
+    "volume": 385323.0,
+    "wedge_status": "none"
   }
 ]

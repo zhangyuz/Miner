@@ -7488,5 +7488,15 @@
     "close": 43.0,
     "volume": 421700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FOUR",
+    "open": 42.8400001526,
+    "high": 43.5449981689,
+    "low": 42.1800003052,
+    "close": 42.2799987793,
+    "volume": 979508.0,
+    "wedge_status": "none"
   }
 ]

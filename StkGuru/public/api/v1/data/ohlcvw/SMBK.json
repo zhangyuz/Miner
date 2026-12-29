@@ -7488,5 +7488,15 @@
     "close": 39.88999938964844,
     "volume": 35900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SMBK",
+    "open": 39.9900016785,
+    "high": 40.2000007629,
+    "low": 39.75,
+    "close": 39.9199981689,
+    "volume": 61311.0,
+    "wedge_status": "none"
   }
 ]

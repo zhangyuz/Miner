@@ -7488,5 +7488,15 @@
     "close": 33.439998626708984,
     "volume": 698900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "CWEN",
+    "open": 33.2099990845,
+    "high": 33.4000015259,
+    "low": 33.0,
+    "close": 33.0600013733,
+    "volume": 900487.0,
+    "wedge_status": "none"
   }
 ]

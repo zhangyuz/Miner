@@ -7488,5 +7488,15 @@
     "close": 34.0,
     "volume": 192600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "EPAC",
+    "open": 34.0299987793,
+    "high": 34.4380989075,
+    "low": 33.7723007202,
+    "close": 34.0900001526,
+    "volume": 373696.0,
+    "wedge_status": "none"
   }
 ]

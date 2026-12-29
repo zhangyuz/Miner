@@ -5158,5 +5158,15 @@
     "close": 29.0,
     "volume": 1209800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SARO",
+    "open": 29.1299991608,
+    "high": 29.2900009155,
+    "low": 28.9097003937,
+    "close": 29.0200004578,
+    "volume": 3375098.0,
+    "wedge_status": "none"
   }
 ]

@@ -4348,5 +4348,15 @@
     "close": 26.25,
     "volume": 294800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "BBNX",
+    "open": 26.25,
+    "high": 26.25,
+    "low": 25.5900001526,
+    "close": 25.7700004578,
+    "volume": 413555.0,
+    "wedge_status": "none"
   }
 ]

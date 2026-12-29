@@ -58,5 +58,15 @@
     "close": 6.239999771118164,
     "volume": 12500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "AMRO",
+    "open": 6.3000001907,
+    "high": 6.4600000381,
+    "low": 6.0999999046,
+    "close": 6.3000001907,
+    "volume": 51654.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 10.010000228881836,
     "volume": 316800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SGMT",
+    "open": 10.0,
+    "high": 10.0600004196,
+    "low": 9.6000003815,
+    "close": 9.6599998474,
+    "volume": 660482.0,
+    "wedge_status": "none"
   }
 ]

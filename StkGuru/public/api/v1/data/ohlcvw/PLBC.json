@@ -7488,5 +7488,15 @@
     "close": 51.25,
     "volume": 49300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "PLBC",
+    "open": 51.3800010681,
+    "high": 51.9350013733,
+    "low": 51.1100006104,
+    "close": 51.7000007629,
+    "volume": 87028.0,
+    "wedge_status": "none"
   }
 ]

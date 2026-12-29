@@ -7488,5 +7488,15 @@
     "close": 18.25,
     "volume": 178200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FENC",
+    "open": 18.2000007629,
+    "high": 18.4599990845,
+    "low": 17.900100708,
+    "close": 18.1599998474,
+    "volume": 241748.0,
+    "wedge_status": "none"
   }
 ]

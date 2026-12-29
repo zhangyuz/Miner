@@ -7488,5 +7488,15 @@
     "close": 6.449999809265137,
     "volume": 2975600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FLNC",
+    "open": 6.1799998283,
+    "high": 6.4549999237,
+    "low": 6.125,
+    "close": 6.3299999237,
+    "volume": 5290376.0,
+    "wedge_status": "none"
   }
 ]

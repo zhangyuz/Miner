@@ -7488,5 +7488,15 @@
     "close": 4.610000133514404,
     "volume": 225200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "TWI",
+    "open": 4.5999999046,
+    "high": 4.6399998665,
+    "low": 4.5,
+    "close": 4.5799999237,
+    "volume": 384143.0,
+    "wedge_status": "none"
   }
 ]

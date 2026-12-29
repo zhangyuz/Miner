@@ -7488,5 +7488,15 @@
     "close": 9.069999694824219,
     "volume": 126100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ONEW",
+    "open": 9.0200004578,
+    "high": 9.25,
+    "low": 8.5500001907,
+    "close": 9.1300001144,
+    "volume": 128860.0,
+    "wedge_status": "none"
   }
 ]

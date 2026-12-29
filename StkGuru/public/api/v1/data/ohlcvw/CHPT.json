@@ -7488,5 +7488,15 @@
     "close": 12.75,
     "volume": 739100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "CHPT",
+    "open": 12.3599996567,
+    "high": 12.9799995422,
+    "low": 12.1300001144,
+    "close": 12.220000267,
+    "volume": 975898.0,
+    "wedge_status": "none"
   }
 ]

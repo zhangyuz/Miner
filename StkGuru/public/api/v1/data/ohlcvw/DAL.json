@@ -7488,5 +7488,15 @@
     "close": 84.25,
     "volume": 1525300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "DAL",
+    "open": 82.8799972534,
+    "high": 83.882598877,
+    "low": 82.7313995361,
+    "close": 83.5800018311,
+    "volume": 3256272.0,
+    "wedge_status": "none"
   }
 ]

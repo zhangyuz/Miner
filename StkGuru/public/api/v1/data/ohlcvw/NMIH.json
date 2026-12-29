@@ -7488,5 +7488,15 @@
     "close": 38.25,
     "volume": 126000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "NMIH",
+    "open": 38.5800018311,
+    "high": 38.6500015259,
+    "low": 38.1899986267,
+    "close": 38.2799987793,
+    "volume": 227923.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 30.25,
     "volume": 520800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "PRGS",
+    "open": 30.25,
+    "high": 30.7600002289,
+    "low": 29.7700004578,
+    "close": 30.0200004578,
+    "volume": 873329.0,
+    "wedge_status": "none"
   }
 ]

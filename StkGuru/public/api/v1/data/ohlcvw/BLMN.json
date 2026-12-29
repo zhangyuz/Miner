@@ -7488,5 +7488,15 @@
     "close": 10.34000015258789,
     "volume": 735900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "BLMN",
+    "open": 10.2700004578,
+    "high": 10.5850000381,
+    "low": 10.220000267,
+    "close": 10.25,
+    "volume": 997712.0,
+    "wedge_status": "none"
   }
 ]

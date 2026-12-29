@@ -7488,5 +7488,15 @@
     "close": 383.55999755859375,
     "volume": 173800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "WST",
+    "open": 384.0,
+    "high": 385.0,
+    "low": 379.8850097656,
+    "close": 380.3599853516,
+    "volume": 348097.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 18.799999237060547,
     "volume": 575600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ACAD",
+    "open": 18.7999992371,
+    "high": 19.0,
+    "low": 18.4249992371,
+    "close": 18.4699993134,
+    "volume": 934720.0,
+    "wedge_status": "none"
   }
 ]

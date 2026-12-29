@@ -6588,5 +6588,15 @@
     "close": 2.25,
     "volume": 3698700.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SERV",
+    "open": 2.1400001049,
+    "high": 2.2750000954,
+    "low": 2.1400001049,
+    "close": 2.2200000286,
+    "volume": 3318735.0,
+    "wedge_status": "none"
   }
 ]

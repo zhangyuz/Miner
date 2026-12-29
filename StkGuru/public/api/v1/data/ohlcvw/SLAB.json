@@ -7488,5 +7488,15 @@
     "close": 224.75,
     "volume": 150200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SLAB",
+    "open": 224.9499969482,
+    "high": 224.9499969482,
+    "low": 223.0,
+    "close": 223.5099945068,
+    "volume": 391084.0,
+    "wedge_status": "drop"
   }
 ]

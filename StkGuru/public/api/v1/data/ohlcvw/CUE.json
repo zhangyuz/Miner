@@ -7488,5 +7488,15 @@
     "close": 6.050000190734863,
     "volume": 91300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "CUE",
+    "open": 5.8699998856,
+    "high": 6.2899999619,
+    "low": 5.75,
+    "close": 6.2100000381,
+    "volume": 135108.0,
+    "wedge_status": "none"
   }
 ]

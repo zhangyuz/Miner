@@ -7488,5 +7488,15 @@
     "close": 8.979999542236328,
     "volume": 24700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FOA",
+    "open": 9.029999733,
+    "high": 9.3549995422,
+    "low": 8.75,
+    "close": 9.1800003052,
+    "volume": 82823.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 38.25,
     "volume": 1641100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ALLY",
+    "open": 38.2000007629,
+    "high": 38.4449996948,
+    "low": 38.0900001526,
+    "close": 38.3600006104,
+    "volume": 2134342.0,
+    "wedge_status": "none"
   }
 ]

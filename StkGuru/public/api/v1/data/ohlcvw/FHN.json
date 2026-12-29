@@ -7488,5 +7488,15 @@
     "close": 20.530000686645508,
     "volume": 3337900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FHN",
+    "open": 20.5,
+    "high": 20.5599994659,
+    "low": 20.375,
+    "close": 20.4400005341,
+    "volume": 3835039.0,
+    "wedge_status": "none"
   }
 ]

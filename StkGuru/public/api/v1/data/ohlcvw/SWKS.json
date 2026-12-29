@@ -7488,5 +7488,15 @@
     "close": 78.44000244140625,
     "volume": 635400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SWKS",
+    "open": 77.7300033569,
+    "high": 79.2300033569,
+    "low": 77.0,
+    "close": 79.0199966431,
+    "volume": 1298894.0,
+    "wedge_status": "none"
   }
 ]

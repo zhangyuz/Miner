@@ -7488,5 +7488,15 @@
     "close": 2.609999895095825,
     "volume": 1807000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FWDI",
+    "open": 2.5,
+    "high": 2.6900000572,
+    "low": 2.5,
+    "close": 2.6300001144,
+    "volume": 1518544.0,
+    "wedge_status": "none"
   }
 ]

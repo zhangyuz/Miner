@@ -7488,5 +7488,15 @@
     "close": 525.4099731445312,
     "volume": 448500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "VRTX",
+    "open": 525.0,
+    "high": 527.0,
+    "low": 521.4450073242,
+    "close": 522.5100097656,
+    "volume": 655353.0,
+    "wedge_status": "none"
   }
 ]

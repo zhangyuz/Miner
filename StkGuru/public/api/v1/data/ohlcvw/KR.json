@@ -7488,5 +7488,15 @@
     "close": 69.16999816894531,
     "volume": 1668300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "KR",
+    "open": 69.25,
+    "high": 70.2649993896,
+    "low": 69.2399978638,
+    "close": 69.5,
+    "volume": 3478671.0,
+    "wedge_status": "none"
   }
 ]

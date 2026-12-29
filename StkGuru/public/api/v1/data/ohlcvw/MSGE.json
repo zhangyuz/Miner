@@ -7488,5 +7488,15 @@
     "close": 81.75,
     "volume": 105500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "MSGE",
+    "open": 81.8600006104,
+    "high": 82.2727966309,
+    "low": 80.5199966431,
+    "close": 81.2600021362,
+    "volume": 216966.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 336.0,
     "volume": 185900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "PRAX",
+    "open": 335.5,
+    "high": 339.2470092773,
+    "low": 328.7435913086,
+    "close": 330.3500061035,
+    "volume": 306912.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 2.5,
     "volume": 2480100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "VELO",
+    "open": 2.5299999714,
+    "high": 2.8694000244,
+    "low": 2.5,
+    "close": 2.8399999142,
+    "volume": 2640060.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 450.1000061035156,
     "volume": 275200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "FFIV",
+    "open": 450.0,
+    "high": 454.0,
+    "low": 445.2600097656,
+    "close": 448.7399902344,
+    "volume": 439456.0,
+    "wedge_status": "none"
   }
 ]

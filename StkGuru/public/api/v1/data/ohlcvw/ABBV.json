@@ -7488,5 +7488,15 @@
     "close": 292.6199951171875,
     "volume": 1260100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ABBV",
+    "open": 292.9599914551,
+    "high": 294.75,
+    "low": 292.5,
+    "close": 293.2099914551,
+    "volume": 3445210.0,
+    "wedge_status": "none"
   }
 ]

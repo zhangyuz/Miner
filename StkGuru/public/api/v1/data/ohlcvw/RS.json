@@ -7488,5 +7488,15 @@
     "close": 411.0400085449219,
     "volume": 139700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "RS",
+    "open": 410.0,
+    "high": 417.3299865723,
+    "low": 406.0,
+    "close": 415.549987793,
+    "volume": 167520.0,
+    "wedge_status": "none"
   }
 ]

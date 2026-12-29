@@ -7488,5 +7488,15 @@
     "close": 218.6699981689453,
     "volume": 623500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "ADSK",
+    "open": 217.5,
+    "high": 219.2599945068,
+    "low": 215.5,
+    "close": 216.8899993896,
+    "volume": 972761.0,
+    "wedge_status": "none"
   }
 ]

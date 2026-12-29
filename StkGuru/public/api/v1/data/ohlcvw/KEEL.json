@@ -7488,5 +7488,15 @@
     "close": 1.5,
     "volume": 11616700.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "KEEL",
+    "open": 1.4478000402,
+    "high": 1.5199999809,
+    "low": 1.4400000572,
+    "close": 1.5099999905,
+    "volume": 14320243.0,
+    "wedge_status": "none"
   }
 ]

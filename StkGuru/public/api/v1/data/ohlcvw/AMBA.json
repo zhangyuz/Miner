@@ -7488,5 +7488,15 @@
     "close": 33.029998779296875,
     "volume": 563300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "AMBA",
+    "open": 32.3100013733,
+    "high": 33.0849990845,
+    "low": 31.75,
+    "close": 32.25,
+    "volume": 1959800.0,
+    "wedge_status": "none"
   }
 ]

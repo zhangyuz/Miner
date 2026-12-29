@@ -7488,5 +7488,15 @@
     "close": 39.13999938964844,
     "volume": 205600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "NTCT",
+    "open": 39.0,
+    "high": 39.8549995422,
+    "low": 38.5900001526,
+    "close": 39.7900009155,
+    "volume": 512505.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 47.36000061035156,
     "volume": 347800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "BFAM",
+    "open": 47.2200012207,
+    "high": 48.1399993896,
+    "low": 46.9113998413,
+    "close": 47.75,
+    "volume": 700032.0,
+    "wedge_status": "none"
   }
 ]

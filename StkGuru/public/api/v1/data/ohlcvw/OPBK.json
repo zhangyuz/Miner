@@ -7488,5 +7488,15 @@
     "close": 13.75,
     "volume": 23500.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "OPBK",
+    "open": 13.6899995804,
+    "high": 13.8299999237,
+    "low": 13.6499996185,
+    "close": 13.7899999619,
+    "volume": 41105.0,
+    "wedge_status": "none"
   }
 ]

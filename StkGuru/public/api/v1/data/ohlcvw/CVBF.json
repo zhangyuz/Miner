@@ -7488,5 +7488,15 @@
     "close": 19.780000686645508,
     "volume": 615400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "CVBF",
+    "open": 19.5,
+    "high": 19.5900001526,
+    "low": 19.4449996948,
+    "close": 19.4850006104,
+    "volume": 905910.0,
+    "wedge_status": "none"
   }
 ]

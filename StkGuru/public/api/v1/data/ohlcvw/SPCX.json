@@ -918,5 +918,15 @@
     "close": 155.14999389648438,
     "volume": 44347500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "SPCX",
+    "open": 155.3000030518,
+    "high": 156.75,
+    "low": 152.5,
+    "close": 154.4700012207,
+    "volume": 59243963.0,
+    "wedge_status": "none"
   }
 ]

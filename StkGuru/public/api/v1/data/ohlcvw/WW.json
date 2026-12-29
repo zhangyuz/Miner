@@ -3328,5 +3328,15 @@
     "close": 8.75,
     "volume": 111200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "WW",
+    "open": 8.5,
+    "high": 9.25,
+    "low": 8.5,
+    "close": 8.9099998474,
+    "volume": 184317.0,
+    "wedge_status": "none"
   }
 ]

@@ -7488,5 +7488,15 @@
     "close": 34.20000076293945,
     "volume": 110500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "PDFS",
+    "open": 33.8549995422,
+    "high": 34.75,
+    "low": 33.6300010681,
+    "close": 34.6100006104,
+    "volume": 330341.0,
+    "wedge_status": "none"
   }
 ]

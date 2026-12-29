@@ -7488,5 +7488,15 @@
     "close": 18.239999771118164,
     "volume": 304200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "YELP",
+    "open": 18.0,
+    "high": 18.1100006104,
+    "low": 17.75,
+    "close": 17.9599990845,
+    "volume": 799832.0,
+    "wedge_status": "none"
   }
 ]

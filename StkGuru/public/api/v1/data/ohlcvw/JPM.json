@@ -7488,5 +7488,15 @@
     "close": 311.5,
     "volume": 2156000.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "JPM",
+    "open": 310.3699951172,
+    "high": 311.8200073242,
+    "low": 309.75,
+    "close": 311.4200134277,
+    "volume": 4109506.0,
+    "wedge_status": "none"
   }
 ]

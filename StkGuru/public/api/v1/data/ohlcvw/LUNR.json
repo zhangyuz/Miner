@@ -7488,5 +7488,15 @@
     "close": 10.079999923706055,
     "volume": 3980000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "LUNR",
+    "open": 9.75,
+    "high": 9.8999996185,
+    "low": 9.3423995972,
+    "close": 9.5200004578,
+    "volume": 6987507.0,
+    "wedge_status": "drop"
   }
 ]

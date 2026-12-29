@@ -7488,5 +7488,15 @@
     "close": 56.7400016784668,
     "volume": 300100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "APPN",
+    "open": 56.7599983215,
+    "high": 57.4599990845,
+    "low": 55.75,
+    "close": 57.0999984741,
+    "volume": 546981.0,
+    "wedge_status": "none"
   }
 ]

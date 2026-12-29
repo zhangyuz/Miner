@@ -6778,5 +6778,15 @@
     "close": 1.5800000429153442,
     "volume": 333600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "BBOT",
+    "open": 1.5700000525,
+    "high": 1.625,
+    "low": 1.5399999619,
+    "close": 1.6200000048,
+    "volume": 405955.0,
+    "wedge_status": "none"
   }
 ]

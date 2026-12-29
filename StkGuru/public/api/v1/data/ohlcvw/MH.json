@@ -3148,5 +3148,15 @@
     "close": 13.0,
     "volume": 115100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "MH",
+    "open": 13.029999733,
+    "high": 13.1049995422,
+    "low": 12.8800001144,
+    "close": 12.9200000763,
+    "volume": 224805.0,
+    "wedge_status": "none"
   }
 ]

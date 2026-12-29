@@ -7488,5 +7488,15 @@
     "close": 1.7699999809265137,
     "volume": 343200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,28,00,00,00,000000",
+    "ticker": "LXRX",
+    "open": 1.7799999714,
+    "high": 1.8099999428,
+    "low": 1.75,
+    "close": 1.75,
+    "volume": 1104675.0,
+    "wedge_status": "none"
   }
 ]

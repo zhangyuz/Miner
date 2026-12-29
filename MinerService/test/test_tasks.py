@@ -1,4 +1,5 @@
 import asyncio
+import os
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -7,6 +8,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from minerservice import setup_periodic_tasks, tasks
 from minerservice.api.v1 import diagnostics, tasks as api_tasks
+
+# Outside Docker the Celery settings point at the production RabbitMQ.
+os.environ['CELERY_BROKER_URL'] = 'amqp://a-test-must-not-publish.invalid//'
+
+
+class BrokerTestCase(TestCase):
+
+    def test_a_task_that_a_test_forgot_to_patch_reaches_no_broker(self):
+        self.assertEqual(tasks.app.connection_for_write().hostname, 'a-test-must-not-publish.invalid')
 
 
 class DailyUpdatesTaskTestCase(TestCase):

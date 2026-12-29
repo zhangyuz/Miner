@@ -12,7 +12,7 @@ from intel.deliver.brief import item_text, shared_tickers
 from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
 from intel.deliver.render import Block, Link, Section, clock_et, cut, number_zh
 from intel.deliver.summary import reports_line
-from intel.deliver.told import line_of
+from intel.deliver.told import REPEATED_RULE, line_of
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 
@@ -52,8 +52,7 @@ SYSTEM = f"""\
 events：每个编号都要出现，而且只出现一次。
 - numbers：这一条包含的编号。几个编号说的是同一件事或同一件事的后续时合成一条；只是主题相近的不同事件要分开写。
 - category：最合适的一类。
-- repeated：“已经发过的”里已经有同样的事实时为 true。换一种说法、换一家媒体、补充背景或解读、又多了几家报道，都不算\
-新的事实。有还没发过的决定、行动、表态、数字或结果时为 false，哪怕它属于已经发过的大事件；这时标题和内容只写新的事实。
+- {REPEATED_RULE}
 - headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。
 - text_zh：合计两家以上报道的事件用一句不超过 60 字的话补充标题里没有的事实；没有可补充的，或者只有一家报道时，\
 留空字符串。
@@ -116,15 +115,16 @@ def _request(events: Sequence[HotEvent], told: str, now: datetime) -> str:
 
 def write_entries(client: LLMClient, events: Sequence[HotEvent], told: str, now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer."""
-    answer = ask(client, 'digest', HourOut, _request(events[:MAX_ASKED], told, now), SYSTEM)
-    left, entries = dict(enumerate(events, 1)), []
+    asked, others = events[:MAX_ASKED], events[MAX_ASKED:]
+    answer = ask(client, 'digest', HourOut, _request(asked, told, now), SYSTEM)
+    left, entries = dict(enumerate(asked, 1)), []
     for line in answer.events if answer else []:
         numbers = [n for n in dict.fromkeys(line.numbers) if n in left]
         if numbers:
             entries.append(_written(line, joined([left.pop(n) for n in numbers])))
     if not entries:
         return []
-    entries += map(_as_annotated, left.values())
+    entries += map(_as_annotated, [*left.values(), *others])
     return sorted(entries, key=lambda e: e.event.rank, reverse=True)
 
 

@@ -95,6 +95,9 @@ class HotEventsTest(NewsTestCase):
         self.reported(('a', -29.5 * 60, -28 * 60 + 10), ('b', -29 * 60, -28 * 60 + 10))
         event, = hot_events(self.db, NOW - timedelta(hours=30), NOW)
         self.assertEqual((event.first, event.heat, event.spread), (NOW - timedelta(hours=31.5), 2, 2))
+        self.reported(('c', 70, 71))
+        event, = hot_events(self.db, NOW - timedelta(hours=30), NOW)
+        self.assertEqual((event.first, event.heat, event.spread), (NOW - timedelta(minutes=50), 2, 1))
 
     def test_the_hottest_comes_first(self):
         for n, reports in enumerate((

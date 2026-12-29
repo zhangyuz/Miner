@@ -26,9 +26,13 @@ CLOSE = datetime(2026, 12, 9, 22, 30)
 HOUR = timedelta(hours=1)
 
 
+def entry(number: int, headline: str, line: str = 'x', repeated: bool = False) -> dict:
+    return {'number': number, 'headline_zh': headline, 'line_zh': line, 'repeated': repeated}
+
+
 def brief_llm(**kwargs) -> FakeLLM:
     told = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}],
-            'entries': [{'number': 1, 'headline_zh': '短标题', 'line_zh': '为何重要'}]}
+            'entries': [entry(1, '短标题', '为何重要')]}
     return FakeLLM({'generate': {'brief': [{'match': '', 'output': told}]}}, **kwargs)
 
 
@@ -130,6 +134,13 @@ class CollectTest(IntelDbTestCase):
             Brief(kind='close', day='2026-12-08', created_at=OPEN, subject='s', text='t',
                   story_ids=['st_000000000001'], titles=['美伊开始谈判'])])
         self.assertEqual(self.titles('热门事件'), ['美伊达成协议'])
+
+    def test_the_headlines_of_briefs_and_the_latest_lines_are_named_first(self):
+        insert_new(self.db, [
+            mailed('d1', T - 2 * HOUR, body='早'), mailed('d2', T - HOUR, body='晚'),
+            mailed('close:2026-12-08', OPEN, AlertKind.BRIEF),
+            Brief(kind='close', day='2026-12-08', created_at=OPEN, subject='s', text='t', titles=['日报'])])
+        self.assertEqual([b.title for b in told_before(self.db, OPEN, CLOSE).headlines], ['日报', '晚', '早'])
 
     def test_words_from_several_lines_of_a_digest_make_no_told_event(self):
         self.hot('苹果股息')
@@ -238,12 +249,19 @@ class NarrativeTest(unittest.TestCase):
         self.assertEqual(client.requests[0][1].splitlines()[-1], '已经发过的：核电升温；金价大跌；短标题')
         self.assertEqual(([[b.title for b in s.blocks] for s in sections], written), ([[], ['银价新高']], True))
 
+    def test_an_event_that_was_told_in_other_words_is_left_out(self):
+        client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
+            'top': [{'headline_zh': '停火', 'effect_zh': 'x'}],
+            'entries': [entry(1, '视频', repeated=True), entry(2, '利率下调半个百分点', repeated=True), entry(3, '停火')]}}]}})
+        sections, _ = retell('h', [Section('视频观点', (Block('一'),), numbered=True), Section(
+            '热门事件', (Block('二', ref='st_2'), Block('三', ref='st_3')), numbered=True)], [Block('降息50基点')], client)
+        self.assertEqual([[b.title for b in s.blocks] for s in sections], [['停火'], ['视频'], ['停火']])
+
     def test_an_answer_out_of_line_does_no_harm(self):
         long = [{'headline_zh': word * 999, 'effect_zh': '长' * 999} for word in '甲乙丙丁戊己庚辛壬']
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
             'top': [{'headline_zh': ' ', 'effect_zh': 'x'}, *long, long[0]],
-            'entries': [{'number': n, 'headline_zh': title, 'line_zh': line} for n, title, line in (
-                (7, '无此条', 'x'), (1, '只有标题', ''), (2, '', '仍在涨'))]}}]}})
+            'entries': [entry(7, '无此条'), entry(1, '只有标题', ''), entry(2, '', '仍在涨')]}}]}})
         (top, _, events, *_), _ = retell('h', self.SECTIONS, [], client)
         self.assertEqual(len(top.blocks), MAX_TOP)
         self.assertLess(len(top.blocks[0].title + top.blocks[0].why), 200)
@@ -251,7 +269,7 @@ class NarrativeTest(unittest.TestCase):
                          [('只有标题', '', ('首座反应堆提前',)), ('金价新高', '仍在涨', ())])
 
     def test_an_answer_that_counts_again_in_each_section_is_not_joined(self):
-        lines = [{'number': n, 'headline_zh': f'第 {n} 条', 'line_zh': 'x'} for n in (1, 1, 2)]
+        lines = [entry(n, f'第 {n} 条') for n in (1, 1, 2)]
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
             'top': [{'headline_zh': '要点', 'effect_zh': 'x'}], 'entries': lines}}]}})
         self.assertEqual(retell('h', self.SECTIONS, [], client)[0][1:], self.SECTIONS)

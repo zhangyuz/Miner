@@ -13,6 +13,10 @@ from intel.store import get
 BRIEF_CHARS = 4000
 SAME_EVENT_OVERLAP = 0.5
 NEWS_MAILS = (AlertKind.BREAKING, AlertKind.BRIEF, AlertKind.DIGEST)
+REPEATED_RULE = """\
+repeated：“已经发过的”里已经有同样的事实时为 true。换一种说法、换一家媒体、补充背景或解读、\
+又多了几家报道，都不算新的事实。有还没发过的决定、行动、表态、数字或结果时为 false，\
+哪怕它属于已经发过的大事件；这时标题和内容只写新的事实。"""
 _AFTER_HEADLINE = '\t'
 _TICKER = re.compile(r'\$([A-Z][A-Z.]*)')
 
@@ -36,7 +40,7 @@ def told_lines(mails: Sequence[Alert]) -> list[str]:
 
 def told_text(db: Database, mails: Sequence[Alert]) -> str:
     lines = (line.replace(_AFTER_HEADLINE, '：') for line in told_lines(mails))
-    return '\n'.join([*(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails)), *lines])
+    return '\n'.join([*lines, *(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails))])
 
 
 def line_of(title: str, tickers: Sequence[str], text: str = '') -> str:

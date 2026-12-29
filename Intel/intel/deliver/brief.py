@@ -94,7 +94,7 @@ def told_before(db: Database, start: datetime, end: datetime) -> Told:
              if mailed(a) and (a.kind != AlertKind.BRIEF or a.created_at <= start)]
     titles = [title for b in told_briefs(db, mails) for title in b.titles or _titles_of_stories(db, b)]
     last_hourly = max((m.created_at for m in mails if m.kind == AlertKind.DIGEST), default=datetime.min)
-    return Told(tuple(map(block_of, [*told_lines(mails), *titles])), last_hourly)
+    return Told(tuple(map(block_of, [*titles, *told_lines(mails)])), last_hourly)
 
 
 def _event_block(db: Database, event: HotEvent) -> Block:

@@ -247,18 +247,22 @@ class WhatTest(DigestTestCase):
         self.mailed()
         for n in range(MAX_ASKED + 5):
             self.news(f'第{n}号', at=NOW - n * timedelta(seconds=1))
-        client = llm(line('改写过', 1))
+        client = llm(line('改写过', 1), line('没问过', MAX_ASKED + 1))
         self.run_round(client)
         self.assertEqual(client.requests[0][1].split(LIST)[1].count('第'), MAX_ASKED)
+        self.assertNotIn('没问过', self.text())
         self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
         self.assertEqual([n for n in range(1, MAX_ASKED + 5) if f'第{n}号' not in self.text()], [])
 
     def test_of_too_much_told_text_the_latest_stays(self):
         for n in (2, 1):
             self.mailed(NOW - n * HOUR, ref=f'd{n}', body=f'速递{n}' + '长' * (TOLD_CHARS - 100))
+        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='日报')])
+        self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
         self.news('降息')
         told, news = self.read()
-        self.assertEqual(('速递1' in told, '速递2' in told, len(news), len(told) < TOLD_CHARS + 50), (True, False, 1, True))
+        self.assertEqual([part in told for part in ('日报', '速递1', '速递2')], [True, True, False])
+        self.assertEqual((len(news), len(told) < TOLD_CHARS + 50), (1, True))
 
     def read(self) -> tuple[str, list[str]]:
         client = llm()

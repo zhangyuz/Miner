@@ -20,7 +20,7 @@ from intel.store import find
 log = logging.getLogger(__name__)
 
 MAX_TOPICS = 8
-MAX_POINTS = 4
+MAX_POINTS = 6
 TOPIC_CHARS = 12
 POINT_CHARS = 100
 TEXT_CHARS = 300

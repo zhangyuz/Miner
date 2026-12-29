@@ -57,7 +57,7 @@ computed from the joined outlets, never by the model.
 - [x] The parts are 热门 (高) and 升温 (中) as cards with headline, one sentence or up to three dated points, tickers and
       linked sources; 其他新闻 (低) with one line per event under 宏观, 地缘, 政策与贸易, 公司, 商品 and 市场与资金;
       持续发酵; then 今日总结. An empty part is left out. The head counts the events that are told, and outlets.
-- [x] 今日总结 has a heading per topic and below it 1 to 4 facts, each in a line of its own and without a remark on the
+- [x] 今日总结 has a heading per topic and below it 1 to 6 facts, each in a line of its own and without a remark on the
       market; the code parts facts that the model joined by a semicolon. It is never shortened in a long mail.
 - [x] An event told before that has only repeated reports is named in one last line, so nothing is missing. One of 高 or
       中 is a line of its own under 持续发酵 instead, with the first sentence and the link of its latest report: in the

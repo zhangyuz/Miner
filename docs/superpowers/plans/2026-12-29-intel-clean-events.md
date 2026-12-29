@@ -1,73 +1,86 @@
-# Epic: hot events that are events, and briefs that repeat nothing
+# Epic: one mail an hour, ranked by how hot an event is and how far it has spread
 
-**Goal:** Every entry of 热门事件 is one real event, and nothing a mail already told comes back in the next brief,
-neither in 热门事件 nor in "先看这 N 条".
+**Goal:** The model no longer decides what is breaking news. Every hour one mail lists the events of that hour,
+graded by the number of independent outlets that report them. Nothing a mail already told comes back.
 
-**Risk tier:** ordinary code (mutation checks on the touched functions). **Approval:** once, for the whole Epic.
+**Risk tier:** ordinary code (mutation checks on the touched functions). **Approval:** once, for the whole Epic,
+with the deploy and the one-time change of stored data in Story 4.
 
-## What was measured (4,552 posts, 2,503 stories; the premarket brief of 12-29 and the close brief of 12-28)
-- Wrong entries come from opinions: year-end reviews and similar posts resemble each other and fall into one story. Real
-  events consist almost only of posts that report facts (11 of 12, 13 of 13), mixed stories hardly at all (4 of 33,
-  1 of 18).
-- Counting only the authors of fact posts makes all 20 entries of the two briefs one real event each. It leaves 30 and 15
-  events to choose 10 from.
-- Stricter similarity thresholds do not help: they split the largest event into 55 to 97 stories (37 today) and lose
-  others.
-- Repeats come through because the comparison reads the first post of a story, while the reader sees the headline that the
-  model wrote. Comparing the shown headlines gives 0.86 and 0.60 for the two real repeats and at most 0.45 for the other
-  eight, so the present limit of 0.5 separates them.
-- Short headlines bring a new risk: "英伟达财报超预期" and "博通财报超预期" share 0.67 of their words. Tickers tell them
-  apart, and the two real repeats have none, so they are still found.
-- "先看这 N 条" is written without knowing what was told, so it repeated two older events.
+## Terms
+- **Outlet:** who reports. The website and the X accounts of one publisher are one outlet.
+- **Heat:** outlets that reported the event since the last full hour. **Spread:** outlets within 24 hours.
+- **Level:** 高 from 4 outlets in the hour, 中 from 2, 低 with 1. Only posts that report a fact with a market angle
+  count.
 
-## Story 1: only posts that report the event make it hot
-`brief._top_stories` reads the posts with `ann.is_fact` not false, as it already does for `ann.market_relevant`.
-- [ ] A story with five authors of opinions and one of a fact is not listed.
-- [ ] A story with two authors of facts and three of opinions is listed as "2 位作者", with title, tickers, points and
-      sources from the fact posts only.
-- [ ] A post without an annotation still counts, so an outage of the model does not empty the section.
-- [ ] Order and minimum (2 authors) follow the counted authors.
+## What was measured (3,744 posts since 12-26; 42 hours up to 12-29 11:00 New York time)
+- 高 13 entries, all of them the strikes on Cuba; 中 53; 低 466. A daytime hour has 0 to 2 高, 0 to 7 中 and about 11 低.
+- Two of 28 daytime hours had neither 高 nor 中. Four of 14 night hours had a 高.
+- Spread cannot set the level: a story with 16 outlets in 24 hours stays on top for a day with trivial follow-ups.
+  It is shown, and it orders events of one level.
+- Bloomberg by RSS and on X counted twice before. Reposts change little (15 more 中) and are not counted.
+- What heat misses: natural gas −15 % and the letter to Iran had one outlet per hour. They stay visible as 低.
+- Likes and reposts by the public are not collected, so spread means outlets, not reach.
 
-## Story 2: a brief compares what the reader saw
-`Brief` gets `titles: list[str] = []`, the shown headlines in the order of `story_ids`. `story_section` offers up to 15
-events that no mail has told by id; `retell` writes their headlines; one function in `brief.py` then drops the repeats and
-keeps 10: `def fresh(blocks: Sequence[Block], told: Sequence[Block], limit: int) -> tuple[Block, ...]`. A told line is a
-`Block` with its headline and, for a story, its tickers. The filter by words leaves `story_section`, so there is one place
-that decides. Two headlines repeat each other when their words do (limit 0.5, as today) and their tickers do not
-contradict it: two sets of tickers without a common one are two events.
-- [ ] An event whose headline repeats a headline of the previous brief, a breaking mail or a digest line of the 48 hours
-      before is dropped, although its first post reads differently.
-- [ ] Two candidates of one brief with the same headline appear once.
-- [ ] "英伟达财报超预期" (NVDA) stays after "博通财报超预期" (AVGO) was told; without tickers on one side words decide.
-- [ ] A dropped event makes room for the next one: 12 candidates with 2 repeats give 10 entries.
-- [ ] Without an answer of the model the collected titles go through the same filter.
-- [ ] A brief stored before this change has no `titles`: its stories are compared by `story_title`, as today.
-- [ ] A second attempt at a brief that reached one receiver keeps the first list of ids and titles.
+## Story 1: one place that measures heat
+New `deliver/heat.py`: `outlet(item: Item) -> str`, `level(heat: int) -> Level`, and `hot_events(db: Database,
+since: datetime, now: datetime) -> list[HotEvent]` with story, posts, heat and spread, ordered by level, heat,
+spread. Publishers with several accounts are listed once in `sources.py`.
+- [ ] bloomberg.com and @business are one outlet; an unknown author is its own outlet.
+- [ ] Opinions, posts without a market angle, videos and reposts do not count.
+- [ ] A post without an annotation counts, so an outage of the model does not empty the list.
+- [ ] 1, 2, 3 and 4 outlets give 低, 中, 中, 高.
 
-## Story 3: "先看这 N 条" tells only what is new
-The request to the model gets a part "已经发过的" with the same lines as Story 2; the prompt allows an older event only
-with a new fact. The answer then goes through `fresh` too.
-- [ ] The request holds the told headlines, and "无" when there are none.
-- [ ] A line that repeats a told headline is dropped, and the heading counts the lines that are left.
-- [ ] If nothing is left the box is missing and the rest of the brief is sent.
+## Story 2: the hourly mail
+`run_digest_round` sends in the first round after every full hour from 06:00 to 22:00 New York time, at night only
+when there is a 高. The request numbers the events; the answer names the numbers each line covers, so the model may
+join events that are the same, and the level is computed from the joined outlets, never by the model.
+- [ ] All 高 and 中 are offered first; 低 fills the mail up to 10 lines, chosen by the model for their effect on US
+      stocks.
+- [ ] Every line shows level, heat and spread; 高 comes first.
+- [ ] An event told before appears only with its new development, and only that is written.
+- [ ] No second mail within one clock hour, none in an hour in which a brief or the close report goes out, and none
+      when nothing is new.
+- [ ] A number that is not in the request is ignored; a line without a valid number is dropped.
+- [ ] Without an answer of the model the round is tried again after 15 minutes, as today.
+- [ ] 今日总结 stays at the end of the mail.
 
-## Story 4: the small problems the owner picks
-Chosen from the numbered list in the report of 12-29. Each becomes an acceptance criterion here before work starts.
+## Story 3: briefs use the same ranking and repeat nothing
+热门事件 takes its order from `hot_events` over the time of the brief. `Brief` gets `titles: list[str] = []`. `retell`
+writes headlines for up to 15 events, then `fresh(blocks: Sequence[Block], told: Sequence[Block], limit: int) ->
+tuple[Block, ...]` drops repeats and keeps 10. Two headlines repeat each other when they share half of their words
+and their tickers do not contradict it.
+- [ ] A headline that repeats the previous brief or a line of an hourly mail of the 48 hours before is dropped.
+- [ ] "英伟达财报超预期" (NVDA) stays after "博通财报超预期" (AVGO) was told.
+- [ ] A dropped event makes room for the next one.
+- [ ] "先看这 N 条" gets the told headlines in its request and passes through `fresh`; an empty box is left out.
+- [ ] A brief stored before this change is compared by its story titles.
+
+## Story 4: the breaking judgment is removed
+`process/breaking.py`, `process/breaking_prompt.py`, `deliver/breaking_mail.py`, their tests, the purpose
+`breaking_confirm`, `BreakingCfg` and the fields `Story.breaking*` go. Stored alerts and usage rows stay readable.
+- [ ] No round asks the model for a breaking verdict, and no mail with 【突发】 is sent.
+- [ ] One-time change at the deploy: the text of the breaking mails of the last 48 hours is copied into
+      `Alert.body`, so the first hourly mail does not tell them again; then the `breaking*` fields are removed from
+      `intel_story`. A backup is taken before, and running it twice changes nothing.
+- [ ] `/stories` of the web API and `intel_read` work without the fields.
 
 ## Not part of it
-- Vectors, thresholds and the breaking mails stay as they are: counting facts would change 2 of 97 marked posts there.
-- Mixed stories still exist in the database and in `/stories`; the brief no longer lists them.
+- Prices after a mail, and a search for the cause of a sudden move.
+- Small problems 2, 3, 5 and 8 of the report of 12-29. Number 1 is solved by Story 1; 4, 6 and 7 end with the
+  judgment.
 
 ## Review focus
-- A real event told in opinions only (a rumour that many discuss): it is missing from 热门事件; 今日总结 has the same rule.
-- Two companies without tickers on one side (a foreign company) still count as one event when their headlines share a
-  pattern: count such cases in the replay.
-- A development of a told event ("开始谈判" → "达成协议") must stay: test with the wording of a real pair.
-- An event dropped as a repeat is not stored in `story_ids` or `titles`.
+- One event split into several stories: the joined line must count each outlet once.
+- Many 高 and 中 in one hour (more than 10): the mail keeps the hottest and says how many were left out.
+- The hour of the clock change, a restart in the middle of an hour, and a late round must not give two mails or
+  none.
+- A development of a told event ("开始谈判" → "达成协议") must stay.
+- Text of a post must not be able to change the numbers or the level.
 
 ## Checks before the merge
-- Full Intel suite on Python 3.12 before the first review and on the head to be merged; mutation checks on
-  `_top_stories`, `_told_before`, `story_section`, `fresh`, `retell`, `run_brief`; one independent reviewer per round.
-- Replay of all stored briefs since 12-26 with real headlines, old against new, entries read one by one.
-- Extra cost: about 0.03 USD a day (five more headlines and at most 2,500 more tokens per brief).
-- Production: only the intel service is updated; the way back is the image tag of today.
+- Full Intel suite on Python 3.12 before the first review and on the head to be merged; mutation checks; one
+  independent reviewer per round.
+- Replay of the hours since 12-28 with the real model (about 0.20 USD), entries read one by one.
+- Cost in production: about 0.10 USD a day for the hourly mails; the judgment cost 0.46 USD on 12-28 and 0.98 USD on
+  12-29 until 11:45.
+- Way back: image tag of today and the backup.

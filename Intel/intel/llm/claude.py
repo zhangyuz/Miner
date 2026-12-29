@@ -34,7 +34,7 @@ EFFORT = {
 MAX_TOKENS = {
     'annotate': 2048, 'theme_name': 4096,
     'theme_assign': 8192, 'brief': 16000, 'video_summary': 16000, 'day_summary': 16000,
-    'digest': 32000,
+    'digest': 64000,
 }
 TIMEOUT_S = {
     'annotate': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
@@ -46,6 +46,7 @@ FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 REQUEST_OVERHEAD_TOKENS = 64
 _REJECTED = (400, 413, 422)
+_NO_CREDITS = ('credit balance is too low', 'reached your specified api usage limits')
 _NO_MESSAGE = (ValueError, AttributeError)
 
 
@@ -109,7 +110,7 @@ def _retry_after(exc: anthropic.APIStatusError) -> float | None:
 
 
 def _without_credits(exc: anthropic.APIStatusError) -> bool:
-    return exc.type == 'billing_error' or 'credit balance is too low' in str(exc.body).lower()
+    return exc.type == 'billing_error' or any(said in str(exc.body).lower() for said in _NO_CREDITS)
 
 
 def _api_failure(exc: Exception) -> tuple[Outcome, str]:
@@ -118,7 +119,7 @@ def _api_failure(exc: Exception) -> tuple[Outcome, str]:
     if isinstance(exc, anthropic.APIStatusError):
         error = f'{exc.status_code} {exc.type or ""}'.strip()
         if _without_credits(exc):
-            return Outcome.NO_ANSWER, f'{error}: no API credits left; add some under Billing in the Claude Console'
+            return Outcome.NO_ANSWER, f'{error}: no API credits left; see Billing and Limits in the Claude Console'
         return Outcome.FAILED if exc.status_code in _REJECTED else Outcome.NO_ANSWER, error
     if isinstance(exc, anthropic.APIConnectionError):
         return Outcome.NO_ANSWER, f'connection error: {type(exc).__name__}'

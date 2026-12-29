@@ -8,7 +8,8 @@ with the deploy and the one-time change of stored data in Story 4.
 
 ## Terms
 - **Outlet:** who reports. The website and the X accounts of one publisher are one outlet.
-- **New:** a post that we fetched since the last mail. The time of the fetch decides, because it says what we knew.
+- **New:** a post that we fetched since the last hourly mail. The time of the fetch decides, because it says what we
+  knew. So the mail of 06:00 holds the whole night, and the one after a brief holds the hour of the brief too.
 - **Heat:** the most outlets that published on the event within any 60 minutes ending with a new post. **Speed:** the
   same within 30 minutes. **Spread:** outlets within 24 hours. The time of publication decides all three.
 - **Level:** 高 with a heat of 4 or a speed of 3, 中 with a heat of 2, 低 with 1. Only posts that report a fact with a
@@ -48,14 +49,14 @@ accounts are listed once in `sources.py`.
 `run_digest_round` sends in the first round after every full hour from 06:00 to 22:00 New York time, at night only
 when there is a 高. The request numbers the events; the answer names the numbers each line covers, so the model may
 join events that are the same, and the level is computed from the joined outlets, never by the model.
-- [ ] Every event of the hour is in the mail: all posts that report a fact with a market angle. There were 6 to 39 events
-      an hour, 17 in the median. An event that the answer leaves out is added by the code with the first sentence of its
+- [ ] Every event since the last hourly mail is in the mail: all posts that report a fact with a market angle. There were
+      6 to 39 events an hour, 17 in the median. An event that the answer leaves out is added by the code with the first sentence of its
       annotation.
 - [ ] The parts are 热门 (高) and 升温 (中) as cards with headline, one sentence or up to three dated points, tickers and
       linked sources; 其他新闻 (低) with one line per event under 宏观, 地缘, 政策与贸易, 公司, 商品 and 市场与资金; then
       今日总结. An empty part is left out. The head counts events and outlets.
 - [ ] An event told before that has only repeated reports is named in one last line, so nothing is missing.
-- [ ] A mail of 39 events stays below the size at which Gmail cuts it.
+- [ ] A mail of 39 events, and the one of 06:00 with about 60, stays below the size at which Gmail cuts it.
 - [ ] A card shows category, time of the first report, heat and spread; a line shows time and source. Times are New York
       time, sources carry their display names.
 - [ ] An event told before appears only with its new development, and only that is written.

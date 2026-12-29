@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 
 from detonator import send_html_email
@@ -11,7 +11,7 @@ from intel.contracts import Alert, AlertKind, RoundResult, alert_id, utcnow
 from intel.deliver.mailing import HtmlSend, deliver
 from intel.deliver.render import Section, cut, day_zh, render, window_zh
 from intel.deliver.summary import NoText, day_summary, new_events, news_since
-from intel.deliver.told import mailed, told_briefs, told_digests, told_events
+from intel.deliver.told import mailed, sums_up_the_day, told_briefs, told_digests, told_events
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, utc_at
 from intel.store import find, insert_new, set_fields
@@ -53,14 +53,18 @@ def _write(client: LLMClient, news: str, told: str, result: RoundResult) -> Sect
         return None
 
 
+def _last(mails: Iterable[Alert], start: datetime) -> datetime:
+    return max((m.sent_at or m.created_at for m in mails), default=start)
+
+
 def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, sender: HtmlSend = send_html_email,
                      now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
     start, ref = now - TOLD_WITHIN, now.isoformat(timespec='seconds')
     alerts = find(db, Alert, {'kind': {'$in': NEWS_MAILS}, 'created_at': {'$gte': start}}, sort=[('created_at', 1)])
     mails = [a for a in alerts if mailed(a)]
-    since = max((m.sent_at or m.created_at for m in mails), default=start)
-    news = news_since(db, since, now) if _due(alerts, since, settings, now) else ''
+    since = _last(filter(sums_up_the_day, mails), start)
+    news = news_since(db, since, now) if _due(alerts, _last(mails, start), settings, now) else ''
     if not news:
         return result
     digest = Alert(alert_id=alert_id(AlertKind.DIGEST, ref), kind=AlertKind.DIGEST, ref_id=ref, created_at=now)

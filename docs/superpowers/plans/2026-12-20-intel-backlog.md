@@ -7,7 +7,7 @@
 2. After about three months of live calls: evaluate them against the thresholds. The replay of three years of GDELT found
    no edge in news volume alone (`docs/superpowers/reports/2026-12-intel-replay.md`), so calls mean "worth a look".
 3. Owner decides whether the replay code (`intel/evaluate/replay*.py`) stays.
-4. From 2027-01-04 on: delete `BURST_OF_OLD_ALERTS` in `breaking.py`; by then every alert in a brief stores its start.
+4. From 2027-01-04 on: delete `BURST_OF_OLD_ALERTS` in `breaking.py`; by then every unsent breaking alert stores its start.
 
 ## Accepted, with the reason
 - X: after a long outage a list reads its newest 400 tweets and skips older ones; the skip is mailed.
@@ -23,16 +23,21 @@
 - After a crash between a breaking alert and the flag on its story, the alert is labelled unconfirmed.
 - One mail per event: the updates at 6, 12 and 24 authors and for related stories are gone since 2026-12-28, because the
   owner found the mails repeat. A brief lists no event that a breaking mail, a digest or an earlier brief told in the
-  48 hours before it, so later developments are in the digests and in the summary of the day only.
+  48 hours before it, so later developments are in the digests and in the summary of the day only. The premarket brief
+  has no such summary, so the next digest also tells the news from before that brief.
 - An event that was told by a digest is known by its words, because the rows of a digest name no story. The same event in
   other words can come again: gold after the strike on Cuba shared a third of the words on 2026-12-28.
 - The basket of a theme holds the tickers that at least two and 15 % of its stories name. Chosen on the seven themes of
   2026-12-28: Cuba loses COIN, MU, NVDA and NYT, the chip export bills keep NVDA and lose ASML. Check it with more themes.
+- A theme without a basket has no price confirmation and gets no rise or fade call. A theme with fewer than five stories
+  in its 14 days keeps the basket it has.
 - Posts count as the same news when they share a quarter of the words of the shorter one. On 1,023 pairs of real
   summaries this finds 88 % of the repeats and wrongly drops 15 % of the pairs of different news. A contradiction with
   the same words ("raises" / "cuts") is dropped too.
-- Events of one brief count as the same when half of the words of the shorter title are the same. Short headlines of one
-  pattern ("<company> beats estimates") could be taken for one event: check it in the earnings season (January 2027).
+- An event counts as told when half of the words of the shorter text are the same, compared with the titles in the brief
+  and with the mailed titles and digest lines of the 48 hours before. Short headlines of one pattern ("<company> beats
+  estimates") or the opposite of yesterday's news ("indices close up" / "down") could be taken for one event: none in 945
+  pairs of real titles and lines, check it in the earnings season (January 2027).
 - An event with one author before a brief and one after it is in no brief.
 - A story shows only the tickers that a quarter of its authors name: a story of 53 authors about Cuba carried ABNB and
   AMD from single posts. The story itself keeps all of them for `/ticker`.

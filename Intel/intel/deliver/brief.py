@@ -85,10 +85,10 @@ def story_block(db: Database, story: Story, items: Sequence[Item]) -> Block:
 def _told_before(db: Database, start: datetime, end: datetime) -> tuple[set[str], list[str]]:
     mails = [a for a in find(db, Alert, {'created_at': {'$gte': start - LOOKBACK, '$lt': end}})
              if mailed(a) and (a.kind != AlertKind.BRIEF or a.created_at <= start)]
-    events = told_events(db, mails)
     listed = (survivor(db, Story, story_id=ref) for brief in told_briefs(db, mails) for ref in brief.story_ids)
+    stories = [*told_events(db, mails), *filter(None, listed)]
     lines = [line for body in told_digests(mails) for line in body.splitlines()]
-    return {s.story_id for s in (*events, *listed) if s}, [*(s.title_zh for s in events), *lines]
+    return {s.story_id for s in stories}, [*(s.title_zh for s in stories), *lines]
 
 
 def _top_stories(db: Database, start: datetime, end: datetime) -> list[tuple[Story, list[Item]]]:

@@ -132,6 +132,19 @@ class CollectTest(IntelDbTestCase):
             insert_new(self.db, [mailed('d', kind=AlertKind.DIGEST, **fields)])
             self.assertCountEqual(self.titles('热门事件'), listed)
 
+    def test_words_from_several_lines_of_a_digest_make_no_told_event(self):
+        self.hot('苹果股息')
+        insert_new(self.db, [mailed('d', kind=AlertKind.DIGEST, body='手机：苹果下调指引\n软件：微软上调股息')])
+        self.assertEqual(self.titles('热门事件'), ['苹果股息'])
+
+    def test_an_event_that_an_earlier_brief_listed_is_no_top_story(self):
+        self.hot('降息', '美联储宣布降息50基点', '原油')
+        insert_new(self.db, [story('8', 0, merged_into='st_000000000001'),
+                             story('9', 2, title_zh='美联储宣布紧急降息50基点'), mailed('close:2026-12-08', OPEN, AlertKind.BRIEF),
+                             Brief(kind='close', day='2026-12-08', created_at=OPEN, subject='s', text='t',
+                                   story_ids=['st_000000000008', 'st_000000000009'])])
+        self.assertEqual(self.titles('热门事件'), ['原油'])
+
     def test_a_mailed_event_without_known_words_in_its_title_is_no_top_story_too(self):
         insert_new(self.db, [story('1', 3, title_zh='🔥'), breaking('1')])
         save_items(self.db, [item(f'x:{n}', '1', f'who{n}') for n in range(3)])
@@ -365,6 +378,17 @@ class SendBriefTest(IntelDbTestCase):
             self.more_posts(morning - timedelta(hours=1))
             self.premarket(mailbox, morning)
         self.assertEqual(['核电' in mail[2] for mail in mailbox.sent], [True, False])
+
+    def test_an_event_that_only_a_second_attempt_listed_is_new_to_the_others(self):
+        mailbox, later = Mailbox(OTHER), CLOSE + timedelta(minutes=30)
+        self.close(mailbox, to=(ME, OTHER), client=brief_llm(available=False))
+        self.more_posts(CLOSE + timedelta(minutes=10))
+        mailbox.refused = ()
+        self.close(mailbox, later, (ME, OTHER), brief_llm(available=False))
+        self.premarket(mailbox, datetime(2026, 12, 10, 13, 30), (ME, OTHER))
+        self.assertEqual([(to, '金价' in text, '核电' in text) for to, _, text, _ in mailbox.sent], [
+            ([ME], False, True), ([OTHER], False, True), ([OTHER], True, True), ([ME], True, False),
+            ([OTHER], True, False)])
 
     def test_the_second_attempt_of_a_brief_lists_the_same_events(self):
         mailbox = Mailbox(OTHER)

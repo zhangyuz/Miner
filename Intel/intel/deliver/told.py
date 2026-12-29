@@ -13,6 +13,10 @@ def mailed(alert: Alert) -> bool:
     return bool(alert.mailed_to) or LOG_CHANNEL in alert.channels
 
 
+def sums_up_the_day(mail: Alert) -> bool:
+    return not mail.ref_id.startswith('premarket:')
+
+
 def told_events(db: Database, mails: Sequence[Alert]) -> list[Story]:
     found = (survivor(db, Story, story_id=m.ref_id) for m in mails if m.kind == AlertKind.BREAKING)
     return list({s.story_id: s for s in found if s}.values())

@@ -84,7 +84,7 @@ class MaintainTest(IndexTestCase):
 
     def test_the_basket_follows_the_mentions_once_there_are_enough_stories(self):
         self.theme(1, e(0), basket=[{'symbol': 'OLD', 'weight': 0.25}])
-        symbols = ['AAA'] * 3 + ['BBB'] * 2 + ['CCC']
+        symbols = ['AAA'] * 2 + ['BBB'] * 2 + ['CCC']
         for n, symbol in enumerate(symbols):
             if n == maintain.STORIES_TO_REPLACE_A_BASKET - 1:
                 self.run_round()

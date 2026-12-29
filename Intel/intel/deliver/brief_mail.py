@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Literal
 
@@ -12,8 +13,9 @@ from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcn
 from intel.deliver.brief import collect
 from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
 from intel.deliver.narrative import retell
-from intel.deliver.render import day_zh, render, window_zh
+from intel.deliver.render import Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
+from intel.deliver.told import sums_up_the_day, told_briefs
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, previous_weekday, utc_at
 from intel.scoring.daily import scored_dates
@@ -57,6 +59,11 @@ def _waits_for_scoring(kind: BriefKind, db: Database, now: datetime) -> bool:
     return kind == 'close' and now < utc_at(day, LAST_EVENING_RUN) and f'{day:%Y%m%d}' not in scored_dates(db)
 
 
+def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Section]) -> list[str]:
+    reached = told_briefs(db, [earlier]) if earlier and earlier.mailed_to else []
+    return reached[0].story_ids if reached else [b.ref for s in sections for b in s.blocks if b.ref]
+
+
 def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LLMClient,
               sender: HtmlSend = send_html_email, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
@@ -65,20 +72,20 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
         result.skip(OUTSIDE_WINDOW_NOTE)
         return result
     day = new_york(now).date()
-    aid = _alert_id(kind, day)
-    if finished_or_running(get(db, Alert, alert_id=aid), now) or _waits_for_scoring(kind, db, now):
+    mail = Alert(alert_id=_alert_id(kind, day), kind=AlertKind.BRIEF, ref_id=f'{kind}:{day}', created_at=now)
+    earlier = get(db, Alert, alert_id=mail.alert_id)
+    if finished_or_running(earlier, now) or _waits_for_scoring(kind, db, now):
         return result
     start = window_start(kind, db, settings, day)
     heading = f'{_LABEL[kind]} · {day_zh(now)}'
     sections, written = retell(heading, collect(db, settings, start, now), client)
     if not written:
         result.skip(NARRATIVE_NOTE)
-    summary = day_summary(db, client, now, result) if kind == 'close' else None
+    summary = day_summary(db, client, now, result) if sums_up_the_day(mail) else None
     if summary:
         sections = [summary, *(s for s in sections if not s.boxed)]
     rendered = render(heading, window_zh(start, now), sections, f'brief:{kind}:{day}')
     upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text,
-                     story_ids=[b.ref for s in sections for b in s.blocks if b.ref]))
-    mail_once(db, Alert(alert_id=aid, kind=AlertKind.BRIEF, ref_id=f'{kind}:{day}', created_at=now), rendered, sender,
-              result)
+                     story_ids=_first_listed(db, earlier, sections)))
+    mail_once(db, mail, rendered, sender, result)
     return result

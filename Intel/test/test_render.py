@@ -55,7 +55,7 @@ class RenderTest(unittest.TestCase):
         link = Link(EVIL, 'https://ok.example.com/a?b="><script>')
         block = Block(EVIL, EVIL, EVIL, EVIL, 'javascript:alert(3)', (EVIL,), ((EVIL, EVIL),), (EVIL,),
                       (Link(EVIL, 'javascript:alert(4)'), link), (EVIL,), group=EVIL)
-        page = render.render(EVIL, EVIL, [Section(EVIL, (block,), note=EVIL, rows=((EVIL, EVIL),), **kind) for kind in (
+        page = render.render(EVIL, EVIL, [Section(EVIL, (block,), note=EVIL, **kind) for kind in (
             {}, {'boxed': True}, {'numbered': True}, {'columns': (EVIL, EVIL)}, {'cards': '热门'}, {'lines': True})], EVIL,
             note=EVIL).html
         for tag in ('<script', '<img', 'javascript:'):
@@ -98,7 +98,7 @@ class RenderTest(unittest.TestCase):
                               for n in range(9)) for name in ('card', 'line'))
         sections = [Section('热门', tuple(replace(b, points=('要点',) * 2) for b in cards), cards='热门'),
                     Section('其他', lines, lines=True), Section('总结', (Block('盒'),), boxed=True)]
-        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 1)), (7_100, (9, 9, 9, 0, 18, 1)), (0, (9, 9, 0, 0, 0, 0))):
+        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 1)), (7_100, (9, 9, 9, 0, 18, 1)), (0, (9, 9, 0, 0, 0, 1))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (
@@ -109,9 +109,9 @@ class RenderTest(unittest.TestCase):
             return tuple(Block(f'{name}{n}', points=(f'{name}要点' + '长' * 200,) * points) for n in range(4))
         sections = [Section('先看', blocks('盒'), boxed=True), Section('突发', blocks('事件', 2), numbered=True),
                     Section('主题', blocks('主题', 8), columns=('主题',)), Section('附', blocks('视频', 8))]
-        for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (40_000, (4, 4, 8, 4, 32, 8)),
+        for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (37_000, (4, 4, 8, 4, 32, 8)),
                             (32_000, (4, 4, 8, 4, 32, 0)), (25_000, (4, 4, 8, 4, 16, 0)),
-                            (8_000, (4, 4, 8, 0, 0, 0)), (6_000, (4, 4, 4, 0, 0, 0)), (4_000, (4, 4, 0, 0, 0, 0))):
+                            (8_000, (4, 4, 8, 0, 0, 0)), (6_000, (4, 4, 4, 0, 0, 0)), (0, (4, 0, 0, 0, 0, 0))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (

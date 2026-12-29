@@ -19,7 +19,10 @@ with the deploy and the one-time change of stored data in Story 4.
   It is shown, and it orders events of one level.
 - Bloomberg by RSS and on X counted twice before. Reposts change little (15 more 中) and are not counted.
 - What heat misses: natural gas −15 % and the letter to Iran had one outlet per hour. They stay visible as 低.
-- Likes and reposts by the public are not collected, so spread means outlets, not reach.
+- Likes, reposts and views come with every post that X returns, but only the first reading is kept, and it comes too
+  early: under 3 minutes after the post 55 % have no like at all. After 30 to 60 minutes the median is 148 likes and
+  13,467 views (16 posts only, most of them quoted by others). All 高, 52 of 53 中 and 79 % of the 低 have a post on X.
+- Reading two hours back takes about 6 pages of 20 posts, at most 11, beside the 60 requests an hour of today.
 
 ## Story 1: one place that measures heat
 New `deliver/heat.py`: `outlet(item: Item) -> str`, `level(heat: int) -> Level`, and `hot_events(db: Database,
@@ -63,6 +66,20 @@ and their tickers do not contradict it.
       `Alert.body`, so the first hourly mail does not tell them again; then the `breaking*` fields are removed from
       `intel_story`. A backup is taken before, and running it twice changes nothing.
 - [ ] `/stories` of the web API and `intel_read` work without the fields.
+
+## Story 5: likes, reposts and views
+Once an hour, in the first X round from ten minutes before the full hour, the lists are read two hours back. The numbers
+go to a new collection `intel_reach` (item, time of the reading, likes, reposts, replies, quotes, views), one row per
+reading, so a later study sees what was known at the time. No post is requested one by one.
+- [ ] A post read in two hours has two rows; a repeated round adds none.
+- [ ] A line of the mail shows the sums over the posts of the event, from the last reading before the mail; an event
+      known from websites only shows none.
+- [ ] Events of one level with the same heat are ordered by reposts. The level does not depend on the numbers.
+- [ ] A failed or refused reading leaves the mail without numbers and does not delay it; the normal collection goes on.
+- [ ] A normal round neither moves its cursor nor counts posts as new because of the longer reading.
+
+After two weeks the numbers are compared with the usual ones of the same author; then the owner decides whether an
+unusual number may raise a level.
 
 ## Not part of it
 - Prices after a mail, and a search for the cause of a sudden move.

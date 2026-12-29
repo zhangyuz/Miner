@@ -1,6 +1,6 @@
 # Intel: remaining work (2026-12-28)
 
-`miner-intel` runs in production from `35a0c0f834` since 2026-12-28 20:42 ET.
+`miner-intel` runs in production from the commit that tags its image (`docker image ls miner-intel`).
 
 ## Next
 1. R2: the intel endpoints of MinerService and MinerMCP (owner approval).
@@ -27,6 +27,8 @@
   has no such summary, so the next digest also tells the news from before that brief.
 - An event that was told by a digest is known by its words, because the rows of a digest name no story. The same event in
   other words can come again: gold after the strike on Cuba shared a third of the words on 2026-12-28.
+- An event of an earlier brief is compared by the first post of its story, which need not be the title the brief showed.
+  Next batch: store the shown titles in `Brief` beside `story_ids`.
 - The basket of a theme holds the tickers that at least two and 15 % of its stories name. Chosen on the seven themes of
   2026-12-28: Cuba loses COIN, MU, NVDA and NYT, the chip export bills keep NVDA and lose ASML. Check it with more themes.
 - A theme without a basket has no price confirmation and gets no rise or fade call. A theme with fewer than five stories

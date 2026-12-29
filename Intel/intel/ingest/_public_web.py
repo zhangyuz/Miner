@@ -9,7 +9,6 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -17,9 +16,10 @@ from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
 from intel.fetch import read_body
-from intel.ingest._downloads import ASK_AGAIN, Refused
+from intel.ingest._downloads import Refused
+from intel.ingest._robots import ROBOT
 
-USER_AGENT = 'NewsArchiveBot/1.0'
+USER_AGENT = f'{ROBOT}/1.0'
 WEB_PORTS = (80, 443)
 TIMEOUT_S = 10.0
 DEADLINE_S = 30.0
@@ -129,28 +129,3 @@ def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_
                         return Page(url, kind, read_body(response, deadline, max_bytes))
                 url = urljoin(url, session.get_redirect_target(response))
     raise Refused('too many redirects')
-
-
-class Robots:
-    def __init__(self):
-        self._rules: dict[str, RobotFileParser] = {}
-
-    def check(self, url: str) -> None:
-        parts = urlsplit(url)
-        site = f'{parts.scheme}://{parts.netloc}'
-        if site not in self._rules:
-            self._rules[site] = self._read(site)
-        if not self._rules[site].can_fetch(USER_AGENT, url):
-            raise Refused('robots.txt')
-
-    @staticmethod
-    def _read(site: str) -> RobotFileParser:
-        try:
-            text = fetch_public(f'{site}/robots.txt').body.decode('utf-8', 'replace')
-        except requests.HTTPError as exc:
-            if exc.response.status_code >= 500 or exc.response.status_code in ASK_AGAIN:
-                raise
-            text = ''
-        rules = RobotFileParser()
-        rules.parse(text.splitlines())
-        return rules

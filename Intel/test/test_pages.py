@@ -15,6 +15,7 @@ from intel.contracts import Download, DownloadKind, Item, ItemKind
 from intel.ingest import _public_web as web
 from intel.ingest import pages
 from intel.ingest._downloads import Refused
+from intel.ingest._robots import Rules
 from intel.ingest.pages import run_pages_round
 from intel.originals import Original, OriginalPart, page_id
 from intel.store import find, get, save_items, upsert
@@ -128,6 +129,46 @@ class PublicAddressTest(unittest.TestCase):
         for url in ('file:///etc/passwd', 'ftp://a.example/x'):
             with self.subTest(url), self.assertRaisesRegex(Refused, 'not a web address'):
                 web.fetch_public(url)
+
+
+class RulesTest(unittest.TestCase):
+    def test_the_rules_for_everyone(self):
+        for rules, may, may_not in (
+                ('Disallow: /private', '/ /a/private', '/private /private/a /private?b=1'),
+                ('Disallow: /*/print/', '/print/1', '/news/print/1'),
+                ('Disallow: /*?', '/news', '/news?id=1 /?a'),
+                ('Disallow: /*.pdf$', '/a.pdf?b /a.pdf/b', '/a.pdf /a.pdf.pdf'),
+                ('Disallow: /a$', '/a/ /ab', '/a'),
+                ('Disallow: /a*b*c', '/acb /ab', '/abc /a1b2c3 /aabbcc'),
+                ('Disallow: /a*b$', '/a /abc', '/ab /abab'),
+                ('Disallow: *', '', '/ /a'),
+                ('Allow: /\nDisallow: /members/', '/a', '/members/a'),
+                ('Disallow: /\nAllow: /news/', '/news/a', '/ /a'),
+                ('Disallow: /a\nAllow: /a', '/a', ''),
+                ('Disallow: /新闻', '/新', '/新闻/1 /%E6%96%B0%E9%97%BB'),
+                ('Disallow: /caf%c3%a9\nDisallow: /%61b', '/a', '/café /ab'),
+                ('Disallow:', '/a', ''),
+                ('disallow : /a # not /b\nDisallow /c', '/b', '/a /c')):
+            for path in may.split() + may_not.split():
+                with self.subTest(rules, path=path):
+                    self.assertEqual(Rules(f'User-agent: *\n{rules}').allow(f'https://a.example{path}'),
+                                     path in may.split())
+        self.assertFalse(Rules('User-agent: *\nDisallow: /').allow('https://a.example'))
+
+    def test_the_groups_that_apply(self):
+        for text, forbidden in (
+                ('User-agent: *\nDisallow: /a\n\nUser-agent: *\nDisallow: /b', '/a /b'),
+                ('User-agent: x\nUser-agent: *\n\nDisallow: /a\nUser-agent: y\nDisallow: /b', '/a'),
+                ('User-agent: *\nCrawl-delay: 9\nUser-agent: x\nDisallow: /a', ''),
+                ('User-agent: *\nSitemap: https://a.example/s\nUser-agent: x\nDisallow: /a', '/a'),
+                ('User-agent: *\nDisallow: /a\nUser-Agent: NewsArchiveBot/2\nDisallow: /b', '/b'),
+                ('User-agent: *\nDisallow: /a\nUser-agent: newsarchivebot\nDisallow:', ''),
+                ('\ufeffUser-agent: *\nDisallow: /a', '/a'),
+                ('Disallow: /a', ''), ('<html>Not found: /a</html>', '')):
+            with self.subTest(text):
+                rules = Rules(text)
+                self.assertEqual([path for path in ('/a', '/b') if not rules.allow(f'https://a.example{path}')],
+                                 forbidden.split())
 
 
 class FetchTest(SiteTestCase, unittest.TestCase):
@@ -251,6 +292,14 @@ class PagesTest(SiteTestCase, IntelDbTestCase):
                                   '/packed': 'no article text', '/file': 'application/pdf is no web page'})
         self.assertNotIn('/private/a', self.paths())
         self.assertEqual((find(self.db, Original, {}), find(self.db, Download, {'retry_at': {'$ne': None}})), ([], []))
+
+    def test_a_page_that_keeps_the_extraction_busy_is_given_up_and_tried_again(self):
+        self.serve('/a', ARTICLE)
+        save_items(self.db, [post(1, self.link('/a'))])
+        with mock.patch.object(pages, 'EXTRACTION_S', 0.001):
+            self.assertFalse(self.run_at().ok)
+        self.assertIn('timed out', self.errors()['/a'])
+        self.assertEqual(self.run_at(NOW + timedelta(hours=1)).saved, 1)
 
     def test_a_site_whose_rules_cannot_be_read_is_asked_later(self):
         self.serve('/a', ARTICLE)

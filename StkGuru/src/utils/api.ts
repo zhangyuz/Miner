@@ -247,25 +247,3 @@ export const websocketApi = {
     return response.data || null;
   },
 };
-
-export const tasksApi = {
-  async updateUSTradeCalendar(): Promise<string> {
-    const response = await api.get<string>('/api/v1/tasks/update_us_trade_calendar');
-    return response.data || 'FAILED';
-  },
-
-  async updateSPXTickersInfo(): Promise<string> {
-    const response = await api.get<string>('/api/v1/tasks/update_spx_tickers_info');
-    return response.data || 'FAILED';
-  },
-
-  async updateMarketPE(): Promise<string> {
-    const response = await api.get<string>('/api/v1/tasks/update_market_pe');
-    return response.data || 'FAILED';
-  },
-
-  async updateSPXMarketBreadth(): Promise<string> {
-    const response = await api.get<string>('/api/v1/tasks/update_spx_market_breadth');
-    return response.data || 'FAILED';
-  },
-};

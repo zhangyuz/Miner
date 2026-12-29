@@ -5,8 +5,8 @@ import ipaddress
 import socket
 import threading
 import time
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
@@ -43,26 +43,36 @@ def public_address(host: str, port: int) -> str:
     return found[0]
 
 
+@contextmanager
+def _hung_up_after(seconds: float, sock: socket.socket) -> Iterator[None]:
+    """The time limit of a socket starts anew with every byte; an answer that drips in would never reach it."""
+    late = threading.Event()
+
+    def hang_up() -> None:
+        late.set()
+        with suppress(OSError):
+            socket.socket.shutdown(sock, socket.SHUT_RDWR)
+    watchdog = threading.Timer(seconds, hang_up)
+    watchdog.start()
+    try:
+        yield
+    finally:
+        watchdog.cancel()
+        watchdog.join()
+        if late.is_set():
+            raise TimeoutError('the answer came too slowly')
+
+
 class _ToPublicAddress:
     def _new_conn(self) -> socket.socket:
         return socket.create_connection((public_address(self.host, self.port), self.port), self.timeout)
 
     def getresponse(self):
-        """The time limit of a socket starts anew with every byte; an answer that drips in would never reach it."""
-        sock, late = self.sock, threading.Event()
-
-        def hang_up() -> None:
-            late.set()
-            with suppress(OSError):
-                socket.socket.shutdown(sock, socket.SHUT_RDWR)
-        watchdog = threading.Timer(TIMEOUT_S, hang_up)
-        watchdog.start()
-        try:
-            return super().getresponse()
-        finally:
-            watchdog.cancel()
-            if late.is_set():
-                raise TimeoutError('the answer did not begin in time')
+        sock = self.sock
+        with _hung_up_after(TIMEOUT_S, sock):
+            response = super().getresponse()
+        response.sock = sock
+        return response
 
 
 class _HttpConnection(_ToPublicAddress, HTTPConnection):
@@ -109,7 +119,8 @@ def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_
                 if not response.is_redirect:
                     response.raise_for_status()
                     kind = response.headers.get('Content-Type', '').split(';')[0].strip().lower()
-                    return Page(url, kind, read_body(response, deadline, max_bytes))
+                    with _hung_up_after(deadline - time.monotonic(), response.raw.sock):
+                        return Page(url, kind, read_body(response, deadline, max_bytes))
                 url = urljoin(url, session.get_redirect_target(response))
     raise Refused('too many redirects')
 

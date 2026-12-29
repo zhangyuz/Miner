@@ -132,17 +132,17 @@ app.
 Every ten minutes the pictures of new posts (never videos) are saved in their original size under
 `~/miner-data/backups/intel/pictures/<UTC day>/<sha256>.<type>`; `intel_download` holds one row per address with the
 path or the reason why there is no picture. `mirror_backups.py` packs them into
-`/Volumes/Data/miner/pictures/<day>T<time of the move>.tar`, reads the pack back from the disk and only then deletes
-them here. A picture whose content does not match its name is left here, and only one run works at a time.
-Without the disk they stay; the stage mails a note when one has waited two days.
+`/Volumes/Data/miner/pictures/<UTC day>_<time of the move>.tar`, reads the pack back from the disk and only then deletes
+them here. A picture whose content does not match its name is left here, a pack is never replaced, and only one run works
+at a time. Without the disk the pictures stay; the stage mails a note when one has waited two days.
 
 ## Linked pages
 
 The text of public pages behind the links of posts and news entries goes into `intel_original` (part `page`, id
 `page:<address>`). `intel_download` keeps the reason when there is none: `robots.txt`, `paywall` (the page says that it is
-not free), a refusal such as `403`, or no article text. Nothing is done to get around a refusal, and a site that refused
-three pages is asked for no other page for a day. Addresses come from strangers, so only public IPv4 addresses on ports 80 and 443
-are called, checked again at every redirect. Posts and videos (X, YouTube and the like) are not read as pages.
+not free), a refusal such as `403`, or no article text. Nothing is done to get around a refusal, and the links to a site
+that refused three pages wait for a day. Addresses come from strangers, so only public IPv4 addresses on ports 80 and
+443 are called, checked again at every redirect. Posts and videos (X, YouTube and the like) are not read as pages.
 
 ## Budget of the Claude API
 

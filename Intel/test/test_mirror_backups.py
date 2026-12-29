@@ -93,8 +93,8 @@ class PicturesTest(unittest.TestCase):
         path.write_bytes(body)
         return str(path.relative_to(self.source))
 
-    def move(self, hour=8):
-        mirror_backups.move_pictures(self.source, self.target, datetime(2026, 12, 28, hour))
+    def move(self, day=28, hour=8):
+        mirror_backups.move_pictures(self.source, self.target, datetime(2026, 12, day, hour))
 
     def left(self):
         return {str(p.relative_to(self.source)) for p in self.source.rglob('*') if p.is_file()}
@@ -112,10 +112,21 @@ class PicturesTest(unittest.TestCase):
         self.assertEqual({p.name for p in self.source.iterdir()}, {'2026-12-27', '2026-12-28'})
         later = self.add('2026-12-28', b'later')
         self.move(hour=17)
-        self.move(hour=18)
-        self.assertEqual(self.packed(), {'2026-12-27T080000.tar': {self.old: b'old'},
-                                         '2026-12-28T080000.tar': {self.new: b'new'},
-                                         '2026-12-28T170000.tar': {later: b'later'}})
+        last = self.add('2026-12-28', b'last')
+        self.move(day=29)
+        self.move(day=29, hour=9)
+        self.assertEqual(self.packed(), {'2026-12-27_2026-12-28T080000.tar': {self.old: b'old'},
+                                         '2026-12-28_2026-12-28T080000.tar': {self.new: b'new'},
+                                         '2026-12-28_2026-12-28T170000.tar': {later: b'later'},
+                                         '2026-12-28_2026-12-29T080000.tar': {last: b'last'}})
+
+    def test_a_pack_is_never_replaced(self):
+        self.move()
+        later = self.add('2026-12-28', b'later')
+        before = self.packed()
+        with self.assertRaisesRegex(SystemExit, 'already there'):
+            self.move()
+        self.assertEqual((self.packed(), later in self.left()), (before, True))
 
     def test_a_damaged_picture_is_left_where_it_is(self):
         damaged = self.add('2026-12-25', b'cut', name='f' * 64)

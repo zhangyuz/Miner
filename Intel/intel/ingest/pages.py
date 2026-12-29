@@ -18,7 +18,7 @@ from intel.ingest._downloads import Downloader, Refused, round_result
 from intel.ingest._public_web import Page, Robots, fetch_public
 from intel.ingest.entries import host_of
 from intel.originals import Original, OriginalPart, page_id
-from intel.store import due_urls, find, save_originals, upsert
+from intel.store import due_urls, find, get, save_originals, upsert
 
 LOOKED_AT = 500
 PER_SITE = 2
@@ -65,8 +65,9 @@ def run_pages_round(db: Database, _settings: IntelSettings, now: datetime | None
     for url in due_urls(db, DownloadKind.PAGE, now, LOOKED_AT):
         by_site[host_of(url)].append(url)
     for url in [url for site in refusing for url in by_site.pop(site, [])]:
-        upsert(db, Download(url=url, kind=DownloadKind.PAGE, attempts=0, asked_at=now, retry_at=now + ASK_ANEW,
-                            error=NOT_ASKED))
+        held_back = get(db, Download, url=url) or Download(
+            url=url, kind=DownloadKind.PAGE, attempts=0, asked_at=now, error=NOT_ASKED)
+        upsert(db, held_back.model_copy(update={'retry_at': now + ASK_ANEW}))
 
     def read(url: str) -> Original:
         return page_original(url, fetch_public(url, robots.check))

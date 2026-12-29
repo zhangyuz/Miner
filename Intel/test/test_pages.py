@@ -29,14 +29,18 @@ PAYWALLED = ARTICLE.replace(
     '</head>', '<script type="application/ld+json">{"isAccessibleForFree": "False"}</script></head>')
 
 
+SLOW = {'/header': b'', '/chunk': b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n'}
+
+
 class Site(BaseHTTPRequestHandler):
     answers: dict[str, tuple[int, dict, bytes]] = {}
     asked: list[tuple[str, dict]] = []
+    waited_out: list[str] = []
 
     def do_GET(self):
         self.asked.append((self.path, dict(self.headers)))
-        if self.path == '/drip':
-            self.drip()
+        if self.path in SLOW:
+            self.drip(SLOW[self.path])
             return
         status, headers, body = self.answers.get(self.path, (404, {}, b''))
         self.send_response(status)
@@ -45,14 +49,15 @@ class Site(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def drip(self):
+    def drip(self, begin):
         try:
-            for _ in range(100):
-                self.wfile.write(b'X')
-                self.wfile.flush()
+            self.wfile.write(begin)
+            for _ in range(400):
+                self.wfile.write(b'0')
                 time.sleep(0.05)
         except OSError:
-            pass
+            return
+        self.waited_out.append(self.path)
 
     def log_message(self, *_):
         pass
@@ -60,7 +65,7 @@ class Site(BaseHTTPRequestHandler):
 
 class SiteTestCase:
     def start_site(self):
-        Site.answers, Site.asked = {}, []
+        Site.answers, Site.asked, Site.waited_out = {}, [], []
         server = ThreadingHTTPServer(('127.0.0.1', 0), Site)
         threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(server.server_close)
@@ -158,11 +163,12 @@ class FetchTest(SiteTestCase, unittest.TestCase):
         with mock.patch.object(web, 'DEADLINE_S', -1), self.assertRaises(TimeoutError):
             web.fetch_public(f'{self.site}/a')
 
-    def test_an_answer_that_never_begins_is_given_up(self):
-        started = time.monotonic()
-        with mock.patch.object(web, 'TIMEOUT_S', 0.3), self.assertRaises(requests.RequestException):
-            web.fetch_public(f'{self.site}/drip')
-        self.assertLess(time.monotonic() - started, 3)
+    def test_an_answer_that_drips_in_is_given_up(self):
+        for path, limit in (('/header', 'TIMEOUT_S'), ('/chunk', 'DEADLINE_S')):
+            with self.subTest(path), mock.patch.object(web, limit, 0.3), \
+                    self.assertRaises((requests.Timeout, TimeoutError)):
+                web.fetch_public(f'{self.site}{path}')
+        self.assertEqual((self.paths(), Site.waited_out), (['/header', '/chunk'], []))
 
     def test_redirects_share_one_time_limit(self):
         self.serve('/a', status=302, Location='/a')
@@ -257,19 +263,28 @@ class PagesTest(SiteTestCase, IntelDbTestCase):
         self.assertEqual([self.run_at().saved for _ in range(4)], [2, 2, 1, 0])
         self.assertEqual(self.paths().count('/robots.txt'), 3)
 
-    def test_a_site_that_refuses_is_left_alone_for_a_day(self):
+    def test_a_site_that_forbids_is_left_alone_for_a_day(self):
+        self.leaves_alone_for_a_day(403)
+
+    def test_a_site_that_is_asked_too_often_is_left_alone_for_a_day(self):
+        self.leaves_alone_for_a_day(429)
+
+    def leaves_alone_for_a_day(self, status):
         def asked():
             return [path for path in self.paths() if path != '/robots.txt']
         for n in range(9):
-            self.serve(f'/{n}', status=403)
+            self.serve(f'/{n}', status=status)
         save_items(self.db, [post(1, self.link('/0'))])
         self.run_at()
         save_items(self.db, [post(2, *(self.link(f'/{n}') for n in range(1, 9)))])
         for _ in range(3):
             self.run_at()
-        self.assertEqual((len(asked()), list(self.errors().values()).count(pages.NOT_ASKED)), (3, 6))
-        self.run_at(NOW + timedelta(hours=23))
         self.assertEqual(len(asked()), 3)
+        self.assertEqual([(d.attempts, d.retry_at) for d in find(self.db, Download, {'error': pages.NOT_ASKED})],
+                         [(0, NOW + timedelta(days=1))] * 6)
+        for hours in (1, 23):
+            self.run_at(NOW + timedelta(hours=hours))
+        self.assertEqual((len(asked()), list(self.errors().values()).count(pages.NOT_ASKED)), (3, 6))
         self.run_at(NOW + timedelta(days=1))
         self.assertEqual(len(asked()), 5)
 

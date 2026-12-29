@@ -25,7 +25,7 @@ LONGEST_S = 240
 MAX_PICTURE_BYTES = 20_000_000
 UNFINISHED = '.part'
 MOVE_MAY_LAG = timedelta(days=2)
-NOT_MOVED_NOTE = 'pictures: some have waited two days for the external disk'
+NOT_MOVED_NOTE = 'pictures: some have waited two days for the external disk, or are damaged'
 
 
 def _original_size(url: str) -> bytes:

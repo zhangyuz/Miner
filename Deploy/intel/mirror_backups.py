@@ -75,14 +75,17 @@ def packed(path):
 
 
 def move(pictures, target, name):
-    names, partial = [f'{path.parent.name}/{path.name}' for path in pictures], target / 'partial.tar'
+    pack, partial = target / f'{name}.tar', target / 'partial.tar'
+    if pack.exists():
+        sys.exit(f'{pack} is already there')
+    names = [f'{path.parent.name}/{path.name}' for path in pictures]
     with uncached(partial, 'wb') as file, tarfile.open(fileobj=file, mode='w') as tar:
         for path, member in zip(pictures, names):
             tar.add(path, arcname=member)
     flush_disk(partial)
     if packed(partial) != names:
         sys.exit(f'{name}: the packed pictures differ')
-    partial.rename(target / f'{name}.tar')
+    partial.rename(pack)
     flush_disk(target)
     for path in pictures:
         path.unlink()
@@ -95,7 +98,7 @@ def move_pictures(source, target, now):
         found = sorted(p for p in day.glob('[!.]*') if p.suffix != '.part')
         whole = [p for p in found if matches_its_name(p.name, p.read_bytes())]
         if whole:
-            move(whole, target, f'{day.name}T{now:%H%M%S}')
+            move(whole, target, f'{day.name}_{now:%Y-%m-%dT%H%M%S}')
         for path in set(found) - set(whole):
             print(f'{path}: damaged, left here', flush=True)
         if found == whole and day.name < f'{now - timedelta(days=1):%Y-%m-%d}':

@@ -169,7 +169,7 @@ Priorities if time or quota is short: R1 (breaking + collection) > themes radar 
 | Input | Needed by | Default if not given |
 |---|---|---|
 | `ANTHROPIC_API_KEY` (Claude Console key) in `.env` | R1 deploy | LLM stages idle without a key |
-| X burner cookies in `.env` (`INTEL_X_ACCOUNTS`), public list ID(s) | R1 deploy | X collector disabled, others run |
+| X cookies in `.env` (`INTEL_X_ACCOUNTS`), public list ID(s) | R1 deploy | X collector disabled, others run |
 | `INTEL_MAIL_RECEIVERS` in `.env` | R1 deploy | alerts logged only |
 | Discord application token + private server/channel IDs in `.env` | R2 deploy | Discord disabled |
 | Review the ~30 replay themes list | Wave 4 | integrator's list |

@@ -35,8 +35,8 @@ NOW = datetime(2026, 12, 11, 15, 0)
 FIRST, SECOND = '1000000000000000001', '1000000000000000002'
 FIRST_KEY, SECOND_KEY = f'xlist:{FIRST}', f'xlist:{SECOND}'
 SECRET_A, SECRET_B = 'tok_secret_aaaa', 'tok_secret_bbbb'
-ACCOUNTS = [{'username': 'burner_one', 'cookies': f'auth_token={SECRET_A}; ct0=ct0_secret_aaaa'},
-            {'username': 'burner_two', 'cookies': {'auth_token': SECRET_B, 'ct0': 'ct0_secret_bbbb'}}]
+ACCOUNTS = [{'username': 'account_one', 'cookies': f'auth_token={SECRET_A}; ct0=ct0_secret_aaaa'},
+            {'username': 'account_two', 'cookies': {'auth_token': SECRET_B, 'ct0': 'ct0_secret_bbbb'}}]
 
 
 def user(handle: str, followers=1200, avatar='https://pbs.example/avatar.jpg') -> User:
@@ -165,23 +165,23 @@ class AccountsTest(PoolTestCase):
         for given, error in (('{not json', 'INTEL_X_ACCOUNTS is not valid JSON'),
                              (ACCOUNTS[0], 'INTEL_X_ACCOUNTS must be'),
                              ([good], '[0]: not an object'), ([{'cookies': good}], '[0]: missing username'),
-                             ([{'username': 'burner_one'}], '[0]: missing cookies'),
-                             ([{'username': 'burner_one', 'cookies': f'auth_token={SECRET_A}'}],
+                             ([{'username': 'account_one'}], '[0]: missing cookies'),
+                             ([{'username': 'account_one', 'cookies': f'auth_token={SECRET_A}'}],
                               '[0]: cookies need both'),
-                             ([{'username': 'burner_one', 'cookies': good}] * 2, '[1]: repeats')):
+                             ([{'username': 'account_one', 'cookies': good}] * 2, '[1]: repeats')):
             _, errors = parse_accounts(given if isinstance(given, str) else json.dumps(given))
             self.assertEqual(len(errors), 1)
             self.assertIn(error, errors[0])
-            for private in (SECRET_A, 'burner_one'):
+            for private in (SECRET_A, 'account_one'):
                 self.assertNotIn(private, errors[0])
 
     def test_the_pool_follows_the_given_accounts(self):
         accounts, _ = parse_accounts(json.dumps(ACCOUNTS))
-        renewed = {'burner_one': {'auth_token': 'tok_new', 'ct0': 'ct0_new'}}
+        renewed = {'account_one': {'auth_token': 'tok_new', 'ct0': 'ct0_new'}}
         for given, refused, expected in (
-                (accounts, None, {'burner_one': (True, SECRET_A), 'burner_two': (True, SECRET_B)}),
-                (accounts, 'burner_one', {'burner_one': (False, SECRET_A), 'burner_two': (True, SECRET_B)}),
-                (renewed, None, {'burner_one': (True, 'tok_new')})):
+                (accounts, None, {'account_one': (True, SECRET_A), 'account_two': (True, SECRET_B)}),
+                (accounts, 'account_one', {'account_one': (False, SECRET_A), 'account_two': (True, SECRET_B)}),
+                (renewed, None, {'account_one': (True, 'tok_new')})):
             if refused:
                 asyncio.run(self.pool.mark_inactive(refused, '(32) Could not authenticate you'))
             asyncio.run(sync_accounts(self.pool, given))
@@ -226,7 +226,7 @@ class RoundTest(RoundTestCase):
                          {'x:12': [FIRST, SECOND], 'x:11': [FIRST], 'x:5': [FIRST]})
         self.assertEqual({a.username for a in find(self.db, XAuthor, {})}, {'synth_alpha', 'synth_beta', 'synth_gamma'})
         self.assertEqual((self.cursor(), self.cursor(SECOND_KEY)), ('12', '12'))
-        self.assertEqual(set(self.in_pool()), {'burner_one', 'burner_two'})
+        self.assertEqual(set(self.in_pool()), {'account_one', 'account_two'})
 
     def test_the_archive_keeps_a_tweet_with_its_author_and_its_counts(self):
         self.add_list()
@@ -274,8 +274,8 @@ class RoundTest(RoundTestCase):
         self.add_list()
         self.add_list(SECOND_KEY)
         for inactive, parts in (((), ('2 of 2 accounts active', 'rate-limited')),
-                                (('burner_one', 'burner_two'),
-                                 ('0 of 2 accounts active', 'inactive: burner_one, burner_two',
+                                (('account_one', 'account_two'),
+                                 ('0 of 2 accounts active', 'inactive: account_one, account_two',
                                   'paste fresh cookies into INTEL_X_ACCOUNTS'))):
             for username in inactive:
                 asyncio.run(self.pool.mark_inactive(username, '(64) Your account is suspended'))

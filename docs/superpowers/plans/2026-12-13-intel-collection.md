@@ -4,7 +4,7 @@
 
 **Goal:** Continuously collect tweets from configured X lists, new videos (with transcripts) from configured YouTube channels, and headlines from configured news RSS feeds into Mongo, in a separate `miner-intel` container, with an email alert when a collector is down for too long.
 
-**Architecture:** New uv workspace package `Intel/` (package `intel`) with one module per collector (`x`, `news`, `youtube`), a shared store, a source-config module with a CLI, and a health module. Celery tasks run on a new `intel` queue; the `miner-intel` container runs that queue's worker **and its own beat** (only intel schedules), so nothing in `minerservice` imports `intel`. Everything is configuration in the Mongo collection `intel_source`; burner-account cookies live in `Deploy/.env`.
+**Architecture:** New uv workspace package `Intel/` (package `intel`) with one module per collector (`x`, `news`, `youtube`), a shared store, a source-config module with a CLI, and a health module. Celery tasks run on a new `intel` queue; the `miner-intel` container runs that queue's worker **and its own beat** (only intel schedules), so nothing in `minerservice` imports `intel`. Everything is configuration in the Mongo collection `intel_source`; account cookies live in `Deploy/.env`.
 
 **Tech Stack:** Python 3.12 (containers), mongoengine/pymongo, Celery, twscrape 0.21.1, youtube-transcript-api 1.2.6, feedparser 6.0.14, requests.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No paid data service of any kind (spec §2.1). Never call a paid Databento API.
-- X: burner accounts only, read-only (no posting, liking, following); **never the user's main account** (§2.3).
+- X: read-only (no posting, liking, following) (§2.3).
 - Never read `Deploy/.env`, `~/.config/databento/key` or any secret; never print cookies or passwords. The user adds the env lines themselves.
 - Intel raw text and the X list membership never go into the public repo or the GitHub Pages export (§2.2, §2.9): no seed data with list IDs or accounts in code; YouTube channels and X lists are added at deploy time with the CLI.
 - A collector failure must not affect other Miner tasks: own queue, own container, failures only alert (§2.2).
@@ -27,7 +27,7 @@
 
 ## Decisions this plan makes (beyond the spec)
 
-- X list IDs live in `intel_source` (added with the CLI), not in the env file as spec §2.7 says: §2.3 asks for lists as runtime configuration with an enabled flag, and Mongo is private too. The env file keeps only the burner cookies.
+- X list IDs live in `intel_source` (added with the CLI), not in the env file as spec §2.7 says: §2.3 asks for lists as runtime configuration with an enabled flag, and Mongo is private too. The env file keeps only the cookies.
 - "账户清单从 X 列表自动同步" is done by registering every author seen in a list timeline as an `x_account` source (twscrape has no list-members call); flags are never overwritten.
 - New collection `intel_state` for collector health (not in the spec's list).
 - News RSS every 5 min; health check every 10 min; worker concurrency 1 (rounds never overlap; YouTube transcribes at most 5 videos per round to keep the queue short).
@@ -36,15 +36,15 @@
 
 ## User prerequisites (block only the X part of Task 7)
 
-1. Register 2–3 X burner accounts; log each in once in a browser; copy the `auth_token` and `ct0` cookies.
+1. Log in to X once in a browser; copy the `auth_token` and `ct0` cookies.
 2. Add to `Deploy/.env` (the user edits it; we never read it):
    `INTEL_X_ACCOUNTS=[{"username":"...","cookies":"auth_token=...; ct0=..."}, ...]` and `INTEL_MAIL_RECEIVERS=<own address>`.
-3. Make the X list(s) public (private lists are unreadable for burners, spec §2.3), or give a public test list first; give the list IDs in the chat (they go into Mongo, not the repo).
+3. Make the X list(s) public (a private list is readable for its owner only, spec §2.3), or give a public test list first; give the list IDs in the chat (they go into Mongo, not the repo).
 
 ## Review Focus
 
-1. An enabled X list whose timeline comes back empty (list private, burner suspended or logged out) → the round reports that list as failed, so the 30-minute alert fires; "nothing new" (only already-stored tweets) is success. (Task 3 `test_empty_timeline_fails_the_list_but_not_the_others`)
-2. No usable burner account → twscrape must fail fast (`raise_when_no_account=True`), not wait forever and block the queue. (Task 3 `test_make_api_fails_fast_without_accounts`)
+1. An enabled X list whose timeline comes back empty (list private, account logged out) → the round reports that list as failed, so the 30-minute alert fires; "nothing new" (only already-stored tweets) is success. (Task 3 `test_empty_timeline_fails_the_list_but_not_the_others`)
+2. No usable account → twscrape must fail fast (`raise_when_no_account=True`), not wait forever and block the queue. (Task 3 `test_make_api_fails_fast_without_accounts`)
 3. The same tweet arriving from two lists, or first as a quoted/retweeted original and later on its own → one `intel_item`, `list_ids` merged, first stored text kept. (Task 1 `test_save_items_dedups_and_merges_list_ids`)
 4. A video without a transcript yet (live, premiere, captions still processing) stays `pending` and is retried; after 24 h it becomes `no_transcript` (for P2's Gemini fallback); when YouTube blocks our IP the round stops without counting attempts. (Task 5 tests)
 5. A news feed that is down or malformed, or items without `guid`/`pubDate` → that feed is skipped with an error, the others still run; items fall back to the link as identity and fetch time as date. (Task 4 tests)

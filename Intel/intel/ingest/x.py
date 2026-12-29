@@ -40,7 +40,7 @@ _HANDLE = re.compile(r'[a-z0-9_]{1,15}')
 ACCOUNTS_ENV = 'INTEL_X_ACCOUNTS'
 POOL_DB_ENV = 'INTEL_X_POOL_DB'
 
-DISABLED = f'x: disabled (no burner accounts in {ACCOUNTS_ENV})'
+DISABLED = f'x: disabled (no accounts in {ACCOUNTS_ENV})'
 
 LIST_FAILED_NOTE = 'x: a list failed (others work); see the log'
 TWEET_SKIPPED_NOTE = 'x: tweets that could not be mapped were skipped; see the log'
@@ -294,7 +294,7 @@ class _Lists:
             raise _ListError('list id is not numeric')
         got = await collect_list(self.api, list_id, source.cursor, PAGE_LIMIT, query_id)
         if got.seen == 0:
-            raise _ListError('empty timeline (list private or deleted, or the burner session is broken)')
+            raise _ListError('empty timeline (list private or deleted, or the session is broken)')
         return got
 
     def _save(self, source: Source, got: Collected) -> None:

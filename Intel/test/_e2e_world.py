@@ -42,7 +42,7 @@ RECEIVER = 'owner@example.com'
 ENV = {'INTEL_DISCORD_BOT_TOKEN': 'not-a-token', 'INTEL_DISCORD_GUILD_ID': '99',
        'INTEL_DISCORD_CHANNELS': 'breaking=11,brief=12,youtube=13,themes=14,calls=15',
        'INTEL_MAIL_RECEIVERS': RECEIVER, 'MAIL_SENDER': 'sender@example.com', 'MAIL_SENDER_PWD': 'not-a-secret',
-       'INTEL_X_ACCOUNTS': json.dumps([{'username': 'syn_burner', 'cookies': {'auth_token': 'x', 'ct0': 'y'}}])}
+       'INTEL_X_ACCOUNTS': json.dumps([{'username': 'syn_account', 'cookies': {'auth_token': 'x', 'ct0': 'y'}}])}
 CELERY_APP_MODULES = ('intel.app', 'intel.runtime')
 GLP1 = 'th_b151cb1bfcb7'
 FED_TITLE = '美联储非例行会议紧急降息50基点'

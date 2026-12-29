@@ -130,9 +130,9 @@ class SectionTest(NewsTestCase):
 
     def test_facts_joined_by_a_semicolon_become_points_of_their_own(self):
         self.news('降息')
-        joined = {'topic_zh': '地缘', 'points_zh': ['停火；换俘。', '制裁']}
+        joined = {'topic_zh': '地缘', 'points_zh': ['停火；换俘。', '总统称“结束了。不再打”']}
         self.assertEqual(day_summary(self.db, llm({'topics': [joined]}), NOW).blocks,
-                         (Block('地缘', points=('停火', '换俘', '制裁')),))
+                         (Block('地缘', points=('停火', '换俘', '总统称“结束了。不再打”')),))
 
     def test_without_news_or_without_an_answer_there_is_no_section(self):
         client = llm()

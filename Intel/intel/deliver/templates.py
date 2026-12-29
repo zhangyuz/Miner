@@ -43,6 +43,6 @@ CHIP = ('display:inline-block;background:#eef4ff;color:#0b4fb3;font-size:12px;bo
 ROWS = 'border-collapse:collapse;margin-top:6px'
 ROW_LABEL = 'vertical-align:top;white-space:nowrap;font-size:13px;font-weight:600;padding:3px 12px 3px 0;color:'
 ROW_TEXT = 'font-size:14px;line-height:1.55;padding:3px 0'
-POINTS = 'margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:#374151'
+POINTS = 'margin:4px 0 0;padding-left:18px;font-size:14px;line-height:1.6'
 LINK = 'color:#0969da;text-decoration:none'
 TITLE_LINK = f'color:{INK};text-decoration:underline;text-decoration-color:#c4c9d0'

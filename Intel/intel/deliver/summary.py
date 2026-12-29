@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from datetime import datetime
@@ -34,8 +33,8 @@ SYSTEM = f"""\
 
 topics：按主题归纳，3 到 {MAX_TOPICS} 个，对美股影响大的在前，新闻很少时可以更少。topic_zh 是不超过 6 字的主题名，\
 例如“地缘”“宏观”“芯片与 AI”“大宗商品”“公司”，每个主题只出现一次。points_zh 是这个主题今天\
-最重要的 1 到 {MAX_POINTS} 件事，重要的在前：每条只写一件事，不超过 35 字，以主角开头，接着写发生了什么和关键数字，\
-句末不加标点；不相干的事分开写。
+最重要的 1 到 {MAX_POINTS} 件事，重要的在前：每条只写一件事，不超过 35 字，以主角开头，写明发生了什么、关键数字和\
+涉及的公司，句末不加标点；不相干的事分开写。
 
 同一件事只写一次，写到最新进展；前后说法或数字不同时以时间晚的为准。略去琐碎和与美股无关的消息，说法不确定的写明\
 “据报”。只使用清单里的事实，不要编造数字、事件或股票代码。不要推断，也不要评价对股价或市场的影响（例如“利好”\
@@ -44,7 +43,7 @@ topics：按主题归纳，3 到 {MAX_TOPICS} 个，对美股影响大的在前�
 
 class Topic(Answer):
     topic_zh: str = Field(description='不超过 6 字的主题名')
-    points_zh: list[str] = Field(description='每条一件事，不超过 35 字，写明主角和关键数字')
+    points_zh: list[str] = Field(description='每条一件事，不超过 35 字，写明关键数字和公司')
 
 
 class SummaryOut(Answer):
@@ -68,8 +67,8 @@ def _news_of_the_day(db: Database, now: datetime) -> str:
 
 
 def _points(facts: Sequence[str]) -> tuple[str, ...]:
-    apart = re.split('[；。]', '；'.join(facts))
-    return tuple(filter(None, (cut(fact, POINT_CHARS) for fact in apart)))[:MAX_POINTS]
+    apart = '；'.join(facts).split('；')
+    return tuple(filter(None, (cut(fact, POINT_CHARS).rstrip('。') for fact in apart)))[:MAX_POINTS]
 
 
 def _summarise(db: Database, client: LLMClient, now: datetime) -> Section | None:

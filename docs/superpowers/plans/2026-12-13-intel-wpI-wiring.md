@@ -47,7 +47,7 @@ Mongo 27028 / Qdrant 6343 only; no new dependencies; Python 3.12-compatible code
 7. **Health:** `stale_minutes` gains `enrich` = 60 (4 backstop intervals). Skipped notes
    (`RoundResult.skipped`) do not affect ok; each distinct note per stage is announced once through
    the health alert claim (`alert_id health:<stage>:skip:<note>`, ref `<stage>:skipped`) — email when
-   receivers exist, else log; config `health.notify_skipped` (default on). A disabled X (no burner
+   receivers exist, else log; config `health.notify_skipped` (default on). A disabled X (no
    accounts) therefore records ok every round (no stale alert) and is announced once.
 8. **Migrations:** `x.py` DISABLED and page-overflow notes → `result.skip()`; `news.py` sets
    `date_estimated=True` when the entry has no date or a future date (both store fetch time).

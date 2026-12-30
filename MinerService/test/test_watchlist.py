@@ -1,17 +1,20 @@
-from unittest import TestCase, skipUnless
+from unittest import TestCase, mock, skipUnless
 
 import test_intel_api as intel_kit
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from minerservice.api.v1 import watchlist
+from minerservice.api.v1 import _database, watchlist
+from mongoengine.connection import ConnectionFailure
+from pymongo import MongoClient
 
 LOCAL, UTC_TEXT = 'http://localhost:3080', r'^\d{4}-\d\d-\d\dT[\d:.]+\+00:00$'
 
 
-def client_of(database) -> TestClient:
+def client_of(database=None) -> TestClient:
     app = FastAPI()
     app.include_router(watchlist.router)
-    app.dependency_overrides[watchlist.miner_db] = database
+    if database:
+        app.dependency_overrides[watchlist.miner_db] = database
     return TestClient(app, base_url=LOCAL)
 
 
@@ -43,6 +46,11 @@ class WatchlistTest(TestCase):
         for item in self.client.get('/watchlist').json()['watchlist']:
             self.assertRegex(item['added_at'], UTC_TEXT)
 
+    def test_the_time_of_adding_decides_the_order(self):
+        self.db.watchlist.insert_many([{'_id': 'AAPL', 'added_at': '2026-12-30'},
+                                       {'_id': 'NVDA', 'added_at': '2026-12-29'}])
+        self.assertEqual(self.tickers(), ['NVDA', 'AAPL'])
+
     def test_a_ticker_is_listed_once_and_keeps_its_first_time(self):
         self.add('NVDA')
         before = self.client.get('/watchlist').json()
@@ -64,9 +72,18 @@ class WatchlistTest(TestCase):
 
 
 class DatabaseDownTest(TestCase):
-    def test_a_page_learns_that_the_list_could_not_be_read(self):
-        def down():
-            raise HTTPException(status_code=503, detail='database unavailable')
-        client = client_of(down)
-        self.assertEqual({client.get('/watchlist').status_code, client.post('/watchlist?ticker=NVDA').status_code,
-                          client.delete('/watchlist/NVDA').status_code}, {503})
+    def statuses(self) -> set[int]:
+        client = client_of()
+        return {client.get('/watchlist').status_code, client.post('/watchlist?ticker=NVDA').status_code,
+                client.delete('/watchlist/NVDA').status_code}
+
+    def test_a_page_learns_that_the_database_does_not_answer(self):
+        silent = MongoClient('127.0.0.1', 1, serverSelectionTimeoutMS=20)
+        self.addCleanup(silent.close)
+        with mock.patch.object(_database, 'make_db_connection'), \
+                mock.patch.object(_database, 'get_db', return_value=silent.miner):
+            self.assertEqual(self.statuses(), {503})
+
+    def test_a_page_learns_that_there_is_no_connection(self):
+        with mock.patch.object(_database, 'make_db_connection', side_effect=ConnectionFailure('refused')):
+            self.assertEqual(self.statuses(), {503})

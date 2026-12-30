@@ -50,8 +50,6 @@
 - `/websocket/rooms` is always empty, because `RoomManager.list_rooms` cuts `room:quotes:NVDA` at the wrong colon. Do not
   repair it alone: the cleanup loop reads the same list, and the client list of a room expires after an hour, so rooms in
   use would look empty and lose their quotes. The debug endpoints under `/diagnostics` name fields that no longer exist.
-- The watchlist of the website is a file in the container and is lost with it: move it to MongoDB, and delete the unused
-  package `minerservice/watchlist`.
 
 ## Minors: delivery
 - A digest may come shortly before the close report, whose time depends on the bars. Holding digests back until it is out

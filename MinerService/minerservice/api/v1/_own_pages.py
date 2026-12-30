@@ -2,7 +2,6 @@
 the real protection is Cloudflare Access with a check of its token (docs/TODO.md, cloudflare-tunnel).
 """
 import os
-from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException
 from fastapi.requests import HTTPConnection
@@ -40,7 +39,7 @@ def refuse_other_sites(connection: HTTPConnection) -> None:
     browser always names the origin of such a connection."""
     origin, live = connection.headers.get('origin'), connection.scope['type'] == 'websocket'
     if (not live and connection.headers.get('sec-fetch-site', 'none') not in ('none', 'same-origin')
-            or origin is not None and host_name(urlsplit(origin).netloc) not in allowed_hosts()):
+            or origin is not None and host_name(origin.partition('://')[2]) not in allowed_hosts()):
         raise HTTPException(status_code=403, detail='only a page of this service may do this')
 
 

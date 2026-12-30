@@ -5,6 +5,8 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from intel.config import DEFAULTS
 from intel.contracts import Alert, AlertKind, Brief, XAuthor, alert_id
 from intel.deliver.digest import NO_TEXT_NOTE, NOTHING, run_digest_round
@@ -314,10 +316,11 @@ class WhatTest(DigestTestCase):
         self.assertEqual((len(news), len(told) < TOLD_CHARS + 50), (1, True))
 
     def test_the_events_after_a_long_summary_of_the_close_report_are_told(self):
-        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='长' * 5900 + '停火')])
+        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='长' * 5900 + '停火' + '长' * 200 + '地震')])
         self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
         self.news('降息')
-        self.assertIn('停火', self.read()[0])
+        told = self.read()[0]
+        self.assertEqual(('停火' in told, '地震' in told), (True, False))
 
     def read(self) -> tuple[str, list[str]]:
         client = llm()
@@ -352,6 +355,7 @@ class WhatTest(DigestTestCase):
         alike = [line.split('，最像 ')[1].split('：')[0].split() for line in news]
         self.assertEqual([len(numbers) for numbers in alike], [MAX_ALIKE] * 2)
         self.assertEqual((set(alike[0][:2]), alike[1][0]), ({'#2', '#7'}, '#1'))
+        self.assertIn('停火 谈判 $XOM', [text for texts in self.embedder.calls for text in texts])
 
     def test_a_mail_goes_out_when_the_headlines_cannot_be_compared(self):
         self.mailed(body='停火')
@@ -360,6 +364,14 @@ class WhatTest(DigestTestCase):
         with self.assertLogs('intel.deliver.hourly', 'ERROR'):
             self.assertEqual(self.read()[1], ['1. 1 家：13:55 降息'])
         self.assertEqual(self.mailbox.call_count, 1)
+
+    def test_the_end_of_the_time_of_a_task_is_no_missing_comparison(self):
+        self.mailed(body='停火')
+        self.news('降息')
+        self.embedder.fail = SoftTimeLimitExceeded()
+        with self.assertRaises(SoftTimeLimitExceeded):
+            self.run_round()
+        self.assertEqual(self.mailbox.call_count, 0)
 
     def test_the_codes_most_reports_name_are_shown_first(self):
         story = self.news('芯片股跌', tickers=[f'A{letter}' for letter in 'ABCDEFGHIJKLM'])

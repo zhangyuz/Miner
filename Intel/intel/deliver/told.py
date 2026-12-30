@@ -55,7 +55,7 @@ def told_lines(mails: Sequence[Alert]) -> list[str]:
 
 
 def all_told(db: Database, mails: Sequence[Alert]) -> list[str]:
-    of_briefs = (cut(line, BRIEF_CHARS) for b in told_briefs(db, mails) for line in b.text[:BRIEF_CHARS].splitlines())
+    of_briefs = (line.strip() for b in told_briefs(db, mails) for line in b.text[:BRIEF_CHARS].splitlines())
     return [*told_lines(mails), *filter(None, of_briefs)]
 
 

@@ -266,6 +266,7 @@ class YoutubeVideo(Contract):
     last_attempt_at: UtcDatetime | None = None
     last_error: str = ''
     listen_attempts: int = 0
+    refused_since: UtcDatetime | None = None
 
 
 class Story(Contract):

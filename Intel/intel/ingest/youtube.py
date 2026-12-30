@@ -286,15 +286,18 @@ def worth_listening(settings: IntelSettings, video: YoutubeVideo, now: datetime)
 def _missed(db: Database, settings: IntelSettings, video: YoutubeVideo, source: Source, now: datetime,
             error: BaseException) -> int:
     key, age = {'video_id': video.video_id}, now - video.published_at
-    if isinstance(error, (VideoUnplayable, *_REFUSED)):
-        attempts, give_up = video.attempts, age >= timedelta(days=GIVE_UP_REFUSED_DAYS)
+    refused_since = (video.refused_since or now) if isinstance(error, _REFUSED) else None
+    if refused_since or isinstance(error, VideoUnplayable):
+        attempts = video.attempts
+        give_up = now - (refused_since or video.published_at) >= timedelta(days=GIVE_UP_REFUSED_DAYS)
     else:
         attempts = video.attempts + 1
         give_up = attempts >= MIN_ATTEMPTS and age >= timedelta(hours=GIVE_UP_HOURS)
         if worth_listening(settings, video, now) and (isinstance(error, _MISSING) or attempts >= MIN_ATTEMPTS):
             set_fields(db, YoutubeVideo, key, status=YoutubeStatus.TO_LISTEN)
             give_up = False
-    set_fields(db, YoutubeVideo, key, attempts=attempts, last_attempt_at=now, last_error=short_error(error))
+    set_fields(db, YoutubeVideo, key, attempts=attempts, last_attempt_at=now, last_error=short_error(error),
+               refused_since=refused_since)
     return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT) if give_up else 0
 
 

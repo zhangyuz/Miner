@@ -8,6 +8,7 @@ from datetime import datetime
 from enum import StrEnum
 from itertools import accumulate
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
 
 from intel.contracts import EventType, Item
@@ -144,6 +145,8 @@ def _latest(told: Sequence[str]) -> Sequence[str]:
 def _most_alike(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> list[list[int]]:
     try:
         return headlines.most_alike([_as_annotated(e).headline for e in events], list(map(headline_of, told)), MAX_ALIKE)
+    except SoftTimeLimitExceeded:
+        raise
     except Exception:  # pylint: disable=broad-exception-caught
         log.exception('the events are not compared with the headlines told before')
         return [[] for _ in events]

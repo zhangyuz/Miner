@@ -9,7 +9,7 @@ from unittest import mock
 
 from celery.exceptions import SoftTimeLimitExceeded
 
-from intel.contracts import Item
+from intel.contracts import Item, Listing
 from intel.process import ticker_data, tickers
 from intel.process.tickers import build_dictionary, link_items, name_forms
 from intel.store import get, save_items
@@ -55,6 +55,21 @@ class LinkerTest(unittest.TestCase):
             '$NVDA.': ['NVDA'],
         })
         self.assertEqual([m.source for m in self.linker.link('$TSLA')], ['cashtag'])
+
+    def test_a_code_that_only_the_exchanges_list_is_known_by_its_cashtag(self):
+        linker = build_dictionary([{'ticker': 'AAPL', 'name': 'Apple Inc.'}], [
+            Listing(symbol=symbol, name=name, etf=etf) for symbol, name, etf in (
+                ('TSM', 'Taiwan Semiconductor', False), ('SONY', 'Sony Group', False), ('GLD', 'SPDR Gold', True),
+                ('BTC', 'Bitcoin Mini Trust', True), ('DJIA', 'Covered Call', True), ('AAPL', 'Another name', False),
+                ('SNAP', 'Snap', False))])
+        for text, expected in {'$SONY beats, $GLD falls': ['SONY', 'GLD'], 'SONY beats, GLD falls': [],
+                               'Sony Group beats': [], '台积电涨 3%': ['TSM'], 'TSM and TSMC': ['TSM'],
+                               'SNAP fraud': [], 'Snapchat settles': ['SNAP'],
+                               '$BTC and $DJIA at a record': [], '$AAPL': ['AAPL']}.items():
+            with self.subTest(text):
+                self.assertEqual(symbols(linker, text), expected)
+        self.assertEqual((linker.symbols, linker.funds), ({'AAPL'}, {'GLD'}))
+        self.assertEqual([linker.company_of[s] for s in ('AAPL', 'SONY')], ['Apple Inc.', 'Sony Group'])
 
     def test_a_cashtag_of_another_exchange_is_not_the_us_listing(self):
         self.check({

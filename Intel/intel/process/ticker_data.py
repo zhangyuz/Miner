@@ -161,7 +161,7 @@ SBA | ARS | CRA | PROS
 '''
 _CAPITALISED_WORDS_FROM_2026_12_13_REVIEW = '''
 III | DEA | DEI | ADP | CCC | ASIC | RES | DTI | CRM | EXP | KIDS | MAPS | DOCS | FIVE | CARS | FLEX
-PAYS | SUI | SEI | COST
+PAYS | SUI | SEI | COST | SNAP
 '''
 SYMBOL_STOPLIST = frozenset(_lines(
     _DICTIONARY_WORD_SYMBOLS + _MARKET_MACRO_TECH_AND_CHAT_ACRONYMS
@@ -179,6 +179,7 @@ BTC | ETH | SOL | DOGE | XRP | ADA | AVAX | DOT | LINK | MATIC | POL | BNB | TRX
 BONK | WIF | APT | ARB | OP | NEAR | UNI | AAVE | USDT | USDC | TIA | INJ | RNDR | RENDER | HBAR | XLM
 ALGO | FIL | ICP | ETC | BCH | HYPE | ENA | ONDO | JUP | PYTH | TAO | WLD | XMR | KAS | LDO | MKR
 '''))
+CODES_MOSTLY_NOT_THE_LISTING = CRYPTO_TAGS | {'DJIA', 'USD'}
 CRYPTO_WORDS = frozenset(_lines('''
 token | tokens | coin | coins | alt | alts | altcoin | altcoins | alt season | L1 | L1s | L2 | L2s
 unlock | unlocks | airdrop | airdrops | memecoin | memecoins | DeFi | staking | crypto | onchain

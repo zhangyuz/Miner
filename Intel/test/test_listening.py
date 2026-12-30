@@ -16,12 +16,14 @@ from yt_dlp.utils import DownloadError
 
 from intel import sources
 from intel.config import DEFAULTS
-from intel.contracts import YoutubeStatus
+from intel.contracts import YoutubeStatus, YoutubeVideo
 from intel.ingest import listening
 from intel.ingest.listening import (AUDIO_BLOCKED_NOTE, LISTEN_FAILED_NOTE, SAMPLE_RATE, AudioRefused, NotRecordedYet,
                                     UnfitAudio, download_audio, hear, run_listening_round, whisper)
+from intel.ingest.podcasts import MAX_EPISODE_ATTEMPTS
 from intel.ingest.youtube import (GIVE_UP_HOURS, MAX_LISTEN_ATTEMPTS, MAX_LISTEN_MINUTES, MIN_ATTEMPTS, Transcript,
                                   YoutubeUnavailable)
+from intel.store import set_fields
 
 from test_youtube import CHANNEL, NOTHING_FOUND, NOW, WITHOUT_SPEECH, ZH, YoutubeTestCase, add_video
 
@@ -42,8 +44,9 @@ class ListenTest(YoutubeTestCase):
 
     def listen(self, download=None, recognize=None, text='核电是新的 AI 交易', hours=0.0, episode=None,
                settings=DEFAULTS):
-        def fetch_episode(_db, _video, source, folder):
+        def fetch_episode(db, video, source, folder):
             if episode and source.podcast_url:
+                set_fields(db, YoutubeVideo, {'video_id': video.video_id}, episode_attempts=video.episode_attempts + 1)
                 (folder / 'episode').write_bytes(episode)
                 return folder / 'episode'
             return None
@@ -200,8 +203,12 @@ class ListenTest(YoutubeTestCase):
                 self.add('one')
                 self.add('blocked', status=PENDING)
                 self.round(IpBlocked('x'))
-                self.assertEqual(self.listen(episode=episode).skipped, [])
-                self.assertEqual((self.video('one').status, self.video('one').listen_attempts), (PENDING, 1))
+                self.heard.clear()
+                for hour in range(MAX_EPISODE_ATTEMPTS + 2):
+                    set_fields(self.db, YoutubeVideo, {'video_id': 'one'}, status=TO_LISTEN)
+                    self.assertEqual(self.listen(episode=episode, hours=hour / 10).skipped, [])
+                self.assertEqual(len(self.heard), MAX_EPISODE_ATTEMPTS)
+                self.assertEqual(self.video('one').listen_attempts, 0)
                 self.add('two')
                 self.listen(episode=episode, hours=2)
                 self.assertEqual((self.video('two').status, [audio for audio, _ in self.heard[-2:]]),

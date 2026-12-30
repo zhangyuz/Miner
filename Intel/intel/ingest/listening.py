@@ -16,7 +16,7 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, Source, SourceKind, YoutubeStatus, YoutubeVideo, utcnow
 from intel.ingest._refusals import AUDIO, SUBTITLES, Refusals
-from intel.ingest.podcasts import episode_audio
+from intel.ingest.podcasts import MAX_EPISODE_ATTEMPTS, episode_audio
 from intel.ingest.youtube import (HTTP_TIMEOUT_S, MAX_LISTEN_ATTEMPTS, MAX_LISTEN_MINUTES, TRANSCRIPT_CHARS, WATCH_URL,
                                   Transcript, YoutubeUnavailable, finish_video, resolve_languages, short_error,
                                   worth_listening, ytdlp_transient)
@@ -51,10 +51,6 @@ class NotRecordedYet(Exception):
 
 
 class UnfitAudio(Exception):
-    pass
-
-
-class EpisodeUnheard(Exception):
     pass
 
 
@@ -145,17 +141,21 @@ class _Audio:
     refusals: Refusals
     paused: bool
 
-    def may_exist(self, source: Source) -> bool:
-        return not self.paused or bool(source.podcast_url)
+    def may_exist(self, video: YoutubeVideo, source: Source) -> bool:
+        return not self.paused or self._may_be_in_podcast(video, source)
+
+    @staticmethod
+    def _may_be_in_podcast(video: YoutubeVideo, source: Source) -> bool:
+        return bool(source.podcast_url) and video.episode_attempts < MAX_EPISODE_ATTEMPTS
 
     def hear(self, video: YoutubeVideo, source: Source, folder: Path, recognize: Recognize) -> Transcript:
         languages = resolve_languages(source.languages)
-        episode = self.fetch_episode(self.db, video, source, folder)
+        episode = self._may_be_in_podcast(video, source) and self.fetch_episode(self.db, video, source, folder)
         heard = episode and _hear_episode(episode, languages, recognize)
         if heard:
             return heard
         if self.paused:
-            raise (EpisodeUnheard if episode else NotRecordedYet)('nothing in the podcast, and YouTube refuses')
+            raise NotRecordedYet('nothing in the podcast, and YouTube refuses')
         audio = self.fetch_audio(video.video_id, folder)
         self.refusals.answered()
         return recognize(audio, languages)
@@ -184,7 +184,7 @@ def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: Audi
     waiting = find(db, YoutubeVideo, {'status': YoutubeStatus.TO_LISTEN.value, 'channel_id': {'$in': list(channels)}},
                    sort=[('last_attempt_at', 1), ('published_at', -1)])
     worth = [video for video in waiting if worth_listening(settings, video, now)]
-    ready = [video for video in worth if audio.may_exist(channels[video.channel_id])]
+    ready = [video for video in worth if audio.may_exist(video, channels[video.channel_id])]
     for video in waiting:
         if video not in (ready if refusals.paused else worth):
             _hand_back(db, video)
@@ -228,8 +228,6 @@ def _listen(db: Database, video: YoutubeVideo, source: Source, audio: _Audio,
         hand_back(exc, listen_attempts=video.listen_attempts)
     except NotRecordedYet as exc:
         hand_back(exc, listen_attempts=video.listen_attempts)
-    except EpisodeUnheard as exc:
-        hand_back(exc)
     except UnfitAudio as exc:
         hand_back(exc, listen_attempts=MAX_LISTEN_ATTEMPTS)
     except Exception as exc:  # pylint: disable=broad-exception-caught

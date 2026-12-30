@@ -23,7 +23,7 @@ news：把这一条和“已经发过的”比较，选一种：
 SUBJECT_RULE = """\
 tickers：标题主角的代码，只能从这一条列出的代码里选；消息来源和顺带提到的公司不算，没有就为空列表。"""
 _AFTER_HEADLINE = '\t'
-_TICKER = re.compile(r'\$([A-Z](?:[A-Z0-9.-]*[A-Z0-9])?)')
+_TICKER = re.compile(r'\$([A-Z][A-Z0-9]*(?:[.-][A-Z]+)*)')
 _LIST_MARK = re.compile(r'^(?:- |\d+\. )')
 _CODES_OR_ADDRESSES = re.compile(r'^\$[A-Z0-9.-]+(?: \$[A-Z0-9.-]+)*$|https?://')
 

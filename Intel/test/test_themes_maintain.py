@@ -18,6 +18,7 @@ class MaintainTest(IndexTestCase):
     def setUp(self):
         super().setUp()
         self.add('x:999', fetched_at=NOW)
+        self.db.ticker.insert_many([{'ticker': symbol} for symbol in ('AAA', 'BBB', 'CCC')])
 
     def run_round(self, now=NOW):
         result = run_maintain_round(self.db, DEFAULTS, self.vectors, now)
@@ -84,7 +85,7 @@ class MaintainTest(IndexTestCase):
 
     def test_the_basket_follows_the_mentions_once_there_are_enough_stories(self):
         self.theme(1, e(0), basket=[{'symbol': 'OLD', 'weight': 0.25}])
-        symbols = ['AAA'] * 2 + ['BBB'] * 2 + ['CCC']
+        symbols = ['AAA'] * 2 + ['BBB'] * 2 + ['CCC'] + ['TSM'] * 2
         for n, symbol in enumerate(symbols):
             if n == maintain.STORIES_TO_REPLACE_A_BASKET - 1:
                 self.run_round()

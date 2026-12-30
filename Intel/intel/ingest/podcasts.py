@@ -17,7 +17,7 @@ from intel.fetch import fetch
 from intel.ingest._public_web import save_public
 from intel.ingest.entries import entry_time
 from intel.ingest.youtube import MAX_LISTEN_MINUTES
-from intel.store import find
+from intel.store import find, set_fields
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ EARLIER, LATER = timedelta(hours=6), timedelta(hours=48)
 MAX_FEED_BYTES = 20_000_000
 MAX_EPISODE_BYTES = 200_000_000
 EPISODE_DEADLINE_S = 900.0
+MAX_EPISODE_ATTEMPTS = 2
 
 _HASHTAG = re.compile(r'#\w+')
 _NO_LETTER = re.compile(r'\W+')
@@ -83,6 +84,7 @@ def episode_audio(db: Database, video: YoutubeVideo, source: Source, folder: Pat
         url = episode_url(video, _titles_near(db, video), read_feed(source.podcast_url, MAX_FEED_BYTES))
         if url is None:
             return None
+        set_fields(db, YoutubeVideo, {'video_id': video.video_id}, episode_attempts=video.episode_attempts + 1)
         save_public(url, audio, MAX_EPISODE_BYTES, EPISODE_DEADLINE_S)
     except SoftTimeLimitExceeded:
         raise

@@ -9,7 +9,7 @@ from unittest import mock
 
 from celery.exceptions import SoftTimeLimitExceeded
 
-from intel.contracts import NOT_FINISHED, Annotation, Download, DownloadKind, Item, Story, utcnow
+from intel.contracts import NOT_FINISHED, Annotation, Download, DownloadKind, Item, Listing, Story, utcnow
 from intel.llm.base import LlmResult, Outcome, TokenUsage
 from intel.originals import Original, OriginalPart, page_id
 from intel.process import annotate
@@ -25,7 +25,9 @@ UNIVERSE = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2' / 'universe_sn
 
 
 def linker() -> Linker:
-    return build_dictionary([{'ticker': t, 'name': n} for t, n in json.loads(UNIVERSE.read_text())['rows']])
+    return build_dictionary([{'ticker': t, 'name': n} for t, n in json.loads(UNIVERSE.read_text())['rows']],
+                            [Listing(symbol='TSM', name='Taiwan Semiconductor', etf=False),
+                             Listing(symbol='GLD', name='SPDR Gold Shares', etf=True)])
 
 
 def out(**changes) -> dict:
@@ -59,6 +61,7 @@ class TickerHintTest(unittest.TestCase):
 
     def test_which_hints_of_the_model_become_tickers(self):
         for ann, by_rule, expected in (
+                (annotation('TSM', 'GLD'), (), ['TSM']), (annotation('GLD'), ['GLD'], ['GLD']),
                 (annotation('NVDA', 'FAKEX', entities=['英伟达', '苹果', 'Trump']), (), ['NVDA', 'AAPL']),
                 (annotation('TSLA', market_relevant=False, entities=['苹果']), (), ['TSLA']),
                 (annotation('SUI'), (), []), (annotation('SUI'), ['SUI'], ['SUI'])):

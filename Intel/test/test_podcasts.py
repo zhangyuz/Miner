@@ -18,7 +18,7 @@ from intel.ingest import podcasts
 from intel.ingest._downloads import Refused
 from intel.ingest.podcasts import episode_audio, episode_url
 from intel.ingest.youtube import MAX_LISTEN_MINUTES
-from intel.store import insert_new
+from intel.store import find, insert_new
 
 from _intel_testdb import IntelDbTestCase
 from test_pages import Site, SiteTestCase
@@ -107,14 +107,17 @@ class EpisodeAudioTest(SiteTestCase, IntelDbTestCase):
     def test_the_episode_is_written_to_the_folder(self):
         self.serve('/a.mp3', status=302, Location='/moved.mp3')
         self.serve('/moved.mp3', b'sound' * 50_000)
+        insert_new(self.db, [video()])
         self.assertEqual(self.audio(), b'sound' * 50_000)
         self.assertEqual(self.fetch.call_args.args[0], FEED)
+        self.assertEqual(find(self.db, YoutubeVideo, {})[0].episode_attempts, 1)
 
     def test_a_channel_without_a_podcast_or_an_episode_has_no_audio(self):
         self.assertIsNone(self.audio(podcast_url=''))
         self.fetch.assert_not_called()
+        insert_new(self.db, [video()])
         self.assertIsNone(self.audio(answer=feed(episode(OTHER))))
-        self.assertEqual(self.paths(), [])
+        self.assertEqual((self.paths(), find(self.db, YoutubeVideo, {})[0].episode_attempts), ([], 0))
 
     def test_other_videos_of_the_channel_near_it_are_compared(self):
         self.serve('/a.mp3', b'sound')

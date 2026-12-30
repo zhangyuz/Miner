@@ -67,6 +67,7 @@ class OwnPagesTest(TestCase):
                     pass
             self.assertEqual(refused.exception.status_code, status)
         self.manager.connect.assert_not_called()
-        for headers in OWN:
+        opened_as_127_0_0_1 = {'Sec-Fetch-Site': 'cross-site', 'Origin': 'http://127.0.0.1'}
+        for headers in (*OWN, opened_as_127_0_0_1):
             with self.subTest(headers), self.client.websocket_connect(LIVE, headers=dict(headers)) as connection:
                 self.assertEqual(connection.receive_json()['type'], 'connected')

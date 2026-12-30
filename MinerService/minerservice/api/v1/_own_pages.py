@@ -36,8 +36,10 @@ def trusted_host(connection: HTTPConnection) -> None:
 
 
 def refuse_other_sites(connection: HTTPConnection) -> None:
-    origin = connection.headers.get('origin')
-    if (connection.headers.get('sec-fetch-site', 'none') not in ('none', 'same-origin')
+    """The page opens its live connection to localhost, which is another site to a page opened under 127.0.0.1; a
+    browser always names the origin of such a connection."""
+    origin, live = connection.headers.get('origin'), connection.scope['type'] == 'websocket'
+    if (not live and connection.headers.get('sec-fetch-site', 'none') not in ('none', 'same-origin')
             or origin is not None and host_name(urlsplit(origin).netloc) not in allowed_hosts()):
         raise HTTPException(status_code=403, detail='only a page of this service may do this')
 

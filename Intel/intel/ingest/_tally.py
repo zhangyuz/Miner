@@ -13,20 +13,20 @@ class SourceTally:
     logger: logging.Logger
     successes: int = 0
     failures: list[str] = field(default_factory=list)
+    worth_telling: bool = False
 
     def success(self) -> None:
         self.successes += 1
 
-    def failure(self, error: str) -> None:
+    def failure(self, error: str, worth_telling: bool = True) -> None:
         error = redact_urls(error)
         self.logger.warning('source failed: %s', error)
         self.failures.append(error)
+        self.worth_telling |= worth_telling
 
     def settle(self, result: RoundResult) -> None:
-        if not self.failures:
-            return
-        if self.successes:
+        if not self.successes:
+            for error in self.failures:
+                result.fail(error)
+        elif self.worth_telling:
             result.skip(self.note)
-            return
-        for error in self.failures:
-            result.fail(error)

@@ -33,8 +33,15 @@ update of miner-intel and the two podcast addresses in its sources.
 
 ## Afterwards
 - [x] Independent review in three rounds and the full suite on Python 3.12.
-- [ ] Merge, push, update of miner-intel, the two podcast addresses.
+- [x] Merge and push.
+- [ ] Update of miner-intel, the two podcast addresses.
 - [ ] A look at the first video that is heard from its podcast.
+
+## Story 4 (approved the same evening): no mail for an outage of the channel lists in the evening
+YouTube's server for the channel lists answered 503 for some or all channels on three evenings in a row, from 22:30 to
+03:00 New York time on the longest one. A list holds the 15 newest videos, so that nothing is lost.
+- [x] A channel whose list cannot be read is told after twelve hours, one that has never been read at once.
+- [x] The stage youtube is down after six hours without any list, no longer after two.
 
 ## For the next batch
 - A video that YouTube always refuses is never given up. While YouTube refuses, an episode without speech is fetched

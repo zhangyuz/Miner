@@ -21,7 +21,7 @@ from intel import sources
 from intel.config import DEFAULTS
 from intel.contracts import Item, YoutubeStatus, YoutubeVideo
 from intel.ingest import youtube
-from intel.ingest.youtube import (CHANNEL_FAILED_NOTE, GIVE_UP_HOURS, LANGUAGE_SETS, TRANSCRIPT_FAILED_NOTE,
+from intel.ingest.youtube import (CHANNEL_UNREAD_NOTE, GIVE_UP_HOURS, LANGUAGE_SETS, TRANSCRIPT_FAILED_NOTE,
                                   TRANSCRIPTS_BLOCKED_NOTE, TRANSCRIPTS_PER_ROUND, UNPLAYABLE_GIVE_UP_DAYS,
                                   SubtitlesBlocked, SubtitlesNotFound, Transcript, YoutubeUnavailable,
                                   pick_subtitle_track, resolve_languages, run_youtube_round, ytdlp_subtitles)
@@ -73,6 +73,9 @@ def add_video(db, video_id: str, hours: float = 1, **fields) -> None:
         'url': f'https://www.youtube.com/watch?v={video_id}', 'published_at': NOW - timedelta(hours=hours), **fields})])
 
 
+BROKEN = b'<html>nope'
+
+
 class YoutubeTestCase(IntelDbTestCase):
     def setUp(self):
         super().setUp()
@@ -92,6 +95,12 @@ class YoutubeTestCase(IntelDbTestCase):
 
 
 class ChannelTest(YoutubeTestCase):
+    def poll_two(self, hours, *bodies):
+        sources.add_source(self.db, 'youtube', 'UCsynthChannel0000000009')
+        result = run_youtube_round(self.db, DEFAULTS, mock.Mock(side_effect=bodies), transcript_api(NOTHING_FOUND),
+                                   answering(SubtitlesNotFound('none')), lambda: NOW + timedelta(hours=hours))
+        return result.ok, len(result.errors), result.skipped
+
     def test_each_video_of_a_channel_is_recorded_once(self):
         for _ in range(2):
             self.assertTrue(self.round(NOTHING_FOUND, feed=fixture('channel_feed.xml')).ok)
@@ -103,14 +112,17 @@ class ChannelTest(YoutubeTestCase):
         self.assertEqual([r.source_key for r in find(self.db, Reading, {})], [f'yt:{CHANNEL}'])
 
     def test_a_channel_that_fails_does_not_stop_the_others(self):
-        sources.add_source(self.db, 'youtube', 'UCsynthChannel0000000009')
-        for bodies, ok, errors, skipped in (
-                ([b'<html>nope', fixture('channel_feed.xml')], True, 0, [CHANNEL_FAILED_NOTE]),
-                ([ConnectionError('down')] * 2, False, 2, [])):
-            result = run_youtube_round(self.db, DEFAULTS, mock.Mock(side_effect=bodies), transcript_api(NOTHING_FOUND),
-                                       answering(SubtitlesNotFound('none')), lambda: NOW)
-            self.assertEqual((result.ok, len(result.errors), result.skipped), (ok, errors, skipped))
+        self.assertEqual(self.poll_two(0, BROKEN, fixture('channel_feed.xml')), (True, 0, [CHANNEL_UNREAD_NOTE]))
         self.assertEqual(len(find(self.db, YoutubeVideo, {})), 2)
+        self.assertEqual(self.poll_two(0, BROKEN, BROKEN), (False, 2, []))
+
+    def test_a_channel_is_told_once_its_list_was_unreadable_for_twelve_hours(self):
+        good = fixture('channel_feed.xml')
+        self.assertEqual(self.poll_two(0, good, good), (True, 0, []))
+        self.assertEqual(self.poll_two(11.9, BROKEN, good), (True, 0, []))
+        self.assertEqual(self.poll_two(12, BROKEN, good), (True, 0, [CHANNEL_UNREAD_NOTE]))
+        self.assertEqual(self.poll_two(12.5, good, good), (True, 0, []))
+        self.assertEqual(self.poll_two(13, BROKEN, good), (True, 0, []))
 
 
 class TranscriptTest(YoutubeTestCase):

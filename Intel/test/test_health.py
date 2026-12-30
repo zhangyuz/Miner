@@ -56,6 +56,13 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.subjects(), ['Intel: x down', 'Intel: news down'])
         self.assertIsNone(get(self.db, StageState, name='discord_bot'))
 
+    def test_youtube_is_given_six_hours(self):
+        record_ok(self.db, 'youtube', now=T0)
+        self.check(minutes(360))
+        self.assertEqual(self.mails, [])
+        self.check(minutes(361))
+        self.assertEqual(self.subjects(), ['Intel: youtube down'])
+
     def test_the_bot_is_watched_only_while_discord_is_switched_on(self):
         record_ok(self.db, 'discord_bot', now=T0)
         for token, expected in (('', []), (' ', []), ('not-a-token', ['Intel: discord_bot down'])):

@@ -1,6 +1,9 @@
+import os
 import re
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -23,11 +26,69 @@ class ComposeTest(unittest.TestCase):
                 options = service['logging']['options']
                 self.assertEqual(int(options['max-size'].removesuffix('m')) * int(options['max-file']), 100)
 
+    def test_no_container_can_take_all_the_memory(self):
+        for name, service in compose()['services'].items():
+            if service.get('profiles') != ['trading']:
+                with self.subTest(name):
+                    self.assertIn('mem_limit', service)
+
+    def test_every_volume_belongs_to_a_service(self):
+        used = {mount.split(':')[0] for service in compose()['services'].values() for mount in service.get('volumes', [])}
+        self.assertLessEqual(set(compose()['volumes']), used)
+
+
+FAKE_CELERY = '''
+trap 'echo "$2 told to stop" >> log; sleep 1; echo "$2 ended" >> log; exit' TERM
+[ "$2" = worker ] && bash celery --app=fake pool &
+echo "$2 runs" >> log
+while true; do sleep 0.1; done
+'''
+
+
+class StopTest(unittest.TestCase):
+    def test_the_running_task_of_a_worker_ends_before_the_container(self):
+        with tempfile.TemporaryDirectory() as work:
+            log = Path(work) / 'log'
+            (Path(work) / 'celery').write_text(FAKE_CELERY)
+            container = subprocess.Popen(
+                ['bash', '-c', f'bash celery --app=fake worker & exec {DEPLOY}/common/run_until_stopped.sh'],
+                cwd=work, start_new_session=True)
+            self.addCleanup(os.killpg, container.pid, signal.SIGKILL)
+            wait_until(lambda: log.exists() and log.read_text().count('runs') == 2 and waits(container.pid))
+            log.unlink()
+            container.send_signal(signal.SIGTERM)
+            self.assertEqual(container.wait(WATCHDOG_S), 0)
+            self.assertEqual(log.read_text().splitlines(), ['worker told to stop', 'worker ended'])
+
+    def test_the_signal_reaches_the_script_that_waits(self):
+        copied = (DEPLOY / 'deploy.sh').read_text(encoding='utf-8')
+        for service, release in (('miner', 'RELEASE_DIR'), ('maintainer', 'MAINTAINER_RELEASE_DIR'),
+                                 ('browserscraper', 'BROWSERSCRAPER_RELEASE_DIR')):
+            with self.subTest(service):
+                self.assertIn('\nENTRYPOINT ["/miner_release/docker_entry.sh"]\n',
+                              (DEPLOY / service / 'Dockerfile').read_text(encoding='utf-8'))
+                self.assertTrue((DEPLOY / service / 'docker_entry.sh').read_text(encoding='utf-8').endswith(
+                    '\nexec /miner_release/run_until_stopped.sh\n'))
+                self.assertIn(f'cp -a $MY_DIR/common/run_until_stopped.sh ${release}/\n', copied)
+                self.assertEqual(compose()['services'][service]['stop_grace_period'], '60s')
+
 
 ENV_EXAMPLE = DEPLOY / '.env.example'
 INTEL_ENV = ('ANTHROPIC_API_KEY', 'INTEL_X_ACCOUNTS', 'INTEL_MAIL_RECEIVERS', 'INTEL_ALLOWED_HOSTS',
              'INTEL_DISCORD_BOT_TOKEN', 'INTEL_DISCORD_GUILD_ID', 'INTEL_DISCORD_CHANNELS')
-SHELL_BUILTINS = {'PWD'}
+WATCHDOG_S = 60
+
+
+def wait_until(done) -> None:
+    watchdog = time.monotonic() + WATCHDOG_S
+    while not done():
+        if time.monotonic() > watchdog:
+            raise TimeoutError('the processes did not start')
+        time.sleep(0.05)
+
+
+def waits(pid: int) -> bool:
+    return subprocess.run(['pgrep', '-P', str(pid), '-x', 'tail'], capture_output=True, check=False).returncode == 0
 
 
 def env_names() -> dict[str, str]:
@@ -81,7 +142,7 @@ class DiscordDeployTest(unittest.TestCase):
 class EnvTemplateTest(unittest.TestCase):
     def test_every_compose_variable_is_in_the_template(self):
         used = set(re.findall(r'\$\{([A-Z_][A-Z0-9_]*)', (DEPLOY / 'compose.yaml').read_text(encoding='utf-8')))
-        self.assertEqual(sorted(used - SHELL_BUILTINS - set(env_names())), [])
+        self.assertEqual(sorted(used - set(env_names())), [])
 
     def test_intel_variables_are_names_only(self):
         names = env_names()

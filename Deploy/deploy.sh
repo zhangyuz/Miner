@@ -157,12 +157,14 @@ cp -a $MY_DIR/../BrowserScraper $RELEASE_DIR/
 cp -a $MY_DIR/../MinerService/run_service_as_prod_uds.sh $RELEASE_DIR/
 cp -a $MY_DIR/miner/run_socks5_proxy.sh $RELEASE_DIR/
 cp -a $MY_DIR/miner/docker_entry.sh $RELEASE_DIR/
+cp -a $MY_DIR/common/run_until_stopped.sh $RELEASE_DIR/
 
 cp -a $MY_DIR/../Detonator $BROWSERSCRAPER_RELEASE_DIR/
 cp -a $MY_DIR/../DataMiner $BROWSERSCRAPER_RELEASE_DIR/
 cp -a $MY_DIR/../MinerWorkers $BROWSERSCRAPER_RELEASE_DIR/
 cp -a $MY_DIR/../BrowserScraper $BROWSERSCRAPER_RELEASE_DIR/
 cp -a $MY_DIR/browserscraper/docker_entry.sh $BROWSERSCRAPER_RELEASE_DIR/
+cp -a $MY_DIR/common/run_until_stopped.sh $BROWSERSCRAPER_RELEASE_DIR/
 
 cp -a $MY_DIR/../Detonator $MAINTAINER_RELEASE_DIR/
 cp -a $MY_DIR/../MarketBreadth $MAINTAINER_RELEASE_DIR/
@@ -170,6 +172,7 @@ cp -a $MY_DIR/../DataMiner $MAINTAINER_RELEASE_DIR/
 cp -a $MY_DIR/../MinerWorkers $MAINTAINER_RELEASE_DIR/
 cp -a $MY_DIR/../Maintainer $MAINTAINER_RELEASE_DIR/
 cp -a $MY_DIR/maintainer/docker_entry.sh $MAINTAINER_RELEASE_DIR/
+cp -a $MY_DIR/common/run_until_stopped.sh $MAINTAINER_RELEASE_DIR/
 
 cp -a $MY_DIR/../MinerTrader $TRADER_RELEASE_DIR/
 cp -a $MY_DIR/trader/docker_entry.sh $TRADER_RELEASE_DIR/

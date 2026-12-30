@@ -6,6 +6,10 @@ MY_DIR=$(realpath $(dirname $0))
 
 # $MY_DIR/run_socks5_proxy.sh &
 
+rm -f /tmp/.X99-lock  # left behind by a stopped container
+Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+export DISPLAY=:99
+
 # start flower for celery monitoring, you can view it from http://host/flower
 # celery --broker=amqp://miner:12qw@rabbitmq:5672 --result-backend=redis://miner:12qw@redis/0 flower --port=6666 --auto_refresh=True --url_prefix=flower --broker_api=http://admin:12qw@rabbitmq:15672/api &
 
@@ -26,33 +30,4 @@ celery --app=browserscraper worker --loglevel INFO --detach --logfile ~/.miner-w
 
 sleep 5
 
-catch_kill() {
-  echo "Caught SIGKILL signal!"
-  kill -KILL "$pid" 2>/dev/null
-}
-
-catch_term() {
-  echo "Caught SIGTERM signal!"
-  kill -TERM "$pid" 2>/dev/null
-}
-
-catch_quit() {
-  echo "Caught SIGTERM signal!"
-  kill -QUIT "$pid" 2>/dev/null
-}
-
-catch_ctrlc() {
-  echo "Caught ctrl+c!"
-  kill -KILL "$pid" 2>/dev/null
-}
-
-trap catch_term SIGTERM
-trap catch_kill SIGKILL
-trap catch_quit SIGQUIT
-trap catch_ctrlc INT
-
-echo "Script is running! waiting for signals."
-
-pid=$$
-
-sleep infinity
+exec /miner_release/run_until_stopped.sh

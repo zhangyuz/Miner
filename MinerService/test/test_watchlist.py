@@ -81,9 +81,12 @@ class DatabaseDownTest(TestCase):
         silent = MongoClient('127.0.0.1', 1, serverSelectionTimeoutMS=20)
         self.addCleanup(silent.close)
         with mock.patch.object(_database, 'make_db_connection'), \
-                mock.patch.object(_database, 'get_db', return_value=silent.miner):
+                mock.patch.object(_database, 'get_db', return_value=silent.miner), \
+                self.assertLogs(_database.log, 'ERROR') as logs:
             self.assertEqual(self.statuses(), {503})
+        self.assertIn('127.0.0.1:1', logs.output[0])
 
     def test_a_page_learns_that_there_is_no_connection(self):
-        with mock.patch.object(_database, 'make_db_connection', side_effect=ConnectionFailure('refused')):
+        with mock.patch.object(_database, 'make_db_connection', side_effect=ConnectionFailure('refused')), \
+                self.assertLogs(_database.log, 'ERROR'):
             self.assertEqual(self.statuses(), {503})

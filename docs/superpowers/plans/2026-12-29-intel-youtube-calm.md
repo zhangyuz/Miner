@@ -16,21 +16,28 @@ update of miner-intel and the two podcast addresses in its sources.
 - An episode of 硅谷101 has up to 160 MB. YouTube never refused audio so far.
 
 ## Story 1: YouTube is asked less often
-- [ ] A new video is first asked for about an hour after its publication and then once an hour: three times before its
+- [x] A new video is first asked for about an hour after its publication and then once an hour: three times before its
       audio is heard, which happens as early as today, about three hours after the publication.
-- [ ] After a refusal nobody asks YouTube for subtitles or audio for two hours. After a refusal of audio only the audio
+- [x] After a refusal nobody asks YouTube for subtitles or audio for two hours. After a refusal of audio only the audio
       waits. An outage of the network or of YouTube costs only the round, as today.
 
 ## Story 2: an official podcast is heard in place of the YouTube audio
-- [ ] A YouTube source can have the address of a podcast (`add-youtube <channel> --podcast <address>`).
-- [ ] When such a video has no subtitles, the episode with a like title is heard; without one, or when the podcast
-      fails, the audio of YouTube.
-- [ ] While YouTube refuses, a video of such a channel older than three hours is heard from its podcast.
-- [ ] Only the public web is asked for an episode, and it is written to the disk while it arrives.
+- [x] A YouTube source can have the address of a podcast (`add-youtube <channel> --podcast <address>`).
+- [x] When such a video has no subtitles, the episode with a like title is heard; without one, or when the podcast
+      fails or says nothing, the audio of YouTube. An episode belongs to the video whose title is most like it.
+- [x] While YouTube refuses, a video of such a channel older than three hours is heard from its podcast.
+- [x] Only the public web is asked for an episode, and it is written to the disk while it arrives.
 
 ## Story 3: a mail only when it lasts
-- [ ] A refusal or an outage is told once YouTube has failed for three hours in a row; an answer in between ends the row.
+- [x] A refusal or an outage is told once YouTube has failed for three hours in a row; an answer in between ends the row.
 
 ## Afterwards
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel, the two podcast addresses.
+- [x] Independent review in three rounds and the full suite on Python 3.12.
+- [ ] Merge, push, update of miner-intel, the two podcast addresses.
 - [ ] A look at the first video that is heard from its podcast.
+
+## For the next batch
+- A video that YouTube always refuses is never given up. While YouTube refuses, an episode without speech is fetched
+  again about every hour, and only one video is heard after each pause.
+- Five due videos are taken before it is checked which are worth listening to; an odd duration loses the whole feed for
+  a video; a podcast address cannot be removed by command.

@@ -20,9 +20,8 @@ from intel.contracts import YoutubeStatus, YoutubeVideo
 from intel.ingest import listening
 from intel.ingest.listening import (AUDIO_BLOCKED_NOTE, LISTEN_FAILED_NOTE, SAMPLE_RATE, AudioRefused, NotRecordedYet,
                                     UnfitAudio, download_audio, hear, run_listening_round, whisper)
-from intel.ingest.podcasts import MAX_EPISODE_ATTEMPTS
-from intel.ingest.youtube import (GIVE_UP_HOURS, MAX_LISTEN_ATTEMPTS, MAX_LISTEN_MINUTES, MIN_ATTEMPTS, Transcript,
-                                  YoutubeUnavailable)
+from intel.ingest.youtube import (GIVE_UP_HOURS, MAX_EPISODE_ATTEMPTS, MAX_LISTEN_ATTEMPTS, MAX_LISTEN_MINUTES,
+                                  MIN_ATTEMPTS, Transcript, YoutubeUnavailable)
 from intel.store import set_fields
 
 from test_youtube import CHANNEL, NOTHING_FOUND, NOW, WITHOUT_SPEECH, ZH, YoutubeTestCase, add_video

@@ -22,10 +22,10 @@ from intel.config import DEFAULTS
 from intel.contracts import Item, YoutubeStatus, YoutubeVideo
 from intel.ingest import youtube
 from intel.ingest.youtube import (CHANNEL_UNREAD_NOTE, GIVE_UP_HOURS, GIVE_UP_REFUSED_DAYS, LANGUAGE_SETS,
-                                  MAX_LISTEN_ATTEMPTS, TRANSCRIPT_FAILED_NOTE, TRANSCRIPTS_BLOCKED_NOTE,
-                                  TRANSCRIPTS_PER_ROUND, SubtitlesBlocked, SubtitlesNotFound, Transcript,
-                                  YoutubeUnavailable, pick_subtitle_track, resolve_languages, run_youtube_round,
-                                  ytdlp_subtitles)
+                                  MAX_EPISODE_ATTEMPTS, MAX_LISTEN_ATTEMPTS, TRANSCRIPT_FAILED_NOTE,
+                                  TRANSCRIPTS_BLOCKED_NOTE, TRANSCRIPTS_PER_ROUND, SubtitlesBlocked, SubtitlesNotFound,
+                                  Transcript, YoutubeUnavailable, pick_subtitle_track, resolve_languages,
+                                  run_youtube_round, ytdlp_subtitles)
 from intel.originals import Original, Reading
 from intel.store import find, get, insert_new
 
@@ -271,6 +271,7 @@ class TranscriptTest(YoutubeTestCase):
         for number in range(TRANSCRIPTS_PER_ROUND):
             add_video(self.db, f'heard in vain {number}', 4, listen_attempts=MAX_LISTEN_ATTEMPTS)
         add_video(self.db, 'later', 5)
+        add_video(self.db, 'not in the podcast', 5, episode_attempts=MAX_EPISODE_ATTEMPTS)
         self.round(hours=1)
         self.assertEqual({v.video_id for v in find(self.db, YoutubeVideo, {'status': 'to_listen'})}, {'late', 'later'})
 

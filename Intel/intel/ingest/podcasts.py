@@ -26,7 +26,6 @@ EARLIER, LATER = timedelta(hours=6), timedelta(hours=48)
 MAX_FEED_BYTES = 20_000_000
 MAX_EPISODE_BYTES = 200_000_000
 EPISODE_DEADLINE_S = 900.0
-MAX_EPISODE_ATTEMPTS = 2
 
 _HASHTAG = re.compile(r'#\w+')
 _NO_LETTER = re.compile(r'\W+')

@@ -179,7 +179,10 @@ BTC | ETH | SOL | DOGE | XRP | ADA | AVAX | DOT | LINK | MATIC | POL | BNB | TRX
 BONK | WIF | APT | ARB | OP | NEAR | UNI | AAVE | USDT | USDC | TIA | INJ | RNDR | RENDER | HBAR | XLM
 ALGO | FIL | ICP | ETC | BCH | HYPE | ENA | ONDO | JUP | PYTH | TAO | WLD | XMR | KAS | LDO | MKR
 '''))
-CODES_MOSTLY_NOT_THE_LISTING = CRYPTO_TAGS | {'DJIA', 'USD'}
+CODES_MOSTLY_NOT_THE_LISTING = CRYPTO_TAGS | frozenset(_lines('''
+AGIX | BGB | ENJ | EOS | FLOW | LEO | LUNC | MASK | STRK | UST | VET
+ASX | BOE | DAX | DJIA | EPS | IMF | IPO | JPY | PMI | PPI | UK | UN | USA | USD
+'''))
 CRYPTO_WORDS = frozenset(_lines('''
 token | tokens | coin | coins | alt | alts | altcoin | altcoins | alt season | L1 | L1s | L2 | L2s
 unlock | unlocks | airdrop | airdrops | memecoin | memecoins | DeFi | staking | crypto | onchain
@@ -203,7 +206,7 @@ Trump Media = DJT | Match Group = MTCH | Southern Company = SO | Progressive Ins
 Bullish Exchange = BLSH | Block Inc = XYZ | Cash App = XYZ | Target Corp = TGT
 Gap Inc = GAP | Old Navy = GAP | Dow Inc = DOW | Visa Inc = V | Mastercard = MA
 Charles Schwab = SCHW | Schwab = SCHW | Morgan Stanley = MS | BlackRock = BLK
-Taiwan Semiconductor = TSM | TSMC = TSM | Alibaba = BABA | Snapchat = SNAP
+Taiwan Semiconductor = TSM | TSMC = TSM | Alibaba = BABA | Snapchat = SNAP | Snap Inc = SNAP
 '''
 _SHORT_NAMES_FROM_2026_12_13_REVIEW = '''
 Lockheed = LMT | Raytheon = RTX | Northrop = NOC | Amex = AXP | T-Mobile = TMUS

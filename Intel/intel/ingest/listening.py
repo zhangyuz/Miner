@@ -16,10 +16,10 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, Source, SourceKind, YoutubeStatus, YoutubeVideo, utcnow
 from intel.ingest._refusals import AUDIO, SUBTITLES, Refusals
-from intel.ingest.podcasts import MAX_EPISODE_ATTEMPTS, episode_audio
+from intel.ingest.podcasts import episode_audio
 from intel.ingest.youtube import (HTTP_TIMEOUT_S, MAX_LISTEN_ATTEMPTS, MAX_LISTEN_MINUTES, TRANSCRIPT_CHARS, WATCH_URL,
-                                  Transcript, YoutubeUnavailable, finish_video, resolve_languages, short_error,
-                                  worth_listening, ytdlp_transient)
+                                  Transcript, YoutubeUnavailable, finish_video, may_be_in_podcast, resolve_languages,
+                                  short_error, worth_listening, ytdlp_transient)
 from intel.sources import channel_id_of, enabled_sources
 from intel.store import find, set_fields
 
@@ -142,15 +142,11 @@ class _Audio:
     paused: bool
 
     def may_exist(self, video: YoutubeVideo, source: Source) -> bool:
-        return not self.paused or self._may_be_in_podcast(video, source)
-
-    @staticmethod
-    def _may_be_in_podcast(video: YoutubeVideo, source: Source) -> bool:
-        return bool(source.podcast_url) and video.episode_attempts < MAX_EPISODE_ATTEMPTS
+        return not self.paused or may_be_in_podcast(video, source)
 
     def hear(self, video: YoutubeVideo, source: Source, folder: Path, recognize: Recognize) -> Transcript:
         languages = resolve_languages(source.languages)
-        episode = self._may_be_in_podcast(video, source) and self.fetch_episode(self.db, video, source, folder)
+        episode = may_be_in_podcast(video, source) and self.fetch_episode(self.db, video, source, folder)
         heard = episode and _hear_episode(episode, languages, recognize)
         if heard:
             return heard

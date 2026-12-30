@@ -15,7 +15,7 @@ from intel.deliver.hourly import MAX_ALIKE, MAX_ASKED, TOLD_CHARS
 from intel.deliver.mailing import SEND_FAILED
 from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED, Block, Link, Section, render
 from intel.deliver.summary import NO_SUMMARY_NOTE
-from intel.deliver.told import DAY_SUMMARY, HOT_EVENTS, TOP_NEWS
+from intel.deliver.told import DAY_SUMMARY, HOT_EVENTS, TOP_NEWS, block_of
 from intel.llm.claude import MAX_TOKENS
 from intel.originals import Reach
 from intel.process.alike import Headlines
@@ -427,19 +427,45 @@ class WhatTest(DigestTestCase):
         self.mailed(body='停火 谈判')
         for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂'), 1):
             self.news(text, at=NOW - minutes * MINUTE)
-        for n, news in enumerate(('已说过', '补充细节', '新事件')):
+        for n, (news, told_line) in enumerate((('已说过', 1), ('补充细节', 1), ('新事件', 1), ('已说过', 99))):
             now = NOW + n * MINUTE
-            self.run_round(llm(line('停火谈判继续', 1, told_line=1, news=news),
+            self.run_round(llm(line('停火谈判继续', 1, told_line=told_line, news=news),
                                line('停火谈判破裂', 2, told_line=1, news='新进展'), same=[[1, 2]]), now)
             self.assertEqual(self.verdicts(now), ['新进展\t停火谈判破裂\t停火 谈判'], news)
             self.db.intel_alert.delete_many({'created_at': now})
+
+    def test_a_new_event_is_none_only_by_a_told_line_the_model_read(self):
+        self.mailed(body='停火 谈判')
+        for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂'), 1):
+            self.news(text, at=NOW - minutes * MINUTE)
+        self.run_round(llm(line('停火谈判继续', 1, told_line=1, news='已说过'), line('停火谈判破裂', 2, told_line=99), same=[[1, 2]]))
+        self.assertEqual(self.verdicts(NOW), ['新事件\t停火谈判破裂\t'])
+
+    def test_a_joined_line_has_the_time_and_address_of_the_report_it_tells(self):
+        self.mailed()
+        for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂', '停火 谈判 结束'), 1):
+            self.news(text, at=NOW - minutes * MINUTE, url=f'https://x.example/{minutes}')
+        self.run_round(llm(line('停火谈判继续', 1, news='已说过'), line('停火谈判破裂', 3, 2, news='新进展'), same=[[1, 2]]))
+        self.assertIn('- 13:58 停火谈判破裂 ·', self.text())
+        self.assertEqual(re.findall(r'https://x.example/\d', self.mailbox.call_args.args[2]), ['https://x.example/2'])
+
+    def test_lists_of_the_same_that_share_an_event_are_one(self):
+        self.mailed()
+        for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂', '停火 谈判 结束', '央行 降息'), 1):
+            self.news(text, at=NOW - minutes * MINUTE)
+        self.run_round(llm(*(line(f'第{n}条', n) for n in (1, 2, 3, 4)), same=[[1, 2, 9], [3, 2], [4, 9]]))
+        self.assertEqual(re.findall(r'- (13:5\d \S+)', self.text()), ['13:59 第1条', '13:56 第4条'])
+
+    def test_codes_with_a_hyphen_or_a_digit_are_read_from_a_told_line(self):
+        block = block_of('伯克希尔回购，$TSM. 上涨 $BRK-B $X2')
+        self.assertEqual((block.title.rstrip(), block.tickers), ('伯克希尔回购，. 上涨', ('TSM', 'BRK-B', 'X2')))
 
     def test_events_named_as_the_same_are_one_line_even_when_each_has_its_own(self):
         self.mailed()
         for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂', '央行 降息', '油价 大涨'), 1):
             self.news(text, at=NOW - minutes * MINUTE)
         self.run_round(llm(line('停火谈判破裂', 2), line('停火谈判', 1), line('降息', 3), line('布油涨4%', 4), same=[[1, 2], [4, 9]]))
-        self.assertRegex(self.text(), r'3 个事件(?s:.*)- 13:59 停火谈判破裂 ·.*\n- 13:57 降息 ·.*\n- 13:56 布油涨4% ·')
+        self.assertRegex(self.text(), r'3 个事件(?s:.*)- 13:58 停火谈判破裂 ·.*\n- 13:57 降息 ·.*\n- 13:56 布油涨4% ·')
         self.assertNotIn('停火谈判 ·', self.text())
 
     def test_a_told_line_counts_only_when_the_model_read_it(self):

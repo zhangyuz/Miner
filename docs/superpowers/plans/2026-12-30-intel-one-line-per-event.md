@@ -30,7 +30,7 @@ own, and the program joins them.
 - [x] Five runs with the real model (0.055 USD). Without the field of its own: the mails of 11:00 and 06:00 on
       2026-12-30 and of 14:00 on 2026-12-29 merged 18 lines, half of the last one again merged none. With it: 27 events
       of 14:00 that stand in groups; the five that were told more than once are one line each, the others stay apart.
-- [ ] The first mails of production show the same.
+- [x] Production, 14:00 on 2026-12-30: 23 events, the one that stood twice is one line, a near one stays apart.
 
 ## Afterwards
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.
+- [x] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.

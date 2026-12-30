@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
@@ -113,6 +113,7 @@ class Asked:
 @dataclass(frozen=True)
 class Entry:
     event: HotEvent
+    report: Item
     category: Category
     headline: str
     tickers: tuple[str, ...]
@@ -144,7 +145,7 @@ def _first_sentence(post: Item, limit: int) -> str:
 
 def _as_annotated(event: HotEvent) -> Entry:
     newest = event.new[-1]
-    return Entry(event, _CATEGORY_OF.get(newest.ann.event_type if newest.ann else None, Category.MARKET),
+    return Entry(event, newest, _CATEGORY_OF.get(newest.ann.event_type if newest.ann else None, Category.MARKET),
                  _first_sentence(newest, HEADLINE_CHARS), shared_tickers(event.new))
 
 
@@ -152,9 +153,10 @@ def _listed(event: HotEvent) -> list[str]:
     return [t for t, _ in Counter(t for p in event.new for t in sorted(p.tickers)).most_common()]
 
 
-def _written(line: EventLine, event: HotEvent, told_by: str) -> Entry:
+def _written(line: EventLine, event: HotEvent, report: Item, told_by: str) -> Entry:
     points = tuple(filter(None, (cut(p, LINE_CHARS) for p in line.points_zh)))[:MAX_POINTS]
-    return Entry(event, line.category, cut(line.headline_zh, HEADLINE_CHARS) or _as_annotated(event).headline,
+    return Entry(event, report, line.category,
+                 cut(line.headline_zh, HEADLINE_CHARS) or _first_sentence(report, HEADLINE_CHARS),
                  of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news, told_by)
 
 
@@ -197,6 +199,14 @@ def _request(groups: Sequence[Sequence[Asked]], told: Sequence[str], now: dateti
     return '\n'.join([*before, '新闻清单：', *news])
 
 
+def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
+    same: dict[int, Set[int]] = {}
+    for numbers in lists:
+        united = numbers.union(*(same.get(n, ()) for n in numbers))
+        same |= dict.fromkeys(united, united)
+    return same
+
+
 def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
                   now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer."""
@@ -209,12 +219,13 @@ def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotE
     read = set(chain.from_iterable(a.told for a in asked)) or range(len(told))
     told_by = {place + 1: headline_of(told[place]) for place in read}
     left, entries = {a.number: a.event for a in asked}, []
-    same = {n: numbers for numbers in answer.same for n in numbers}
+    same = _united(left.keys() & numbers for numbers in answer.same)
     for line in sorted(answer.events, key=lambda e: _repeated(e.news, told_by.get(e.told_line, ''))):
-        numbers = dict.fromkeys(chain.from_iterable(same.get(n, [n]) for n in line.numbers))
-        merged = [left.pop(n) for n in numbers if n in left]
-        if merged:
-            entries.append(_written(line, joined(merged), told_by.get(line.told_line, '')))
+        named = left.keys() & line.numbers
+        if named:
+            report = joined([left[n] for n in named]).new[-1]
+            merged = [left.pop(n) for n in sorted(left.keys() & named.union(*(same.get(n, ()) for n in named)))]
+            entries.append(_written(line, joined(merged), report, told_by.get(line.told_line, '')))
     if not entries:
         return []
     entries += map(_as_annotated, [*left.values(), *others])
@@ -242,10 +253,10 @@ def _card(entry: Entry, names: Mapping[str, str]) -> Block:
 
 
 def _line(entry: Entry, names: Mapping[str, str]) -> Block:
-    newest = entry.event.new[-1]
-    return Block(entry.headline, clock_et(newest.published_at, entry.event.now), meta=' · '.join(_reach(entry.event)),
+    return Block(entry.headline, clock_et(entry.report.published_at, entry.event.now),
+                 meta=' · '.join(_reach(entry.event)),
                  tickers=entry.tickers if len(entry.tickers) <= MAX_LINE_TICKERS else (),
-                 sources=(Link(names[newest.item_id], newest.url),), group=entry.category)
+                 sources=(Link(names[entry.report.item_id], entry.report.url),), group=entry.category)
 
 
 def _still_hot(entry: Entry, heading: str, names: Mapping[str, str]) -> Block:

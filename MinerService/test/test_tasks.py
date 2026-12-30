@@ -50,7 +50,7 @@ class DailyUpdatesTaskTestCase(TestCase):
         settle.assert_called_once_with(sessions=3)
         indicators.return_value.update_indicators_for_tickers.assert_called_once_with(['AME'])
 
-    @patch('minerservice.is_prod', return_value=True)
+    @patch('minerworkers.is_prod', return_value=True)
     def test_bars_settle_on_the_morning_after_each_session(self, _):
         sender = MagicMock()
         setup_periodic_tasks(sender)

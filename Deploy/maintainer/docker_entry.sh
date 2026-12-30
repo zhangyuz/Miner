@@ -47,9 +47,9 @@ until nc -z rabbitmq 5672; do
     sleep 5
 done
 trap - TERM INT
-echo "RabbitMQ is ready, starting worker..."
-celery --app=maintainer worker --loglevel INFO --detach --logfile ~/.miner-worker.log -Q maintainer --concurrency=2
+echo "RabbitMQ is ready, starting beat and worker..."
 touch ~/.miner-beat.log
 celery --app=maintainer beat --loglevel INFO --detach --logfile ~/.miner-beat.log
+celery --app=maintainer worker --loglevel INFO --detach --logfile ~/.miner-worker.log -Q maintainer --concurrency=2
 
 exec /miner_release/run_until_stopped.sh

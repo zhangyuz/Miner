@@ -136,6 +136,12 @@ class EntryTest(unittest.TestCase):
                 self.assertIn(f'waits as {entry.pid}', self.log())
         self.assertFalse((self.work / '.X99-lock').exists())
 
+    def test_the_worker_is_the_last_to_start(self):
+        for service in CELERY_SERVICES:
+            with self.subTest(service):
+                self.assertEqual(self.start(service).wait(WATCHDOG_S), 0)
+                self.assertTrue(self.log()[-2].startswith('worker on'), self.log())
+
     def test_a_container_that_still_waits_for_the_broker_stops_at_once(self):
         for service in CELERY_SERVICES:
             with self.subTest(service):
@@ -151,8 +157,11 @@ class EntryTest(unittest.TestCase):
                 self.assertEqual(entry.wait(WATCHDOG_S), -signal.SIGTERM)
 
     def test_browserscraper_without_a_screen_starts_again(self):
-        self.assertNotEqual(self.start('browserscraper', Xvfb='exit 1').wait(WATCHDOG_S), 0)
-        self.assertEqual(self.log(), [])
+        for screen in ('exit 1', 'exec /bin/sleep 600'):
+            with self.subTest(screen):
+                entry = self.start('browserscraper', Xvfb=screen, sleep='exit 0')
+                self.assertNotEqual(entry.wait(WATCHDOG_S), 0)
+                self.assertEqual(self.log(), [])
 
 
 ENV_EXAMPLE = DEPLOY / '.env.example'

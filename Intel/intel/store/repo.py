@@ -6,7 +6,7 @@ from functools import cache
 from typing import Annotated, Any, TypeVar
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
-from pymongo import UpdateOne
+from pymongo import ReplaceOne, UpdateOne
 from pymongo.database import Database
 
 from intel.contracts import Item
@@ -88,6 +88,11 @@ def upsert(db: Database, obj: BaseModel) -> bool:
         raise ValueError(f'{spec.name} is append-only; use insert_new/save_items/set_fields')
     res = db[spec.name].replace_one(spec.key_filter(obj), _doc(obj), upsert=True)
     return res.upserted_id is not None
+
+
+def upsert_all(db: Database, objs: Sequence[BaseModel]) -> None:
+    spec = _spec(db, type(objs[0]))
+    db[spec.name].bulk_write([ReplaceOne(spec.key_filter(obj), _doc(obj), upsert=True) for obj in objs], ordered=False)
 
 
 def insert_new(db: Database, objs: Sequence[BaseModel]) -> int:

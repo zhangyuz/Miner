@@ -92,7 +92,7 @@ class HotEvent:
 
     @property
     def first(self) -> datetime:
-        return self._of_a_day[0].published_at
+        return self.new[0].published_at
 
     @property
     def rank(self) -> tuple:

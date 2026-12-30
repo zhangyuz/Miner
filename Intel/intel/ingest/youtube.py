@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 ASK_EVERY = timedelta(minutes=50)
 LISTEN_AFTER = timedelta(hours=2.5)
 MAX_LISTEN_ATTEMPTS = 3
+MAX_EPISODE_ATTEMPTS = 2
 LISTEN_MAX_AGE_DAYS = 7
 MAX_LISTEN_MINUTES = 120
 FEED_URL = 'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
@@ -283,6 +284,10 @@ def worth_listening(settings: IntelSettings, video: YoutubeVideo, now: datetime)
             and LISTEN_AFTER <= age <= timedelta(days=LISTEN_MAX_AGE_DAYS))
 
 
+def may_be_in_podcast(video: YoutubeVideo, source: Source) -> bool:
+    return bool(source.podcast_url) and video.episode_attempts < MAX_EPISODE_ATTEMPTS
+
+
 def _missed(db: Database, settings: IntelSettings, video: YoutubeVideo, source: Source, now: datetime,
             error: BaseException) -> int:
     key, age = {'video_id': video.video_id}, now - video.published_at
@@ -309,9 +314,9 @@ def _due(db: Database, sources: list[Source], now: datetime, limit: int = 0) -> 
                 sort=[('last_attempt_at', 1), ('published_at', -1)], limit=limit)
 
 
-def _hear_podcasts(db: Database, settings: IntelSettings, sources: list[Source], now: datetime) -> None:
-    for video in _due(db, [source for source in sources if source.podcast_url], now):
-        if worth_listening(settings, video, now):
+def _hear_podcasts(db: Database, settings: IntelSettings, by_channel: dict[str, Source], now: datetime) -> None:
+    for video in _due(db, list(by_channel.values()), now):
+        if worth_listening(settings, video, now) and may_be_in_podcast(video, by_channel[video.channel_id]):
             set_fields(db, YoutubeVideo, {'video_id': video.video_id}, status=YoutubeStatus.TO_LISTEN)
 
 
@@ -319,7 +324,7 @@ def transcribe_pending(db: Database, settings: IntelSettings, sources: list[Sour
                        ytdlp: YtdlpFetch, now: datetime) -> RoundResult:
     result, by_channel, refusals = RoundResult(), {channel_id_of(s): s for s in sources}, Refusals(db, SUBTITLES, now)
     if refusals.paused:
-        _hear_podcasts(db, settings, sources, now)
+        _hear_podcasts(db, settings, by_channel, now)
         return result
     for video in _due(db, sources, now, TRANSCRIPTS_PER_ROUND):
         source = by_channel[video.channel_id]

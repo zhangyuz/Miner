@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from itertools import accumulate, chain, count
+from itertools import accumulate, batched, chain, count
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
@@ -207,11 +207,9 @@ def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
     return same
 
 
-def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
-                  now: datetime) -> list[Entry]:
-    """Every event is in exactly one entry; no entries when the model has no usable answer."""
-    others, told = events[MAX_ASKED:], _latest(told)
-    groups = _in_groups(headlines, events[:MAX_ASKED], told)
+def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
+             now: datetime) -> list[Entry]:
+    groups = _in_groups(headlines, events, told)
     answer = ask(client, 'digest', HourOut, _request(groups, told, now), SYSTEM)
     if not answer:
         return []
@@ -226,9 +224,18 @@ def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotE
             report = joined([left[n] for n in named]).new[-1]
             merged = [left.pop(n) for n in sorted(left.keys() & named.union(*(same.get(n, ()) for n in named)))]
             entries.append(_written(line, joined(merged), report, told_by.get(line.told_line, '')))
-    if not entries:
-        return []
-    entries += map(_as_annotated, [*left.values(), *others])
+    return entries and [*entries, *map(_as_annotated, left.values())]
+
+
+def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
+                  now: datetime) -> list[Entry]:
+    """Every event is in exactly one entry; no entries when the model has no usable answer."""
+    entries: list[Entry] = []
+    for batch in batched(events, MAX_ASKED):
+        written = _entries(client, headlines, batch, _latest([*told, *(e.told for e in entries)]), now)
+        if not (written or entries):
+            return []
+        entries += written or map(_as_annotated, batch)
     return sorted(entries, key=lambda e: e.event.rank, reverse=True)
 
 
@@ -273,8 +280,7 @@ def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[S
     return [*(Section(f'{heading} {len(of_level[level])}', tuple(_card(e, names) for e in of_level[level]), note,
                       cards=heading) for level, heading, note in _CARDS),
             Section(f'其他新闻 {len(lines)}', tuple(_line(e, names) for e in lines), '各 1 家报道，按类别', lines=True),
-            Section(f'持续发酵 {len(still_hot)}', still_hot, f'已报过，仍有 {RISING_HEAT} 家以上在报道，列出最新一条',
-                    lines=True)]
+            Section(f'持续发酵 {len(still_hot)}', still_hot, f'已报过，仍有 {RISING_HEAT} 家以上在报道', lines=True)]
 
 
 def repeated_note(entries: Sequence[Entry]) -> str:

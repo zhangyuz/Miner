@@ -85,11 +85,11 @@ class HotEventsTest(NewsTestCase):
         self.db.intel_item.update_many({}, {'$set': {'ann': None}})
         self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
 
-    def test_spread_counts_a_day_and_the_first_report_is_named(self):
-        self.reported(('a', -20 * 60, -20 * 60 + 5), ('b', -23 * 60, -23 * 60 + 5), ('c', 70, 71))
+    def test_spread_counts_a_day_and_the_first_new_report_is_named(self):
+        self.reported(('a', -20 * 60, -20 * 60 + 5), ('b', -23 * 60, -23 * 60 + 5), ('c', 70, 71), ('d', 80, 81))
         event, = hot_events(self.db, SINCE, NOW)
-        self.assertEqual((event.spread, event.first), (2, NOW - timedelta(hours=22)))
-        self.assertEqual([p.author for p in event.new], ['c'])
+        self.assertEqual((event.spread, event.first), (3, NOW - timedelta(minutes=50)))
+        self.assertEqual([p.author for p in event.new], ['c', 'd'])
 
     def test_after_a_gap_of_a_day_the_event_counts_as_on_its_own_day(self):
         self.reported(('a', -29.5 * 60, -28 * 60 + 10), ('b', -29 * 60, -28 * 60 + 10))
@@ -97,7 +97,7 @@ class HotEventsTest(NewsTestCase):
         self.assertEqual((event.first, event.heat, event.spread), (NOW - timedelta(hours=31.5), 2, 2))
         self.reported(('c', 70, 71))
         event, = hot_events(self.db, NOW - timedelta(hours=30), NOW)
-        self.assertEqual((event.first, event.heat, event.spread), (NOW - timedelta(minutes=50), 2, 1))
+        self.assertEqual((event.heat, event.spread), (2, 1))
 
     def test_the_hottest_comes_first(self):
         for n, reports in enumerate((

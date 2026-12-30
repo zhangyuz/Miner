@@ -25,4 +25,5 @@ collect_youtube = stage_task('ingest.collect_youtube', 'youtube', late('intel.in
                              media.chain_new_videos)
 collect_pages = stage_task('ingest.collect_pages', 'pages', late('intel.ingest.pages:run_pages_round'), _enrich_new)
 collect_pictures = stage_task('ingest.collect_pictures', 'pictures', late('intel.ingest.pictures:run_pictures_round'))
+collect_listings = stage_task('ingest.collect_listings', 'listings', late('intel.ingest.listings:run_listings_round'))
 collect_gdelt = stage_task('ingest.collect_gdelt', 'gdelt', late('intel.scoring.gdelt_breadth:run_gdelt_breadth_round'))

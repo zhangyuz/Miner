@@ -13,7 +13,7 @@ import ahocorasick
 from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
-from intel.contracts import Item, MentionSource, RoundResult, TickerMention, utcnow
+from intel.contracts import Item, Listing, MentionSource, RoundResult, TickerMention, utcnow
 from intel.process import ticker_data
 from intel.process.ticker_data import DESCRIPTORS, LEGAL_SUFFIXES
 from intel.store import add_to_set, find, set_fields
@@ -259,10 +259,12 @@ def _at_word_borders(text: str, start: int, end: int) -> bool:
 
 
 class Linker:
-    def __init__(self, rows: list[tuple[str, str]]):
+    def __init__(self, rows: list[tuple[str, str]], listings: Iterable[Listing] = ()):
         self._canon = _canonical_symbols(rows)
         self.symbols = frozenset(self._canon.values())
         self.company_of = {symbol: name for symbol, name in rows if symbol in self.symbols and _is_named(name)}
+        self._add_listings([listing for listing in listings if listing.symbol not in self._canon
+                            and listing.symbol not in ticker_data.CODES_MOSTLY_NOT_THE_LISTING])
         self._aliases = self._build_aliases(rows)
         entries: dict[str, tuple[str, str | None]] = dict(self._aliases)
         for phrase in ticker_data.BLOCK_PHRASES:
@@ -272,6 +274,13 @@ class Linker:
             self._automaton.add_word(key, value)
         if entries:
             self._automaton.make_automaton()
+
+    def _add_listings(self, listings: list[Listing]) -> None:
+        with_a_written_name = {*ticker_data.ALIASES.values(), *ticker_data.ZH_NAMES.values()}
+        self._bare = self._canon.keys() | {listing.symbol for listing in listings} & with_a_written_name
+        self.funds = frozenset(listing.symbol for listing in listings if listing.etf)
+        self.company_of |= {listing.symbol: listing.name for listing in listings}
+        self._canon |= {listing.symbol: listing.symbol for listing in listings}
 
     def _build_aliases(self, rows: list[tuple[str, str]]) -> dict[str, tuple[str, str]]:
         aliases = {}
@@ -369,7 +378,7 @@ class Linker:
 
     def _bare_ok(self, token: str) -> bool:
         return (len(token) >= BARE_SYMBOL_MIN_LEN and token[0].isalpha()
-                and token.isupper() and token in self._canon
+                and token.isupper() and token in self._bare
                 and token not in ticker_data.SYMBOL_STOPLIST)
 
     def _shouting(self, text: str) -> bool:
@@ -417,8 +426,8 @@ class Linker:
         return out
 
 
-def build_dictionary(source: Database | Iterable[Mapping]) -> Linker:
-    return Linker(_rows(source))
+def build_dictionary(source: Database | Iterable[Mapping], listings: Iterable[Listing] = ()) -> Linker:
+    return Linker(_rows(source), find(source, Listing, {}) if isinstance(source, Database) else listings)
 
 
 def words_of(item: Item) -> str:

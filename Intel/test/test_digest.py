@@ -19,6 +19,7 @@ from intel.deliver.told import DAY_SUMMARY, HOT_EVENTS, TOP_NEWS, block_of
 from intel.llm.claude import MAX_TOKENS
 from intel.originals import Reach
 from intel.process.alike import Headlines
+from intel.sources import PUBLISHER_OF
 from intel.store import find, get, insert_new
 
 from _fake_llm import FakeLLM
@@ -220,7 +221,7 @@ class WhatTest(DigestTestCase):
             '  - 13:20 开始', '  - 13:55 达成协议', '',
             '【其他新闻 2】各 1 家报道，按类别', '宏观', '- 13:20 不涨 · 华尔街日报 https://x.example.com/3', '公司',
             '- 13:51 涨跌互现 · CNBC', '',
-            '【持续发酵 1】已报过，仍有 2 家以上在报道，列出最新一条', '升温', '- 13:55 旧闻 · 1 小时 2 家 · 路透', '',
+            '【持续发酵 1】已报过，仍有 2 家以上在报道', '升温', '- 13:55 旧闻 · 1 小时 2 家 · 路透', '',
             '【今日总结】12月9日 00:00–14:00（美东时间）', '- 宏观', '  - 美联储紧急降息50基点',
             '  - 十年期美债跌至4%', '- 芯片', '  - 英伟达下跌', '',
             '已报过、暂无新进展：琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
@@ -303,17 +304,19 @@ class WhatTest(DigestTestCase):
         self.assertNotIn(SHORTENED, html)
         self.assertEqual([n for n in range(1, 89) if f'第{n}号' not in html], [])
 
-    def test_more_events_than_the_model_can_answer_are_still_in_the_mail(self):
+    def test_more_events_than_fit_in_one_request_are_asked_in_several(self):
         self.mailed()
         for n in range(MAX_ASKED + 5):
             self.news(f'第{n}号', at=NOW - n * timedelta(seconds=1))
         client = llm(line('改写过', 1), line('没问过', MAX_ASKED + 1))
         self.run_round(client)
-        self.assertEqual(client.requests[0][1].split(LIST)[1].count('第'), MAX_ASKED)
+        first, second = [prompt for purpose, prompt, *_ in client.requests if purpose == 'digest']
+        self.assertEqual([len(re.findall(r'^\d+\. ', p, re.MULTILINE)) for p in (first, second)], [MAX_ASKED, 5])
+        self.assertEqual(['改写过' in prompt for prompt in (first, second)], [False, True])
         self.assertGreaterEqual(MAX_TOKENS['digest'] / MAX_ASKED, 2 * MOST_TOKENS_AN_EVENT_TOOK)
         self.assertNotIn('没问过', self.text())
         self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
-        self.assertEqual([n for n in range(1, MAX_ASKED + 5) if f'第{n}号' not in self.text()], [])
+        self.assertEqual([n for n in range(MAX_ASKED + 5) if f'第{n}号' not in self.text()], [0, MAX_ASKED])
 
     def test_of_too_much_told_text_the_latest_stays(self):
         for n in (2, 1):
@@ -443,10 +446,13 @@ class WhatTest(DigestTestCase):
 
     def test_a_joined_line_has_the_time_and_address_of_the_report_it_tells(self):
         self.mailed()
+        insert_new(self.db, [XAuthor(username=f'account{n}', display_name=f'账号{n}', updated_at=NOW)
+                             for n in (1, 2, 3)])
         for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂', '停火 谈判 结束'), 1):
-            self.news(text, at=NOW - minutes * MINUTE, url=f'https://x.example/{minutes}')
-        self.run_round(llm(line('停火谈判继续', 1, news='已说过'), line('停火谈判破裂', 3, 2, news='新进展'), same=[[1, 2]]))
-        self.assertIn('- 13:58 停火谈判破裂 ·', self.text())
+            self.news(text, f'account{minutes}', at=NOW - minutes * MINUTE, url=f'https://x.example/{minutes}')
+        with mock.patch.dict(PUBLISHER_OF, {f'account{n}': 'one publisher' for n in (1, 2, 3)}):
+            self.run_round(llm(line('停火谈判继续', 1, news='已说过'), line('', 3, 2, news='新进展'), same=[[1, 2]]))
+        self.assertIn('- 13:58 停火 谈判 破裂 · 账号2', self.text())
         self.assertEqual(re.findall(r'https://x.example/\d', self.mailbox.call_args.args[2]), ['https://x.example/2'])
 
     def test_lists_of_the_same_that_share_an_event_are_one(self):
@@ -457,8 +463,8 @@ class WhatTest(DigestTestCase):
         self.assertEqual(re.findall(r'- (13:5\d \S+)', self.text()), ['13:59 第1条', '13:56 第4条'])
 
     def test_codes_with_a_hyphen_or_a_digit_are_read_from_a_told_line(self):
-        block = block_of('伯克希尔回购，$TSM. 上涨 $BRK-B $X2')
-        self.assertEqual((block.title.rstrip(), block.tickers), ('伯克希尔回购，. 上涨', ('TSM', 'BRK-B', 'X2')))
+        block = block_of('伯克希尔回购，$TSM. 上涨 $BRK-B $X2 $SPY-7%')
+        self.assertEqual((block.title.rstrip(), block.tickers), ('伯克希尔回购，. 上涨   -7%', ('TSM', 'BRK-B', 'X2', 'SPY')))
 
     def test_events_named_as_the_same_are_one_line_even_when_each_has_its_own(self):
         self.mailed()

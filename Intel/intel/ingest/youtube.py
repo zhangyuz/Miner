@@ -22,6 +22,7 @@ from intel.contracts import (Item, ItemKind, RoundResult, Source, SourceKind, Yo
                              YoutubeVideo, utcnow)
 from intel.fetch import fetch
 from intel.ingest._archive import archive
+from intel.ingest._refusals import SUBTITLES, Refusals
 from intel.ingest._tally import SourceTally
 from intel.ingest.entries import entry_original, entry_time
 from intel.originals import Original, OriginalPart
@@ -30,9 +31,11 @@ from intel.store import find, insert_new, record_reading, save_items, save_origi
 
 log = logging.getLogger(__name__)
 
-LISTEN_AFTER_HOURS = 3
+ASK_EVERY = timedelta(minutes=50)
+LISTEN_AFTER = timedelta(hours=2.5)
 MAX_LISTEN_ATTEMPTS = 3
 LISTEN_MAX_AGE_DAYS = 7
+MAX_LISTEN_MINUTES = 120
 FEED_URL = 'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
 WATCH_URL = 'https://www.youtube.com/watch?v={video_id}'
 HTTP_TIMEOUT_S = 20.0
@@ -50,7 +53,7 @@ ERROR_CHARS = 300
 TRANSCRIPT_CHARS = 2_000_000
 
 CHANNEL_FAILED_NOTE = 'youtube: a channel feed failed (others work); see the log'
-TRANSCRIPTS_BLOCKED_NOTE = 'youtube: transcripts blocked or YouTube unavailable; backing off'
+TRANSCRIPTS_BLOCKED_NOTE = 'youtube: transcripts blocked or YouTube unavailable for hours; they wait'
 TRANSCRIPT_FAILED_NOTE = 'youtube: a video could not be transcribed or stored; see the log'
 
 
@@ -165,8 +168,8 @@ class YoutubeUnavailable(Exception):
 
 YtdlpFetch = Callable[[str, list[str]], Transcript]
 
-_IP_BLOCKED_OR_NETWORK_DOWN = (RequestBlocked, SubtitlesBlocked, YoutubeUnavailable,
-            requests.exceptions.ConnectionError, requests.exceptions.Timeout)
+_REFUSED = (RequestBlocked, SubtitlesBlocked)
+_UNREACHABLE = (YoutubeUnavailable, requests.exceptions.ConnectionError, requests.exceptions.Timeout)
 _YTDLP_CAN_FIX = (NoTranscriptFound, TranscriptsDisabled, TranscriptEmpty)
 _MISSING = (CouldNotRetrieveTranscript, SubtitlesNotFound)
 
@@ -272,7 +275,7 @@ def finish_video(db: Database, video: YoutubeVideo, source: Source, **fields) ->
 def worth_listening(settings: IntelSettings, video: YoutubeVideo, now: datetime) -> bool:
     age = now - video.published_at
     return (settings.speech.enabled and video.listen_attempts < MAX_LISTEN_ATTEMPTS
-            and timedelta(hours=LISTEN_AFTER_HOURS) <= age <= timedelta(days=LISTEN_MAX_AGE_DAYS))
+            and LISTEN_AFTER <= age <= timedelta(days=LISTEN_MAX_AGE_DAYS))
 
 
 def _missed(db: Database, settings: IntelSettings, video: YoutubeVideo, source: Source, now: datetime,
@@ -290,13 +293,27 @@ def _missed(db: Database, settings: IntelSettings, video: YoutubeVideo, source: 
     return finish_video(db, video, source, status=YoutubeStatus.NO_TRANSCRIPT) if give_up else 0
 
 
+def _due(db: Database, sources: list[Source], now: datetime) -> list[YoutubeVideo]:
+    rested = {'$lte': now - ASK_EVERY}
+    return find(db, YoutubeVideo,
+                {'status': YoutubeStatus.PENDING.value, 'channel_id': {'$in': [channel_id_of(s) for s in sources]},
+                 '$or': [{'last_attempt_at': rested}, {'last_attempt_at': None, 'published_at': rested}]},
+                sort=[('last_attempt_at', 1), ('published_at', -1)], limit=TRANSCRIPTS_PER_ROUND)
+
+
+def _hear_podcasts(db: Database, settings: IntelSettings, sources: list[Source], now: datetime) -> None:
+    for video in _due(db, [source for source in sources if source.podcast_url], now):
+        if worth_listening(settings, video, now):
+            set_fields(db, YoutubeVideo, {'video_id': video.video_id}, status=YoutubeStatus.TO_LISTEN)
+
+
 def transcribe_pending(db: Database, settings: IntelSettings, sources: list[Source], transcript_api: Any,
                        ytdlp: YtdlpFetch, now: datetime) -> RoundResult:
-    result, by_channel = RoundResult(), {channel_id_of(s): s for s in sources}
-    pending = find(db, YoutubeVideo,
-                   {'status': YoutubeStatus.PENDING.value, 'channel_id': {'$in': list(by_channel)}},
-                   sort=[('last_attempt_at', 1), ('published_at', -1)], limit=TRANSCRIPTS_PER_ROUND)
-    for video in pending:
+    result, by_channel, refusals = RoundResult(), {channel_id_of(s): s for s in sources}, Refusals(db, SUBTITLES, now)
+    if refusals.paused:
+        _hear_podcasts(db, settings, sources, now)
+        return result
+    for video in _due(db, sources, now):
         source = by_channel[video.channel_id]
         try:
             got = _transcript(transcript_api, ytdlp, video.video_id, resolve_languages(source.languages))
@@ -304,9 +321,13 @@ def transcribe_pending(db: Database, settings: IntelSettings, sources: list[Sour
                 db, video, source, status=YoutubeStatus.TRANSCRIBED, transcript=got.text[:TRANSCRIPT_CHARS],
                 transcript_lang=got.lang, transcript_generated=got.generated, attempts=video.attempts + 1,
                 last_attempt_at=now, last_error='')
-        except _IP_BLOCKED_OR_NETWORK_DOWN as exc:
+        except _REFUSED + _UNREACHABLE as exc:
             log.warning('youtube transcripts back off at %s: %r', video.video_id, exc)
-            result.skip(TRANSCRIPTS_BLOCKED_NOTE)
+            refused = isinstance(exc, _REFUSED)
+            if refused:
+                set_fields(db, YoutubeVideo, {'video_id': video.video_id}, last_attempt_at=now)
+            if refusals.failed(refused):
+                result.skip(TRANSCRIPTS_BLOCKED_NOTE)
             break
         except SoftTimeLimitExceeded:
             raise
@@ -315,6 +336,7 @@ def transcribe_pending(db: Database, settings: IntelSettings, sources: list[Sour
                 log.exception('youtube transcript %s failed', video.video_id)
                 result.skip(TRANSCRIPT_FAILED_NOTE)
             result.saved += _missed(db, settings, video, source, now, exc)
+        refusals.answered()
     return result
 
 

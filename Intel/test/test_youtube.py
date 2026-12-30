@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import numpy as np
 import requests
 from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.errors import DocumentTooLarge
@@ -21,10 +22,9 @@ from intel.config import DEFAULTS
 from intel.contracts import Item, YoutubeStatus, YoutubeVideo
 from intel.ingest import youtube
 from intel.ingest.youtube import (CHANNEL_FAILED_NOTE, GIVE_UP_HOURS, LANGUAGE_SETS, TRANSCRIPT_FAILED_NOTE,
-                                  TRANSCRIPTS_BLOCKED_NOTE, UNPLAYABLE_GIVE_UP_DAYS, SubtitlesBlocked,
-                                  SubtitlesNotFound,
-                                  Transcript, YoutubeUnavailable, pick_subtitle_track, resolve_languages,
-                                  run_youtube_round, ytdlp_subtitles)
+                                  TRANSCRIPTS_BLOCKED_NOTE, TRANSCRIPTS_PER_ROUND, UNPLAYABLE_GIVE_UP_DAYS,
+                                  SubtitlesBlocked, SubtitlesNotFound, Transcript, YoutubeUnavailable,
+                                  pick_subtitle_track, resolve_languages, run_youtube_round, ytdlp_subtitles)
 from intel.originals import Original, Reading
 from intel.store import find, get, insert_new
 
@@ -144,18 +144,86 @@ class TranscriptTest(YoutubeTestCase):
         self.assertRegex(got.last_error, '^SubtitlesNotFound: NoTranscriptFound: .*yt-dlp: SubtitlesNotFound')
         self.assertEqual((self.items()['yt:new'].text, self.items()['yt:new'].lang), ('about new', ''))
 
+    def asked(self, answer, hours, **given) -> list[float]:
+        def asks(hour: float) -> bool:
+            self.round(answer, hours=hour, **given)
+            return self.api.list.called
+        return [hour for hour in hours if asks(hour)]
+
+    def test_a_video_is_asked_for_three_times_before_it_is_heard(self):
+        for minutes in range(0, 30, 5):
+            with self.subTest(minutes):
+                self.db.intel_youtube.delete_many({})
+                add_video(self.db, 'new', -minutes / 60)
+                asked = self.asked(NOTHING_FOUND, np.arange(0, 6, 0.5))
+                self.assertEqual((len(asked), self.video('new').status), (3, YoutubeStatus.TO_LISTEN))
+                self.assertLessEqual(asked[-1] - minutes / 60, 3.5)
+
     def test_a_block_or_an_outage_stops_the_round_and_costs_no_attempt(self):
-        add_video(self.db, 'a', 30)
-        add_video(self.db, 'b', 31)
-        for answer, fallback in ((IpBlocked('x'), None), (RequestBlocked('x'), None), (request_failed(503), None),
-                                 (requests.ConnectionError('down'), None), (requests.Timeout('slow'), None),
-                                 (NOTHING_FOUND, SubtitlesBlocked('not a bot')),
-                                 (NOTHING_FOUND, YoutubeUnavailable('503'))):
+        for refused, answer, fallback in (
+                (True, IpBlocked('x'), None), (True, RequestBlocked('x'), None),
+                (True, NOTHING_FOUND, SubtitlesBlocked('not a bot')), (False, request_failed(503), None),
+                (False, requests.ConnectionError('down'), None), (False, requests.Timeout('slow'), None),
+                (False, NOTHING_FOUND, YoutubeUnavailable('503'))):
             with self.subTest(answer=answer, fallback=fallback):
-                result = self.round(answer, fallback)
-                self.assertEqual((result.ok, result.skipped), (True, [TRANSCRIPTS_BLOCKED_NOTE]))
+                self.db.intel_state.delete_many({})
+                self.db.intel_youtube.delete_many({})
+                add_video(self.db, 'a', 30)
+                add_video(self.db, 'b', 31)
+                asked = self.asked(answer, (0, 0.5, 1.5, 2), fallback=fallback)
+                self.assertEqual(asked, [0, 2] if refused else [0, 0.5, 1.5, 2])
                 self.api.list.assert_called_once()
                 self.assertEqual([self.video(v).attempts for v in 'ab'], [0, 0])
+
+    def test_a_video_that_is_always_refused_lets_the_others_pass(self):
+        for number in range(3):
+            add_video(self.db, f'video {number}', 30 + number)
+        for hour in range(0, 6, 2):
+            self.round(IpBlocked('x'), hours=hour)
+            self.api.list.assert_called_once_with(f'video {hour // 2}')
+
+    def test_a_failure_is_told_once_it_has_lasted_for_three_hours(self):
+        def told(answers: dict) -> list[float]:
+            self.db.intel_state.delete_many({})
+            self.db.intel_youtube.delete_many({})
+            add_video(self.db, 'a', 30)
+            add_video(self.db, 'b', 30, last_attempt_at=NOW)
+            return [hour for hour, answer in answers.items()
+                    if self.round(answer, hours=hour, settings=WITHOUT_SPEECH).skipped == [TRANSCRIPTS_BLOCKED_NOTE]]
+        blocked, down = IpBlocked('x'), requests.ConnectionError('down')
+        self.assertEqual(told({hour: blocked for hour in np.arange(0, 7, 0.5)}), [4, 6])
+        self.assertEqual(told({hour: down for hour in np.arange(0, 4, 0.5)}), [3, 3.5])
+        for answer in (NOTHING_FOUND, ValueError('parse')):
+            self.assertEqual(told({0: blocked, 2: answer, 4: blocked, 6: blocked, 8: blocked}), [8])
+        self.assertEqual(told({0: blocked, 20: blocked, 22: blocked, 24: blocked}), [24])
+        self.assertEqual(told({0: blocked, 3.4: blocked}), [3.4])
+        self.assertEqual(told({0: blocked, 4: blocked, 6.5: blocked}), [])
+
+    def test_an_answer_in_the_same_round_ends_the_row_too(self):
+        for video_id in 'ab':
+            add_video(self.db, video_id, 30)
+        blocked, answered = IpBlocked('x'), transcript_api(('字幕', 'zh-Hans', False)).list.return_value
+        for hour, answers in ((0, [blocked]), (3, [answered, blocked]), (6, [blocked])):
+            api = mock.Mock(**{'list.side_effect': answers})
+            result = run_youtube_round(self.db, DEFAULTS, answering(fixture('empty_feed.xml')), api, None,
+                                       lambda: NOW + timedelta(hours=hour))  # pylint: disable=cell-var-from-loop
+            self.assertEqual((api.list.call_count, result.skipped),
+                             (len(answers), [TRANSCRIPTS_BLOCKED_NOTE] if hour == 6 else []))
+
+    def test_a_video_with_a_podcast_is_heard_while_youtube_refuses(self):
+        add_video(self.db, 'early', 1)
+        add_video(self.db, 'late', 3)
+        self.round(IpBlocked('x'))
+        self.round(hours=0.5)
+        self.assertEqual(self.video('late').status, YoutubeStatus.PENDING)
+        sources.add_source(self.db, 'youtube', CHANNEL, podcast_url='https://pod.example/rss')
+        for number in range(TRANSCRIPTS_PER_ROUND):
+            add_video(self.db, f'elsewhere {number}', 5, channel_id='UCsynthChannel0000000002')
+        sources.add_source(self.db, 'youtube', 'UCsynthChannel0000000002')
+        self.round(hours=0.5, settings=WITHOUT_SPEECH)
+        self.assertEqual(self.video('late').status, YoutubeStatus.PENDING)
+        self.round(hours=0.5)
+        self.assertEqual({v.video_id for v in find(self.db, YoutubeVideo, {'status': 'to_listen'})}, {'late'})
 
     def test_a_refused_request_costs_an_attempt_and_an_unplayable_video_waits_for_days(self):
         add_video(self.db, 'refused')

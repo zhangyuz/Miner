@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 
 import requests
 
@@ -12,16 +13,20 @@ USER_AGENT = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 '
 _CHUNK_BYTES = 64 * 1024
 
 
-def read_body(resp: requests.Response, deadline: float, max_bytes: int) -> bytes:
+def body_chunks(resp: requests.Response, deadline: float, max_bytes: int) -> Iterator[bytes]:
     """``iter_content`` would wait for a whole chunk without a look at the clock."""
-    body = b''
+    size = 0
     while chunk := resp.raw.read1(_CHUNK_BYTES, decode_content=True):
-        body += chunk
-        if len(body) > max_bytes:
+        size += len(chunk)
+        if size > max_bytes:
             raise ValueError(f'response over {max_bytes} bytes')
         if time.monotonic() > deadline:
             raise TimeoutError('response not complete in time')
-    return body
+        yield chunk
+
+
+def read_body(resp: requests.Response, deadline: float, max_bytes: int) -> bytes:
+    return b''.join(body_chunks(resp, deadline, max_bytes))
 
 
 def fetch(url: str, max_bytes: int = MAX_BODY_BYTES) -> bytes:

@@ -79,6 +79,10 @@ class CommandTest(IntelDbTestCase):
         for part in ('x:someone', 'xlist:777', f'yt:{UC}', 'every 15 min', 'stale after 336 h', '4 source(s)'):
             self.assertIn(part, listed)
         self.assertEqual(self.source(f'yt:{UC}').languages, ['zh-Hans', 'en'])
+        podcast = 'https://pod.example/rss'
+        self.assertIn(podcast, self.run_command('add-youtube', UC, '--podcast', podcast))
+        self.assertEqual((self.source(f'yt:{UC}').podcast_url, self.source(f'yt:{UC}').languages),
+                         (podcast, ['zh-Hans', 'en']))
         self.run_command('fetch-every', 'rss:wire', 'default')
         self.assertIsNone(self.source('rss:wire').fetch_minutes)
 
@@ -107,6 +111,7 @@ class CommandTest(IntelDbTestCase):
         self.run_command('add-xlist', '42')
         for argv in (['enable', 'rss:none'], ['add-xlist', 'not-a-number'], ['weight', 'xlist:42', '9'],
                      ['fetch-every', 'xlist:42', '15'], ['stale-after', 'xlist:42', '15'], ['add-rss', 'x', 'ftp://x'],
+                     ['add-youtube', UC, '--podcast', 'ftp://x'],
                      ['add-rss', 'x', '']):
             self.assertEqual(self.run_command(*argv), 'exit 1', argv)
         self.assertEqual(count(self.db, Source, {}), 1)

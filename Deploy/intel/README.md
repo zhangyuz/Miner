@@ -55,19 +55,22 @@ all the time), then change the documents, then start the older image:
 |---|---|---|
 | `97be92c2b12c` or older | `intel_story` | `$unset` `discover_after` |
 | `709f96489b` or older | `intel_youtube` | set `status: 'to_listen'` to `'pending'`; `$unset` `summary_points`, `summary_views`, `summarized_at`, `summary_attempts`, `listen_attempts`, `listen_refused_at` |
-| `b0a518502d` or older | `intel_source` | `$unset` `fetch_minutes`, `stale_hours` |
+| `b0a518502d` or older | `intel_source` | `$unset` `fetch_minutes`, `stale_hours`, `podcast_url` |
 
 ## Videos without subtitles
 
-A video still without subtitles 3 hours after its publication is listened to: `yt-dlp` downloads the audio track
-only (needs `deno`, in the image), Whisper `small` writes down what is said (no API, 7 to 11 minutes for a
-20 minute video), and the audio is deleted. The first video downloads the model (about 480 MB) into the volume
+A new video is asked for once an hour. One still without subtitles about 3 hours after its publication is listened
+to: `yt-dlp` downloads the audio track only (needs `deno`, in the image), Whisper `small` writes down what is said (no
+API, 7 to 11 minutes for a 20 minute video), and the audio is deleted. The first video downloads the model (about 480 MB) into the volume
 `intel-models`. `SpeechCfg.enabled = False` in `intel/config/defaults.py` switches it off.
 
 A video that gets no transcript this way (longer than 2 hours, nobody speaks, three failed attempts) waits for
 subtitles again, and is given up like any other video a day after its publication.
 
-When YouTube refuses a download, all downloads stop for 6 hours and a health mail says so once a day.
+Where a channel also publishes a podcast, the episode with a like title is heard in place of the YouTube audio, also
+while YouTube refuses: `python -m intel.sources add-youtube <channel id> --podcast <feed>`.
+
+After a refusal YouTube is left alone for 2 hours, and a health mail follows once it has failed for 3 hours in a row.
 YouTube's terms do not allow downloads; if the refusals stay, switch speech recognition off.
 
 ## Discord (optional)

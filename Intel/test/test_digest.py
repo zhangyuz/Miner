@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import unittest
 from datetime import datetime, timedelta
 from unittest import mock
@@ -12,12 +13,13 @@ from intel.contracts import Alert, AlertKind, Brief, XAuthor, alert_id
 from intel.deliver.digest import NO_TEXT_NOTE, NOTHING, run_digest_round
 from intel.deliver.hourly import MAX_ALIKE, MAX_ASKED, TOLD_CHARS
 from intel.deliver.mailing import SEND_FAILED
-from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED
+from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED, Block, Link, Section, render
 from intel.deliver.summary import NO_SUMMARY_NOTE
+from intel.deliver.told import DAY_SUMMARY, HOT_EVENTS, TOP_NEWS
 from intel.llm.claude import MAX_TOKENS
 from intel.originals import Reach
 from intel.process.alike import Headlines
-from intel.store import get, insert_new
+from intel.store import find, get, insert_new
 
 from _fake_llm import FakeLLM
 from fake_embedder import FakeEmbedder
@@ -62,6 +64,11 @@ class DigestTestCase(NewsTestCase):
 
     def text(self) -> str:
         return self.mailbox.call_args.args[1]
+
+    def told_in_a_report(self, *sections: Section, at=NOW - 9 * HOUR, day='2026-12-08', **fields) -> None:
+        text = render('收盘日报', '08:30–18:24', sections, 'brief:close').text
+        insert_new(self.db, [Brief(kind='close', day=day, created_at=at, subject='s', text=text)])
+        self.mailed(at, AlertKind.BRIEF, f'close:{day}', **fields)
 
 
 @mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ME})
@@ -308,25 +315,31 @@ class WhatTest(DigestTestCase):
     def test_of_too_much_told_text_the_latest_stays(self):
         for n in (2, 1):
             self.mailed(NOW - n * HOUR, ref=f'd{n}', body=f'速递{n}' + '长' * (TOLD_CHARS - 100))
-        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='日报')])
-        self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
-        self.news('降息')
-        told, news = self.read()
-        self.assertEqual([part in told for part in ('日报', '速递1', '速递2')], [True, True, False])
-        self.assertEqual((len(news), len(told) < TOLD_CHARS + 50), (1, True))
-
-    def test_the_events_after_a_long_summary_of_the_close_report_are_told(self):
-        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='长' * 5900 + '停火' + '长' * 200 + '地震')])
-        self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
+        self.told_in_a_report(Section(HOT_EVENTS, (Block('日报'),)))
         self.news('降息')
         told = self.read()[0]
-        self.assertEqual(('停火' in told, '地震' in told), (True, False))
+        self.assertEqual([part in told for part in ('日报', '速递1', '速递2')], [True, True, False])
+
+    def test_only_the_news_of_a_report_counts_as_told(self):
+        self.told_in_a_report(
+            Section(DAY_SUMMARY, (Block('能源', points=('油价跌',)),), boxed=True),
+            Section(f'{TOP_NEWS} 1 条', (Block('停火', why='风险下降'),), boxed=True),
+            Section(HOT_EVENTS, (Block('地震', tickers=('TSM',), sources=(Link('甲', 'https://a.example/1'),)),), numbered=True),
+            Section('活跃主题', (Block('商业航天', cells=('主流',)),), columns=('主题', '阶段')),
+            Section('视频观点', (Block('台积电便宜', url='https://v.example/1'),)))
+        self.news('降息')
+        self.embedder.fail = RuntimeError('all lines are listed')
+        with self.assertLogs('intel.deliver.hourly', 'ERROR'):
+            told = self.read()[0]
+        self.assertEqual(re.findall('能源|油价跌|停火|风险下降|地震', told), ['能源', '油价跌', '停火', '风险下降', '地震'])
+        self.assertNotRegex(told, 'TSM|https|航天|台积电|收盘日报|brief')
 
     def read(self) -> tuple[str, list[str]]:
         client = llm()
         self.run_round(client)
-        told, news = client.requests[0][1].split(LIST)
-        return told, news.strip().splitlines()
+        lines = client.requests[0][1].splitlines()
+        return ('\n'.join(text.strip() for text in lines if text.lstrip().startswith('#')),
+                [text for text in lines if re.match(r'\d+\. ', text)])
 
     def test_the_model_reads_every_new_report_the_hottest_event_first(self):
         self.mailed()
@@ -340,30 +353,53 @@ class WhatTest(DigestTestCase):
             '1. 2 家：13:57 油价涨；13:57 油价涨',
             '2. 2 家 $CVX $XOM：13:51 有了进展。之前：13:00 也知道；12:59 已经知道；12:58 更早', '3. 1 家：12:58 刚读到'])
 
-    def test_the_lines_told_before_are_numbered_and_the_most_alike_named(self):
-        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s',
-                                   text='今日总结\n\n- OPEC 增产\n  - 油价 收跌')])
-        self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
-        self.mailed(body='停火 谈判 $XOM\t双方 会面\n油价 大涨\n金价 大跌\n台湾 地震')
-        self.news('油价 再涨', at=NOW - MINUTE, tickers=['XOM'])
-        self.news('停火 破裂')
-        told, news = self.read()
-        self.assertEqual(told.strip().splitlines(), [
-            '已经发过的：', '#1 停火 谈判 $XOM：双方 会面', '#2 油价 大涨', '#3 金价 大跌', '#4 台湾 地震', '#5 今日总结',
-            '#6 - OPEC 增产', '#7 - 油价 收跌'])
-        self.assertEqual([line.split('，最像 ')[0] for line in news], ['1. 1 家 $XOM', '2. 1 家'])
-        alike = [line.split('，最像 ')[1].split('：')[0].split() for line in news]
-        self.assertEqual([len(numbers) for numbers in alike], [MAX_ALIKE] * 2)
-        self.assertEqual((set(alike[0][:2]), alike[1][0]), ({'#2', '#7'}, '#1'))
-        self.assertIn('停火 谈判 $XOM', [text for texts in self.embedder.calls for text in texts])
+    def test_under_each_event_stand_the_lines_most_like_it(self):
+        told = ['停火 谈判 $XOM\t双方 会面', '油价 大涨', *(f'别的 {n}' for n in range(MAX_ALIKE))]
+        self.mailed(body='\n'.join(told))
+        self.news('油价 再涨。影响 有限', at=NOW - MINUTE, tickers=['XOM'])
+        self.news('破裂 停火', at=NOW - 3 * MINUTE, story_id=self.news('谈判 停火', 'b', at=NOW - 4 * MINUTE))
+        client = llm()
+        self.run_round(client)
+        head, *events = re.split(r'^(?=\d+\. )', client.requests[0][1], flags=re.M)
+        self.assertEqual(head, LIST + '\n')
+        self.assertEqual([len(e.splitlines()) for e in events], [1 + MAX_ALIKE] * 2)
+        self.assertEqual({e.splitlines()[1] for e in events}, {'   #1 停火 谈判 $XOM：双方 会面', '   #2 油价 大涨'})
+        self.assertIn('油价 再涨', self.embedder.calls[0])
+        self.assertIn('停火 谈判 $XOM', self.embedder.calls[0])
+
+    def test_every_new_report_of_an_event_is_compared(self):
+        self.mailed(body='\n'.join(['停火 谈判', *(f'破裂 {n}' for n in range(MAX_ALIKE))]))
+        self.news('破裂 1 2 3', story_id=self.news('停火 谈判', 'b', at=NOW - 9 * MINUTE))
+        self.assertIn('#1 停火 谈判', self.read()[0])
 
     def test_a_mail_goes_out_when_the_headlines_cannot_be_compared(self):
-        self.mailed(body='停火')
+        self.mailed(body='停火\n' + '\n'.join(f'别的 {n}' for n in range(MAX_ALIKE)))
         self.news('降息')
         self.embedder.fail = RuntimeError('no model')
         with self.assertLogs('intel.deliver.hourly', 'ERROR'):
-            self.assertEqual(self.read()[1], ['1. 1 家：13:55 降息'])
+            told, news = self.read()
+        self.assertEqual((len(told.splitlines()), news), (1 + MAX_ALIKE, ['1. 1 家：13:55 降息']))
         self.assertEqual(self.mailbox.call_count, 1)
+
+    def test_a_new_event_with_the_line_that_told_it_is_none(self):
+        self.mailed(body='OPEC 增产\n油价 大涨')
+        for n, (told_line, news, before, status) in enumerate((
+                (0, '新事件', '', 'sent'), (99, '新事件', '', 'sent'), (-1, '新事件', '', 'sent'),
+                (2, '新进展', '油价 大涨', 'sent'), (2, '新事件', '油价 大涨', 'failed'))):
+            now = NOW + n * HOUR
+            self.news(f'布油 {n}', at=now - MINUTE)
+            self.run_round(llm(line(f'布油涨{n}%', 1, told_line=told_line, news=news)), now)
+            mail = max(find(self.db, Alert, {}), key=lambda a: a.created_at)
+            self.assertEqual((mail.status, mail.verdicts), (status, [f'{news}\t布油涨{n}%\t{before}']), told_line)
+        self.assertEqual(mail.last_error, NOTHING)
+
+    def test_what_the_model_judged_is_kept_with_the_mail(self):
+        self.mailed(body='停火 $XOM\t双方会面')
+        for n, said in enumerate(('破裂', '降息', '地震')):
+            self.news(said, at=NOW - n * MINUTE)
+        self.run_round(llm(line('停火破裂', 1, told_line=1, news='新进展'), line('央行降息', 2)))
+        self.assertEqual(max(find(self.db, Alert, {}), key=lambda a: a.created_at).verdicts,
+                         ['新进展\t停火破裂\t停火 $XOM', '新事件\t央行降息\t', '\t地震\t'])
 
     def test_the_end_of_the_time_of_a_task_is_no_missing_comparison(self):
         self.mailed(body='停火')
@@ -404,13 +440,11 @@ class WhatTest(DigestTestCase):
             self.mailed(at, AlertKind.BREAKING, f'st_{n}', body=f'突发{n}', **failed)
             self.mailed(at, AlertKind.DIGEST, f'd{n}', body=f'速递{n}', **failed)
             day = f'2026-12-0{8 - n}'
-            insert_new(self.db, [Brief(kind='close', day=day, created_at=at, subject='s', text=f'日报{n}' + '长' * 9000)])
-            self.mailed(at, AlertKind.BRIEF, f'close:{day}', **failed)
+            self.told_in_a_report(Section(HOT_EVENTS, (Block(f'日报{n}'),)), at=at, day=day, **failed)
         self.news('降息')
         told = self.read()[0]
         self.assertEqual([part for part in ('突发', '速递', '日报') for n in range(3) if f'{part}{n}' in told and n], [])
         self.assertEqual([part in told for part in ('突发0', '速递0', '日报0')], [True] * 3)
-        self.assertLess(len(told), 9000)
 
     def test_a_digest_goes_out_without_the_summary_of_the_day(self):
         self.mailed()

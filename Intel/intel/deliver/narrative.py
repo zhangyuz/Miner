@@ -8,7 +8,7 @@ from itertools import count
 from pydantic import Field
 
 from intel.deliver.render import Block, Section, cut, named_cells, tickers_line
-from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, fresh, of_subject
+from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, TOP_NEWS, News, fresh, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 
@@ -108,4 +108,4 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
               if s.numbered else s for s in sections]
     shown = [replace(s, blocks=fresh(s.blocks, told, MAX_EVENTS)) if _of_events(s) else s for s in retold]
     news = fresh(top, told, MAX_TOP)
-    return [*([Section(f'先看这 {len(news)} 条', news, boxed=True)] if news else []), *shown], bool(top or lines)
+    return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], bool(top or lines)

@@ -13,7 +13,7 @@ from intel.contracts import (Alert, AlertKind, Brief, Call, Direction, Item, Per
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.heat import HotEvent, hot_events, outlets
 from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut, repeats, time_et
-from intel.deliver.told import NEWS_MAILS, block_of, fresh, mailed, told_briefs, told_lines
+from intel.deliver.told import HOT_EVENTS, NEWS_MAILS, block_of, fresh, mailed, told_briefs, told_lines
 from intel.market_time import new_york
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
@@ -111,7 +111,7 @@ def event_section(db: Database, told: Told, start: datetime, end: datetime) -> S
     """An hourly mail tells everything that is new until its time, so only what came after it is left."""
     events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
               if outlets(e.new) >= MIN_OUTLETS]
-    return Section('热门事件', fresh(events, told.headlines, MAX_CANDIDATES), note='上一封每小时速递之后的，按热度',
+    return Section(HOT_EVENTS, fresh(events, told.headlines, MAX_CANDIDATES), note='上一封每小时速递之后的，按热度',
                    numbered=True)
 
 

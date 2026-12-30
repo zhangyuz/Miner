@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import accumulate, chain
 
 import numpy as np
 
@@ -18,13 +19,15 @@ class Headlines:
         vectors = np.array([self._known[text] for text in texts])
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
-    def most_alike(self, headlines: Sequence[str], told: Sequence[str], limit: int) -> list[list[int]]:
-        """For each headline the places in ``told`` of those nearest in meaning."""
+    def most_alike(self, events: Sequence[Sequence[str]], told: Sequence[str], limit: int) -> list[list[int]]:
+        """For each event the places in ``told`` of those nearest in meaning to any of its reports."""
         if not told:
-            return [[] for _ in headlines]
-        wanted = dict.fromkeys([*headlines, *told])
+            return [[] for _ in events]
+        reports = list(chain.from_iterable(events))
+        wanted = dict.fromkeys([*reports, *told])
         if new := [text for text in wanted if text not in self._known]:
             self._known.update(zip(new, self._embedder.embed(new), strict=True))
         self._known = {text: self._known[text] for text in wanted}
-        likeness = self._directions(headlines) @ self._directions(told).T
+        first_reports = list(accumulate(map(len, events[:-1]), initial=0))
+        likeness = np.maximum.reduceat(self._directions(reports) @ self._directions(told).T, first_reports)
         return np.argsort(-likeness, axis=1, kind='stable')[:, :limit].tolist()

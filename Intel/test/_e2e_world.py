@@ -158,11 +158,10 @@ class ReadingLLM(FakeLLM):
         if purpose == 'theme_assign':
             return [{'verdicts': self._verdicts(prompt)}]
         if purpose == 'digest':
-            told, news = prompt.split('新闻清单：')
-            said = re.findall(r'^\d+\. .*?：(?:[\d-]{5} )?[\d:]{5} ([^；。]*)', news, re.M)
+            events = re.findall(r'^(\d+)\. .*?：(?:[\d-]{5} )?[\d:]{5} ([^；。\n]*).*((?:\n   #.*)*)', prompt, re.M)
             return [{'events': [
-                {'numbers': [n], 'category': '宏观', 'told_line': 0, 'news': '已说过' if line in told else '新事件',
-                 'headline_zh': line, 'tickers': [], 'text_zh': '', 'points_zh': []} for n, line in enumerate(said, 1)]}]
+                {'numbers': [n], 'category': '宏观', 'told_line': 0, 'news': '已说过' if said in told else '新事件',
+                 'headline_zh': said, 'tickers': [], 'text_zh': '', 'points_zh': []} for n, said, told in events]}]
         if purpose == 'annotate':
             published_at = datetime.fromisoformat(re.search(r'^published_at: (.*)Z$', prompt, re.M)[1])
             return [{**self._annotations[i.item_id], 'wrong_tickers': []} for i in self._items_at(published_at)

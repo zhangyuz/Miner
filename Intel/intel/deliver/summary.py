@@ -11,6 +11,7 @@ from pymongo.database import Database
 from intel.contracts import Item, ItemKind, RoundResult
 from intel.deliver.brief import item_text
 from intel.deliver.render import Block, Section, clock_et, cut
+from intel.deliver.told import DAY_SUMMARY
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 from intel.market_time import new_york, utc_at
@@ -81,7 +82,7 @@ def _summarise(db: Database, client: LLMClient, now: datetime) -> Section | None
     topics = [Block(cut(t.topic_zh, TOPIC_CHARS), points=_points(t.points_zh)) for t in answer.topics]
     told = tuple([topic for topic in topics if topic.title and topic.points][:MAX_TOPICS])
     note = f'{end.month}月{end.day}日 00:00–{end:%H:%M}（美东时间）'
-    return Section('今日总结', told, note, boxed=True) if told else None
+    return Section(DAY_SUMMARY, told, note, boxed=True) if told else None
 
 
 def day_summary(db: Database, client: LLMClient, now: datetime, result: RoundResult | None = None) -> Section | None:

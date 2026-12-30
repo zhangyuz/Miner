@@ -18,7 +18,8 @@ findings of the last reviews are gone.
 - [x] The lines told before are numbered, and each event names the line that told the same matter before it is judged.
 - [x] The lines most like an event in meaning stand beside it, whatever their language or wording.
 - [x] Without the language model the mail goes out as today.
-- [x] A replay of the mails of 2026-12-29 with the real model shows the Pentagon report once and loses no news.
+- [ ] A replay of the mails of 2026-12-29 with the real model shows the Pentagon report once and loses no news.
+  Not done: the mails of 2026-12-30 were replayed instead, in `2026-12-30-intel-told-twice.md`.
 
 ## Story 2: only our own pages use the private parts of the web service
 - [x] A page of another site is refused by its `Origin` where the browser sends no `Sec-Fetch-Site`.

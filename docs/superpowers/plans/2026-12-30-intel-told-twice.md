@@ -25,8 +25,10 @@ Missouri Bancorp. Causes:
 - [x] Such a code is taken from the post and its story.
 
 ## Story 4: proof
-- [x] The mails of 06:00 and 07:00 again with the real model: the four repeats are gone, no news is lost; posts with
-      SMBC, BYD, KMT, TEL, EQT and with right codes are annotated again (about 0.05 USD in all).
+- [x] The mails of 06:00 (half of its events) and 07:00 again with the real model: the four repeats are not told as new.
+      One line of the 06:00 mail is held back wrongly: the European futures of the day, taken for those of the day before.
+- [x] 23 posts with doubtful and with right codes annotated again: SMBC, BYD, EQT AB, MTN, TFC, NXT and SSP are taken
+      back, the right codes stay (0.05 USD in all).
 
 ## Afterwards
 - [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.

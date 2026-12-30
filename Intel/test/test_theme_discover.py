@@ -25,6 +25,7 @@ class DiscoverTestCase(IndexTestCase):
     def setUp(self):
         super().setUp()
         self.count = 0
+        self.db.ticker.insert_many([{'ticker': 'OKLO'}, {'ticker': 'CEG'}])
 
     def pooled(self, *members, tickers=(), **fields):
         """A story of (author, vector) or (author, vector, text) members that no theme has claimed."""

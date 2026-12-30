@@ -12,6 +12,7 @@ from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
 from intel.contracts import BasketMember, Item, LineageEvent, RoundResult, Story, Theme, ThemeStatus, utcnow
 from intel.process.embed import rebuild_running
+from intel.process.tickers import UNIVERSE_COLLECTION
 from intel.scoring.price import MAX_BASKET, basket_weights
 from intel.store import find, get, set_fields, survivor
 from intel.store.vectors import VectorStore
@@ -45,10 +46,11 @@ def _items_known_until(db: Database) -> datetime:
     return newest[0].fetched_at if newest else datetime.min
 
 
-def story_basket(stories: Sequence[Story], cfg: ThemeCfg) -> list[BasketMember]:
+def story_basket(db: Database, stories: Sequence[Story], cfg: ThemeCfg) -> list[BasketMember]:
     named = Counter(symbol for story in stories for symbol in set(story.tickers))
+    with_prices = db[UNIVERSE_COLLECTION].distinct('ticker', {'ticker': {'$in': list(named)}})
     enough = max(BASKET_MIN_STORIES, BASKET_STORY_SHARE * len(stories))
-    return basket_weights({s: n for s, n in named.items() if n >= enough}, cfg.basket_max_weight, MAX_BASKET)
+    return basket_weights({s: named[s] for s in with_prices if named[s] >= enough}, cfg.basket_max_weight, MAX_BASKET)
 
 
 def _basket(db: Database, cfg: ThemeCfg, theme: Theme) -> list[BasketMember]:
@@ -56,7 +58,7 @@ def _basket(db: Database, cfg: ThemeCfg, theme: Theme) -> list[BasketMember]:
                                'last_seen': {'$gte': theme.last_active - timedelta(days=BASKET_DAYS)}})
     if theme.basket and len(stories) < STORIES_TO_REPLACE_A_BASKET:
         return theme.basket
-    return story_basket(stories, cfg)
+    return story_basket(db, stories, cfg)
 
 
 def _status_change(db: Database, cfg: ThemeCfg, theme: Theme, now: datetime) -> dict:

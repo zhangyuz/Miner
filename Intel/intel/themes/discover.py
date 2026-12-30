@@ -109,7 +109,7 @@ def _create(db: Database, cfg: ThemeCfg, store: VectorStore, cand: Candidate, na
     theme = Theme(theme_id=new_theme_id(), name_zh=named.name_zh.strip()[:NAME_ZH_CHARS],
                   name_en=named.name_en.strip()[:NAME_EN_CHARS],
                   description=named.description.strip()[:DESCRIPTION_CHARS],
-                  keywords=cand.keywords, basket=story_basket(cand.stories, cfg),
+                  keywords=cand.keywords, basket=story_basket(db, cand.stories, cfg),
                   first_seen=min(s.first_seen for s in cand.stories),
                   last_active=max(s.last_seen for s in cand.stories),
                   created_at=now)

@@ -50,7 +50,7 @@ def validate_tickers(ann: Annotation, linker: Linker,
         symbol = linker.canonical(hint.symbol) or linker.lookup_name(hint.symbol)
         if not symbol or symbol in out:
             continue
-        risky = {hint.symbol, symbol} & (ticker_data.SYMBOL_STOPLIST | ticker_data.CRYPTO_COLLISIONS)
+        risky = {hint.symbol, symbol} & (ticker_data.SYMBOL_STOPLIST | ticker_data.CRYPTO_COLLISIONS | linker.funds)
         if risky and symbol not in rule:
             continue
         out[symbol] = TickerMention(symbol=symbol, source=MentionSource.LLM, stance=hint.stance)

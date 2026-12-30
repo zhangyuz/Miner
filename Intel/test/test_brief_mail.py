@@ -268,7 +268,7 @@ class NarrativeTest(unittest.TestCase):
 
     def test_a_short_headline_carries_the_codes_of_its_subject(self):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
-            'top': [], 'entries': [entry(1, '甲', tickers=['NYT']), entry(2, '乙', tickers=['$GS', 'F', 'GS'])]}}]}})
+            'top': [], 'entries': [entry(1, '甲', tickers=['NYT']), entry(2, '乙', tickers=['$GS', 'F', '$GS'])]}}]}})
         events = Section('热门事件', (Block('一', ref='st_1', tickers=('NYT',)), Block('二', ref='st_2', tickers=('MS', 'GS')),
                                   Block('三', ref='st_3', tickers=('MS',))), numbered=True)
         (section,), _ = retell('h', [events], [], client)

@@ -156,6 +156,12 @@ class EntryTest(unittest.TestCase):
                 entry = self.start(service, celery='[ "$2" != worker ] || kill -TERM $PPID')
                 self.assertEqual(entry.wait(WATCHDOG_S), -signal.SIGTERM)
 
+    def test_browserscraper_waits_up_to_a_minute_for_its_screen(self):
+        for naps, answer in ((59, 0), (61, 1)):
+            with self.subTest(naps=naps):
+                nap = f'echo >> naps; [ $(wc -l < naps) -lt {naps} ] || touch .X11-unix/X99'
+                self.assertEqual(self.start('browserscraper', Xvfb='exit 0', sleep=nap).wait(WATCHDOG_S), answer)
+
     def test_browserscraper_without_a_screen_starts_again(self):
         for screen in ('exit 1', 'exec /bin/sleep 600'):
             with self.subTest(screen):

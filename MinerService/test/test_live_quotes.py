@@ -10,7 +10,10 @@ from dataminer import BarsManager
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 from minerservice import main
+from minerservice.services import redis_subscription_service
+from minerservice.services.redis_subscription_service import RETRY_S
 from minerservice.ws import connection_manager
+from redis.exceptions import ConnectionError
 
 QUOTE = {'price': 101, 'change': 2, 'change_percent': 2.02, 'day_volume': '1300', 'time': '1798477200000'}
 BAR = {'timestamp': 1798477200000, 'open': 1, 'high': 3, 'low': 1, 'close': 2, 'volume': 5}
@@ -278,9 +281,12 @@ class ServiceTest(LiveQuotesTest):
         self.assertEqual(self.tell(self.page('A'), WATCH),
                          [{'type': 'error', 'message': 'Failed to subscribe to quotes:NVDA'}])
 
-    def test_a_broken_message_does_not_end_the_reader(self):
+    def test_the_reader_goes_on_after_a_broken_message_and_waits_while_redis_is_away(self):
         self.start()
-        self.assertIsNone(self.redis.exception_handler(ValueError('broken'), None))
+        for error, pauses in ((ValueError('broken'), []), (ConnectionError('away'), [mock.call(RETRY_S)])):
+            with self.subTest(error), mock.patch.object(redis_subscription_service.asyncio, 'sleep') as sleep:
+                asyncio.run(self.redis.exception_handler(error, None))
+                self.assertEqual(sleep.await_args_list, pauses)
         self.assertTrue(self.manager.redis_subscription_service.running)
 
     def test_production_has_its_own_redis(self):

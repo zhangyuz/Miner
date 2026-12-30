@@ -8,11 +8,9 @@ MY_DIR=$(realpath $(dirname $0))
 
 rm -f /tmp/.X99-lock /tmp/.X11-unix/X99  # left behind by a stopped container
 Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
-SCREEN=$!
 export DISPLAY=:99
 for _ in {1..60}; do
     [ ! -e /tmp/.X11-unix/X99 ] || break
-    kill -0 $SCREEN
     sleep 1
 done
 [ -e /tmp/.X11-unix/X99 ]

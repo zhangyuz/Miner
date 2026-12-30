@@ -31,6 +31,7 @@ def bars_message(channel: str, bar: dict[str, Any]) -> dict[str, Any]:
     }}
 
 
+RETRY_S = 2
 MESSAGES = {'quotes': quote_message, 'bars': bars_message}
 
 
@@ -47,7 +48,7 @@ class RedisSubscriptionService:
 
     async def start(self) -> None:
         await self.pubsub.psubscribe(**{f'{kind}:*': self._hand_on for kind in MESSAGES})
-        self.task = asyncio.create_task(self.pubsub.run(exception_handler=self._log))
+        self.task = asyncio.create_task(self.pubsub.run(exception_handler=self._on_error))
 
     async def stop(self) -> None:
         self.task.cancel()
@@ -60,5 +61,7 @@ class RedisSubscriptionService:
         build = MESSAGES[channel.split(':')[0]]
         await self.forward(channel, json.dumps(build(channel, json.loads(message['data']))))
 
-    def _log(self, error: BaseException, _pubsub) -> None:
+    async def _on_error(self, error: BaseException, _pubsub) -> None:
         self.logger.error('A live message is lost: %s', error)
+        if isinstance(error, redis.RedisError):
+            await asyncio.sleep(RETRY_S)

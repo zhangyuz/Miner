@@ -62,6 +62,9 @@ class DigestTestCase(NewsTestCase):
     def run_round(self, client=None, now=NOW):
         return run_digest_round(self.db, DEFAULTS, client or llm(), Headlines(self.embedder), self.mailbox, now)
 
+    def verdicts(self, now) -> list[str]:
+        return self.db.intel_alert.find_one({'created_at': now})['verdicts']
+
     def text(self) -> str:
         return self.mailbox.call_args.args[1]
 
@@ -327,7 +330,7 @@ class WhatTest(DigestTestCase):
         self.told_in_a_report(
             Section(DAY_SUMMARY, (Block('能源', points=('油价跌',)),), boxed=True),
             Section(f'{TOP_NEWS} 1 条', (Block('停火', why='风险下降'),), boxed=True),
-            Section(HOT_EVENTS, (Block('地震', tickers=('TSM', 'BRK.B'), sources=(Link('甲', 'https://a.example/1'),)),
+            Section(HOT_EVENTS, (Block('地震', tickers=('TSM', 'BRK-B'), sources=(Link('甲', 'https://a.example/1'),)),
                                  Block('$TSM 大涨')), numbered=True),
             Section('活跃主题', (Block('商业航天', cells=('主流',)),), columns=('主题', '阶段')),
             Section('视频观点', (Block('台积电便宜', url='https://v.example/1'),)))
@@ -383,10 +386,12 @@ class WhatTest(DigestTestCase):
         self.mailed(body='停火\n' + '\n'.join(f'别的 {n}' for n in range(MAX_ALIKE)))
         self.news('降息')
         self.embedder.fail = RuntimeError('no model')
+        client = llm(line('停火破裂', 1, told_line=1, news='新进展'))
         with self.assertLogs('intel.deliver.hourly', 'ERROR'):
-            told, news = self.read()
-        self.assertEqual((len(told.splitlines()), news), (1 + MAX_ALIKE, ['1. 1 家：13:55 降息']))
-        self.assertEqual(self.mailbox.call_count, 1)
+            self.run_round(client)
+        told, news = client.requests[0][1].split(LIST)
+        self.assertEqual((told.count('#'), news.strip()), (1 + MAX_ALIKE, '1. 1 家：13:55 降息'))
+        self.assertEqual((self.mailbox.call_count, self.verdicts(NOW)), (1, ['新进展\t停火破裂\t停火']))
 
     def test_events_alike_in_meaning_stand_together_behind_the_hottest(self):
         self.mailed()
@@ -400,6 +405,34 @@ class WhatTest(DigestTestCase):
             '', '以下 2 个意思接近：', '1. 2 家：13:57 停火 谈判；13:57 停火 谈判', '2. 1 家：13:55 停火 谈判 破裂', '',
             '3. 1 家：13:56 油价 大涨', '4. 1 家：13:54 央行 降息']))
         self.assertRegex(self.text(), r'【热门 1】.*\n- 停火谈判破裂\n(?s:.*)【其他新闻 2】(?s:.*)- 13:56 布油涨4%')
+
+    def test_each_event_of_a_group_has_the_told_lines_nearest_to_itself(self):
+        self.mailed(body='\n'.join([*(f'停火 谈判 {n}' for n in range(MAX_ALIKE)), '谈判 破裂']))
+        for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂'), 1):
+            self.news(text, at=NOW - minutes * MINUTE)
+        client = llm()
+        self.run_round(client)
+        first, second = client.requests[0][1].split('\n2. ')
+        self.assertEqual(['谈判 破裂' in part for part in (first, second.split('\n', 1)[1])], [False, True])
+
+    def test_an_event_left_out_of_the_answer_is_shown_once_in_its_own_words(self):
+        self.mailed()
+        for minutes, text in enumerate(('停火 谈判', '油价 大涨', '停火 谈判 破裂', '央行 降息'), 1):
+            self.news(text, at=NOW - minutes * MINUTE)
+        self.run_round(llm(line('会谈', 1), line('会谈告吹', 2), line('利率下调', 4)))
+        self.assertEqual(sorted(re.findall(r'- (13:5\d \S+)', self.text())),
+                         ['13:56 利率下调', '13:57 会谈告吹', '13:58 油价', '13:59 会谈'])
+
+    def test_what_is_new_in_events_named_as_the_same_is_never_held_back(self):
+        self.mailed(body='停火 谈判')
+        for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂'), 1):
+            self.news(text, at=NOW - minutes * MINUTE)
+        for n, news in enumerate(('已说过', '补充细节', '新事件')):
+            now = NOW + n * MINUTE
+            self.run_round(llm(line('停火谈判继续', 1, told_line=1, news=news),
+                               line('停火谈判破裂', 2, told_line=1, news='新进展'), same=[[1, 2]]), now)
+            self.assertEqual(self.verdicts(now), ['新进展\t停火谈判破裂\t停火 谈判'], news)
+            self.db.intel_alert.delete_many({'created_at': now})
 
     def test_events_named_as_the_same_are_one_line_even_when_each_has_its_own(self):
         self.mailed()

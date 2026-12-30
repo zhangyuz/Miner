@@ -99,6 +99,17 @@ class HourOut(Answer):
     events: list[EventLine] = Field(description='每个编号出现一次')
 
 
+def _repeated(news: News, told_by: str) -> bool:
+    return news.repeated or news is News.EVENT and told_by != ''
+
+
+@dataclass(frozen=True)
+class Asked:
+    number: int
+    event: HotEvent
+    told: Sequence[int]
+
+
 @dataclass(frozen=True)
 class Entry:
     event: HotEvent
@@ -112,7 +123,7 @@ class Entry:
 
     @property
     def repeated(self) -> bool:
-        return self.news is not None and (self.news.repeated or self.news is News.EVENT and self.told_by != '')
+        return self.news is not None and _repeated(self.news, self.told_by)
 
     @property
     def verdict(self) -> str:
@@ -141,11 +152,10 @@ def _listed(event: HotEvent) -> list[str]:
     return [t for t, _ in Counter(t for p in event.new for t in sorted(p.tickers)).most_common()]
 
 
-def _written(line: EventLine, event: HotEvent, read: Mapping[int, str]) -> Entry:
+def _written(line: EventLine, event: HotEvent, told_by: str) -> Entry:
     points = tuple(filter(None, (cut(p, LINE_CHARS) for p in line.points_zh)))[:MAX_POINTS]
     return Entry(event, line.category, cut(line.headline_zh, HEADLINE_CHARS) or _as_annotated(event).headline,
-                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news,
-                 headline_of(read.get(line.told_line, '')))
+                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news, told_by)
 
 
 def _event_line(number: int, event: HotEvent, now: datetime) -> str:
@@ -171,13 +181,18 @@ def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[s
         return Alike([[n] for n in range(len(events))], [[] for _ in events])
 
 
-def _request(events: Sequence[HotEvent], alike: Alike, told: Sequence[str], now: datetime) -> str:
+def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> list[list[Asked]]:
+    alike, number = _compared(headlines, events, told), count(1)
+    return [[Asked(next(number), events[n], alike.told[n]) for n in group] for group in alike.groups]
+
+
+def _request(groups: Sequence[Sequence[Asked]], told: Sequence[str], now: datetime) -> str:
     numbered = [f'#{n} {as_text(line)}' for n, line in enumerate(told, 1)]
-    before = [] if any(alike.told) else ['已经发过的：', *(numbered or ['无']), '']
-    number, news = count(1), []
-    for group in alike.groups:
-        lines = [line for n in group for line in (_event_line(next(number), events[n], now),
-                                                  *(f'   {numbered[place]}' for place in alike.told[n]))]
+    before = [] if any(a.told for a in chain(*groups)) else ['已经发过的：', *(numbered or ['无']), '']
+    news = []
+    for group in groups:
+        lines = [line for a in group for line in (_event_line(a.number, a.event, now),
+                                                  *(f'   {numbered[place]}' for place in a.told))]
         news += [f'以下 {len(group)} 个意思接近：', *lines, ''] if len(group) > 1 else lines
     return '\n'.join([*before, '新闻清单：', *news])
 
@@ -185,22 +200,24 @@ def _request(events: Sequence[HotEvent], alike: Alike, told: Sequence[str], now:
 def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
                   now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer."""
-    asked, others, told = events[:MAX_ASKED], events[MAX_ASKED:], _latest(told)
-    alike = _compared(headlines, asked, told)
-    answer = ask(client, 'digest', HourOut, _request(asked, alike, told, now), SYSTEM)
+    others, told = events[MAX_ASKED:], _latest(told)
+    groups = _in_groups(headlines, events[:MAX_ASKED], told)
+    answer = ask(client, 'digest', HourOut, _request(groups, told, now), SYSTEM)
     if not answer:
         return []
-    read = {place + 1: told[place] for place in set(chain(*alike.told)) or range(len(told))}
-    left, entries = dict(enumerate(chain(*alike.groups), 1)), []
+    asked = list(chain(*groups))
+    read = set(chain.from_iterable(a.told for a in asked)) or range(len(told))
+    told_by = {place + 1: headline_of(told[place]) for place in read}
+    left, entries = {a.number: a.event for a in asked}, []
     same = {n: numbers for numbers in answer.same for n in numbers}
-    for line in answer.events:
+    for line in sorted(answer.events, key=lambda e: _repeated(e.news, told_by.get(e.told_line, ''))):
         numbers = dict.fromkeys(chain.from_iterable(same.get(n, [n]) for n in line.numbers))
         merged = [left.pop(n) for n in numbers if n in left]
         if merged:
-            entries.append(_written(line, joined([asked[n] for n in merged]), read))
+            entries.append(_written(line, joined(merged), told_by.get(line.told_line, '')))
     if not entries:
         return []
-    entries += map(_as_annotated, [*(asked[n] for n in left.values()), *others])
+    entries += map(_as_annotated, [*left.values(), *others])
     return sorted(entries, key=lambda e: e.event.rank, reverse=True)
 
 

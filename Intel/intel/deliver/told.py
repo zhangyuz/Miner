@@ -25,7 +25,7 @@ tickers：标题主角的代码，只能从这一条列出的代码里选；消�
 _AFTER_HEADLINE = '\t'
 _TICKER = re.compile(r'\$([A-Z][A-Z.]*)')
 _LIST_MARK = re.compile(r'^(?:- |\d+\. )')
-_CODES_OR_ADDRESSES = re.compile(r'^\$[A-Z.]+(?: \$[A-Z.]+)*$|https?://')
+_CODES_OR_ADDRESSES = re.compile(r'^\$[A-Z0-9.-]+(?: \$[A-Z0-9.-]+)*$|https?://')
 
 
 class News(StrEnum):

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from intel.contracts import Item
 
 ANNOTATE_SYSTEM = """\
@@ -54,9 +56,16 @@ the item's language; at most 8; no duplicates.
 tickers: US-listed ticker symbols of the companies or ETFs the item is about, including ones named \
 only by company name, product or Chinese name (for example 英伟达 means NVDA). Upper case, without \
 the $ sign. Include a ticker only when you are confident it is the listed symbol of that company; \
-skip private companies and non-US listings. The user turn lists tickers already detected by rules; \
-repeat them when they are really discussed and add the ones the rules missed. stance is that \
-ticker's direction in this item, or null when unclear.
+skip private companies and non-US listings. The user turn lists tickers already detected by rules, \
+each with the company it belongs to; repeat them when they are really discussed and add the ones the \
+rules missed. stance is that ticker's direction in this item, or null when unclear.
+
+wrong_tickers: detected tickers that do not belong on the item, because the word means something else \
+than the company given beside it, like BYD (Boyd Gaming) in news about the Chinese carmaker or TEL \
+(TE Connectivity) in news about Tokyo Electron, or because it only names the source of the report, \
+like NYT in "per NYT". The company given beside a ticker is listed under it today, even if you \
+remember it as private: ANT (Anthropic) and SPCX (Space Exploration Technologies) are right in news \
+about Anthropic and SpaceX. Empty when there is none.
 
 Output only the JSON object."""
 
@@ -65,12 +74,13 @@ def escape_untrusted(text: str) -> str:
     return text.replace('<', '&lt;').replace('>', '&gt;')
 
 
-def annotate_user(item: Item) -> str:
+def annotate_user(item: Item, company_of: Mapping[str, str]) -> str:
+    detected = (f'{t} ({escape_untrusted(company_of[t])})' if t in company_of else t for t in item.tickers)
     lines = [
         f'kind: {item.kind}',
         f'author: {escape_untrusted(item.author)}',
         f'published_at: {item.published_at.isoformat()}Z',
-        f'detected_tickers: {", ".join(item.tickers) if item.tickers else "none"}',
+        f'detected_tickers: {", ".join(detected) or "none"}',
     ]
     if item.title:
         lines.append(f'title: {escape_untrusted(item.title)}')

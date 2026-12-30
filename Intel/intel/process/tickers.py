@@ -262,6 +262,7 @@ class Linker:
     def __init__(self, rows: list[tuple[str, str]]):
         self._canon = _canonical_symbols(rows)
         self.symbols = frozenset(self._canon.values())
+        self.company_of = {symbol: name for symbol, name in rows if symbol in self.symbols and _is_named(name)}
         self._aliases = self._build_aliases(rows)
         entries: dict[str, tuple[str, str | None]] = dict(self._aliases)
         for phrase in ticker_data.BLOCK_PHRASES:
@@ -329,6 +330,13 @@ class Linker:
             if _KIND_RANK[m.kind] < _KIND_RANK[current] or m.symbol not in strongest_kind_by_symbol:
                 strongest_kind_by_symbol[m.symbol] = m.kind
         return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in strongest_kind_by_symbol.items()]
+
+    def guessed(self, text: str) -> set[str]:
+        """The symbols known only from a bare word, which can mean something else."""
+        kinds: dict[str, set[str]] = defaultdict(set)
+        for m in self.find(text):
+            kinds[m.symbol].add(m.kind)
+        return {symbol for symbol, known_from in kinds.items() if known_from == {'symbol'}}
 
     def _cashtags(self, text: str) -> list[Match]:
         if _CODE.search(text):
@@ -413,6 +421,10 @@ def build_dictionary(source: Database | Iterable[Mapping]) -> Linker:
     return Linker(_rows(source))
 
 
+def words_of(item: Item) -> str:
+    return f'{item.title}\n{item.text}'
+
+
 def link_items(db: Database, linker: Linker) -> RoundResult:
     """An item whose text breaks the linker is stamped anyway: it would break it in every round."""
     result = RoundResult()
@@ -422,7 +434,7 @@ def link_items(db: Database, linker: Linker) -> RoundResult:
     for item in find(db, Item, {'linked_at': None}, limit=MAX_PER_ROUND):
         key, mentions = {'item_id': item.item_id}, []
         try:
-            mentions = linker.link(f'{item.title}\n{item.text}')
+            mentions = linker.link(words_of(item))
             result.saved += 1
         except SoftTimeLimitExceeded:
             raise

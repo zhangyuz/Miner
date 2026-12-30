@@ -29,4 +29,4 @@ RUN uv pip install /miner_release/Detonator /miner_release/DataMiner /miner_rele
 
 COPY --chown=miner:miner miner.json $HOME/.miner/miner.json
 
-ENTRYPOINT /miner_release/docker_entry.sh
+ENTRYPOINT ["/miner_release/docker_entry.sh"]

@@ -22,4 +22,4 @@ RUN uv pip install /miner_release/Detonator /miner_release/DataMiner /miner_rele
     rm -rfv /miner_release/Detonator /miner_release/DataMiner /miner_release/BrowserScraper /miner_release/MinerWorkers && \
     rm -rfv $HOME/.cache/uv $HOME/.cache/pip
 
-ENTRYPOINT xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" /miner_release/docker_entry.sh
+ENTRYPOINT ["/miner_release/docker_entry.sh"]

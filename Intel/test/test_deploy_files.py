@@ -1,12 +1,17 @@
+import os
 import re
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
+from contextlib import suppress
 from pathlib import Path
 
 import yaml
 
 DEPLOY = Path(__file__).resolve().parents[2] / 'Deploy'
+CELERY_SERVICES = ('miner', 'maintainer', 'browserscraper')
 
 
 def compose() -> dict:
@@ -23,11 +28,140 @@ class ComposeTest(unittest.TestCase):
                 options = service['logging']['options']
                 self.assertEqual(int(options['max-size'].removesuffix('m')) * int(options['max-file']), 100)
 
+    def test_no_container_can_take_all_the_memory(self):
+        for name, service in compose()['services'].items():
+            if service.get('profiles') != ['trading']:
+                with self.subTest(name):
+                    self.assertIn('mem_limit', service)
+
+    def test_what_keeps_data_or_runs_tasks_gets_the_time_to_stop(self):
+        for name in ('mongodb', 'redis', 'rabbitmq', 'qdrant', 'intel', *CELERY_SERVICES):
+            with self.subTest(name):
+                self.assertEqual(compose()['services'][name].get('stop_grace_period'), '60s')
+
+    def test_the_message_broker_knows_its_memory_limit(self):
+        settings = (DEPLOY / 'rabbitmq' / 'rabbitmq.conf').read_text(encoding='utf-8')
+        known = re.search(r'^total_memory_available_override_value = (\d+)GB$', settings, re.M)
+        self.assertEqual(f'{known.group(1)}g', compose()['services']['rabbitmq']['mem_limit'])
+
+    def test_every_volume_belongs_to_a_service(self):
+        used = {mount.split(':')[0] for service in compose()['services'].values()
+                for mount in service.get('volumes', [])}
+        self.assertLessEqual(set(compose()['volumes']), used)
+
+
+FAKE_CELERY = '''
+trap 'echo "$2 told to stop" >> log; sleep 1; echo "$2 ended" >> log; exit' TERM
+[ "$2" = worker ] && bash celery --app=fake pool &
+echo "$2 runs" >> log
+while true; do sleep 0.1; done
+'''
+
+
+class StopTest(unittest.TestCase):
+    def test_the_running_task_of_a_worker_ends_before_the_container(self):
+        with tempfile.TemporaryDirectory() as work:
+            log = Path(work) / 'log'
+            (Path(work) / 'celery').write_text(FAKE_CELERY)
+            container = subprocess.Popen(
+                ['bash', '-c', f'bash celery --app=fake worker & exec {DEPLOY}/common/run_until_stopped.sh'],
+                cwd=work, start_new_session=True)
+            self.addCleanup(stop_group, container.pid)
+            wait_until(lambda: log.exists() and log.read_text().count('runs') == 2 and waits(container.pid))
+            log.unlink()
+            container.send_signal(signal.SIGTERM)
+            self.assertEqual(container.wait(WATCHDOG_S), 0)
+            self.assertEqual(log.read_text().splitlines(), ['worker told to stop', 'worker ended'])
+
+    def test_the_signal_reaches_the_script_that_waits(self):
+        copied = (DEPLOY / 'deploy.sh').read_text(encoding='utf-8')
+        for service, release in (('miner', 'RELEASE_DIR'), ('maintainer', 'MAINTAINER_RELEASE_DIR'),
+                                 ('browserscraper', 'BROWSERSCRAPER_RELEASE_DIR')):
+            with self.subTest(service):
+                self.assertIn('\nENTRYPOINT ["/miner_release/docker_entry.sh"]\n',
+                              (DEPLOY / service / 'Dockerfile').read_text(encoding='utf-8'))
+                self.assertIn(f'cp -a $MY_DIR/common/run_until_stopped.sh ${release}/\n', copied)
+
+
+FAKE_COMMANDS = {
+    'nc': 'exit 0', 'sudo': 'cat > /dev/null', 'sleep': 'exec /bin/sleep 0.2',
+    'Xvfb': 'touch .X11-unix/X99; exec /bin/sleep 60',
+    'celery': 'echo "$2 on ${DISPLAY:-no screen}" >> log', 'run_until_stopped.sh': 'echo "waits as $$" >> log',
+    'run_service_as_prod_uds.sh': 'exit 0'}
+
+
+class EntryTest(unittest.TestCase):
+    def start(self, service: str, **fakes: str) -> subprocess.Popen:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.work = Path(folder.name)
+        for name, body in {**FAKE_COMMANDS, **fakes}.items():
+            (self.work / name).write_text(f'#!/bin/bash\n{body}\n')
+            (self.work / name).chmod(0o755)
+        (self.work / '.X11-unix').mkdir()
+        for left_behind in ('.X99-lock', '.X11-unix/X99'):
+            (self.work / left_behind).touch()
+        script = (DEPLOY / service / 'docker_entry.sh').read_text(encoding='utf-8')
+        (self.work / 'entry').write_text(re.sub('/miner_release|/tmp', folder.name, script))
+        entry = subprocess.Popen(['bash', 'entry'], cwd=self.work, start_new_session=True, stderr=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL,
+                                 env={'PATH': f'{folder.name}:{os.environ["PATH"]}', 'HOME': folder.name})
+        self.addCleanup(stop_group, entry.pid)
+        return entry
+
+    def log(self) -> list[str]:
+        log = self.work / 'log'
+        return log.read_text().splitlines() if log.exists() else []
+
+    def test_the_script_becomes_the_one_that_waits(self):
+        for service, screen in (('miner', 'no screen'), ('maintainer', 'no screen'), ('browserscraper', ':99')):
+            with self.subTest(service):
+                entry = self.start(service)
+                self.assertEqual(entry.wait(WATCHDOG_S), 0)
+                self.assertIn(f'worker on {screen}', self.log())
+                self.assertIn(f'waits as {entry.pid}', self.log())
+        self.assertFalse((self.work / '.X99-lock').exists())
+
+    def test_a_container_that_still_waits_for_the_broker_stops_at_once(self):
+        for service in CELERY_SERVICES:
+            with self.subTest(service):
+                entry = self.start(service, nc='echo asked >> log; exit 1')
+                wait_until(lambda: 'asked' in self.log())
+                entry.send_signal(signal.SIGTERM)
+                self.assertEqual(entry.wait(WATCHDOG_S), 0)
+
+    def test_once_the_worker_runs_only_the_waiting_script_answers_a_stop(self):
+        for service in CELERY_SERVICES:
+            with self.subTest(service):
+                entry = self.start(service, celery='[ "$2" != worker ] || kill -TERM $PPID')
+                self.assertEqual(entry.wait(WATCHDOG_S), -signal.SIGTERM)
+
+    def test_browserscraper_without_a_screen_starts_again(self):
+        self.assertNotEqual(self.start('browserscraper', Xvfb='exit 1').wait(WATCHDOG_S), 0)
+        self.assertEqual(self.log(), [])
+
 
 ENV_EXAMPLE = DEPLOY / '.env.example'
 INTEL_ENV = ('ANTHROPIC_API_KEY', 'INTEL_X_ACCOUNTS', 'INTEL_MAIL_RECEIVERS', 'INTEL_ALLOWED_HOSTS',
              'INTEL_DISCORD_BOT_TOKEN', 'INTEL_DISCORD_GUILD_ID', 'INTEL_DISCORD_CHANNELS')
-SHELL_BUILTINS = {'PWD'}
+WATCHDOG_S = 60
+
+
+def wait_until(done) -> None:
+    watchdog = time.monotonic() + WATCHDOG_S
+    while not done():
+        if time.monotonic() > watchdog:
+            raise TimeoutError('the processes did not start')
+        time.sleep(0.05)
+
+
+def stop_group(pid: int) -> None:
+    with suppress(ProcessLookupError):
+        os.killpg(pid, signal.SIGKILL)
+
+
+def waits(pid: int) -> bool:
+    return subprocess.run(['pgrep', '-P', str(pid), '-x', 'tail'], capture_output=True, check=False).returncode == 0
 
 
 def env_names() -> dict[str, str]:
@@ -81,7 +215,7 @@ class DiscordDeployTest(unittest.TestCase):
 class EnvTemplateTest(unittest.TestCase):
     def test_every_compose_variable_is_in_the_template(self):
         used = set(re.findall(r'\$\{([A-Z_][A-Z0-9_]*)', (DEPLOY / 'compose.yaml').read_text(encoding='utf-8')))
-        self.assertEqual(sorted(used - SHELL_BUILTINS - set(env_names())), [])
+        self.assertEqual(sorted(used - set(env_names())), [])
 
     def test_intel_variables_are_names_only(self):
         names = env_names()

@@ -8,4 +8,4 @@ Approved by the owner on 2026-12-30. Risk: ordinary code. The Minors of the revi
 - [x] A code with a hyphen or a digit (`$BRK-B`) is read whole from a line told before.
 - [x] Lists in `same` that share an event are one event.
 - [x] Tests: a told line the model never read does not make a line old news; a near second report of the first event.
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.
+- [x] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.

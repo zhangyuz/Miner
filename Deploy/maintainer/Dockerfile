@@ -37,4 +37,4 @@ RUN chmod +x $HOME/bin/setup_ssh_keys.sh && \
 RUN GITHUB_TOKEN="$GITHUB_TOKEN" $HOME/bin/setup_ssh_keys.sh && \
     rm -rfv $HOME/bin/setup_ssh_keys.sh
 
-ENTRYPOINT /miner_release/docker_entry.sh
+ENTRYPOINT ["/miner_release/docker_entry.sh"]

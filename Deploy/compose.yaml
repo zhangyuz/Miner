@@ -15,6 +15,7 @@ services:
     logging: *logging
     container_name: miner-mongodb
     hostname: miner-mongodb
+    stop_grace_period: 60s
     command: ["mongod", "--wiredTigerCacheSizeGB", "1"]
     mem_limit: 2g
     deploy:
@@ -32,6 +33,8 @@ services:
     logging: *logging
     hostname: miner-redis
     container_name: miner-redis
+    stop_grace_period: 60s
+    mem_limit: 256m
     ports:
       - "127.0.0.1:6379:6379"
 
@@ -41,6 +44,8 @@ services:
     logging: *logging
     container_name: miner-rabbitmq
     hostname: miner-rabbitmq
+    stop_grace_period: 60s
+    mem_limit: 1g
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
@@ -61,6 +66,7 @@ services:
     logging: *logging
     container_name: miner-browserscraper
     hostname: miner-browserscraper
+    stop_grace_period: 60s
     mem_limit: 1536m
     deploy:
       resources:
@@ -92,6 +98,8 @@ services:
     logging: *logging
     container_name: miner-maintainer
     hostname: miner-maintainer
+    stop_grace_period: 60s
+    mem_limit: 3g
     depends_on:
       redis:
         condition: service_started
@@ -205,6 +213,7 @@ services:
     logging: *logging
     container_name: minerservice
     hostname: miner-service
+    stop_grace_period: 60s
     mem_limit: 4g
     deploy:
       resources:
@@ -321,6 +330,7 @@ services:
     logging: *logging
     container_name: miner-qdrant
     hostname: miner-qdrant
+    stop_grace_period: 60s
     mem_limit: 1g
     deploy:
       resources:
@@ -332,12 +342,6 @@ services:
       - qdrant-data:/qdrant/storage
 
 volumes:
-  miner-dev:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: ${PWD}/../
   mongogo-db:
     driver: local
     driver_opts:

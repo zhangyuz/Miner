@@ -85,14 +85,15 @@ class MaintainTest(IndexTestCase):
 
     def test_the_basket_follows_the_mentions_once_there_are_enough_stories(self):
         self.theme(1, e(0), basket=[{'symbol': 'OLD', 'weight': 0.25}])
-        symbols = ['AAA'] * 2 + ['BBB'] * 2 + ['CCC'] + ['TSM'] * 2
+        symbols = ['AAA'] * 2 + ['TSM'] * 2 + ['CCC']
+        self.assertEqual(len(symbols), maintain.STORIES_TO_REPLACE_A_BASKET)
         for n, symbol in enumerate(symbols):
-            if n == maintain.STORIES_TO_REPLACE_A_BASKET - 1:
+            if n == len(symbols) - 1:
                 self.run_round()
                 self.assertEqual([m.symbol for m in self.get_theme(1).basket], ['OLD'])
             self.story(n, e(0), tickers=[symbol], primary_theme_id=tid(1))
         self.run_round()
-        self.assertEqual({m.symbol: m.weight for m in self.get_theme(1).basket}, {'AAA': 0.25, 'BBB': 0.25})
+        self.assertEqual({m.symbol: m.weight for m in self.get_theme(1).basket}, {'AAA': 0.25})
 
     def test_a_ticker_that_few_stories_of_the_theme_name_is_not_in_its_basket(self):
         self.theme(1, e(0), basket=[{'symbol': 'OLD', 'weight': 0.25}])

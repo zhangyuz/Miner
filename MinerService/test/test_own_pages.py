@@ -10,7 +10,8 @@ LOCAL, LIVE = 'http://localhost:3080', 'ws://localhost:3080/ws/x'
 STATUS, WATCHLIST, TASK = '/api/v1/websocket/status', '/api/v1/watchlist', '/api/v1/tasks/update_market_pe'
 OWN = ({}, {'Sec-Fetch-Site': 'same-origin', 'Origin': 'http://localhost:5173'}, {'Origin': 'http://127.0.0.1:3080'})
 FOREIGN = ({'Sec-Fetch-Site': 'cross-site'}, {'Sec-Fetch-Site': 'same-site'}, {'Origin': 'http://evil.example'},
-           {'Origin': 'null'}, {'Origin': ''}, {'Origin': 'http://[::1'}, {'Sec-Fetch-Site': 'same-origin', 'Origin': 'http://evil.example'})
+           {'Origin': 'null'}, {'Origin': ''}, {'Origin': 'http://[::1'},
+           {'Sec-Fetch-Site': 'same-origin', 'Origin': 'http://evil.example'})
 TUNNEL = {'cf-connecting-ip': '203.0.113.9'}
 
 

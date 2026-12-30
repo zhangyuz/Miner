@@ -35,6 +35,7 @@ class HeadlinesTest(unittest.TestCase):
 
     def test_a_group_holds_the_events_near_its_first(self):
         for events, groups in (([['停火'], ['油价涨'], ['地震'], ['布油走高', '停火']], [[0, 3], [1], [2]]),
+                               ([['地震', '停火'], ['停火']], [[0, 1]]),
                                ([['油价涨'], ['停火'], ['地震']], [[0], [1], [2]]),
                                ([['地震'], ['油价涨'], ['金价涨'], ['布油走高']], [[0], [1, 3, 2]])):
             for told in ([], ['停火']):

@@ -37,7 +37,7 @@ def symbol_of(message: dict[str, Any]) -> str:
     symbol = message.get('symbol')
     if not isinstance(symbol, str) or not symbol.strip():
         raise Refused(f'Invalid symbol: "{symbol}"')
-    return symbol.strip().upper().replace('.', '-')
+    return symbol.strip().upper()
 
 
 def interval_of(message: dict[str, Any]) -> str:

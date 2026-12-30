@@ -9,9 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from detonator import get_logger
 
-
 _l = get_logger('Utils', logging.DEBUG)
-
 
 app_password = os.environ.get('MAIL_SENDER_PWD', '')
 mail_sender = os.environ.get('MAIL_SENDER', '')

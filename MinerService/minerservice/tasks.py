@@ -4,7 +4,7 @@ from browserscraper.tasks import update_hk_market_pe_task
 from celery import chain
 from dataminer import (Indicators, IsharesScraper, MarketDataShovel,
                        TradeCalendarShovel, WedgePop, WedgePopAnalyzer)
-from detonator import (get_logger)
+from detonator import get_logger
 from marketbreadth.tasks import update_spx_market_breadth_task
 from minerworkers import app
 
@@ -386,4 +386,3 @@ def run_hk_daily_updates_task() -> bool:
     )
     task_chain.apply_async()
     return True
-

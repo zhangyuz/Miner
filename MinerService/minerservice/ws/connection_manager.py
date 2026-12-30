@@ -51,9 +51,6 @@ class WebSocketConnectionManager:
         self.running = False
         if self.redis_subscription_service:
             await self.redis_subscription_service.stop()
-        for connection in list(self.connections.values()):
-            with suppress(Exception):
-                await connection.websocket.close()
         await self.redis_client.aclose()
 
     async def connect(self, websocket: WebSocket, client_id: str) -> None:

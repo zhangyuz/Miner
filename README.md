@@ -135,6 +135,7 @@ Kell stages did not. See `docs/plans/2026-12-01-kell-stages.md`.
 Backtest the rules on stored daily bars (read-only, uses `MONGO_*`):
 
 ```bash
+uv sync --all-packages                            # `uv sync` alone leaves out Research
 python -m research.swing.backtest                 # S&P 500 + NDX members since 2000
 python -m research.swing.backtest --index-series  # ^SPX ^NDX ^RUT, no survivorship bias
 python -m research.swing.backtest --stop          # with the 3 ATR stop

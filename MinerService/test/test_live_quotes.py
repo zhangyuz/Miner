@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from minerservice import main
 from minerservice.services import redis_subscription_service
 from minerservice.services.redis_subscription_service import RETRY_S
-from minerservice.ws import connection_manager
+from minerservice.ws import connection_manager, session
 from redis.exceptions import ConnectionError
 
 QUOTE = {'price': 101, 'change': 2, 'change_percent': 2.02, 'day_volume': '1300', 'time': '1798477200000'}
@@ -24,7 +24,7 @@ UTC_TEXT = r'^\d{4}-\d\d-\d\dT[\d:.]+\+00:00$'
 
 class StandInRedis:
     def __init__(self):
-        self.ping, self.aclose = mock.AsyncMock(), mock.AsyncMock()
+        self.ping, self.reading, self.read_while_closed = mock.AsyncMock(), False, []
         self.info = mock.AsyncMock(return_value={
             'connected_clients': 2, 'used_memory_human': '1M', 'uptime_in_seconds': 60})
         self.pubsub = lambda: self
@@ -32,9 +32,15 @@ class StandInRedis:
     async def psubscribe(self, **handlers):
         self.handlers = handlers
 
+    async def aclose(self):
+        self.read_while_closed.append(self.reading)
+
     async def run(self, exception_handler):
-        self.exception_handler = exception_handler
-        await asyncio.Event().wait()
+        self.exception_handler, self.reading = exception_handler, True
+        try:
+            await asyncio.Event().wait()
+        finally:
+            self.reading = False
 
     async def publish(self, channel, content):
         await self.handlers[f'{channel.split(":")[0]}:*']({'channel': channel, 'data': json.dumps(content)})
@@ -168,15 +174,22 @@ class PageTest(LiveQuotesTest):
         with mock.patch.object(self.manager.connections['A'].websocket, 'send_text', side_effect=RuntimeError):
             self.publish('quotes:NVDA', QUOTE)
         self.assertEqual((self.tell(page), list(self.manager.connections)), ([LIVE], ['B']))
-        self.assertEqual(self.get('/rooms')['rooms'], [{'room_id': 'quotes:NVDA', 'client_count': 1}])
+        self.page('C')
+        with mock.patch.object(self.manager.connections['B'].websocket, 'send_text', side_effect=RuntimeError):
+            self.assertIn('to 1 clients', self.post('/broadcast', message='x')['message'])
+        self.assertEqual(self.get('/rooms')['rooms'], [])
         with self.assertRaises(WebSocketDisconnect):
             lost.receive_json()
 
-    def test_a_share_class_is_written_with_a_dash(self):
-        page = self.page('A', {**WATCH, 'symbol': 'brk.b'})
-        self.assertEqual(self.get('/clients/A/rooms')['rooms'], ['quotes:BRK-B'])
-        self.tell(page, {**LEAVE, 'symbol': 'BRK.B'})
-        self.assertEqual(self.asked(), [('subscribe', 'BRK-B'), ('unsubscribe', 'BRK-B')])
+    def test_a_code_is_used_as_the_page_wrote_it(self):
+        page = self.page('A')
+        for code in ('0700.HK', 'DX-Y.NYB', 'BRK-B', '^SPX'):
+            with self.subTest(code):
+                subscribed, history = self.tell(page, {**WATCH_BARS, 'symbol': code})
+                self.assertEqual((subscribed['symbol'], history['data']['symbol']), (code, code))
+                self.tell(page, {**WATCH, 'symbol': code}, {**LEAVE, 'symbol': code})
+                self.assertEqual(self.asked(), [('subscribe_intraday', code, '5m'), ('subscribe', code),
+                                                ('unsubscribe', code)])
 
     def test_a_ticker_without_a_quote_yet_is_only_confirmed(self):
         self.assertEqual([m['type'] for m in self.tell(self.page('A'), {**WATCH, 'symbol': 'AAPL'})], ['subscribed'])
@@ -253,15 +266,14 @@ class AddressTest(LiveQuotesTest):
         self.assertEqual((self.get('/rooms'), self.asked()),
                          ({'rooms': []}, [('subscribe', 'NVDA'), ('unsubscribe', 'NVDA')]))
 
-
     def test_quotes_and_bars_can_be_read_without_a_connection(self):
         def read(path):
             return self.client.get(f'/api/v1/market-data{path}').json()
         self.start()
         self.assertEqual(read('/realtime/quote/$nvda'), {**LIVE['data'], 'volume': 1300})
         self.assertEqual(read('/realtime/quote/BRK-B'), {'error': 'No quote data available for BRK-B'})
-        bars = read('/bars/brk.b/5m')
-        self.assertEqual((bars['symbol'], bars['interval'], len(bars['bars'])), ('BRK-B', '5m', 1))
+        bars = read('/bars/0700.hk/5m')
+        self.assertEqual((bars['symbol'], bars['interval'], len(bars['bars'])), ('0700.HK', '5m', 1))
         self.assertIn('Invalid interval: 7m. Allowed: 1m, 5m', read('/bars/NVDA/7m')['error'])
         self.source.get_bars.return_value = HISTORY[:0]
         self.assertEqual(read('/bars/NVDA/5m'), {'error': 'No bars data available for NVDA 5m'})
@@ -275,11 +287,12 @@ class AddressTest(LiveQuotesTest):
 
 class ServiceTest(LiveQuotesTest):
     def test_without_redis_the_service_starts_and_only_the_live_quotes_are_missing(self):
-        self.redis.ping.side_effect = OSError
-        self.start()
-        self.assertEqual(self.get('/status')['status'], 'unavailable')
-        self.assertEqual(self.tell(self.page('A'), WATCH),
-                         [{'type': 'error', 'message': 'Failed to subscribe to quotes:NVDA'}])
+        for step in ('ping', 'psubscribe'):
+            with self.subTest(step), mock.patch.object(self.redis, step, side_effect=OSError):
+                self.start()
+                self.assertEqual(self.get('/status')['status'], 'unavailable')
+                self.assertEqual(self.tell(self.page('A'), WATCH),
+                                 [{'type': 'error', 'message': 'Failed to subscribe to quotes:NVDA'}])
 
     def test_the_reader_goes_on_after_a_broken_message_and_waits_while_redis_is_away(self):
         self.start()
@@ -300,7 +313,17 @@ class ServiceTest(LiveQuotesTest):
         with TestClient(main.app):
             self.assertTrue(self.manager.redis_subscription_service.running)
         self.assertEqual((self.manager.running, self.manager.redis_subscription_service.running,
-                          self.redis.aclose.await_count), (False, False, 2))
+                          self.redis.read_while_closed), (False, False, [False, False]))
+
+    def test_a_page_that_leaves_before_its_answer_is_no_error(self):
+        page, manager = mock.AsyncMock(), mock.AsyncMock()
+        page.receive_text.return_value = '{"type": "ping"}'
+        page.send_text.side_effect = (None, WebSocketDisconnect(1006))
+        visit = session.Session(page, 'A', manager)
+        with mock.patch.object(visit, 'logger') as logger:
+            asyncio.run(visit.run())
+        logger.exception.assert_not_called()
+        manager.disconnect.assert_awaited_once_with(page, 'A')
 
     def test_only_production_looks_for_vegas_signals(self):
         for prod in (True, False):

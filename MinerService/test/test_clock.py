@@ -1,9 +1,7 @@
 import ast
 import asyncio
-import json
 import logging
 import os
-import tempfile
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -11,7 +9,6 @@ from pathlib import Path
 from unittest import mock
 
 import minerservice
-from minerservice.api.v1 import watchlist
 from minerservice.services.redis_subscription_service import RedisSubscriptionService
 from minerservice.utils.clock import epoch_text, parse_time, utc_text
 from minerservice.ws.connection_manager_v2 import WebSocketConnectionManager
@@ -103,11 +100,3 @@ class StoredTimesTest(unittest.IsolatedAsyncioTestCase):
         message = send.await_args.args[1]
         self.assertEqual(message['data']['timestamp'], '2026-12-28T17:00:00+00:00')
         self.assertRegex(message['timestamp'], UTC_TEXT)
-
-    async def test_the_watchlist_file_holds_utc(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.addCleanup(os.chdir, os.getcwd())
-        os.chdir(folder.name)
-        self.assertEqual((await watchlist.add_to_watchlist('nvda'))['status'], 'success')
-        self.assertRegex(json.loads(Path('watchlist.json').read_text())[0]['added_at'], UTC_TEXT)

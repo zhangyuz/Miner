@@ -10,6 +10,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from ._cors import CorsOutsidePrivatePaths
 from .api.v1 import api_v1_router
+from .api.v1._own_pages import OWN_PAGES_ONLY
 from .api.v1.intel import MOUNT_PATH as INTEL_PATH
 from .services.vegas_tunnel_integration import VegasTunnelIntegration
 from .utils import send_message
@@ -286,7 +287,7 @@ async def handle_get_rooms(websocket: WebSocket, client_id: str, _):
         })
 
 
-@app.websocket("/ws/{client_id}")
+@app.websocket("/ws/{client_id}", dependencies=OWN_PAGES_ONLY)
 async def websocket_endpoint(websocket: WebSocket, client_id: str):
     """WebSocket endpoint for real-time communication with BarsManager integration"""
     try:

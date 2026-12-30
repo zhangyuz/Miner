@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from minerservice.api.v1 import api_v1_router  # noqa: E402
 from minerservice.api.v1 import intel as intel_api  # noqa: E402
+from minerservice.api.v1._own_pages import exposure_tripwire  # noqa: E402
 
 LOCAL = 'http://localhost'
 _spec = importlib.util.spec_from_file_location(
@@ -53,7 +54,7 @@ class IntelApiTest(TestCase):
         S.insert_raw(cls.db)
         app = FastAPI()
         app.include_router(api_v1_router)
-        app.dependency_overrides[intel_api.intel_db] = lambda: cls.db
+        app.dependency_overrides[intel_api.miner_db] = lambda: cls.db
         cls.client = TestClient(app, base_url=LOCAL)
 
     @classmethod
@@ -134,7 +135,7 @@ class IntelApiTest(TestCase):
         any_header = self.client.get('/api/v1/intel/themes', headers={'cf-connecting-ip': '203.0.113.9',
                                                                       'cf-access-jwt-assertion': 'x'})
         self.assertEqual(any_header.status_code, 200)
-        self.assertIs(intel_api.router.dependencies[0].dependency, intel_api.exposure_tripwire)
+        self.assertIs(intel_api.router.dependencies[0].dependency, exposure_tripwire)
 
 
 class IntelApiErrorTest(TestCase):
@@ -143,7 +144,7 @@ class IntelApiErrorTest(TestCase):
     def client_with(self, provider):
         app = FastAPI()
         app.include_router(api_v1_router)
-        app.dependency_overrides[intel_api.intel_db] = provider
+        app.dependency_overrides[intel_api.miner_db] = provider
         return TestClient(app, base_url=LOCAL, raise_server_exceptions=False)
 
     @staticmethod
@@ -163,7 +164,7 @@ class IntelApiErrorTest(TestCase):
         app = FastAPI()
         app.include_router(api_v1_router)
         client = TestClient(app, base_url=LOCAL, raise_server_exceptions=False)
-        with mock.patch.object(intel_api, 'make_db_connection', side_effect=ServerSelectionTimeoutError('down')):
+        with mock.patch('minerservice.api.v1._database.make_db_connection', side_effect=ServerSelectionTimeoutError('down')):
             self.assertEqual(client.get('/api/v1/intel/themes').status_code, 503)
 
     def test_bad_inputs_are_422(self):
@@ -188,8 +189,8 @@ class IntelPrivacyTest(TestCase):
         cls.app = main.app
 
     def setUp(self):
-        self.app.dependency_overrides[intel_api.intel_db] = _db_down
-        self.addCleanup(self.app.dependency_overrides.pop, intel_api.intel_db, None)
+        self.app.dependency_overrides[intel_api.miner_db] = _db_down
+        self.addCleanup(self.app.dependency_overrides.pop, intel_api.miner_db, None)
         self.client = TestClient(self.app, base_url=LOCAL, raise_server_exceptions=False)
 
     def test_intel_answers_carry_no_cors_header(self):

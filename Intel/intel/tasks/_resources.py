@@ -34,6 +34,11 @@ def embedder(build: Callable[[], Any] | None = None) -> Any:
     return _in_this_process('embedder') or _keep('embedder', (build or FastEmbedder)())
 
 
+def headlines() -> Any:
+    from intel.process.alike import Headlines  # pylint: disable=import-outside-toplevel
+    return _in_this_process('headlines') or _keep('headlines', Headlines(embedder()))
+
+
 def vector_store(connect: Callable[[], Any] | None = None) -> Any:
     held = _in_this_process('vector_store')
     if held is not None:

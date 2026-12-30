@@ -54,6 +54,10 @@ class UnfitAudio(Exception):
     pass
 
 
+class EpisodeUnheard(Exception):
+    pass
+
+
 AudioFetch = Callable[[str, Path], Path]
 EpisodeFetch = Callable[[Database, YoutubeVideo, Source, Path], Path | None]
 Recognize = Callable[[Path, list[str]], Transcript]
@@ -151,7 +155,7 @@ class _Audio:
         if heard:
             return heard
         if self.paused:
-            raise NotRecordedYet('not in the podcast, and YouTube refuses')
+            raise (EpisodeUnheard if episode else NotRecordedYet)('nothing in the podcast, and YouTube refuses')
         audio = self.fetch_audio(video.video_id, folder)
         self.refusals.answered()
         return recognize(audio, languages)
@@ -224,6 +228,8 @@ def _listen(db: Database, video: YoutubeVideo, source: Source, audio: _Audio,
         hand_back(exc, listen_attempts=video.listen_attempts)
     except NotRecordedYet as exc:
         hand_back(exc, listen_attempts=video.listen_attempts)
+    except EpisodeUnheard as exc:
+        hand_back(exc)
     except UnfitAudio as exc:
         hand_back(exc, listen_attempts=MAX_LISTEN_ATTEMPTS)
     except Exception as exc:  # pylint: disable=broad-exception-caught

@@ -10,25 +10,6 @@ from ._own_pages import OWN_PAGES_ONLY
 router = APIRouter(prefix="/diagnostics", tags=["diagnostics"], dependencies=OWN_PAGES_ONLY)
 
 
-@router.post('/cleanup_subscriptions')
-async def cleanup_subscriptions() -> Dict[str, Any]:
-    """Clean up stale subscriptions and return status"""
-    manager = get_websocket_manager()
-    try:
-        if manager:
-            await manager.cleanup_stale_subscriptions()
-            subscription_status = await manager.get_subscription_status()
-            return {
-                'status': 'success',
-                'message': 'Subscription cleanup completed',
-                'subscription_status': subscription_status
-            }
-        else:
-            return {'error': 'Manager not available'}
-    except Exception as e:
-        return {'error': f'Failed to cleanup subscriptions: {str(e)}'}
-
-
 @router.post('/cleanup_empty_rooms')
 async def cleanup_empty_rooms() -> Dict[str, Any]:
     """Manually trigger cleanup of empty rooms and BarsManager unsubscription"""
@@ -213,35 +194,3 @@ async def verify_cleanup_integrity() -> Dict[str, Any]:
         }
     except Exception as e:
         return {'error': f'Failed to verify cleanup integrity: {str(e)}'}
-
-
-@router.post('/force_cleanup_disconnected')
-async def force_cleanup_disconnected() -> Dict[str, Any]:
-    """Force cleanup of all disconnected clients and stale data"""
-    manager = get_websocket_manager()
-    try:
-        if not manager:
-            return {'error': 'WebSocket manager not available'}
-
-        # Get current status before cleanup
-        before_cleanup = await manager.verify_cleanup_integrity()
-
-        # Trigger comprehensive cleanup
-        await manager.cleanup_stale_subscriptions()
-
-        # Get status after cleanup
-        after_cleanup = await manager.verify_cleanup_integrity()
-
-        return {
-            'status': 'success',
-            'message': 'Forced cleanup completed',
-            'before_cleanup': before_cleanup,
-            'after_cleanup': after_cleanup,
-            'cleanup_summary': {
-                'before_status': before_cleanup.get('overall_status'),
-                'after_status': after_cleanup.get('overall_status'),
-                'improvement': before_cleanup.get('overall_status') != after_cleanup.get('overall_status')
-            }
-        }
-    except Exception as e:
-        return {'error': f'Failed to force cleanup: {str(e)}'}

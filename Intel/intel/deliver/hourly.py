@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
+from itertools import accumulate
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
 
 from intel.contracts import EventType, Item
@@ -12,9 +16,12 @@ from intel.deliver.brief import item_text, shared_tickers
 from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
 from intel.deliver.render import Block, Link, Section, clock_et, cut, number_zh, tickers_line
 from intel.deliver.summary import reports_line
-from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, line_of, of_subject
+from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, as_text, headline_of, line_of, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
+from intel.process.alike import Headlines
+
+log = logging.getLogger(__name__)
 
 HEADLINE_CHARS = 60
 LINE_CHARS = 120
@@ -22,6 +29,7 @@ MAX_POINTS = 3
 MAX_SOURCES = 4
 EVENT_CHARS = 3000
 MAX_EARLIER = 3
+MAX_ALIKE = 4
 TOLD_CHARS = 40_000
 MAX_ASKED = 100
 MAX_LINE_TICKERS = 4
@@ -48,12 +56,14 @@ _NUMBERS = (('赞', 'likes'), ('转', 'reposts'), ('浏览', 'views'))
 
 SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单每行是一个事件：编号，报道的家数，\
-涉及的股票代码，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件在上一封邮件以前的消息。\
-“已经发过的”是前面的邮件写过的事。
+涉及的股票代码，“已经发过的”里意思最接近的几行，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件\
+在上一封邮件以前的消息，也算说过的。“已经发过的”是前面的邮件写过的事，每行开头是它的编号。
 
 events：每个编号都要出现，而且只出现一次。
 - numbers：这一条包含的编号。几个编号说的是同一件事或同一件事的后续时合成一条；只是主题相近的不同事件要分开写。
 - category：最合适的一类。
+- told_line：“已经发过的”里说同一件事的那一行的编号。先看“最像”的几行，再看其余各行；换了语言、说法、主语或媒体\
+仍是同一件事，只是主题相近的不算。没有就写 0。
 - {NEWS_RULE}
 - headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。补充细节和已说过的也要写，\
 写最新一条消息里最关键的事实。
@@ -71,6 +81,7 @@ events：每个编号都要出现，而且只出现一次。
 class EventLine(Answer):
     numbers: list[int] = Field(description='这一条包含的编号')
     category: Category
+    told_line: int = Field(description='已经发过的同一件事的编号，没有为 0')
     news: News
     headline_zh: str = Field(description='不超过 30 字的完整标题')
     tickers: list[str] = Field(description='标题主角的代码，或空列表')
@@ -108,7 +119,7 @@ def _as_annotated(event: HotEvent) -> Entry:
 
 
 def _listed(event: HotEvent) -> list[str]:
-    return sorted({t for p in event.new for t in p.tickers})
+    return [t for t, _ in Counter(t for p in event.new for t in sorted(p.tickers)).most_common()]
 
 
 def _written(line: EventLine, event: HotEvent) -> Entry:
@@ -117,22 +128,42 @@ def _written(line: EventLine, event: HotEvent) -> Entry:
                  of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news.repeated)
 
 
-def _event_line(number: int, event: HotEvent, now: datetime) -> str:
+def _event_line(number: int, event: HotEvent, alike: Sequence[int], now: datetime) -> str:
     about = f'{number}. {event.heat} 家 {tickers_line(_listed(event))}'.rstrip()
+    if alike:
+        about += f'，最像 {" ".join(f"#{place + 1}" for place in alike)}'
     earlier = [p for p in event.posts if p.clustered_at <= event.since][-MAX_EARLIER:]
     return (cut(f'{about}：{reports_line(reversed(event.new), now)}', EVENT_CHARS)
             + (f'。之前：{reports_line(reversed(earlier), now)}' if earlier else ''))
 
 
-def _request(events: Sequence[HotEvent], told: str, now: datetime) -> str:
-    lines = (_event_line(n, e, now) for n, e in enumerate(events, 1))
-    return '\n'.join([f'已经发过的：\n{told[-TOLD_CHARS:] or "无"}\n\n新闻清单：', *lines])
+def _latest(told: Sequence[str]) -> Sequence[str]:
+    chars = accumulate(len(line) for line in reversed(told))
+    return told[len(told) - sum(total <= TOLD_CHARS for total in chars):]
 
 
-def write_entries(client: LLMClient, events: Sequence[HotEvent], told: str, now: datetime) -> list[Entry]:
+def _most_alike(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> list[list[int]]:
+    try:
+        return headlines.most_alike([_as_annotated(e).headline for e in events], list(map(headline_of, told)), MAX_ALIKE)
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception:  # pylint: disable=broad-exception-caught
+        log.exception('the events are not compared with the headlines told before')
+        return [[] for _ in events]
+
+
+def _request(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str], now: datetime) -> str:
+    before = [f'#{n} {as_text(line)}' for n, line in enumerate(told, 1)] or ['无']
+    news = (_event_line(n, e, alike, now) for n, (e, alike) in
+            enumerate(zip(events, _most_alike(headlines, events, told)), 1))
+    return '\n'.join(['已经发过的：', *before, '', '新闻清单：', *news])
+
+
+def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
+                  now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer."""
     asked, others = events[:MAX_ASKED], events[MAX_ASKED:]
-    answer = ask(client, 'digest', HourOut, _request(asked, told, now), SYSTEM)
+    answer = ask(client, 'digest', HourOut, _request(headlines, asked, _latest(told), now), SYSTEM)
     left, entries = dict(enumerate(asked, 1)), []
     for line in answer.events if answer else []:
         numbers = [n for n in dict.fromkeys(line.numbers) if n in left]

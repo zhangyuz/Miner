@@ -206,7 +206,10 @@ export const dataApi = {
 export const watchlistApi = {
   async getWatchlist(): Promise<WatchlistItem[]> {
     const response = await api.get<{ watchlist: WatchlistItem[] }>('/api/v1/watchlist');
-    return response.watchlist || [];
+    if (!response.watchlist) {
+      throw new Error(response.error || 'The watchlist could not be read');
+    }
+    return response.watchlist;
   },
 
   async addToWatchlist(ticker: string): Promise<ApiResponse<any>> {

@@ -177,7 +177,7 @@ class TwoDaysTest(TestCase):
         intel_api = import_safely('minerservice.api.v1.intel')
         app = FastAPI()
         app.include_router(router)
-        app.dependency_overrides[intel_api.intel_db] = lambda: self.db
+        app.dependency_overrides[intel_api.miner_db] = lambda: self.db
         client = TestClient(app, base_url='http://localhost')
 
         def fetch(path, **params):

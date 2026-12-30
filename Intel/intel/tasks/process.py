@@ -40,7 +40,7 @@ def annotate(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def digest(db: Database, settings: IntelSettings) -> RoundResult:
-    return late('intel.deliver.digest:run_digest_round')(db, settings, llm_client(db, settings))
+    return late('intel.deliver.digest:run_digest_round')(db, settings, llm_client(db, settings), _resources.headlines())
 
 
 def _run_stages(db: Database, settings: IntelSettings, stages: tuple[Round, ...]) -> RoundResult:

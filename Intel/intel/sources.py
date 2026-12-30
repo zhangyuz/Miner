@@ -68,7 +68,7 @@ def source_key(kind: SourceKind | str, ident: str) -> str:
 
 
 def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = '', url: str = '',
-               languages: list[str] | None = None, podcast_url: str = '') -> Source:
+               languages: list[str] | None = None, podcast_url: str | None = None) -> Source:
     value = _kind(kind)
     key = source_key(value, ident)
     for address in filter(None, (url, podcast_url)):
@@ -78,10 +78,11 @@ def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = 
         if value == SourceKind.RSS and not url:
             raise ValueError('an rss source needs a url')
         insert_new(db, [Source(key=key, kind=value, name=name or ident.strip(), url=url, languages=languages or [],
-                               podcast_url=podcast_url, added_at=utcnow())])
+                               podcast_url=podcast_url or '', added_at=utcnow())])
     else:
-        changes = {k: v for k, v in (('name', name), ('url', url), ('languages', languages),
-                                       ('podcast_url', podcast_url)) if v}
+        changes = {k: v for k, v in (('name', name), ('url', url), ('languages', languages)) if v}
+        if podcast_url is not None:
+            changes['podcast_url'] = podcast_url
         if changes:
             set_fields(db, Source, {'key': key}, **changes)
     return get(db, Source, key=key)
@@ -178,7 +179,7 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument('ident')
     a.add_argument('--name', default='')
     a.add_argument('--lang', default='', help='comma-separated transcript languages, preferred first')
-    a.add_argument('--podcast', default='', help='the feed of its podcast, heard where a video has no subtitles')
+    a.add_argument('--podcast', help='the feed of its podcast, heard where a video has no subtitles; "" removes it')
     for cmd in ('enable', 'disable'):
         sub.add_parser(cmd).add_argument('key')
     for cmd, what in (('fetch-every', 'ask a feed at most every so many minutes'),

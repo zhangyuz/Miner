@@ -5,18 +5,22 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from intel.config import DEFAULTS
 from intel.contracts import Alert, AlertKind, Brief, XAuthor, alert_id
 from intel.deliver.digest import NO_TEXT_NOTE, NOTHING, run_digest_round
-from intel.deliver.hourly import MAX_ASKED, TOLD_CHARS
+from intel.deliver.hourly import MAX_ALIKE, MAX_ASKED, TOLD_CHARS
 from intel.deliver.mailing import SEND_FAILED
 from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED
 from intel.deliver.summary import NO_SUMMARY_NOTE
 from intel.llm.claude import MAX_TOKENS
 from intel.originals import Reach
+from intel.process.alike import Headlines
 from intel.store import get, insert_new
 
 from _fake_llm import FakeLLM
+from fake_embedder import FakeEmbedder
 from test_summary import SUMMARY, NewsTestCase
 
 NOW = datetime(2026, 12, 9, 19)
@@ -28,7 +32,7 @@ ME, OTHER = 'me@example.com', 'second@example.com'
 
 
 def line(headline: str, *numbers: int, **fields) -> dict:
-    return {'numbers': numbers, 'category': '商品', 'news': '新事件', 'headline_zh': headline, 'tickers': [],
+    return {'numbers': numbers, 'category': '商品', 'told_line': 0, 'news': '新事件', 'headline_zh': headline, 'tickers': [],
             'text_zh': '', 'points_zh': [], **fields}
 
 
@@ -42,6 +46,7 @@ class DigestTestCase(NewsTestCase):
     def setUp(self):
         super().setUp()
         self.mailbox = mock.Mock(return_value=True)
+        self.embedder = FakeEmbedder(4096)
 
     def news(self, said, *authors, at=NOW - 5 * MINUTE, **fields):
         return super().news(said, *authors, at=at, **fields)
@@ -53,7 +58,7 @@ class DigestTestCase(NewsTestCase):
                                       'sent_at': sent_at, **fields})])
 
     def run_round(self, client=None, now=NOW):
-        return run_digest_round(self.db, DEFAULTS, client or llm(), self.mailbox, now)
+        return run_digest_round(self.db, DEFAULTS, client or llm(), Headlines(self.embedder), self.mailbox, now)
 
     def text(self) -> str:
         return self.mailbox.call_args.args[1]
@@ -311,10 +316,11 @@ class WhatTest(DigestTestCase):
         self.assertEqual((len(news), len(told) < TOLD_CHARS + 50), (1, True))
 
     def test_the_events_after_a_long_summary_of_the_close_report_are_told(self):
-        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='长' * 5900 + '停火')])
+        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s', text='长' * 5900 + '停火' + '长' * 200 + '地震')])
         self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
         self.news('降息')
-        self.assertIn('停火', self.read()[0])
+        told = self.read()[0]
+        self.assertEqual(('停火' in told, '地震' in told), (True, False))
 
     def read(self) -> tuple[str, list[str]]:
         client = llm()
@@ -333,6 +339,48 @@ class WhatTest(DigestTestCase):
         self.assertEqual(self.read()[1], [
             '1. 2 家：13:57 油价涨；13:57 油价涨',
             '2. 2 家 $CVX $XOM：13:51 有了进展。之前：13:00 也知道；12:59 已经知道；12:58 更早', '3. 1 家：12:58 刚读到'])
+
+    def test_the_lines_told_before_are_numbered_and_the_most_alike_named(self):
+        insert_new(self.db, [Brief(kind='close', day='2026-12-08', created_at=SINCE, subject='s',
+                                   text='今日总结\n\n- OPEC 增产\n  - 油价 收跌')])
+        self.mailed(NOW - 9 * HOUR, AlertKind.BRIEF, 'close:2026-12-08')
+        self.mailed(body='停火 谈判 $XOM\t双方 会面\n油价 大涨\n金价 大跌\n台湾 地震')
+        self.news('油价 再涨', at=NOW - MINUTE, tickers=['XOM'])
+        self.news('停火 破裂')
+        told, news = self.read()
+        self.assertEqual(told.strip().splitlines(), [
+            '已经发过的：', '#1 停火 谈判 $XOM：双方 会面', '#2 油价 大涨', '#3 金价 大跌', '#4 台湾 地震', '#5 今日总结',
+            '#6 - OPEC 增产', '#7 - 油价 收跌'])
+        self.assertEqual([line.split('，最像 ')[0] for line in news], ['1. 1 家 $XOM', '2. 1 家'])
+        alike = [line.split('，最像 ')[1].split('：')[0].split() for line in news]
+        self.assertEqual([len(numbers) for numbers in alike], [MAX_ALIKE] * 2)
+        self.assertEqual((set(alike[0][:2]), alike[1][0]), ({'#2', '#7'}, '#1'))
+        self.assertIn('停火 谈判 $XOM', [text for texts in self.embedder.calls for text in texts])
+
+    def test_a_mail_goes_out_when_the_headlines_cannot_be_compared(self):
+        self.mailed(body='停火')
+        self.news('降息')
+        self.embedder.fail = RuntimeError('no model')
+        with self.assertLogs('intel.deliver.hourly', 'ERROR'):
+            self.assertEqual(self.read()[1], ['1. 1 家：13:55 降息'])
+        self.assertEqual(self.mailbox.call_count, 1)
+
+    def test_the_end_of_the_time_of_a_task_is_no_missing_comparison(self):
+        self.mailed(body='停火')
+        self.news('降息')
+        self.embedder.fail = SoftTimeLimitExceeded()
+        with self.assertRaises(SoftTimeLimitExceeded):
+            self.run_round()
+        self.assertEqual(self.mailbox.call_count, 0)
+
+    def test_the_codes_most_reports_name_are_shown_first(self):
+        story = self.news('芯片股跌', tickers=[f'A{letter}' for letter in 'ABCDEFGHIJKLM'])
+        self.news('英伟达领跌', 'b', at=NOW - 4 * MINUTE, story_id=story, tickers=['ZS', 'NVDA'])
+        self.news('英伟达跌', 'c', at=NOW - 3 * MINUTE, story_id=story, tickers=['NVDA'])
+        client = llm(line('英伟达领跌', 1, tickers=['NVDA', 'AM']))
+        self.run_round(client)
+        self.assertIn('1. 3 家 $NVDA ', client.requests[0][1])
+        self.assertIn('$NVDA $AM', self.text())
 
     def test_a_brief_does_not_hide_the_news_of_its_hour(self):
         self.mailed(NOW - 3 * HOUR)

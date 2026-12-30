@@ -200,8 +200,8 @@ class ListenTest(YoutubeTestCase):
                 self.add('one')
                 self.add('blocked', status=PENDING)
                 self.round(IpBlocked('x'))
-                self.listen(episode=episode)
-                self.assertEqual((self.video('one').status, self.video('one').listen_attempts), (PENDING, 0))
+                self.assertEqual(self.listen(episode=episode).skipped, [])
+                self.assertEqual((self.video('one').status, self.video('one').listen_attempts), (PENDING, 1))
                 self.add('two')
                 self.listen(episode=episode, hours=2)
                 self.assertEqual((self.video('two').status, [audio for audio, _ in self.heard[-2:]]),

@@ -93,7 +93,7 @@ class TaskAddressTestCase(TestCase):
 
     def test_opening_an_address_starts_nothing(self):
         acting = {path for path in self.app.openapi()['paths'] if path.startswith('/tasks/') or '/cleanup_' in path}
-        self.assertEqual(len(acting), 23)
+        self.assertEqual(len(acting), 22)
         self.assertEqual({path for path in acting if self.client.get(path).status_code != 405}, set())
         self.delay.assert_not_called()
         self.get_websocket_manager.assert_not_called()
@@ -106,7 +106,7 @@ class TaskAddressTestCase(TestCase):
                 self.delay.assert_called_once_with()
 
     def test_the_page_of_another_site_or_a_foreign_host_name_starts_nothing(self):
-        for path in ('/tasks/update_market_pe', '/diagnostics/cleanup_subscriptions'):
+        for path in ('/tasks/update_market_pe', '/diagnostics/cleanup_empty_rooms'):
             for headers, status in (({'Sec-Fetch-Site': 'cross-site'}, 403), ({'Sec-Fetch-Site': 'same-site'}, 403),
                                     ({'Host': 'evil.example'}, 400)):
                 with self.subTest(path, **headers):

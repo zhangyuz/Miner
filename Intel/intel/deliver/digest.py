@@ -13,9 +13,10 @@ from intel.deliver.hourly import Entry, entry_sections, repeated_note, write_ent
 from intel.deliver.mailing import HtmlSend, deliver
 from intel.deliver.render import Rendered, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
-from intel.deliver.told import NEWS_MAILS, mailed, told_text
+from intel.deliver.told import NEWS_MAILS, all_told, mailed
 from intel.llm.base import LLMClient
 from intel.market_time import new_york
+from intel.process.alike import Headlines
 from intel.sources import author_names
 from intel.store import find, insert_new, set_fields
 
@@ -63,8 +64,8 @@ def _rendered(db: Database, client: LLMClient, entries: Sequence[Entry], told: i
                   f'digest:{new_york(now):%Y-%m-%d %H:%M}', note=repeated_note(entries))
 
 
-def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, sender: HtmlSend = send_html_email,
-                     now: datetime | None = None) -> RoundResult:
+def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, headlines: Headlines,
+                     sender: HtmlSend = send_html_email, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
     start, ref = now - TOLD_WITHIN, now.isoformat(timespec='seconds')
     alerts = find(db, Alert, {'kind': {'$in': NEWS_MAILS}, 'created_at': {'$gte': start}}, sort=[('created_at', 1)])
@@ -77,7 +78,7 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, s
         return result
     digest = Alert(alert_id=alert_id(AlertKind.DIGEST, ref), kind=AlertKind.DIGEST, ref_id=ref, created_at=now)
     insert_new(db, [digest])
-    entries = write_entries(client, events, told_text(db, mails), now)
+    entries = write_entries(client, headlines, events, all_told(db, mails), now)
     news = [e for e in entries if not e.repeated]
     if not entries:
         result.skip(NO_TEXT_NOTE)

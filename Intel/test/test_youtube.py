@@ -21,10 +21,11 @@ from intel import sources
 from intel.config import DEFAULTS
 from intel.contracts import Item, YoutubeStatus, YoutubeVideo
 from intel.ingest import youtube
-from intel.ingest.youtube import (CHANNEL_UNREAD_NOTE, GIVE_UP_HOURS, LANGUAGE_SETS, TRANSCRIPT_FAILED_NOTE,
-                                  TRANSCRIPTS_BLOCKED_NOTE, TRANSCRIPTS_PER_ROUND, UNPLAYABLE_GIVE_UP_DAYS,
-                                  SubtitlesBlocked, SubtitlesNotFound, Transcript, YoutubeUnavailable,
-                                  pick_subtitle_track, resolve_languages, run_youtube_round, ytdlp_subtitles)
+from intel.ingest.youtube import (CHANNEL_UNREAD_NOTE, GIVE_UP_HOURS, GIVE_UP_REFUSED_DAYS, LANGUAGE_SETS,
+                                  MAX_LISTEN_ATTEMPTS, TRANSCRIPT_FAILED_NOTE, TRANSCRIPTS_BLOCKED_NOTE,
+                                  TRANSCRIPTS_PER_ROUND, SubtitlesBlocked, SubtitlesNotFound, Transcript,
+                                  YoutubeUnavailable, pick_subtitle_track, resolve_languages, run_youtube_round,
+                                  ytdlp_subtitles)
 from intel.originals import Original, Reading
 from intel.store import find, get, insert_new
 
@@ -205,6 +206,26 @@ class TranscriptTest(YoutubeTestCase):
             self.round(IpBlocked('x'), hours=hour)
             self.api.list.assert_called_once_with(f'video {hour // 2}')
 
+    def test_a_video_refused_for_a_week_is_given_up(self):
+        week = 24 * GIVE_UP_REFUSED_DAYS
+        add_video(self.db, 'a', 5 * week)
+        self.assertEqual([self.round(IpBlocked('x'), hours=hour).saved for hour in (0, week - 3, week)], [0, 0, 1])
+        video = self.video('a')
+        self.assertEqual((video.status, video.attempts, video.last_error[:9]),
+                         (YoutubeStatus.NO_TRANSCRIPT, 0, 'IpBlocked'))
+
+    def test_a_video_answered_in_between_was_not_refused_for_a_week(self):
+        week = 24 * GIVE_UP_REFUSED_DAYS
+        add_video(self.db, 'a', 1)
+        for hour, answer in ((0, IpBlocked('x')), (4, NOTHING_FOUND), (week, IpBlocked('x'))):
+            self.round(answer, hours=hour, settings=WITHOUT_SPEECH)
+        self.assertEqual(self.video('a').status, YoutubeStatus.PENDING)
+
+    def test_a_round_asks_for_a_few_videos_only(self):
+        for n in range(TRANSCRIPTS_PER_ROUND + 2):
+            add_video(self.db, f'v{n}', 30)
+        self.assertEqual(self.round().saved, TRANSCRIPTS_PER_ROUND)
+
     def test_a_failure_is_told_once_it_has_lasted_for_three_hours(self):
         def told(answers: dict) -> list[float]:
             self.db.intel_state.delete_many({})
@@ -247,14 +268,19 @@ class TranscriptTest(YoutubeTestCase):
         self.assertEqual(self.video('late').status, YoutubeStatus.PENDING)
         self.round(hours=0.5)
         self.assertEqual({v.video_id for v in find(self.db, YoutubeVideo, {'status': 'to_listen'})}, {'late'})
+        for number in range(TRANSCRIPTS_PER_ROUND):
+            add_video(self.db, f'heard in vain {number}', 4, listen_attempts=MAX_LISTEN_ATTEMPTS)
+        add_video(self.db, 'later', 5)
+        self.round(hours=1)
+        self.assertEqual({v.video_id for v in find(self.db, YoutubeVideo, {'status': 'to_listen'})}, {'late', 'later'})
 
     def test_a_refused_request_costs_an_attempt_and_an_unplayable_video_waits_for_days(self):
         add_video(self.db, 'refused')
         self.round(request_failed(403))
         self.assertEqual(self.video('refused').attempts, 1)
         self.db.intel_youtube.delete_many({})
-        add_video(self.db, 'old', 24 * UNPLAYABLE_GIVE_UP_DAYS)
-        add_video(self.db, 'new', 24 * UNPLAYABLE_GIVE_UP_DAYS - 1)
+        add_video(self.db, 'old', 24 * GIVE_UP_REFUSED_DAYS)
+        add_video(self.db, 'new', 24 * GIVE_UP_REFUSED_DAYS - 1)
         self.assertEqual(self.round(VideoUnplayable('x', 'Private video', [])).saved, 1)
         self.assertEqual([self.video(v).status for v in ('old', 'new')],
                          [YoutubeStatus.NO_TRANSCRIPT, YoutubeStatus.PENDING])

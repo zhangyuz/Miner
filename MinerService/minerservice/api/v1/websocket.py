@@ -1,12 +1,13 @@
 """WebSocket management endpoints"""
 
-from typing import Any, Dict, Optional
+from typing import Optional
 
 from fastapi import APIRouter
 
 from ...ws.connection_manager_v2 import get_websocket_manager
+from ._own_pages import OWN_PAGES_ONLY
 
-router = APIRouter(prefix="/websocket", tags=["websocket"])
+router = APIRouter(prefix="/websocket", tags=["websocket"], dependencies=OWN_PAGES_ONLY)
 
 
 @router.get('/status')
@@ -189,49 +190,3 @@ async def broadcast_message(message: str):
         return {'status': 'success', 'message': 'Message broadcasted'}
     except Exception as e:
         return {'error': str(e)}
-
-
-@router.post('/cleanup_disconnected')
-async def cleanup_disconnected_clients() -> Dict[str, Any]:
-    """Manually trigger cleanup of disconnected clients and stale data"""
-    manager = get_websocket_manager()
-    if not manager:
-        return {'error': 'WebSocket service not available'}
-
-    try:
-        # Get current connection status
-        before_cleanup = {
-            'local_connections': len(manager.local_connections),
-            'total_connections': await manager.get_total_connections(),
-            'rooms': await manager.list_rooms() if manager.room_manager else []
-        }
-
-        # Trigger cleanup
-        await manager.cleanup_stale_subscriptions()
-
-        # Get room manager stats if available
-        room_stats = None
-        if manager.room_manager:
-            room_stats = manager.room_manager.get_local_room_stats()
-
-        # Get after cleanup status
-        after_cleanup = {
-            'local_connections': len(manager.local_connections),
-            'total_connections': await manager.get_total_connections(),
-            'rooms': await manager.list_rooms() if manager.room_manager else []
-        }
-
-        return {
-            'status': 'success',
-            'message': 'Cleanup completed',
-            'before_cleanup': before_cleanup,
-            'after_cleanup': after_cleanup,
-            'room_manager_stats': room_stats,
-            'cleanup_summary': {
-                'connections_removed': before_cleanup['total_connections'] - after_cleanup['total_connections'],
-                'rooms_affected': len(before_cleanup['rooms']) - len(after_cleanup['rooms'])
-            }
-        }
-
-    except Exception as e:
-        return {'error': f'Failed to cleanup disconnected clients: {str(e)}'}

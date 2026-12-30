@@ -59,6 +59,11 @@ class EpisodeTest(unittest.TestCase):
             with self.subTest(of_video):
                 self.assertIsNotNone(self.found(episode(of_episode), title=of_video))
 
+    def test_an_unusual_length_does_not_lose_the_feed(self):
+        for length in ('20:38.5', '20 min', '', '1238'):
+            with self.subTest(length):
+                self.assertIsNotNone(self.found(episode(OTHER, length='?'), episode(length=length)))
+
     def test_an_episode_belongs_to_the_video_most_like_it(self):
         for first, second in (('英伟达危机深度分析（上）', '英伟达危机深度分析（下）'),
                               ('AI 泡沫（一）', 'AI 泡沫（二）'), ('美股收盘复盘 12月28日', '美股收盘复盘 12月29日')):

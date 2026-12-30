@@ -7,6 +7,7 @@ from typing import Any
 from detonator import get_logger
 from fastapi import WebSocket, WebSocketDisconnect
 
+from ..services.bars_manager_integration import WAITING
 from ..utils.clock import utc_text
 from .connection_manager import WebSocketConnectionManager
 
@@ -100,7 +101,7 @@ class Session:
         quote = await self.manager.bars_manager_integration.get_initial_quote(symbol)
         if not quote:
             raise Refused(f'No quote data available for {symbol}')
-        if quote.get('status') != 'subscribed_waiting_for_data':
+        if quote.get('status') != WAITING:
             await self.say(Said.QUOTE_UPDATE, data=quote)
 
     async def unsubscribe(self, message: dict[str, Any]) -> None:
@@ -127,7 +128,7 @@ class Session:
 
     async def room_broadcast(self, message: dict[str, Any]) -> None:
         room_id, text = message.get('room_id'), message.get('message')
-        if not (isinstance(room_id, str) and isinstance(text, str) and room_id and text):
+        if not room_id or not isinstance(text, str):
             raise Refused('Room ID and message are required for room broadcast')
         reached = await self.manager.broadcast_to_room(room_id, text, exclude_client=self.client_id)
         await self.say(Said.ROOM_BROADCAST_SENT, room_id=room_id, client_count=reached)

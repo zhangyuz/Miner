@@ -7,6 +7,7 @@ from unittest import mock
 
 import pandas as pd
 from dataminer import BarsManager
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 from minerservice import main
 from minerservice.ws import connection_manager
@@ -21,7 +22,8 @@ UTC_TEXT = r'^\d{4}-\d\d-\d\dT[\d:.]+\+00:00$'
 class StandInRedis:
     def __init__(self):
         self.ping, self.aclose = mock.AsyncMock(), mock.AsyncMock()
-        self.info = mock.AsyncMock(return_value={'connected_clients': 2, 'used_memory_human': '1M'})
+        self.info = mock.AsyncMock(return_value={
+            'connected_clients': 2, 'used_memory_human': '1M', 'uptime_in_seconds': 60})
         self.pubsub = lambda: self
 
     async def psubscribe(self, **handlers):
@@ -42,7 +44,8 @@ class LiveQuotesTest(unittest.TestCase):
         self.source = mock.create_autospec(BarsManager, instance=True)
         self.source.supported_intervals, self.source.subscribed_tickers = ['1m', '5m'], set()
         self.source.subscribe.side_effect = self.source.subscribed_tickers.add
-        self.source.get_latest_quote.side_effect = {'NVDA': QUOTE}.get
+        known = {'NVDA': QUOTE, 'FLAT': {'id': 'FLAT'}}
+        self.source.get_latest_quote.side_effect = lambda ticker: known.get(ticker, {})
         self.source.get_bars.return_value = HISTORY
         self.redis = StandInRedis()
         for patcher in (mock.patch.object(connection_manager.redis, 'Redis', return_value=self.redis),
@@ -107,8 +110,7 @@ class PageTest(LiveQuotesTest):
             self.assertEqual((page.receive_json()['type'], self.tell(page)), ('connected', []))
             subscribed, last = self.tell(page, {**WATCH, 'symbol': ' nvda '})
             self.assertEqual(subscribed, {'type': 'subscribed', 'symbol': 'NVDA', 'room_id': 'quotes:NVDA'})
-            self.assertEqual((last['type'], last['data']['symbol'], last['data']['price'], last['data']['volume']),
-                             ('quote_update', 'NVDA', 101, 1300))
+            self.assertEqual(last, {'type': 'quote_update', 'data': {**LIVE['data'], 'volume': 1300}})
             self.publish('quotes:NVDA', QUOTE)
             self.publish('quotes:AAPL', QUOTE)
             self.assertEqual(self.tell(page), [LIVE])
@@ -159,12 +161,13 @@ class PageTest(LiveQuotesTest):
         self.assertEqual(self.tell(page), [LIVE])
 
     def test_a_page_that_cannot_be_reached_is_dropped_and_the_others_are_served(self):
-        self.page('A', WATCH)
-        page = self.page('B', WATCH)
+        lost, page = self.page('A', WATCH), self.page('B', WATCH)
         with mock.patch.object(self.manager.connections['A'].websocket, 'send_text', side_effect=RuntimeError):
             self.publish('quotes:NVDA', QUOTE)
         self.assertEqual((self.tell(page), list(self.manager.connections)), ([LIVE], ['B']))
         self.assertEqual(self.get('/rooms')['rooms'], [{'room_id': 'quotes:NVDA', 'client_count': 1}])
+        with self.assertRaises(WebSocketDisconnect):
+            lost.receive_json()
 
     def test_a_share_class_is_written_with_a_dash(self):
         page = self.page('A', {**WATCH, 'symbol': 'brk.b'})
@@ -174,6 +177,21 @@ class PageTest(LiveQuotesTest):
 
     def test_a_ticker_without_a_quote_yet_is_only_confirmed(self):
         self.assertEqual([m['type'] for m in self.tell(self.page('A'), {**WATCH, 'symbol': 'AAPL'})], ['subscribed'])
+        quote = self.client.get('/api/v1/market-data/realtime/quote/AAPL').json()
+        self.assertEqual((quote['price'], quote['status']), (0, 'subscribed_waiting_for_data'))
+
+    def test_what_the_source_leaves_out_is_zero(self):
+        page = self.page('A')
+        flat = {'symbol': 'FLAT', 'price': 0, 'change': 0, 'changePercent': 0, 'volume': 0}
+        _, last = self.tell(page, {**WATCH, 'symbol': 'FLAT'})
+        self.tell(page, WATCH_BARS)
+        self.publish('quotes:FLAT', {})
+        self.publish('bars:NVDA:5m', {})
+        live, bars = self.tell(page)
+        for quote in (last['data'], live['data']):
+            self.assertRegex(quote.pop('timestamp'), UTC_TEXT)
+            self.assertEqual(quote, flat)
+        self.assertEqual(bars['data']['bars'], [dict.fromkeys(BAR, 0)])
 
     def test_what_cannot_be_done_is_answered_and_the_connection_stays(self):
         self.source.get_bars.return_value = HISTORY[:0]
@@ -182,7 +200,8 @@ class PageTest(LiveQuotesTest):
                 ({'type': 'nonsense'}, 'Unknown message type: nonsense'), ({**WATCH, 'symbol': ' '}, 'Invalid symbol'),
                 ({'type': 'unsubscribe'}, 'Invalid symbol'), ({**WATCH_BARS, 'interval': '7m'}, 'Invalid interval: 7m'),
                 (WATCH_BARS, 'No bars data available for NVDA 5m'), ([], 'Internal server error'),
-                ({'type': 'room_broadcast', 'room_id': 'quotes:NVDA'}, 'Room ID and message are required')):
+                ({'type': 'room_broadcast', 'room_id': 'quotes:NVDA'}, 'Room ID and message are required'),
+                ({'type': 'room_broadcast', 'message': 'x'}, 'Room ID and message are required')):
             with self.subTest(message):
                 *_, answer = self.tell(page, message)
                 self.assertEqual((answer['type'], answer['message'][:len(reason)]), ('error', reason))
@@ -208,7 +227,7 @@ class AddressTest(LiveQuotesTest):
         self.page('A', WATCH)
         self.assertEqual(self.get('/status'), {
             'status': 'healthy', 'process': {'local_connections': 1, 'running': True}, 'rooms': {'quotes:NVDA': 1},
-            'redis': {'connected_clients': 2, 'used_memory': '1M', 'uptime': 0}})
+            'redis': {'connected_clients': 2, 'used_memory': '1M', 'uptime': 60}})
         self.assertEqual(self.get('/rooms/quotes:NVDA'), {'room_id': 'quotes:NVDA', 'client_count': 1})
         self.assertEqual(self.get('/rooms/quotes:AAPL'), {'error': 'Room quotes:AAPL not found'})
         connection, = self.get('/connections')['connections']
@@ -245,7 +264,14 @@ class ServiceTest(LiveQuotesTest):
         self.assertIsNone(self.redis.exception_handler(ValueError('broken'), None))
         self.assertTrue(self.manager.redis_subscription_service.running)
 
+    def test_production_has_its_own_redis(self):
+        for prod, host in ((True, 'miner-redis'), (False, 'localhost')):
+            with mock.patch.object(connection_manager, 'is_prod', return_value=prod), TestClient(main.app):
+                options = connection_manager.redis.Redis.call_args.kwargs
+                self.assertEqual((options['host'], options['decode_responses']), (host, True))
+
     def test_the_end_of_the_service_closes_the_reader_and_redis(self):
+        self.assertFalse(self.manager.running)
         with TestClient(main.app):
             self.assertTrue(self.manager.redis_subscription_service.running)
         self.assertEqual((self.manager.running, self.manager.redis_subscription_service.running,

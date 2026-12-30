@@ -113,10 +113,10 @@ class WebSocketConnectionManager:
     async def get_redis_status(self) -> dict[str, Any]:
         try:
             info = await self.redis_client.info()
+            return {'connected_clients': info['connected_clients'], 'used_memory': info['used_memory_human'],
+                    'uptime': info['uptime_in_seconds']}
         except Exception as error:
             return {'error': str(error)}
-        return {'connected_clients': info.get('connected_clients', 0),
-                'used_memory': info.get('used_memory_human', 'N/A'), 'uptime': info.get('uptime_in_seconds', 0)}
 
 
 @cache

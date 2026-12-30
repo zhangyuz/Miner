@@ -35,8 +35,11 @@ def _plain(title: str) -> str:
     return _NO_LETTER.sub('', _HASHTAG.sub('', title)).lower()
 
 
-def _seconds(length: str) -> int:
-    return sum(int(part or 0) * 60 ** place for place, part in enumerate(reversed(length.split(':'))))
+def _seconds(length: str) -> float:
+    try:
+        return sum(float(part or 0) * 60 ** place for place, part in enumerate(reversed(length.split(':'))))
+    except ValueError:
+        return 0
 
 
 def _address(entry: Any) -> str:

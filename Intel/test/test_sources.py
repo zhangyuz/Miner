@@ -83,6 +83,9 @@ class CommandTest(IntelDbTestCase):
         self.assertIn(podcast, self.run_command('add-youtube', UC, '--podcast', podcast))
         self.assertEqual((self.source(f'yt:{UC}').podcast_url, self.source(f'yt:{UC}').languages),
                          (podcast, ['zh-Hans', 'en']))
+        self.assertIn(podcast, self.run_command('add-youtube', UC, '--name', 'renamed'))
+        self.assertNotIn(podcast, self.run_command('add-youtube', UC, '--podcast', ''))
+        self.assertEqual(self.source(f'yt:{UC}').podcast_url, '')
         self.run_command('fetch-every', 'rss:wire', 'default')
         self.assertIsNone(self.source('rss:wire').fetch_minutes)
 

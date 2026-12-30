@@ -19,6 +19,8 @@ for pkg in Detonator DataMiner MarketBreadth MinerWorkers BrowserScraper MinerSe
   fi
 done
 export PYTHONPATH="$src_paths${PYTHONPATH:+:$PYTHONPATH}"
+# Outside Docker the default broker is the production queue.
+export CELERY_BROKER_URL=amqp://a-test-must-not-publish.invalid//
 
 cd "$my_dir"
 if [ "$#" -ne 0 ]; then

@@ -32,9 +32,10 @@ findings of the last reviews are gone.
 
 ## Story 4: small findings
 - [ ] A video that YouTube always refuses is given up after a week.
-- [ ] An episode in which nobody speaks, or that cannot be read, is not fetched again.
-- [ ] Only videos worth listening to take a place among the five of a round; a podcast with odd durations still serves;
-      an answer that was cut off is not taken as whole; a podcast address can be removed by command.
+- [ ] An episode in which nobody speaks, or that cannot be read, is fetched three times at most.
+- [ ] While YouTube refuses, videos not worth listening to do not hold up the others; a podcast with odd durations still
+      serves; a podcast address can be removed by command.
+- [ ] The codes most reports of an event name are listed first; the waits of a brief are written down once.
 - [ ] No test of any package can reach the production queue.
 
 ## Afterwards

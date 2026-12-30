@@ -7498,5 +7498,15 @@
     "close": 2.549999952316284,
     "volume": 19122500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "SOUN",
+    "open": 2.5650000572,
+    "high": 2.6800000668,
+    "low": 2.5,
+    "close": 2.6800000668,
+    "volume": 23832262.0,
+    "wedge_status": "none"
   }
 ]

@@ -2238,5 +2238,15 @@
     "close": 8.15999984741211,
     "volume": 5660200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "PURR",
+    "open": 8.1000003815,
+    "high": 8.25,
+    "low": 7.4349999428,
+    "close": 7.4699997902,
+    "volume": 14660052.0,
+    "wedge_status": "drop"
   }
 ]

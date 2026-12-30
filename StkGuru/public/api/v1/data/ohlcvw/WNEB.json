@@ -7498,5 +7498,15 @@
     "close": 12.130000114440918,
     "volume": 37600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "WNEB",
+    "open": 12.1020002365,
+    "high": 12.125,
+    "low": 12.0249996185,
+    "close": 12.1099996567,
+    "volume": 26905.0,
+    "wedge_status": "none"
   }
 ]

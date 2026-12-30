@@ -7498,5 +7498,15 @@
     "close": 50.25,
     "volume": 178700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "TFIN",
+    "open": 50.4199981689,
+    "high": 50.1699981689,
+    "low": 49.4799995422,
+    "close": 50.1199989319,
+    "volume": 198701.0,
+    "wedge_status": "none"
   }
 ]

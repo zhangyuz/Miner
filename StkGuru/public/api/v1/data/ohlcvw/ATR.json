@@ -7498,5 +7498,15 @@
     "close": 135.82000732421875,
     "volume": 271500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "ATR",
+    "open": 136.0,
+    "high": 135.7899932861,
+    "low": 134.5,
+    "close": 135.4700012207,
+    "volume": 290582.0,
+    "wedge_status": "none"
   }
 ]

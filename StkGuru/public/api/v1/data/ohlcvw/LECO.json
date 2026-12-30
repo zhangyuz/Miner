@@ -7498,5 +7498,15 @@
     "close": 264.8599853515625,
     "volume": 159800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "LECO",
+    "open": 264.25,
+    "high": 264.25,
+    "low": 260.2349853516,
+    "close": 263.1300048828,
+    "volume": 158015.0,
+    "wedge_status": "none"
   }
 ]

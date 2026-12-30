@@ -7498,5 +7498,15 @@
     "close": 1.7000000476837158,
     "volume": 388400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "TONX",
+    "open": 1.6799999475,
+    "high": 1.75,
+    "low": 1.5499999523,
+    "close": 1.6100000143,
+    "volume": 438379.0,
+    "wedge_status": "none"
   }
 ]

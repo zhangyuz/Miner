@@ -7498,5 +7498,15 @@
     "close": 33.58000183105469,
     "volume": 22400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "EML",
+    "open": 33.879901886,
+    "high": 33.879901886,
+    "low": 32.5900001526,
+    "close": 32.75,
+    "volume": 14012.0,
+    "wedge_status": "none"
   }
 ]

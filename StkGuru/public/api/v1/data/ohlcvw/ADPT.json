@@ -7498,5 +7498,15 @@
     "close": 31.59000015258789,
     "volume": 942000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "ADPT",
+    "open": 31.2600002289,
+    "high": 32.0,
+    "low": 31.2600002289,
+    "close": 31.5100002289,
+    "volume": 798823.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 375.5,
     "volume": 465800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "CBOE",
+    "open": 377.4299926758,
+    "high": 383.450012207,
+    "low": 376.0700073242,
+    "close": 379.8699951172,
+    "volume": 777204.0,
+    "wedge_status": "none"
   }
 ]

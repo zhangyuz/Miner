@@ -7498,5 +7498,15 @@
     "close": 36.849998474121094,
     "volume": 263400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "EFOR",
+    "open": 37.0099983215,
+    "high": 37.5,
+    "low": 36.6500015259,
+    "close": 37.3899993896,
+    "volume": 314824.0,
+    "wedge_status": "none"
   }
 ]

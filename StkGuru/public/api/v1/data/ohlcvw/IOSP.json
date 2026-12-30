@@ -7498,5 +7498,15 @@
     "close": 76.56999969482422,
     "volume": 84300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "IOSP",
+    "open": 76.6699981689,
+    "high": 76.6699981689,
+    "low": 76.0,
+    "close": 76.2200012207,
+    "volume": 112737.0,
+    "wedge_status": "none"
   }
 ]

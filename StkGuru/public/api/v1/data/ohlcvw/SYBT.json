@@ -7498,5 +7498,15 @@
     "close": 65.2699966430664,
     "volume": 222400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "SYBT",
+    "open": 65.1100006104,
+    "high": 65.6699981689,
+    "low": 64.9600982666,
+    "close": 65.25,
+    "volume": 181154.0,
+    "wedge_status": "none"
   }
 ]

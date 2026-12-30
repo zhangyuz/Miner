@@ -7498,5 +7498,15 @@
     "close": 5.920000076293945,
     "volume": 591100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "IRD",
+    "open": 5.875,
+    "high": 6.0900001526,
+    "low": 5.7699999809,
+    "close": 5.7849998474,
+    "volume": 510238.0,
+    "wedge_status": "none"
   }
 ]

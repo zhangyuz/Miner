@@ -7498,5 +7498,15 @@
     "close": 159.0,
     "volume": 675200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "EXR",
+    "open": 158.6799926758,
+    "high": 158.9799957275,
+    "low": 158.0,
+    "close": 158.9799957275,
+    "volume": 929428.0,
+    "wedge_status": "none"
   }
 ]

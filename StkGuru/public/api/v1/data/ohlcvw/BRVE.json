@@ -558,5 +558,15 @@
     "close": 32.560001373291016,
     "volume": 288600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "BRVE",
+    "open": 32.3899993896,
+    "high": 33.3199996948,
+    "low": 31.7700004578,
+    "close": 32.25,
+    "volume": 312556.0,
+    "wedge_status": "none"
   }
 ]

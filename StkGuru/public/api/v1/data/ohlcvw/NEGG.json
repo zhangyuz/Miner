@@ -7498,5 +7498,15 @@
     "close": 8.0,
     "volume": 70600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "NEGG",
+    "open": 8.0,
+    "high": 9.5761995316,
+    "low": 7.5999999046,
+    "close": 8.8100004196,
+    "volume": 148483.0,
+    "wedge_status": "none"
   }
 ]

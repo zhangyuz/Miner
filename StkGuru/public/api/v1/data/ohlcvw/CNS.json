@@ -7498,5 +7498,15 @@
     "close": 63.25,
     "volume": 159200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "CNS",
+    "open": 63.0699996948,
+    "high": 63.7200012207,
+    "low": 62.7299995422,
+    "close": 63.4700012207,
+    "volume": 182127.0,
+    "wedge_status": "none"
   }
 ]

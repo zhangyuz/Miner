@@ -7498,5 +7498,15 @@
     "close": 59.29999923706055,
     "volume": 37500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "PFIS",
+    "open": 58.9500007629,
+    "high": 59.25,
+    "low": 58.7400016785,
+    "close": 59.1300010681,
+    "volume": 32472.0,
+    "wedge_status": "none"
   }
 ]

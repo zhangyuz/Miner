@@ -7498,5 +7498,15 @@
     "close": 11.739999771118164,
     "volume": 45900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "RSVR",
+    "open": 11.7399997711,
+    "high": 11.75,
+    "low": 11.6000003815,
+    "close": 11.6599998474,
+    "volume": 226672.0,
+    "wedge_status": "none"
   }
 ]

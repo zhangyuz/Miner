@@ -7498,5 +7498,15 @@
     "close": 20.0,
     "volume": 99500.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "LWAY",
+    "open": 20.0,
+    "high": 20.2900009155,
+    "low": 19.8050003052,
+    "close": 20.1499996185,
+    "volume": 40366.0,
+    "wedge_status": "none"
   }
 ]

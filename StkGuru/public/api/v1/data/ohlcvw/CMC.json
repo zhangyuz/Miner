@@ -7498,5 +7498,15 @@
     "close": 60.61000061035156,
     "volume": 883400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "CMC",
+    "open": 60.5,
+    "high": 61.0,
+    "low": 60.0499992371,
+    "close": 60.7599983215,
+    "volume": 953590.0,
+    "wedge_status": "none"
   }
 ]

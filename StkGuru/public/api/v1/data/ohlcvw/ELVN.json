@@ -7498,5 +7498,15 @@
     "close": 49.18000030517578,
     "volume": 538900.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "ELVN",
+    "open": 48.7799987793,
+    "high": 49.5499992371,
+    "low": 48.2099990845,
+    "close": 48.5,
+    "volume": 651060.0,
+    "wedge_status": "none"
   }
 ]

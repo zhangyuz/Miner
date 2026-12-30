@@ -7498,5 +7498,15 @@
     "close": 58.25,
     "volume": 1226100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "OVV",
+    "open": 58.1399993896,
+    "high": 59.0900001526,
+    "low": 58.4399986267,
+    "close": 58.75,
+    "volume": 1870634.0,
+    "wedge_status": "pop"
   }
 ]

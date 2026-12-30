@@ -7498,5 +7498,15 @@
     "close": 24.809999465942383,
     "volume": 307600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "CEVA",
+    "open": 24.5,
+    "high": 24.8199996948,
+    "low": 24.3500003815,
+    "close": 24.3899993896,
+    "volume": 214189.0,
+    "wedge_status": "none"
   }
 ]

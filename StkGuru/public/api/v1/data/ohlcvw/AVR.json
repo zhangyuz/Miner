@@ -4658,5 +4658,15 @@
     "close": 5.889999866485596,
     "volume": 828100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "AVR",
+    "open": 5.8800001144,
+    "high": 5.9400000572,
+    "low": 5.7350001335,
+    "close": 5.75,
+    "volume": 744069.0,
+    "wedge_status": "none"
   }
 ]

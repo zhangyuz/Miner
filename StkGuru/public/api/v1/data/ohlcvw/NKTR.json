@@ -7498,5 +7498,15 @@
     "close": 27.549999237060547,
     "volume": 777800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "NKTR",
+    "open": 27.5,
+    "high": 27.8649997711,
+    "low": 26.6800003052,
+    "close": 27.3799991608,
+    "volume": 962902.0,
+    "wedge_status": "none"
   }
 ]

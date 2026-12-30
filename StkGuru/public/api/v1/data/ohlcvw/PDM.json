@@ -7498,5 +7498,15 @@
     "close": 9.5,
     "volume": 809400.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "PDM",
+    "open": 9.470000267,
+    "high": 9.529999733,
+    "low": 9.3699998856,
+    "close": 9.4099998474,
+    "volume": 973517.0,
+    "wedge_status": "none"
   }
 ]

@@ -7498,5 +7498,15 @@
     "close": 47.25,
     "volume": 899200.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "RYAN",
+    "open": 47.1800003052,
+    "high": 47.5999984741,
+    "low": 46.8250007629,
+    "close": 47.4500007629,
+    "volume": 804187.0,
+    "wedge_status": "none"
   }
 ]

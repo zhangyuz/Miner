@@ -7498,5 +7498,15 @@
     "close": 180.25,
     "volume": 1698200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "HSY",
+    "open": 179.8800048828,
+    "high": 182.1855010986,
+    "low": 178.6300048828,
+    "close": 179.0,
+    "volume": 988357.0,
+    "wedge_status": "none"
   }
 ]

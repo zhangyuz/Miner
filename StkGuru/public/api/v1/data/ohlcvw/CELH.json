@@ -7498,5 +7498,15 @@
     "close": 33.04999923706055,
     "volume": 4648800.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "CELH",
+    "open": 32.75,
+    "high": 33.5299987793,
+    "low": 32.6399993896,
+    "close": 33.25,
+    "volume": 3608003.0,
+    "wedge_status": "none"
   }
 ]

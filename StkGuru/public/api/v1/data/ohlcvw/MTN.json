@@ -7498,5 +7498,15 @@
     "close": 124.38999938964844,
     "volume": 651000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "MTN",
+    "open": 124.5,
+    "high": 124.75,
+    "low": 122.0999984741,
+    "close": 123.2799987793,
+    "volume": 606932.0,
+    "wedge_status": "none"
   }
 ]

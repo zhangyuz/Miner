@@ -7498,5 +7498,15 @@
     "close": 2.259999990463257,
     "volume": 1169300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "PYXS",
+    "open": 2.25,
+    "high": 2.3150000572,
+    "low": 2.0650000572,
+    "close": 2.0899999142,
+    "volume": 896023.0,
+    "wedge_status": "none"
   }
 ]

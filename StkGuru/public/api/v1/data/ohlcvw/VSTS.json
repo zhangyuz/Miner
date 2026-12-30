@@ -7498,5 +7498,15 @@
     "close": 16.6299991607666,
     "volume": 771300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "VSTS",
+    "open": 16.6599998474,
+    "high": 16.7999992371,
+    "low": 16.5100002289,
+    "close": 16.75,
+    "volume": 1314421.0,
+    "wedge_status": "none"
   }
 ]

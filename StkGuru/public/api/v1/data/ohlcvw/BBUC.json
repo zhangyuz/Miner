@@ -7498,5 +7498,15 @@
     "close": 29.0,
     "volume": 139700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "BBUC",
+    "open": 29.0699996948,
+    "high": 29.3899993896,
+    "low": 29.0300006866,
+    "close": 29.2700004578,
+    "volume": 260330.0,
+    "wedge_status": "none"
   }
 ]

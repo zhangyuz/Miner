@@ -7498,5 +7498,15 @@
     "close": 95.3499984741211,
     "volume": 850500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "CHDN",
+    "open": 95.2099990845,
+    "high": 96.0,
+    "low": 92.9199981689,
+    "close": 95.8899993896,
+    "volume": 785724.0,
+    "wedge_status": "none"
   }
 ]

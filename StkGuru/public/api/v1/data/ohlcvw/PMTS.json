@@ -7498,5 +7498,15 @@
     "close": 28.34000015258789,
     "volume": 81000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "PMTS",
+    "open": 28.3299999237,
+    "high": 28.8099994659,
+    "low": 27.375,
+    "close": 28.6800003052,
+    "volume": 79828.0,
+    "wedge_status": "none"
   }
 ]

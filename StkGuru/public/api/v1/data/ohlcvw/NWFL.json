@@ -7498,5 +7498,15 @@
     "close": 30.3799991607666,
     "volume": 51000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "NWFL",
+    "open": 30.4500007629,
+    "high": 30.625,
+    "low": 30.2329998016,
+    "close": 30.4699993134,
+    "volume": 60600.0,
+    "wedge_status": "none"
   }
 ]

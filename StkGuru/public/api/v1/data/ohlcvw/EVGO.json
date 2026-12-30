@@ -7498,5 +7498,15 @@
     "close": 1.4600000381469727,
     "volume": 2776300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "EVGO",
+    "open": 1.4600000381,
+    "high": 1.5,
+    "low": 1.4099999666,
+    "close": 1.4900000095,
+    "volume": 2578518.0,
+    "wedge_status": "none"
   }
 ]

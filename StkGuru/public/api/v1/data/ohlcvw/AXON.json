@@ -7498,5 +7498,15 @@
     "close": 432.0,
     "volume": 867900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "AXON",
+    "open": 431.7799987793,
+    "high": 436.4599914551,
+    "low": 423.0249938965,
+    "close": 429.6300048828,
+    "volume": 725935.0,
+    "wedge_status": "none"
   }
 ]

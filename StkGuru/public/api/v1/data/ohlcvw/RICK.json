@@ -7498,5 +7498,15 @@
     "close": 21.540000915527344,
     "volume": 44200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "RICK",
+    "open": 21.5,
+    "high": 22.2049999237,
+    "low": 21.5,
+    "close": 21.8799991608,
+    "volume": 72669.0,
+    "wedge_status": "none"
   }
 ]

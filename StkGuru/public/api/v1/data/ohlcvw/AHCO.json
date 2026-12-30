@@ -7498,5 +7498,15 @@
     "close": 7.75,
     "volume": 700900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "AHCO",
+    "open": 7.7199997902,
+    "high": 7.8350000381,
+    "low": 7.6799998283,
+    "close": 7.8000001907,
+    "volume": 768564.0,
+    "wedge_status": "none"
   }
 ]

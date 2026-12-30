@@ -2808,5 +2808,15 @@
     "close": 9.180000305175781,
     "volume": 178700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "BRCB",
+    "open": 9.25,
+    "high": 9.25,
+    "low": 8.8000001907,
+    "close": 9.0799999237,
+    "volume": 184246.0,
+    "wedge_status": "none"
   }
 ]

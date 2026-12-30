@@ -7498,5 +7498,15 @@
     "close": 12.460000038146973,
     "volume": 329000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "JBGS",
+    "open": 12.4300003052,
+    "high": 12.5,
+    "low": 12.3199996948,
+    "close": 12.4899997711,
+    "volume": 329126.0,
+    "wedge_status": "none"
   }
 ]

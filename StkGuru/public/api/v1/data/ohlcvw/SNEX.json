@@ -7498,5 +7498,15 @@
     "close": 36.86000061035156,
     "volume": 716400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "SNEX",
+    "open": 36.7099990845,
+    "high": 37.0,
+    "low": 36.1800003052,
+    "close": 36.6899986267,
+    "volume": 775527.0,
+    "wedge_status": "none"
   }
 ]

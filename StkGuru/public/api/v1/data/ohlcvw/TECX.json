@@ -7498,5 +7498,15 @@
     "close": 22.010000228881836,
     "volume": 326500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,29,00,00,00,000000",
+    "ticker": "TECX",
+    "open": 22.0,
+    "high": 22.4599990845,
+    "low": 20.5900001526,
+    "close": 20.9699993134,
+    "volume": 256896.0,
+    "wedge_status": "drop"
   }
 ]

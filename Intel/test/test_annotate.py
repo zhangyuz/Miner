@@ -7,6 +7,8 @@ from pathlib import Path
 from threading import Barrier
 from unittest import mock
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from intel.contracts import NOT_FINISHED, Annotation, Download, DownloadKind, Item, Story, utcnow
 from intel.llm.base import LlmResult, Outcome, TokenUsage
 from intel.originals import Original, OriginalPart, page_id
@@ -107,17 +109,33 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(get(self.db, Story, story_id='st_000000000001').tickers, ['NVDA', 'TSLA'])
 
     def test_only_a_code_guessed_from_a_bare_word_is_taken_back(self):
-        for n, (text, kept) in enumerate((('SMBC buys a bank', []), ('$SMBC buys a bank', ['SMBC']),
-                                          ('Southern Missouri Bancorp buys a bank', ['SMBC']),
-                                          ('SMBC, or Southern Missouri Bancorp, buys', ['SMBC']))):
-            save_items(self.db, [item(f'x:{n}', text=text, tickers=['SMBC'])])
+        for n, (title, text, kept) in enumerate((
+                ('', 'SMBC buys a bank', []), ('', '$SMBC buys a bank', ['SMBC']), ('$SMBC', 'SMBC buys a bank', ['SMBC']),
+                ('', 'Southern Missouri Bancorp buys a bank', ['SMBC']),
+                ('', 'SMBC, or Southern Missouri Bancorp, buys', ['SMBC']))):
+            save_items(self.db, [item(f'x:{n}', title=title, text=text, tickers=['SMBC'])])
             self.run_round(llm(out(wrong_tickers=['SMBC'])))
             self.assertEqual(self.item(f'x:{n}').tickers, kept, text)
 
-    def test_a_text_that_breaks_the_linker_is_annotated(self):
-        save_items(self.db, [item('x:1')])
+    def test_a_text_that_breaks_the_linker_costs_only_its_post(self):
+        save_items(self.db, [item('x:odd', tickers=['SMBC']), item('x:good', 1)])
         with mock.patch.object(Linker, 'find', side_effect=RuntimeError('odd text')):
             self.assertEqual(self.run_round(llm(out(wrong_tickers=['SMBC']))).saved, 1)
+        self.assertEqual((self.item('x:odd').ann_error, self.attempts()), ('unusable output: odd text', {'x:odd': 1, 'x:good': 0}))
+
+    def test_the_end_of_the_time_of_a_task_is_no_fault_of_the_post(self):
+        save_items(self.db, [item('x:1', tickers=['SMBC'])])
+        with mock.patch.object(Linker, 'find', side_effect=SoftTimeLimitExceeded()):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                self.run_round(llm(out(wrong_tickers=['SMBC'])))
+        self.assertEqual(self.attempts(), {'x:1': 0})
+
+    def test_a_story_left_with_a_code_taken_back_is_brought_up_to_date(self):
+        upsert(self.db, Story(story_id='st_000000000001', title_zh='', first_seen=utcnow(), last_seen=utcnow(), item_count=1,
+                              author_count=1, source_kinds=['x_account'], tickers=['SMBC', 'TSLA']))
+        save_items(self.db, [item('x:1', tickers=['TSLA'], story_id='st_000000000001')])
+        self.run_round(llm(out(wrong_tickers=['SMBC'])))
+        self.assertEqual(get(self.db, Story, story_id='st_000000000001').tickers, ['TSLA'])
 
     def test_a_post_whose_only_code_is_wrong_has_none(self):
         save_items(self.db, [item('x:1', text='BYD sells cars', tickers=['BYD'])])

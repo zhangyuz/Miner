@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Query
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
@@ -30,7 +30,7 @@ def add_to_watchlist(ticker: Annotated[str, Query(pattern=TICKER)], db: MinerDb)
 
 
 @router.delete('/{ticker}')
-def remove_from_watchlist(ticker: Annotated[str, Path(pattern=TICKER)], db: MinerDb) -> dict[str, str]:
+def remove_from_watchlist(ticker: str, db: MinerDb) -> dict[str, str]:
     ticker = ticker.upper()
     if db.watchlist.delete_one({'_id': ticker}).deleted_count:
         return {'status': 'success', 'message': f'{ticker} removed from watchlist'}

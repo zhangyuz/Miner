@@ -3,6 +3,7 @@ from unittest import TestCase, mock
 
 from fastapi.testclient import TestClient
 from minerservice import main
+from minerservice.api.v1._database import miner_db
 from starlette.testclient import WebSocketDenialResponse
 
 LOCAL, LIVE = 'http://localhost:3080', 'ws://localhost:3080/ws/x'
@@ -20,6 +21,9 @@ class OwnPagesTest(TestCase):
             patcher = mock.patch(name, mock.MagicMock(return_value=None))
             setattr(self, name.rsplit('.', 1)[1], patcher.start())
             self.addCleanup(patcher.stop)
+        self.database = mock.MagicMock()
+        main.app.dependency_overrides[miner_db] = lambda: self.database
+        self.addCleanup(main.app.dependency_overrides.pop, miner_db)
         self.client = TestClient(main.app, base_url=LOCAL)
 
     def statuses(self, headers) -> set[int]:
@@ -41,6 +45,7 @@ class OwnPagesTest(TestCase):
                 self.assertEqual(self.client.delete(f'{WATCHLIST}/NVDA', headers=headers).status_code, status)
         self.delay.assert_not_called()
         self.get_websocket_manager.assert_not_called()
+        self.assertEqual(self.database.mock_calls, [])
 
     def test_cloudflare_access_in_front_of_the_tunnel_is_let_through(self):
         self.assertEqual(self.statuses({**TUNNEL, 'cf-access-jwt-assertion': 'x'}), {200})

@@ -6,7 +6,7 @@ from fake_embedder import FakeEmbedder
 
 
 class Vectors(FakeEmbedder):
-    OF = {'油价涨': [9, 0], '布油走高': [2, .2], '金价涨': [1, 1], '停火': [0, 3]}
+    OF = {'油价涨': [9, 0], '布油走高': [2, .2], '金价涨': [6, 6], '停火': [0, 3]}
 
     def vector(self, text):
         return self.OF[text]

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from intel.contracts import RoundResult
+from intel.process.alike import Headlines
 from intel.process.tickers import MIN_UNIVERSE
 from intel.tasks import _resources as res
 from intel.tasks import process
@@ -42,7 +43,9 @@ class ResourcesTest(unittest.TestCase):
 
     def test_the_told_headlines_stay_known_between_rounds(self):
         with patch.object(res, 'embedder', return_value='model'):
-            self.assertIs(res.headlines(), res.headlines())
+            first = res.headlines()
+            self.assertIsInstance(first, Headlines)
+            self.assertIs(res.headlines(), first)
 
     def test_a_store_that_does_not_answer_is_closed_and_not_kept(self):
         broken, good = Store(broken=True), Store()

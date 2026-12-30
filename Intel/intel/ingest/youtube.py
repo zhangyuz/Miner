@@ -25,9 +25,9 @@ from intel.ingest._archive import archive
 from intel.ingest._refusals import SUBTITLES, Refusals
 from intel.ingest._tally import SourceTally
 from intel.ingest.entries import entry_original, entry_time
-from intel.originals import Original, OriginalPart
+from intel.originals import Original, OriginalPart, Reading
 from intel.sources import channel_id_of, enabled_sources
-from intel.store import find, insert_new, record_reading, save_items, save_originals, set_fields
+from intel.store import count, find, insert_new, record_reading, save_items, save_originals, set_fields
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +52,8 @@ BLOCK_MARKERS = ["not a bot", 'HTTP Error 429', 'Too Many Requests']
 ERROR_CHARS = 300
 TRANSCRIPT_CHARS = 2_000_000
 
-CHANNEL_FAILED_NOTE = 'youtube: a channel feed failed (others work); see the log'
+UNREAD_TOO_LONG = timedelta(hours=12)
+CHANNEL_UNREAD_NOTE = 'youtube: the list of a channel has never been read or not for 12 hours; see the log'
 TRANSCRIPTS_BLOCKED_NOTE = 'youtube: transcripts blocked or YouTube unavailable for hours; they wait'
 TRANSCRIPT_FAILED_NOTE = 'youtube: a video could not be transcribed or stored; see the log'
 
@@ -126,10 +127,14 @@ def _archive_listing(db: Database, entries: list[Any], source: Source, now: date
     archive(db, entries, lambda entry: [entry_original(entry, source, now, f'yt:{entry.yt_videoid}')], result)
 
 
+def _unread_too_long(db: Database, source: Source, now: datetime) -> bool:
+    return not count(db, Reading, {'source_key': source.key, 'until': {'$gt': now - UNREAD_TOO_LONG}})
+
+
 def poll_channels(db: Database, sources: list[Source], feed_fetch: FeedFetch,
                   clock: Callable[[], datetime]) -> RoundResult:
     result = RoundResult()
-    tally = SourceTally(CHANNEL_FAILED_NOTE, log)
+    tally = SourceTally(CHANNEL_UNREAD_NOTE, log)
     for source in sources:
         channel_id = channel_id_of(source)
         try:
@@ -141,7 +146,7 @@ def poll_channels(db: Database, sources: list[Source], feed_fetch: FeedFetch,
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
-            tally.failure(f'{source.key}: {short_error(exc)}')
+            tally.failure(f'{source.key}: {short_error(exc)}', _unread_too_long(db, source, clock()))
             continue
         tally.success()
         if added:

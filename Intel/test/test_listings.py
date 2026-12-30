@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import io
 import unittest
+from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import Listing
-from intel.ingest.listings import SYMBOL_DIRECTORY, run_listings_round
+from intel.ingest.listings import run_listings_round
 from intel.process.tickers import build_dictionary
 from intel.store import find
 
@@ -29,7 +31,9 @@ File Creation Time: 1230202615:41||||||
 class ListingsTest(IntelDbTestCase):
     def collect(self, name='Taiwan Semiconductor', nasdaq=NASDAQ):
         files = {'nasdaqlisted.txt': nasdaq, 'otherlisted.txt': OTHERS.format(name=name)}
-        return run_listings_round(self.db, DEFAULTS, lambda url: files[url.removeprefix(SYMBOL_DIRECTORY)].encode())
+        with mock.patch('intel.ingest.listings.urlopen', side_effect=lambda url, timeout: io.BytesIO(
+                files[url.removeprefix('ftp://ftp.nasdaqtrader.com/symboldirectory/')].encode())):
+            return run_listings_round(self.db, DEFAULTS)
 
     def test_shares_and_funds_are_kept_with_their_latest_name(self):
         self.collect(name='Old name')

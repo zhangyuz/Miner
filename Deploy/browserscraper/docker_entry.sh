@@ -1,6 +1,7 @@
 #!/bin/bash -l
 set -x
 set -e
+trap 'exit 0' TERM INT
 
 MY_DIR=$(realpath $(dirname $0))
 
@@ -8,6 +9,7 @@ MY_DIR=$(realpath $(dirname $0))
 
 rm -f /tmp/.X99-lock  # left behind by a stopped container
 Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+SCREEN=$!
 export DISPLAY=:99
 
 # start flower for celery monitoring, you can view it from http://host/flower
@@ -29,5 +31,6 @@ celery --app=browserscraper worker --loglevel INFO --detach --logfile ~/.miner-w
 # celery --app=browserscraper beat --loglevel INFO --detach --logfile ~/.miner-beat.log
 
 sleep 5
+kill -0 $SCREEN
 
 exec /miner_release/run_until_stopped.sh

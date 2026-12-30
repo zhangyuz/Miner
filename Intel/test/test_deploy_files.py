@@ -5,11 +5,13 @@ import subprocess
 import tempfile
 import time
 import unittest
+from contextlib import suppress
 from pathlib import Path
 
 import yaml
 
 DEPLOY = Path(__file__).resolve().parents[2] / 'Deploy'
+CELERY_SERVICES = ('miner', 'maintainer', 'browserscraper')
 
 
 def compose() -> dict:
@@ -32,8 +34,19 @@ class ComposeTest(unittest.TestCase):
                 with self.subTest(name):
                     self.assertIn('mem_limit', service)
 
+    def test_what_keeps_data_or_runs_tasks_gets_the_time_to_stop(self):
+        for name in ('mongodb', 'redis', 'rabbitmq', 'qdrant', 'intel', *CELERY_SERVICES):
+            with self.subTest(name):
+                self.assertEqual(compose()['services'][name].get('stop_grace_period'), '60s')
+
+    def test_the_message_broker_knows_its_memory_limit(self):
+        settings = (DEPLOY / 'rabbitmq' / 'rabbitmq.conf').read_text(encoding='utf-8')
+        known = re.search(r'^total_memory_available_override_value = (\d+)GB$', settings, re.M)
+        self.assertEqual(f'{known.group(1)}g', compose()['services']['rabbitmq']['mem_limit'])
+
     def test_every_volume_belongs_to_a_service(self):
-        used = {mount.split(':')[0] for service in compose()['services'].values() for mount in service.get('volumes', [])}
+        used = {mount.split(':')[0] for service in compose()['services'].values()
+                for mount in service.get('volumes', [])}
         self.assertLessEqual(set(compose()['volumes']), used)
 
 
@@ -53,7 +66,7 @@ class StopTest(unittest.TestCase):
             container = subprocess.Popen(
                 ['bash', '-c', f'bash celery --app=fake worker & exec {DEPLOY}/common/run_until_stopped.sh'],
                 cwd=work, start_new_session=True)
-            self.addCleanup(os.killpg, container.pid, signal.SIGKILL)
+            self.addCleanup(stop_group, container.pid)
             wait_until(lambda: log.exists() and log.read_text().count('runs') == 2 and waits(container.pid))
             log.unlink()
             container.send_signal(signal.SIGTERM)
@@ -67,10 +80,56 @@ class StopTest(unittest.TestCase):
             with self.subTest(service):
                 self.assertIn('\nENTRYPOINT ["/miner_release/docker_entry.sh"]\n',
                               (DEPLOY / service / 'Dockerfile').read_text(encoding='utf-8'))
-                self.assertTrue((DEPLOY / service / 'docker_entry.sh').read_text(encoding='utf-8').endswith(
-                    '\nexec /miner_release/run_until_stopped.sh\n'))
                 self.assertIn(f'cp -a $MY_DIR/common/run_until_stopped.sh ${release}/\n', copied)
-                self.assertEqual(compose()['services'][service]['stop_grace_period'], '60s')
+
+
+FAKE_COMMANDS = {
+    'nc': 'exit 0', 'sudo': 'cat > /dev/null', 'sleep': 'exec /bin/sleep 0.2', 'Xvfb': 'exec /bin/sleep 60',
+    'celery': 'echo "$2 on ${DISPLAY:-no screen}" >> log', 'run_until_stopped.sh': 'echo "waits as $$" >> log',
+    'run_service_as_prod_uds.sh': 'exit 0'}
+
+
+class EntryTest(unittest.TestCase):
+    def start(self, service: str, **fakes: str) -> subprocess.Popen:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.work = Path(folder.name)
+        for name, body in {**FAKE_COMMANDS, **fakes}.items():
+            (self.work / name).write_text(f'#!/bin/bash\n{body}\n')
+            (self.work / name).chmod(0o755)
+        (self.work / '.X99-lock').touch()
+        script = (DEPLOY / service / 'docker_entry.sh').read_text(encoding='utf-8')
+        (self.work / 'entry').write_text(re.sub('/miner_release|/tmp', folder.name, script))
+        entry = subprocess.Popen(['bash', 'entry'], cwd=self.work, start_new_session=True, stderr=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL,
+                                 env={'PATH': f'{folder.name}:{os.environ["PATH"]}', 'HOME': folder.name})
+        self.addCleanup(stop_group, entry.pid)
+        return entry
+
+    def log(self) -> list[str]:
+        log = self.work / 'log'
+        return log.read_text().splitlines() if log.exists() else []
+
+    def test_the_script_becomes_the_one_that_waits(self):
+        for service, screen in (('miner', 'no screen'), ('maintainer', 'no screen'), ('browserscraper', ':99')):
+            with self.subTest(service):
+                entry = self.start(service)
+                self.assertEqual(entry.wait(WATCHDOG_S), 0)
+                self.assertIn(f'worker on {screen}', self.log())
+                self.assertEqual(self.log()[-1], f'waits as {entry.pid}')
+        self.assertFalse((self.work / '.X99-lock').exists())
+
+    def test_a_container_that_still_waits_for_the_broker_stops_at_once(self):
+        for service in CELERY_SERVICES:
+            with self.subTest(service):
+                entry = self.start(service, nc='echo asked >> log; exit 1')
+                wait_until(lambda: 'asked' in self.log())
+                entry.send_signal(signal.SIGTERM)
+                self.assertEqual(entry.wait(WATCHDOG_S), 0)
+
+    def test_browserscraper_without_a_screen_starts_again(self):
+        self.assertNotEqual(self.start('browserscraper', Xvfb='exit 1').wait(WATCHDOG_S), 0)
+        self.assertEqual([line for line in self.log() if line.startswith('waits')], [])
 
 
 ENV_EXAMPLE = DEPLOY / '.env.example'
@@ -85,6 +144,11 @@ def wait_until(done) -> None:
         if time.monotonic() > watchdog:
             raise TimeoutError('the processes did not start')
         time.sleep(0.05)
+
+
+def stop_group(pid: int) -> None:
+    with suppress(ProcessLookupError):
+        os.killpg(pid, signal.SIGKILL)
 
 
 def waits(pid: int) -> bool:

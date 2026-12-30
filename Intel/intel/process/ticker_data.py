@@ -181,7 +181,7 @@ ALGO | FIL | ICP | ETC | BCH | HYPE | ENA | ONDO | JUP | PYTH | TAO | WLD | XMR 
 '''))
 CODES_MOSTLY_NOT_THE_LISTING = CRYPTO_TAGS | frozenset(_lines('''
 AGIX | BGB | ENJ | EOS | FLOW | LEO | LUNC | MASK | STRK | UST | VET
-ASX | BOE | DAX | DJIA | EPS | IMF | IPO | JPY | PMI | PPI | UK | UN | USA | USD
+BOE | DAX | DJIA | EPS | IMF | IPO | JPY | PMI | PPI | UK | UN | USA | USD
 '''))
 CRYPTO_WORDS = frozenset(_lines('''
 token | tokens | coin | coins | alt | alts | altcoin | altcoins | alt season | L1 | L1s | L2 | L2s

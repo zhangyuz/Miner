@@ -1,6 +1,7 @@
 #!/bin/bash -l
 set -x
 set -e
+trap 'exit 0' TERM INT
 
 MY_DIR=$(realpath $(dirname $0))
 

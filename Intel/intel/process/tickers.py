@@ -377,8 +377,7 @@ class Linker:
         return out
 
     def _bare_ok(self, token: str) -> bool:
-        return (len(token) >= BARE_SYMBOL_MIN_LEN and token[0].isalpha()
-                and token.isupper() and token in self._bare
+        return (len(token) >= BARE_SYMBOL_MIN_LEN and token.isupper() and token in self._bare
                 and token not in ticker_data.SYMBOL_STOPLIST)
 
     def _shouting(self, text: str) -> bool:

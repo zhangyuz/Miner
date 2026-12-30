@@ -61,11 +61,12 @@ class LinkerTest(unittest.TestCase):
             Listing(symbol=symbol, name=name, etf=etf) for symbol, name, etf in (
                 ('TSM', 'Taiwan Semiconductor', False), ('SONY', 'Sony Group', False), ('GLD', 'SPDR Gold', True),
                 ('BTC', 'Bitcoin Mini Trust', True), ('DJIA', 'Covered Call', True), ('AAPL', 'Another name', False),
-                ('SNAP', 'Snap', False), ('STRK', 'Strategy Inc', False), ('DAX', 'Germany ETF', True))])
+                ('SNAP', 'Snap', False), ('STRK', 'Strategy Inc', False), ('DAX', 'Germany ETF', True),
+                ('ASX', 'ASE Technology', False))])
         for text, expected in {'$SONY beats, $GLD falls': ['SONY', 'GLD'], 'SONY beats, GLD falls': [],
                                'Sony Group beats': [], '台积电涨 3%': ['TSM'], 'TSM and TSMC': ['TSM'],
                                'SNAP fraud': [], 'Snapchat settles': ['SNAP'], 'Snap Inc. settles': ['SNAP'],
-                               '$STRK airdrop': [], '$DAX falls': [],
+                               '$STRK airdrop': [], '$DAX falls': [], '$ASX packages chips': ['ASX'],
                                '$BTC and $DJIA at a record': [], '$AAPL': ['AAPL']}.items():
             with self.subTest(text):
                 self.assertEqual(symbols(linker, text), expected)

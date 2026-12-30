@@ -68,18 +68,20 @@ def source_key(kind: SourceKind | str, ident: str) -> str:
 
 
 def add_source(db: Database, kind: SourceKind | str, ident: str, *, name: str = '', url: str = '',
-               languages: list[str] | None = None) -> Source:
+               languages: list[str] | None = None, podcast_url: str = '') -> Source:
     value = _kind(kind)
     key = source_key(value, ident)
-    if value == SourceKind.RSS and url and not url.startswith(('http://', 'https://')):
-        raise ValueError(f'rss url must be http(s): {url!r}')
+    for address in filter(None, (url, podcast_url)):
+        if not address.startswith(('http://', 'https://')):
+            raise ValueError(f'an address must be http(s): {address!r}')
     if get(db, Source, key=key) is None:
         if value == SourceKind.RSS and not url:
             raise ValueError('an rss source needs a url')
         insert_new(db, [Source(key=key, kind=value, name=name or ident.strip(), url=url, languages=languages or [],
-                               added_at=utcnow())])
+                               podcast_url=podcast_url, added_at=utcnow())])
     else:
-        changes = {k: v for k, v in (('name', name), ('url', url), ('languages', languages)) if v}
+        changes = {k: v for k, v in (('name', name), ('url', url), ('languages', languages),
+                                       ('podcast_url', podcast_url)) if v}
         if changes:
             set_fields(db, Source, {'key': key}, **changes)
     return get(db, Source, key=key)
@@ -176,6 +178,7 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument('ident')
     a.add_argument('--name', default='')
     a.add_argument('--lang', default='', help='comma-separated transcript languages, preferred first')
+    a.add_argument('--podcast', default='', help='the feed of its podcast, heard where a video has no subtitles')
     for cmd in ('enable', 'disable'):
         sub.add_parser(cmd).add_argument('key')
     for cmd, what in (('fetch-every', 'ask a feed at most every so many minutes'),
@@ -193,7 +196,8 @@ def _print_sources(rows: Sequence[Source]) -> None:
     for s in rows:
         own = ''.join((f' every {s.fetch_minutes} min' if s.fetch_minutes else '',
                        f' stale after {s.stale_hours} h' if s.stale_hours else ''))
-        print(f'{s.key:<40} {s.kind:<9} {"on " if s.enabled else "off"} w={s.weight:<4g}{own} {s.name}  {s.url}')
+        address = s.url or s.podcast_url
+        print(f'{s.key:<40} {s.kind:<9} {"on " if s.enabled else "off"} w={s.weight:<4g}{own} {s.name}  {address}')
     print(f'{len(rows)} source(s)')
 
 
@@ -205,7 +209,7 @@ def _add_youtube(db: Database, args: argparse.Namespace) -> Source:
         if not name and get(db, Source, key=source_key(SourceKind.YOUTUBE, ident)) is None:
             name = handle
     langs = [x.strip() for x in args.lang.split(',') if x.strip()]
-    return add_source(db, SourceKind.YOUTUBE, ident, name=name, languages=langs)
+    return add_source(db, SourceKind.YOUTUBE, ident, name=name, languages=langs, podcast_url=args.podcast)
 
 
 def _change(db: Database, args: argparse.Namespace) -> int:

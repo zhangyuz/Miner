@@ -5,7 +5,8 @@ import shutil
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +15,11 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import RoundResult, Source, SourceKind, YoutubeStatus, YoutubeVideo, utcnow
-from intel.ingest.youtube import (HTTP_TIMEOUT_S, MAX_LISTEN_ATTEMPTS, TRANSCRIPT_CHARS, WATCH_URL, Transcript,
-                                  YoutubeUnavailable, finish_video, resolve_languages, short_error, worth_listening,
-                                  ytdlp_transient)
+from intel.ingest._refusals import AUDIO, SUBTITLES, Refusals
+from intel.ingest.podcasts import episode_audio
+from intel.ingest.youtube import (HTTP_TIMEOUT_S, MAX_LISTEN_ATTEMPTS, MAX_LISTEN_MINUTES, TRANSCRIPT_CHARS, WATCH_URL,
+                                  Transcript, YoutubeUnavailable, finish_video, resolve_languages, short_error,
+                                  worth_listening, ytdlp_transient)
 from intel.sources import channel_id_of, enabled_sources
 from intel.store import find, set_fields
 
@@ -27,8 +30,6 @@ REVISION = '536b0662742c02347bc0e980a01041f333bce120'
 THREADS = 4
 BEAM_SIZE = 5
 CHUNK_MINUTES = 5
-MAX_MINUTES = 120
-PAUSE_AFTER_REFUSAL_HOURS = 6
 AUDIO_FORMATS = '233/139/249/worstaudio[language_preference>=10]/worstaudio[language_preference>=5]/worstaudio'
 MAX_AUDIO_MB = 100
 REFUSAL_MARKERS = ['HTTP Error 403', 'HTTP Error 429', 'Too Many Requests', 'not a bot']
@@ -37,8 +38,7 @@ AUDIO_DIR = '~/.cache/miner-intel/audio'
 SAMPLE_RATE = 16_000
 LANGUAGE_GUESS_SEGMENTS = 4
 
-AUDIO_REFUSED_NOTE = 'youtube: YouTube refuses audio downloads; speech recognition waits'
-AUDIO_UNAVAILABLE_NOTE = 'youtube: YouTube cannot be reached for audio; speech recognition waits'
+AUDIO_BLOCKED_NOTE = 'youtube: audio blocked or YouTube unavailable for hours; speech recognition waits'
 LISTEN_FAILED_NOTE = 'youtube: speech recognition of a video failed; see the log'
 
 
@@ -55,6 +55,7 @@ class UnfitAudio(Exception):
 
 
 AudioFetch = Callable[[str, Path], Path]
+EpisodeFetch = Callable[[YoutubeVideo, Source, Path], Path | None]
 Recognize = Callable[[Path, list[str]], Transcript]
 
 
@@ -87,8 +88,8 @@ def _check_fit(info: dict, *, incomplete: Any) -> None:  # pylint: disable=unuse
     seconds = info.get('duration')
     if seconds is None or info.get('live_status') in ('is_live', 'post_live'):
         raise NotRecordedYet(f'live status {info.get("live_status")}, duration {seconds}')
-    if seconds > MAX_MINUTES * 60:
-        raise UnfitAudio(f'{seconds / 60:.0f} minutes long, the limit is {MAX_MINUTES}')
+    if seconds > MAX_LISTEN_MINUTES * 60:
+        raise UnfitAudio(f'{seconds / 60:.0f} minutes long, the limit is {MAX_LISTEN_MINUTES}')
 
 
 def whisper() -> Recognize:
@@ -131,22 +132,39 @@ def _empty_folder(path: str) -> Iterator[Path]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _refused_lately(db: Database, now: datetime) -> bool:
-    pause_start = now - timedelta(hours=PAUSE_AFTER_REFUSAL_HOURS)
-    return bool(find(db, YoutubeVideo, {'listen_refused_at': {'$gt': pause_start}}, limit=1))
+@dataclass
+class _Audio:
+    """The podcast of the channel first, then YouTube unless it refuses us."""
+    fetch_episode: EpisodeFetch
+    fetch_audio: AudioFetch
+    refusals: Refusals
+    paused: bool
+
+    def may_exist(self, source: Source) -> bool:
+        return not self.paused or bool(source.podcast_url)
+
+    def fetch(self, video: YoutubeVideo, source: Source, folder: Path) -> Path:
+        episode = self.fetch_episode(video, source, folder)
+        if episode:
+            return episode
+        if self.paused:
+            raise NotRecordedYet('not in the podcast, and YouTube refuses')
+        audio = self.fetch_audio(video.video_id, folder)
+        self.refusals.answered()
+        return audio
 
 
 def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: AudioFetch = download_audio,
-                        load_recognizer: Callable[[], Recognize] = whisper,
-                        now: datetime | None = None) -> RoundResult:
+                        load_recognizer: Callable[[], Recognize] = whisper, now: datetime | None = None,
+                        fetch_episode: EpisodeFetch = episode_audio) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
+    refusals = Refusals(db, AUDIO, now)
+    audio = _Audio(fetch_episode, fetch_audio, refusals, refusals.paused or Refusals(db, SUBTITLES, now).paused)
     channels = {channel_id_of(source): source for source in enabled_sources(db, SourceKind.YOUTUBE)}
     waiting = find(db, YoutubeVideo, {'status': YoutubeStatus.TO_LISTEN.value, 'channel_id': {'$in': list(channels)}},
                    sort=[('last_attempt_at', 1), ('published_at', -1)])
-    ready = [video for video in waiting if worth_listening(settings, video, now)]
-    if ready and _refused_lately(db, now):
-        result.skip(AUDIO_REFUSED_NOTE)
-        ready = []
+    ready = [video for video in waiting
+             if worth_listening(settings, video, now) and audio.may_exist(channels[video.channel_id])]
     for video in waiting:
         if video not in ready:
             _hand_back(db, video)
@@ -157,7 +175,7 @@ def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: Audi
             for video in ready:
                 _hand_back(db, video)
             raise
-        _listen(db, ready[0], channels[ready[0].channel_id], fetch_audio, recognize, now, result)
+        _listen(db, ready[0], channels[ready[0].channel_id], audio, recognize, now, result)
     return result
 
 
@@ -165,7 +183,7 @@ def _hand_back(db: Database, video: YoutubeVideo, **fields) -> None:
     set_fields(db, YoutubeVideo, {'video_id': video.video_id}, status=YoutubeStatus.PENDING, **fields)
 
 
-def _listen(db: Database, video: YoutubeVideo, source: Source, fetch: AudioFetch,
+def _listen(db: Database, video: YoutubeVideo, source: Source, audio: _Audio,
             recognize: Recognize, now: datetime, result: RoundResult) -> None:
     """The attempt is counted before it starts, so that a video that kills the process uses its attempts up too."""
     def hand_back(exc: Exception, **fields) -> None:
@@ -175,7 +193,7 @@ def _listen(db: Database, video: YoutubeVideo, source: Source, fetch: AudioFetch
                last_attempt_at=now)
     try:
         with _empty_folder(AUDIO_DIR) as folder:
-            heard = recognize(fetch(video.video_id, folder), resolve_languages(source.languages))
+            heard = recognize(audio.fetch(video, source, folder), resolve_languages(source.languages))
         if not heard.text.strip():
             raise UnfitAudio('nobody speaks')
         result.saved += finish_video(db, video, source, status=YoutubeStatus.TRANSCRIBED, last_error='',
@@ -183,13 +201,10 @@ def _listen(db: Database, video: YoutubeVideo, source: Source, fetch: AudioFetch
                                      transcript_generated=heard.generated)
     except SoftTimeLimitExceeded:
         raise
-    except AudioRefused as exc:
-        log.warning('youtube audio of %s refused: %s', video.video_id, exc)
-        result.skip(AUDIO_REFUSED_NOTE)
-        hand_back(exc, listen_attempts=video.listen_attempts, listen_refused_at=now)
-    except YoutubeUnavailable as exc:
-        log.warning('youtube audio of %s unavailable: %s', video.video_id, exc)
-        result.skip(AUDIO_UNAVAILABLE_NOTE)
+    except (AudioRefused, YoutubeUnavailable) as exc:
+        log.warning('youtube audio of %s backs off: %r', video.video_id, exc)
+        if audio.refusals.failed(refused=isinstance(exc, AudioRefused)):
+            result.skip(AUDIO_BLOCKED_NOTE)
         hand_back(exc, listen_attempts=video.listen_attempts)
     except NotRecordedYet as exc:
         hand_back(exc, listen_attempts=video.listen_attempts)

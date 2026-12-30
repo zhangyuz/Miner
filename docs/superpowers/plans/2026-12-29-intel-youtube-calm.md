@@ -10,9 +10,9 @@ update of miner-intel and the two podcast addresses in its sources.
 ## What was found on 2026-12-29
 - YouTube refused at 19:30 and 21:00 New York and answered in between. A video without subtitles is asked for in every
   round, up to seven times in the first three hours, each time with two libraries.
-- Of 12 videos of 美股投资网 with a transcript, 10 are in its podcast under a like title (0.76 to 1.0; other episodes
-  reach 0.26), published 1 hour before to 25 hours after the video. Four of five long episodes of 硅谷101 are too, under
-  the same title. Clips have no episode. The other channels have no podcast that is still published.
+- 11 of the 16 known videos of 美股投资网 are in its podcast under a like title (0.76 to 1.0; other episodes reach
+  0.26), up to 25 hours later. All 4 long episodes of 硅谷101 are too, an hour earlier and under the same title; its 12
+  clips are not. For the other channels no podcast was found that is still published.
 - An episode of 硅谷101 has up to 160 MB. YouTube never refused audio so far.
 
 ## Story 1: YouTube is asked less often

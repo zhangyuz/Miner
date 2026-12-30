@@ -149,6 +149,7 @@ class Source(Contract):
     url: str = ''
     enabled: bool = True
     languages: list[str] = []
+    podcast_url: str = ''
     cursor: str | None = None
     weight: Annotated[float, Field(ge=0, le=5)] = 1.0
     lead_score: float = 0.0
@@ -265,7 +266,6 @@ class YoutubeVideo(Contract):
     last_attempt_at: UtcDatetime | None = None
     last_error: str = ''
     listen_attempts: int = 0
-    listen_refused_at: UtcDatetime | None = None
 
 
 class Story(Contract):

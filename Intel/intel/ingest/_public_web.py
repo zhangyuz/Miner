@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
+from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit
 
@@ -15,7 +16,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
-from intel.fetch import read_body
+from intel.fetch import body_chunks, read_body
 from intel.ingest._downloads import Refused
 from intel.ingest._robots import ROBOT
 
@@ -122,8 +123,8 @@ def _as_sent(url: str) -> str:
     return url
 
 
-def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_bytes: int = MAX_PAGE_BYTES) -> Page:
-    deadline = time.monotonic() + DEADLINE_S
+@contextmanager
+def _answer(url: str, check: Callable[[str], None], deadline: float) -> Iterator[tuple[str, requests.Response]]:
     with _session() as session:
         for _ in range(MAX_REDIRECTS + 1):
             url = _as_sent(url)
@@ -135,8 +136,22 @@ def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_
             with session.get(url, timeout=TIMEOUT_S, stream=True, allow_redirects=False) as response:
                 if not response.is_redirect:
                     response.raise_for_status()
-                    kind = response.headers.get('Content-Type', '').split(';')[0].strip().lower()
                     with _hung_up_after(deadline - time.monotonic(), response.raw.sock):
-                        return Page(url, kind, read_body(response, deadline, max_bytes))
+                        yield url, response
+                    return
                 url = urljoin(url, session.get_redirect_target(response))
     raise Refused('too many redirects')
+
+
+def fetch_public(url: str, check: Callable[[str], None] = lambda url: None, max_bytes: int = MAX_PAGE_BYTES) -> Page:
+    deadline = time.monotonic() + DEADLINE_S
+    with _answer(url, check, deadline) as (url, response):
+        kind = response.headers.get('Content-Type', '').split(';')[0].strip().lower()
+        return Page(url, kind, read_body(response, deadline, max_bytes))
+
+
+def save_public(url: str, path: Path, max_bytes: int, seconds: float) -> None:
+    deadline = time.monotonic() + seconds
+    with _answer(url, lambda url: None, deadline) as (_, response), path.open('wb') as file:
+        for chunk in body_chunks(response, deadline, max_bytes):
+            file.write(chunk)

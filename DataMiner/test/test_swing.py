@@ -1,12 +1,11 @@
-"""Pullback rules, scanner and backtest on synthetic daily bars. No database."""
+"""Pullback rules and scanner on synthetic daily bars. No database."""
 from datetime import date
 from unittest import TestCase
 
 import numpy as np
 import pandas as pd
-from dataminer.swing import (MAX_HOLD, Setup, ScanResult, add_indicators, evaluate,
-                             rs_tier, scan, shown_setups, simulate_trade, to_payload,
-                             trade_returns)
+from dataminer.swing import (MAX_HOLD, Setup, ScanResult, add_indicators, rs_tier, scan, shown_setups, simulate_trade,
+                             to_payload)
 
 
 def bars_from_closes(closes, start='2024-01-02') -> pd.DataFrame:
@@ -76,14 +75,6 @@ class TradeTest(TestCase):
         trade = simulate_trade(bars, len(bars) - 2)
         self.assertEqual((trade.reason, trade.exit_index), ('open', None))
 
-    def test_fast_returns_match_simulation(self):
-        bars = add_indicators(random_walk())
-        for use_stop in (False, True):
-            fast = trade_returns(bars, use_stop=use_stop, cost=0)
-            for i in range(250, len(bars) - MAX_HOLD - 2, 7):
-                t = simulate_trade(bars, i, use_stop=use_stop)
-                self.assertAlmostEqual(fast[i], t.exit / t.entry - 1, places=12, msg=(i, use_stop))
-
 
 class ScanTest(TestCase):
     def setUp(self):
@@ -130,19 +121,6 @@ class ScanTest(TestCase):
         self.assertEqual([s.ticker for s in result.setups], ['STRONG', 'NEW'])
         self.assertGreater(result.setups[0].rs_rank, result.setups[1].rs_rank)
         self.assertGreater(result.setups[0].tier, 0)
-
-
-class EvaluateTest(TestCase):
-    def test_tables(self):
-        frames = {f'T{k}': random_walk(seed=k) for k in range(4)}
-        table = evaluate(frames, periods=(('early', '2024-01-01', '2025-12-31'), ('late', '2026-01-01', '2100-01-01')))
-        self.assertEqual(set(table.setup), {'baseline (close > EMA200)', 'pullback (RSI2 < 10)', 'pullback ★ (RS top 20%)', 'pullback ★★ (RS top 10%)'})
-        base = table[(table.setup == 'baseline (close > EMA200)') & (table.period == 'all')].iloc[0]
-        pull = table[(table.setup == 'pullback (RSI2 < 10)') & (table.period == 'all')].iloc[0]
-        self.assertGreater(base.n, pull.n)
-        self.assertGreater(pull.n, 0)
-        early_late = table[(table.setup == 'pullback (RSI2 < 10)') & (table.period != 'all')].n.sum()
-        self.assertEqual(early_late, pull.n)
 
 
 def fake_setup(ticker, rank):

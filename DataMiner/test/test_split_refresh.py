@@ -158,9 +158,7 @@ class SplitRefreshTest(unittest.TestCase):
         self.assertTrue(self.shovel.refresh_daily_history(self.yticker(NEW, FULL), before='20251117'))
         docs = list(get_db()['ticker_daily_info'].find({'ticker': 'NFLX'}))
         self.assertEqual([('sma20' in d, 'ema20' in d) for d in docs], [(False, False)] * 2)
-        from dataminer.momentum._audit import read_raw_docs
-        raw = read_raw_docs(get_db(), ['NFLX'], datetime(2025, 11, 1).date(), datetime(2025, 11, 30).date())
-        self.assertTrue((raw['fetched_at'] >= start).all())   # audit sees the refreshed bars as fetched now
+        self.assertTrue(all(d['refreshed_at'] >= start for d in docs))
 
 
 class UnadjustedSplitsTest(unittest.TestCase):

@@ -28,6 +28,7 @@ maintainer = { workspace = true }
 minertrader = { workspace = true }
 minermcp = { workspace = true }
 intel = { workspace = true }
+research = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -41,4 +42,5 @@ members = [
     "MinerTrader",
     "MinerMCP",
     "Intel",
+    "Research",
 ]

@@ -11,7 +11,7 @@ Operations: `Deploy/intel/README.md`.
 | `llm`, `process` | Claude client with daily caps; tickers, embedding, annotation, stories |
 | `themes`, `scoring` | themes of stories; attention, price confirmation, scores, calls |
 | `deliver`, `health` | hourly mails, briefs, Discord; watch over the stages |
-| `evaluate` | replay of the theme scores over GDELT history |
+| `evaluate` | grades the calls of the themes with later prices |
 | `tasks`, `runtime` | Celery tasks and schedules |
 
 A package imports only from the ones above it; `test/test_architecture.py` has the exact layers and the size limits.

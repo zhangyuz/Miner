@@ -15,6 +15,7 @@ Miner is a modular, Dockerized platform for collecting, processing, and serving 
 - **MinerTrader**: Interactive Brokers integration for trading and market data access using Nautilus Trader framework.
 - **Maintainer**: Handles maintenance tasks and GitHub integration.
 - **MinerMCP**: Read-only [MCP](https://modelcontextprotocol.io) server exposing index constituents and OHLCV bars with indicators to AI agents (see [Market Data MCP Server](#market-data-mcp-server)).
+- **Research**: Studies on stored data (momentum, Kell rules, point-in-time panels, replay of the intel scores). No service installs it.
 - **StkGuru**: React-based frontend application for visualizing financial market data with interactive charts.
 - **Deploy**: Docker and deployment scripts/configuration for all services.
 - **Misc**: Utility scripts for maintenance, backup, and data correction.
@@ -136,10 +137,10 @@ Kell stages did not. See `docs/plans/2026-12-01-kell-stages.md`.
 Backtest the rules on stored daily bars (read-only, uses `MONGO_*`):
 
 ```bash
-python -m dataminer.swing.backtest                 # S&P 500 + NDX members since 2000
-python -m dataminer.swing.backtest --index-series  # ^SPX ^NDX ^RUT, no survivorship bias
-python -m dataminer.swing.backtest --stop          # with the 3 ATR stop
-python -m dataminer.swing.backtest --kell --indexes iwm  # Kell stages on Russell 2000 names
+python -m research.swing.backtest                 # S&P 500 + NDX members since 2000
+python -m research.swing.backtest --index-series  # ^SPX ^NDX ^RUT, no survivorship bias
+python -m research.swing.backtest --stop          # with the 3 ATR stop
+python -m research.swing.backtest --kell --indexes iwm  # Kell stages on Russell 2000 names
 ```
 
 ## Market Data MCP Server

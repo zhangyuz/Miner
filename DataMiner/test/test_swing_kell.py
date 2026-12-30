@@ -4,8 +4,7 @@ from unittest import TestCase
 
 import numpy as np
 import pandas as pd
-from dataminer.swing import (KELL_STAGES, evaluate_kell, kell_frame,
-                             kell_trade_returns, scan, simulate_kell_trade)
+from dataminer.swing import kell_frame, kell_trade_returns, scan, simulate_kell_trade
 from dataminer.swing._kell import (MAX_HOLD, kell_positions, kell_trade_exits, market_uptrend, one_at_a_time,
                                    rs_line_high)
 
@@ -306,15 +305,3 @@ class ScanAndBacktestTest(TestCase):
         self.assertEqual((result.kell_market, result.kell_setups), ('unavailable', []))
         self.assertEqual([(p.ticker, p.stage, p.action) for p in result.kell_positions],
                          [('POP', 'wedge_pop', 'hold')])
-
-    def test_evaluate_kell_tables(self):
-        rng = np.random.default_rng(9)
-        frames = {f'T{k}': ohlcv(100 * np.exp(np.cumsum(rng.normal(0.0006, 0.02, 1200))), rng.uniform(5e5, 4e6, 1200))
-                  for k in range(3)}
-        table = evaluate_kell(frames, frames['T0']['close'],
-                              periods=(('a', '2023-01-01', '2025-12-31'), ('b', '2026-01-01', '2100-01-01')))
-        self.assertEqual(set(table.setup) - set(KELL_STAGES),
-                         {'baseline (uptrend day, 1.25 ATR stop)', 'baseline, market filter on',
-                          'wedge_pop without RS-line high (not emailed)'})
-        base = table[(table.setup.str.startswith('baseline')) & (table.period == 'all')].n.iat[0]
-        self.assertGreater(base, 0)

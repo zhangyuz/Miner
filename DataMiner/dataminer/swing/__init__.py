@@ -1,8 +1,7 @@
-"""Daily swing setups: uptrend RSI(2) pullbacks (scanner and backtest share ``_rules``)."""
+"""Daily swing setups: uptrend RSI(2) pullbacks and the Kell stages."""
 from typing import Dict, Iterable, Tuple
 
 from ..models import IndexTickers
-from ._backtest import DEFAULT_PERIODS, evaluate, evaluate_kell, trade_returns
 from ._kell import (STAGES as KELL_STAGES, is_watch_only, KellPosition, KellSetup, KellTrade,
                     kell_frame, kell_trade_returns, simulate_kell_trade)
 from ._data import load_daily_bars
@@ -23,7 +22,7 @@ def latest_memberships(index_names: Iterable[str] = ('spx', 'ndx')) -> Dict[str,
     return members
 
 
-__all__ = ['DEFAULT_PERIODS', 'KELL_STAGES', 'is_watch_only', 'KellPosition', 'KellSetup', 'KellTrade', 'evaluate_kell', 'kell_frame', 'kell_trade_returns',
+__all__ = ['KELL_STAGES', 'is_watch_only', 'KellPosition', 'KellSetup', 'KellTrade', 'kell_frame', 'kell_trade_returns',
            'simulate_kell_trade', 'INDEX_PROXIES', 'MAX_HOLD', 'RSI_THRESHOLD', 'STOP_ATR', 'TIER_RANKS',
-           'Position', 'ScanResult', 'Setup', 'Trade', 'add_indicators', 'evaluate', 'latest_memberships',
-           'load_daily_bars', 'relative_strength_rank', 'rs_tier', 'scan', 'shown_setups', 'simulate_trade', 'to_payload', 'tracked_positions', 'trade_returns']
+           'Position', 'ScanResult', 'Setup', 'Trade', 'add_indicators', 'latest_memberships',
+           'load_daily_bars', 'relative_strength_rank', 'rs_tier', 'scan', 'shown_setups', 'simulate_trade', 'to_payload', 'tracked_positions']

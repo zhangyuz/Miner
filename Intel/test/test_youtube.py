@@ -95,8 +95,9 @@ class YoutubeTestCase(IntelDbTestCase):
 
 
 class ChannelTest(YoutubeTestCase):
-    def poll_two(self, hours, *bodies):
-        sources.add_source(self.db, 'youtube', 'UCsynthChannel0000000009')
+    def poll(self, hours, *bodies):
+        for n in range(1, len(bodies)):
+            sources.add_source(self.db, 'youtube', f'UCsynthChannel000000001{n}')
         result = run_youtube_round(self.db, DEFAULTS, mock.Mock(side_effect=bodies), transcript_api(NOTHING_FOUND),
                                    answering(SubtitlesNotFound('none')), lambda: NOW + timedelta(hours=hours))
         return result.ok, len(result.errors), result.skipped
@@ -112,17 +113,27 @@ class ChannelTest(YoutubeTestCase):
         self.assertEqual([r.source_key for r in find(self.db, Reading, {})], [f'yt:{CHANNEL}'])
 
     def test_a_channel_that_fails_does_not_stop_the_others(self):
-        self.assertEqual(self.poll_two(0, BROKEN, fixture('channel_feed.xml')), (True, 0, [CHANNEL_UNREAD_NOTE]))
+        self.assertEqual(self.poll(0, BROKEN, fixture('channel_feed.xml')), (True, 0, [CHANNEL_UNREAD_NOTE]))
         self.assertEqual(len(find(self.db, YoutubeVideo, {})), 2)
-        self.assertEqual(self.poll_two(0, BROKEN, BROKEN), (False, 2, []))
+        self.assertEqual(self.poll(0, BROKEN, BROKEN), (False, 2, []))
 
     def test_a_channel_is_told_once_its_list_was_unreadable_for_twelve_hours(self):
         good = fixture('channel_feed.xml')
-        self.assertEqual(self.poll_two(0, good, good), (True, 0, []))
-        self.assertEqual(self.poll_two(11.9, BROKEN, good), (True, 0, []))
-        self.assertEqual(self.poll_two(12, BROKEN, good), (True, 0, [CHANNEL_UNREAD_NOTE]))
-        self.assertEqual(self.poll_two(12.5, good, good), (True, 0, []))
-        self.assertEqual(self.poll_two(13, BROKEN, good), (True, 0, []))
+        self.assertEqual(self.poll(0, good, good), (True, 0, []))
+        self.assertEqual(self.poll(11.9, BROKEN, good), (True, 0, []))
+        self.assertEqual(self.poll(12, BROKEN, good), (True, 0, [CHANNEL_UNREAD_NOTE]))
+
+    def test_a_short_failure_after_days_of_readings_is_not_told(self):
+        good = fixture('channel_feed.xml')
+        for half_hours in range(27):
+            self.poll(half_hours / 2, good, good)
+        self.assertEqual(self.poll(13.5, BROKEN, good), (True, 0, []))
+
+    def test_a_short_failure_does_not_hide_a_long_one(self):
+        good = fixture('channel_feed.xml')
+        self.poll(0, good, BROKEN, good)
+        self.assertEqual(self.poll(1, good, BROKEN, BROKEN)[2], [CHANNEL_UNREAD_NOTE])
+        self.assertEqual(self.poll(2, BROKEN, good, BROKEN)[2], [])
 
 
 class TranscriptTest(YoutubeTestCase):

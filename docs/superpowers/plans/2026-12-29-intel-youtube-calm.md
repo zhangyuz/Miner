@@ -34,7 +34,7 @@ update of miner-intel and the two podcast addresses in its sources.
 ## Afterwards
 - [x] Independent review in three rounds and the full suite on Python 3.12.
 - [x] Merge and push.
-- [ ] Update of miner-intel, the two podcast addresses.
+- [x] Update of miner-intel, the two podcast addresses.
 - [ ] A look at the first video that is heard from its podcast.
 
 ## Story 4 (approved the same evening): no mail for an outage of the channel lists in the evening

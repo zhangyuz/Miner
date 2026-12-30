@@ -53,7 +53,7 @@ ERROR_CHARS = 300
 TRANSCRIPT_CHARS = 2_000_000
 
 UNREAD_TOO_LONG = timedelta(hours=12)
-CHANNEL_UNREAD_NOTE = 'youtube: the list of a channel could not be read for 12 hours (others work); see the log'
+CHANNEL_UNREAD_NOTE = 'youtube: the list of a channel has never been read or not for 12 hours; see the log'
 TRANSCRIPTS_BLOCKED_NOTE = 'youtube: transcripts blocked or YouTube unavailable for hours; they wait'
 TRANSCRIPT_FAILED_NOTE = 'youtube: a video could not be transcribed or stored; see the log'
 

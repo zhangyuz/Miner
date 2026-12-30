@@ -251,6 +251,25 @@ class AddressTest(LiveQuotesTest):
                          ({'rooms': []}, [('subscribe', 'NVDA'), ('unsubscribe', 'NVDA')]))
 
 
+    def test_quotes_and_bars_can_be_read_without_a_connection(self):
+        def read(path):
+            return self.client.get(f'/api/v1/market-data{path}').json()
+        self.start()
+        self.assertEqual(read('/realtime/quote/$nvda'), {**LIVE['data'], 'volume': 1300})
+        self.assertEqual(read('/realtime/quote/BRK-B'), {'error': 'No quote data available for BRK-B'})
+        bars = read('/bars/brk.b/5m')
+        self.assertEqual((bars['symbol'], bars['interval'], len(bars['bars'])), ('BRK-B', '5m', 1))
+        self.assertIn('Invalid interval: 7m. Allowed: 1m, 5m', read('/bars/NVDA/7m')['error'])
+        self.source.get_bars.return_value = HISTORY[:0]
+        self.assertEqual(read('/bars/NVDA/5m'), {'error': 'No bars data available for NVDA 5m'})
+        self.source.get_bars.side_effect = self.source.get_latest_quote.side_effect = OSError('away')
+        for path in ('/bars/NVDA/5m', '/realtime/quote/NVDA'):
+            self.assertIn('for NVDA', read(path)['error'])
+        self.manager.bars_manager_integration = None
+        for path in ('/bars/NVDA/5m', '/realtime/quote/NVDA'):
+            self.assertEqual(read(path), {'error': 'The live quotes are not available'})
+
+
 class ServiceTest(LiveQuotesTest):
     def test_without_redis_the_service_starts_and_only_the_live_quotes_are_missing(self):
         self.redis.ping.side_effect = OSError

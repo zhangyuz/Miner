@@ -332,7 +332,7 @@ class WhatTest(DigestTestCase):
         with self.assertLogs('intel.deliver.hourly', 'ERROR'):
             told = self.read()[0]
         self.assertEqual(re.findall('能源|油价跌|停火|风险下降|地震', told), ['能源', '油价跌', '停火', '风险下降', '地震'])
-        self.assertNotRegex(told, 'TSM|https|航天|台积电|收盘日报|brief')
+        self.assertNotRegex(told, 'TSM|https|航天|台积电|收盘日报|今日总结|先看这|热门事件')
 
     def read(self) -> tuple[str, list[str]]:
         client = llm()

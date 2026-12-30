@@ -176,6 +176,11 @@ class LinkerTest(unittest.TestCase):
             with self.subTest(raw):
                 self.assertEqual(name_forms(raw)[0][0], expected)
 
+    def test_the_company_of_a_code_is_known_when_it_has_a_name(self):
+        linker = build_dictionary([{'ticker': 'GOOG', 'name': 'Alphabet Inc.'}, {'ticker': 'GOOGL', 'name': 'Alphabet Inc.'},
+                                   {'ticker': 'AAA', 'name': 'N/A'}])
+        self.assertEqual(linker.company_of, {'GOOGL': 'Alphabet Inc.'})
+
     def test_a_word_that_is_also_a_company_needs_more_than_its_capitals(self):
         linker = build_dictionary(universe_rows() + [{'ticker': 'TTRX', 'name': 'Turn Therapeutics Inc.'},
                                                      {'ticker': 'HAS', 'name': 'Hasbro, Inc.'}])

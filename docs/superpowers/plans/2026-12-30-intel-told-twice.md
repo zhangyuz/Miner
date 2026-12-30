@@ -31,4 +31,4 @@ Missouri Bancorp. Causes:
       back, the right codes stay (0.05 USD in all).
 
 ## Afterwards
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.
+- [x] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.

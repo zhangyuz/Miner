@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from itertools import accumulate, chain
+from itertools import accumulate, chain, count
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
@@ -19,7 +19,7 @@ from intel.deliver.summary import reports_line
 from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, as_text, headline_of, line_of, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
-from intel.process.alike import Headlines
+from intel.process.alike import Alike, Headlines
 
 log = logging.getLogger(__name__)
 
@@ -57,10 +57,15 @@ _NUMBERS = (('赞', 'likes'), ('转', 'reposts'), ('浏览', 'views'))
 SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单里每个事件一行：编号，报道的家数，\
 涉及的股票代码，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件在上一封邮件以前的消息，也算说过的。\
-“已经发过的”是前面的邮件写过的事，以 # 和编号开头；与每个事件意思最接近的几行就列在它的下面。
+“已经发过的”是前面的邮件写过的事，以 # 和编号开头；与每个事件意思最接近的几行就列在它的下面。\
+意思接近的事件排在一起，前面写着“以下几个意思接近”。
+
+same：先逐组比较意思接近的事件，把说同一件事的编号写成一组：同一件事和它的后续，同一篇报道或同一次讲话里的几个事实，\
+同一次公布的数据，同一个市场同一时段的几次播报。只是主题相近的不算，例如两家公司的财报，两艘船先后遇袭，\
+东京和悉尼的股市，各国对同一件事的表态。没有就是空列表。
 
 events：每个编号都要出现，而且只出现一次。
-- numbers：这一条包含的编号。几个编号说的是同一件事或同一件事的后续时合成一条；只是主题相近的不同事件要分开写。
+- numbers：这一条包含的编号；same 里的一组写成一条。
 - category：最合适的一类。
 - told_line：“已经发过的”里说同一件事的那一行的编号。逐行和这个事件比较：换了语言、说法或媒体仍是同一件事；\
 只是主题相近，或者主角、市场、日期不同的，是另一件事，例如东京和悉尼股市的收盘、昨天和今天的行情。没有就写 0。
@@ -90,7 +95,19 @@ class EventLine(Answer):
 
 
 class HourOut(Answer):
+    same: list[list[int]] = Field(description='说同一件事的编号，每件事一组，或空列表')
     events: list[EventLine] = Field(description='每个编号出现一次')
+
+
+def _repeated(news: News, told_by: str) -> bool:
+    return news.repeated or news is News.EVENT and told_by != ''
+
+
+@dataclass(frozen=True)
+class Asked:
+    number: int
+    event: HotEvent
+    told: Sequence[int]
 
 
 @dataclass(frozen=True)
@@ -106,7 +123,7 @@ class Entry:
 
     @property
     def repeated(self) -> bool:
-        return self.news is not None and (self.news.repeated or self.news is News.EVENT and self.told_by != '')
+        return self.news is not None and _repeated(self.news, self.told_by)
 
     @property
     def verdict(self) -> str:
@@ -135,11 +152,10 @@ def _listed(event: HotEvent) -> list[str]:
     return [t for t, _ in Counter(t for p in event.new for t in sorted(p.tickers)).most_common()]
 
 
-def _written(line: EventLine, event: HotEvent, told: Sequence[str]) -> Entry:
+def _written(line: EventLine, event: HotEvent, told_by: str) -> Entry:
     points = tuple(filter(None, (cut(p, LINE_CHARS) for p in line.points_zh)))[:MAX_POINTS]
     return Entry(event, line.category, cut(line.headline_zh, HEADLINE_CHARS) or _as_annotated(event).headline,
-                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news,
-                 headline_of(told[line.told_line - 1]) if 0 < line.told_line <= len(told) else '')
+                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news, told_by)
 
 
 def _event_line(number: int, event: HotEvent, now: datetime) -> str:
@@ -154,36 +170,51 @@ def _latest(told: Sequence[str]) -> Sequence[str]:
     return told[len(told) - sum(total <= TOLD_CHARS for total in chars):]
 
 
-def _most_alike(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> list[list[int]]:
+def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> Alike:
     reports = [[_first_sentence(post, LINE_CHARS) for post in event.new] for event in events]
     try:
-        return headlines.most_alike(reports, list(map(headline_of, told)), MAX_ALIKE)
+        return headlines.compare(reports, list(map(headline_of, told)), MAX_ALIKE)
     except SoftTimeLimitExceeded:
         raise
     except Exception:  # pylint: disable=broad-exception-caught
-        log.exception('the events are not compared with the headlines told before')
-        return [[] for _ in events]
+        log.exception('the events are not compared with each other and the headlines told before')
+        return Alike([[n] for n in range(len(events))], [[] for _ in events])
 
 
-def _request(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str], now: datetime) -> str:
+def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> list[list[Asked]]:
+    alike, number = _compared(headlines, events, told), count(1)
+    return [[Asked(next(number), events[n], alike.told[n]) for n in group] for group in alike.groups]
+
+
+def _request(groups: Sequence[Sequence[Asked]], told: Sequence[str], now: datetime) -> str:
     numbered = [f'#{n} {as_text(line)}' for n, line in enumerate(told, 1)]
-    alike = _most_alike(headlines, events, told)
-    before = [] if any(alike) else ['已经发过的：', *(numbered or ['无']), '']
-    news = ([_event_line(n, event, now), *(f'   {numbered[place]}' for place in places)]
-            for n, (event, places) in enumerate(zip(events, alike), 1))
-    return '\n'.join([*before, '新闻清单：', *chain.from_iterable(news)])
+    before = [] if any(a.told for a in chain(*groups)) else ['已经发过的：', *(numbered or ['无']), '']
+    news = []
+    for group in groups:
+        lines = [line for a in group for line in (_event_line(a.number, a.event, now),
+                                                  *(f'   {numbered[place]}' for place in a.told))]
+        news += [f'以下 {len(group)} 个意思接近：', *lines, ''] if len(group) > 1 else lines
+    return '\n'.join([*before, '新闻清单：', *news])
 
 
 def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
                   now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer."""
-    asked, others, told = events[:MAX_ASKED], events[MAX_ASKED:], _latest(told)
-    answer = ask(client, 'digest', HourOut, _request(headlines, asked, told, now), SYSTEM)
-    left, entries = dict(enumerate(asked, 1)), []
-    for line in answer.events if answer else []:
-        numbers = [n for n in dict.fromkeys(line.numbers) if n in left]
-        if numbers:
-            entries.append(_written(line, joined([left.pop(n) for n in numbers]), told))
+    others, told = events[MAX_ASKED:], _latest(told)
+    groups = _in_groups(headlines, events[:MAX_ASKED], told)
+    answer = ask(client, 'digest', HourOut, _request(groups, told, now), SYSTEM)
+    if not answer:
+        return []
+    asked = list(chain(*groups))
+    read = set(chain.from_iterable(a.told for a in asked)) or range(len(told))
+    told_by = {place + 1: headline_of(told[place]) for place in read}
+    left, entries = {a.number: a.event for a in asked}, []
+    same = {n: numbers for numbers in answer.same for n in numbers}
+    for line in sorted(answer.events, key=lambda e: _repeated(e.news, told_by.get(e.told_line, ''))):
+        numbers = dict.fromkeys(chain.from_iterable(same.get(n, [n]) for n in line.numbers))
+        merged = [left.pop(n) for n in numbers if n in left]
+        if merged:
+            entries.append(_written(line, joined(merged), told_by.get(line.told_line, '')))
     if not entries:
         return []
     entries += map(_as_annotated, [*left.values(), *others])

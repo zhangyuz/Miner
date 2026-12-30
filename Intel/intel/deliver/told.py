@@ -25,7 +25,7 @@ tickers：标题主角的代码，只能从这一条列出的代码里选；消�
 _AFTER_HEADLINE = '\t'
 _TICKER = re.compile(r'\$([A-Z][A-Z.]*)')
 _LIST_MARK = re.compile(r'^(?:- |\d+\. )')
-_CODES_OR_ADDRESSES = re.compile(r'^\$|https?://')
+_CODES_OR_ADDRESSES = re.compile(r'^\$[A-Z0-9.-]+(?: \$[A-Z0-9.-]+)*$|https?://')
 
 
 class News(StrEnum):
@@ -59,8 +59,10 @@ def told_lines(mails: Sequence[Alert]) -> list[str]:
 def _news_of(brief: Brief) -> Iterator[str]:
     for section in re.split(r'^【', brief.text, flags=re.MULTILINE):
         if section.startswith((DAY_SUMMARY, TOP_NEWS, HOT_EVENTS)):
-            lines = (_LIST_MARK.sub('', line.strip()) for line in section.splitlines()[1:])
-            yield from (line for line in lines if line and not _CODES_OR_ADDRESSES.search(line))
+            lines = section.split('\n\n')[0].splitlines()[1:]
+            news = (_LIST_MARK.sub('', line.strip()) for line in lines
+                    if line.startswith(' ') or not section.startswith(DAY_SUMMARY))
+            yield from (line for line in news if not _CODES_OR_ADDRESSES.search(line))
 
 
 def all_told(db: Database, mails: Sequence[Alert]) -> list[str]:

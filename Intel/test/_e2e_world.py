@@ -159,7 +159,7 @@ class ReadingLLM(FakeLLM):
             return [{'verdicts': self._verdicts(prompt)}]
         if purpose == 'digest':
             events = re.findall(r'^(\d+)\. .*?：(?:[\d-]{5} )?[\d:]{5} ([^；。\n]*).*((?:\n   #.*)*)', prompt, re.M)
-            return [{'events': [
+            return [{'same': [], 'events': [
                 {'numbers': [n], 'category': '宏观', 'told_line': 0, 'news': '已说过' if said in told else '新事件',
                  'headline_zh': said, 'tickers': [], 'text_zh': '', 'points_zh': []} for n, said, told in events]}]
         if purpose == 'annotate':

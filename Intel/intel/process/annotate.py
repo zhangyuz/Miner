@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from functools import partial
 from itertools import batched
 
+from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
 from intel.contracts import Annotation, Item, MentionSource, RoundResult, TickerMention, utcnow
@@ -92,8 +93,8 @@ def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation, 
     key = {'item_id': item.item_id}
     if tickers != item.tickers:
         set_fields(db, Item, key, tickers=tickers)
-        if item.story_id:
-            refresh_story(db, item.story_id)
+    if item.story_id:
+        refresh_story(db, item.story_id)
     set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), ann_error='')
 
 
@@ -103,10 +104,13 @@ def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[Annotation
         return False
     try:
         ann = to_annotation(answer.value, model=answer.model, now=utcnow())
-    except ValueError as exc:
+        wrong = _not_meant(linker, item, answer.value.wrong_tickers)
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception as exc:  # pylint: disable=broad-exception-caught
         _record_failure(db, item, f'unusable output: {exc}')
         return False
-    _save_annotation(db, linker, item, ann, _not_meant(linker, item, answer.value.wrong_tickers))
+    _save_annotation(db, linker, item, ann, wrong)
     return True
 
 

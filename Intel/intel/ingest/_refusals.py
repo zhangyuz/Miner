@@ -35,3 +35,4 @@ class Refusals:
 
     def answered(self) -> None:
         delete(self._db, StageState, name=self._name)
+        self._row = None

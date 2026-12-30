@@ -189,6 +189,17 @@ class TranscriptTest(YoutubeTestCase):
             self.assertEqual(told({0: blocked, 2: answer, 4: blocked, 6: blocked, 8: blocked}), [8])
         self.assertEqual(told({0: blocked, 20: blocked, 22: blocked, 24: blocked}), [24])
 
+    def test_an_answer_in_the_same_round_ends_the_row_too(self):
+        for video_id in 'ab':
+            add_video(self.db, video_id, 30)
+        blocked, answered = IpBlocked('x'), transcript_api(('字幕', 'zh-Hans', False)).list.return_value
+        for hour, answers in ((0, [blocked]), (3, [answered, blocked]), (6, [blocked])):
+            api = mock.Mock(**{'list.side_effect': answers})
+            result = run_youtube_round(self.db, DEFAULTS, answering(fixture('empty_feed.xml')), api, None,
+                                       lambda: NOW + timedelta(hours=hour))  # pylint: disable=cell-var-from-loop
+            self.assertEqual((api.list.call_count, result.skipped),
+                             (len(answers), [TRANSCRIPTS_BLOCKED_NOTE] if hour == 6 else []))
+
     def test_a_video_with_a_podcast_is_heard_while_youtube_refuses(self):
         add_video(self.db, 'early', 1)
         add_video(self.db, 'late', 3)

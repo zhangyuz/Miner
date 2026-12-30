@@ -17,8 +17,10 @@ _SYMBOL_COLUMN = {'nasdaqlisted.txt': 'Symbol', 'otherlisted.txt': 'ACT Symbol'}
 
 def _listings(file: str, symbol_column: str) -> Iterator[Listing]:
     with urlopen(SYMBOL_DIRECTORY + file, timeout=TIMEOUT_S) as answer:
-        table = answer.read().decode()
-    for row in csv.DictReader(table.splitlines(), delimiter='|'):
+        *rows, end = answer.read().decode().splitlines()
+    if not end.startswith('File Creation Time'):
+        raise ValueError(f'{file} is not complete')
+    for row in csv.DictReader(rows, delimiter='|'):
         symbol = row[symbol_column]
         if row['Test Issue'] == 'N' and symbol.isalpha():
             yield Listing(symbol=symbol, name=row['Security Name'].split(' - ')[0].strip(), etf=row['ETF'] == 'Y')

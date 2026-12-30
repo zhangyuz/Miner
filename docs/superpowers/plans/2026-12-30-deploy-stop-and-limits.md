@@ -9,7 +9,7 @@ Approved by the owner on 2026-12-30 (item 5 of the open list). Risk: high, becau
       Tried with a real worker and beat in a container without a network: the task of 8 seconds finished.
 - [x] **Virtual screen.** browserscraper starts Xvfb itself, because `xvfb-run` does not pass the signal on. Chrome opens
       on it after a start and after a restart. Without a screen the container ends and starts again.
-- [x] A stop while a script still waits for RabbitMQ ends it at once. MongoDB, redis, RabbitMQ and Qdrant get 60 seconds
+- [x] A stop while a script still waits for RabbitMQ ends it within five seconds. MongoDB, redis, RabbitMQ and Qdrant get 60 seconds
       too: the default of this Docker is one second.
 - [x] **Memory.** redis 256 MB (peak 27), rabbitmq 1 GB (peak 332) and maintainer 3 GB (peak 1.5 GB) had no limit; the
       peaks are of four hours without the daily chain and are read again after one. RabbitMQ 3.12 does not see the limit

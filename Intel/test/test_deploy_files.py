@@ -84,7 +84,8 @@ class StopTest(unittest.TestCase):
 
 
 FAKE_COMMANDS = {
-    'nc': 'exit 0', 'sudo': 'cat > /dev/null', 'sleep': 'exec /bin/sleep 0.2', 'Xvfb': 'exec /bin/sleep 60',
+    'nc': 'exit 0', 'sudo': 'cat > /dev/null', 'sleep': 'exec /bin/sleep 0.2',
+    'Xvfb': 'touch .X11-unix/X99; exec /bin/sleep 60',
     'celery': 'echo "$2 on ${DISPLAY:-no screen}" >> log', 'run_until_stopped.sh': 'echo "waits as $$" >> log',
     'run_service_as_prod_uds.sh': 'exit 0'}
 
@@ -97,7 +98,9 @@ class EntryTest(unittest.TestCase):
         for name, body in {**FAKE_COMMANDS, **fakes}.items():
             (self.work / name).write_text(f'#!/bin/bash\n{body}\n')
             (self.work / name).chmod(0o755)
-        (self.work / '.X99-lock').touch()
+        (self.work / '.X11-unix').mkdir()
+        for left_behind in ('.X99-lock', '.X11-unix/X99'):
+            (self.work / left_behind).touch()
         script = (DEPLOY / service / 'docker_entry.sh').read_text(encoding='utf-8')
         (self.work / 'entry').write_text(re.sub('/miner_release|/tmp', folder.name, script))
         entry = subprocess.Popen(['bash', 'entry'], cwd=self.work, start_new_session=True, stderr=subprocess.DEVNULL,
@@ -116,7 +119,7 @@ class EntryTest(unittest.TestCase):
                 entry = self.start(service)
                 self.assertEqual(entry.wait(WATCHDOG_S), 0)
                 self.assertIn(f'worker on {screen}', self.log())
-                self.assertEqual(self.log()[-1], f'waits as {entry.pid}')
+                self.assertIn(f'waits as {entry.pid}', self.log())
         self.assertFalse((self.work / '.X99-lock').exists())
 
     def test_a_container_that_still_waits_for_the_broker_stops_at_once(self):
@@ -127,9 +130,15 @@ class EntryTest(unittest.TestCase):
                 entry.send_signal(signal.SIGTERM)
                 self.assertEqual(entry.wait(WATCHDOG_S), 0)
 
+    def test_once_the_worker_runs_only_the_waiting_script_answers_a_stop(self):
+        for service in CELERY_SERVICES:
+            with self.subTest(service):
+                entry = self.start(service, celery='[ "$2" != worker ] || kill -TERM $PPID')
+                self.assertEqual(entry.wait(WATCHDOG_S), -signal.SIGTERM)
+
     def test_browserscraper_without_a_screen_starts_again(self):
         self.assertNotEqual(self.start('browserscraper', Xvfb='exit 1').wait(WATCHDOG_S), 0)
-        self.assertEqual([line for line in self.log() if line.startswith('waits')], [])
+        self.assertEqual(self.log(), [])
 
 
 ENV_EXAMPLE = DEPLOY / '.env.example'

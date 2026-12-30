@@ -44,9 +44,10 @@ class ListingsTest(IntelDbTestCase):
             Listing(symbol='TSM', name='Taiwan Semiconductor', etf=False)])
         self.assertEqual(build_dictionary(self.db).canonical('$tsm'), 'TSM')
 
-    def test_an_answer_that_is_not_the_table_changes_nothing(self):
-        with self.assertRaises(KeyError):
-            self.collect(nasdaq='<html>\n<body>down</body>')
+    def test_an_answer_that_is_not_the_whole_table_changes_nothing(self):
+        for answer in ('<html>\n<body>down</body>', NASDAQ[:NASDAQ.index('ZXZZT')]):
+            with self.subTest(answer), self.assertRaises(ValueError):
+                self.collect(nasdaq=answer)
         self.assertEqual(find(self.db, Listing, {}), [])
 
 

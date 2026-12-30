@@ -1,7 +1,6 @@
 #!/bin/bash -l
 set -x
 set -e
-trap 'exit 0' TERM INT
 
 MY_DIR=$(realpath $(dirname $0))
 
@@ -42,15 +41,15 @@ SETTINGS
 touch ~/.miner-worker.log
 # Wait for RabbitMQ to be ready before starting worker
 echo "Waiting for RabbitMQ to be ready..."
+trap 'exit 0' TERM INT
 until nc -z rabbitmq 5672; do
     echo "RabbitMQ not ready, waiting 5 seconds..."
     sleep 5
 done
+trap - TERM INT
 echo "RabbitMQ is ready, starting worker..."
 celery --app=maintainer worker --loglevel INFO --detach --logfile ~/.miner-worker.log -Q maintainer --concurrency=2
 touch ~/.miner-beat.log
 celery --app=maintainer beat --loglevel INFO --detach --logfile ~/.miner-beat.log
-
-sleep 5
 
 exec /miner_release/run_until_stopped.sh

@@ -273,6 +273,7 @@ class NarrativeTest(unittest.TestCase):
                                   Block('三', ref='st_3', tickers=('MS',))), numbered=True)
         (section,), _ = retell('h', [events], [], client)
         self.assertEqual([b.tickers for b in section.blocks], [('NYT',), ('GS',), ('MS',)])
+        self.assertIn('\n2. 二 $MS $GS\n', client.requests[0][1])
 
     def test_an_answer_out_of_line_does_no_harm(self):
         long = [{'headline_zh': word * 999, 'effect_zh': '长' * 999} for word in '甲乙丙丁戊己庚辛壬']

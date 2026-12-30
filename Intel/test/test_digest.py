@@ -266,6 +266,15 @@ class WhatTest(DigestTestCase):
         self.assertEqual(listed.splitlines(), ['宏观', '- 14:00 降息 · X 用户', '地缘', '- 13:58 停火 $A $B $C $D · X 用户', '商品',
                                                '- 13:59 金价大跌 · X 用户'])
 
+    def test_an_event_left_out_has_its_newest_report_and_the_codes_its_reports_share(self):
+        story = self.news('先说', at=NOW - 9 * MINUTE, tickers=['XOM', 'FUL'])
+        self.news('后说', 'b', story_id=story, tickers=['XOM'])
+        for n, author in enumerate(('c', 'd', 'e'), 6):
+            self.news('也说', author, at=NOW - n * MINUTE, story_id=story, tickers=['XOM'])
+        self.news('金价跌')
+        self.run_round(llm(line('金价大跌', 2)))
+        self.assertIn('- 后说\n  $XOM\n', self.text())
+
     def test_every_event_of_a_busy_hour_fits_into_the_mail(self):
         self.mailed()
         for hot in range(8):
@@ -317,13 +326,13 @@ class WhatTest(DigestTestCase):
         self.mailed()
         story = self.news('最早', at=SINCE - 9 * MINUTE)
         for n, said in enumerate(('更早', '已经知道', '也知道'), 1):
-            self.news(said, at=SINCE - (4 - n) * MINUTE, story_id=story, tickers=['OLD'])
+            self.news(said, at=SINCE - (3 - n) * MINUTE, story_id=story, tickers=['OLD'])
         self.news('有了进展', 'b', at=NOW - 9 * MINUTE, story_id=story, tickers=['XOM', 'CVX'])
         self.news('刚读到', at=SINCE - 2 * MINUTE, clustered_at=NOW - MINUTE)
         self.news('油价涨', 'a', 'b', at=NOW - 3 * MINUTE)
         self.assertEqual(self.read()[1], [
             '1. 2 家：13:57 油价涨；13:57 油价涨',
-            '2. 2 家 $CVX $XOM：13:51 有了进展。之前：12:59 也知道；12:58 已经知道；12:57 更早', '3. 1 家：12:58 刚读到'])
+            '2. 2 家 $CVX $XOM：13:51 有了进展。之前：13:00 也知道；12:59 已经知道；12:58 更早', '3. 1 家：12:58 刚读到'])
 
     def test_a_brief_does_not_hide_the_news_of_its_hour(self):
         self.mailed(NOW - 3 * HOUR)

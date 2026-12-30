@@ -15,28 +15,28 @@ findings of the last reviews are gone.
 - Three addresses that clean up connections call a function that does not exist.
 
 ## Story 1: the mail compares each event with the headlines most like it
-- [ ] The lines told before are numbered, and each event names the line that told the same matter before it is judged.
-- [ ] The lines most like an event in meaning stand beside it, whatever their language or wording.
-- [ ] Without the language model the mail goes out as today.
+- [x] The lines told before are numbered, and each event names the line that told the same matter before it is judged.
+- [x] The lines most like an event in meaning stand beside it, whatever their language or wording.
+- [x] Without the language model the mail goes out as today.
 - [ ] A replay of the mails of 2026-12-29 with the real model shows the Pentagon report once and loses no news.
 
 ## Story 2: only our own pages use the private parts of the web service
-- [ ] A page of another site is refused by its `Origin` where the browser sends no `Sec-Fetch-Site`.
-- [ ] The addresses of the watchlist and of the connections, and the live connection itself, are guarded as the tasks are.
-- [ ] A request through a tunnel without Cloudflare Access is refused at all of them.
-- [ ] The three cleaning addresses that never worked are gone; the heartbeat cleans every minute anyway.
+- [x] A page of another site is refused by its `Origin` where the browser sends no `Sec-Fetch-Site`.
+- [x] The addresses of the watchlist and of the connections, and the live connection itself, are guarded as the tasks are.
+- [x] A request through a tunnel without Cloudflare Access is refused at all of them.
+- [x] The three cleaning addresses that never worked are gone; the heartbeat cleans every minute anyway.
 
 ## Story 3: the watchlist is in the database
-- [ ] Adding, listing and removing work as before; the list is there after a restart of the service.
-- [ ] A database that does not answer is an error, not an empty list.
+- [x] Adding, listing and removing work as before; the list is there after a restart of the service.
+- [x] A database that does not answer is an error, not an empty list.
 
 ## Story 4: small findings
-- [ ] A video that YouTube always refuses is given up after a week.
-- [ ] An episode in which nobody speaks, or that cannot be read, is fetched three times at most.
-- [ ] While YouTube refuses, videos not worth listening to do not hold up the others; a podcast with odd durations still
+- [x] A video that YouTube always refuses is given up after a week.
+- [x] An episode in which nobody speaks, or that cannot be read, is fetched three times at most.
+- [x] While YouTube refuses, videos not worth listening to do not hold up the others; a podcast with odd durations still
       serves; a podcast address can be removed by command.
-- [ ] The codes most reports of an event name are listed first; the waits of a brief are written down once.
-- [ ] No test of any package can reach the production queue.
+- [x] The codes most reports of an event name are listed first; the waits of a brief are written down once.
+- [x] No test of any package can reach the production queue.
 
 ## Afterwards
 - [ ] Independent review, full suites on Python 3.12, merge, push, update of miner-intel and minerservice.

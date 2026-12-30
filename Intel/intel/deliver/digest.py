@@ -80,6 +80,7 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, h
     insert_new(db, [digest])
     entries = write_entries(client, headlines, events, all_told(db, mails), now)
     news = [e for e in entries if not e.repeated]
+    set_fields(db, Alert, {'alert_id': digest.alert_id}, verdicts=[e.verdict for e in entries])
     if not entries:
         result.skip(NO_TEXT_NOTE)
     if not _worth_a_mail([e.event for e in news], now):

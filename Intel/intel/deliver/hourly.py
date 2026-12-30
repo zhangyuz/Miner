@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from itertools import accumulate
+from itertools import accumulate, chain
 
 from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
@@ -29,7 +29,7 @@ MAX_POINTS = 3
 MAX_SOURCES = 4
 EVENT_CHARS = 3000
 MAX_EARLIER = 3
-MAX_ALIKE = 4
+MAX_ALIKE = 5
 TOLD_CHARS = 40_000
 MAX_ASKED = 100
 MAX_LINE_TICKERS = 4
@@ -55,15 +55,15 @@ _CARDS = ((Level.HOT, '热门', f'1 小时 {HOT_HEAT} 家以上，或 30 分钟 
 _NUMBERS = (('赞', 'likes'), ('转', 'reposts'), ('浏览', 'views'))
 
 SYSTEM = f"""\
-你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单每行是一个事件：编号，报道的家数，\
-涉及的股票代码，“已经发过的”里意思最接近的几行，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件\
-在上一封邮件以前的消息，也算说过的。“已经发过的”是前面的邮件写过的事，每行开头是它的编号。
+你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单里每个事件一行：编号，报道的家数，\
+涉及的股票代码，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件在上一封邮件以前的消息，也算说过的。\
+“已经发过的”是前面的邮件写过的事，以 # 和编号开头；与每个事件意思最接近的几行就列在它的下面。
 
 events：每个编号都要出现，而且只出现一次。
 - numbers：这一条包含的编号。几个编号说的是同一件事或同一件事的后续时合成一条；只是主题相近的不同事件要分开写。
 - category：最合适的一类。
-- told_line：“已经发过的”里说同一件事的那一行的编号。先看“最像”的几行，再看其余各行；换了语言、说法、主语或媒体\
-仍是同一件事，只是主题相近的不算。没有就写 0。
+- told_line：“已经发过的”里说同一件事的那一行的编号。逐行和这个事件比较：换了语言、说法或媒体仍是同一件事；\
+只是主题相近，或者主角、市场、日期不同的，是另一件事，例如东京和悉尼股市的收盘、昨天和今天的行情。没有就写 0。
 - {NEWS_RULE}
 - headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。补充细节和已说过的也要写，\
 写最新一条消息里最关键的事实。
@@ -101,7 +101,16 @@ class Entry:
     tickers: tuple[str, ...]
     text: str = ''
     points: tuple[str, ...] = ()
-    repeated: bool = False
+    news: News | None = None
+    told_by: str = ''
+
+    @property
+    def repeated(self) -> bool:
+        return self.news is not None and (self.news.repeated or self.news is News.EVENT and self.told_by != '')
+
+    @property
+    def verdict(self) -> str:
+        return '\t'.join([self.news or '', self.headline, self.told_by])
 
     @property
     def shown(self) -> bool:
@@ -112,26 +121,29 @@ class Entry:
         return line_of(self.headline, self.tickers, '；'.join(filter(None, [self.text, *self.points])))
 
 
+def _first_sentence(post: Item, limit: int) -> str:
+    return cut(item_text(post).split('。')[0], limit)
+
+
 def _as_annotated(event: HotEvent) -> Entry:
     newest = event.new[-1]
     return Entry(event, _CATEGORY_OF.get(newest.ann.event_type if newest.ann else None, Category.MARKET),
-                 cut(item_text(newest).split('。')[0], HEADLINE_CHARS), shared_tickers(event.new))
+                 _first_sentence(newest, HEADLINE_CHARS), shared_tickers(event.new))
 
 
 def _listed(event: HotEvent) -> list[str]:
     return [t for t, _ in Counter(t for p in event.new for t in sorted(p.tickers)).most_common()]
 
 
-def _written(line: EventLine, event: HotEvent) -> Entry:
+def _written(line: EventLine, event: HotEvent, told: Sequence[str]) -> Entry:
     points = tuple(filter(None, (cut(p, LINE_CHARS) for p in line.points_zh)))[:MAX_POINTS]
     return Entry(event, line.category, cut(line.headline_zh, HEADLINE_CHARS) or _as_annotated(event).headline,
-                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news.repeated)
+                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news,
+                 headline_of(told[line.told_line - 1]) if 0 < line.told_line <= len(told) else '')
 
 
-def _event_line(number: int, event: HotEvent, alike: Sequence[int], now: datetime) -> str:
+def _event_line(number: int, event: HotEvent, now: datetime) -> str:
     about = f'{number}. {event.heat} 家 {tickers_line(_listed(event))}'.rstrip()
-    if alike:
-        about += f'，最像 {" ".join(f"#{place + 1}" for place in alike)}'
     earlier = [p for p in event.posts if p.clustered_at <= event.since][-MAX_EARLIER:]
     return (cut(f'{about}：{reports_line(reversed(event.new), now)}', EVENT_CHARS)
             + (f'。之前：{reports_line(reversed(earlier), now)}' if earlier else ''))
@@ -143,8 +155,9 @@ def _latest(told: Sequence[str]) -> Sequence[str]:
 
 
 def _most_alike(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> list[list[int]]:
+    reports = [[_first_sentence(post, LINE_CHARS) for post in event.new] for event in events]
     try:
-        return headlines.most_alike([_as_annotated(e).headline for e in events], list(map(headline_of, told)), MAX_ALIKE)
+        return headlines.most_alike(reports, list(map(headline_of, told)), MAX_ALIKE)
     except SoftTimeLimitExceeded:
         raise
     except Exception:  # pylint: disable=broad-exception-caught
@@ -153,22 +166,24 @@ def _most_alike(headlines: Headlines, events: Sequence[HotEvent], told: Sequence
 
 
 def _request(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str], now: datetime) -> str:
-    before = [f'#{n} {as_text(line)}' for n, line in enumerate(told, 1)] or ['无']
-    news = (_event_line(n, e, alike, now) for n, (e, alike) in
-            enumerate(zip(events, _most_alike(headlines, events, told)), 1))
-    return '\n'.join(['已经发过的：', *before, '', '新闻清单：', *news])
+    numbered = [f'#{n} {as_text(line)}' for n, line in enumerate(told, 1)]
+    alike = _most_alike(headlines, events, told)
+    before = [] if any(alike) else ['已经发过的：', *(numbered or ['无']), '']
+    news = ([_event_line(n, event, now), *(f'   {numbered[place]}' for place in places)]
+            for n, (event, places) in enumerate(zip(events, alike), 1))
+    return '\n'.join([*before, '新闻清单：', *chain.from_iterable(news)])
 
 
 def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
                   now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer."""
-    asked, others = events[:MAX_ASKED], events[MAX_ASKED:]
-    answer = ask(client, 'digest', HourOut, _request(headlines, asked, _latest(told), now), SYSTEM)
+    asked, others, told = events[:MAX_ASKED], events[MAX_ASKED:], _latest(told)
+    answer = ask(client, 'digest', HourOut, _request(headlines, asked, told, now), SYSTEM)
     left, entries = dict(enumerate(asked, 1)), []
     for line in answer.events if answer else []:
         numbers = [n for n in dict.fromkeys(line.numbers) if n in left]
         if numbers:
-            entries.append(_written(line, joined([left.pop(n) for n in numbers])))
+            entries.append(_written(line, joined([left.pop(n) for n in numbers]), told))
     if not entries:
         return []
     entries += map(_as_annotated, [*left.values(), *others])

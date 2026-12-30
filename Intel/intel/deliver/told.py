@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from enum import StrEnum
 
 from pymongo.database import Database
 
 from intel.contracts import Alert, AlertKind, Brief
 from intel.deliver.mailing import LOG_CHANNEL
-from intel.deliver.render import Block, cut, repeats, tickers_line
+from intel.deliver.render import Block, repeats, tickers_line
 from intel.store import get
 
-BRIEF_CHARS = 6000
+DAY_SUMMARY, TOP_NEWS, HOT_EVENTS = '今日总结', '先看这', '热门事件'
 SAME_EVENT_OVERLAP = 0.5
 NEWS_MAILS = (AlertKind.BREAKING, AlertKind.BRIEF, AlertKind.DIGEST)
 NEWS_RULE = """\
@@ -24,6 +24,8 @@ SUBJECT_RULE = """\
 tickers：标题主角的代码，只能从这一条列出的代码里选；消息来源和顺带提到的公司不算，没有就为空列表。"""
 _AFTER_HEADLINE = '\t'
 _TICKER = re.compile(r'\$([A-Z][A-Z.]*)')
+_LIST_MARK = re.compile(r'^(?:- |\d+\. )')
+_CODES_OR_ADDRESSES = re.compile(r'^\$|https?://')
 
 
 class News(StrEnum):
@@ -54,9 +56,15 @@ def told_lines(mails: Sequence[Alert]) -> list[str]:
     return [line for m in mails if m.kind != AlertKind.BRIEF for line in m.body.splitlines()]
 
 
+def _news_of(brief: Brief) -> Iterator[str]:
+    for section in re.split(r'^【', brief.text, flags=re.MULTILINE):
+        if section.startswith((DAY_SUMMARY, TOP_NEWS, HOT_EVENTS)):
+            lines = (_LIST_MARK.sub('', line.strip()) for line in section.splitlines()[1:])
+            yield from (line for line in lines if line and not _CODES_OR_ADDRESSES.search(line))
+
+
 def all_told(db: Database, mails: Sequence[Alert]) -> list[str]:
-    of_briefs = (line.strip() for b in told_briefs(db, mails) for line in b.text[:BRIEF_CHARS].splitlines())
-    return [*told_lines(mails), *filter(None, of_briefs)]
+    return [*told_lines(mails), *(line for brief in told_briefs(db, mails) for line in _news_of(brief))]
 
 
 def of_subject(named: Iterable[str], listed: Sequence[str]) -> tuple[str, ...]:

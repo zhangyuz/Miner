@@ -19,6 +19,7 @@ findings of the last reviews are gone.
 - [x] The lines most like an event in meaning stand beside it, whatever their language or wording.
 - [x] Without the language model the mail goes out as today.
 - [ ] A replay of the mails of 2026-12-29 with the real model shows the Pentagon report once and loses no news.
+  Not done: the mails of 2026-12-30 were replayed instead, in `2026-12-30-intel-told-twice.md`.
 
 ## Story 2: only our own pages use the private parts of the web service
 - [x] A page of another site is refused by its `Origin` where the browser sends no `Sec-Fetch-Site`.
@@ -39,4 +40,4 @@ findings of the last reviews are gone.
 - [x] No test of any package can reach the production queue.
 
 ## Afterwards
-- [ ] Independent review, full suites on Python 3.12, merge, push, update of miner-intel and minerservice.
+- [x] Independent review, full suites on Python 3.12, merge, push, update of miner-intel and minerservice.

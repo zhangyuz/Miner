@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from functools import partial
@@ -17,8 +17,8 @@ from intel.llm.schemas import AnnotationOut, to_annotation
 from intel.process import ticker_data
 from intel.process.linked_pages import with_linked_pages
 from intel.process.stories import refresh_story
-from intel.process.tickers import MIN_UNIVERSE, Linker
-from intel.store import add_to_set, find, set_fields
+from intel.process.tickers import MIN_UNIVERSE, Linker, words_of
+from intel.store import find, set_fields
 
 log = logging.getLogger(__name__)
 
@@ -69,8 +69,9 @@ def _eligible(now: datetime) -> dict:
             '$or': [{'text': {'$regex': r'\S'}}, {'title': {'$regex': r'\S'}}]}
 
 
-def _ask(client: LLMClient, item: Item) -> LlmResult[AnnotationOut]:
-    return client.generate('annotate', AnnotationOut, annotate_user(annotation_input(item)), system=ANNOTATE_SYSTEM)
+def _ask(client: LLMClient, company_of: Mapping[str, str], item: Item) -> LlmResult[AnnotationOut]:
+    return client.generate('annotate', AnnotationOut, annotate_user(annotation_input(item), company_of),
+                           system=ANNOTATE_SYSTEM)
 
 
 def _record_failure(db: Database, item: Item, error: str) -> None:
@@ -80,11 +81,17 @@ def _record_failure(db: Database, item: Item, error: str) -> None:
         log.warning('annotate: %s gave up after %d attempts: %s', item.item_id, attempts, error)
 
 
-def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation) -> None:
-    mentions = validate_tickers(ann, linker, item.tickers)
+def _not_meant(linker: Linker, item: Item, wrong_tickers: Collection[str]) -> set[str]:
+    wrong = {linker.canonical(symbol) for symbol in wrong_tickers} & set(item.tickers)
+    return wrong & linker.guessed(words_of(item)) if wrong else wrong
+
+
+def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation, wrong: Collection[str]) -> None:
+    mentions = [m for m in validate_tickers(ann, linker, item.tickers) if m.symbol not in wrong]
+    tickers = list(dict.fromkeys([*(t for t in item.tickers if t not in wrong), *(m.symbol for m in mentions)]))
     key = {'item_id': item.item_id}
-    if mentions:
-        add_to_set(db, Item, key, tickers=[m.symbol for m in mentions])
+    if tickers != item.tickers:
+        set_fields(db, Item, key, tickers=tickers)
         if item.story_id:
             refresh_story(db, item.story_id)
     set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), ann_error='')
@@ -99,7 +106,7 @@ def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[Annotation
     except ValueError as exc:
         _record_failure(db, item, f'unusable output: {exc}')
         return False
-    _save_annotation(db, linker, item, ann)
+    _save_annotation(db, linker, item, ann, _not_meant(linker, item, answer.value.wrong_tickers))
     return True
 
 
@@ -124,7 +131,7 @@ def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> Round
             if time.monotonic() >= end:
                 result.skip(SLOW_NOTE)
                 break
-            answers = list(pool.map(partial(_ask, client), items))
+            answers = list(pool.map(partial(_ask, client, linker.company_of), items))
             answered = answered or any(a.answered for a in answers)
             for item, answer in zip(items, answers, strict=True):
                 if answer.answered or (answer.outcome is Outcome.FAILED and answered):

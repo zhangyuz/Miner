@@ -26,6 +26,7 @@ class AnnotationOut(Answer):
     summary_zh: str = Field(description='Simplified Chinese, at most 200 characters, never empty')
     entities: list[str] = Field(description='at most 8 short names, no duplicates')
     tickers: list[TickerHint]
+    wrong_tickers: list[str] = Field(description='detected tickers that do not belong on the item')
 
 
 def _dedupe(values: list[str]) -> list[str]:

@@ -433,6 +433,7 @@ class Alert(Contract):
     mailed_to: list[str] = []
     subject: str = ''
     body: str = ''
+    verdicts: list[str] = []
     parts_sent: int = 0
     updates: list[AlertUpdate] = []
     last_error: str = ''

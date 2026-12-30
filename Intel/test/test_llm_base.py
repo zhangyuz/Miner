@@ -16,7 +16,7 @@ def _out(**kw):
                   tickers=[{'symbol': '$nvda', 'stance': 'bullish'},
                            {'symbol': 'NVDA', 'stance': None},
                            {'symbol': 'not a ticker', 'stance': None},
-                           {'symbol': 'AMD', 'stance': 'neutral'}])
+                           {'symbol': 'AMD', 'stance': 'neutral'}], wrong_tickers=[])
     fields.update(kw)
     return schemas.AnnotationOut.model_validate(fields)
 

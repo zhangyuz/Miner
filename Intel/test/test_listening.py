@@ -137,12 +137,15 @@ class ListenTest(YoutubeTestCase):
         self.listen(hours=0.5)
         self.assertEqual(len(self.downloaded), 2)
 
-    def test_while_youtube_refuses_subtitles_its_audio_is_left_alone(self):
-        self.add('one')
-        self.add('blocked', status=PENDING)
+    def test_while_youtube_refuses_subtitles_the_videos_to_be_heard_wait(self):
+        self.add('one', status=PENDING)
+        self.round(NOTHING_FOUND)
+        self.add('refused', status=PENDING)
         self.round(IpBlocked('x'))
         self.listen(hours=1.99)
-        self.assertEqual((self.downloaded, self.video('one').status), ([], PENDING))
+        self.assertEqual((self.downloaded, self.video('one').status), ([], TO_LISTEN))
+        self.listen(hours=2)
+        self.assertEqual((self.downloaded, self.video('one').status), (['one'], YoutubeStatus.TRANSCRIBED))
 
     def test_while_only_the_audio_is_refused_subtitles_are_asked_for(self):
         self.add('one')

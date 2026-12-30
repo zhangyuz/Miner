@@ -179,10 +179,10 @@ def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: Audi
     channels = {channel_id_of(source): source for source in enabled_sources(db, SourceKind.YOUTUBE)}
     waiting = find(db, YoutubeVideo, {'status': YoutubeStatus.TO_LISTEN.value, 'channel_id': {'$in': list(channels)}},
                    sort=[('last_attempt_at', 1), ('published_at', -1)])
-    ready = [video for video in waiting
-             if worth_listening(settings, video, now) and audio.may_exist(channels[video.channel_id])]
+    worth = [video for video in waiting if worth_listening(settings, video, now)]
+    ready = [video for video in worth if audio.may_exist(channels[video.channel_id])]
     for video in waiting:
-        if video not in ready:
+        if video not in (ready if refusals.paused else worth):
             _hand_back(db, video)
     if ready:
         try:

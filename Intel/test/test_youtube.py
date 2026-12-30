@@ -196,7 +196,8 @@ class TranscriptTest(YoutubeTestCase):
         for answer in (NOTHING_FOUND, ValueError('parse')):
             self.assertEqual(told({0: blocked, 2: answer, 4: blocked, 6: blocked, 8: blocked}), [8])
         self.assertEqual(told({0: blocked, 20: blocked, 22: blocked, 24: blocked}), [24])
-        self.assertEqual(told({0: blocked, 3.5: blocked, 6: blocked}), [])
+        self.assertEqual(told({0: blocked, 3.4: blocked}), [3.4])
+        self.assertEqual(told({0: blocked, 4: blocked, 6.5: blocked}), [])
 
     def test_an_answer_in_the_same_round_ends_the_row_too(self):
         for video_id in 'ab':

@@ -23,7 +23,7 @@ from intel.ingest.listening import (AUDIO_BLOCKED_NOTE, LISTEN_FAILED_NOTE, SAMP
 from intel.ingest.youtube import (GIVE_UP_HOURS, MAX_LISTEN_ATTEMPTS, MAX_LISTEN_MINUTES, MIN_ATTEMPTS, Transcript,
                                   YoutubeUnavailable)
 
-from test_youtube import CHANNEL, NOTHING_FOUND, NOW, ZH, YoutubeTestCase, add_video
+from test_youtube import CHANNEL, NOTHING_FOUND, NOW, WITHOUT_SPEECH, ZH, YoutubeTestCase, add_video
 
 PENDING, TO_LISTEN = YoutubeStatus.PENDING, YoutubeStatus.TO_LISTEN
 
@@ -40,14 +40,16 @@ class ListenTest(YoutubeTestCase):
     def add(self, video_id, hours=4, **fields):
         add_video(self.db, video_id, hours, **{'status': TO_LISTEN, **fields})
 
-    def listen(self, download=None, recognize=None, text='核电是新的 AI 交易', hours=0.0, episode=None):
-        def fetch_episode(_video, source, folder):
+    def listen(self, download=None, recognize=None, text='核电是新的 AI 交易', hours=0.0, episode=None,
+               settings=DEFAULTS):
+        def fetch_episode(_db, _video, source, folder):
             if episode and source.podcast_url:
                 (folder / 'episode').write_bytes(episode)
                 return folder / 'episode'
             return None
 
         def fetch(video_id, folder):
+            self.assertEqual(list(folder.iterdir()), [])
             self.downloaded.append(video_id)
             (folder / 'audio.m4a').write_bytes(b'sound')
             if download:
@@ -56,10 +58,14 @@ class ListenTest(YoutubeTestCase):
 
         def hear_it(audio, languages):
             self.heard.append((audio.read_bytes(), languages))
+            if self.heard[-1][0] == b'<html>':
+                raise ValueError('no audio')
+            if self.heard[-1][0] == b'music':
+                return Transcript(' ', '', True)
             if recognize:
                 raise recognize
             return Transcript(text, 'zh', True)
-        return run_listening_round(self.db, DEFAULTS, fetch, lambda: hear_it, NOW + timedelta(hours=hours),
+        return run_listening_round(self.db, settings, fetch, lambda: hear_it, NOW + timedelta(hours=hours),
                                    fetch_episode)
 
     def test_what_was_heard_becomes_the_transcript_and_the_item(self):
@@ -138,6 +144,19 @@ class ListenTest(YoutubeTestCase):
         self.listen(hours=1.99)
         self.assertEqual((self.downloaded, self.video('one').status), ([], PENDING))
 
+    def test_while_only_the_audio_is_refused_subtitles_are_asked_for(self):
+        self.add('one')
+        self.listen(download=AudioRefused('HTTP Error 403'))
+        self.assertEqual(self.round(hours=1).saved, 1)
+
+    def test_a_video_not_worth_listening_goes_back(self):
+        self.add('tried', listen_attempts=MAX_LISTEN_ATTEMPTS)
+        self.listen()
+        self.add('switched off')
+        self.listen(settings=WITHOUT_SPEECH)
+        self.assertEqual((self.downloaded, [self.video(v).status for v in ('tried', 'switched off')]),
+                         ([], [PENDING, PENDING]))
+
     def test_a_failure_is_told_once_it_has_lasted_for_three_hours(self):
         def told(failures: dict) -> list[float]:
             self.db.intel_state.delete_many({})
@@ -168,6 +187,22 @@ class ListenTest(YoutubeTestCase):
         self.assertEqual((self.downloaded, waiting.status, waiting.listen_attempts), (['refused'], PENDING, 0))
         self.add('no episode either')
         self.assertEqual((self.listen(hours=2).saved, self.downloaded[1:]), (1, ['no episode either']))
+
+    def test_where_the_episode_says_nothing_youtube_is_heard(self):
+        sources.add_source(self.db, 'youtube', CHANNEL, podcast_url='https://pod.example/rss')
+        for episode in (b'<html>', b'music'):
+            with self.subTest(episode):
+                self.db.intel_youtube.delete_many({})
+                self.db.intel_state.delete_many({})
+                self.add('one')
+                self.add('blocked', status=PENDING)
+                self.round(IpBlocked('x'))
+                self.listen(episode=episode)
+                self.assertEqual((self.video('one').status, self.video('one').listen_attempts), (PENDING, 0))
+                self.add('two')
+                self.listen(episode=episode, hours=2)
+                self.assertEqual((self.video('two').status, [audio for audio, _ in self.heard[-2:]]),
+                                 (YoutubeStatus.TRANSCRIBED, [episode, b'sound']))
 
     def test_a_model_that_does_not_load_fails_the_round(self):
         self.add('one')

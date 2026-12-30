@@ -323,7 +323,10 @@ def transcribe_pending(db: Database, settings: IntelSettings, sources: list[Sour
                 last_attempt_at=now, last_error='')
         except _REFUSED + _UNREACHABLE as exc:
             log.warning('youtube transcripts back off at %s: %r', video.video_id, exc)
-            if refusals.failed(refused=isinstance(exc, _REFUSED)):
+            refused = isinstance(exc, _REFUSED)
+            if refused:
+                set_fields(db, YoutubeVideo, {'video_id': video.video_id}, last_attempt_at=now)
+            if refusals.failed(refused):
                 result.skip(TRANSCRIPTS_BLOCKED_NOTE)
             break
         except SoftTimeLimitExceeded:

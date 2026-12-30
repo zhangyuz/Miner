@@ -55,7 +55,7 @@ class UnfitAudio(Exception):
 
 
 AudioFetch = Callable[[str, Path], Path]
-EpisodeFetch = Callable[[YoutubeVideo, Source, Path], Path | None]
+EpisodeFetch = Callable[[Database, YoutubeVideo, Source, Path], Path | None]
 Recognize = Callable[[Path, list[str]], Transcript]
 
 
@@ -135,6 +135,7 @@ def _empty_folder(path: str) -> Iterator[Path]:
 @dataclass
 class _Audio:
     """The podcast of the channel first, then YouTube unless it refuses us."""
+    db: Database
     fetch_episode: EpisodeFetch
     fetch_audio: AudioFetch
     refusals: Refusals
@@ -143,15 +144,30 @@ class _Audio:
     def may_exist(self, source: Source) -> bool:
         return not self.paused or bool(source.podcast_url)
 
-    def fetch(self, video: YoutubeVideo, source: Source, folder: Path) -> Path:
-        episode = self.fetch_episode(video, source, folder)
-        if episode:
-            return episode
+    def hear(self, video: YoutubeVideo, source: Source, folder: Path, recognize: Recognize) -> Transcript:
+        languages = resolve_languages(source.languages)
+        episode = self.fetch_episode(self.db, video, source, folder)
+        heard = episode and _hear_episode(episode, languages, recognize)
+        if heard:
+            return heard
         if self.paused:
             raise NotRecordedYet('not in the podcast, and YouTube refuses')
         audio = self.fetch_audio(video.video_id, folder)
         self.refusals.answered()
-        return audio
+        return recognize(audio, languages)
+
+
+def _hear_episode(episode: Path, languages: list[str], recognize: Recognize) -> Transcript | None:
+    try:
+        heard = recognize(episode, languages)
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception:  # pylint: disable=broad-exception-caught
+        log.exception('the episode of a podcast could not be heard')
+        return None
+    finally:
+        episode.unlink()
+    return heard if heard.text.strip() else None
 
 
 def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: AudioFetch = download_audio,
@@ -159,7 +175,7 @@ def run_listening_round(db: Database, settings: IntelSettings, fetch_audio: Audi
                         fetch_episode: EpisodeFetch = episode_audio) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
     refusals = Refusals(db, AUDIO, now)
-    audio = _Audio(fetch_episode, fetch_audio, refusals, refusals.paused or Refusals(db, SUBTITLES, now).paused)
+    audio = _Audio(db, fetch_episode, fetch_audio, refusals, refusals.paused or Refusals(db, SUBTITLES, now).paused)
     channels = {channel_id_of(source): source for source in enabled_sources(db, SourceKind.YOUTUBE)}
     waiting = find(db, YoutubeVideo, {'status': YoutubeStatus.TO_LISTEN.value, 'channel_id': {'$in': list(channels)}},
                    sort=[('last_attempt_at', 1), ('published_at', -1)])
@@ -193,7 +209,7 @@ def _listen(db: Database, video: YoutubeVideo, source: Source, audio: _Audio,
                last_attempt_at=now)
     try:
         with _empty_folder(AUDIO_DIR) as folder:
-            heard = recognize(audio.fetch(video, source, folder), resolve_languages(source.languages))
+            heard = audio.hear(video, source, folder, recognize)
         if not heard.text.strip():
             raise UnfitAudio('nobody speaks')
         result.saved += finish_video(db, video, source, status=YoutubeStatus.TRANSCRIBED, last_error='',

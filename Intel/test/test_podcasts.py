@@ -18,7 +18,9 @@ from intel.ingest import podcasts
 from intel.ingest._downloads import Refused
 from intel.ingest.podcasts import episode_audio, episode_url
 from intel.ingest.youtube import MAX_LISTEN_MINUTES
+from intel.store import insert_new
 
+from _intel_testdb import IntelDbTestCase
 from test_pages import Site, SiteTestCase
 
 NOW = datetime(2026, 12, 29, 0, 35)
@@ -43,8 +45,8 @@ def feed(*episodes: str) -> bytes:
 
 
 class EpisodeTest(unittest.TestCase):
-    def found(self, *episodes, title=TITLE) -> str | None:
-        return episode_url(video(title), feed(*episodes))
+    def found(self, *episodes, title=TITLE, others=()) -> str | None:
+        return episode_url(video(title), list(others), feed(*episodes))
 
     def test_the_episode_with_a_like_title_is_found(self):
         self.assertEqual(self.found(episode(OTHER, url='https://pod.example/b.mp3'), episode()),
@@ -57,11 +59,15 @@ class EpisodeTest(unittest.TestCase):
             with self.subTest(of_video):
                 self.assertIsNotNone(self.found(episode(of_episode), title=of_video))
 
-    def test_the_most_alike_of_two_is_taken(self):
-        first, second = '英伟达危机深度分析（上）', '英伟达危机深度分析（下）'
-        both = [episode(second, 24, url='https://pod.example/2'), episode(first, url='https://pod.example/1')]
-        self.assertEqual((self.found(*both, title=first), self.found(*both, title=second)),
-                         ('https://pod.example/1', 'https://pod.example/2'))
+    def test_an_episode_belongs_to_the_video_most_like_it(self):
+        for first, second in (('英伟达危机深度分析（上）', '英伟达危机深度分析（下）'),
+                              ('AI 泡沫（一）', 'AI 泡沫（二）'), ('美股收盘复盘 12月28日', '美股收盘复盘 12月29日')):
+            one, two = episode(first, url='https://pod.example/1'), episode(second, 24, url='https://pod.example/2')
+            with self.subTest(first):
+                self.assertEqual(self.found(two, one, title=first, others=[second]), 'https://pod.example/1')
+                self.assertEqual(self.found(two, one, title=second, others=[first]), 'https://pod.example/2')
+                self.assertIsNone(self.found(one, title=second, others=[first, OTHER]))
+        self.assertIsNone(self.found(episode('每日复盘'), title='每日复盘', others=['每日复盘 #spy']))
 
     def test_what_is_no_episode_of_a_video(self):
         for name, given in (('another title', episode(OTHER)), ('nothing published', ''),
@@ -78,8 +84,9 @@ class EpisodeTest(unittest.TestCase):
         self.assertIsNone(self.found(episode('#qqq'), title='#spy'))
 
 
-class EpisodeAudioTest(SiteTestCase, unittest.TestCase):
+class EpisodeAudioTest(SiteTestCase, IntelDbTestCase):
     def setUp(self):
+        super().setUp()
         self.start_site()
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
@@ -89,7 +96,7 @@ class EpisodeAudioTest(SiteTestCase, unittest.TestCase):
         source = Source(key='yt:UC', kind='youtube', name='频道', podcast_url=podcast_url, added_at=NOW)
         answer = feed(episode(url=self.site + path)) if answer is None else answer
         self.fetch = mock.Mock(side_effect=[answer])
-        got = episode_audio(video(), source, self.folder, self.fetch)
+        got = episode_audio(self.db, video(), source, self.folder, self.fetch)
         return got and got.read_bytes()
 
     def test_the_episode_is_written_to_the_folder(self):
@@ -103,6 +110,15 @@ class EpisodeAudioTest(SiteTestCase, unittest.TestCase):
         self.fetch.assert_not_called()
         self.assertIsNone(self.audio(answer=feed(episode(OTHER))))
         self.assertEqual(self.paths(), [])
+
+    def test_other_videos_of_the_channel_near_it_are_compared(self):
+        self.serve('/a.mp3', b'sound')
+        for hours, channel, heard in ((-53, 'UC', False), (53, 'UC', False), (-55, 'UC', True), (0, 'UC2', True)):
+            with self.subTest(hours, channel=channel):
+                self.db.intel_youtube.delete_many({})
+                insert_new(self.db, [video(), video().model_copy(update={
+                    'video_id': 'twin', 'channel_id': channel, 'published_at': NOW + timedelta(hours=hours)})])
+                self.assertEqual(self.audio() is not None, heard)
 
     def test_a_podcast_that_fails_leaves_nothing_behind(self):
         self.serve('/large', b'x' * 2000)

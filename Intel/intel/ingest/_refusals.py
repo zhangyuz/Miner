@@ -9,7 +9,7 @@ from intel.store import delete, get, upsert
 
 PAUSE = timedelta(hours=2)
 WORTH_TELLING = timedelta(hours=3)
-SAME_ROW = timedelta(hours=6)
+SAME_ROW = timedelta(hours=3)
 
 SUBTITLES, AUDIO = 'subtitles', 'audio'
 

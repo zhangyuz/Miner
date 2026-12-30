@@ -10,12 +10,14 @@ from typing import Any
 
 import feedparser
 from celery.exceptions import SoftTimeLimitExceeded
+from pymongo.database import Database
 
 from intel.contracts import Source, YoutubeVideo
 from intel.fetch import fetch
 from intel.ingest._public_web import save_public
 from intel.ingest.entries import entry_time
 from intel.ingest.youtube import MAX_LISTEN_MINUTES
+from intel.store import find
 
 log = logging.getLogger(__name__)
 
@@ -47,21 +49,35 @@ def _may_be(entry: Any, video: YoutubeVideo) -> bool:
                 and _seconds(entry.get('itunes_duration', '')) <= MAX_LISTEN_MINUTES * 60)
 
 
-def episode_url(video: YoutubeVideo, feed: bytes) -> str | None:
-    title = _plain(video.title)
-    alike = [(SequenceMatcher(None, title, _plain(entry.get('title', '')), autojunk=False).ratio(), _address(entry))
-             for entry in feedparser.parse(feed).entries if title and _may_be(entry, video)]
-    likeness, url = max(alike, default=(0.0, ''))
-    return url if likeness >= SAME_TITLE else None
+def _likeness(title: str, of_episode: str) -> float:
+    title = _plain(title)
+    return SequenceMatcher(None, title, _plain(of_episode), autojunk=False).ratio() if title else 0.0
 
 
-def episode_audio(video: YoutubeVideo, source: Source, folder: Path,
+def episode_url(video: YoutubeVideo, other_titles: list[str], feed: bytes) -> str | None:
+    """An episode belongs to the video most like it: the first part is out while the second is still missing."""
+    alike = [(_likeness(video.title, title), title, _address(entry)) for entry in feedparser.parse(feed).entries
+             if _may_be(entry, video) and (title := entry.get('title', ''))]
+    likeness, title, url = max(alike, default=(0.0, '', ''))
+    if likeness < SAME_TITLE or any(_likeness(other, title) >= likeness for other in other_titles):
+        return None
+    return url
+
+
+def _titles_near(db: Database, video: YoutubeVideo) -> list[str]:
+    near = EARLIER + LATER
+    return [other.title for other in find(db, YoutubeVideo, {
+        'channel_id': video.channel_id, 'video_id': {'$ne': video.video_id},
+        'published_at': {'$gte': video.published_at - near, '$lte': video.published_at + near}}, omit=('transcript',))]
+
+
+def episode_audio(db: Database, video: YoutubeVideo, source: Source, folder: Path,
                   read_feed: Callable[[str, int], bytes] = fetch) -> Path | None:
     if not source.podcast_url:
         return None
     audio = folder / 'episode'
     try:
-        url = episode_url(video, read_feed(source.podcast_url, MAX_FEED_BYTES))
+        url = episode_url(video, _titles_near(db, video), read_feed(source.podcast_url, MAX_FEED_BYTES))
         if url is None:
             return None
         save_public(url, audio, MAX_EPISODE_BYTES, EPISODE_DEADLINE_S)
@@ -71,5 +87,5 @@ def episode_audio(video: YoutubeVideo, source: Source, folder: Path,
         log.exception('the podcast of %s has no audio for %s', source.name, video.video_id)
         audio.unlink(missing_ok=True)
         return None
-    log.info('youtube %s: heard from its podcast', video.video_id)
+    log.info('youtube %s: its podcast has the audio', video.video_id)
     return audio

@@ -160,8 +160,6 @@ class TranscriptTest(YoutubeTestCase):
                 self.assertLessEqual(asked[-1] - minutes / 60, 3.5)
 
     def test_a_block_or_an_outage_stops_the_round_and_costs_no_attempt(self):
-        add_video(self.db, 'a', 30)
-        add_video(self.db, 'b', 31)
         for refused, answer, fallback in (
                 (True, IpBlocked('x'), None), (True, RequestBlocked('x'), None),
                 (True, NOTHING_FOUND, SubtitlesBlocked('not a bot')), (False, request_failed(503), None),
@@ -169,10 +167,20 @@ class TranscriptTest(YoutubeTestCase):
                 (False, NOTHING_FOUND, YoutubeUnavailable('503'))):
             with self.subTest(answer=answer, fallback=fallback):
                 self.db.intel_state.delete_many({})
+                self.db.intel_youtube.delete_many({})
+                add_video(self.db, 'a', 30)
+                add_video(self.db, 'b', 31)
                 asked = self.asked(answer, (0, 0.5, 1.5, 2), fallback=fallback)
                 self.assertEqual(asked, [0, 2] if refused else [0, 0.5, 1.5, 2])
                 self.api.list.assert_called_once()
                 self.assertEqual([self.video(v).attempts for v in 'ab'], [0, 0])
+
+    def test_a_video_that_is_always_refused_lets_the_others_pass(self):
+        for number in range(3):
+            add_video(self.db, f'video {number}', 30 + number)
+        for hour in range(0, 6, 2):
+            self.round(IpBlocked('x'), hours=hour)
+            self.api.list.assert_called_once_with(f'video {hour // 2}')
 
     def test_a_failure_is_told_once_it_has_lasted_for_three_hours(self):
         def told(answers: dict) -> list[float]:
@@ -188,6 +196,7 @@ class TranscriptTest(YoutubeTestCase):
         for answer in (NOTHING_FOUND, ValueError('parse')):
             self.assertEqual(told({0: blocked, 2: answer, 4: blocked, 6: blocked, 8: blocked}), [8])
         self.assertEqual(told({0: blocked, 20: blocked, 22: blocked, 24: blocked}), [24])
+        self.assertEqual(told({0: blocked, 3.5: blocked, 6: blocked}), [])
 
     def test_an_answer_in_the_same_round_ends_the_row_too(self):
         for video_id in 'ab':

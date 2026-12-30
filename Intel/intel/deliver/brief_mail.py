@@ -8,7 +8,7 @@ from typing import Literal
 from detonator import send_html_email
 from pymongo.database import Database
 
-from intel.config import LAST_EVENING_RUN, IntelSettings
+from intel.config import BRIEF_RETRIES, LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcnow
 from intel.deliver.brief import collect, told_before
 from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
@@ -25,8 +25,7 @@ log = logging.getLogger(__name__)
 
 BriefKind = Literal['premarket', 'close']
 
-RETRY_MINUTES = (30, 60)
-LATE_BY = timedelta(minutes=RETRY_MINUTES[-1] + 60)
+LATE_BY = BRIEF_RETRIES[-1] + timedelta(hours=1)
 
 NARRATIVE_NOTE = 'email: no short headlines from the LLM; the collected texts are used'
 OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'

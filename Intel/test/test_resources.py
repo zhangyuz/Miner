@@ -40,6 +40,10 @@ class ResourcesTest(unittest.TestCase):
         with patch.object(res.os, 'getpid', return_value=-1):
             self.assertIsNot(res.embedder(object), first)
 
+    def test_the_told_headlines_stay_known_between_rounds(self):
+        with patch.object(res, 'embedder', return_value='model'):
+            self.assertIs(res.headlines(), res.headlines())
+
     def test_a_store_that_does_not_answer_is_closed_and_not_kept(self):
         broken, good = Store(broken=True), Store()
         with self.assertRaises(ConnectionError):

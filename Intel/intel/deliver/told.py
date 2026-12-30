@@ -15,7 +15,7 @@ BRIEF_CHARS = 6000
 SAME_EVENT_OVERLAP = 0.5
 NEWS_MAILS = (AlertKind.BREAKING, AlertKind.BRIEF, AlertKind.DIGEST)
 NEWS_RULE = """\
-news：把这一条和“已经发过的”以及它的“之前”比较，选一种：
+news：把这一条和“已经发过的”比较，选一种：
   新事件：那里没有说过这件事。
   新进展：说过这件事，但有了那里没有的决定、行动、表态或结果，或者原来的数字变了；标题和内容只写新的事实。
   补充细节：说过这件事，只多了名称、数字、背景或解读。
@@ -54,9 +54,9 @@ def told_lines(mails: Sequence[Alert]) -> list[str]:
     return [line for m in mails if m.kind != AlertKind.BRIEF for line in m.body.splitlines()]
 
 
-def told_text(db: Database, mails: Sequence[Alert]) -> str:
-    lines = (line.replace(_AFTER_HEADLINE, '：') for line in told_lines(mails))
-    return '\n'.join([*lines, *(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails))])
+def all_told(db: Database, mails: Sequence[Alert]) -> list[str]:
+    of_briefs = (cut(line, BRIEF_CHARS) for b in told_briefs(db, mails) for line in b.text[:BRIEF_CHARS].splitlines())
+    return [*told_lines(mails), *filter(None, of_briefs)]
 
 
 def of_subject(named: Iterable[str], listed: Sequence[str]) -> tuple[str, ...]:
@@ -67,8 +67,16 @@ def line_of(title: str, tickers: Sequence[str], text: str = '') -> str:
     return _AFTER_HEADLINE.join(filter(None, [f'{title} {tickers_line(tickers)}'.rstrip(), text]))
 
 
+def headline_of(line: str) -> str:
+    return line.split(_AFTER_HEADLINE)[0]
+
+
+def as_text(line: str) -> str:
+    return line.replace(_AFTER_HEADLINE, '：')
+
+
 def block_of(line: str) -> Block:
-    headline = line.split(_AFTER_HEADLINE)[0]
+    headline = headline_of(line)
     return Block(_TICKER.sub('', headline), tickers=tuple(_TICKER.findall(headline)))
 
 

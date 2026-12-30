@@ -120,7 +120,7 @@ class MarketDataShovel(SingletonParent):
             return self._fetch_idx_tickers_from_slickcharts(idx=index_name)
         elif index_name in ['spx', 'iwd', 'iwf', 'iwm']:
             _logger.info('Fetching %s tickers from ishares_shovel', index_name)
-            return self._ishares_shovel.fetch_tickers_by_idx(index_name=index_name)
+            return self._ishares_shovel.fetch_tickers_by_idx(index_name)
         _logger.warning(
             'Unknown index: %s, returning empty DataFrame', index_name)
         return DataFrame()

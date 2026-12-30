@@ -8,25 +8,9 @@ from email.message import EmailMessage
 from typing import Any, Dict, List, Optional, Tuple
 
 from detonator import get_logger
-from fastapi import WebSocket
 
-from .clock import utc_text
 
 _l = get_logger('Utils', logging.DEBUG)
-
-
-async def send_message(websocket: WebSocket, client_id: str, type: str, message: Dict[str, Any]):
-    try:
-        d = message.copy()
-        d['type'] = type
-        # Keep a caller-supplied timestamp; otherwise stamp the send time.
-        d.setdefault('timestamp', utc_text())
-        text = json.dumps(d)
-        _l.debug('%s <- %s', client_id, text)
-        await websocket.send_text(text)
-    except Exception as e:
-        _l.error('%s <- %s', client_id, e)
-        raise Exception(f'Failed to send {message} to {client_id}') from e
 
 
 app_password = os.environ.get('MAIL_SENDER_PWD', '')

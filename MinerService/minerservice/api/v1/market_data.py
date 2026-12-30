@@ -3,7 +3,8 @@
 
 from fastapi import APIRouter
 
-from ...ws.connection_manager_v2 import get_websocket_manager
+from ...ws.connection_manager import get_websocket_manager
+from ...ws.session import INTERVALS
 
 router = APIRouter(prefix="/market-data", tags=["market-data"])
 
@@ -13,10 +14,6 @@ async def get_realtime_quote(symbol: str):
     """Get real-time quote for a symbol via BarsManager"""
     manager = get_websocket_manager()
     try:
-        # Check if manager is available
-        if not manager:
-            return {'error': 'WebSocket service not initialized', 'details': 'The WebSocket connection manager has not been started'}
-
         # Check if BarsManager integration is available
         if not manager.bars_manager_integration:
             return {
@@ -45,10 +42,6 @@ async def get_bars(symbol: str, interval: str = '1m', period: str = '1d'):
     """Get bar data for a symbol with specified interval via BarsManager"""
     manager = get_websocket_manager()
     try:
-        # Check if manager is available
-        if not manager:
-            return {'error': 'WebSocket service not initialized', 'details': 'The WebSocket connection manager has not been started'}
-
         # Check if BarsManager integration is available
         if not manager.bars_manager_integration:
             return {
@@ -60,12 +53,7 @@ async def get_bars(symbol: str, interval: str = '1m', period: str = '1d'):
         # Sanitize symbol
         clean_symbol = ''.join(
             ch for ch in symbol if ch.isalnum() or ch in ['.', '='])
-        # Validate interval
-        allowed_intervals = {
-            '1m', '5m', '15m', '30m', '65m',
-            '1d', '1wk', '1mo', '3mo'
-        }
-        if interval not in allowed_intervals:
+        if interval not in INTERVALS:
             return {'error': f'Invalid interval: {interval}'}
 
         # Get bars from BarsManager integration

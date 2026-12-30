@@ -4,6 +4,7 @@ from unittest import TestCase, mock
 from fastapi.testclient import TestClient
 from minerservice import main
 from minerservice.api.v1._database import miner_db
+from minerservice.ws.connection_manager import WebSocketConnectionManager
 from starlette.testclient import WebSocketDenialResponse
 
 LOCAL, LIVE = 'http://localhost:3080', 'ws://localhost:3080/ws/x'
@@ -17,9 +18,10 @@ TUNNEL = {'cf-connecting-ip': '203.0.113.9'}
 
 class OwnPagesTest(TestCase):
     def setUp(self):
-        for name in ('minerservice.main.manager', 'minerservice.api.v1.websocket.get_websocket_manager',
+        self.manager = WebSocketConnectionManager()
+        for name in ('minerservice.main.get_websocket_manager', 'minerservice.api.v1.websocket.get_websocket_manager',
                      'minerservice.api.v1.tasks.update_market_pe_task.delay'):
-            patcher = mock.patch(name, mock.MagicMock(return_value=None))
+            patcher = mock.patch(name, return_value=self.manager)
             setattr(self, name.rsplit('.', 1)[1], patcher.start())
             self.addCleanup(patcher.stop)
         self.database = mock.MagicMock()
@@ -57,17 +59,13 @@ class OwnPagesTest(TestCase):
             self.assertEqual(self.statuses({'Origin': 'http://127.0.0.1:3080'}), {403})
 
     def test_the_live_connection_is_opened_by_our_own_pages_only(self):
-        async def accepted(websocket, _client):
-            await websocket.accept()
-        self.manager.connect = mock.AsyncMock(side_effect=accepted)
-        self.manager.disconnect = mock.AsyncMock()
         for headers, status in (({'Origin': 'http://evil.example'}, 403), ({'Origin': 'null'}, 403),
                                 ({'Host': 'evil.example'}, 400), (TUNNEL, 403)):
             with self.subTest(headers), self.assertRaises(WebSocketDenialResponse) as refused:
                 with self.client.websocket_connect(LIVE, headers=dict(headers)):
                     pass
             self.assertEqual(refused.exception.status_code, status)
-        self.manager.connect.assert_not_called()
+        self.assertEqual(self.manager.connections, {})
         opened_as_127_0_0_1 = {'Sec-Fetch-Site': 'cross-site', 'Origin': 'http://127.0.0.1'}
         for headers in (*OWN, opened_as_127_0_0_1):
             with self.subTest(headers), self.client.websocket_connect(LIVE, headers=dict(headers)) as connection:

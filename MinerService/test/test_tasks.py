@@ -7,7 +7,7 @@ from dataminer import SettledBars
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from minerservice import setup_periodic_tasks, tasks
-from minerservice.api.v1 import diagnostics, tasks as api_tasks
+from minerservice.api.v1 import tasks as api_tasks
 
 # Outside Docker the Celery settings point at the production RabbitMQ.
 os.environ['CELERY_BROKER_URL'] = 'amqp://a-test-must-not-publish.invalid//'
@@ -82,21 +82,15 @@ class TaskAddressTestCase(TestCase):
 
     def setUp(self):
         app = FastAPI()
-        for router in (api_tasks.router, diagnostics.router):
-            app.include_router(router)
+        app.include_router(api_tasks.router)
         self.app, self.client = app, TestClient(app, base_url='http://localhost:3080')
-        for name in ('minerservice.api.v1.tasks.update_market_pe_task.delay',
-                     'minerservice.api.v1.diagnostics.get_websocket_manager'):
-            patcher = patch(name, return_value=None)
-            setattr(self, name.rsplit('.', 1)[1], patcher.start())
-            self.addCleanup(patcher.stop)
+        self.delay = self.enterContext(patch('minerservice.api.v1.tasks.update_market_pe_task.delay'))
 
     def test_opening_an_address_starts_nothing(self):
-        acting = {path for path in self.app.openapi()['paths'] if path.startswith('/tasks/') or '/cleanup_' in path}
-        self.assertEqual(len(acting), 22)
+        acting = {path for path in self.app.openapi()['paths'] if path.startswith('/tasks/')}
+        self.assertEqual(len(acting), 21)
         self.assertEqual({path for path in acting if self.client.get(path).status_code != 405}, set())
         self.delay.assert_not_called()
-        self.get_websocket_manager.assert_not_called()
 
     def test_a_script_and_the_page_of_the_service_start_a_task(self):
         for headers in ({}, {'Sec-Fetch-Site': 'same-origin'}, {'Sec-Fetch-Site': 'none'}):
@@ -106,10 +100,8 @@ class TaskAddressTestCase(TestCase):
                 self.delay.assert_called_once_with()
 
     def test_the_page_of_another_site_or_a_foreign_host_name_starts_nothing(self):
-        for path in ('/tasks/update_market_pe', '/diagnostics/cleanup_empty_rooms'):
-            for headers, status in (({'Sec-Fetch-Site': 'cross-site'}, 403), ({'Sec-Fetch-Site': 'same-site'}, 403),
-                                    ({'Host': 'evil.example'}, 400)):
-                with self.subTest(path, **headers):
-                    self.assertEqual(self.client.post(path, headers=headers).status_code, status)
+        for headers, status in (({'Sec-Fetch-Site': 'cross-site'}, 403), ({'Sec-Fetch-Site': 'same-site'}, 403),
+                                ({'Host': 'evil.example'}, 400)):
+            with self.subTest(**headers):
+                self.assertEqual(self.client.post('/tasks/update_market_pe', headers=headers).status_code, status)
         self.delay.assert_not_called()
-        self.get_websocket_manager.assert_not_called()

@@ -1,7 +1,6 @@
-"""Integration service for BarsManager to handle subscriptions and data flow"""
+"""What the live quotes need of BarsManager: its subscriptions and what it knows already."""
 
-import logging
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 from dataminer import BarsManager
 from detonator import get_logger
@@ -10,77 +9,22 @@ from ..utils.clock import utc_text
 
 
 class BarsManagerIntegration:
-    """Service to integrate with BarsManager for real-time data management"""
-
     def __init__(self):
-        self.logger = get_logger('BarsManagerIntegration', logging.DEBUG)
+        self.logger = get_logger('BarsManagerIntegration')
         self.bars_manager = BarsManager.get_instance()
-        # Track active subscriptions
-        self.active_quote_subscriptions: Set[str] = set()
-        # (ticker, interval)
-        self.active_bar_subscriptions: Set[Tuple[str, str]] = set()
-        # Supported intervals from BarsManager
-        self.supported_intervals = self.bars_manager.supported_intervals.copy()
 
-    async def subscribe_to_quotes(self, ticker: str) -> bool:
-        """Subscribe to quotes for a specific ticker via BarsManager"""
-        if ticker not in self.active_quote_subscriptions:
-            # Add to BarsManager subscription
-            self.bars_manager.subscribe(ticker)
-            self.active_quote_subscriptions.add(ticker)
-            self.logger.info(
-                f"Subscribed to quotes for {ticker} via BarsManager")
-        else:
-            self.logger.info(
-                f"Already subscribed to quotes for {ticker} via BarsManager")
-        return True
+    def subscribe(self, channel: str) -> None:
+        self._change(channel, self.bars_manager.subscribe, self.bars_manager.subscribe_intraday)
 
-    async def unsubscribe_from_quotes(self, ticker: str) -> bool:
-        """Unsubscribe from quotes for a specific ticker via BarsManager"""
-        if ticker in self.active_quote_subscriptions:
-            # Remove from BarsManager subscription
-            self.bars_manager.unsubscribe(ticker)
-            self.active_quote_subscriptions.remove(ticker)
-            self.logger.info(
-                f"Unsubscribed from quotes for {ticker} via BarsManager")
-        else:
-            self.logger.info(
-                f"Already unsubscribed from quotes for {ticker} via BarsManager")
-        return True
+    def unsubscribe(self, channel: str) -> None:
+        self._change(channel, self.bars_manager.unsubscribe, self.bars_manager.unsubscribe_intraday)
 
-    async def subscribe_to_bars(self, ticker: str, interval: str) -> bool:
-        """Subscribe to bars for a specific ticker and interval via BarsManager"""
-        # Validate interval
-        if interval not in self.supported_intervals:
-            self.logger.warning(
-                f"Unsupported interval {interval} for {ticker}")
-            return False
-
-        subscription_key = (ticker, interval)
-        if subscription_key not in self.active_bar_subscriptions:
-            # Add to BarsManager intraday subscription
-            self.bars_manager.subscribe_intraday(ticker, interval)
-            self.active_bar_subscriptions.add(subscription_key)
-            self.logger.info(
-                f"Subscribed to {interval} bars for {ticker} via BarsManager")
-        else:
-            self.logger.info(
-                f"Already subscribed to {interval} bars for {ticker} via BarsManager")
-        return True
-
-    async def unsubscribe_from_bars(self, ticker: Optional[str], interval: Optional[str]) -> bool:
-        """Unsubscribe from bars for a specific ticker and interval via BarsManager"""
-        subscription_key = (ticker, interval)
-        if subscription_key in self.active_bar_subscriptions:
-            # Remove from BarsManager intraday subscription
-            self.bars_manager.unsubscribe_intraday(ticker, interval)
-            self.active_bar_subscriptions.remove(subscription_key)
-            self.logger.info(
-                f"Unsubscribed from {interval} bars for {ticker} via BarsManager")
-        else:
-            self.logger.info(
-                f"Already unsubscribed from {interval} bars for {ticker} via BarsManager")
-        return True
+    def _change(self, channel: str, quotes: Callable[[str], None], bars: Callable[[str, str], None]) -> None:
+        match channel.split(':'):
+            case ['quotes', ticker]:
+                quotes(ticker)
+            case ['bars', ticker, interval] if interval in self.bars_manager.supported_intervals:
+                bars(ticker, interval)
 
     async def get_initial_bars_snapshot(self, ticker: str, interval: str) -> Optional[List[Dict[str, Any]]]:
         """Get initial bars snapshot for a ticker and interval"""
@@ -146,36 +90,3 @@ class BarsManagerIntegration:
             'timestamp': quote_data.get('timestamp', utc_text())
         }
         return quote
-
-    def is_quote_subscribed(self, ticker: str) -> bool:
-        return ticker in self.bars_manager.get_subscribed_quotes_tickers()
-
-    def is_bar_subscribed(self, ticker: str, interval: str) -> bool:
-        bars = self.bars_manager.get_subscribed_intraday()
-        return interval in bars and ticker in bars[interval]
-
-    def get_active_subscriptions(self) -> Dict[str, Any]:
-        """Get current active subscriptions"""
-        return {
-            'quotes': list(self.active_quote_subscriptions),
-            'bars': [f"{ticker}:{interval}" for ticker, interval in self.active_bar_subscriptions]
-        }
-
-    async def cleanup(self) -> None:
-        """Cleanup all subscriptions when service is stopped"""
-        try:
-            # Unsubscribe from all quotes
-            for ticker in list(self.active_quote_subscriptions):
-                await self.unsubscribe_from_quotes(ticker)
-            # Unsubscribe from all bars
-            for ticker, interval in list(self.active_bar_subscriptions):
-                await self.unsubscribe_from_bars(ticker, interval)
-            self.logger.info("Cleaned up all BarsManager subscriptions")
-        except Exception as e:
-            self.logger.error(f"Error during cleanup: {e}")
-
-    def dump(self):
-        return {
-            'active_quote_subscriptions': self.active_quote_subscriptions,
-            'active_bar_subscriptions': self.active_bar_subscriptions,
-        }

@@ -90,11 +90,10 @@ All REST endpoints live under `/api/v1`.
 - `GET /wedge_pop/stats.json`, `/wedge_pop/analysis.json` — Wedge pop statistics and analysis
 - `GET /ohlcvw/{ticker}.json` — OHLCV data for a ticker
 
-#### Market Data, Realtime and Diagnostics
+#### Market Data and Realtime
 - `GET /api/v1/market-data/bars/{symbol}/{interval}` — Bars for a symbol
 - `GET /api/v1/market-data/realtime/quote/{symbol}` — Latest realtime quote
 - `WS /ws/{client_id}` — Live quote subscriptions; room management under `/api/v1/websocket`
-- `/api/v1/diagnostics/*` — Redis subscription and cleanup diagnostics
 - `/api/v1/watchlist/*` — Watchlist management
 
 ## Vegas Tunnel Signal Emails

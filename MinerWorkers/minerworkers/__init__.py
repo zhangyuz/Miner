@@ -1,6 +1,9 @@
-from celery import Celery
+from typing import NamedTuple
+
+from celery import Celery, Task
+from celery.schedules import crontab
 from celery.signals import worker_process_init
-from detonator import get_logger
+from detonator import get_logger, is_prod
 from detonator._db import close_db_connection, make_db_connection
 
 from ._version import version
@@ -9,7 +12,21 @@ _logger = get_logger('MinerWorkers')
 
 app = Celery('Miner')
 app.config_from_object('minerworkers.celeryconfig')
-app.autodiscover_tasks(['minerworkers'], force=True)
+
+
+class PeriodicJob(NamedTuple):
+    name: str
+    schedule: crontab
+    task: Task
+    expires: int
+
+
+def add_periodic_jobs(beat: Celery, *jobs: PeriodicJob) -> None:
+    if not is_prod():
+        _logger.info('No periodic jobs outside production')
+        return
+    for job in jobs:
+        beat.add_periodic_task(job.schedule, job.task.s(), name=job.name, expires=job.expires)
 
 
 @worker_process_init.connect
@@ -30,11 +47,4 @@ def init_worker_process(**kwargs):
         _logger.error(f'Failed to initialize MongoDB connection in worker process: {e}', exc_info=True)
 
 
-# @app.task
-# def test_task_a():
-#     _logger.error('This is test task a')
-
-
-__all__ = [
-    'version',
-]
+__all__ = ['PeriodicJob', 'add_periodic_jobs', 'app', 'version']

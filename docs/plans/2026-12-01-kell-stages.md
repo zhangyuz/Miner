@@ -47,7 +47,7 @@ Lift is the average return per trade minus the baseline, with an EMA20 trail and
 - Wider trails (SMA50, 60 sessions) give larger lifts, but they hold for months.
   EMA20 over 30 sessions fits short-term swing trading and Kell's own 10/20 EMA
   management.
-- The production backtest (`python -m dataminer.swing.backtest --kell`) on
+- The production backtest (`python -m research.swing.backtest --kell`) on
   S&P 500 + NDX gives these returns per trade:
   - baseline +0.13%;
   - Wedge Pop +0.78% (by period: +0.71%, +1.14% and +0.50%, against a baseline of
@@ -194,7 +194,7 @@ done:
 
 This follows the review's validation points. The rules were frozen at `945e454`, and
 the criteria were written down before the run in
-`DataMiner/examples/kell_validation/validate.py`.
+`Research/examples/kell_validation/validate.py`.
 
 - **Universes:**
   - *design*: S&P 500 + NDX.

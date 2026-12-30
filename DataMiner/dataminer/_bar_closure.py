@@ -5,7 +5,7 @@ Intraday frames here use a naive-UTC index labelled with the bar *start*
 passed and the source data reaches that end. The end is the start plus the
 interval, capped at the session close (13:00 ET on half days).
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import pandas as pd
 from pandas import DataFrame

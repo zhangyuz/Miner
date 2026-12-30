@@ -159,16 +159,6 @@ class VegasTunnelIntegration:
             self.logger.error('Interval %s not found', interval)
             return []
 
-    def interval_ticker_bars(self, interval: str, ticker: str) -> DataFrame:
-        if interval not in self.bars:
-            self.logger.error('No bars for %s now, maybe later:', interval)
-            return DataFrame()
-        if ticker not in self.bars[interval]:
-            self.logger.error(
-                'Interval ticker %s %s not found', interval, ticker)
-            return DataFrame()
-        return self.bars[interval][ticker]
-
     def start(self):
         make_db_connection()
         self.intraday_task_scheduler.start()

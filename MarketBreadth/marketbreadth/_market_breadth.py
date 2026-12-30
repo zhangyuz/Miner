@@ -44,7 +44,6 @@ class MarketBreadth(SingletonParent):
         # _logger.debug(f'trade dates: {trade_dates}')
         index_tickers: Optional[IndexTickers] = None
         tickers: Optional[DataFrame] = None
-        results = {}
         for trade_date in trade_dates:
             if trade_date > last_closed_trade_date:
                 _logger.warning(

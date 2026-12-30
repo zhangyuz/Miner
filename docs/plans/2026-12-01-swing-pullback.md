@@ -40,7 +40,7 @@ All results use next-open entry and a cost of 5 bp per side.
   The useful numbers are the gap to the baseline and the index results.
 - Losing trades are larger than winning trades on average.
 
-Reproduce with `python -m dataminer.swing.backtest` (add `--index-series` or `--stop`).
+Reproduce with `python -m research.swing.backtest` (add `--index-series` or `--stop`).
 It is read-only and uses the `MONGO_*` settings.
 
 ## RS tiers (2026-12-01)

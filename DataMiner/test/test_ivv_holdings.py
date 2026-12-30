@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, create_autospec, patch
 
 from dataminer import IsharesScraper, MarketDataShovel
 from pandas import DataFrame
@@ -23,6 +23,15 @@ class IVVHoldingsTestCase(unittest.TestCase):
             href,
             'https://www.ishares.com/us/products/239726/ishares-core-s-p-500-etf/latest-holdings.csv',
         )
+
+    def test_the_ishares_funds_are_asked_for_by_their_code(self):
+        scraper = create_autospec(IsharesScraper, instance=True)
+        with patch.object(MarketDataShovel, '__init__', return_value=None):
+            shovel = MarketDataShovel()
+        shovel._ishares_shovel = scraper
+        for code in ('spx', 'iwd', 'iwf', 'iwm'):
+            self.assertIs(shovel._fetch_tickers_by_idx(code), scraper.fetch_tickers_by_idx.return_value)
+        self.assertEqual(scraper.fetch_tickers_by_idx.mock_calls, [call(c) for c in ('spx', 'iwd', 'iwf', 'iwm')])
 
     def test_ivv_csv_keeps_listed_equities_and_its_date(self):
         csv = '''iShares Core S&P 500 ETF

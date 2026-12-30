@@ -12,9 +12,9 @@ Miner is a modular, Dockerized platform for collecting, processing, and serving 
 - **MinerService**: FastAPI-based web service exposing REST and WebSocket APIs for data updates, queries, and analytics. In production it also emails intraday Vegas tunnel signals (see [Vegas Tunnel Signal Emails](#vegas-tunnel-signal-emails)).
 - **MinerWorkers**: Celery worker setup and configuration for distributed task execution.
 - **MarketBreadth**: Calculates and stores market breadth indicators (e.g., % of stocks above SMA) by sector and index.
-- **MinerTrader**: Interactive Brokers integration for trading and market data access using Nautilus Trader framework.
 - **Maintainer**: Handles maintenance tasks and GitHub integration.
 - **MinerMCP**: Read-only [MCP](https://modelcontextprotocol.io) server exposing index constituents and OHLCV bars with indicators to AI agents (see [Market Data MCP Server](#market-data-mcp-server)).
+- **Research**: Studies on stored data (momentum, Kell rules, point-in-time panels, replay of the intel scores). No service installs it.
 - **StkGuru**: React-based frontend application for visualizing financial market data with interactive charts.
 - **Deploy**: Docker and deployment scripts/configuration for all services.
 - **Misc**: Utility scripts for maintenance, backup, and data correction.
@@ -56,7 +56,7 @@ All ports are bound to `127.0.0.1` only.
 | **miner** | Main API and background services (FastAPI, Celery, Flower) behind nginx | 3080 (HTTP), 6666, 8001, 2222 |
 | **stkguru** | StkGuru frontend; proxies `/api/` and `/ws/` to `miner` | 80 |
 | **mcp** | MinerMCP read-only market-data MCP server (Streamable HTTP at `/mcp`, bearer token) | 8765 |
-| **ib-gateway**, **trader** | Interactive Brokers gateway and MinerTrader. Compose profile `trading`: built by `deploy.sh`, not started by default (`docker compose --profile trading up -d` to run) | 4001, 4002, 5900 |
+| **ib-gateway** | Interactive Brokers gateway. Compose profile `trading`: built by `deploy.sh`, not started by default (`docker compose --profile trading up -d` to run) | 4001, 4002, 5900 |
 
 ## API Usage
 
@@ -90,11 +90,10 @@ All REST endpoints live under `/api/v1`.
 - `GET /wedge_pop/stats.json`, `/wedge_pop/analysis.json` — Wedge pop statistics and analysis
 - `GET /ohlcvw/{ticker}.json` — OHLCV data for a ticker
 
-#### Market Data, Realtime and Diagnostics
+#### Market Data and Realtime
 - `GET /api/v1/market-data/bars/{symbol}/{interval}` — Bars for a symbol
 - `GET /api/v1/market-data/realtime/quote/{symbol}` — Latest realtime quote
 - `WS /ws/{client_id}` — Live quote subscriptions; room management under `/api/v1/websocket`
-- `/api/v1/diagnostics/*` — Redis subscription and cleanup diagnostics
 - `/api/v1/watchlist/*` — Watchlist management
 
 ## Vegas Tunnel Signal Emails
@@ -136,10 +135,11 @@ Kell stages did not. See `docs/plans/2026-12-01-kell-stages.md`.
 Backtest the rules on stored daily bars (read-only, uses `MONGO_*`):
 
 ```bash
-python -m dataminer.swing.backtest                 # S&P 500 + NDX members since 2000
-python -m dataminer.swing.backtest --index-series  # ^SPX ^NDX ^RUT, no survivorship bias
-python -m dataminer.swing.backtest --stop          # with the 3 ATR stop
-python -m dataminer.swing.backtest --kell --indexes iwm  # Kell stages on Russell 2000 names
+uv sync --all-packages                            # `uv sync` alone leaves out Research
+python -m research.swing.backtest                 # S&P 500 + NDX members since 2000
+python -m research.swing.backtest --index-series  # ^SPX ^NDX ^RUT, no survivorship bias
+python -m research.swing.backtest --stop          # with the 3 ATR stop
+python -m research.swing.backtest --kell --indexes iwm  # Kell stages on Russell 2000 names
 ```
 
 ## Market Data MCP Server
@@ -239,7 +239,6 @@ Python dependencies are managed with [uv](https://docs.astral.sh/uv/) at the rep
 - MongoEngine, Pymongo, jsmin, rich (Detonator, MarketBreadth, DataMiner)
 - pandas, yfinance, requests, exchange_calendars, etc. (DataMiner)
 - selenium, webdriver_manager (BrowserScraper)
-- nautilus_trader, ibapi (MinerTrader)
 - React, TypeScript, Highcharts (StkGuru)
 
 **Local development (macOS or Linux):** install [uv](https://docs.astral.sh/uv/getting-started/installation/) on your PATH, then from the repo root run `./i_local.sh`. It runs `uv sync` into an active venv (`$HOME/venv` or conda env `miner` if you use those) or creates a repo-local `.venv` when no virtualenv is active. Commit `uv.lock` after dependency changes so both machines resolve the same versions. **Inside the `minerservice` container,** `./i_local.sh` reinstalls only the six MinerService-stack packages (`uv pip install`, same as before). **Docker builds** install subsets with `uv pip install` during image build. **Deploy**: see [Quick Start](#quick-start).

@@ -325,7 +325,7 @@ class BarsManager(SingletonParent):
     def get_subscribed_intraday(self) -> Dict[str, List[str]]:
         try:
             return self.redis_client.hgetall(BarsManager.KEY_BARS_SUBSCRIBED)
-        except Exception as e:
+        except Exception:
             return {K: list(V) for K, V in self.intraday_subscriptions.items()}
 
     def _on_error(self, e: Exception):
@@ -339,20 +339,6 @@ class BarsManager(SingletonParent):
             self.ws.subscribe(list(self.subscribed_tickers))
         else:
             self.logger.info("Live quotes already started")
-
-    def _init_redis_keys(self):
-        """Initialize Redis keys and sets for quote management"""
-        try:
-            # Clear any stale active tickers set
-            self.redis_client.delete("quotes:active")
-            # Add current subscribed tickers to active set
-            if self.subscribed_tickers:
-                for ticker in self.subscribed_tickers:
-                    self.redis_client.sadd("quotes:active", ticker)
-                self.logger.info("Initialized Redis keys for %d tickers", len(
-                    self.subscribed_tickers))
-        except Exception as e:
-            self.logger.error("Failed to initialize Redis keys: %s", e)
 
     def _init_redis_bar_keys(self):
         """Initialize Redis keys and sets for bar management"""

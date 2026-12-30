@@ -46,10 +46,10 @@
 - The short headlines of a brief come from one model call. Without an answer the collected texts stay, without the box
   of what matters most.
 
-## MinerService
-- `/websocket/rooms` is always empty, because `RoomManager.list_rooms` cuts `room:quotes:NVDA` at the wrong colon. Do not
-  repair it alone: the cleanup loop reads the same list, and the client list of a room expires after an hour, so rooms in
-  use would look empty and lose their quotes. The debug endpoints under `/diagnostics` name fields that no longer exist.
+## Live quotes of MinerService (review of 2026-12-30)
+- A page that closes while Redis is away leaves its rooms behind: `BarsManager.unsubscribe` raises at its first call.
+- Redis away when the service starts: no live quotes until the service starts again.
+- One page that stops reading holds up the messages to all pages: `_send` has no time limit.
 
 ## Minors: delivery
 - A digest may come shortly before the close report, whose time depends on the bars. Holding digests back until it is out

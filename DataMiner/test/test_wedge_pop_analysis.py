@@ -6,6 +6,11 @@ from dataminer._wedge_pop_analysis import WedgePopAnalyzer
 
 
 class WedgePopAnalysisTestCase(TestCase):
+    def setUp(self):
+        connection = patch('dataminer._wedge_pop_analysis.make_db_connection')
+        connection.start()
+        self.addCleanup(connection.stop)
+
     def test_build_prompt_contains_oliver_kell_criteria(self):
         analyzer = WedgePopAnalyzer.get_instance()
         tickers = ['NVDA', 'AAPL']
@@ -83,7 +88,8 @@ class WedgePopAnalysisTestCase(TestCase):
 
     @patch('dataminer._wedge_pop_analysis.WedgePop')
     @patch('dataminer._wedge_pop_analysis.TradeCalendarShovel')
-    def test_empty_tickers_skips(self, mock_cal, mock_wedge_pop):
+    @patch.object(WedgePopAnalyzer, '_get_result_from_mongo', return_value=None)
+    def test_empty_tickers_skips(self, _, mock_cal, mock_wedge_pop):
         mock_cal.get_instance.return_value.get_last_closed_trade_date_before.return_value = '20260101'
 
         mock_wedge = MagicMock()

@@ -194,7 +194,7 @@ class GhPagesMaintainer(SingletonParent):
                         f'Update static data exports {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}\n')
                     push_result: PushInfoList = repo.remotes.origin.push()
                     if len(push_result) == 0:
-                        _logger.error(f'Push failed: no push results')
+                        _logger.error('Push failed: no push results')
                         return False
                     else:
                         _logger.info(f'\n{repo.git.show("--stat")}\n')

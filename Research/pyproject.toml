@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "research"
+version = "0.1.0"
+description = "Studies on stored market data: momentum, Kell rules, point-in-time panels, replay of intel. No service uses it."
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "databento",
+    "dataminer",
+    "detonator",
+    "intel",
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "pydantic",
+    "pymongo",
+    "pyyaml",
+    "requests",
+    "scipy",
+]
+
+[tool.setuptools.packages.find]
+include = ["research*"]
+
+[tool.setuptools.package-data]
+research = ["intel_replay/*.json"]

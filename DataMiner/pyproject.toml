@@ -16,7 +16,6 @@ dependencies = [
     "numpy",
     "pandas",
     "pandas-datareader",
-    "praw",
     "pycryptodome",
     "pycryptodomex",
     "pydantic>=2.12",
@@ -29,9 +28,6 @@ dependencies = [
     "yahoo-fin",
     "yfinance[repair]",  # repair=True (intraday fetch) imports sklearn
 ]
-
-[project.optional-dependencies]
-research = ["databento", "pyarrow", "pyyaml"]  # momentum study: minute bars, Parquet snapshots, registry
 
 [tool.setuptools.dynamic]
 version = { attr = "dataminer._version.version" }

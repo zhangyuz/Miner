@@ -1,8 +1,7 @@
 import contextlib
 import logging
-from functools import wraps
 from logging.handlers import RotatingFileHandler
-from typing import Any, Callable, Optional
+from typing import Optional
 
 from rich.console import Console
 from rich.logging import RichHandler
@@ -52,23 +51,3 @@ class _Manager:
 
 def get_logger(name: str, level: int = logging.DEBUG, storage_path: Optional[str] = None) -> logging.Logger:
     return _Manager.get_logger(name, level, storage_path)
-
-
-def log_in_out(logger: logging.Logger) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """
-    Decorator to log input and output of function to specified logger
-    """
-
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        @wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            if logger:
-                logger.debug(f'{func.__name__}: {args} {kwargs}')
-            result = func(*args, **kwargs)
-            if logger:
-                logger.debug(f'{func.__name__}-> {result}')
-            return result
-
-        return wrapper
-
-    return decorator

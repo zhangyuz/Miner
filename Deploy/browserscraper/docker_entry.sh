@@ -8,12 +8,12 @@ MY_DIR=$(realpath $(dirname $0))
 
 rm -f /tmp/.X99-lock /tmp/.X11-unix/X99  # left behind by a stopped container
 Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
-SCREEN=$!
 export DISPLAY=:99
-until [ -e /tmp/.X11-unix/X99 ]; do
-    kill -0 $SCREEN
+for _ in {1..60}; do
+    [ ! -e /tmp/.X11-unix/X99 ] || break
     sleep 1
 done
+[ -e /tmp/.X11-unix/X99 ]
 
 # start flower for celery monitoring, you can view it from http://host/flower
 # celery --broker=amqp://miner:12qw@rabbitmq:5672 --result-backend=redis://miner:12qw@redis/0 flower --port=6666 --auto_refresh=True --url_prefix=flower --broker_api=http://admin:12qw@rabbitmq:15672/api &

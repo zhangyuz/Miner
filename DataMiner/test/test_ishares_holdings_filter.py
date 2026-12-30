@@ -25,7 +25,7 @@ class HoldingsFilterTest(TestCase):
             path = Path(d) / 'holdings.csv'
             path.write_text(holdings_csv(rows))
             with patch.object(IsharesScraper, '_get_ishares_holdings_link', return_value=('csv', str(path))):
-                return IsharesScraper.get_instance().fetch_iwm_tickers()['ticker'].tolist()
+                return IsharesScraper.get_instance().fetch_tickers_by_idx('iwm')['ticker'].tolist()
 
     def test_warrants_rights_and_cvrs_are_not_constituents(self):
         """iShares marks a distributed warrant 'Equity' on NASDAQ (ENVXW since 2025-07); it is not a stock."""

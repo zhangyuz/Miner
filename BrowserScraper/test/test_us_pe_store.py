@@ -202,7 +202,7 @@ class PageReadingTest(unittest.TestCase):
 class ScheduleTest(unittest.TestCase):
     def test_the_weekly_check_runs_on_sunday_morning_over_every_us_index(self):
         sender = Mock()
-        with patch('browserscraper.is_prod', return_value=True):
+        with patch('minerworkers.is_prod', return_value=True):
             setup_periodic_tasks(sender)
         when = {c.kwargs['name']: c.args[0] for c in sender.add_periodic_task.call_args_list}
         sunday = when['resync-us-market-pe-sunday-0620']

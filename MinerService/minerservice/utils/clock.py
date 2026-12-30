@@ -18,8 +18,3 @@ def epoch_text(epoch: Any) -> str:
         return datetime.fromtimestamp(seconds, timezone.utc).isoformat()
     except (TypeError, ValueError, OverflowError, OSError):
         return utc_text()
-
-
-def parse_time(text: str) -> datetime:
-    """A text without an offset was written before times were stored in UTC, and is local."""
-    return datetime.fromisoformat(text).astimezone(timezone.utc)

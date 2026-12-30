@@ -15,7 +15,7 @@ cd "$mydir" || exit 1
 if [ -f "/.dockerenv" ]; then
     echo "Running in docker"
     . "$HOME/venv/bin/activate"
-    # Same six packages as before (minerservice stack — not MinerTrader/Maintainer)
+    # Same six packages as before (minerservice stack — not Maintainer)
     uv pip install --reinstall \
         "$mydir/Detonator" \
         "$mydir/DataMiner" \

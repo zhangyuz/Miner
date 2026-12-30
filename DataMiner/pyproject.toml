@@ -16,7 +16,6 @@ dependencies = [
     "numpy",
     "pandas",
     "pandas-datareader",
-    "praw",
     "pycryptodome",
     "pycryptodomex",
     "pydantic>=2.12",

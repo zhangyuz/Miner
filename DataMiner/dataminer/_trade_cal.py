@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import List, Literal, Optional, Union
+from typing import List, Optional
 
 import exchange_calendars as xcals
 import pandas as pd
@@ -88,9 +88,6 @@ class TradeCalendarShovel(SingletonParent):
     def is_today_us_trade_day(self) -> bool:
         return self.is_today_trade_day(country='us', exchange='XNYS')
 
-    def is_today_hk_trade_day(self) -> bool:
-        return self.is_today_trade_day(country='hk', exchange='XHKG')
-
     def is_today_trade_day(self, country: str = 'us', exchange: str = 'XNYS') -> bool:
         try:
             self.update_trade_calendar(country=country, exchange=exchange)
@@ -104,9 +101,6 @@ class TradeCalendarShovel(SingletonParent):
 
     def last_us_trade_day_before_today(self) -> str:
         return self.last_trade_day_before_today(country='us', exchange='XNYS')
-
-    def last_hk_trade_day_before_today(self) -> str:
-        return self.last_trade_day_before_today(country='hk', exchange='XHKG')
 
     def last_trade_day_before_today(self, country: str = 'us', exchange: str = 'XNYS') -> str:
         try:
@@ -154,9 +148,6 @@ class TradeCalendarShovel(SingletonParent):
     def last_closed_us_trade_date(self) -> str | None:
         return self.last_closed_trade_date(country='us', exchange='XNYS')
 
-    def last_closed_hk_trade_date(self) -> str | None:
-        return self.last_closed_trade_date(country='hk', exchange='XHKG')
-
     def last_closed_trade_date(self, country: str = 'us', exchange: str = 'XNYS') -> str | None:
         """
         返回最近的已经收盘的交易日 YYYYmmdd
@@ -178,12 +169,6 @@ class TradeCalendarShovel(SingletonParent):
             _logger.error(
                 'Failed to get last_closed_us_trade_date', exc_info=e)
             return None
-
-    def is_trade_day(self, date: str | datetime, country: str = 'us', exchange: str = 'XNYS') -> bool:
-        if isinstance(date, str):
-            date = datetime.strptime(date, '%Y%m%d')
-        return TradeCalendar.objects(cal_date=date.strftime('%Y%m%d'), is_open=True, country=country,
-                                     exchange=exchange).first() is not None
 
     def get_last_closed_trade_date_before(self, day: str | datetime, country: str = 'us',
                                           exchange: str = 'XNYS') -> str:
@@ -208,32 +193,5 @@ class TradeCalendarShovel(SingletonParent):
         return TradeCalendar.objects(open__lte=dt, close__gte=dt, is_open=True, country=country,
                                      exchange=exchange).count() > 0
 
-    def get_trade_date_N_days_before(self, n: int,the_date:Union[str, datetime, None] = None, country: Literal['us', 'hk'] = 'us',
-                                  exchange: Literal['XNYS', 'XHKG'] = 'XNYS') -> Optional[str]:
-        """
-        Get the Nth trade date before the given date.
-        TODO: define Literalexchange/country/ the_date as enum
-        Args:
-            n: int, number of days before the given date
-            the_date: Union[str, datetime, None] = None, if str, it should be in format YYYYMMDD or YYYY-MM-DD
-            country: Literal['us', 'hk'] = 'us', country code
-            exchange: Literal['XNYS', 'XHKG'] = 'XNYS', exchange code
-        Returns:
-            Optional[str], the Nth trade date before the given date
-        """
-        if isinstance(the_date, datetime):
-            the_date = the_date.strftime('%Y%m%d')
-        last_closed_date = the_date or self.last_closed_trade_date(country=country, exchange=exchange)
-        trade_dates = list(TradeCalendar.objects(cal_date__lte=last_closed_date, is_open=True, country=country,
-                                                 exchange=exchange).order_by('-cal_date').limit(n))
-        if trade_dates and len(trade_dates) == n:
-            tc: TradeCalendar = trade_dates[-1]
-            return tc.cal_date
-        else:
-            return None
-
     def get_us_trade_date_N_days_ago(self, n: int) -> Optional[str]:
         return self.get_trade_date_N_days_ago(n, country='us', exchange='XNYS')
-
-    def get_hk_trade_date_N_days_ago(self, n: int) -> Optional[str]:
-        return self.get_trade_date_N_days_ago(n, country='hk', exchange='XHKG')

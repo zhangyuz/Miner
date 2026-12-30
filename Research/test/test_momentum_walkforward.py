@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import TestCase
 
 import pandas as pd
-from research.momentum._program import GridPoint, load_program, neighbours
+from research.momentum._program import load_program, neighbours
 from research.momentum._walkforward import fold_calendar, month_tier, plateau_pick, test_view, training_view
 
 PROGRAM = load_program(Path(__file__).parents[1] / 'examples' / 'momentum_validation' / 'program.yaml')

@@ -3,7 +3,6 @@ from datetime import datetime
 from typing import Dict, List
 
 from dataminer import MarketDataShovel
-from detonator import make_db_connection
 from mongoengine import disconnect_all
 from pandas import DataFrame
 from yfinance import Ticker as YTicker
@@ -121,11 +120,6 @@ class MarketDataShvelTestCase(unittest.TestCase):
         md: MarketDataShovel = MarketDataShovel.get_instance()
         self.assertTrue(md.update_iwm_tickers_daily_info(),
                         'Failed to update IWM tickers daily info')
-
-    def test_update_hsi_daily_info(self):
-        md: MarketDataShovel = MarketDataShovel.get_instance()
-        self.assertTrue(md.update_hsi_daily_info(),
-                        'Failed to update HSI daily info')
 
     def test_fetch_intraday_bars(self):
         md: MarketDataShovel = MarketDataShovel.get_instance()

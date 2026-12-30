@@ -36,7 +36,7 @@ def pit_exit(a: dict, i: int, stop: float, trail: str, cap, stop_mode: str, zero
     missing ones included) sells at the next valid open. a['ended']: the series ended before the panel did, so a
     trade still open after its last bar settles at the last close (payoff -100% with `zero`), reason 'ended';
     otherwise it is 'open'."""
-    o, lo, c, atr = a['open'], a['low'], a['close'], a['atr']
+    o, lo, c = a['open'], a['low'], a['close']
     line = a['ema20'] if trail == 'ema20' else np.fmin(a['ema20'], a['sma50'])
     n = len(c)
     status = entry_status(a, i, stop)

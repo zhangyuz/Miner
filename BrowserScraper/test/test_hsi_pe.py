@@ -90,10 +90,6 @@ class FakeCalendar:
         end_date = end_date or LAST_CLOSED
         return sorted((d for d in DAYS if start_date < d <= end_date), reverse=True)
 
-    def last_closed_hk_trade_date(self):
-        return LAST_CLOSED
-
-
 class FakeShovel:
     def get_ticker_daily_info(self, ticker, start_date, end_date, interval='1d'):
         assert ticker == '^HSI'

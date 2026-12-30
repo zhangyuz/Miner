@@ -21,7 +21,6 @@ Constituents of a missing day:
 import argparse
 import csv
 import os
-from datetime import datetime
 
 from dataminer.models import IndexTickers, TradeCalendar
 from detonator import make_db_connection

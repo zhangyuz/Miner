@@ -123,13 +123,13 @@ class RedisSubscriptionService:
         # If pubsub is not ready, try to refresh subscriptions when it becomes available
         if not self.pubsub or not self.running:
             self.logger.info(
-                f"Service not ready, will refresh subscriptions when available")
+                "Service not ready, will refresh subscriptions when available")
             # Schedule a refresh attempt
             asyncio.create_task(self._refresh_when_ready())
         else:
             # Service is ready, ensure the new subscription is active
             self.logger.info(
-                f"Service is ready, ensuring new subscription is active")
+                "Service is ready, ensuring new subscription is active")
             await self._ensure_all_subscriptions_active()
 
     async def unsubscribe_from_quotes(self, ticker: str) -> None:
@@ -565,32 +565,6 @@ class RedisSubscriptionService:
 
         except Exception as e:
             self.logger.error(f"Error ensuring subscriptions: {e}")
-
-    async def force_refresh_subscriptions(self) -> None:
-        """Force refresh all subscriptions to ensure they are active"""
-        self.logger.info("Force refreshing all subscriptions")
-
-        if not self.pubsub or not self.running:
-            self.logger.warning("Cannot force refresh - service not ready")
-            return
-
-        try:
-            # Unsubscribe from all channels first
-            if self.pubsub:
-                await self.pubsub.unsubscribe()
-                self.logger.info("Unsubscribed from all channels")
-
-            # Wait a moment
-            await asyncio.sleep(0.5)
-
-            # Re-subscribe to all active channels
-            await self._subscribe_to_active_channels()
-            self.logger.info("Force refresh completed")
-
-        except Exception as e:
-            self.logger.error(f"Error during force refresh: {e}")
-            import traceback
-            self.logger.error(f"Traceback: {traceback.format_exc()}")
 
     def dump(self) -> Dict[str, Any]:
         """Dump current state of service"""

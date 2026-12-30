@@ -12,7 +12,6 @@ dependencies = [
     "browserscraper",
     "minerservice",
     "maintainer",
-    "minertrader",
     "minermcp",
     "intel",
 ]
@@ -25,7 +24,6 @@ minerworkers = { workspace = true }
 browserscraper = { workspace = true }
 minerservice = { workspace = true }
 maintainer = { workspace = true }
-minertrader = { workspace = true }
 minermcp = { workspace = true }
 intel = { workspace = true }
 research = { workspace = true }
@@ -39,7 +37,6 @@ members = [
     "BrowserScraper",
     "MinerService",
     "Maintainer",
-    "MinerTrader",
     "MinerMCP",
     "Intel",
     "Research",

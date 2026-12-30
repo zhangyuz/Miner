@@ -5,11 +5,10 @@ from pytz import BaseTzInfo
 
 
 def datetime_from_str(day: str) -> datetime | None:
-    if str:
-        try:
-            return datetime.strptime(day, "%Y-%m-%d" if '-' in day else '%Y%m%d')
-        except Exception as e:
-            return None
+    try:
+        return datetime.strptime(day, '%Y-%m-%d' if '-' in day else '%Y%m%d')
+    except (TypeError, ValueError):
+        return None
 
 
 def tomorrow_of(day: str | datetime | date = None) -> datetime:

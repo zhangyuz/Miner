@@ -11,7 +11,6 @@ MY_DIR=$(realpath $(dirname $0))
 RELEASE_DIR=$MY_DIR/miner/release
 BROWSERSCRAPER_RELEASE_DIR=$MY_DIR/browserscraper/release
 MAINTAINER_RELEASE_DIR=$MY_DIR/maintainer/release
-TRADER_RELEASE_DIR=$MY_DIR/trader/release
 STKGURU_RELEASE_DIR=$MY_DIR/stkguru/release
 MCP_RELEASE_DIR=$MY_DIR/mcp/release
 
@@ -21,7 +20,6 @@ function cleanup() {
     rm -rf "$RELEASE_DIR"
     rm -rf "$BROWSERSCRAPER_RELEASE_DIR"
     rm -rf "$MAINTAINER_RELEASE_DIR"
-    rm -rf "$TRADER_RELEASE_DIR"
     rm -rf "$STKGURU_RELEASE_DIR"
     rm -rf "$MCP_RELEASE_DIR"
     cd "$MY_PWD"
@@ -139,9 +137,6 @@ mkdir -p $BROWSERSCRAPER_RELEASE_DIR
 rm -rf $MAINTAINER_RELEASE_DIR
 mkdir -p $MAINTAINER_RELEASE_DIR
 
-rm -rf $TRADER_RELEASE_DIR
-mkdir -p $TRADER_RELEASE_DIR
-
 rm -rf $STKGURU_RELEASE_DIR
 mkdir -p $STKGURU_RELEASE_DIR
 
@@ -173,9 +168,6 @@ cp -a $MY_DIR/../MinerWorkers $MAINTAINER_RELEASE_DIR/
 cp -a $MY_DIR/../Maintainer $MAINTAINER_RELEASE_DIR/
 cp -a $MY_DIR/maintainer/docker_entry.sh $MAINTAINER_RELEASE_DIR/
 cp -a $MY_DIR/common/run_until_stopped.sh $MAINTAINER_RELEASE_DIR/
-
-cp -a $MY_DIR/../MinerTrader $TRADER_RELEASE_DIR/
-cp -a $MY_DIR/trader/docker_entry.sh $TRADER_RELEASE_DIR/
 
 cp -a $MY_DIR/../Detonator $MCP_RELEASE_DIR/
 cp -a $MY_DIR/../DataMiner $MCP_RELEASE_DIR/
@@ -215,7 +207,7 @@ else
     exit 1
 fi
 
-COMPOSE_BAKE=true docker compose --profile trading --project-name miner build ib-gateway trader
+COMPOSE_BAKE=true docker compose --profile trading --project-name miner build ib-gateway
 COMPOSE_BAKE=true docker compose --project-name miner up --build -d
 
 # Intel and Qdrant (compose profile "intel": native arm64, build context = repo root, no release

@@ -15,7 +15,7 @@ import yaml
 from pandas import DataFrame
 
 from ._config import MomentumConfig
-from ._research import MinuteLookup, Pairs, Universe, find_setups, find_setups_many, regime_filter, simulate_all
+from ._research import MinuteLookup, Pairs, Universe, find_setups_many, regime_filter, simulate_all
 from ._setup import Setup
 from ._sim import minute_matches, r_net_at
 

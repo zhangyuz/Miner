@@ -111,8 +111,6 @@ def build(reuse: dict, ruled_splits: dict | None = None, ruled_links: dict | Non
     """ruled_links {new sid: old sid}: verified ticker changes the price rule could not link (exchange change at
     the rename, or two candidates)."""
     ruled_splits, ruled_links = ruled_splits or {}, ruled_links or {}
-    from validate import frames
-    spx = frames({'^SPX'}, end=HOLDOUT)['^SPX']['close']
     cal = db_calendar()
     sessions = [d for d in cal if START <= d < END]                 # XNYS open days (^SPX lacks two of them)
     mem = membership(sessions)
@@ -204,7 +202,6 @@ def build(reuse: dict, ruled_splits: dict | None = None, ruled_links: dict | Non
     j = jumps(c.rename(columns={'sid': 'sid_'}).rename(columns={'series': 'sid'}), known_days)
     os.makedirs(OUT, exist_ok=True)
     j.to_csv(f'{OUT}/reuse_candidates.csv', index=False)
-    first_member = mem.groupby('symbol')['day'].min()
     nbars = c.groupby('series').size()
     lines = [f'sessions {sessions[0]}..{sessions[-1]} ({len(sessions)}); member-days {len(mem)}; symbols loaded {len(symbols)} '
              f'(PIT {mem.symbol.nunique()}, roster {len(roster)} as of {snap["as_of_date"]}, roster-only {len(set(roster) - set(mem.symbol))})',

@@ -16,7 +16,6 @@ Pre-registered before running (2026-12-02):
              its lift beats the other pops in design AND fresh.
 Read-only Mongo. Usage: python validate.py design|explored|fresh|mid [--limit N] [--out DIR]
 """
-import sys
 import zlib
 
 import numpy as np

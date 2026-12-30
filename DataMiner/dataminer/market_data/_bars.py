@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from ._contracts import Interval, NativeInterval
-from ._sessions import NEW_YORK, XnysSchedule, to_new_york_date
+from ._sessions import XnysSchedule, to_new_york_date
 
 BAR_COLLECTION = "bar"
 DAILY_COLLECTION = "ticker_daily_info"
@@ -129,7 +129,3 @@ def _aggregate(grouped) -> pd.DataFrame:
     out["volume"] = grouped["volume"].sum(min_count=1)
     out["amount_estimate"] = grouped["amount_estimate"].sum(min_count=1)
     return out
-
-
-def new_york_iso(timestamps: pd.Series) -> pd.Series:
-    return timestamps.dt.tz_convert(NEW_YORK)

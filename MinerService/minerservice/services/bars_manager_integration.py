@@ -161,10 +161,6 @@ class BarsManagerIntegration:
             'bars': [f"{ticker}:{interval}" for ticker, interval in self.active_bar_subscriptions]
         }
 
-    def get_supported_intervals(self) -> List[str]:
-        """Get list of supported intervals"""
-        return self.supported_intervals.copy()
-
     async def cleanup(self) -> None:
         """Cleanup all subscriptions when service is stopped"""
         try:
@@ -177,14 +173,6 @@ class BarsManagerIntegration:
             self.logger.info("Cleaned up all BarsManager subscriptions")
         except Exception as e:
             self.logger.error(f"Error during cleanup: {e}")
-
-    def is_subscribed_to_quotes(self, ticker: str) -> bool:
-        """Check if subscribed to quotes for a ticker"""
-        return ticker in self.active_quote_subscriptions
-
-    def is_subscribed_to_bars(self, ticker: str, interval: str) -> bool:
-        """Check if subscribed to bars for a ticker and interval"""
-        return (ticker, interval) in self.active_bar_subscriptions
 
     def dump(self):
         return {

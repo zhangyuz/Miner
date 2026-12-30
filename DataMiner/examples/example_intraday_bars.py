@@ -129,7 +129,6 @@ class IntradayBarsExample:
                     break
 
                 if message['type'] == 'message':
-                    channel = self._safe_decode(message['channel'])
                     data = self._safe_decode(message['bars'])
                     bar_data = json.loads(data)
 

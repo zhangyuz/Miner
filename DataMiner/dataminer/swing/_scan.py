@@ -68,11 +68,6 @@ class ScanResult:
         stocks = [t for t in self.stale if not t.startswith('^')]
         return len(stocks) / self.scanned if self.scanned else 1.0
 
-    def watch_tickers(self) -> List[str]:
-        """Tickers with a new setup or an open trade."""
-        return sorted({s.ticker for s in self.setups} | {p.ticker for p in self.positions})
-
-
 def _positions(ticker: str, indexes: tuple, bars: DataFrame) -> List[Position]:
     """Open trades, or trades that must be closed at today's close (last row)."""
     last = len(bars) - 1

@@ -13,12 +13,8 @@ class IsharesScraperTestCase(unittest.TestCase):
 
     def test_ishare_shovel(self):
         ishare: IsharesScraper = IsharesScraper.get_instance()
-        self.assertFalse(ishare.fetch_iwm_tickers().empty,
-                         'Failed to fetch iwm tickers')
-        self.assertFalse(ishare.fetch_iwd_tickers().empty,
-                         'Failed to fetch iwd tickers')
-        self.assertFalse(ishare.fetch_iwf_tickers().empty,
-                         'Failed to fetch iwf tickers')
+        for index in ('iwm', 'iwd', 'iwf'):
+            self.assertFalse(ishare.fetch_tickers_by_idx(index).empty, f'Failed to fetch {index} tickers')
 
 
 if __name__ == '__main__':

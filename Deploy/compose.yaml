@@ -189,20 +189,6 @@ services:
       - "127.0.0.1:4002:4004"
       - "127.0.0.1:5900:5900"
 
-  trader:
-    profiles: [trading]
-    platform: linux/amd64
-    build:
-      context: ./trader
-      args:
-        BASE_IMAGE: miner-base:latest
-    restart: unless-stopped
-    logging: *logging
-    container_name: miner-trader
-    hostname: miner-trader
-  #  depends_on:
-  #    - ib
-
   miner:
     platform: linux/amd64
     build:

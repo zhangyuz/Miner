@@ -260,9 +260,6 @@ class MarketDataShovel(SingletonParent):
             _logger.error(f'Failed to update ticker:{ticker}', exc_info=e)
             return False
 
-    def update_hsi_daily_info(self) -> bool:
-        return self.update_ticker_daily_info('^HSI')
-
     def update_tickers_info(self, tickers: List[str | YTicker]) -> bool:
         if tickers:
             return all([self.update_ticker_info(ticker) for ticker in tickers])

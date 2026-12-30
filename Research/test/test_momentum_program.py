@@ -101,7 +101,6 @@ class TestProgramRegistry(TestCase):
 import dataclasses
 from unittest import mock
 
-import pandas as pd
 import test_momentum_sim as sim
 from test_momentum_runner import synthetic_snapshot
 from research.momentum._program import TABLE_COLUMNS, covered_setups, trade_table

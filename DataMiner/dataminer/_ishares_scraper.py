@@ -75,7 +75,7 @@ class IsharesScraper(SingletonParent):
                 'Holdings CSV link not found on the page.')
             return None, None
 
-    def _fetch_tickers_by_idx(self, idx: Literal['spx', 'iwd', 'iwf', 'iwm']) -> DataFrame:
+    def fetch_tickers_by_idx(self, idx: Literal['spx', 'iwd', 'iwf', 'iwm']) -> DataFrame:
         """
         get the component tickers of the specified index, and return a DataFrame with columns ['ticker', 'name'].
         """
@@ -122,27 +122,3 @@ class IsharesScraper(SingletonParent):
             _logger.error(
                 f'Failed to fetch tickers for index {idx}, href is not found')
             return DataFrame()
-
-    def fetch_tickers_by_idx(self, index_name: Literal['spx', 'iwd', 'iwf', 'iwm']) -> DataFrame:
-        """
-        get the component tickers of the specified index, and return a DataFrame with columns ['ticker', 'name'].
-        """
-        return self._fetch_tickers_by_idx(index_name)
-
-    def fetch_iwd_tickers(self) -> DataFrame:
-        """
-        get the component tickers of iwd (iShares Russell 1000 Value ETF), and return a DataFrame with columns ['ticker', 'name'].
-        """
-        return self._fetch_tickers_by_idx('iwd')
-
-    def fetch_iwf_tickers(self) -> DataFrame:
-        """
-        get the component tickers of iwf (iShares Russell 1000 Growth ETF), and return a DataFrame with columns ['ticker', 'name'].
-        """
-        return self._fetch_tickers_by_idx('iwf')
-
-    def fetch_iwm_tickers(self) -> DataFrame:
-        """
-        get the component tickers of iwm (iShares Russell 2000 ETF), and return a DataFrame with columns ['ticker', 'name'].
-        """
-        return self._fetch_tickers_by_idx('iwm')

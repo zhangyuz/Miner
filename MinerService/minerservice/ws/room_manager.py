@@ -5,7 +5,6 @@ import json
 import logging
 import uuid
 from datetime import datetime, timezone
-from enum import StrEnum
 from threading import Lock
 from typing import Any, Dict, List, Optional, Set
 
@@ -14,10 +13,6 @@ from detonator import get_logger
 
 from ..services.bars_manager_integration import BarsManagerIntegration
 from ..utils.clock import parse_time, utc_text
-
-
-class RoomKeys(StrEnum):
-    ALL_ROOMS = "room:*"
 
 
 class RoomManager:
@@ -986,7 +981,7 @@ class RoomManager:
                                 self.logger.critical(
                                     f"🚨 CRITICAL: Client {client_id} found in UNEXPECTED room {room_id} (key: {key})")
                                 self.logger.critical(
-                                    f"   This room was missed during discovery - potential cleanup failure!")
+                                    "   This room was missed during discovery - potential cleanup failure!")
                     except Exception as e:
                         self.logger.error(
                             f"Error during comprehensive verification for key {key}: {e}")
@@ -1023,7 +1018,7 @@ class RoomManager:
                     self.logger.critical(
                         f"   🚨 UNEXPECTED rooms that were missed during discovery: {list(unexpected_remaining)}")
                     self.logger.critical(
-                        f"   This indicates a serious discovery failure!")
+                        "   This indicates a serious discovery failure!")
 
                 return False
             else:
@@ -1032,7 +1027,7 @@ class RoomManager:
                 self.logger.info(
                     f"   - Expected rooms verified: {len(expected_rooms)}")
                 self.logger.info(
-                    f"   - Comprehensive verification completed")
+                    "   - Comprehensive verification completed")
                 return True
         except Exception as e:
             self.logger.error(f"❌ Error during cleanup verification: {e}")

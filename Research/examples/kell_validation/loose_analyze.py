@@ -7,7 +7,6 @@ horizon's per-stage policy on all four universes beside E0 (frequency, R, concur
 Usage: python loose_analyze.py explore|confirm [--suffix _limit40] [--out DIR]
 """
 import argparse
-import os
 
 import numpy as np
 import pandas as pd

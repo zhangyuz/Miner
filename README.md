@@ -12,7 +12,6 @@ Miner is a modular, Dockerized platform for collecting, processing, and serving 
 - **MinerService**: FastAPI-based web service exposing REST and WebSocket APIs for data updates, queries, and analytics. In production it also emails intraday Vegas tunnel signals (see [Vegas Tunnel Signal Emails](#vegas-tunnel-signal-emails)).
 - **MinerWorkers**: Celery worker setup and configuration for distributed task execution.
 - **MarketBreadth**: Calculates and stores market breadth indicators (e.g., % of stocks above SMA) by sector and index.
-- **MinerTrader**: Interactive Brokers integration for trading and market data access using Nautilus Trader framework.
 - **Maintainer**: Handles maintenance tasks and GitHub integration.
 - **MinerMCP**: Read-only [MCP](https://modelcontextprotocol.io) server exposing index constituents and OHLCV bars with indicators to AI agents (see [Market Data MCP Server](#market-data-mcp-server)).
 - **Research**: Studies on stored data (momentum, Kell rules, point-in-time panels, replay of the intel scores). No service installs it.
@@ -57,7 +56,7 @@ All ports are bound to `127.0.0.1` only.
 | **miner** | Main API and background services (FastAPI, Celery, Flower) behind nginx | 3080 (HTTP), 6666, 8001, 2222 |
 | **stkguru** | StkGuru frontend; proxies `/api/` and `/ws/` to `miner` | 80 |
 | **mcp** | MinerMCP read-only market-data MCP server (Streamable HTTP at `/mcp`, bearer token) | 8765 |
-| **ib-gateway**, **trader** | Interactive Brokers gateway and MinerTrader. Compose profile `trading`: built by `deploy.sh`, not started by default (`docker compose --profile trading up -d` to run) | 4001, 4002, 5900 |
+| **ib-gateway** | Interactive Brokers gateway. Compose profile `trading`: built by `deploy.sh`, not started by default (`docker compose --profile trading up -d` to run) | 4001, 4002, 5900 |
 
 ## API Usage
 
@@ -240,7 +239,6 @@ Python dependencies are managed with [uv](https://docs.astral.sh/uv/) at the rep
 - MongoEngine, Pymongo, jsmin, rich (Detonator, MarketBreadth, DataMiner)
 - pandas, yfinance, requests, exchange_calendars, etc. (DataMiner)
 - selenium, webdriver_manager (BrowserScraper)
-- nautilus_trader, ibapi (MinerTrader)
 - React, TypeScript, Highcharts (StkGuru)
 
 **Local development (macOS or Linux):** install [uv](https://docs.astral.sh/uv/getting-started/installation/) on your PATH, then from the repo root run `./i_local.sh`. It runs `uv sync` into an active venv (`$HOME/venv` or conda env `miner` if you use those) or creates a repo-local `.venv` when no virtualenv is active. Commit `uv.lock` after dependency changes so both machines resolve the same versions. **Inside the `minerservice` container,** `./i_local.sh` reinstalls only the six MinerService-stack packages (`uv pip install`, same as before). **Docker builds** install subsets with `uv pip install` during image build. **Deploy**: see [Quick Start](#quick-start).

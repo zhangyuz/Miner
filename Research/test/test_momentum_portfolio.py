@@ -1,6 +1,5 @@
 """Momentum breakout: portfolio simulation with PRD §08 limits (spec §6.5). No database."""
 import dataclasses
-import math
 from unittest import TestCase
 
 import numpy as np

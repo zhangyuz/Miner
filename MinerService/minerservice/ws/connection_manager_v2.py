@@ -752,37 +752,6 @@ class WebSocketConnectionManager:
         except Exception as e:
             self.logger.error(f"Error unsubscribing from bars {key}: {e}")
 
-    async def get_all_connections(self) -> list:
-        """Get all active connections across all processes"""
-        try:
-            redis_client = await self.get_redis()
-            connections = await redis_client.keys('websocket:connections:*')
-            return connections
-        except Exception as e:
-            self.logger.error(f"Error getting connections: {e}")
-            return []
-
-    async def get_subscription_status(self) -> dict:
-        """Get current subscription status for monitoring"""
-        try:
-            redis_client = await self.get_redis()
-
-            # Get Redis subscription counts
-            redis_quote_count = await redis_client.scard(RedisKeys.KEY_WS_SUBSCRIBED_SYMBOLS)
-            redis_bars_count = await redis_client.scard(RedisKeys.KEY_WS_SUBSCRIBED_BARS)
-
-            return {
-                'local_quotes': len(self.room_manager.local_rooms_clients),
-                'local_clients': len(self.room_manager.local_clients_rooms),
-                'redis_quotes': redis_quote_count,
-                'redis_bars': redis_bars_count,
-            }
-        except Exception as e:
-            self.logger.error(f"Error getting subscription status: {e}")
-            return {
-                'error': str(e),
-            }
-
     async def start_broadcast_listener(self) -> None:
         """Start listening for broadcast messages from other processes"""
         try:

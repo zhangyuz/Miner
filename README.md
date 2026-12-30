@@ -69,18 +69,18 @@ All REST endpoints live under `/api/v1`.
 ### Main API Endpoints
 
 #### Task Endpoints (`/api/v1/tasks`)
-- `GET /update_us_trade_calendar` — Update US trade calendar
-- `GET /update_spx_tickers_info`, `/update_iwd_tickers_info`, `/update_iwf_tickers_info`, `/update_iwm_tickers_info` — Update index tickers info
-- `GET /update_spx_tickers_daily_info`, `/update_iwd_tickers_daily_info`, `/update_iwf_tickers_daily_info`, `/update_iwm_tickers_daily_info` — Update daily info for tickers
+- `POST /update_us_trade_calendar` — Update US trade calendar
+- `POST /update_spx_tickers_info`, `/update_iwd_tickers_info`, `/update_iwf_tickers_info`, `/update_iwm_tickers_info` — Update index tickers info
+- `POST /update_spx_tickers_daily_info`, `/update_iwd_tickers_daily_info`, `/update_iwf_tickers_daily_info`, `/update_iwm_tickers_daily_info` — Update daily info for tickers
 - `POST /update_tickers_daily_info` — Update daily info for a list of tickers
-- `GET /update_spx_intraday_bars`, `/update_ndx_intraday_bars` — Update intraday bars
-- `GET /update_spx_daily_ma`, `/update_iw_daily_ma` — Update moving averages
-- `GET /update_market_pe` — Update market PE ratios
-- `GET /update_spx_market_breadth` — Update market breadth for SPX
-- `GET /update_wedge_pop_for_index` — Update wedge pop data for indices
-- `GET /analyze_wedge_pop` — Run wedge pop analysis
+- `POST /update_spx_intraday_bars`, `/update_ndx_intraday_bars` — Update intraday bars
+- `POST /update_spx_daily_ma`, `/update_iw_daily_ma` — Update moving averages
+- `POST /update_market_pe` — Update market PE ratios
+- `POST /update_spx_market_breadth` — Update market breadth for SPX
+- `POST /update_wedge_pop_for_index` — Update wedge pop data for indices
+- `POST /analyze_wedge_pop` — Run wedge pop analysis
 - `POST /update_indicators_for_tickers` — Update indicators for a list of tickers
-- `GET /run_us_daily_updates`, `/run_hk_daily_updates` — Run the US / Hong Kong daily update pipelines
+- `POST /run_us_daily_updates`, `/run_hk_daily_updates` — Run the US / Hong Kong daily update pipelines
 
 #### Data Endpoints (`/api/v1/data`)
 - `GET /mbs/{market_index}.json` — Market breadth scores

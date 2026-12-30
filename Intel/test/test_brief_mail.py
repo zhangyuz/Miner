@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from unittest import mock
@@ -26,8 +27,8 @@ CLOSE = datetime(2026, 12, 9, 22, 30)
 HOUR = timedelta(hours=1)
 
 
-def entry(number: int, headline: str, line: str = 'x', repeated: bool = False) -> dict:
-    return {'number': number, 'headline_zh': headline, 'line_zh': line, 'repeated': repeated}
+def entry(number: int, headline: str, line: str = 'x', news: str = '新事件', tickers: Sequence[str] = ()) -> dict:
+    return {'number': number, 'headline_zh': headline, 'line_zh': line, 'news': news, 'tickers': tickers}
 
 
 def brief_llm(**kwargs) -> FakeLLM:
@@ -252,10 +253,27 @@ class NarrativeTest(unittest.TestCase):
     def test_an_event_that_was_told_in_other_words_is_left_out(self):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
             'top': [{'headline_zh': '停火', 'effect_zh': 'x'}],
-            'entries': [entry(1, '视频', repeated=True), entry(2, '利率下调半个百分点', repeated=True), entry(3, '停火')]}}]}})
+            'entries': [entry(1, '视频', news='已说过'), entry(2, '利率下调半个百分点', news='补充细节'),
+                        entry(3, '停火', news='新进展')]}}]}})
         sections, _ = retell('h', [Section('视频观点', (Block('一'),), numbered=True), Section(
             '热门事件', (Block('二', ref='st_2'), Block('三', ref='st_3')), numbered=True)], [Block('降息50基点')], client)
         self.assertEqual([[b.title for b in s.blocks] for s in sections], [['停火'], ['视频'], ['停火']])
+
+    def test_an_event_called_repeated_is_left_out_also_when_nothing_comes_first(self):
+        client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': [
+            entry(1, '降息', news='已说过'), entry(2, '停火')]}}]}})
+        events = Section('热门事件', (Block('一', ref='st_1'), Block('二', ref='st_2')), numbered=True)
+        (section,), written = retell('h', [events], [], client)
+        self.assertEqual(([b.title for b in section.blocks], written), (['停火'], True))
+
+    def test_a_short_headline_carries_the_codes_of_its_subject(self):
+        client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
+            'top': [], 'entries': [entry(1, '甲', tickers=['NYT']), entry(2, '乙', tickers=['$GS', 'F', '$GS'])]}}]}})
+        events = Section('热门事件', (Block('一', ref='st_1', tickers=('NYT',)), Block('二', ref='st_2', tickers=('MS', 'GS')),
+                                  Block('三', ref='st_3', tickers=('MS',))), numbered=True)
+        (section,), _ = retell('h', [events], [], client)
+        self.assertEqual([b.tickers for b in section.blocks], [('NYT',), ('GS',), ('MS',)])
+        self.assertIn('\n2. 二 $MS $GS\n', client.requests[0][1])
 
     def test_an_answer_out_of_line_does_no_harm(self):
         long = [{'headline_zh': word * 999, 'effect_zh': '长' * 999} for word in '甲乙丙丁戊己庚辛壬']

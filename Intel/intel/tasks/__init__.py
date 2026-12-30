@@ -8,7 +8,7 @@ from celery import Celery, Task
 from celery.schedules import crontab
 from celery.utils.time import ffwd
 
-from intel.config import LAST_EVENING_RUN, IntelSettings
+from intel.config import BRIEF_RETRIES, LAST_EVENING_RUN, IntelSettings
 from intel.health import CHECK_MINUTES
 from intel.tasks import ingest, media, process
 
@@ -19,7 +19,6 @@ DISCORD_POST_MINUTES = 5
 PICTURES_MINUTES = 10
 PAGES_MINUTES = 5
 EVENING_RUN_EVERY = timedelta(minutes=30)
-BRIEF_RETRIES = (timedelta(minutes=30), timedelta(minutes=60))
 DAILY_EXPIRES = timedelta(minutes=60)
 BACKUP_EXPIRES = timedelta(hours=8)
 EXPIRES_FRACTION = 0.8

@@ -5,11 +5,12 @@ from typing import Any, Dict
 from fastapi import APIRouter
 
 from ...ws.connection_manager_v2 import get_websocket_manager
+from ._own_pages import OWN_PAGES_ONLY
 
-router = APIRouter(prefix="/diagnostics", tags=["diagnostics"])
+router = APIRouter(prefix="/diagnostics", tags=["diagnostics"], dependencies=OWN_PAGES_ONLY)
 
 
-@router.get('/cleanup_subscriptions')
+@router.post('/cleanup_subscriptions')
 async def cleanup_subscriptions() -> Dict[str, Any]:
     """Clean up stale subscriptions and return status"""
     manager = get_websocket_manager()
@@ -28,7 +29,7 @@ async def cleanup_subscriptions() -> Dict[str, Any]:
         return {'error': f'Failed to cleanup subscriptions: {str(e)}'}
 
 
-@router.get('/cleanup_empty_rooms')
+@router.post('/cleanup_empty_rooms')
 async def cleanup_empty_rooms() -> Dict[str, Any]:
     """Manually trigger cleanup of empty rooms and BarsManager unsubscription"""
     manager = get_websocket_manager()

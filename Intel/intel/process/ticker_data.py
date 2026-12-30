@@ -57,7 +57,7 @@ Restaurant | Revolve | Rhythm | Ribbon | Riot | Rocket | Rocky | Root | Royalty 
 Scribe | Serve | Service | Sight | Silicon | Solid | Sonic | Spectrum | Sphere | Spire | Spruce
 Star | Stem | Stoke | Stride | Strive | Summit | Super | Tactile | Tango | Tenable | Tetra | Toast
 Trinity | Triumph | Twist | United | Unity | Universal | Upstart | Verve | Viking | Voyager | Weave
-Titan | Everest | Orion | Odyssey | Helios | Kronos | Primo | Cactus | Gibraltar | Thor | Credo
+Turn | Titan | Everest | Orion | Odyssey | Helios | Kronos | Primo | Cactus | Gibraltar | Thor | Credo
 Accel | Actuate | Bancorp | American | Waters | Fermi | Gray | Lexicon | Mesa | Pliant | Fulcrum
 Collegium | Aardvark | Accelerant | Actinium | Acuity | Acumen | Alight | Amplitude | Apogee
 Arbutus | Arrowhead | Avidity | Cogent | Edgewise | Enliven | Ensign | Escalade | Fennec | Flutter
@@ -128,7 +128,7 @@ CENT | CHE | CHEF | COCO | COLD | COLL | CON | COO | COOK | COOP | COP | COR | C
 CURB | DAN | DAR | DAWN | DAY | DERM | DIBS | DIN | DOC | DOLE | DORM | DOW | DRUG | EAT | ECHO
 EDIT | ELS | EME | ENS | ESCA | ESS | EVER | EYE | FANG | FARO | FAST | FATE | FET | FIG | FIP
 FIX | FIZZ | FLOC | FLY | FOLD | FOR | FORM | FOUR | FOX | FUN | GALT | GAMB | GAP | GEN | GEO
-GLUE | GOGO | GOLD | GOLF | GOOD | GYRE | HAIN | HALO | HAWK | HEI | HELE | HOG | HONE | HOPE
+GLUE | GOGO | GOLD | GOLF | GOOD | GYRE | HAIN | HALO | HAS | HAWK | HEI | HELE | HOG | HONE | HOPE
 HOWL | HUCK | HUM | HURA | HUT | IBEX | ICE | INN | IRON | ISBA | JACK | JAZZ | JOE | KAI | KEEL
 KEX | KEY | KIND | KOP | KOS | LAB | LAD | LAKE | LAND | LARK | LAUR | LAW | LEA | LEE | LEG | LEU
 LIME | LIN | LINE | LION | LITE | LOB | LOCO | LOPE | LOVE | LOW | LUNG | LYRA | MAC | MAN | MANE

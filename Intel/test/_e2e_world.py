@@ -156,8 +156,9 @@ class ReadingLLM(FakeLLM):
         if purpose == 'digest':
             told, news = prompt.split('新闻清单：')
             said = re.findall(r'^\d+\. .*?：(?:[\d-]{5} )?[\d:]{5} ([^；。]*)', news, re.M)
-            return [{'events': [{'numbers': [n], 'category': '宏观', 'repeated': line in told, 'headline_zh': line,
-                                 'text_zh': '', 'points_zh': []} for n, line in enumerate(said, 1)]}]
+            return [{'events': [
+                {'numbers': [n], 'category': '宏观', 'news': '已说过' if line in told else '新事件', 'headline_zh': line,
+                 'tickers': [], 'text_zh': '', 'points_zh': []} for n, line in enumerate(said, 1)]}]
         if purpose == 'annotate':
             published_at = datetime.fromisoformat(re.search(r'^published_at: (.*)Z$', prompt, re.M)[1])
             return [self._annotations[i.item_id] for i in self._items_at(published_at) if annotate_user(i) == prompt]

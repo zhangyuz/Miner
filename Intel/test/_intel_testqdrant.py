@@ -13,7 +13,6 @@ from intel.store.vectors import QdrantTransport
 DEFAULT_URL = 'http://127.0.0.1:6343'
 _ALLOWED = ('127.0.0.1', 6343)
 _PREFIX = re.compile(r'test_[0-9a-f]{32}_\Z')
-PING_TIMEOUT_S = 10
 
 
 def test_qdrant_url() -> str:
@@ -32,7 +31,7 @@ def qdrant_test_client(timeout: int = 60) -> QdrantClient:
 
 def _available() -> bool:
     try:
-        client = qdrant_test_client(PING_TIMEOUT_S)
+        client = qdrant_test_client()
         try:
             client.get_collections()
             return True

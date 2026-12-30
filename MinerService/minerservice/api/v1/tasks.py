@@ -24,59 +24,60 @@ from ...tasks import (run_hk_daily_updates_task, run_us_daily_updates_task,
                       update_tickers_daily_info_task,
                       update_us_trade_calendar_task,
                       update_wedge_pop_for_index_task)
+from ._own_pages import OWN_PAGES_ONLY
 
-router = APIRouter(prefix='/tasks', tags=['tasks'])
+router = APIRouter(prefix='/tasks', tags=['tasks'], dependencies=OWN_PAGES_ONLY)
 
 
-@router.get('/update_us_trade_calendar')
+@router.post('/update_us_trade_calendar')
 async def update_us_trade_calendar() -> str:
     update_us_trade_calendar_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_spx_tickers_info')
+@router.post('/update_spx_tickers_info')
 async def update_spx_tickers_info() -> str:
     chain(update_spx_tickers_task.si(), update_spx_tickers_info_task.si())()
     return 'GOOD'
 
 
-@router.get('/update_iwd_tickers_info')
+@router.post('/update_iwd_tickers_info')
 async def update_iwd_tickers_info() -> str:
     chain(update_iwd_tickers_task.si(), update_iwd_tickers_info_task.si())()
     return 'GOOD'
 
 
-@router.get('/update_iwf_tickers_info')
+@router.post('/update_iwf_tickers_info')
 async def update_iwf_tickers_info() -> str:
     chain(update_iwf_tickers_task.si(), update_iwf_tickers_info_task.si())()
     return 'GOOD'
 
 
-@router.get('/update_iwm_tickers_info')
+@router.post('/update_iwm_tickers_info')
 async def update_iwm_tickers_info() -> str:
     chain(update_iwm_tickers_task.si(), update_iwm_tickers_info_task.si())()
     return 'GOOD'
 
 
-@router.get('/update_spx_tickers_daily_info')
+@router.post('/update_spx_tickers_daily_info')
 async def update_spx_tickers_daily_info() -> str:
     update_spx_tickers_daily_info_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_iwd_tickers_daily_info')
+@router.post('/update_iwd_tickers_daily_info')
 async def update_iwd_tickers_daily_info() -> str:
     update_iwd_tickers_daily_info_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_iwf_tickers_daily_info')
+@router.post('/update_iwf_tickers_daily_info')
 async def update_iwf_tickers_daily_info() -> str:
     update_iwf_tickers_daily_info_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_iwm_tickers_daily_info')
+@router.post('/update_iwm_tickers_daily_info')
 async def update_iwm_tickers_daily_info() -> str:
     update_iwm_tickers_daily_info_task.delay()
     return 'GOOD'
@@ -88,61 +89,61 @@ async def update_tickers_daily_info(tickers: List[str]) -> str:
     return 'GOOD'
 
 
-@router.get('/update_spx_daily_ma')
+@router.post('/update_spx_daily_ma')
 async def update_spx_daily_ma() -> str:
     update_spx_daily_ma_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_iw_daily_ma')
+@router.post('/update_iw_daily_ma')
 async def update_iw_daily_ma() -> str:
     update_iw_daily_ma_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_market_pe')
+@router.post('/update_market_pe')
 async def update_market_pe() -> str:
     update_market_pe_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_spx_market_breadth')
+@router.post('/update_spx_market_breadth')
 async def update_spx_market_breadth() -> str:
     update_spx_market_breadth_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_wedge_pop_for_index')
+@router.post('/update_wedge_pop_for_index')
 async def update_wedge_pop_for_index() -> str:
     update_wedge_pop_for_index_task.delay()
     return 'GOOD'
 
 
-@router.get('/analyze_wedge_pop')
+@router.post('/analyze_wedge_pop')
 async def analyze_wedge_pop() -> str:
     analyze_wedge_pop_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_ndx_intraday_bars')
+@router.post('/update_ndx_intraday_bars')
 async def update_ndx_intraday_bars() -> str:
     update_ndx_intraday_bars_task.delay()
     return 'GOOD'
 
 
-@router.get('/update_spx_intraday_bars')
+@router.post('/update_spx_intraday_bars')
 async def update_spx_intraday_bars() -> str:
     update_spx_intraday_bars_task.delay()
     return 'GOOD'
 
 
-@router.get('/run_us_daily_updates', description='Update US daily data')
+@router.post('/run_us_daily_updates', description='Update US daily data')
 async def run_us_daily_updates() -> str:
     run_us_daily_updates_task.delay()
     return 'GOOD'
 
 
-@router.get('/run_hk_daily_updates')
+@router.post('/run_hk_daily_updates')
 async def run_hk_daily_updates() -> str:
     run_hk_daily_updates_task.delay()
     return 'GOOD'

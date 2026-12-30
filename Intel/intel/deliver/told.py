@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
+from enum import StrEnum
 
 from pymongo.database import Database
 
@@ -10,15 +11,30 @@ from intel.deliver.mailing import LOG_CHANNEL
 from intel.deliver.render import Block, cut, repeats, tickers_line
 from intel.store import get
 
-BRIEF_CHARS = 4000
+BRIEF_CHARS = 6000
 SAME_EVENT_OVERLAP = 0.5
 NEWS_MAILS = (AlertKind.BREAKING, AlertKind.BRIEF, AlertKind.DIGEST)
-REPEATED_RULE = """\
-repeated：“已经发过的”里已经有同样的事实时为 true。换一种说法、换一家媒体、补充背景或解读、\
-又多了几家报道，都不算新的事实。有还没发过的决定、行动、表态、数字或结果时为 false，\
-哪怕它属于已经发过的大事件；这时标题和内容只写新的事实。"""
+NEWS_RULE = """\
+news：把这一条和“已经发过的”以及它的“之前”比较，选一种：
+  新事件：那里没有说过这件事。
+  新进展：说过这件事，但有了那里没有的决定、行动、表态或结果，或者原来的数字变了；标题和内容只写新的事实。
+  补充细节：说过这件事，只多了名称、数字、背景或解读。
+  已说过：说过这件事，只是换了说法或媒体，或者又多了几家报道。"""
+SUBJECT_RULE = """\
+tickers：标题主角的代码，只能从这一条列出的代码里选；消息来源和顺带提到的公司不算，没有就为空列表。"""
 _AFTER_HEADLINE = '\t'
 _TICKER = re.compile(r'\$([A-Z][A-Z.]*)')
+
+
+class News(StrEnum):
+    EVENT = '新事件'
+    PROGRESS = '新进展'
+    DETAIL = '补充细节'
+    TOLD = '已说过'
+
+    @property
+    def repeated(self) -> bool:
+        return self in (News.DETAIL, News.TOLD)
 
 
 def mailed(alert: Alert) -> bool:
@@ -41,6 +57,10 @@ def told_lines(mails: Sequence[Alert]) -> list[str]:
 def told_text(db: Database, mails: Sequence[Alert]) -> str:
     lines = (line.replace(_AFTER_HEADLINE, '：') for line in told_lines(mails))
     return '\n'.join([*lines, *(cut(b.text, BRIEF_CHARS) for b in told_briefs(db, mails))])
+
+
+def of_subject(named: Iterable[str], listed: Sequence[str]) -> tuple[str, ...]:
+    return tuple(t for t in dict.fromkeys(n.lstrip('$') for n in named) if t in listed)
 
 
 def line_of(title: str, tickers: Sequence[str], text: str = '') -> str:

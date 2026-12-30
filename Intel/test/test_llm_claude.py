@@ -155,6 +155,7 @@ class GenerateTest(ClaudeTestCase):
 
     def test_a_refused_request_costs_nothing(self):
         credit = 'Your credit balance is too low to access the Anthropic API.'
+        limit = 'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.'
         for error, outcome, part in (
                 (http_error(anthropic.BadRequestError, 400, 'invalid_request_error'), FAILED,
                  '400 invalid_request_error'),
@@ -162,6 +163,7 @@ class GenerateTest(ClaudeTestCase):
                 (http_error(anthropic.UnprocessableEntityError, 422, 'invalid_request_error'), FAILED, '422'),
                 (http_error(anthropic.BadRequestError, 400, 'invalid_request_error', credit), NO_ANSWER,
                  'no API credits'),
+                (http_error(anthropic.BadRequestError, 400, 'invalid_request_error', limit), NO_ANSWER, 'Limits'),
                 (http_error(anthropic.APIStatusError, 402, 'billing_error'), NO_ANSWER, 'no API credits'),
                 (http_error(anthropic.AuthenticationError, 401, 'authentication_error'), NO_ANSWER, '401'),
                 (http_error(anthropic.InternalServerError, 500, 'api_error'), NO_ANSWER, '500 api_error')):

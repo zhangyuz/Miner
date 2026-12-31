@@ -89,9 +89,14 @@ def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) 
                for other in map(_words, said))
 
 
+def _numbers(text: str) -> set[str]:
+    return {*re.findall(r'\d+(?:[.,]\d+)*', text)}
+
+
 def says_nothing_new(text: str, said: Iterable[str]) -> bool:
-    words = _words(text)
-    return any(len(words & other) >= NOTHING_NEW_OVERLAP * len(words) for other in map(_words, said))
+    words, numbers = _words(text), _numbers(text)
+    return any(len(words & _words(other)) >= NOTHING_NEW_OVERLAP * len(words) and numbers <= _numbers(other)
+               for other in said)
 
 
 def cut(value: str, limit: int) -> str:
@@ -304,7 +309,7 @@ def _without_links(section: Section) -> Section:
 
 
 def _with_fewer_rows(section: Section) -> Section:
-    if section.lines or section.cards or section.numbered:
+    if not section.columns:
         return section
     kept = (len(section.blocks) + 1) // 2
     return replace(section, blocks=section.blocks[:kept], left_out=section.left_out + len(section.blocks) - kept)

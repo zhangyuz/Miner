@@ -29,6 +29,7 @@ BriefKind = Literal['premarket', 'close']
 
 LATE_BY = BRIEF_RETRIES[-1] + timedelta(hours=1)
 WAITS_FOR_THE_MODEL_UNTIL = '19:00'
+LAST_REPORT_WITHIN = timedelta(days=4)
 
 NARRATIVE_NOTE = 'email: no short headlines from the LLM; the collected texts are used'
 OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'
@@ -57,7 +58,7 @@ def window_start(kind: BriefKind, db: Database, settings: IntelSettings, day: da
         planned = _starts_at('premarket', settings, day)
     else:
         planned = _starts_at('close', settings, day - timedelta(days=1))
-    between = {'$gte': planned - LOOKBACK, '$lt': _starts_at(kind, settings, day)}
+    between = {'$gte': planned - LAST_REPORT_WITHIN, '$lt': _starts_at(kind, settings, day)}
     reports = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'created_at': between}, sort=[('created_at', -1)])
     last = next(filter(mailed, reports), None)
     if last is None:

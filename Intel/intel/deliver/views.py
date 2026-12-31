@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
 
@@ -12,29 +13,29 @@ from intel.contracts import Desk, Item, Stance
 from intel.deliver.brief import distinct
 from intel.deliver.desks import DESKS, STANCE_ZH, ViewDesk, sides_zh
 from intel.deliver.reading import Subject, is_long, read_views
-from intel.deliver.render import Block, Link, Section, clock_et, cut, repeats
+from intel.deliver.render import Block, Link, Section, clock_et, cut, says_nothing_new
 from intel.llm.base import LLMClient
 from intel.process.stories import author_key
 from intel.scoring.signals import Signal, signals
 from intel.sources import author_names, news_only
 from intel.store import find
 
-POST_CHARS, QUOTE_CHARS = 4000, 300
+POST_CHARS, QUOTE_CHARS = 16_000, 1000
 WEDGE_ZH = {'pop': 'Wedge Pop', 'drop': 'Wedge Drop'}
 OTHERS = '其他'
 _SIDES = (Stance.BULLISH, Stance.BEARISH, Stance.MIXED, Stance.NEUTRAL)
 _ADDRESSES_AND_NAMES = re.compile(r'https?://\S+|@\w+')
 
 
-def _worth_reading(db: Database, desk: ViewDesk, posts: Sequence[Item]) -> list[Item]:
-    """A fact with a chart stays although the media tell it: the chart is the author's own."""
-    worth = [p for p in posts if (p.ann.market_relevant or not desk.only_relevant)
-             and (p.chart_zh or p.quoted_id or _ADDRESSES_AND_NAMES.sub('', p.text).strip())]
-    if desk.with_news:
-        return worth
-    stories = [p.story_id for p in worth if p.story_id]
-    reported = {i.story_id for i in find(db, Item, {'story_id': {'$in': stories}, **news_only(db)})}
-    return [p for p in worth if not (p.ann.is_fact and not p.chart_zh and p.story_id in reported)]
+def _says_something(post: Item) -> bool:
+    return bool(post.chart_zh or post.quoted_id or _ADDRESSES_AND_NAMES.sub('', post.text).strip())
+
+
+def _left_to_the_news(db: Database, posts: Iterable[Item]) -> list[Item]:
+    """A chart or a long post holds more than the fact the media tell."""
+    facts = [p for p in posts if p.story_id and p.ann.is_fact and not p.chart_zh and not is_long(p)]
+    told = {i.story_id for i in find(db, Item, {'story_id': {'$in': [p.story_id for p in facts]}, **news_only(db)})}
+    return [p for p in facts if p.story_id in told]
 
 
 def _text(post: Item, names: Mapping[str, str], quoted: Item | None, now: datetime) -> str:
@@ -77,15 +78,15 @@ def _one_remark(desk: ViewDesk, subject: Subject, signal: Signal | None) -> bool
 
 def _blocks(desk: ViewDesk, subject: Subject, signal: Signal | None, group: str, names: Mapping[str, str],
             now: datetime) -> Iterable[Block]:
-    reasons: list[str] = []
+    said: list[str] = []
     for view in subject.views:
         time_or_day = clock_et(view.posts[0].published_at, now).split()[0]
         side = STANCE_ZH[view.stance] if view.stance != Stance.NEUTRAL else ''
         label, meta = (side, time_or_day) if desk.takes_sides else (time_or_day, '')
         title, why = (subject.title, view.text) if group == OTHERS and subject.title else (view.text, '')
-        new_reason = view.basis and not repeats(view.basis, [view.text, *reasons])
-        reasons.append(view.basis)
-        yield Block(title, label, why, meta, group=group, points=(f'依据：{view.basis}',) if new_reason else (),
+        points = tuple(p for p in view.points if not says_nothing_new(p, [view.text, *said]))
+        said += points
+        yield Block(title, label, why, meta, group=group, points=points,
                     sources=tuple(Link(names[p.item_id], p.url) for p in distinct(view.posts, lambda p: '')))
     if subject.note and desk.note_label:
         yield Block(subject.note, desk.note_label, group=group)
@@ -107,16 +108,18 @@ def _told_lines(subject: Subject, names: Mapping[str, str]) -> Iterable[str]:
         yield f'{subject.title} {STANCE_ZH[view.stance]}（{people}）{view.text}'.lstrip()
 
 
-def _note(told: Collection[str], posts: Sequence[Item]) -> str:
-    people, rest = len({author_key(p) for p in posts if p.item_id in told}), len(posts) - len(told)
-    return f'{people} 人 · {len(told)} 条帖子' + (f'，略去闲聊、广告等 {rest} 条' if rest else '')
+def _note(told: Collection[str], posts: Sequence[Item], in_the_news: int) -> str:
+    people, rest = len({author_key(p) for p in posts if p.item_id in told}), len(posts) - len(told) - in_the_news
+    return (f'{people} 人 · {len(told)} 条帖子' + (f'，略去闲聊、广告等 {rest} 条' if rest else '')
+            + (f'，另 {in_the_news} 条已见新闻' if in_the_news else ''))
 
 
-def views_of(db: Database, client: LLMClient, name: Desk, posts: Sequence[Item], now: datetime,
-             told: Sequence[str]) -> tuple[Section | None, list[str]]:
+def views_of(db: Database, client: LLMClient, requests: ThreadPoolExecutor, name: Desk, posts: Sequence[Item],
+             now: datetime, told: Sequence[str]) -> tuple[Section | None, list[str]]:
     desk, names = DESKS[name], author_names(db, posts)
-    worth = _worth_reading(db, desk, posts)
-    subjects = read_views(client, desk, worth, _texts(db, worth, now), told)
+    in_the_news = [] if desk.with_news else _left_to_the_news(db, posts)
+    worth = [p for p in posts if p not in in_the_news and _says_something(p)]
+    subjects = read_views(client, requests, desk, worth, _texts(db, worth, now), told)
     if not subjects:
         return None, []
     own = signals(db, {s.ticker for s in subjects if s.listed}, now) if desk.with_signals else {}
@@ -129,5 +132,5 @@ def views_of(db: Database, client: LLMClient, name: Desk, posts: Sequence[Item],
     grouped = [*((s, _heading(desk, s)) for s in shared), *((s, OTHERS) for s in others)]
     blocks = tuple(b for s, group in grouped for b in _blocks(desk, s, own.get(s.ticker), group, names, now))
     told_now = {p.item_id for s in subjects for p in s.posts}
-    return (Section(desk.heading, blocks, _note(told_now, posts), lines=True),
+    return (Section(desk.heading, blocks, _note(told_now, posts, len(in_the_news)), lines=True),
             [line for s, _ in grouped for line in _told_lines(s, names)])

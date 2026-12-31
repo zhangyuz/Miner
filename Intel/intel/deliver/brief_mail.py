@@ -48,13 +48,20 @@ def _times(kind: BriefKind, settings: IntelSettings, day: date) -> tuple[str, st
                                                                           LAST_EVENING_RUN)
 
 
+def _starts_at(kind: BriefKind, settings: IntelSettings, day: date) -> datetime:
+    return utc_at(day, _times(kind, settings, day)[0])
+
+
 def window_start(kind: BriefKind, db: Database, settings: IntelSettings, day: date) -> datetime:
-    before = 'premarket' if kind == 'close' and trading_day(day) else 'close'
-    day = day if before == 'premarket' else day - timedelta(days=1)
-    mail = get(db, Alert, alert_id=_alert_id(before, day))
-    if mail is None or mail.sent_at is None:
-        return utc_at(day, _times(before, settings, day)[0])
-    return min([mail.sent_at, *(u.at for u in mail.updates if u.text == REACHED_SOME)])
+    if kind == 'close' and trading_day(day):
+        planned = _starts_at('premarket', settings, day)
+    else:
+        planned = _starts_at('close', settings, day - timedelta(days=1))
+    between = {'$gte': planned - LOOKBACK, '$lt': _starts_at(kind, settings, day)}
+    sent = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'sent_at': {'$ne': None}, 'created_at': between},
+                sort=[('created_at', -1)], limit=1)
+    return min((at for mail in sent for at in (mail.sent_at, *(u.at for u in mail.updates if u.text == REACHED_SOME))),
+               default=planned)
 
 
 def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:
@@ -79,7 +86,7 @@ def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Sectio
 def _lists(db: Database, client: LLMClient, start: datetime, now: datetime, result: RoundResult) -> Lists:
     reports = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'created_at': {'$gte': start - LOOKBACK, '$lte': start}},
                    sort=[('created_at', 1)])
-    return tell_lists(db, client, dict.fromkeys(DESKS, start), now, views_in(filter(mailed, reports)), result)
+    return tell_lists(db, client, start, dict.fromkeys(DESKS, start), now, views_in(filter(mailed, reports)), result)
 
 
 def _in_order(summary: Section | None, sections: Sequence[Section], lists: Lists) -> list[Section]:

@@ -23,7 +23,6 @@ class ViewDesk:
     takes_sides: bool = True
     with_signals: bool = False
     with_news: bool = False
-    only_relevant: bool = False
 
 
 DESKS: dict[Desk, ViewDesk] = {
@@ -40,7 +39,7 @@ DESKS: dict[Desk, ViewDesk] = {
     'influencers': ViewDesk('大V看法', """\
 作者是评论员、行业研究者和名人。谈个股的归到该股票，谈行业或大主题的归到主题；企业负责人谈自己公司的话归到该公司的股票。\
 作者自己的研究和一手数据也要写。note_zh：和“已经发过的”相比，对这个标的的看法变了（方向变了、理由变了），用一句不超过 \
-40 字的话写明怎么变的，否则留空。""", '变化', only_relevant=True),
+40 字的话写明怎么变的，否则留空。""", '变化'),
 }
 
 

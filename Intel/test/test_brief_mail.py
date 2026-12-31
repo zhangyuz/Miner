@@ -314,7 +314,7 @@ class NarrativeTest(unittest.TestCase):
 def views_llm(**kwargs) -> FakeLLM:
     client = brief_llm(**kwargs)
     client.generations['views'] = [{'output': {'left_out': [], 'subjects': [{'subject_zh': '黄金', 'ticker': '', 'note_zh': '', 'views': [
-        {'posts': [1], 'stance': 'bearish', 'text_zh': '下看 3350', 'basis_zh': ''}]}]}}]
+        {'posts': [1], 'stance': 'bearish', 'text_zh': '下看 3350', 'points_zh': []}]}]}}]
     return client
 
 
@@ -457,6 +457,13 @@ class SendBriefTest(IntelDbTestCase):
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
+
+    def test_a_report_starts_where_the_last_one_that_reached_somebody_ended(self):
+        with receivers(ME):
+            run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), OPEN)
+        self.close(Mailbox(ME))
+        starts = [window_start('premarket', self.db, DEFAULTS, date(2026, 12, day)) for day in (10, 11, 12)]
+        self.assertEqual(starts, [OPEN, OPEN, datetime(2026, 12, 11, 22, 15)])
 
     def close_without_the_model(self, mailbox, now=LAST_TRY, to=(ME,)):
         return self.close(mailbox, now, to, brief_llm(available=False))

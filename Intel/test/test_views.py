@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import os
 import re
+import signal
+import threading
 import unittest
 from datetime import date, timedelta
 from unittest import mock
@@ -9,8 +12,8 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 from intel.contracts import Alert, AlertUpdate, RoundResult, XAuthor
 from intel.deliver.desks import DESKS
-from intel.deliver.lists import LATE_BY, NO_VIEWS_NOTE, last_told, tell_lists, views_in
-from intel.deliver.reading import LONG_POST_CHARS, POSTS_A_REQUEST
+from intel.deliver.lists import LATE_BY, NO_VIEWS_NOTE, REQUESTS_AT_ONCE, last_told, tell_lists, views_in
+from intel.deliver.reading import LONG_POST_CHARS, PART_CHARS, POSTS_A_REQUEST
 from intel.deliver.render import Block, Link, section_text
 from intel.llm.ask import PROMPT_CHARS
 from intel.store import insert_new, save_items, upsert
@@ -25,8 +28,8 @@ START, NOW = T - HOUR, T
 LISTS = {'news': '1', 'traders': '2', 'macro': '3', 'influencers': '4'}
 
 
-def view(*posts: int, text='回踩 10 日线后转强', stance='bullish', basis='') -> dict:
-    return {'posts': [*posts], 'stance': stance, 'text_zh': text, 'basis_zh': basis}
+def view(*posts: int, text='回踩 10 日线后转强', stance='bullish', points=()) -> dict:
+    return {'posts': [*posts], 'stance': stance, 'text_zh': text, 'points_zh': [*points]}
 
 
 def subject(name: str, *views: dict, ticker='', note='') -> dict:
@@ -54,8 +57,8 @@ class ViewsTestCase(IntelDbTestCase):
         save_items(self.db, [item(f'x:{n}', author=author, at=at - late, text=text, url=f'https://x.com/{n}', **{
             'list_ids': [LISTS[desk]], **fields}).model_copy(update={'ann': judged})])
 
-    def tell(self, client: FakeLLM, told=None):
-        return tell_lists(self.db, client, dict.fromkeys(DESKS, START), NOW, told or {}, self.result)
+    def tell(self, client: FakeLLM, told=None, since=None):
+        return tell_lists(self.db, client, START, dict.fromkeys(DESKS, START) | (since or {}), NOW, told or {}, self.result)
 
 
 class PostsTest(ViewsTestCase):
@@ -93,16 +96,17 @@ class PostsTest(ViewsTestCase):
         self.assertEqual(re.findall('：(.*)', traders), ['reposted', 'quoted', 'answered'])
         self.assertEqual(re.findall('(?m)^.*(Bob|Ann)：(.*)', macro), [('Ann', 'agreed'), ('Bob', 'quoted'), ('Ann', 'agreed')])
 
-    def test_what_a_list_is_for_decides_what_is_read(self):
-        rest = ['opinion', 'own news', '@chart', '日线突破 180']
+    def test_a_short_fact_the_news_tell_is_left_to_them(self):
+        long = 'w' * LONG_POST_CHARS
+        rest = ['opinion', 'own news', '@chart', '日线突破 180', 'no stock', long]
         save_items(self.db, [item('rss:1', 'a', 'wire.example', summary='同一件事')])
-        for desk, expected in (('macro', ['fact', *rest, 'a statistic']), ('traders', [*rest, 'a statistic']), ('influencers', rest)):
+        for desk, expected in (('macro', ['fact', *rest]), ('traders', rest), ('influencers', rest)):
             with self.subTest(desk=desk):
                 self.db.intel_item.delete_many({'kind': 'tweet'})
                 for n, (text, story, fields) in enumerate((
                         ('fact', 'a', {'ann': {'is_fact': True}}), ('opinion', 'a', {}), ('own news', 'b', {'ann': {'is_fact': True}}),
                         ('@chart', 'a', {'ann': {'is_fact': True}, 'chart_zh': '日线突破\n 180'}),
-                        ('a statistic', None, {'ann': {'market_relevant': False}})), 1):
+                        ('no stock', None, {'ann': {'market_relevant': False}}), (long, 'a', {'ann': {'is_fact': True}})), 1):
                     self.post(n, text, story=story, desk=desk, **fields)
                 self.assertEqual([line.split('：')[-1] for line in self.read().splitlines()], expected)
 
@@ -157,34 +161,44 @@ class CompleteTest(ViewsTestCase):
             self.post(n, f'{n} ' + 'w' * 3000)
         client = llm(left_out=range(1, 21))
         self.told(client)
-        self.assertEqual((len(client.requests), all(len(prompt) < PROMPT_CHARS for _, prompt in client.requests)), (4, True))
+        self.assertEqual((len(client.requests), all(len(prompt) < PROMPT_CHARS for _, prompt in client.requests)), (10, True))
 
     def test_the_posts_of_a_lost_answer_are_told_as_annotated_and_not_asked_about_again(self):
-        for n in range(1, POSTS_A_REQUEST[0] + 2):
-            self.post(n, f'post {n}.', ann={'market_relevant': n > 1})
-        client = llm(left_out=range(1, 99), lost=['post 1.'])
-        self.assertEqual((len(self.told(client)), len(client.requests)), (POSTS_A_REQUEST[0], 2))
+        many = POSTS_A_REQUEST[0]
+        for n in range(1, many + 2):
+            self.post(n, f'post {n}.', minutes=n, ann={'market_relevant': n > 2})
+        client = llm(left_out=range(1, 99), lost=[f'post {many + 1}.'])
+        self.assertEqual((len(self.told(client)), len(client.requests)), (1, 2))
 
-    def test_an_outage_costs_one_request_a_part(self):
+    def test_the_words_of_a_lost_answer_about_no_market_are_not_told(self):
         for n in range(1, POSTS_A_REQUEST[0] + 2):
+            self.post(n, f'post {n}.', minutes=n, ann={'market_relevant': False})
+        self.assertEqual(self.told(llm(left_out=range(1, 99), lost=[f'post {POSTS_A_REQUEST[0] + 1}.'])), [])
+
+    def test_an_outage_costs_one_request_a_list(self):
+        for n in range(1, 3 * POSTS_A_REQUEST[0]):
             self.post(n, f'post {n}')
         client = llm(lost=['post'])
         with self.assertLogs('intel.deliver.optional', 'ERROR'):
             views = self.tell(client)
-        self.assertEqual((len(client.requests), 'traders' in views.told), (2, False))
+        self.assertEqual((len(client.requests), 'traders' in views.told), (1, False))
 
     def test_posts_the_model_refuses_to_read_are_told_as_annotated(self):
         self.post(1)
         self.assertEqual(self.told(llm(refuse=['views'])), ['中性（Ann）摘要'])
 
     def test_the_section_says_how_much_it_sums_up(self):
-        for n, (author, fields) in enumerate((('ann', {}), ('bob', {}), ('bob', {}), ('ann', {'ann': {'market_relevant': False}})), 1):
-            self.post(n, f'post {n}', author, desk='influencers', **fields)
-        notes = [self.tell(llm(subject('甲', view(*posts)), left_out=(1, 2, 3))).sections[0].note for posts in ((1, 2), (1, 2, 3))]
-        self.assertEqual(notes, ['2 人 · 2 条帖子，略去闲聊、广告等 2 条', '2 人 · 3 条帖子，略去闲聊、广告等 1 条'])
-        self.post(4, 'post 4', desk='influencers')
-        self.db.intel_item.delete_one({'item_id': 'x:4'})
-        self.assertEqual(self.tell(llm(subject('甲', view(1, 2, 3)))).sections[0].note, '2 人 · 3 条帖子')
+        for n, author in enumerate(('ann', 'bob', 'bob'), 1):
+            self.post(n, f'post {n}', author)
+
+        def note(*told: int) -> str:
+            return self.tell(llm(subject('甲', view(*told)), left_out=range(1, 9))).sections[0].note
+        self.assertEqual((note(1, 2), note(1, 2, 3)), ('2 人 · 2 条帖子，略去闲聊、广告等 1 条', '2 人 · 3 条帖子'))
+        save_items(self.db, [item('rss:1', 'a', 'wire.example')])
+        self.post(4, 'a fact', story='a', ann={'is_fact': True})
+        self.assertEqual(note(1, 2, 3), '2 人 · 3 条帖子，另 1 条已见新闻')
+        self.post(5, 'https://t.co/a')
+        self.assertEqual(note(1, 2, 3), '2 人 · 3 条帖子，略去闲聊、广告等 1 条，另 1 条已见新闻')
 
 
 class SectionTest(ViewsTestCase):
@@ -196,35 +210,37 @@ class SectionTest(ViewsTestCase):
         self.post(1, '$NVDA breaks out')
         self.post(2, 'w' * LONG_POST_CHARS, author='bob', minutes=7)
         self.post(3, 'NVDA is weak', author='bob', minutes=9)
-        views = self.tell(llm(subject('英伟达', view(1, 2, 1, 9, basis='订单'), view(3, text='跌破 170', stance='bearish', basis='短文'),
+        views = self.tell(llm(subject('英伟达', view(1, 2, 1, 9, points=['订单增三成。', ' ', '止损 165']), view(3, text='跌破 170', stance='bearish'),
                                       view(3, text='等财报', stance='neutral'), ticker='$nvda', note='x')))
         group = '英伟达 $NVDA · 2 人 · 看多 2 · 看空 1'
         self.assertEqual(views.sections[0].blocks, (
             Block('回踩 10 日线后转强', '看多', meta='09:55', sources=(Link('Ann', 'https://x.com/1'), Link('Bob', 'https://x.com/2')),
-                  points=('依据：订单',), group=group),
+                  points=('订单增三成', '止损 165'), group=group),
             Block('跌破 170', '看空', meta='09:51', sources=(Link('Bob', 'https://x.com/3'),), group=group),
             Block('等财报', meta='09:51', sources=(Link('Bob', 'https://x.com/3'),), group=group)))
         self.assertEqual(views.told, {'macro': [], 'influencers': [], 'traders': [
             '英伟达 $NVDA 看多（Ann、Bob）回踩 10 日线后转强', '英伟达 $NVDA 看空（Bob）跌破 170', '英伟达 $NVDA 中性（Bob）等财报']})
 
-    def test_a_reason_is_told_once(self):
+    def test_a_point_is_told_once(self):
         for n in (1, 2):
-            self.post(n, 'w' * LONG_POST_CHARS)
-        lines = self.lines(subject('甲', view(1, text='看 200', basis='订单增长三成'), view(2, text='看 300', basis='订单增长三成，毛利创新高')),
-                           subject('乙', view(1, text='毛利率升至七成', basis='毛利率升至七成'), view(2, text='看 90', stance='bearish', basis='存货积压')))
-        self.assertEqual([line for line in lines if '依据' in line], ['  依据：订单增长三成', '  依据：存货积压'])
+            self.post(n)
+        lines = self.lines(subject('甲', view(1, text='看 200', points=['订单增长三成', '订单增长三成，明年一季度交付']),
+                                   view(2, text='看 300', points=['订单增长三成', '毛利率 72%，订单创新高'])),
+                           subject('乙', view(1, text='毛利率升至七成', points=['毛利率升至七成']), view(2, text='看 90', points=['存货积压'])))
+        self.assertEqual([line for line in lines if line.startswith('  ')],
+                         ['  · 订单增长三成', '  · 订单增长三成，明年一季度交付', '  · 毛利率 72%，订单创新高', '  · 存货积压'])
 
     def test_what_one_person_said_once_stands_under_other_by_side(self):
-        self.post(1, 'w' * LONG_POST_CHARS)
+        self.post(1)
         self.post(2, author='bob', minutes=7)
-        self.assertEqual(self.lines(subject('铜', view(1, text='关税推高库存。', basis='订单', stance='neutral')), subject('美光', ticker='MU'),
+        self.assertEqual(self.lines(subject('铜', view(1, text='关税推高库存。', points=['订单'], stance='neutral')), subject('美光', ticker='MU'),
                                     subject('原油', view(1, text='见 90'), view(2, text='见 60', stance='bearish')),
                                     subject('黄金', view(1, text='先跌'), view(1, text='后涨')),
                                     subject('锌', view(1, text='探底', stance='mixed')), subject('镍', view(1, text='过剩', stance='bearish'))), [
             '【交易员看法】', '原油 · 2 人 · 看多 1 · 看空 1', '- 看多 见 90 · 09:55 · Ann https://x.com/1', '- 看空 见 60 · 09:53 · Bob https://x.com/2',
             '黄金', '- 看多 先跌 · 09:55 · Ann https://x.com/1', '- 看多 后涨 · 09:55 · Ann https://x.com/1',
             '其他', '- 看多 美光：回踩 10 日线后转强 · 09:55 · Ann https://x.com/1', '- 看空 镍：过剩 · 09:55 · Ann https://x.com/1',
-            '- 多空 锌：探底 · 09:55 · Ann https://x.com/1', '- 铜：关税推高库存 · 09:55 · Ann https://x.com/1', '  依据：订单'])
+            '- 多空 锌：探底 · 09:55 · Ann https://x.com/1', '- 铜：关税推高库存 · 09:55 · Ann https://x.com/1', '  · 订单'])
 
     def test_a_subject_is_one_however_it_is_written(self):
         self.post(1, 'SPY')
@@ -345,11 +361,28 @@ class ToldTest(ViewsTestCase):
             views = self.tell(llm())
         self.assertEqual((views.sections, views.told, len(self.result.skipped)), ([], {}, 1))
 
-    def test_the_end_of_the_time_of_the_task_is_no_missing_section(self):
-        self.post(1)
-        with mock.patch('intel.deliver.views.signals', side_effect=SoftTimeLimitExceeded()), \
-                self.assertRaises(SoftTimeLimitExceeded):
-            self.tell(llm(subject('甲')))
+    def test_the_end_of_the_time_of_the_task_stops_the_requests(self):
+        for n in range(1, 21):
+            self.post(n, f'{n} ' + 'w' * PART_CHARS)
+        client, released, first = llm(left_out=[1]), threading.Event(), iter([True])
+        generate, tests = client.generate, set(threading.enumerate())
+
+        def slow(*args, **kwargs):
+            if len(client.requests) and next(first, False):
+                os.kill(os.getpid(), signal.SIGUSR1)
+            got = generate(*args, **kwargs)
+            return got if len(client.requests) == 1 or released.wait(60) else None
+
+        def time_is_up(*_):
+            raise SoftTimeLimitExceeded()
+        self.addCleanup(signal.signal, signal.SIGUSR1, signal.signal(signal.SIGUSR1, time_is_up))
+        with mock.patch.object(client, 'generate', slow), mock.patch('intel.deliver.optional.log'):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                self.tell(client)
+            released.set()
+            for thread in set(threading.enumerate()) - tests:
+                thread.join(60)
+        self.assertLessEqual(len(client.requests), 1 + REQUESTS_AT_ONCE)
 
 
 if __name__ == '__main__':

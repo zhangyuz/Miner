@@ -11,7 +11,7 @@ from intel.store import set_fields
 
 from _fake_llm import FakeLLM
 from _mail_kit import T
-from test_views import ViewsTestCase
+from test_views import START, ViewsTestCase
 
 DAY = 24 * 60
 PEOPLE = 'abcdefghij'
@@ -50,6 +50,12 @@ class HotSpotsTest(ViewsTestCase):
         self.say('ab', 'TSLA')
         self.assertEqual(self.lines(spots([('NVDA', '英伟达', '订单和 170 支撑'), ('TSLA', '特斯拉', '交付')])), [
             '- 4 人 英伟达：订单和 170 支撑 $NVDA · 前一天 2 人 · 本时段 3 人 · 看多 3 · 看空 1'])
+
+    def test_this_period_is_the_one_of_the_mail_also_when_a_list_was_not_told_in_the_last_one(self):
+        self.say('abc', 'NVDA')
+        self.say('d', 'NVDA', minutes=90)
+        got = self.tell(spots(), since={'macro': START - 3 * timedelta(hours=1)}).sections
+        self.assertIn('本时段 3 人', section_text(got[0])[1])
 
     def test_the_side_is_the_one_on_the_stock_and_not_on_the_market(self):
         self.say('abc', 'NVDA', stance='bearish', of_ticker='bullish')

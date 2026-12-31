@@ -20,6 +20,7 @@ GMAIL_CLIPS_ABOVE_BYTES = 95_000
 SHORTENED = '内容过长，已省去部分内容。'
 NOTHING = '没有重要事件。'
 SAME_NEWS_OVERLAP = 0.25
+NOTHING_NEW_OVERLAP = 0.8
 _WEEKDAYS = '一二三四五六日'
 
 _SIDE = re.compile(r'(看多|看空|多空)(?: \d+)?')
@@ -86,6 +87,11 @@ def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) 
     words = _words(text)
     return any(words & other and len(words & other) >= overlap * min(len(words), len(other))
                for other in map(_words, said))
+
+
+def says_nothing_new(text: str, said: Iterable[str]) -> bool:
+    words = _words(text)
+    return any(len(words & other) >= NOTHING_NEW_OVERLAP * len(words) for other in map(_words, said))
 
 
 def cut(value: str, limit: int) -> str:
@@ -157,7 +163,7 @@ def _groups(blocks: Iterable[Block]) -> list[tuple[str, list[Block]]]:
 def _line_text(block: Block) -> list[str]:
     said = '：'.join(filter(None, [block.title, block.why]))
     about = ' '.join(filter(None, [block.label, said, tickers_line(block.tickers)]))
-    return [' · '.join([f'- {about}', *_origin(block)]), *(f'  {point}' for point in block.points)]
+    return [' · '.join([f'- {about}', *_origin(block)]), *(f'  · {point}' for point in block.points)]
 
 
 def section_text(section: Section) -> list[str]:
@@ -228,7 +234,7 @@ def _lines_html(blocks: Iterable[Block]) -> str:
         title, why = html.escape(block.title), html.escape(block.why)
         said = f'<b>{title}</b> {_chips(block)} {why}' if why else f'{title} {_chips(block)}'
         origin = ' · '.join(filter(None, [_sides_html(block.meta), *_links(block, style='')]))
-        points = ''.join(f'<div class="more">{html.escape(point)}</div>' for point in block.points)
+        points = ''.join(f'<div class="more">· {html.escape(point)}</div>' for point in block.points)
         return (f'<tr><td class="time">{_sides_html(block.label)}</td><td class="line">{said}'
                 f'{" " if block.sources else "<br>"}<small>{origin}</small>{points}</td></tr>')
     return ''.join(_tag('div', tpl.GROUP, _sides_html(group)) + _tag('table', tpl.TABLE, ''.join(map(row, members)))
@@ -285,6 +291,8 @@ def _importance(section: Section) -> int:
 
 
 def _with_fewer_points(section: Section) -> Section:
+    if section.lines:
+        return section
     return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in section.blocks))
 
 
@@ -298,24 +306,26 @@ def _without_links(section: Section) -> Section:
 def _with_fewer_rows(section: Section) -> Section:
     if section.lines or section.cards or section.numbered:
         return section
-    kept = len(section.blocks) // 2
+    kept = (len(section.blocks) + 1) // 2
     return replace(section, blocks=section.blocks[:kept], left_out=section.left_out + len(section.blocks) - kept)
 
 
 def _shorter(sections: Sequence[Section]) -> list[Section]:
-    """Events and views stay however long the mail is: Gmail offers the whole of a mail it clips."""
     for importance in range(3):
         for less in (_with_fewer_points, _without_links, _with_fewer_rows):
             for n, section in reversed([*enumerate(sections)]):
-                if _importance(section) == importance and not section.boxed and section.blocks and (
-                        shorter := less(section)) != section:
+                if _importance(section) == importance and not section.boxed and (shorter := less(section)) != section:
                     return [*sections[:n], shorter, *sections[n + 1:]]
     return list(sections)
 
 
 def render(heading: str, meta: str, sections: Sequence[Section], ref: str, note: str = '') -> Rendered:
+    """A mail that does not fit without its details goes out whole: Gmail offers the whole of a mail it clips."""
     frame = _Frame(cut(heading, TITLE_CHARS), meta, ref, note)
-    page = frame.page(sections)
-    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES and (shorter := _shorter(sections)) != list(sections):
+    whole = page = frame.page(sections)
+    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES:
+        shorter = _shorter(sections)
+        if shorter == list(sections):
+            return whole
         sections, page = shorter, frame.page(shorter, SHORTENED)
     return page

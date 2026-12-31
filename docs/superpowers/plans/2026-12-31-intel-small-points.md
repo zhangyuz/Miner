@@ -14,4 +14,9 @@ Approved by the owner on 2026-12-31 ("修复情报邮件的小问题"). Risk: or
 | Tests | They notice a change of the lengths of posts and quotes, the overlap of a repeated point, the size of the second round and the time in the key of a halt |
 
 - [x] Six points, each with a test that failed first (the last one: a test that fails when the value changes).
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.
+- [x] Independent review, full suite on Python 3.12 (793 tests).
+- [ ] Merge, push, update of miner-intel.
+
+**Left for the next batch.** After a 429 or 529 the second try of a request is refused by the backoff of 60 seconds, and
+the note names the backoff instead of the cause. Of more than five videos in a long period the older ones are left out
+without a word.

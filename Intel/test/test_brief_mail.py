@@ -339,6 +339,8 @@ class SendBriefTest(IntelDbTestCase):
             mailed('close:2026-12-08', OPEN - 15 * HOUR, AlertKind.BRIEF, views={'traders': ['昨天']}),
             mailed('premarket:2026-12-09', OPEN, AlertKind.BRIEF, sent_at=OPEN, status='sent', views={'traders': ['盘前']}),
             mailed('close:2026-12-04', OPEN - 90 * HOUR, AlertKind.BRIEF, views={'traders': ['太早']}),
+            mailed('premarket:2026-12-08', OPEN - 24 * HOUR, AlertKind.BRIEF, status='failed', channels=[], mailed_to=[],
+                   views={'traders': ['没发出']}),
             mailed('d', OPEN + HOUR, views={'traders': ['整点']})])
         mailbox, client = Mailbox(), views_llm()
         self.assertEqual(self.close(mailbox, now=LAST_TRY, client=client).saved, 1)

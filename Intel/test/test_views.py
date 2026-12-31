@@ -60,7 +60,7 @@ class PostsTest(ViewsTestCase):
         self.post(2, 'late but new', late=LATE_BY + 55 * MINUTE)
         self.post(22, 'just annotated', minutes=0)
         for n, (left_out, fields) in enumerate((
-                ('told before', {'minutes': 60}), ('annotated later', {'minutes': -1}), ('an old post', {'late': LATE_BY + HOUR}),
+                ('told before', {'minutes': 60}), ('annotated later', {'minutes': -1, 'late': HOUR}), ('an old post', {'late': LATE_BY + HOUR}),
                 ('no market', {'ann': {'market_relevant': False}}), ('a repost', {'retweeted_id': 'x:1'}),
                 ('also in a list of news', {'list_ids': ['1', '2']}), ('news', {'desk': 'news'})), 3):
             self.post(n, left_out, **fields)
@@ -76,6 +76,7 @@ class PostsTest(ViewsTestCase):
         for n, (text, reference) in enumerate((('reposted', 'retweeted_id'), ('quoted', 'quoted_id'),
                                                ('answered', 'reply_to_id')), 3):
             self.post(n, text, author='bob', minutes=n, list_ids=['2', '3'])
+            self.post(n + 20, 'no comment', minutes=90, **{reference: f'x:{n}'})
             self.post(n + 10, 'agreed', desk='macro', minutes=30, **{reference: f'x:{n}'})
         client = llm()
         self.tell(client)

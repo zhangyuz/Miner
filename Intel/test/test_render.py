@@ -128,12 +128,13 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(re.findall('另有 (.) 条未列出', text), [*left_out])
 
     def test_a_mail_that_is_too_long_even_when_shortened_goes_out_whole(self):
-        sections = [Section('看法', tuple(Block(f'看法{n}', points=('依据',)) for n in range(40)), lines=True),
-                    Section('主题', tuple(Block(f'主题{n}') for n in range(4)), columns=('主题',))]
-        whole = render.render('h', 'm', sections, 'ref')
-        with mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', 3_000):
-            self.assertEqual(render.render('h', 'm', sections, 'ref'), whole)
-        self.assertNotIn(SHORTENED, whole.text)
+        entries = tuple(Block(f'看法{n}', points=('依据',)) for n in range(40))
+        for kind in ({'lines': True}, {'cards': '热门'}, {'numbered': True}):
+            sections = [Section('看法', entries, **kind), Section('主题', tuple(Block(f'主题{n}') for n in range(4)), columns=('主题',))]
+            whole = render.render('h', 'm', sections, 'ref')
+            with self.subTest(kind), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', 3_000):
+                self.assertEqual(render.render('h', 'm', sections, 'ref'), whole)
+                self.assertNotIn(SHORTENED, whole.text)
 
     def test_the_links_of_the_last_lines_go_first(self):
         sections = [Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),))
@@ -150,7 +151,7 @@ class RenderTest(unittest.TestCase):
                     Section('主题', blocks('主题', 8), columns=('主题',)), Section('附', blocks('视频', 8))]
         for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (37_000, (4, 4, 8, 4, 32, 8)),
                             (32_000, (4, 4, 8, 4, 32, 0)), (25_000, (4, 4, 8, 4, 16, 0)),
-                            (9_300, (4, 4, 8, 1, 0, 0)), (8_000, (4, 4, 4, 1, 0, 0)), (5_000, (4, 4, 0, 1, 0, 0))):
+                            (11_000, (4, 4, 8, 4, 0, 0)), (8_000, (4, 4, 4, 1, 0, 0)), (5_000, (4, 4, 0, 1, 0, 0))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (

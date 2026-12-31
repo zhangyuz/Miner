@@ -454,6 +454,9 @@ class SendBriefTest(IntelDbTestCase):
     def test_the_close_report_starts_where_the_premarket_mail_ended(self):
         day, late = date(2026, 12, 9), OPEN + timedelta(minutes=75)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), OPEN)
+        evening = OPEN - 15 * HOUR
+        insert_new(self.db, [mailed('close:2026-12-08', evening, AlertKind.BRIEF, sent_at=evening, status='sent')])
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), evening)
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)

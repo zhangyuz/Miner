@@ -11,6 +11,7 @@ from intel.config import IntelSettings
 from intel.contracts import (LIVE_THEMES, Alert, AlertKind, Brief, Call, Direction, Item, Period, Stance, Story, Theme,
                              ThemeMetric, ThemeStage, VideoView, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
+from intel.deliver.desks import STANCE_ZH
 from intel.deliver.heat import HotEvent, hot_events, outlets
 from intel.deliver.posts import distinct, item_text, posts_title, shared_tickers, story_title
 from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut
@@ -29,7 +30,6 @@ SUMMARY_CHARS = 500
 LOOKBACK = timedelta(hours=48)
 
 DIRECTION_ZH = {'rise': '即将上涨', 'fade': '即将向下'}
-_STANCE_ZH = {Stance.BULLISH: '看多', Stance.BEARISH: '看空', Stance.NEUTRAL: '中性', Stance.MIXED: '分歧'}
 
 
 @dataclass(frozen=True)
@@ -74,11 +74,11 @@ def _video_block(title: str, channel: str, at: datetime, summary: str, url: str,
     named: dict[Stance, list[str]] = defaultdict(list)
     for view in views:
         named[view.stance].append(view.symbol or cut(view.name, NAME_CHARS))
-    said = (f'{_STANCE_ZH[v.stance]} {v.name if v.symbol in v.name else f"{v.name} {v.symbol}"}：{v.reason_zh}'
+    said = (f'{STANCE_ZH[v.stance]} {v.name if v.symbol in v.name else f"{v.name} {v.symbol}"}：{v.reason_zh}'
             for v in views)
     return Block(cut(title, TITLE_CHARS), f'{cut(channel, NAME_CHARS) or "—"} · {new_york(at):%m-%d}',
                  cut(summary, SUMMARY_CHARS), url=url,
-                 rows=tuple((label, '、'.join(named[s])) for s, label in _STANCE_ZH.items() if named[s]),
+                 rows=tuple((label, '、'.join(named[s])) for s, label in STANCE_ZH.items() if named[s]),
                  points=tuple(cut(p, TEXT_CHARS) for p in (*points, *said)))
 
 

@@ -5,14 +5,10 @@ from ...ws.session import Refused, interval_of, symbol_of
 
 router = APIRouter(prefix="/market-data", tags=["market-data"])
 
-UNAVAILABLE = {'error': 'The live quotes are not available'}
-
 
 @router.get('/realtime/quote/{symbol}')
 async def get_realtime_quote(symbol: str):
     source = get_websocket_manager().bars_manager_integration
-    if not source:
-        return UNAVAILABLE
     try:
         ticker = symbol_of({'symbol': symbol.lstrip('$')})
         return await source.get_initial_quote(ticker) or {'error': f'No quote data available for {ticker}'}
@@ -23,8 +19,6 @@ async def get_realtime_quote(symbol: str):
 @router.get('/bars/{symbol}/{interval}')
 async def get_bars(symbol: str, interval: str):
     source = get_websocket_manager().bars_manager_integration
-    if not source:
-        return UNAVAILABLE
     try:
         ticker = symbol_of({'symbol': symbol.lstrip('$')})
         bars = await source.get_initial_bars_snapshot(ticker, interval_of({'interval': interval}))

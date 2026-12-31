@@ -14,11 +14,11 @@ router = APIRouter(prefix="/websocket", tags=["websocket"], dependencies=OWN_PAG
 async def get_websocket_status():
     """Connections, watched channels and the state of Redis"""
     manager = get_websocket_manager()
-    live = manager.redis_subscription_service
+    redis = await manager.get_redis_status()
     return {
-        'status': 'healthy' if live and live.running else 'unavailable',
+        'status': 'unavailable' if 'error' in redis else 'healthy',
         'process': {'local_connections': len(manager.connections), 'running': manager.running},
-        'redis': await manager.get_redis_status(),
+        'redis': redis,
         'rooms': {room_id: len(clients) for room_id, clients in manager.rooms.items()},
     }
 

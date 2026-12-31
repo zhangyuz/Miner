@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import time
 import unittest
 from unittest import mock
 
@@ -24,12 +25,15 @@ UTC_TEXT = r'^\d{4}-\d\d-\d\dT[\d:.]+\+00:00$'
 
 class StandInRedis:
     def __init__(self):
-        self.ping, self.reading, self.read_while_closed = mock.AsyncMock(), False, []
+        self.away, self.reading, self.read_while_closed = 0, False, []
         self.info = mock.AsyncMock(return_value={
             'connected_clients': 2, 'used_memory_human': '1M', 'uptime_in_seconds': 60})
         self.pubsub = lambda: self
 
     async def psubscribe(self, **handlers):
+        if self.away:
+            self.away -= 1
+            raise ConnectionError('away')
         self.handlers = handlers
 
     async def aclose(self):
@@ -181,6 +185,16 @@ class PageTest(LiveQuotesTest):
         with self.assertRaises(WebSocketDisconnect):
             lost.receive_json()
 
+    def test_a_page_that_stops_reading_is_dropped_and_the_others_are_served(self):
+        async def never(*_):
+            await asyncio.Event().wait()
+        self.page('A', WATCH)
+        page, stuck = self.page('B', WATCH), self.manager.connections['A'].websocket
+        with mock.patch.object(connection_manager, 'SEND_S', .05), mock.patch.object(stuck, 'send_text', never), \
+                mock.patch.object(stuck, 'close', never):
+            self.publish('quotes:NVDA', QUOTE)
+            self.assertEqual((self.tell(page), list(self.manager.connections)), ([LIVE], ['B']))
+
     def test_a_code_is_used_as_the_page_wrote_it(self):
         page = self.page('A')
         for code in ('0700.HK', 'DX-Y.NYB', 'BRK-B', '^SPX'):
@@ -250,7 +264,8 @@ class AddressTest(LiveQuotesTest):
         self.assertEqual(connection['client_id'], 'A')
         self.assertRegex(connection['connected_at'], UTC_TEXT)
         self.redis.info.side_effect = OSError('no answer')
-        self.assertEqual(self.get('/status')['redis'], {'error': 'no answer'})
+        status = self.get('/status')
+        self.assertEqual((status['status'], status['redis']), ('unavailable', {'error': 'no answer'}))
 
     def test_rooms_and_messages_from_outside(self):
         self.start()
@@ -280,19 +295,21 @@ class AddressTest(LiveQuotesTest):
         self.source.get_bars.side_effect = self.source.get_latest_quote.side_effect = OSError('away')
         for path in ('/bars/NVDA/5m', '/realtime/quote/NVDA'):
             self.assertIn('for NVDA', read(path)['error'])
-        self.manager.bars_manager_integration = None
-        for path in ('/bars/NVDA/5m', '/realtime/quote/NVDA'):
-            self.assertEqual(read(path), {'error': 'The live quotes are not available'})
 
 
 class ServiceTest(LiveQuotesTest):
-    def test_without_redis_the_service_starts_and_only_the_live_quotes_are_missing(self):
-        for step in ('ping', 'psubscribe'):
-            with self.subTest(step), mock.patch.object(self.redis, step, side_effect=OSError):
-                self.start()
-                self.assertEqual(self.get('/status')['status'], 'unavailable')
-                self.assertEqual(self.tell(self.page('A'), WATCH),
-                                 [{'type': 'error', 'message': 'Failed to subscribe to quotes:NVDA'}])
+    def test_the_service_starts_without_redis_and_the_quotes_come_with_it(self):
+        self.redis.away = 3
+        with mock.patch.object(redis_subscription_service, 'RETRY_S', .01):
+            self.start()
+            page = self.page('A', WATCH)
+            watchdog = time.monotonic() + 30
+            while not self.redis.reading:
+                self.assertLess(time.monotonic(), watchdog)
+                self.tell(page)
+        self.assertEqual(self.redis.away, 0)
+        self.publish('quotes:NVDA', QUOTE)
+        self.assertEqual(self.tell(page), [LIVE])
 
     def test_the_reader_goes_on_after_a_broken_message_and_waits_while_redis_is_away(self):
         self.start()
@@ -300,7 +317,6 @@ class ServiceTest(LiveQuotesTest):
             with self.subTest(error), mock.patch.object(redis_subscription_service.asyncio, 'sleep') as sleep:
                 asyncio.run(self.redis.exception_handler(error, None))
                 self.assertEqual(sleep.await_args_list, pauses)
-        self.assertTrue(self.manager.redis_subscription_service.running)
 
     def test_production_has_its_own_redis(self):
         for prod, host in ((True, 'miner-redis'), (False, 'localhost')):
@@ -310,10 +326,10 @@ class ServiceTest(LiveQuotesTest):
 
     def test_the_end_of_the_service_closes_the_reader_and_redis(self):
         self.assertFalse(self.manager.running)
-        with TestClient(main.app):
-            self.assertTrue(self.manager.redis_subscription_service.running)
-        self.assertEqual((self.manager.running, self.manager.redis_subscription_service.running,
-                          self.redis.read_while_closed), (False, False, [False, False]))
+        with TestClient(main.app) as client:
+            client.get('/api/v1/websocket/status')
+            self.assertTrue(self.redis.reading)
+        self.assertEqual((self.manager.running, self.redis.read_while_closed), (False, [False, False]))
 
     def test_a_page_that_leaves_before_its_answer_is_no_error(self):
         page, manager = mock.AsyncMock(), mock.AsyncMock()

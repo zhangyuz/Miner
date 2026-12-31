@@ -1,9 +1,9 @@
 import json
 import logging
+import re
 import threading
-import time
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Literal, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 
 import pandas as pd
 import pytz
@@ -13,6 +13,19 @@ from pandas import DataFrame
 
 from ._live_quote_source import LiveQuoteSource
 from ._trade_cal import TradeCalendarShovel
+
+
+def _listed(one_or_more: Union[str, List[str]]) -> List[str]:
+    return [one_or_more] if isinstance(one_or_more, str) else one_or_more
+
+
+def _codes(tickers: Union[str, List[str]]) -> List[str]:
+    return [t.upper() for t in _listed(tickers)]
+
+
+def yahoo_symbol(code: str) -> str:
+    """Yahoo writes the class of a share with a dash, BRK-B. Behind a dot it has the exchange, 0700.HK."""
+    return re.sub(r'^([A-Z]+)\.([ABC])$', r'\1-\2', code)
 
 
 class BarsManager(SingletonParent):
@@ -31,7 +44,6 @@ class BarsManager(SingletonParent):
     - Channel: "quotes:{ticker}" - Redis pub/sub channel for each ticker
     - Channel: "quote:latest" - Redis pub/sub channel for latest quote for all tickers
     - Key: "quote:latest:{ticker}" - Latest quote bars for each ticker
-    - Key: "quotes:active" - Set of currently active tickers with live quotes
 
     Redis Bar Publishing:
     Intraday bars are published to Redis for real-time consumption.
@@ -40,7 +52,6 @@ class BarsManager(SingletonParent):
     - Channel: "bars:{ticker}:{interval}" - Redis pub/sub channel for each ticker/interval
     - Channel: "bars:latest:{interval}" - Redis pub/sub channel for latest bars for all tickers
     - Key: "bars:latest:{ticker}:{interval}" - Latest bar bars for each ticker/interval
-    - Key: "bars:active:{interval}" - Set of currently active tickers with bars for each interval
 
     Example Redis subscription:
         redis_client.subscribe("quotes:AAPL")  # Subscribe to AAPL quotes
@@ -48,26 +59,15 @@ class BarsManager(SingletonParent):
         redis_client.subscribe("bars:*:1m")     # Subscribe to all 1-minute bars
     """
 
-    KEY_QUOTES_ACTIVE = 'quotes:active'
-    KEY_QUOTES_SUBSCRIBED = 'quotes:subscribed'
-    KEY_BARS_ACTIVE = 'bars:active'
-    KEY_BARS_SUBSCRIBED = 'bars:subscribed'
-
     def __init__(self):
-        self.bars = {}
         self.logger = get_logger('BarsManager', logging.DEBUG)
         self.subscribed_tickers = set()
-        self.ws = None
+        self.source: Optional[LiveQuoteSource] = None
         self.redis_client = get_redis_client()
-        self.redis_client.delete(BarsManager.KEY_QUOTES_ACTIVE)
-        self.redis_client.delete(BarsManager.KEY_QUOTES_SUBSCRIBED)
-        self.redis_client.delete(BarsManager.KEY_BARS_ACTIVE)
-        self.redis_client.delete(BarsManager.KEY_BARS_SUBSCRIBED)
 
         # Intraday bars subscription management
         self.intraday_subscriptions = {}  # {interval: set(tickers)}
-        self.scheduling_thread = None
-        self.scheduling_active = False
+        self.scheduling_ends: Optional[threading.Event] = None
 
         # Initialize supported intervals
         self.supported_intervals = ['1m', '5m', '15m', '30m', '65m']
@@ -118,7 +118,7 @@ class BarsManager(SingletonParent):
         start_date = start_date.strftime(
             '%Y-%m-%d') if isinstance(start_date, datetime) else start_date
 
-        bars = yf.Ticker(ticker).history(
+        bars = yf.Ticker(yahoo_symbol(ticker)).history(
             period=period, interval=interval, start=start_date, actions=False, prepost=False, rounding=True)
 
         if resample_bars:
@@ -157,227 +157,55 @@ class BarsManager(SingletonParent):
         return bars.tail(count)
 
     def handle_quote(self, quote: Dict[str, Any]):
-        """Handle incoming quote and publish to Redis for real-time distribution"""
-        ticker = quote.get('id')
-        if not ticker:
-            self.logger.warning(
-                "Could not extract ticker from quote: %s", quote)
-            return
+        """Publish a quote for every way in which its code is watched"""
+        symbol, text = quote.get('id'), json.dumps(quote)
         try:
-            # Publish quote to Redis pub/sub channel
-            channel = f'quotes:{ticker}'
-            quote_json = json.dumps(quote)
-            self.redis_client.publish(channel, quote_json)
-            self.redis_client.publish('quote:latest', quote_json)
-            # Store latest quote for historical reference
-            latest_key = f'quote:latest:{ticker}'
-            self.redis_client.setex(
-                latest_key, 10, quote_json)  # Expire in 1 hour
-            # Add ticker to active quotes set
-            self.redis_client.sadd('quotes:active', ticker)
-            self.logger.debug('Published quote to %s -> %s',
-                              channel, quote_json)
+            for ticker in [t for t in list(self.subscribed_tickers) if yahoo_symbol(t) == symbol]:
+                self.redis_client.publish(f'quotes:{ticker}', text)
+                self.redis_client.setex(f'quote:latest:{ticker}', 10, text)
+            self.redis_client.publish('quote:latest', text)
         except Exception as e:
             self.logger.error('Failed to publish quote to Redis: %s', e)
 
-    def _sync_subscribed_quotes_to_redis(self):
-        try:
-            with self.redis_client.pipeline() as pipe:
-                pipe.delete(BarsManager.KEY_QUOTES_ACTIVE)
-                for t in self.subscribed_tickers:
-                    pipe.sadd(BarsManager.KEY_QUOTES_SUBSCRIBED, t)
-                pipe.execute()
-        except Exception as e:
-            self.logger.error(
-                'Failed to update subscribes tickers to Redis: %s', e)
-
     def subscribe(self, ticker: Union[str, List[str]]):
-        if isinstance(ticker, str):
-            ticker = [ticker]
-        ticker = [t.upper().replace('.', '-') for t in ticker]
-        self.subscribed_tickers.update(ticker)
-        self._sync_subscribed_quotes_to_redis()
-        if self.ws is None:
-            self._start_live_quotes()
-        else:
-            try:
-                self.ws.subscribe(tickers=ticker)
-            except Exception as e:
-                self.logger.error(f"Error subscribing to {ticker}: {e}")
-                self.subscribed_tickers.difference_update(ticker)
+        self.subscribed_tickers.update(_codes(ticker))
+        self._follow()
 
     def unsubscribe(self, ticker: Union[str, List[str]]):
-        if isinstance(ticker, str):
-            ticker = [ticker]
-        ticker = [t.upper().replace('.', '-') for t in ticker]
-        self.subscribed_tickers.difference_update(ticker)
-        self._sync_subscribed_quotes_to_redis()
-        # Remove from Redis active set
-        for t in ticker:
-            self.redis_client.srem("quotes:active", t)
+        self.subscribed_tickers.difference_update(_codes(ticker))
+        self._follow()
 
-        if self.ws is not None:
-            try:
-                self.ws.unsubscribe(ticker)
-                if not self.subscribed_tickers:
-                    self.stop_live_quotes()
-            except Exception as e:
-                self.logger.error(f"Error unsubscribing from {ticker}: {e}")
-                self.subscribed_tickers.update(ticker)
-                # Re-add to Redis active set if subscription failed
-                for t in ticker:
-                    self.redis_client.sadd("quotes:active", t)
-
-    def get_subscribed_quotes_tickers(self) -> List[str]:
-        '''
-        Get list of subscribed tickers of all processes
-        '''
-        try:
-            return list(self.redis_client.smembers(BarsManager.KEY_QUOTES_ACTIVE))
-        except Exception as _:
-            return list(self.subscribed_tickers)
-
-    def _sync_subscribed_bars_to_redis(self):
-        try:
-            bars = {k: list(v) for k, v in self.intraday_subscriptions.items()}
-            with self.redis_client.pipeline() as pipe:
-                pipe.delete(BarsManager.KEY_BARS_SUBSCRIBED)
-                pipe.hset(BarsManager.KEY_BARS_SUBSCRIBED, mapping=bars)
-                pipe.execute()
-        except Exception as e:
-            self.logger.error(
-                'Failed to update subscribed bars to Redis: %s', e)
+    def _follow(self):
+        symbols = {yahoo_symbol(t) for t in self.subscribed_tickers}
+        if not symbols:
+            self.stop_live_quotes()
+        elif self.source:
+            self.source.follow(symbols)
+        else:
+            self.source = LiveQuoteSource(self.handle_quote, symbols)
+            self.source.start()
 
     def subscribe_intraday(self, tickers: Union[str, List[str]], intervals: Union[str, List[str]]):
-        """Subscribe to intraday bars for specified tickers and intervals
-
-        Args:
-            tickers: Single ticker or list of tickers
-            intervals: Single interval or list of intervals from ['1m', '5m', '15m', '30m', '65m']
-        """
-        if isinstance(tickers, str):
-            tickers = [tickers]
-        if isinstance(intervals, str):
-            intervals = [intervals]
-
-        # Normalize tickers and validate intervals
-        tickers = [t.upper().replace('.', '-') for t in tickers]
-        intervals = [i for i in intervals if i in self.supported_intervals]
-
-        if not intervals:
-            self.logger.warning("No valid intervals provided")
-            return
-
-        # Update subscriptions
-        for interval in intervals:
-            if interval not in self.intraday_subscriptions:
-                self.intraday_subscriptions[interval] = set()
-            self.intraday_subscriptions[interval].update(tickers)
-        self._sync_subscribed_bars_to_redis()
-        # Start scheduling if not already active
-        if not self.scheduling_active:
-            self._start_intraday_scheduling()
-
-        # Initialize Redis keys for new subscriptions
-        self._init_redis_bar_keys()
-
-        self.logger.info(
-            f"Subscribed to intraday bars: {tickers} for intervals: {intervals}")
+        for interval in [i for i in _listed(intervals) if i in self.supported_intervals]:
+            self.intraday_subscriptions.setdefault(interval, set()).update(_codes(tickers))
+        if self.intraday_subscriptions and not self.scheduling_ends:
+            self.scheduling_ends = threading.Event()
+            threading.Thread(target=self._schedule_bar_updates, args=(self.scheduling_ends,), daemon=True).start()
 
     def unsubscribe_intraday(self, tickers: Union[str, List[str]], intervals: Union[str, List[str]]):
-        """Unsubscribe from intraday bars for specified tickers and intervals
+        for interval in _listed(intervals):
+            left = self.intraday_subscriptions.pop(interval, set()) - set(_codes(tickers))
+            if left:
+                self.intraday_subscriptions[interval] = left
+        if not self.intraday_subscriptions and self.scheduling_ends:
+            self.scheduling_ends.set()
+            self.scheduling_ends = None
 
-        Args:
-            tickers: Single ticker or list of tickers
-            intervals: Single interval or list of intervals from ['1m', '5m', '15m', '30m', '65m']
-        """
-        if isinstance(tickers, str):
-            tickers = [tickers]
-        if isinstance(intervals, str):
-            intervals = [intervals]
-
-        tickers = [t.upper().replace('.', '-') for t in tickers]
-
-        # Update subscriptions
-        for interval in intervals:
-            if interval in self.intraday_subscriptions:
-                self.intraday_subscriptions[interval].difference_update(
-                    tickers)
-
-                # Remove from Redis active set
-                for ticker in tickers:
-                    self.redis_client.srem(f"bars:active:{interval}", ticker)
-                    # Remove latest bar bars
-                    self.redis_client.delete(
-                        f"bars:latest:{ticker}:{interval}")
-
-                # Clean up empty interval subscriptions
-                if not self.intraday_subscriptions[interval]:
-                    del self.intraday_subscriptions[interval]
-        self._sync_subscribed_bars_to_redis()
-        # Stop scheduling if no more subscriptions
-        if (not self.intraday_subscriptions) and self.scheduling_active:
-            self._stop_intraday_scheduling()
-
-        self.logger.info(
-            f"Unsubscribed from intraday bars: {tickers} for intervals: {intervals}")
-
-    def get_subscribed_intraday(self) -> Dict[str, List[str]]:
-        try:
-            return self.redis_client.hgetall(BarsManager.KEY_BARS_SUBSCRIBED)
-        except Exception:
-            return {K: list(V) for K, V in self.intraday_subscriptions.items()}
-
-    def _on_error(self, e: Exception):
-        self.logger.error(f"Error in WebSocket: {str(e)}, lets restart it")
-        self.restart_live_quotes()
-
-    def _start_live_quotes(self):
-        if self.ws is None:
-            self.logger.info("Starting live quotes")
-            self.ws = LiveQuoteSource(self.handle_quote, self._on_error)
-            self.ws.subscribe(list(self.subscribed_tickers))
-        else:
-            self.logger.info("Live quotes already started")
-
-    def _init_redis_bar_keys(self):
-        """Initialize Redis keys and sets for bar management"""
-        try:
-            for interval, tickers in self.intraday_subscriptions.items():
-                active_key = f"bars:active:{interval}"
-                # Clear any stale active tickers set
-                self.redis_client.delete(active_key)
-                # Add current subscribed tickers to active set
-                if tickers:
-                    for ticker in tickers:
-                        self.redis_client.sadd(active_key, ticker)
-            self.logger.info("Initialized Redis bar keys for intervals: %s", list(
-                self.intraday_subscriptions.keys()))
-        except Exception as e:
-            self.logger.error("Failed to initialize Redis bar keys: %s", e)
-
-    def _start_intraday_scheduling(self):
-        """Start the background thread for intraday bar scheduling"""
-        if self.scheduling_thread is None or not self.scheduling_thread.is_alive():
-            self.scheduling_active = True
-            self.scheduling_thread = threading.Thread(
-                target=self._schedule_bar_updates, daemon=True)
-            self.scheduling_thread.start()
-            self.logger.info("Started intraday bar scheduling thread")
-
-    def _stop_intraday_scheduling(self):
-        """Stop the background thread for intraday bar scheduling"""
-        self.scheduling_active = False
-        if self.scheduling_thread and self.scheduling_thread.is_alive():
-            self.scheduling_thread.join(timeout=5)
-            self.scheduling_thread = None
-            self.logger.info("Stopped intraday bar scheduling thread")
-
-    def _schedule_bar_updates(self):
+    def _schedule_bar_updates(self, ends: threading.Event):
         """Main scheduling loop for intraday bar updates with precise timing"""
         self.logger.info("Intraday bar scheduling started")
 
-        while self.scheduling_active:
+        while not ends.is_set():
             try:
                 now = datetime.now(pytz.timezone('America/New_York'))
 
@@ -413,14 +241,14 @@ class BarsManager(SingletonParent):
                     self.logger.debug(f"Sleeping for {sleep_seconds:.2f}s")
 
                 if sleep_seconds > 0:
-                    time.sleep(sleep_seconds)
+                    ends.wait(sleep_seconds)
                 else:
                     # If we're already past the boundary, sleep for a short time
-                    time.sleep(1)
+                    ends.wait(1)
 
             except Exception as e:
                 self.logger.error(f"Error in bar scheduling loop: {e}")
-                time.sleep(30)  # Wait longer on error
+                ends.wait(30)  # Wait longer on error
 
         self.logger.info("Intraday bar scheduling stopped")
 
@@ -660,14 +488,11 @@ class BarsManager(SingletonParent):
         bars_data = {}
 
         try:
-            # Use yf.Tickers for batch fetching
-            ticker_objects = yf.Tickers(tickers)
-            # Get history for all tickers
             for ticker in tickers:
                 try:
                     # For 65m, we need to resample 5m bars
                     if interval == '65m':
-                        bars: DataFrame = ticker_objects.tickers[ticker].history(
+                        bars: DataFrame = yf.Ticker(yahoo_symbol(ticker)).history(
                             period='1d', interval='5m', actions=False, prepost=False, rounding=True
                         )
                         if not bars.empty:
@@ -679,7 +504,7 @@ class BarsManager(SingletonParent):
                                 .dropna(how="all")
                             )
                     else:
-                        bars: DataFrame = ticker_objects.tickers[ticker].history(
+                        bars: DataFrame = yf.Ticker(yahoo_symbol(ticker)).history(
                             period='1d', interval=interval, actions=False, prepost=False, rounding=True
                         )
 
@@ -735,20 +560,6 @@ class BarsManager(SingletonParent):
         except Exception as e:
             self.logger.error(f"Error publishing bars to Redis: {e}")
 
-    def restart_live_quotes(self):
-        self.stop_live_quotes()
-        self._start_live_quotes()
-
-    def get_active_tickers(self) -> set[str]:
-        """Get the set of currently active tickers with live quotes from Redis"""
-        try:
-            active_tickers = self.redis_client.smembers("quotes:active")
-            return {ticker.decode('utf-8') if isinstance(ticker, bytes) else ticker
-                    for ticker in active_tickers}
-        except Exception as e:
-            self.logger.error("Failed to get active tickers from Redis: %s", e)
-            return set()
-
     def get_latest_quote(self, ticker: str) -> Dict[str, Any]:
         """Get the latest quote for a specific ticker from Redis"""
         try:
@@ -780,49 +591,9 @@ class BarsManager(SingletonParent):
             return {}
 
     def get_active_intraday_tickers(self, interval: str) -> set[str]:
-        """Get the set of currently active tickers with intraday bars for a specific interval"""
-        try:
-            active_key = f"bars:active:{interval}"
-            active_tickers = self.redis_client.smembers(active_key)
-            return {ticker.decode('utf-8') if isinstance(ticker, bytes) else ticker
-                    for ticker in active_tickers}
-        except Exception as e:
-            self.logger.error(
-                f"Failed to get active {interval} tickers from Redis: %s", e)
-            return set()
+        return set(self.intraday_subscriptions.get(interval, ()))
 
     def stop_live_quotes(self):
-        if self.ws is not None:
-            self.ws.stop()
-            self.ws = None
-            # Clear all active tickers from Redis when stopping
-            try:
-                self.redis_client.delete("quotes:active")
-                self.logger.info("Cleared active tickers from Redis")
-            except Exception as e:
-                self.logger.error(
-                    "Failed to clear active tickers from Redis: %s", e)
-        else:
-            self.logger.info("Live quotes already stopped")
-
-    def stop_intraday_bars(self):
-        """Stop intraday bar scheduling and cleanup"""
-        self._stop_intraday_scheduling()
-
-        # Clear all active bar tickers from Redis
-        try:
-            for interval in self.supported_intervals:
-                self.redis_client.delete(f"bars:active:{interval}")
-            self.logger.info("Cleared active bar tickers from Redis")
-        except Exception as e:
-            self.logger.error(
-                "Failed to clear active bar tickers from Redis: %s", e)
-
-        # Clear subscriptions
-        self.intraday_subscriptions.clear()
-        self.logger.info("Stopped intraday bar subscriptions")
-
-    def __del__(self):
-        """Cleanup when object is destroyed"""
-        self.stop_live_quotes()
-        self.stop_intraday_bars()
+        if self.source:
+            self.source.stop()
+            self.source = None

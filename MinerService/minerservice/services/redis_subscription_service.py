@@ -42,19 +42,22 @@ class RedisSubscriptionService:
         self.forward = forward
         self.task: Optional[asyncio.Task] = None
 
-    @property
-    def running(self) -> bool:
-        return self.task is not None and not self.task.done()
-
-    async def start(self) -> None:
-        await self.pubsub.psubscribe(**{f'{kind}:*': self._hand_on for kind in MESSAGES})
-        self.task = asyncio.create_task(self.pubsub.run(exception_handler=self._on_error))
+    def start(self) -> None:
+        self.task = asyncio.create_task(self._read())
 
     async def stop(self) -> None:
         self.task.cancel()
         with suppress(asyncio.CancelledError):
             await self.task
         await self.pubsub.aclose()
+
+    async def _read(self) -> None:
+        while True:
+            try:
+                await self.pubsub.psubscribe(**{f'{kind}:*': self._hand_on for kind in MESSAGES})
+                await self.pubsub.run(exception_handler=self._on_error)
+            except redis.RedisError as error:
+                await self._on_error(error, self.pubsub)
 
     async def _hand_on(self, message: dict[str, Any]) -> None:
         channel = message['channel']

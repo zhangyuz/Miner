@@ -333,7 +333,7 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_the_views_of_the_whole_day_follow_the_events(self):
         self.view()
-        save_items(self.db, [item('yt:v', author='频道', summary='视频', title='视频')])
+        save_items(self.db, [item('yt:v', author='频道', summary='视频', title='视频'), item('x:9', 'a', summary='核电升温')])
         insert_new(self.db, [
             mailed('close:2026-12-07', OPEN - 40 * HOUR, AlertKind.BRIEF, views={'traders': ['前天']}),
             mailed('close:2026-12-08', OPEN - 15 * HOUR, AlertKind.BRIEF, views={'traders': ['昨天']}),
@@ -343,10 +343,11 @@ class SendBriefTest(IntelDbTestCase):
                    views={'traders': ['没发出']}),
             mailed('d', OPEN + HOUR, views={'traders': ['整点']})])
         mailbox, client = Mailbox(), views_llm()
-        self.assertEqual(self.close(mailbox, now=LAST_TRY, client=client).saved, 1)
+        client.generations['day_summary'] = [{'output': {'topics': [{'topic_zh': '能源', 'points_zh': ['核电升温']}]}}]
+        self.assertEqual(self.close(mailbox, client=client).saved, 1)
         self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],
                          ['已经发过的：盘前；昨天；前天\n1. 10:00 X 用户：gold down'])
-        self.assertEqual(re.findall('【(.*?)】', mailbox.sent[0][2])[-4:], ['热门事件', '交易员看法', '视频观点', '附：视频要点全文'])
+        self.assertEqual(re.findall('【(.*?)】', mailbox.sent[0][2]), ['今日总结', '热门事件', '交易员看法', '视频观点', '附：视频要点全文'])
         self.assertEqual(self.alert().views['traders'], ['黄金 看空（X 用户）下看 3350'])
 
     def test_a_later_attempt_keeps_the_views_it_told(self):

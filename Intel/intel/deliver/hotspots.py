@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from pydantic import Field
@@ -64,26 +64,24 @@ class _Spot:
     now: datetime
     ticker: str = ''
 
-    def between(self, start: datetime, end: datetime) -> list[Item]:
-        return [p for p in self.posts if start < p.published_at <= end]
+    def people(self, start: datetime, end: datetime) -> int:
+        return len(_people(p for p in self.posts if start < p.published_at <= end))
 
     @property
-    def today(self) -> list[Item]:
-        return self.between(self.now - DAY, self.now)
+    def today(self) -> int:
+        return self.people(self.now - DAY, self.now)
 
     def _stance(self, post: Item) -> Stance:
         return next((m.stance for m in post.ann.tickers if m.symbol == self.ticker and m.stance), post.ann.stance)
 
     def sides(self) -> Counter[Stance]:
-        newest_last = sorted(self.today, key=lambda p: p.published_at)
+        newest_last = sorted((p for p in self.posts if p.published_at > self.now - DAY), key=lambda p: p.published_at)
         return Counter({author_key(p): self._stance(p) for p in newest_last}.values())
 
     def block(self, since: datetime, comparable: bool) -> Block:
-        before, period = (len(_people(self.between(*span))) for span in (
-            (self.now - 2 * DAY, self.now - DAY), (since, self.now)))
-        about = [f'前一天 {before} 人' if comparable else '', f'本时段 {period} 人' if since > self.now - DAY else '',
-                 *sides_zh(self.sides())]
-        return Block(self.name, f'{len(_people(self.today))} 人', self.talk, ' · '.join(filter(None, about)),
+        about = [f'前一天 {self.people(self.now - 2 * DAY, self.now - DAY)} 人' if comparable else '',
+                 f'本时段 {self.people(since, self.now)} 人' if since > self.now - DAY else '', *sides_zh(self.sides())]
+        return Block(self.name, f'{self.today} 人', self.talk, ' · '.join(filter(None, about)),
                      tickers=(self.ticker,) if self.ticker else ())
 
 
@@ -102,6 +100,12 @@ def _question(names: Mapping[str, str], posts: Sequence[Item], now: datetime) ->
     return '\n'.join([f'股票：{stocks}', '最近 24 小时：', *lines[:today], '再前一天：', *lines[today:]])
 
 
+def _named(stock: _Spot, answer: SpotsOut) -> _Spot:
+    told = next((s for s in answer.stocks if s.ticker.lstrip('$') == stock.ticker), None)
+    return replace(stock, name=cut(told.name_zh, NAME_CHARS) or stock.ticker, talk=cut(told.talk_zh, TALK_CHARS)
+                   ) if told else stock
+
+
 def _themes(answer: SpotsOut, posts: Sequence[Item], now: datetime) -> list[_Spot]:
     named = [(cut(t.theme_zh, NAME_CHARS), cut(t.talk_zh, TALK_CHARS),
               [posts[n - 1] for n in dict.fromkeys(t.posts) if 0 < n <= len(posts)]) for t in answer.themes]
@@ -115,15 +119,13 @@ def hot_spots(db: Database, client: LLMClient, posts: Iterable[Item], since: dat
                    key=lambda p: p.published_at, reverse=True)
     if len(_people(p for p in posts if p.published_at > now - DAY)) < MIN_PEOPLE:
         return None, ''
-    stocks = [s for ticker, found in _by_ticker(posts).items() if len(_people((s := _Spot(
-        ticker, '', found, now, ticker)).today)) >= MIN_PEOPLE]
-    names = dict.fromkeys((s.ticker for s in stocks), '') | company_names(db, [s.ticker for s in stocks])
+    spots = [s for ticker, found in _by_ticker(posts).items()
+             if (s := _Spot(ticker, '', found, now, ticker)).today >= MIN_PEOPLE]
+    names = dict.fromkeys((s.ticker for s in spots), '') | company_names(db, [s.ticker for s in spots])
     answer = ask(client, 'hot_spots', SpotsOut, _question(names, posts, now), SYSTEM)
-    told = {s.ticker.lstrip('$'): s for s in answer.value.stocks} if answer.value else {}
-    named = [_Spot(cut(told[s.ticker].name_zh, NAME_CHARS) or s.ticker, cut(told[s.ticker].talk_zh, TALK_CHARS),
-                   s.posts, now, s.ticker) if s.ticker in told else s for s in stocks]
-    themes = _themes(answer.value, posts, now) if answer.value else []
-    hot = [s for s in [*named, *themes] if len(_people(s.today)) >= MIN_PEOPLE and s.between(since, now)]
-    hot.sort(key=lambda s: (-len(_people(s.today)), -len(_people(s.between(since, now)))))
+    if answer.value:
+        spots = [*(_named(s, answer.value) for s in spots), *_themes(answer.value, posts, now)]
+    hot = sorted((s for s in spots if s.today >= MIN_PEOPLE and s.people(since, now)),
+                 key=lambda s: (s.today, s.people(since, now)), reverse=True)
     blocks = tuple(s.block(since, comparable) for s in hot[:SHOWN])
     return Section(HEADING, blocks, '三个列表 24 小时内谈论的人数', lines=True) if blocks else None, answer.problem

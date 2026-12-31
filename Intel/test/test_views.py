@@ -74,9 +74,9 @@ class PostsTest(ViewsTestCase):
                 ('also in a list of news', {'list_ids': ['1', '2']}), ('news', {'desk': 'news'})), 3):
             self.post(n, left_out, **fields)
         self.post(20, 'by a stranger', author='guest')
-        self.post(21, 'so true', quoted_id='x:20')
+        self.post(21, 'https://t.co/b', quoted_id='x:20')
         self.assertEqual(self.read().splitlines(), [
-            '1. 10:00 Ann：just annotated', '2. 09:55 Ann：so true', '  引用 X 用户：by a stranger', '3. 09:01 Ann：first',
+            '1. 10:00 Ann：just annotated', '2. 09:55 Ann：https://t.co/b', '  引用 X 用户：by a stranger', '3. 09:01 Ann：first',
             '4. 12-08 21:00 Ann：late but new'])
 
     def test_a_post_others_refer_to_is_a_view_of_the_list_its_author_is_in(self):
@@ -94,14 +94,14 @@ class PostsTest(ViewsTestCase):
         self.assertEqual(re.findall('(?m)^.*(Bob|Ann)：(.*)', macro), [('Ann', 'agreed'), ('Bob', 'quoted'), ('Ann', 'agreed')])
 
     def test_what_a_list_is_for_decides_what_is_read(self):
-        rest = ['opinion', 'own news', 'chart', '日线突破 180']
+        rest = ['opinion', 'own news', '@chart', '日线突破 180']
         save_items(self.db, [item('rss:1', 'a', 'wire.example', summary='同一件事')])
         for desk, expected in (('macro', ['fact', *rest, 'a statistic']), ('traders', [*rest, 'a statistic']), ('influencers', rest)):
             with self.subTest(desk=desk):
                 self.db.intel_item.delete_many({'kind': 'tweet'})
                 for n, (text, story, fields) in enumerate((
                         ('fact', 'a', {'ann': {'is_fact': True}}), ('opinion', 'a', {}), ('own news', 'b', {'ann': {'is_fact': True}}),
-                        ('chart', 'a', {'ann': {'is_fact': True}, 'chart_zh': '日线突破\n 180'}),
+                        ('@chart', 'a', {'ann': {'is_fact': True}, 'chart_zh': '日线突破\n 180'}),
                         ('a statistic', None, {'ann': {'market_relevant': False}})), 1):
                     self.post(n, text, story=story, desk=desk, **fields)
                 self.assertEqual([line.split('：')[-1] for line in self.read().splitlines()], expected)
@@ -219,6 +219,11 @@ class SectionTest(ViewsTestCase):
         self.post(2, 'SPY', author='bob', minutes=7)
         self.assertEqual(self.lines(subject('标普500', view(1, text='见顶')), subject('标普 500', view(2, text='见底'), ticker='SPY'))[1],
                          '标普500 $SPY · 2 人 · 看多 2')
+
+    def test_the_note_of_a_subject_in_two_parts_is_kept(self):
+        self.post(1, 'inflation', desk='macro')
+        for notes in (('', '油价'), ('油价', '')):
+            self.assertEqual(self.lines(*(subject('通胀', note=note) for note in notes))[-1], '- 分歧 油价')
 
     def test_one_remark_about_several_stocks_is_one_line(self):
         for n in (1, 2):

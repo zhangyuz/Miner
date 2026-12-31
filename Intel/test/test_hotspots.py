@@ -31,10 +31,10 @@ class HotSpotsTest(ViewsTestCase):
         self.db.intel_source.update_many({}, {'$set': {'added_at': T - timedelta(days=3)}})
         self.number = 0
 
-    def say(self, people: str, ticker='', minutes=5, desk='traders', stance='neutral', **fields):
+    def say(self, people: str, ticker='', minutes=5, desk='traders', stance='neutral', of_ticker='', **fields):
         for author in people:
             self.number += 1
-            mentions = [{'symbol': ticker, 'source': 'llm', 'stance': stance}] if ticker else []
+            mentions = [{'symbol': ticker, 'source': 'llm', 'stance': of_ticker or stance}] if ticker else []
             self.post(self.number, f'post {self.number}', author, desk, minutes, tickers=[ticker] if ticker else [],
                       ann={'summary_zh': f'摘要 {self.number}', 'tickers': mentions, 'stance': stance}, **fields)
 
@@ -51,12 +51,23 @@ class HotSpotsTest(ViewsTestCase):
         self.assertEqual(self.lines(spots([('NVDA', '英伟达', '订单和 170 支撑'), ('TSLA', '特斯拉', '交付')])), [
             '- 4 人 英伟达：订单和 170 支撑 $NVDA · 前一天 2 人 · 本时段 3 人 · 看多 3 · 看空 1'])
 
+    def test_the_side_is_the_one_on_the_stock_and_not_on_the_market(self):
+        self.say('abc', 'NVDA', stance='bearish', of_ticker='bullish')
+        self.assertEqual(self.lines(spots()), ['- 3 人 NVDA $NVDA · 前一天 0 人 · 本时段 3 人 · 看多 3'])
+        self.assertEqual(self.lines(spots(themes=[('芯片', '新品', (1, 2, 3))]))[1:], ['- 3 人 芯片：新品 · 前一天 0 人 · 本时段 3 人 · 看空 3'])
+
+    def test_of_two_with_as_many_people_the_one_of_this_period_comes_first(self):
+        self.say('ab', 'AAPL', minutes=90)
+        self.say('c', 'AAPL')
+        self.say('def', 'MU')
+        self.assertEqual([line.split()[3] for line in self.lines(spots())], ['MU', 'AAPL'])
+
     def test_a_theme_is_counted_by_the_posts_the_model_names(self):
         self.say('abc', desk='macro')
-        self.say('d', minutes=DAY + 5, desk='macro')
+        self.say('dh', minutes=DAY + 5, desk='macro')
         self.say('efg', minutes=70, desk='macro')
         self.assertEqual(self.lines(spots(themes=[
-            ('降息', '3 月还是 6 月', (1, 2, 3, 4, 7, 8, 0)), ('油价', '供应', (1, 2)), ('银行', '拨备', (4, 5, 6))])), [
+            ('降息', '3 月还是 6 月', (1, 2, 3, 4, 7, 9, 0)), ('油价', '供应', (1, 2)), ('银行', '拨备', (4, 5, 6))])), [
             '- 4 人 降息：3 月还是 6 月 · 前一天 1 人 · 本时段 3 人'])
 
     def test_what_most_talk_about_comes_first_and_the_list_is_short(self):

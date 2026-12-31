@@ -61,6 +61,10 @@ class LlmResult(Generic[T]):
         return self.outcome == Outcome.OK
 
     @property
+    def problem(self) -> str:
+        return '' if self.ok else f'{self.outcome}: {self.error}'
+
+    @property
     def answered(self) -> bool:
         return self.usage is not None
 

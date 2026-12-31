@@ -1,14 +1,15 @@
 """BarsManager intraday subscriptions, timing and Redis publishing.
 
 Hermetic: an in-memory Redis stands in for the real one (localhost:6379 is the production
-miner-redis container, and BarsManager() clears its subscription keys), the trade calendar is
+miner-redis container), the trade calendar is
 patched (it reads Mongo), and no scheduling thread runs. Nothing here waits on the market.
 """
 import json
-from collections import defaultdict
+import threading
 from datetime import datetime
+from queue import Queue
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pandas as pd
 import pytz
@@ -22,21 +23,7 @@ class FakeRedis:
     """The subset of redis.Redis that BarsManager uses, in memory; publish() records messages."""
 
     def __init__(self):
-        self.kv, self.sets, self.hashes = {}, defaultdict(set), {}
-        self.published: list[tuple[str, dict]] = []
-
-    def delete(self, *keys):
-        for k in keys:
-            self.kv.pop(k, None), self.sets.pop(k, None), self.hashes.pop(k, None)
-
-    def sadd(self, key, *values):
-        self.sets[key].update(values)
-
-    def srem(self, key, *values):
-        self.sets[key].difference_update(values)
-
-    def smembers(self, key):
-        return set(self.sets.get(key, set()))
+        self.kv, self.published = {}, []
 
     def publish(self, channel, message):
         self.published.append((channel, json.loads(message)))
@@ -46,33 +33,6 @@ class FakeRedis:
 
     def get(self, key):
         return self.kv.get(key)
-
-    def hset(self, key, mapping):
-        self.hashes[key] = {k: str(v) for k, v in mapping.items()}
-
-    def hgetall(self, key):
-        return dict(self.hashes.get(key, {}))
-
-    def pipeline(self):
-        return _Pipeline(self)
-
-
-class _Pipeline:
-    def __init__(self, redis: FakeRedis):
-        self.redis, self.calls = redis, []
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-    def __getattr__(self, name):
-        return lambda *a, **kw: self.calls.append((name, a, kw))
-
-    def execute(self):
-        for name, a, kw in self.calls:
-            getattr(self.redis, name)(*a, **kw)
 
 
 def bars(closes: list[float], volumes: list[int]) -> pd.DataFrame:
@@ -85,7 +45,7 @@ class ManagerFixture(TestCase):
     def setUp(self):
         self.redis = FakeRedis()
         patches = [patch('dataminer._bars_manager.get_redis_client', return_value=self.redis),
-                   patch.object(BarsManager, '_schedule_bar_updates', lambda self: None)]  # thread exits at once
+                   patch.object(BarsManager, '_schedule_bar_updates', lambda *_: None)]  # thread exits at once
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -111,15 +71,114 @@ class BarsManagerTestCase(ManagerFixture):
 
         m.unsubscribe_intraday('QQQ', ['1m', '5m'])
         self.assertEqual(m.get_active_intraday_tickers('1m'), {'NVDA'})
-        self.assertEqual(m.get_latest_bar('QQQ', '1m'), {})
         m.unsubscribe_intraday('NVDA', ['1m', '5m'])
         self.assertEqual(m.intraday_subscriptions, {})
-        self.assertFalse(m.scheduling_active)
+        self.assertIsNone(m.scheduling_ends)
 
     def test_a_forming_bar_without_volume_is_not_published(self):
         m = self.manager
         m._publish_bars_to_redis({'QQQ': bars([500.0, 501.5], [10, 0])}, '1m')
         self.assertEqual(self.redis.published[0][1]['close'], 500.0)
+
+
+class StandInSource:
+    def __init__(self, _handle, symbols):
+        self.symbols, self.stopped = symbols, False
+
+    def start(self):
+        pass
+
+    def follow(self, symbols):
+        self.symbols = symbols
+
+    def stop(self):
+        self.stopped = True
+
+
+class CodeTestCase(ManagerFixture):
+    """A room is named by the code as the page wrote it, Yahoo is asked with its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch('dataminer._bars_manager.LiveQuoteSource', StandInSource))
+
+    def followed(self) -> set[str]:
+        return self.manager.source.symbols
+
+    def quoted(self, symbol: str) -> list[str]:
+        self.redis.published.clear()
+        self.manager.handle_quote({'id': symbol, 'price': 1})
+        return sorted(channel for channel, _ in self.redis.published if channel.startswith('quotes:'))
+
+    def test_only_a_share_class_is_written_in_another_way(self):
+        for code, symbol in (('0700.hk', '0700.HK'), ('DX-Y.NYB', 'DX-Y.NYB'), ('BRK.B', 'BRK-B'), ('VOD.L', 'VOD.L'),
+                             ('BF-A', 'BF-A'), ('^SPX', '^SPX')):
+            with self.subTest(code):
+                self.manager.subscribe(code)
+                self.assertEqual((self.followed(), self.quoted(symbol)), ({symbol}, [f'quotes:{code.upper()}']))
+                self.assertEqual(self.manager.get_latest_quote(code.upper())['price'], 1)
+                self.manager.unsubscribe(code)
+
+    def test_two_ways_to_write_a_code_share_one_source(self):
+        self.manager.subscribe(['BRK.B', 'BRK-B'])
+        self.assertEqual((self.followed(), self.quoted('BRK-B')), ({'BRK-B'}, ['quotes:BRK-B', 'quotes:BRK.B']))
+        self.manager.unsubscribe('BRK.B')
+        self.assertEqual((self.followed(), self.quoted('BRK-B')), ({'BRK-B'}, ['quotes:BRK-B']))
+        source = self.manager.source
+        self.assertFalse(source.stopped)
+        self.manager.unsubscribe('BRK-B')
+        self.assertEqual((source.stopped, self.manager.source), (True, None))
+
+    def test_bars_are_asked_for_with_the_code_of_yahoo(self):
+        for call in (lambda: self.manager.get_bars('BRK.B'),
+                     lambda: self.manager._fetch_intraday_bars(['BRK.B'], '5m')):
+            with patch('dataminer._bars_manager.yf.Ticker') as ticker:
+                ticker.return_value.history.return_value = bars([1.0], [1])
+                got = call()
+            ticker.assert_called_once_with('BRK-B')
+        self.assertEqual(list(got), ['BRK.B'])
+
+    def test_to_subscribe_needs_no_redis(self):
+        SingletonMeta._instances.pop(BarsManager, None)
+        with patch('dataminer._bars_manager.get_redis_client', return_value=Mock(spec=())):
+            manager = BarsManager.get_instance()
+            for change in (manager.subscribe, manager.unsubscribe):
+                change('NVDA')
+            for change in (manager.subscribe_intraday, manager.unsubscribe_intraday):
+                change('NVDA', '5m')
+        self.assertEqual((manager.subscribed_tickers, manager.intraday_subscriptions), (set(), {}))
+
+
+class SchedulingTestCase(TestCase):
+    """Each round of the schedule notes its thread and then sleeps for an hour."""
+
+    def setUp(self):
+        SingletonMeta._instances.pop(BarsManager, None)
+        self.addCleanup(SingletonMeta._instances.pop, BarsManager, None)
+        self.rounds = Queue()
+        self.enterContext(patch('dataminer._bars_manager.get_redis_client'))
+        self.enterContext(patch.object(BarsManager, '_is_time_for_update', return_value=False))
+        self.enterContext(patch.object(BarsManager, '_calculate_optimal_sleep_time',
+                                       side_effect=lambda _: self.rounds.put(threading.current_thread()) or 3600))
+        self.manager = BarsManager.get_instance()
+
+    def test_one_schedule_serves_all_and_ends_at_once_with_the_last_page(self):
+        self.manager.subscribe_intraday('NVDA', '5m')
+        self.manager.subscribe_intraday('AAPL', '5m')
+        schedule = self.rounds.get(timeout=30)
+        self.manager.unsubscribe_intraday(['NVDA', 'AAPL'], '5m')
+        schedule.join(30)
+        self.assertEqual((schedule.is_alive(), self.rounds.empty()), (False, True))
+
+    def test_the_first_chart_of_an_interval_does_not_wait_for_the_bars_of_another(self):
+        self.manager.subscribe_intraday('NVDA', '65m')
+        former = self.rounds.get(timeout=30)
+        self.manager.subscribe_intraday('NVDA', '5m')
+        schedule = self.rounds.get(timeout=5)
+        former.join(30)
+        self.manager.unsubscribe_intraday('NVDA', ['5m', '65m'])
+        schedule.join(30)
+        self.assertEqual((former.is_alive(), schedule.is_alive()), (False, False))
 
 
 class TimingTestCase(ManagerFixture):

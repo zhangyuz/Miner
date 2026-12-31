@@ -1,5 +1,6 @@
 """Who is connected and who watches what. One process serves all pages, so all of it is kept in memory."""
 
+import asyncio
 from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import cache
@@ -13,6 +14,9 @@ from starlette.websockets import WebSocketState
 from ..services.bars_manager_integration import BarsManagerIntegration
 from ..services.redis_subscription_service import RedisSubscriptionService
 from ..utils.clock import utc_text
+
+
+SEND_S, CLOSE_S = 4, 1
 
 
 @dataclass(frozen=True)
@@ -30,27 +34,19 @@ class WebSocketConnectionManager:
         self.connections: dict[str, Connection] = {}
         self.rooms: dict[str, set[str]] = {}
         self.redis_client: Optional[redis.Redis] = None
-        self.bars_manager_integration: Optional[BarsManagerIntegration] = None
+        self.bars_manager_integration = BarsManagerIntegration()
         self.redis_subscription_service: Optional[RedisSubscriptionService] = None
 
     async def startup(self) -> None:
-        """Without Redis the service still starts, only without live quotes."""
         self.running = True
         self.redis_client = redis.Redis(host='miner-redis' if is_prod() else 'localhost', decode_responses=True,
                                         health_check_interval=30)
-        try:
-            await self.redis_client.ping()
-            self.bars_manager_integration = BarsManagerIntegration()
-            self.redis_subscription_service = RedisSubscriptionService(self.redis_client, self.broadcast_to_room)
-            await self.redis_subscription_service.start()
-        except Exception:
-            self.logger.exception('No live quotes')
-            self.bars_manager_integration = self.redis_subscription_service = None
+        self.redis_subscription_service = RedisSubscriptionService(self.redis_client, self.broadcast_to_room)
+        self.redis_subscription_service.start()
 
     async def shutdown(self) -> None:
         self.running = False
-        if self.redis_subscription_service:
-            await self.redis_subscription_service.stop()
+        await self.redis_subscription_service.stop()
         await self.redis_client.aclose()
 
     async def connect(self, websocket: WebSocket, client_id: str) -> None:
@@ -61,7 +57,7 @@ class WebSocketConnectionManager:
         """A page that reconnects keeps its id: the end of its former connection must not end the new one."""
         if websocket.client_state == WebSocketState.CONNECTED:
             with suppress(Exception):
-                await websocket.close(1001)
+                await asyncio.wait_for(websocket.close(1001), CLOSE_S)
         if client_id in self.connections and self.connections[client_id].websocket is websocket:
             del self.connections[client_id]
             for room_id in self.rooms_of(client_id):
@@ -71,7 +67,7 @@ class WebSocketConnectionManager:
         return [room_id for room_id, clients in self.rooms.items() if client_id in clients]
 
     def join_room(self, client_id: str, room_id: str) -> bool:
-        if client_id not in self.connections or not self.bars_manager_integration:
+        if client_id not in self.connections:
             return False
         if room_id not in self.rooms:
             self.bars_manager_integration.subscribe(room_id)
@@ -93,19 +89,21 @@ class WebSocketConnectionManager:
         return await self._send(message, self.rooms.get(room_id, set()) - {exclude_client})
 
     async def _send(self, message: str, client_ids: Iterable[str]) -> int:
-        """The number of clients reached; a client that cannot be reached is disconnected."""
-        reached = 0
-        for client_id in client_ids:
-            connection = self.connections.get(client_id)
-            if not connection:
-                continue
-            try:
-                await connection.websocket.send_text(message)
-                reached += 1
-            except Exception as error:
-                self.logger.warning('%s is gone: %s', client_id, error)
-                await self.disconnect(connection.websocket, client_id)
-        return reached
+        """The number of clients reached."""
+        return sum(await asyncio.gather(*(self._reach(client_id, message) for client_id in client_ids)))
+
+    async def _reach(self, client_id: str, message: str) -> bool:
+        """A client that cannot be reached is disconnected."""
+        if client_id not in self.connections:
+            return False
+        websocket = self.connections[client_id].websocket
+        try:
+            await asyncio.wait_for(websocket.send_text(message), SEND_S)
+            return True
+        except Exception as error:
+            self.logger.warning('%s is gone: %r', client_id, error)
+            await self.disconnect(websocket, client_id)
+            return False
 
     async def get_redis_status(self) -> dict[str, Any]:
         try:

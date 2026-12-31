@@ -77,9 +77,9 @@ def _summarise(db: Database, client: LLMClient, now: datetime) -> Section | None
     if not news:
         return None
     answer = ask(client, 'day_summary', SummaryOut, news, SYSTEM)
-    if answer is None:
-        raise RuntimeError('no answer from the LLM')
-    topics = [Block(cut(t.topic_zh, TOPIC_CHARS), points=_points(t.points_zh)) for t in answer.topics]
+    if not answer.value:
+        raise RuntimeError(answer.problem)
+    topics = [Block(cut(t.topic_zh, TOPIC_CHARS), points=_points(t.points_zh)) for t in answer.value.topics]
     told = tuple([topic for topic in topics if topic.title and topic.points][:MAX_TOPICS])
     note = f'{end.month}月{end.day}日 00:00–{end:%H:%M}（美东时间）'
     return Section(DAY_SUMMARY, told, note, boxed=True) if told else None
@@ -88,8 +88,8 @@ def _summarise(db: Database, client: LLMClient, now: datetime) -> Section | None
 def day_summary(db: Database, client: LLMClient, now: datetime, result: RoundResult | None = None) -> Section | None:
     try:
         return _summarise(db, client, now)
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception as error:  # pylint: disable=broad-exception-caught
         log.exception(NO_SUMMARY_NOTE)
         if result:
-            result.skip(NO_SUMMARY_NOTE)
+            result.skip(f'{NO_SUMMARY_NOTE}: {error}')
         return None

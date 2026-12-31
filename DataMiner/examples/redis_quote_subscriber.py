@@ -67,16 +67,6 @@ class RedisQuoteSubscriber:
 
         self.logger.info("Finished listening for quotes")
 
-    def get_active_tickers(self) -> List[str]:
-        """Get list of currently active tickers with live quotes"""
-        try:
-            active_tickers = self.redis_client.smembers("quotes:active")
-            return [ticker.decode('utf-8') if isinstance(ticker, bytes) else ticker
-                    for ticker in active_tickers]
-        except Exception as e:
-            self.logger.error("Failed to get active tickers: %s", e)
-            return []
-
     def close(self):
         """Close the Redis pub/sub connection"""
         if self.pubsub:
@@ -96,10 +86,6 @@ def main():
     subscriber = RedisQuoteSubscriber()
 
     try:
-        # Show active tickers
-        active_tickers = subscriber.get_active_tickers()
-        print(f"Currently active tickers: {active_tickers}")
-
         # Subscribe to specified tickers
         subscriber.subscribe_to_tickers(tickers)
 

@@ -17,7 +17,7 @@ from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
 
 MIDNIGHT = datetime(2026, 12, 9, 5)
-NOW = datetime(2026, 12, 9, 22, 30)
+NOW, LAST_TRY = datetime(2026, 12, 9, 22, 30), datetime(2026, 12, 10, 0, 0)
 SUMMARY = {'topics': [{'topic_zh': '宏观', 'points_zh': ['美联储紧急降息50基点', '十年期美债跌至4%']},
                       {'topic_zh': '芯片', 'points_zh': ['英伟达下跌']}]}
 BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}], 'entries': []}
@@ -151,7 +151,13 @@ class MailTest(NewsTestCase):
         mark_scored(self.db, '20261209')
         mailbox = mock.Mock(return_value=True)
         self.skipped = run_brief(kind, self.db, DEFAULTS, client, mailbox, now).skipped
-        return mailbox.call_args.args[1]
+        return mailbox.call_args.args[1] if mailbox.called else ''
+
+    def test_a_report_that_waits_for_one_part_does_not_ask_for_the_next(self):
+        for missing, asked in (('brief', ['brief']), ('day_summary', ['brief', 'day_summary'])):
+            client = llm(refuse=[missing])
+            self.assertEqual((self.brief('close', client), self.skipped), ('', []))
+            self.assertEqual([purpose for purpose, _ in client.requests], asked)
 
     def test_the_close_report_opens_with_the_summary_instead_of_its_first_lines(self):
         text = self.brief('close', llm())
@@ -160,12 +166,13 @@ class MailTest(NewsTestCase):
         self.assertIn('热门事件', text)
 
     def test_the_close_report_keeps_its_first_lines_without_a_summary(self):
-        self.assertEqual(self.brief('close', llm(refuse=['day_summary'])).splitlines()[3], '【先看这 1 条】')
-        self.assertEqual(self.skipped, [NO_SUMMARY_NOTE])
+        text = self.brief('close', llm(refuse=['day_summary']), LAST_TRY)
+        self.assertEqual(text.splitlines()[3], '【先看这 1 条】')
+        self.assertEqual(self.skipped, [f'{NO_SUMMARY_NOTE}: refused: fake refusal'])
 
     def test_the_close_report_is_sent_when_the_news_of_the_day_cannot_be_read(self):
         with mock.patch('intel.deliver.summary.find', side_effect=ValueError('bad item')):
-            self.assertIn('热门事件', self.brief('close', llm()))
+            self.assertIn('热门事件', self.brief('close', llm(), LAST_TRY))
 
     def test_the_premarket_brief_has_no_summary(self):
         client = llm()

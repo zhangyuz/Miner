@@ -26,6 +26,7 @@ log = logging.getLogger(__name__)
 BriefKind = Literal['premarket', 'close']
 
 LATE_BY = BRIEF_RETRIES[-1] + timedelta(hours=1)
+WAITS_FOR_THE_MODEL_UNTIL = '19:00'
 
 NARRATIVE_NOTE = 'email: no short headlines from the LLM; the collected texts are used'
 OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'
@@ -79,11 +80,15 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
         return result
     start = window_start(kind, db, settings, day)
     heading = f'{_LABEL[kind]} · {day_zh(now)}'
+    waits = kind == 'close' and now < utc_at(day, WAITS_FOR_THE_MODEL_UNTIL)
     told = told_before(db, start, now)
-    sections, written = retell(heading, collect(db, settings, told, start, now), told.headlines, client)
-    if not written:
-        result.skip(NARRATIVE_NOTE)
-    summary = day_summary(db, client, now, result) if sums_up_the_day(mail) else None
+    sections, problem = retell(heading, collect(db, settings, told, start, now), told.headlines, client)
+    if problem:
+        result.skip(f'{NARRATIVE_NOTE}: {problem}')
+    summary = day_summary(db, client, now, result) if sums_up_the_day(mail) and not (waits and problem) else None
+    if waits and result.skipped:
+        log.warning('the close report waits for the model: %s', result.skipped)
+        return RoundResult()
     if summary:
         sections = [summary, *(s for s in sections if not s.boxed)]
     rendered = render(heading, window_zh(start, now), sections, f'brief:{kind}:{day}')

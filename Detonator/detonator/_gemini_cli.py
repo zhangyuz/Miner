@@ -1,7 +1,7 @@
 import os
 import shutil
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -23,10 +23,7 @@ class GeminiResult:
 @dataclass
 class GeminiCLIConfig:
     timeout_seconds: int = 300
-    working_dir: Optional[str] = None
     model: Optional[str] = None
-    sandbox: bool = False
-    extra_args: list[str] = field(default_factory=list)
 
 
 def _find_gemini_binary() -> str:
@@ -86,13 +83,8 @@ def run_gemini_prompt(
 
     cmd = [gemini_bin, '-p', prompt]
 
-    if config.sandbox:
-        cmd.append('--sandbox')
-
     if config.model:
         cmd.extend(['-m', config.model])
-
-    cmd.extend(config.extra_args)
 
     _logger.info('Running Gemini CLI: %s...', ' '.join(cmd[:4]))
 
@@ -103,7 +95,6 @@ def run_gemini_prompt(
             text=True,
             check=False,
             timeout=config.timeout_seconds,
-            cwd=config.working_dir,
             env=_build_env(),
         )
 

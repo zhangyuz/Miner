@@ -2,14 +2,14 @@
 
 ## Daily bars may be stored before they are final (data-finality)
 
-Status: stored history fixed on 2026-12-20, evening signals still open.
+Status: stored history fixed on 2026-12-20, wedge states on 2026-12-30.
 
 - The US daily chain starts at 17:00 ET instead of 16:05.
 - `settle_us_daily_bars_task` (07:00 ET, Tue–Sat) overwrites OHLCV of the bars stored on the last
-  three evenings with Yahoo's final values and recomputes the averages of changed closes.
-- Still open: the scans that run in the evening chain read that evening's preliminary bars, and a
-  `wedge_status` computed from them is not recomputed.
-- Still open: SPX breadth already stored for a session is not recomputed when a close changes.
+  three evenings with Yahoo's final values, recomputes the averages of changed closes and judges the
+  `wedge_status` of these sessions again.
+- SPX breadth reads settled bars already: the constituents of a session are published a day later.
+- Still open: the scan mail of the evening reads that evening's preliminary bars.
 - Follow-ups for the settling task: recompute averages per batch, so a crash does not leave them
   missing until the evening chain (and test that they are cleared before the closes are written);
   report failed recomputes; detect rescales under 5% (a 1.05 stock dividend is written a day before

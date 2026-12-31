@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, XAuthor, YoutubeVideo
+from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, RoundResult, XAuthor, YoutubeVideo
 from intel.deliver import brief
 from intel.deliver.brief import collect, told_before
 from intel.deliver.brief_mail import NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, run_brief, window_start
@@ -23,7 +23,7 @@ from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
 from _mail_kit import ME, OPEN, OTHER, Mailbox, T, annotation, item, mailed, receivers, story
 
-CLOSE = datetime(2026, 12, 9, 22, 30)
+CLOSE, LAST_TRY = datetime(2026, 12, 9, 22, 30), datetime(2026, 12, 10, 0, 0)
 HOUR = timedelta(hours=1)
 
 
@@ -235,20 +235,20 @@ class NarrativeTest(unittest.TestCase):
         self.assertEqual({len(line.split('. ')[1]) for line in cut_short.splitlines()[2:]}, {299})
 
     def test_what_matters_most_comes_first_and_entries_get_short_headlines(self):
-        (top, _, events, themes, _), written = retell('收盘日报', self.SECTIONS, [], brief_llm())
+        (top, _, events, themes, _), problem = retell('收盘日报', self.SECTIONS, [], brief_llm())
         self.assertEqual((top.heading, top.boxed, top.blocks), ('先看这 1 条', True, (Block('核电升温', why='利好电力股'),)))
         self.assertEqual([(b.title, b.why, b.meta, b.points) for b in events.blocks],
                          [('短标题', '为何重要', '3 位作者', ()), ('金价新高', '', '', ('央行买入',))])
-        self.assertEqual((events.blocks[0].sources, themes, written), (self.SECTIONS[1].blocks[0].sources, self.SECTIONS[2], True))
+        self.assertEqual((events.blocks[0].sources, themes, problem), (self.SECTIONS[1].blocks[0].sources, self.SECTIONS[2], ''))
 
     def test_what_was_told_is_no_headline_again(self):
         told = [Block('核电升温'), Block('金价大跌', tickers=('GLD',)), Block('短标题')]
         events = Section('热门事件', (replace(self.SECTIONS[1].blocks[0], ref='st_1'), Block('银价新高', ref='st_2')),
                          numbered=True)
         client = brief_llm()
-        sections, written = retell('盘前简报', [self.SECTIONS[0], events], told, client)
+        sections, problem = retell('盘前简报', [self.SECTIONS[0], events], told, client)
         self.assertEqual(client.requests[0][1].splitlines()[-1], '已经发过的：核电升温；金价大跌；短标题')
-        self.assertEqual(([[b.title for b in s.blocks] for s in sections], written), ([[], ['银价新高']], True))
+        self.assertEqual(([[b.title for b in s.blocks] for s in sections], problem), ([[], ['银价新高']], ''))
 
     def test_an_event_that_was_told_in_other_words_is_left_out(self):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
@@ -263,8 +263,8 @@ class NarrativeTest(unittest.TestCase):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': [
             entry(1, '降息', news='已说过'), entry(2, '停火')]}}]}})
         events = Section('热门事件', (Block('一', ref='st_1'), Block('二', ref='st_2')), numbered=True)
-        (section,), written = retell('h', [events], [], client)
-        self.assertEqual(([b.title for b in section.blocks], written), (['停火'], True))
+        (section,), problem = retell('h', [events], [], client)
+        self.assertEqual(([b.title for b in section.blocks], problem), (['停火'], ''))
 
     def test_a_short_headline_carries_the_codes_of_its_subject(self):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
@@ -297,9 +297,17 @@ class NarrativeTest(unittest.TestCase):
             def generate(self, *args, **kwargs):
                 raise RuntimeError('sdk bug')
         blank = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': []}}]}})
-        for client in (brief_llm(available=False), brief_llm(refuse=['brief']), blank, Broken()):
-            self.assertEqual(retell('h', self.SECTIONS, [], client), (self.SECTIONS, False))
-        self.assertEqual(retell('h', [Section('空')], [], Broken()), ([Section('空')], True))
+        for client, reason in ((brief_llm(available=False), '^unavailable: '), (brief_llm(refuse=['brief']), '^refused: '),
+                               (blank, '^empty answer$'), (Broken(), "^failed: RuntimeError.'sdk bug'")):
+            sections, problem = retell('h', self.SECTIONS, [], client)
+            self.assertEqual(sections, self.SECTIONS)
+            self.assertRegex(problem, reason)
+
+    def test_without_news_there_is_nothing_to_ask(self):
+        client = brief_llm(available=False)
+        for sections in ([Section('空', numbered=True)], [Section('空', numbered=True), self.SECTIONS[2]]):
+            self.assertEqual(retell('h', sections, [], client), (sections, ''))
+        self.assertEqual(client.requests, [])
 
 
 class SendBriefTest(IntelDbTestCase):
@@ -343,6 +351,12 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual((mailbox.sent, self.alert()), ([], None))
         self.assertEqual(self.close(mailbox, datetime(2026, 12, 10, 3, 15)).saved, 1)
 
+    def test_the_close_report_waits_for_the_model_until_the_last_try(self):
+        mailbox, early = Mailbox(), LAST_TRY - timedelta(seconds=1)
+        waiting = self.close(mailbox, early, client=brief_llm(available=False))
+        self.assertEqual((waiting, mailbox.sent, self.alert()), (RoundResult(), [], None))
+        self.assertEqual(self.close(mailbox, LAST_TRY, client=brief_llm(available=False)).saved, 1)
+
     def test_a_run_outside_the_send_window_neither_sends_nor_claims(self):
         mailbox = Mailbox()
         for kind, now in (('close', datetime(2026, 12, 9, 13)), ('premarket', datetime(2026, 12, 12, 13, 30)),
@@ -383,8 +397,9 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_what_is_missing_is_noted(self):
         mailbox = Mailbox()
-        result = self.close(mailbox, to=(), client=brief_llm(available=False))
-        self.assertEqual((result.ok, result.saved, result.skipped), (True, 1, [NARRATIVE_NOTE, NO_RECEIVERS_NOTE]))
+        result = self.close(mailbox, LAST_TRY, to=(), client=brief_llm(available=False))
+        self.assertEqual((result.ok, result.saved, result.skipped),
+                         (True, 1, [f'{NARRATIVE_NOTE}: unavailable: fake: unavailable', NO_RECEIVERS_NOTE]))
         self.assertEqual((mailbox.sent, self.alert().channels), ([], ['log']))
 
     def test_the_close_report_starts_where_the_premarket_mail_ended(self):
@@ -393,6 +408,9 @@ class SendBriefTest(IntelDbTestCase):
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
+
+    def close_without_the_model(self, mailbox, now=LAST_TRY, to=(ME,)):
+        return self.close(mailbox, now, to, brief_llm(available=False))
 
     def premarket(self, mailbox, now, to=(ME,)):
         with receivers(*to):
@@ -405,7 +423,7 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_an_event_of_an_earlier_brief_is_not_listed_again(self):
         morning, mailbox = datetime(2026, 12, 10, 13, 30), Mailbox()
-        self.close(mailbox, client=brief_llm(available=False))
+        self.close_without_the_model(mailbox)
         self.more_posts(morning - timedelta(hours=1))
         self.premarket(mailbox, morning)
         evening, brief_ = (mail[2] for mail in mailbox.sent)
@@ -417,18 +435,18 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_an_event_of_a_brief_that_nobody_got_is_listed(self):
         mailbox = Mailbox()
-        self.close(Mailbox(ME), client=brief_llm(available=False))
+        self.close_without_the_model(Mailbox(ME))
         for morning in (datetime(2026, 12, 10, 13, 30), datetime(2026, 12, 11, 13, 30)):
             self.more_posts(morning - timedelta(hours=1))
             self.premarket(mailbox, morning)
         self.assertEqual(['核电' in mail[2] for mail in mailbox.sent], [True, False])
 
     def test_an_event_that_only_a_second_attempt_listed_is_new_to_the_others(self):
-        mailbox, later = Mailbox(OTHER), CLOSE + timedelta(minutes=30)
-        self.close(mailbox, to=(ME, OTHER), client=brief_llm(available=False))
-        self.more_posts(CLOSE + timedelta(minutes=10))
+        mailbox, later = Mailbox(OTHER), LAST_TRY + timedelta(minutes=30)
+        self.close_without_the_model(mailbox, to=(ME, OTHER))
+        self.more_posts(LAST_TRY + timedelta(minutes=10))
         mailbox.refused = ()
-        self.close(mailbox, later, (ME, OTHER), brief_llm(available=False))
+        self.close_without_the_model(mailbox, later, (ME, OTHER))
         self.premarket(mailbox, datetime(2026, 12, 10, 13, 30), (ME, OTHER))
         self.assertEqual([(to, '金价' in text, '核电' in text) for to, _, text, _ in mailbox.sent], [
             ([ME], False, True), ([OTHER], False, True), ([OTHER], True, True), ([ME], True, False),
@@ -436,9 +454,9 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_an_attempt_that_reached_nobody_told_nothing(self):
         mailbox, morning = Mailbox(), datetime(2026, 12, 10, 13, 30)
-        self.close(Mailbox(ME), client=brief_llm(available=False))
-        self.more_posts(CLOSE + timedelta(minutes=10))
-        self.close(mailbox, CLOSE + timedelta(minutes=30), client=brief_llm(available=False))
+        self.close_without_the_model(Mailbox(ME))
+        self.more_posts(LAST_TRY + timedelta(minutes=10))
+        self.close_without_the_model(mailbox, LAST_TRY + timedelta(minutes=30))
         self.more_posts(morning - timedelta(hours=1))
         self.premarket(mailbox, morning)
         self.assertEqual([('金价' in text, '核电' in text) for _, _, text, _ in mailbox.sent], [(True, True), (False, False)])
@@ -446,7 +464,7 @@ class SendBriefTest(IntelDbTestCase):
     def test_the_second_attempt_of_a_brief_lists_the_same_events(self):
         mailbox = Mailbox(OTHER)
         for minutes in (0, 30):
-            self.close(mailbox, CLOSE + timedelta(minutes=minutes), (ME, OTHER), brief_llm(available=False))
+            self.close_without_the_model(mailbox, LAST_TRY + timedelta(minutes=minutes), (ME, OTHER))
         self.assertEqual([('核电' in text) for _, _, text, _ in mailbox.sent], [True] * 3)
 
     def test_the_premarket_brief_starts_where_the_close_mail_ended(self):

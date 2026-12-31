@@ -1,7 +1,7 @@
 import asyncio
 import os
 from unittest import TestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from dataminer import SettledBars
 from fastapi import FastAPI
@@ -40,15 +40,19 @@ class DailyUpdatesTaskTestCase(TestCase):
         self.assertEqual(order[2], order[1] + 1)
         workflow.apply_async.assert_called_once_with()
 
-    @patch('minerservice.tasks.Indicators.get_instance')
-    @patch('minerservice.tasks.MarketDataShovel.get_instance')
-    def test_settling_bars_recomputes_averages_of_changed_closes_only(self, shovel, indicators):
-        settle = shovel.return_value.settle_us_daily_bars
+    def test_settled_bars_get_new_averages_where_the_close_changed_and_then_new_wedge_states(self):
+        steps = MagicMock()
+        settle = steps.shovel.settle_us_daily_bars
         settle.return_value = SettledBars(corrected=3, reclosed=['AME'], unresolved=['GONE'])
-        self.assertEqual(tasks.settle_us_daily_bars_task.run(),
-                         {'corrected': 3, 'reclosed': ['AME'], 'unresolved': ['GONE']})
-        settle.assert_called_once_with(sessions=3)
-        indicators.return_value.update_indicators_for_tickers.assert_called_once_with(['AME'])
+        steps.wedge.update_wedge_pop_for_index.side_effect = [False, True, True, True]
+        with patch('minerservice.tasks.MarketDataShovel.get_instance', return_value=steps.shovel), \
+                patch('minerservice.tasks.Indicators.get_instance', return_value=steps.indicators), \
+                patch('minerservice.tasks.WedgePop.get_instance', return_value=steps.wedge):
+            self.assertEqual(tasks.settle_us_daily_bars_task.run(),
+                             {'corrected': 3, 'reclosed': ['AME'], 'unresolved': ['GONE'], 'wedge_states': False})
+        self.assertEqual(steps.method_calls, [
+            call.shovel.settle_us_daily_bars(sessions=3), call.indicators.update_indicators_for_tickers(['AME']),
+            *(call.wedge.update_wedge_pop_for_index(index, 3) for index in ('spx', 'iwd', 'iwf', 'iwm'))])
 
     @patch('minerworkers.is_prod', return_value=True)
     def test_bars_settle_on_the_morning_after_each_session(self, _):

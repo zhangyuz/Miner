@@ -93,11 +93,12 @@ def _of_events(section: Section) -> bool:
 
 
 def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
-           client: LLMClient) -> tuple[list[Section], bool]:
-    """The sections with short headlines, and whether the model wrote them or was not needed."""
-    if not any(s.blocks for s in sections):
-        return list(sections), True
-    answer = ask(client, 'brief', BriefOut, _facts(heading, sections, told), SYSTEM)
+           client: LLMClient) -> tuple[list[Section], str]:
+    """The sections with short headlines, and why there are none although there is news."""
+    if not any(s.numbered and s.blocks for s in sections):
+        return list(sections), ''
+    asked = ask(client, 'brief', BriefOut, _facts(heading, sections, told), SYSTEM)
+    answer = asked.value
     top = [Block(title, why=cut(t.effect_zh, LINE_CHARS)) for t in (answer.top if answer else [])
            if (title := cut(t.headline_zh, HEADLINE_CHARS))]
     lines, numbers = {e.number: e for e in answer.entries} if answer else {}, count(1)
@@ -108,4 +109,5 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
               if s.numbered else s for s in sections]
     shown = [replace(s, blocks=fresh(s.blocks, told, MAX_EVENTS)) if _of_events(s) else s for s in retold]
     news = fresh(top, told, MAX_TOP)
-    return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], bool(top or lines)
+    problem = '' if top or lines else asked.problem or 'empty answer'
+    return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], problem

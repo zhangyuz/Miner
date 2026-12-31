@@ -7508,5 +7508,15 @@
     "close": 3.0299999713897705,
     "volume": 62500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "CIA",
+    "open": 3.0,
+    "high": 3.0899999142,
+    "low": 2.9400000572,
+    "close": 2.9400000572,
+    "volume": 35106.0,
+    "wedge_status": "none"
   }
 ]

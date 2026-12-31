@@ -7508,5 +7508,15 @@
     "close": 46.7400016785,
     "volume": 1401600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "WTRG",
+    "open": 46.6300010681,
+    "high": 46.75,
+    "low": 46.0999984741,
+    "close": 46.1699981689,
+    "volume": 1375724.0,
+    "wedge_status": "drop"
   }
 ]

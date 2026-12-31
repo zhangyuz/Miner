@@ -7508,5 +7508,15 @@
     "close": 96.12000274658203,
     "volume": 396300.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "LIVN",
+    "open": 96.2099990845,
+    "high": 96.3300018311,
+    "low": 94.0,
+    "close": 94.5,
+    "volume": 282998.0,
+    "wedge_status": "drop"
   }
 ]

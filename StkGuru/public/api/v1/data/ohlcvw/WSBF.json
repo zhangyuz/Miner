@@ -7508,5 +7508,15 @@
     "close": 16.579999923706055,
     "volume": 95000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "WSBF",
+    "open": 16.5,
+    "high": 16.5400009155,
+    "low": 16.3799991608,
+    "close": 16.3999996185,
+    "volume": 103395.0,
+    "wedge_status": "none"
   }
 ]

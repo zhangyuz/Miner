@@ -7508,5 +7508,15 @@
     "close": 115.86000061035156,
     "volume": 2847000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "UPS",
+    "open": 116.0,
+    "high": 116.0,
+    "low": 114.0849990845,
+    "close": 114.4499969482,
+    "volume": 2814064.0,
+    "wedge_status": "none"
   }
 ]

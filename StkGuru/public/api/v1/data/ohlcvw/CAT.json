@@ -7508,5 +7508,15 @@
     "close": 584.0,
     "volume": 1343100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "CAT",
+    "open": 583.5,
+    "high": 585.0598754883,
+    "low": 571.2899780273,
+    "close": 574.1199951172,
+    "volume": 1403384.0,
+    "wedge_status": "none"
   }
 ]

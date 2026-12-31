@@ -7508,5 +7508,15 @@
     "close": 6.75,
     "volume": 1199300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "KURA",
+    "open": 6.75,
+    "high": 6.75,
+    "low": 6.4450001717,
+    "close": 6.6399998665,
+    "volume": 1880668.0,
+    "wedge_status": "none"
   }
 ]

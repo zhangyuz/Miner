@@ -7508,5 +7508,15 @@
     "close": 35.83000183105469,
     "volume": 209100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "PLOW",
+    "open": 35.6899986267,
+    "high": 36.0,
+    "low": 34.8950004578,
+    "close": 35.0499992371,
+    "volume": 144867.0,
+    "wedge_status": "none"
   }
 ]

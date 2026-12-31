@@ -7508,5 +7508,15 @@
     "close": 285.7300109863281,
     "volume": 719800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "GRMN",
+    "open": 285.5,
+    "high": 288.0,
+    "low": 283.4379882812,
+    "close": 287.8200073242,
+    "volume": 508034.0,
+    "wedge_status": "none"
   }
 ]

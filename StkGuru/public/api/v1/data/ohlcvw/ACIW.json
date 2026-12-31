@@ -7508,5 +7508,15 @@
     "close": 44.08000183105469,
     "volume": 594600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "ACIW",
+    "open": 44.0400009155,
+    "high": 44.1699981689,
+    "low": 43.0400009155,
+    "close": 43.25,
+    "volume": 741975.0,
+    "wedge_status": "none"
   }
 ]

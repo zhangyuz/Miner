@@ -3498,5 +3498,15 @@
     "close": 12.75,
     "volume": 30683400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "BMNR",
+    "open": 13.220000267,
+    "high": 13.3549995422,
+    "low": 12.4799995422,
+    "close": 12.5500001907,
+    "volume": 33856388.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 66.88999938964844,
     "volume": 977000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "AXGN",
+    "open": 67.0899963379,
+    "high": 68.5,
+    "low": 66.6369018555,
+    "close": 67.3799972534,
+    "volume": 2988191.0,
+    "wedge_status": "none"
   }
 ]

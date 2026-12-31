@@ -898,5 +898,15 @@
     "close": 12.399999618530273,
     "volume": 593900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "KARD",
+    "open": 12.3500003815,
+    "high": 12.4799995422,
+    "low": 11.0,
+    "close": 11.5200004578,
+    "volume": 1154388.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 50.90999984741211,
     "volume": 314100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "HNI",
+    "open": 50.6599998474,
+    "high": 51.0,
+    "low": 49.9650001526,
+    "close": 50.25,
+    "volume": 348516.0,
+    "wedge_status": "none"
   }
 ]

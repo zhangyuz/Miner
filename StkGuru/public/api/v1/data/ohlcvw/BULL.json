@@ -7508,5 +7508,15 @@
     "close": 3.740000009536743,
     "volume": 8507500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "BULL",
+    "open": 3.75,
+    "high": 3.7697000504,
+    "low": 3.6600000858,
+    "close": 3.7300000191,
+    "volume": 9936585.0,
+    "wedge_status": "none"
   }
 ]

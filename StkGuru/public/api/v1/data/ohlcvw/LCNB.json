@@ -7508,5 +7508,15 @@
     "close": 18.3700008392334,
     "volume": 29000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "LCNB",
+    "open": 18.25,
+    "high": 18.25,
+    "low": 17.9249992371,
+    "close": 17.9500007629,
+    "volume": 31790.0,
+    "wedge_status": "none"
   }
 ]

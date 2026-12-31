@@ -478,5 +478,15 @@
     "close": 16.520000457763672,
     "volume": 758000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "LYNX",
+    "open": 16.6000003815,
+    "high": 17.25,
+    "low": 16.2600002289,
+    "close": 16.6900005341,
+    "volume": 601996.0,
+    "wedge_status": "none"
   }
 ]

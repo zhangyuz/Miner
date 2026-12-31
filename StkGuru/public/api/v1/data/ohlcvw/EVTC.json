@@ -7508,5 +7508,15 @@
     "close": 29.8700008392334,
     "volume": 266100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "EVTC",
+    "open": 29.75,
+    "high": 29.75,
+    "low": 29.1849994659,
+    "close": 29.4099998474,
+    "volume": 202604.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 8.265000343322754,
     "volume": 536100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "OBIO",
+    "open": 8.25,
+    "high": 8.3500003815,
+    "low": 8.0676002502,
+    "close": 8.1700000763,
+    "volume": 710607.0,
+    "wedge_status": "drop"
   }
 ]

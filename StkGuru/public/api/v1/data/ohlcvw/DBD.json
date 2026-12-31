@@ -7508,5 +7508,15 @@
     "close": 51.5,
     "volume": 111100.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "DBD",
+    "open": 51.0900001526,
+    "high": 52.2750015259,
+    "low": 50.0099983215,
+    "close": 50.3100013733,
+    "volume": 104766.0,
+    "wedge_status": "none"
   }
 ]

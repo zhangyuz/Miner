@@ -7508,5 +7508,15 @@
     "close": 729.25,
     "volume": 180100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "IDXX",
+    "open": 728.2299804688,
+    "high": 733.0900268555,
+    "low": 721.2299804688,
+    "close": 726.299987793,
+    "volume": 231186.0,
+    "wedge_status": "none"
   }
 ]

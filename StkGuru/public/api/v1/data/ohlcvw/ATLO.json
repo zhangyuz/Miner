@@ -7508,5 +7508,15 @@
     "close": 27.93000030517578,
     "volume": 15900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "ATLO",
+    "open": 28.0,
+    "high": 28.0,
+    "low": 27.0550003052,
+    "close": 27.1000003815,
+    "volume": 16072.0,
+    "wedge_status": "none"
   }
 ]

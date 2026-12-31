@@ -7508,5 +7508,15 @@
     "close": 76.37000274658203,
     "volume": 537700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "TARS",
+    "open": 76.0,
+    "high": 76.5550003052,
+    "low": 72.1800003052,
+    "close": 72.5500030518,
+    "volume": 653648.0,
+    "wedge_status": "none"
   }
 ]

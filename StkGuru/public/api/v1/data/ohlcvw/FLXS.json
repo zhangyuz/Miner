@@ -7508,5 +7508,15 @@
     "close": 55.2700004578,
     "volume": 48600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "FLXS",
+    "open": 55.8400001526,
+    "high": 56.1500015259,
+    "low": 53.5699996948,
+    "close": 55.0,
+    "volume": 45842.0,
+    "wedge_status": "none"
   }
 ]

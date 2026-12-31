@@ -7508,5 +7508,15 @@
     "close": 124.0,
     "volume": 120600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "MGRC",
+    "open": 123.6699981689,
+    "high": 124.2900009155,
+    "low": 121.9599990845,
+    "close": 122.5100021362,
+    "volume": 94532.0,
+    "wedge_status": "drop"
   }
 ]

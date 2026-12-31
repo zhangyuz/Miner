@@ -7508,5 +7508,15 @@
     "close": 78.75,
     "volume": 992300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "GMED",
+    "open": 78.9599990845,
+    "high": 79.4000015259,
+    "low": 77.9950027466,
+    "close": 79.3799972534,
+    "volume": 837256.0,
+    "wedge_status": "none"
   }
 ]

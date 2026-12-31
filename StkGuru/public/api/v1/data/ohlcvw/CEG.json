@@ -7508,5 +7508,15 @@
     "close": 278.82000732421875,
     "volume": 2987300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "CEG",
+    "open": 280.049987793,
+    "high": 280.5,
+    "low": 267.75,
+    "close": 270.9899902344,
+    "volume": 2405318.0,
+    "wedge_status": "none"
   }
 ]

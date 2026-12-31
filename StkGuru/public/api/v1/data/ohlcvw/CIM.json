@@ -7508,5 +7508,15 @@
     "close": 6.739999771118164,
     "volume": 1866400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "CIM",
+    "open": 6.7300000191,
+    "high": 6.7600002289,
+    "low": 6.4899997711,
+    "close": 6.5,
+    "volume": 2264002.0,
+    "wedge_status": "drop"
   }
 ]

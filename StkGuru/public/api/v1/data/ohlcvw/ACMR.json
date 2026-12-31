@@ -7508,5 +7508,15 @@
     "close": 36.130001068115234,
     "volume": 428100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "ACMR",
+    "open": 36.3600006104,
+    "high": 36.5,
+    "low": 34.9650001526,
+    "close": 35.3600006104,
+    "volume": 765259.0,
+    "wedge_status": "none"
   }
 ]

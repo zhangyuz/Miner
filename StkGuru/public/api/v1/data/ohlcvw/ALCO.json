@@ -7508,5 +7508,15 @@
     "close": 34.970001220703125,
     "volume": 13500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "ALCO",
+    "open": 35.0,
+    "high": 35.1500015259,
+    "low": 34.6375007629,
+    "close": 34.9099998474,
+    "volume": 21422.0,
+    "wedge_status": "none"
   }
 ]

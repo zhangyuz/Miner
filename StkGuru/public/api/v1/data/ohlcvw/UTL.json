@@ -7508,5 +7508,15 @@
     "close": 54.5,
     "volume": 68100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "UTL",
+    "open": 54.4700012207,
+    "high": 54.3199996948,
+    "low": 53.6599998474,
+    "close": 53.8199996948,
+    "volume": 68328.0,
+    "wedge_status": "none"
   }
 ]

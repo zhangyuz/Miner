@@ -7508,5 +7508,15 @@
     "close": 40.2400016784668,
     "volume": 1685600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "ARE",
+    "open": 40.25,
+    "high": 40.25,
+    "low": 39.5149993896,
+    "close": 39.9000015259,
+    "volume": 2391809.0,
+    "wedge_status": "none"
   }
 ]

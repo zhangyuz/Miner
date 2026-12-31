@@ -7508,5 +7508,15 @@
     "close": 33.529998779296875,
     "volume": 735900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "VCYT",
+    "open": 33.6100006104,
+    "high": 34.0,
+    "low": 32.8199996948,
+    "close": 33.2900009155,
+    "volume": 846108.0,
+    "wedge_status": "none"
   }
 ]

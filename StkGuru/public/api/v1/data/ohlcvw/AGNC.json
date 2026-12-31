@@ -7508,5 +7508,15 @@
     "close": 8.149999618530273,
     "volume": 20318400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "AGNC",
+    "open": 8.1499996185,
+    "high": 8.1700000763,
+    "low": 7.9800000191,
+    "close": 8.0,
+    "volume": 23786224.0,
+    "wedge_status": "drop"
   }
 ]

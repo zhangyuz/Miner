@@ -7508,5 +7508,15 @@
     "close": 80.68000030517578,
     "volume": 1513900.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "DOCN",
+    "open": 81.1600036621,
+    "high": 82.849899292,
+    "low": 78.5550003052,
+    "close": 79.5,
+    "volume": 997202.0,
+    "wedge_status": "none"
   }
 ]

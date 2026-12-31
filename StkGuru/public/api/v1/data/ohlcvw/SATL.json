@@ -7508,5 +7508,15 @@
     "close": 2.640000104904175,
     "volume": 3516800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "SATL",
+    "open": 2.6099998951,
+    "high": 2.6549999714,
+    "low": 2.5,
+    "close": 2.5899999142,
+    "volume": 3484171.0,
+    "wedge_status": "none"
   }
 ]

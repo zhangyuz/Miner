@@ -7508,5 +7508,15 @@
     "close": 75.63999938964844,
     "volume": 140200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "MGEE",
+    "open": 75.3300018311,
+    "high": 75.8399963379,
+    "low": 74.5,
+    "close": 74.5599975586,
+    "volume": 116577.0,
+    "wedge_status": "none"
   }
 ]

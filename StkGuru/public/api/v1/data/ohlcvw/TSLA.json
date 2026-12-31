@@ -7508,5 +7508,15 @@
     "close": 384.239990234375,
     "volume": 15639800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "TSLA",
+    "open": 388.0,
+    "high": 390.5,
+    "low": 382.3299865723,
+    "close": 387.5400085449,
+    "volume": 19469277.0,
+    "wedge_status": "none"
   }
 ]

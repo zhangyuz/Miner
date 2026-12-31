@@ -7508,5 +7508,15 @@
     "close": 59.880001068115234,
     "volume": 498800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "QTWO",
+    "open": 59.8699989319,
+    "high": 60.25,
+    "low": 59.5,
+    "close": 59.9300003052,
+    "volume": 445513.0,
+    "wedge_status": "none"
   }
 ]

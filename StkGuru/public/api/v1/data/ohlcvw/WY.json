@@ -7508,5 +7508,15 @@
     "close": 19.31999969482422,
     "volume": 5348900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "WY",
+    "open": 19.2000007629,
+    "high": 19.25,
+    "low": 18.75,
+    "close": 18.7800006866,
+    "volume": 5911192.0,
+    "wedge_status": "none"
   }
 ]

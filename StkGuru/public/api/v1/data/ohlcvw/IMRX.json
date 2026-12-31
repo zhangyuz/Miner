@@ -7508,5 +7508,15 @@
     "close": 2.930000066757202,
     "volume": 818700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "IMRX",
+    "open": 2.9200000763,
+    "high": 2.9649999142,
+    "low": 2.75,
+    "close": 2.8199999332,
+    "volume": 1436170.0,
+    "wedge_status": "none"
   }
 ]

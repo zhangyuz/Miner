@@ -7508,5 +7508,15 @@
     "close": 1.5199999809265137,
     "volume": 1655800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "FLWS",
+    "open": 1.5199999809,
+    "high": 1.7200000286,
+    "low": 1.5,
+    "close": 1.7200000286,
+    "volume": 323700.0,
+    "wedge_status": "none"
   }
 ]

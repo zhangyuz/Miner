@@ -7508,5 +7508,15 @@
     "close": 1.5199999809265137,
     "volume": 3048100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "CAPR",
+    "open": 1.5,
+    "high": 1.5800000429,
+    "low": 1.4400000572,
+    "close": 1.5599999428,
+    "volume": 2745285.0,
+    "wedge_status": "none"
   }
 ]

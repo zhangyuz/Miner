@@ -7508,5 +7508,15 @@
     "close": 46.040000915527344,
     "volume": 279700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "CBL",
+    "open": 46.0900001526,
+    "high": 46.5,
+    "low": 45.25,
+    "close": 46.3499984741,
+    "volume": 302010.0,
+    "wedge_status": "none"
   }
 ]

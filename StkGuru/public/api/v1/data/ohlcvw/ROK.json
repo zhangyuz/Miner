@@ -7508,5 +7508,15 @@
     "close": 404.1600036621094,
     "volume": 381400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "ROK",
+    "open": 403.0,
+    "high": 405.0,
+    "low": 396.3299865723,
+    "close": 398.0199890137,
+    "volume": 358954.0,
+    "wedge_status": "none"
   }
 ]

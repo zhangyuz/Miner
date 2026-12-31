@@ -7508,5 +7508,15 @@
     "close": 41.40999984741211,
     "volume": 397100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "CNMD",
+    "open": 41.2999992371,
+    "high": 41.6300010681,
+    "low": 40.9253997803,
+    "close": 40.75,
+    "volume": 300922.0,
+    "wedge_status": "none"
   }
 ]

@@ -7508,5 +7508,15 @@
     "close": 9.6899995803833,
     "volume": 646600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "HNRG",
+    "open": 9.6899995804,
+    "high": 9.7089996338,
+    "low": 9.1499996185,
+    "close": 9.25,
+    "volume": 915139.0,
+    "wedge_status": "none"
   }
 ]

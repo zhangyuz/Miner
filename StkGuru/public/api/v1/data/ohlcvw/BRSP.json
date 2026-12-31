@@ -7508,5 +7508,15 @@
     "close": 3.190000057220459,
     "volume": 865700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,30,00,00,00,000000",
+    "ticker": "BRSP",
+    "open": 3.1700000763,
+    "high": 3.2200000286,
+    "low": 3.125,
+    "close": 3.1500000954,
+    "volume": 1329597.0,
+    "wedge_status": "none"
   }
 ]

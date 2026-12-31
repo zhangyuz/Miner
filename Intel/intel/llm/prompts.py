@@ -38,7 +38,8 @@ event_type: the single best category.
 
 stance: the item's direction for the stocks it is about: bullish, bearish, neutral, or mixed when \
 it argues both ways or different stocks go different ways. Use neutral for plain reporting without \
-a direction.
+a direction. Judge irony by what its author means: strong numbers, or a small dip after a big rise, \
+followed by "it is finished, sell everything" or "bankrupt" mock the bears and are bullish.
 
 is_fact: true if the item mainly reports something that happened or was announced; false if it is \
 mainly opinion, prediction, rumour or commentary.
@@ -63,9 +64,10 @@ rules missed. stance is that ticker's direction in this item, or null when uncle
 wrong_tickers: detected tickers that do not belong on the item, because the word means something else \
 than the company given beside it, like BYD (Boyd Gaming) in news about the Chinese carmaker or TEL \
 (TE Connectivity) in news about Tokyo Electron, or because it only names the source of the report, \
-like NYT in "per NYT". The company given beside a ticker is listed under it today, even if you \
-remember it as private: ANT (Anthropic) and SPCX (Space Exploration Technologies) are right in news \
-about Anthropic and SpaceX. Empty when there is none.
+like NYT in "per NYT", or because it is a future: $ES (S&P 500), $CL (crude oil), $NG (natural gas), \
+$SI (silver), $HG (copper), $DX (dollar) and not the company beside it. The company given beside a \
+ticker is listed under it today, even if you remember it as private: ANT (Anthropic) and SPCX (Space \
+Exploration Technologies) are right in news about Anthropic and SpaceX. Empty when there is none.
 
 Output only the JSON object."""
 

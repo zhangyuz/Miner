@@ -4,7 +4,7 @@ import logging
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import chain, combinations
 from typing import Literal
@@ -341,11 +341,12 @@ class Linker:
         return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in strongest_kind_by_symbol.items()]
 
     def guessed(self, text: str) -> set[str]:
-        """The symbols known only from a bare word, which can mean something else."""
+        """The symbols known only from a bare word or the code of a future, which can mean something else."""
         kinds: dict[str, set[str]] = defaultdict(set)
         for m in self.find(text):
             kinds[m.symbol].add(m.kind)
-        return {symbol for symbol, known_from in kinds.items() if known_from == {'symbol'}}
+        return {symbol for symbol, known_from in kinds.items()
+                if known_from == {'symbol'} or symbol in ticker_data.FUTURES and 'name' not in known_from}
 
     def _cashtags(self, text: str) -> list[Match]:
         if _CODE.search(text):
@@ -423,6 +424,12 @@ class Linker:
             elif _case_ok(span, form):
                 out.append(Match(symbol, 'name', start, end))
         return out
+
+
+def company_names(db: Database, symbols: Sequence[str]) -> dict[str, str]:
+    listed = {listing.symbol: listing.name for listing in find(db, Listing, {'symbol': {'$in': [*symbols]}})}
+    known = _rows(db[UNIVERSE_COLLECTION].find({'ticker': {'$in': [*symbols]}}))
+    return listed | {symbol: name for symbol, name in known if _is_named(name)}
 
 
 def build_dictionary(source: Database | Iterable[Mapping], listings: Iterable[Listing] = ()) -> Linker:

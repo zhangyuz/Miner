@@ -113,7 +113,9 @@ def set_desk(db: Database, key: str, desk: Desk) -> bool:
 
 
 def desks_of_lists(db: Database) -> dict[str, Desk]:
-    return {s.key.split(':')[1]: s.desk for s in enabled_sources(db, SourceKind.X_LIST)}
+    """The posts of a list of views stay views after the list is turned off."""
+    lists = find(db, Source, {'kind': SourceKind.X_LIST})
+    return {s.key.split(':')[1]: s.desk for s in lists if s.enabled or s.desk != 'news'}
 
 
 def desk_of(item: Item, desks: Mapping[str, Desk]) -> Desk:

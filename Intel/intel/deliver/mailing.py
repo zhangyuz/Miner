@@ -31,11 +31,14 @@ def send(sender: HtmlSend, rendered: Rendered, receiver: str) -> bool:
         return False
 
 
+def last_attempt(alert: Alert) -> datetime:
+    return alert.updates[-1].at if alert.updates else alert.created_at
+
+
 def finished_or_running(alert: Alert | None, now: datetime) -> bool:
     if alert is None or alert.status == 'failed':
         return False
-    attempted = alert.updates[-1].at if alert.updates else alert.created_at
-    return alert.status == 'sent' or now - attempted <= CLAIM_EXPIRES
+    return alert.status == 'sent' or now - last_attempt(alert) <= CLAIM_EXPIRES
 
 
 def _claim(db: Database, alert: Alert) -> bool:

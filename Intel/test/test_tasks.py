@@ -38,9 +38,9 @@ def queue_of(task):
 
 
 class ScheduleTest(unittest.TestCase):
-    def times(self, prefix, task):
+    def times(self, prefix, task, days=WEEKDAYS):
         entries = [e for e in build_schedules(DEFAULTS) if e.name.startswith(prefix)]
-        self.assertTrue(all(e.task is task and e.schedule.day_of_week == WEEKDAYS for e in entries))
+        self.assertTrue(all(e.task is task and e.schedule.day_of_week == days for e in entries))
         return [f'{h}:{m:02}' for e in entries for h in e.schedule.hour for m in e.schedule.minute]
 
     def test_every_hour_of_the_week_has_exactly_one_x_schedule(self):
@@ -64,6 +64,7 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(self.times('intel-grade-calls', process.grade_calls), evening)
         self.assertEqual(self.times('intel-premarket-brief', process.premarket_brief), ['8:30', '9:00', '9:30'])
         self.assertEqual(self.times('intel-close-report', process.close_report), ['22:45', '23:15'])
+        self.assertEqual(self.times('intel-day-summary', process.close_report, set(range(7))), ['22:00', '22:30', '23:00'])
 
     def test_a_utc_schedule_is_due_at_its_utc_hour_in_summer_and_winter(self):
         for month in (7, 12):

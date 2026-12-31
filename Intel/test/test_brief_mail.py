@@ -313,7 +313,7 @@ class NarrativeTest(unittest.TestCase):
 
 def views_llm(**kwargs) -> FakeLLM:
     client = brief_llm(**kwargs)
-    client.generations['views'] = [{'output': {'subjects': [{'subject_zh': '黄金', 'ticker': '', 'note_zh': '', 'views': [
+    client.generations['views'] = [{'output': {'left_out': [], 'subjects': [{'subject_zh': '黄金', 'ticker': '', 'note_zh': '', 'views': [
         {'posts': [1], 'stance': 'bearish', 'text_zh': '下看 3350', 'basis_zh': ''}]}]}}]
     return client
 
@@ -333,7 +333,7 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_the_views_of_the_whole_day_follow_the_events(self):
         self.view()
-        save_items(self.db, [item('yt:v', author='频道', summary='视频', title='视频')])
+        save_items(self.db, [item('yt:v', author='频道', summary='视频', title='视频'), item('x:9', 'a', summary='核电升温')])
         insert_new(self.db, [
             mailed('close:2026-12-07', OPEN - 40 * HOUR, AlertKind.BRIEF, views={'traders': ['前天']}),
             mailed('close:2026-12-08', OPEN - 15 * HOUR, AlertKind.BRIEF, views={'traders': ['昨天']}),
@@ -343,10 +343,11 @@ class SendBriefTest(IntelDbTestCase):
                    views={'traders': ['没发出']}),
             mailed('d', OPEN + HOUR, views={'traders': ['整点']})])
         mailbox, client = Mailbox(), views_llm()
-        self.assertEqual(self.close(mailbox, now=LAST_TRY, client=client).saved, 1)
+        client.generations['day_summary'] = [{'output': {'topics': [{'topic_zh': '能源', 'points_zh': ['核电升温']}]}}]
+        self.assertEqual(self.close(mailbox, client=client).saved, 1)
         self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],
                          ['已经发过的：盘前；昨天；前天\n1. 10:00 X 用户：gold down'])
-        self.assertEqual(re.findall('【(.*?)】', mailbox.sent[0][2])[-4:], ['热门事件', '交易员看法', '视频观点', '附：视频要点全文'])
+        self.assertEqual(re.findall('【(.*?)】', mailbox.sent[0][2]), ['今日总结', '热门事件', '交易员看法', '视频观点', '附：视频要点全文'])
         self.assertEqual(self.alert().views['traders'], ['黄金 看空（X 用户）下看 3350'])
 
     def test_a_later_attempt_keeps_the_views_it_told(self):
@@ -354,7 +355,7 @@ class SendBriefTest(IntelDbTestCase):
         self.close(Mailbox(ME), client=views_llm(), now=LAST_TRY)
         self.db.intel_alert.update_one({'ref_id': 'close:2026-12-09'}, {'$set': {'views': {}}})
         self.close(Mailbox(), client=views_llm(), now=LAST_TRY + timedelta(minutes=5))
-        self.assertEqual([*self.alert().views], ['macro', 'influencers', 'traders'])
+        self.assertEqual([*self.alert().views], ['traders', 'macro', 'influencers'])
 
     def close(self, mailbox, now=CLOSE, to=(ME,), client=None):
         with receivers(*to):
@@ -398,12 +399,21 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_a_run_outside_the_send_window_neither_sends_nor_claims(self):
         mailbox = Mailbox()
-        for kind, now in (('close', datetime(2026, 12, 9, 13)), ('premarket', datetime(2026, 12, 12, 13, 30)),
-                          ('premarket', datetime(2026, 12, 9, 23))):
+        for kind, now in (('close', datetime(2026, 12, 9, 13)), ('premarket', datetime(2026, 12, 9, 23))):
             with receivers(ME):
                 result = run_brief(kind, self.db, DEFAULTS, brief_llm(), mailbox, now)
             self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, [OUTSIDE_WINDOW_NOTE]))
         self.assertEqual((mailbox.sent, find(self.db, Alert, {})), ([], []))
+
+    def test_a_day_without_trading_is_summed_up_late_in_the_evening(self):
+        for day, name, began in ((12, '12月12日 周六', '12月11日 周五 17:15'), (13, '12月13日 周日', '12月12日 周六 22:00'),
+                                 (25, '12月25日 周五', '12月24日 周四 17:15')):
+            mailbox, evening = Mailbox(), datetime(2026, 12, day + 1, 3)
+            with self.subTest(day=day), receivers(ME):
+                for kind, at in (('premarket', evening - 13.5 * HOUR), ('close', evening - timedelta(seconds=1))):
+                    self.assertEqual(run_brief(kind, self.db, DEFAULTS, brief_llm(), mailbox, at), RoundResult())
+                self.assertEqual(run_brief('close', self.db, DEFAULTS, brief_llm(), mailbox, evening).saved, 1)
+                self.assertEqual(mailbox.sent[0][2].splitlines()[:2], [f'每日总结 · {name}', f'{began} 至今天 22:00（美东时间）'])
 
     def test_only_receivers_without_the_mail_get_it_again(self):
         mailbox = Mailbox(OTHER)
@@ -515,9 +525,8 @@ class SendBriefTest(IntelDbTestCase):
         self.close(Mailbox(OTHER), reached, (ME, OTHER))
         self.close(Mailbox(), complete, (ME, OTHER))
         self.assertEqual((self.alert().sent_at, start()), (complete, reached))
-        for monday, after_friday in ((date(2026, 3, 9), datetime(2026, 3, 6, 22, 15)),
-                                     (date(2026, 11, 2), datetime(2026, 10, 30, 21, 15))):
-            self.assertEqual(start(monday), after_friday)
+        for monday, sunday_evening in ((date(2026, 3, 9), datetime(2026, 3, 9, 2)), (date(2026, 11, 2), datetime(2026, 11, 2, 3))):
+            self.assertEqual(start(monday), sunday_evening)
 
 
 if __name__ == '__main__':

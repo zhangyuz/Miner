@@ -111,14 +111,17 @@ class CommandTest(IntelDbTestCase):
             self.assertIs(self.source('x:someone').enabled, value, command)
 
     def test_the_desk_of_a_list_says_how_its_posts_are_treated(self):
-        for ident, desk in (('1', 'news'), ('2', 'traders'), ('3', 'traders')):
+        for ident, desk in (('1', 'news'), ('2', 'traders'), ('3', 'traders'), ('4', 'news')):
             self.run_command('add-xlist', ident)
             self.run_command('desk', f'xlist:{ident}', desk)
-        self.run_command('disable', 'xlist:3')
+        for ident in '34':
+            self.run_command('disable', f'xlist:{ident}')
         self.assertIn('desk=traders', self.run_command('list'))
+        self.db.intel_source.update_one({'key': 'xlist:4'}, {'$unset': {'desk': 1}})
         desks = sources.desks_of_lists(self.db)
-        self.assertEqual(desks, {'1': 'news', '2': 'traders'})
-        for lists, desk in ((['2'], 'traders'), (['2', '3'], 'traders'), (['1', '2'], 'news'), (['3'], 'news'), ([], 'news')):
+        self.assertEqual(desks, {'1': 'news', '2': 'traders', '3': 'traders'})
+        for lists, desk in ((['2'], 'traders'), (['2', '3'], 'traders'), (['1', '2'], 'news'), (['3'], 'traders'),
+                            (['3', '4'], 'traders'), (['4'], 'news'), ([], 'news')):
             self.assertEqual(sources.desk_of(mock.Mock(list_ids=lists), desks), desk, lists)
 
     def test_a_bad_command_changes_nothing(self):

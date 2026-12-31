@@ -90,7 +90,7 @@ class WhenTest(DigestTestCase):
                 (9, '05:59', False), (9, '06:00', True), (9, '07:59', True), (9, '08:00', False), (9, '08:59', False),
                 (9, '10:00', True), (9, '19:59', True), (9, '20:00', False), (9, '20:59', False), (9, '21:00', True),
                 (9, '22:00', False), (9, '23:00', False), (12, '08:30', True), (12, '20:45', True),
-                (12, '22:59', True), (12, '23:00', False)):
+                (12, '22:59', False), (12, '23:00', False), (25, '08:00', True), (25, '22:00', False)):
             with self.subTest(day=day, at=hhmm):
                 self.db.intel_alert.delete_many({})
                 self.assertEqual(self.sent_at(self.at(day, hhmm)), expected)
@@ -120,6 +120,21 @@ class WhenTest(DigestTestCase):
     def test_the_first_round_of_each_clock_hour_sends(self):
         sent = [self.sent_at(NOW + minutes * MINUTE) for minutes in (0, 15, 59, 60, 119, 170, 180)]
         self.assertEqual(sent, [True, False, False, True, False, True, True])
+
+    def test_without_trading_a_mail_goes_out_every_two_hours_by_day(self):
+        self.assertEqual([self.sent_at(self.at(12, hhmm), 'a', 'b', 'c') for hhmm in ('02:00', '03:00')], [True, True])
+        for day in (12, 25):
+            sent = [hhmm for hhmm in ('06:00', '07:00', '07:59', '08:00', '09:45', '10:15', '11:59', '19:00', '20:00', '21:59')
+                    if self.sent_at(self.at(day, hhmm), 'a', 'b', 'c')]
+            self.assertEqual(sent, ['06:00', '08:00', '10:15', '19:00', '20:00'])
+
+    def test_the_summary_of_a_day_without_trading_takes_the_place_of_the_mail(self):
+        for hhmm, reported_at, expected in (('22:30', None, False), ('23:15', None, False), ('23:15', '22:00', True)):
+            with self.subTest(at=hhmm, reported_at=reported_at):
+                self.db.intel_alert.delete_many({})
+                if reported_at:
+                    self.mailed(self.at(12, reported_at), AlertKind.BRIEF, 'close:2026-12-12')
+                self.assertEqual(self.sent_at(self.at(12, hhmm), 'a', 'b', 'c'), expected)
 
     def test_at_night_only_a_hot_event_sends_a_mail(self):
         night, client = self.at(9, '03:00'), llm()
@@ -556,7 +571,7 @@ class WhatTest(DigestTestCase):
         for minutes, author, lists in ((125, 'early', '2'), (115, 'trader', '2'), (5, 'wire', '1')):
             self.news('NVDA 突破', author, at=NOW - minutes * MINUTE, list_ids=[lists])
         client = llm()
-        client.generations['views'] = [{'output': {'subjects': [{'subject_zh': '英伟达', 'ticker': '', 'note_zh': '', 'views': [
+        client.generations['views'] = [{'output': {'left_out': [], 'subjects': [{'subject_zh': '英伟达', 'ticker': '', 'note_zh': '', 'views': [
             {'posts': [1], 'stance': 'bullish', 'text_zh': '站上 180', 'basis_zh': ''}]}]}}]
         self.assertEqual(self.run_round(client).skipped, [])
         self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],

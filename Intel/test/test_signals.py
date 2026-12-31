@@ -44,6 +44,13 @@ class SignalsTest(IntelDbTestCase):
         self.assertEqual(got.trade_date, '20261016')
         self.assertAlmostEqual(got.ema20, 100 - 20 * (19 / 21) ** 19)
 
+    def test_an_average_starts_120_bars_back(self):
+        days = weekdays(date(2026, 5, 7), 122)
+        for ticker, bars in (('AAA', 120), ('BBB', 121)):
+            self.bars(ticker, [130.0] + [100.0] * (bars - 1), days[-bars:])
+        got = signals(self.db, ['AAA', 'BBB'], NOW)
+        self.assertEqual({t: s.ema20 > 100 for t, s in got.items()}, {'AAA': True, 'BBB': False})
+
     def test_bars_that_mislead_are_no_signal(self):
         self.bars('GONE', days=DAYS[:50])
         self.bars('SPLIT', closes=[100.0] * 50 + [50.0] * 10)

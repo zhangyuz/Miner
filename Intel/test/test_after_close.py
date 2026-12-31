@@ -3,10 +3,10 @@ from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 from intel.config import DEFAULTS, LAST_EVENING_RUN, IntelSettings
-from intel.contracts import BasketMember, Call, Period, Theme, ThemeMetric
+from intel.contracts import BasketMember, Call, Period, RoundResult, Theme, ThemeMetric
 from intel.market_time import day_of, utc_at
-from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, NOT_TRADING_NOTE, PARTIAL_BARS_NOTE, THEME_FAILED, DayScorer,
-                                 bar_coverage, close_as_of, mark_scored, run_after_close_round, score_inputs,
+from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, PARTIAL_BARS_NOTE, THEME_FAILED, DayScorer, bar_coverage,
+                                 close_as_of, mark_scored, run_after_close_round, score_inputs,
                                  scored_dates)
 from intel.scoring.lifecycle import PEAK_LOOKBACK_DAYS
 from intel.scoring.scores import DIFFUSION_LAG_DAYS
@@ -109,10 +109,9 @@ class AfterCloseTest(IntelDbTestCase):
         DayScorer(self.db, DEFAULTS, TRADE, NOW + timedelta(days=1)).score(get(self.db, Theme, theme_id=T1))
         self.assertEqual(self.db['intel_theme_metric'].find_one({'period': 'day'}, {'_id': 0}), before)
 
-    def test_holiday_after_the_cutoff_scores_nothing_new(self):
+    def test_a_holiday_scores_nothing_new_and_is_no_failure(self):
         run_after_close_round(self.db, DEFAULTS, now=NOW)
-        result = run_after_close_round(self.db, DEFAULTS, now=et(11, 22, 15))
-        self.assertEqual((result.skipped, result.saved), ([NOT_TRADING_NOTE], 0))
+        self.assertEqual(run_after_close_round(self.db, DEFAULTS, now=et(25, 22, 15)), RoundResult())
         self.assertEqual(sorted(day_rows(self.db)), [datetime(2026, 12, 10)])
 
     def test_run_before_the_after_close_time_scores_nothing_today(self):
@@ -216,17 +215,9 @@ class EveningTest(IntelDbTestCase):
         run_after_close_round(self.db, DEFAULTS, now=et(11, 18, 0))
         self.assertEqual(scored_dates(self.db)[-1], '20261211')
 
-    def test_a_missing_benchmark_bar_on_a_day_the_exchange_was_open_is_a_failure_at_the_last_run(self):
-        for is_open, errors, skipped in ((True, [NO_BAR_ON_OPEN_DAY], []), (False, [], [NOT_TRADING_NOTE])):
-            with self.subTest(is_open=is_open):
-                self.db.trade_calendar.delete_many({})
-                self.db.trade_calendar.insert_many([
-                    {'country': 'us', 'exchange': 'XNYS', 'cal_date': TRADE, 'is_open': is_open},
-                    {'country': 'hk', 'exchange': 'XHKG', 'cal_date': TRADE, 'is_open': not is_open}])
-                earlier = run_after_close_round(self.db, DEFAULTS, now=et(10, 21, 45))
-                self.assertEqual((earlier.errors, earlier.skipped), ([], []))
-                last = run_after_close_round(self.db, DEFAULTS, now=et(10, 22, 15))
-                self.assertEqual((last.errors, last.skipped), (errors, skipped))
+    def test_a_missing_benchmark_bar_of_a_trading_day_is_a_failure_at_the_last_run(self):
+        errors = [run_after_close_round(self.db, DEFAULTS, now=et(10, *at)).errors for at in ((21, 45), (22, 15))]
+        self.assertEqual(errors, [[], [NO_BAR_ON_OPEN_DAY]])
 
 
 def edt(month_day: int, hour: int, minute: int = 0) -> datetime:

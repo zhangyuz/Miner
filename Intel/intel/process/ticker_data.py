@@ -5,6 +5,7 @@
 - ``ZH_GUARDED``: also everyday words (苹果), so they need one of ``ZH_STOCK_CUES`` nearby.
 - ``SYMBOL_STOPLIST``: ordinary words when written without ``$``.
 - ``CRYPTO_COLLISIONS``: also crypto tokens, dropped in crypto text.
+- ``FUTURES``: also futures (S&P 500, crude, gas, silver, copper, dollar), so a cashtag is no proof of the company.
 - ``PREFERRED``: the symbol to report among share classes.
 """
 from __future__ import annotations
@@ -172,6 +173,8 @@ TSX | TSXV | CVE | CSE | NEO | LSE | LON | FRA | ETR | XETRA | EPA | AMS | BIT |
 TYO | TSE | NSE | BSE | SGX | KRX | KOSPI | KOSDAQ | TWSE
 '''))
 OTHER_COUNTRIES = frozenset(_lines('CA | CN | LN | GR | FP | SW | AU | HK | JP | KS | TT'))
+
+FUTURES = frozenset(_lines('ES | CL | NG | SI | HG | DX'))
 
 CRYPTO_COLLISIONS = frozenset(_lines('LTC | SUI | SEI | FET | STX | ATOM | DASH | SNX | ENS | PUMP | COMP | NEO | AXS'))
 CRYPTO_TAGS = frozenset(_lines('''

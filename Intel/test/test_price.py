@@ -2,8 +2,8 @@ import unittest
 from datetime import date
 
 from intel.contracts import BasketMember
-from intel.scoring.price import (METRIC_FIELDS, Bar, basket_weights, confirm_from_bars, exchange_was_open,
-                                 forward_excess, forward_excess_from_bars, load_bars, price_confirmation)
+from intel.scoring.price import (METRIC_FIELDS, Bar, basket_weights, confirm_from_bars, forward_excess,
+                                 forward_excess_from_bars, load_bars, price_confirmation)
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import DAILY, insert_bars, weekdays
@@ -82,7 +82,6 @@ class LoadBarsTest(IntelDbTestCase):
                 ('hk', 'XHKG', True, ['20261003', '20261004'])) for day in days])
         self.db[DAILY].delete_one({'ticker': 'SPY', 'trade_date': {'$regex': DAYS[CALL + 3].strftime('^%Y,%m,%d')}})
         self.assertEqual(forward_excess(self.db, members('AAA'), ymd(CALL), 5), whole)
-        self.assertEqual([exchange_was_open(self.db, d) for d in (ymd(0), '20261003')], [True, False])
         for missing in (CALL + 5, CALL):
             self.db[DAILY].delete_one({'ticker': 'SPY', 'trade_date': {'$regex': DAYS[missing].strftime('^%Y,%m,%d')}})
             self.assertIsNone(forward_excess(self.db, members('AAA'), ymd(CALL), 5).value)

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from intel.llm.base import LLMClient, LlmResult, Outcome, Purpose, T
 
 log = logging.getLogger(__name__)
@@ -15,6 +17,8 @@ def ask(client: LLMClient, purpose: Purpose, schema: type[T], prompt: str, syste
         prompt = prompt[:PROMPT_CHARS].rsplit('\n', 1)[0]
     try:
         result = client.generate(purpose, schema, prompt, system=system)
+    except SoftTimeLimitExceeded:
+        raise
     except Exception as error:  # pylint: disable=broad-exception-caught
         log.exception('%s: LLM client raised', purpose)
         return LlmResult(Outcome.FAILED, error=repr(error))

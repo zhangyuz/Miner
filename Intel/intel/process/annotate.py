@@ -52,7 +52,8 @@ def validate_tickers(ann: Annotation, linker: Linker,
         symbol = linker.canonical(hint.symbol) or linker.lookup_name(hint.symbol)
         if not symbol or symbol in out:
             continue
-        risky = {hint.symbol, symbol} & (ticker_data.SYMBOL_STOPLIST | ticker_data.CRYPTO_COLLISIONS | linker.funds)
+        risky = {hint.symbol, symbol} & (ticker_data.SYMBOL_STOPLIST | ticker_data.CRYPTO_COLLISIONS
+                                         | ticker_data.FUTURES | linker.funds)
         if risky and symbol not in rule:
             continue
         out[symbol] = TickerMention(symbol=symbol, source=MentionSource.LLM, stance=hint.stance)
@@ -76,10 +77,12 @@ def _ask(client: LLMClient, company_of: Mapping[str, str], desks: Mapping[str, D
          item: Item) -> LlmResult[AnnotationOut]:
     prompt = annotate_user(annotation_input(item), company_of)
     pictures = () if item.ann_attempts or desk_of(item, desks) == 'news' else pictures_of(item)
-    if not pictures:
-        return client.generate('annotate', AnnotationOut, prompt, system=ANNOTATE_SYSTEM)
-    return client.generate('annotate', ChartAnnotationOut, prompt, system=ANNOTATE_SYSTEM + CHART_RULES,
-                           pictures=pictures)
+    if pictures:
+        answer = client.generate('annotate', ChartAnnotationOut, prompt, system=ANNOTATE_SYSTEM + CHART_RULES,
+                                 pictures=pictures)
+        if answer.outcome is not Outcome.FAILED:
+            return answer
+    return client.generate('annotate', AnnotationOut, prompt, system=ANNOTATE_SYSTEM)
 
 
 def _record_failure(db: Database, item: Item, error: str) -> None:

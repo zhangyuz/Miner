@@ -67,7 +67,8 @@ class TickerHintTest(unittest.TestCase):
                 (annotation('TSM', 'GLD'), (), ['TSM']), (annotation('GLD'), ['GLD'], ['GLD']),
                 (annotation('NVDA', 'FAKEX', entities=['英伟达', '苹果', 'Trump']), (), ['NVDA', 'AAPL']),
                 (annotation('TSLA', market_relevant=False, entities=['苹果']), (), ['TSLA']),
-                (annotation('SUI'), (), []), (annotation('SUI'), ['SUI'], ['SUI'])):
+                (annotation('SUI'), (), []), (annotation('SUI'), ['SUI'], ['SUI']), (annotation('CL'), (), []),
+                (annotation('CL', entities=['Colgate']), (), ['CL'])):
             self.assertEqual([m.symbol for m in validate_tickers(ann, self.linker, by_rule)], expected)
 
     def test_long_text_is_cut(self):
@@ -218,8 +219,8 @@ class RoundTest(IntelDbTestCase):
         fine, rejected = llm(), llm(match='no post')
         fine.generate = lambda *args, pictures=(), **kwargs: FakeLLM.generate(rejected if pictures else fine, *args, **kwargs)
         with mock.patch.object(charts, 'fetch', return_value=b'\xff\xd8\xff'):
-            self.assertEqual([self.run_round(fine).saved for _ in range(2)], [1, 1])
-        self.assertEqual((self.attempts()['x:view'], self.item('x:view').ann is None), (1, False))
+            self.assertEqual(self.run_round(fine).saved, 2)
+        self.assertEqual(self.attempts()['x:view'], 0)
 
     def test_after_a_picture_that_does_not_come_in_time_no_other_is_waited_for(self):
         load = mock.Mock(side_effect=ReadTimeoutError(None, '', 'slow'))

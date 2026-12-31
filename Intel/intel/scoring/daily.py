@@ -10,13 +10,13 @@ from pymongo.database import Database
 from intel.config import LAST_EVENING_RUN, IntelSettings
 from intel.contracts import (Call, Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage, ThemeStatus,
                              utcnow)
-from intel.market_time import day_of, trade_date, utc_at
+from intel.market_time import day_of, trade_date, trading_day, utc_at
 from intel.scoring import gdelt_breadth
 from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
                                      is_reactivated, trend_rows, trend_start, update_hourly)
 from intel.scoring.calls import decide_calls
 from intel.scoring.lifecycle import PEAK_LOOKBACK_DAYS, StageInputs, stage_for
-from intel.scoring.price import BENCHMARK, exchange_was_open, load_bars, load_bars_after, price_confirmation
+from intel.scoring.price import BENCHMARK, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import DIFFUSION_LAG_DAYS, ScoreInputs, metric_contributions, score_both
 from intel.store import find, get, insert_new, set_fields, upsert
 
@@ -30,8 +30,6 @@ SCORED_DATES_KEPT = 20
 DAY = timedelta(hours=24)
 SCORED_STATE = 'after_close_scored'
 DATES_KEY = 'dates'
-NOT_TRADING_NOTE = ('after_close: no benchmark bar for the trade date by the last evening run '
-                    '(holiday, or bars very late: the next evening catches it up); not scored')
 NO_BAR_ON_OPEN_DAY = 'after_close: no benchmark bar by the last evening run although the exchange was open'
 PARTIAL_BARS_NOTE = 'after_close: scored at the final time with basket bars below the ready coverage'
 THEME_FAILED = 'after_close: a theme failed; see the log'
@@ -165,12 +163,10 @@ def _score_day(db: Database, settings: IntelSettings, day: str, now: datetime, r
 
 def _missing_bar(db: Database, today: str, now: datetime, result: RoundResult) -> None:
     later_bar = load_bars_after(db, [BENCHMARK], today, 1)
-    if not later_bar and now < utc_at(day_of(today), LAST_EVENING_RUN):
-        log.info('after_close: no benchmark bar for %s yet', today)
-    elif exchange_was_open(db, today):
+    if later_bar or now >= utc_at(day_of(today), LAST_EVENING_RUN):
         result.fail(NO_BAR_ON_OPEN_DAY)
     else:
-        result.skip(NOT_TRADING_NOTE)
+        log.info('after_close: no benchmark bar for %s yet', today)
 
 
 def due_days(db: Database, settings: IntelSettings, now: datetime) -> list[str]:
@@ -182,7 +178,8 @@ def due_days(db: Database, settings: IntelSettings, now: datetime) -> list[str]:
 def run_after_close_round(db: Database, settings: IntelSettings, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
     today = trade_date(now)
-    if now >= close_as_of(today, settings) and today not in sessions(db, today, 1):
+    if (trading_day(day_of(today)) and now >= close_as_of(today, settings)
+            and today not in sessions(db, today, 1)):
         _missing_bar(db, today, now, result)
     for day in due_days(db, settings, now):
         coverage = bar_coverage(db, day, close_as_of(day, settings))

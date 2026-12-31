@@ -15,6 +15,7 @@ dependencies = [
     "deno==2.9.8",
     "detonator",
     "discord.py==2.7.1",
+    "exchange-calendars",
     "faster-whisper==1.2.1",
     "fastembed==0.9.1",
     "feedparser==6.0.14",

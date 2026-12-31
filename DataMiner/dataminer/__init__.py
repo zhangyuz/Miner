@@ -1,7 +1,4 @@
 from ._bars_manager import BarsManager
-from ._episodic_pivot import (EpisodicPivotAnalyzer, EpisodicPivotCatalyst,
-                              EpisodicPivotConfig, EpisodicPivotSignal,
-                              OpeningRangeTradePlan)
 from ._indicators import Indicators
 from ._ishares_scraper import IsharesScraper
 from ._market_data_shovel import MarketDataShovel, SettledBars
@@ -25,9 +22,4 @@ __all__ = [
     'TradeCalendarShovel',
     'WedgePop',
     'WedgePopAnalyzer',
-    'EpisodicPivotAnalyzer',
-    'EpisodicPivotCatalyst',
-    'EpisodicPivotConfig',
-    'EpisodicPivotSignal',
-    'OpeningRangeTradePlan',
 ]

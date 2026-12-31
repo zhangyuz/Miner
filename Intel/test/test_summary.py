@@ -17,7 +17,7 @@ from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
 
 MIDNIGHT = datetime(2026, 12, 9, 5)
-NOW = datetime(2026, 12, 9, 22, 30)
+NOW, LAST_TRY = datetime(2026, 12, 9, 22, 30), datetime(2026, 12, 10, 0, 0)
 SUMMARY = {'topics': [{'topic_zh': '宏观', 'points_zh': ['美联储紧急降息50基点', '十年期美债跌至4%']},
                       {'topic_zh': '芯片', 'points_zh': ['英伟达下跌']}]}
 BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}], 'entries': []}
@@ -160,12 +160,13 @@ class MailTest(NewsTestCase):
         self.assertIn('热门事件', text)
 
     def test_the_close_report_keeps_its_first_lines_without_a_summary(self):
-        self.assertEqual(self.brief('close', llm(refuse=['day_summary'])).splitlines()[3], '【先看这 1 条】')
-        self.assertEqual(self.skipped, [NO_SUMMARY_NOTE])
+        text = self.brief('close', llm(refuse=['day_summary']), LAST_TRY)
+        self.assertEqual(text.splitlines()[3], '【先看这 1 条】')
+        self.assertEqual(self.skipped, [f'{NO_SUMMARY_NOTE}: refused: fake refusal'])
 
     def test_the_close_report_is_sent_when_the_news_of_the_day_cannot_be_read(self):
         with mock.patch('intel.deliver.summary.find', side_effect=ValueError('bad item')):
-            self.assertIn('热门事件', self.brief('close', llm()))
+            self.assertIn('热门事件', self.brief('close', llm(), LAST_TRY))
 
     def test_the_premarket_brief_has_no_summary(self):
         client = llm()

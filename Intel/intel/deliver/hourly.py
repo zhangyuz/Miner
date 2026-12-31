@@ -210,7 +210,7 @@ def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
 def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
              now: datetime) -> list[Entry]:
     groups = _in_groups(headlines, events, told)
-    answer = ask(client, 'digest', HourOut, _request(groups, told, now), SYSTEM)
+    answer = ask(client, 'digest', HourOut, _request(groups, told, now), SYSTEM).value
     if not answer:
         return []
     asked = list(chain(*groups))

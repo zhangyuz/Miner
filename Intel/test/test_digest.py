@@ -550,7 +550,7 @@ class WhatTest(DigestTestCase):
     def test_a_digest_goes_out_without_the_summary_of_the_day(self):
         self.mailed()
         self.news('降息')
-        self.assertEqual(self.run_round(llm(summary={})).skipped, [NO_SUMMARY_NOTE])
+        self.assertEqual(self.run_round(llm(summary={})).skipped, [f'{NO_SUMMARY_NOTE}: failed: fixture does not fit schema: 1 errors'])
         self.assertIn('【其他新闻 1】', self.text())
         self.assertNotIn('今日总结', self.text())
 

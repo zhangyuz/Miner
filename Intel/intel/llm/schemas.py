@@ -42,9 +42,12 @@ def _dedupe(values: list[str]) -> list[str]:
     return list(seen)
 
 
+def chart_text(out: AnnotationOut) -> str:
+    return out.chart_zh.strip()[:CHART_MAX] if isinstance(out, ChartAnnotationOut) else ''
+
+
 def to_annotation(out: AnnotationOut, *, model: str, now: datetime) -> Annotation:
     summary = out.summary_zh.strip()[:SUMMARY_MAX]
-    chart = out.chart_zh.strip()[:CHART_MAX] if isinstance(out, ChartAnnotationOut) else ''
     if not summary:
         raise ValueError('empty summary_zh')
     tickers: dict[str, TickerMention] = {}
@@ -56,6 +59,6 @@ def to_annotation(out: AnnotationOut, *, model: str, now: datetime) -> Annotatio
         tickers.setdefault(mention.symbol, mention)
     return Annotation(lang=out.lang.strip().lower(), market_relevant=out.market_relevant,
                       event_type=out.event_type, stance=out.stance, is_fact=out.is_fact,
-                      breaking_candidate=out.breaking_candidate, summary_zh=summary, chart_zh=chart,
+                      breaking_candidate=out.breaking_candidate, summary_zh=summary,
                       entities=_dedupe(out.entities), tickers=list(tickers.values()),
                       model=model, annotated_at=now)

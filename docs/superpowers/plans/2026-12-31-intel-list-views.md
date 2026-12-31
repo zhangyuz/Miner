@@ -14,8 +14,8 @@ told 107. Two thirds of the relevant posts of Traders carry a picture, often the
 - `Source.desk` says how a list is treated: `news` (default), `macro`, `influencers` or `traders`. The command
   `python -m intel.sources desk <key> <desk>` sets it. A post that is in a list of the desk `news` is news, whatever
   other list it is in.
-- A list also stores the posts its members quote or repost. A member is an author with a post nobody else in the list
-  refers to; only posts of members are views, the quoted text is read with them.
+- A list also stores the posts its members quote or repost. A member of a list is an author with a post of the last 14
+  days nobody in the list refers to; only posts of members are views, the quoted text is read with them.
 - Views are chosen by the time of their annotation. The hourly mail tells those since the last mail of any kind; the
   brief and the report sum up their whole period and may repeat the hourly mails, like the summary of the day.
 - `Alert.views` keeps the lines of a mail, so that the same view of the same person is not written again.
@@ -26,7 +26,7 @@ told 107. Two thirds of the relevant posts of Traders carry a picture, often the
 - [x] **1. Only news makes heat.** Events, their heat and the summary of the day leave out posts that only the lists of
       the other desks have.
 - [x] **2. Pictures are read.** Posts of these desks are annotated together with their pictures; what a chart shows is
-      kept in `Annotation.chart_zh`. A picture that cannot be loaded costs nothing but itself.
+      kept in `Item.chart_zh`. A picture that cannot be loaded costs nothing but itself.
 - [x] **3. Three sections.** 交易员看法 by stock, with our own signal of the stock (close against EMA10 and EMA20, last
       Wedge Pop or Drop within ten sessions, watchlist); 宏观看法 by topic, with where they disagree; 大V看法 by stock and
       theme, with the count of bulls and bears and what changed. A section that fails is left out with a note.

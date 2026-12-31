@@ -14,7 +14,7 @@ from pymongo.database import Database
 from intel.contracts import Annotation, Desk, Item, MentionSource, RoundResult, TickerMention, utcnow
 from intel.llm.base import MUST_WAIT, LLMClient, LlmResult, Outcome
 from intel.llm.prompts import ANNOTATE_SYSTEM, CHART_RULES, annotate_user
-from intel.llm.schemas import AnnotationOut, ChartAnnotationOut, to_annotation
+from intel.llm.schemas import AnnotationOut, ChartAnnotationOut, chart_text, to_annotation
 from intel.process import ticker_data
 from intel.process.charts import pictures_of
 from intel.process.linked_pages import with_linked_pages
@@ -75,7 +75,7 @@ def _eligible(now: datetime) -> dict:
 def _ask(client: LLMClient, company_of: Mapping[str, str], desks: Mapping[str, Desk],
          item: Item) -> LlmResult[AnnotationOut]:
     prompt = annotate_user(annotation_input(item), company_of)
-    pictures = () if desk_of(item, desks) == 'news' else pictures_of(item)
+    pictures = () if item.ann_attempts or desk_of(item, desks) == 'news' else pictures_of(item)
     if not pictures:
         return client.generate('annotate', AnnotationOut, prompt, system=ANNOTATE_SYSTEM)
     return client.generate('annotate', ChartAnnotationOut, prompt, system=ANNOTATE_SYSTEM + CHART_RULES,
@@ -94,7 +94,8 @@ def _not_meant(linker: Linker, item: Item, wrong_tickers: Collection[str]) -> se
     return wrong & linker.guessed(words_of(item)) if wrong else wrong
 
 
-def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation, wrong: Collection[str]) -> None:
+def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation, wrong: Collection[str],
+                     chart: str) -> None:
     mentions = [m for m in validate_tickers(ann, linker, item.tickers) if m.symbol not in wrong]
     tickers = list(dict.fromkeys([*(t for t in item.tickers if t not in wrong), *(m.symbol for m in mentions)]))
     key = {'item_id': item.item_id}
@@ -102,7 +103,7 @@ def _save_annotation(db: Database, linker: Linker, item: Item, ann: Annotation, 
         set_fields(db, Item, key, tickers=tickers)
     if item.story_id:
         refresh_story(db, item.story_id)
-    set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), ann_error='')
+    set_fields(db, Item, key, ann=ann.model_copy(update={'tickers': mentions}), chart_zh=chart, ann_error='')
 
 
 def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[AnnotationOut]) -> bool:
@@ -117,7 +118,7 @@ def _save(db: Database, linker: Linker, item: Item, answer: LlmResult[Annotation
     except Exception as exc:  # pylint: disable=broad-exception-caught
         _record_failure(db, item, f'unusable output: {exc}')
         return False
-    _save_annotation(db, linker, item, ann, wrong)
+    _save_annotation(db, linker, item, ann, wrong, chart_text(answer.value))
     return True
 
 

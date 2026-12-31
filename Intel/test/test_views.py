@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 from datetime import date, timedelta
 from unittest import mock
@@ -69,11 +70,24 @@ class PostsTest(ViewsTestCase):
             '1. 10:00 Ann：just annotated', '2. 09:55 Ann：so true', '  引用 X 用户：by a stranger', '3. 09:01 Ann：first',
             '4. 12-08 21:00 Ann：late but new'])
 
+    def test_a_post_others_refer_to_is_a_view_of_the_list_its_author_is_in(self):
+        self.post(1, 'earlier', author='bob', minutes=9 * 24 * 60)
+        self.post(2, 'earlier', desk='macro', minutes=9 * 24 * 60)
+        for n, (text, reference) in enumerate((('reposted', 'retweeted_id'), ('quoted', 'quoted_id'),
+                                               ('answered', 'reply_to_id')), 3):
+            self.post(n, text, author='bob', minutes=n, list_ids=['2', '3'])
+            self.post(n + 10, 'agreed', desk='macro', minutes=30, **{reference: f'x:{n}'})
+        client = llm()
+        self.tell(client)
+        traders, macro = sorted((prompt for _, prompt in client.requests), key=lambda prompt: 'agreed' in prompt)
+        self.assertEqual(re.findall('：(.*)', traders), ['reposted', 'quoted', 'answered'])
+        self.assertEqual(re.findall('(?m)^.*(Bob|Ann)：(.*)', macro), [('Ann', 'agreed'), ('Bob', 'quoted'), ('Ann', 'agreed')])
+
     def test_a_fact_the_media_tell_is_left_out_unless_it_comes_with_a_chart(self):
-        for n, (text, story, ann) in enumerate((
-                ('fact', 'a', {'is_fact': True}), ('opinion', 'a', {}), ('own news', 'b', {'is_fact': True}),
-                ('chart', 'a', {'is_fact': True, 'chart_zh': '日线突破 180'})), 1):
-            self.post(n, text, story=story, ann=ann)
+        for n, (text, story, fields) in enumerate((
+                ('fact', 'a', {'ann': {'is_fact': True}}), ('opinion', 'a', {}), ('own news', 'b', {'ann': {'is_fact': True}}),
+                ('chart', 'a', {'ann': {'is_fact': True}, 'chart_zh': '日线突破\n 180'})), 1):
+            self.post(n, text, story=story, **fields)
         save_items(self.db, [item('rss:1', 'a', 'wire.example', summary='同一件事')])
         self.assertEqual([line.split('：')[-1] for line in self.read().splitlines()],
                          ['opinion', 'own news', 'chart', '日线突破 180'])
@@ -115,16 +129,23 @@ class SectionTest(ViewsTestCase):
                                              {'$set': {'wedge_status': 'pop'}})
         self.db.watchlist.insert_one({'_id': 'BBB'})
         for n, author in enumerate(('ann', 'bob'), 1):
-            self.post(n, 'AAA and BBB', author)
+            self.post(n, 'two stocks', author, tickers=['AAA', 'BBB'])
         self.assertEqual(self.lines(subject('甲', view(1, 2), ticker='AAA'), subject('BBB', ticker='BBB')), [
             '【交易员看法】', '$BBB', '- 09:55 看多：回踩 10 日线后转强 · Ann https://x.com/1',
             '- 数据 12-08 收盘 99.00，低于 10 日线 99.82 和 20 日线 99.90 · 自选股',
             '甲 $AAA · 看多 2', '- 09:55 看多：回踩 10 日线后转强 · Ann https://x.com/1 · Bob https://x.com/2',
             '- 数据 12-08 收盘 110.00，高于 10 日线 101.82 和 20 日线 100.95 · 12-04 Wedge Pop'])
 
+    def test_a_code_the_post_only_looks_like_has_no_signal_of_ours(self):
+        for ticker in ('ES', 'SPY'):
+            insert_bars(self.db, ticker, weekdays(date(2026, 9, 21), 57), [100.0] * 57)
+        self.post(1, 'ES holds 6800, SPY follows')
+        self.assertEqual([line[:4] for line in self.lines(subject('甲', ticker='ES'), subject('乙', ticker='SPY'))],
+                         ['【交易员', '甲 $E', '- 09', '乙 $S', '- 09', '- 数据'])
+
     def test_a_price_between_its_averages(self):
         insert_bars(self.db, 'AAA', weekdays(date(2026, 9, 21), 57), [100.0] * 47 + [80.0] * 9 + [86.0])
-        self.post(1, 'AAA', late=LATE_BY)
+        self.post(1, late=LATE_BY, tickers=['AAA'])
         *_, said, own = self.lines(subject('甲', ticker='AAA'))
         self.assertTrue(said.startswith('- 12-08 看多'), said)
         self.assertRegex(own, r'收盘 86.00，高于 10 日线 8\d.\d\d，低于 20 日线 8\d.\d\d$')
@@ -137,7 +158,7 @@ class SectionTest(ViewsTestCase):
             '- 分歧 油价'])
 
     def test_what_the_answer_makes_up_is_left_out(self):
-        self.post(1, 'chips', desk='influencers', ann={'chart_zh': 'SMH 日线'}, tickers=['TSM'])
+        self.post(1, 'chips', desk='influencers', chart_zh='SMH 日线', tickers=['TSM'])
         got = self.lines(subject('甲', ticker='TSM'), subject('乙', ticker='SMH', note='转多'), subject('丙', ticker='CHIP'),
                          subject('丁', view(0, 2)), subject('戊', view(1, text=' ')), subject(' ', ticker='CHIP'), subject(' '), most=9)
         self.assertEqual([line for line in got if not line.startswith('- 09:55')],

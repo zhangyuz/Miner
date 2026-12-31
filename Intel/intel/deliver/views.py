@@ -23,11 +23,12 @@ from intel.store import find
 
 log = logging.getLogger(__name__)
 
-LATE_BY = timedelta(hours=12)
+LATE_BY, MEMBERS_WITHIN = timedelta(hours=12), timedelta(days=14)
 LONG_POST_CHARS = 600
 POST_CHARS, QUOTE_CHARS, TOLD_CHARS = 1500, 300, 6000
 SUBJECT_CHARS, LINE_CHARS = 24, 120
 MAX_VIEWS = 3
+INDEX_FUNDS = ('SPY', 'QQQ')
 NOT_TOLD_NOTE = 'a mail went out without the views of the lists'
 
 STANCE_ZH = {Stance.BULLISH: '看多', Stance.BEARISH: '看空', Stance.NEUTRAL: '中性', Stance.MIXED: '多空都有'}
@@ -124,6 +125,10 @@ class _Subject:
             return self.name
         return f'${self.ticker}' if self.name == self.ticker else f'{self.name} ${self.ticker}'
 
+    @property
+    def listed(self) -> bool:
+        return self.ticker in INDEX_FUNDS or any(self.ticker in p.tickers for v in self.views for p in v.posts)
+
     def people(self, stance: Stance | None = None) -> int:
         return len({author_key(p) for v in self.views if stance in (None, v.stance) for p in v.posts})
 
@@ -147,17 +152,21 @@ def _is_new(post: Item, since: datetime, now: datetime) -> bool:
             and since < post.ann.annotated_at <= now and post.published_at >= since - LATE_BY)
 
 
+def _members(ident: str, posts: Sequence[Item]) -> set[tuple[str, str]]:
+    """A list also brings what its members refer to: the author of a post nobody in the list refers to is a member."""
+    cited = {ref for p in posts for ref in (p.quoted_id, p.retweeted_id, p.reply_to_id)}
+    return {(ident, author_key(p)) for p in posts if p.item_id not in cited}
+
+
 def _posts(db: Database, since: Mapping[Desk, datetime], now: datetime) -> dict[Desk, list[Item]]:
-    """A list also brings what its members quote and repost: the author of a post nobody refers to is a member."""
     desks, out = desks_of_lists(db), {desk: [] for desk in DESKS}
-    rows = find(db, Item, {'list_ids': {'$in': [ident for ident, desk in desks.items() if desk in DESKS]},
-                           'published_at': {'$gte': min(since.values()) - LATE_BY, '$lte': now}},
-                sort=[('published_at', -1), ('item_id', 1)])
-    cited = {ref for r in rows for ref in (r.quoted_id, r.retweeted_id, r.reply_to_id)}
-    members = {author_key(r) for r in rows if r.item_id not in cited}
+    views = [ident for ident, desk in desks.items() if desk in DESKS]
+    rows = find(db, Item, {'list_ids': {'$in': views}, 'published_at': {'$gte': now - MEMBERS_WITHIN, '$lte': now}},
+                sort=[('published_at', -1), ('item_id', 1)], omit=('links', 'media'))
+    members = set().union(*(_members(ident, [r for r in rows if ident in r.list_ids]) for ident in views))
     for post in rows:
-        desk = desk_of(post, desks)
-        if desk in DESKS and author_key(post) in members and _is_new(post, since[desk], now):
+        desk = desk_of(post, {i: d for i, d in desks.items() if d == 'news' or (i, author_key(post)) in members})
+        if desk in DESKS and _is_new(post, since[desk], now):
             out[desk].append(post)
     return out
 
@@ -166,7 +175,7 @@ def _without_news(db: Database, posts: Sequence[Item]) -> list[Item]:
     """A fact with a chart stays: the chart is the author's own."""
     stories = [p.story_id for p in posts if p.story_id]
     reported = {i.story_id for i in find(db, Item, {'story_id': {'$in': stories}, **news_only(db)})}
-    return [p for p in posts if not (p.ann.is_fact and not p.ann.chart_zh and p.story_id in reported)]
+    return [p for p in posts if not (p.ann.is_fact and not p.chart_zh and p.story_id in reported)]
 
 
 def _is_long(post: Item) -> bool:
@@ -176,8 +185,8 @@ def _is_long(post: Item) -> bool:
 def _post_text(number: int, post: Item, names: Mapping[str, str], quoted: Item | None, now: datetime) -> str:
     long = '（长文）' if _is_long(post) else ''
     lines = [f'{number}. {clock_et(post.published_at, now)} {names[post.item_id]}{long}：{cut(post.text, POST_CHARS)}']
-    if post.ann.chart_zh:
-        lines.append(f'  图：{post.ann.chart_zh}')
+    if post.chart_zh:
+        lines.append(f'  图：{cut(post.chart_zh, POST_CHARS)}')
     if quoted:
         lines.append(f'  引用 {names[quoted.item_id]}：{cut(quoted.text, QUOTE_CHARS)}')
     return '\n'.join(lines)
@@ -192,7 +201,7 @@ def _prompt(db: Database, posts: Sequence[Item], told: Sequence[str], now: datet
 
 def _named_ticker(given: str, posts: Iterable[Item]) -> str:
     ticker = given.strip().lstrip('$').upper()
-    named = ticker and any(ticker in p.tickers or re.search(rf'\b{re.escape(ticker)}\b', f'{p.text} {p.ann.chart_zh}')
+    named = ticker and any(ticker in p.tickers or re.search(rf'\b{re.escape(ticker)}\b', f'{p.text} {p.chart_zh}')
                            for p in posts)
     return ticker if named else ''
 
@@ -248,7 +257,7 @@ def _blocks(desk: _Desk, subject: _Subject, signal: Signal | None, names: Mappin
 def _section(db: Database, desk: _Desk, answer: ViewsOut, posts: Sequence[Item], most: int,
              now: datetime) -> tuple[Section, list[str]]:
     subjects = _subjects(answer, posts)
-    own = signals(db, {s.ticker for s in subjects if s.ticker}, now) if desk.with_signals else {}
+    own = signals(db, {s.ticker for s in subjects if s.listed}, now) if desk.with_signals else {}
     subjects.sort(key=lambda s: (not (s.ticker in own and own[s.ticker].watched), -s.people()))
     shown, names = subjects[:most], author_names(db, posts)
     told = [f'{s.title} {STANCE_ZH[v.stance]}（{"、".join(dict.fromkeys(names[p.item_id] for p in v.posts))}）{v.text}'

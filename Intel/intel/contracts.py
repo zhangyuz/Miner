@@ -176,7 +176,6 @@ class Annotation(Contract):
     is_fact: bool
     breaking_candidate: bool
     summary_zh: Annotated[str, Field(min_length=1, max_length=280)]
-    chart_zh: str = ''
     entities: list[str] = []
     tickers: list[TickerMention] = []
     model: str
@@ -207,6 +206,7 @@ class Item(Contract):
     tickers: list[Symbol] = []
     story_id: StoryId | None = None
     ann: Annotation | None = None
+    chart_zh: str = ''
     ann_attempts: int = 0
     ann_error: str = ''
     embedded_at: UtcDatetime | None = None

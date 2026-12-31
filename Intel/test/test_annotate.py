@@ -209,8 +209,17 @@ class RoundTest(IntelDbTestCase):
         with mock.patch.object(charts, 'fetch', load):
             self.assertEqual(self.run_round(client).saved, 3)
         self.assertEqual(client.pictures, [(Picture('image/jpeg', jpg), Picture('image/png', png))])
-        self.assertEqual({i.item_id: i.ann.chart_zh for i in find(self.db, Item, {})},
+        self.assertEqual({i.item_id: i.chart_zh for i in find(self.db, Item, {})},
                          {'x:view': 'NVDA 日线回到 200 日线 171', 'x:news': '', 'x:broken': ''})
+
+    def test_a_post_whose_picture_is_rejected_is_judged_by_its_text(self):
+        add_lists(self.db, _2='traders')
+        save_items(self.db, [item('x:view', media=['https://pbs.twimg.com/media/a.jpg'], list_ids=['2']), item('x:good', 1)])
+        fine, rejected = llm(), llm(match='no post')
+        fine.generate = lambda *args, pictures=(), **kwargs: FakeLLM.generate(rejected if pictures else fine, *args, **kwargs)
+        with mock.patch.object(charts, 'fetch', return_value=b'\xff\xd8\xff'):
+            self.assertEqual([self.run_round(fine).saved for _ in range(2)], [1, 1])
+        self.assertEqual((self.attempts()['x:view'], self.item('x:view').ann is None), (1, False))
 
     def test_after_a_picture_that_does_not_come_in_time_no_other_is_waited_for(self):
         load = mock.Mock(side_effect=ReadTimeoutError(None, '', 'slow'))

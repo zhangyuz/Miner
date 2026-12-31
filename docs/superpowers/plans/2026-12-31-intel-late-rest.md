@@ -28,4 +28,15 @@ Risk: ordinary code. Mutation checks on the functions touched.
 - [x] Prompts and answer schemas compared: unchanged. The 1104 events of the 39 real mails compared, before and after: the
       same events, heat, levels and text for the model; `24 小时 N 家` differs in 18. A late event is compared with at most
       570 older lines.
-- [ ] Full suite, independent review, merge, push, update of miner-intel.
+- [x] Full suite (813 tests) and independent review: approved, nothing that blocks.
+- [ ] Merge, push, update of miner-intel.
+
+## For the next batch
+
+1. A post that waits for its annotation at one mail and is more than three days old at the next is told by neither. It takes
+   an outage of more than three days, or a post read 72 hours late. Bound the delay of the post itself
+   (`fetched_at - published_at`), not its distance from the last mail.
+2. Tests for choices that none holds: a timely event keeps its recent told lines beside many older ones; `known` goes by the
+   ready time; the oldest of several late events sets the reach; what a brief told long ago counts; the first source of a
+   late line; the likes of late reports.
+3. `long_ago` is a range of dates in `digest.py` and a number of lines in `hourly.py`: two names.

@@ -21,7 +21,7 @@ SPEED_WINDOW = timedelta(minutes=30)
 SPREAD_WINDOW = timedelta(hours=24)
 HOUR = timedelta(hours=1)
 LATE_AFTER = timedelta(hours=2)
-LONGEST_DELAY = timedelta(days=3)
+LONGEST_DELAY = timedelta(days=6)
 LONGEST_WAIT = timedelta(hours=1)
 HOT_HEAT, HOT_SPEED, RISING_HEAT = 4, 3, 2
 
@@ -144,11 +144,12 @@ def _last_readings(db: Database, posts: Iterable[Item], now: datetime) -> dict[s
 
 def hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]:
     by_story: dict[str, list[Item]] = defaultdict(list)
-    for post in find(db, Item, {'published_at': {'$gt': since - LONGEST_DELAY, '$lte': now},
-                                'clustered_at': {'$lte': now}, 'story_id': {'$ne': None}, 'retweeted_id': None,
+    lately = find(db, Item, {'clustered_at': {'$gt': since - LONGEST_WAIT, '$lte': now}, 'story_id': {'$ne': None}})
+    for post in find(db, Item, {'story_id': {'$in': list({p.story_id for p in lately})}, 'published_at': {'$lte': now},
+                                'clustered_at': {'$lte': now}, 'retweeted_id': None,
                                 'kind': {'$ne': ItemKind.VIDEO.value}, 'ann.market_relevant': {'$ne': False},
                                 'ann.is_fact': {'$ne': False}, **news_only(db)}):
-        if _ready_at(post) <= now:
+        if _ready_at(post) <= now and post.fetched_at - post.published_at <= LONGEST_DELAY:
             by_story[post.story_id].append(post)
     reach = _last_readings(db, chain.from_iterable(by_story.values()), now)
     events = (HotEvent((story_id,), _in_order(posts), since, now, reach) for story_id, posts in by_story.items())

@@ -98,10 +98,6 @@ class HourOut(Answer):
     events: list[EventLine] = Field(description='每个编号出现一次')
 
 
-def _repeated(news: News, told_by: str) -> bool:
-    return news.repeated or news is News.EVENT and told_by != ''
-
-
 @dataclass(frozen=True)
 class Asked:
     number: int
@@ -123,7 +119,7 @@ class Entry:
 
     @property
     def repeated(self) -> bool:
-        return self.news is not None and _repeated(self.news, self.told_by)
+        return self.news is not None and self.news.repeated
 
     @property
     def verdict(self) -> str:
@@ -171,11 +167,11 @@ def _latest(told: Sequence[str]) -> range:
     return range(len(told) - sum(total <= TOLD_CHARS for total in chars), len(told))
 
 
-def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str], long_ago: int) -> Alike:
+def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str], older_lines: int) -> Alike:
     reports = [[_first_sentence(post, LINE_CHARS) for post in event.new] for event in events]
     try:
         return headlines.compare(reports, list(map(headline_of, told)), MAX_ALIKE,
-                                 [0 if event.late else long_ago for event in events])
+                                 [0 if event.late else older_lines for event in events])
     except SoftTimeLimitExceeded:
         raise
     except Exception:  # pylint: disable=broad-exception-caught
@@ -184,8 +180,8 @@ def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[s
 
 
 def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
-               long_ago: int) -> list[list[Asked]]:
-    alike, number = _compared(headlines, events, told, long_ago), count(1)
+               older_lines: int) -> list[list[Asked]]:
+    alike, number = _compared(headlines, events, told, older_lines), count(1)
     return [[Asked(next(number), events[n], alike.told[n]) for n in group] for group in alike.groups]
 
 
@@ -209,8 +205,8 @@ def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
 
 
 def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
-             long_ago: int, now: datetime) -> list[Entry]:
-    groups = _in_groups(headlines, events, told, long_ago)
+             older_lines: int, now: datetime) -> list[Entry]:
+    groups = _in_groups(headlines, events, told, older_lines)
     asked = list(chain(*groups))
     read = {place: told[place] for place in set(chain.from_iterable(a.told for a in asked)) or _latest(told)}
     answer = ask(client, 'digest', HourOut, _request(groups, read, now), SYSTEM).value
@@ -219,7 +215,7 @@ def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent]
     told_by = {place + 1: headline_of(line) for place, line in read.items()}
     left, entries = {a.number: a.event for a in asked}, []
     same = _united(left.keys() & numbers for numbers in answer.same)
-    for line in sorted(answer.events, key=lambda e: _repeated(e.news, told_by.get(e.told_line, ''))):
+    for line in sorted(answer.events, key=lambda e: e.news.repeated):
         named = left.keys() & line.numbers
         if named:
             report = joined([left[n] for n in named]).new[-1]

@@ -467,6 +467,9 @@ class SendBriefTest(IntelDbTestCase):
         self.close(Mailbox(ME))
         starts = [window_start('premarket', self.db, DEFAULTS, date(2026, 12, day)) for day in (10, 11, 12)]
         self.assertEqual(starts, [OPEN, OPEN, datetime(2026, 12, 11, 22, 15)])
+        for minutes in (0, 5):
+            self.close(Mailbox(OTHER), CLOSE + timedelta(minutes=minutes), (ME, OTHER))
+        self.assertEqual(window_start('premarket', self.db, DEFAULTS, date(2026, 12, 10)), CLOSE)
 
     def close_without_the_model(self, mailbox, now=LAST_TRY, to=(ME,)):
         return self.close(mailbox, now, to, brief_llm(available=False))

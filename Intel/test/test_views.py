@@ -166,14 +166,14 @@ class CompleteTest(ViewsTestCase):
     def test_the_posts_of_a_lost_answer_are_told_as_annotated_and_not_asked_about_again(self):
         many = POSTS_A_REQUEST[0]
         for n in range(1, many + 2):
-            self.post(n, f'post {n}.', minutes=n, ann={'market_relevant': n > 2})
+            self.post(n, f'post {n}.', minutes=n, ann={'market_relevant': False})
         client = llm(left_out=range(1, 99), lost=[f'post {many + 1}.'])
         self.assertEqual((len(self.told(client)), len(client.requests)), (1, 2))
 
-    def test_the_words_of_a_lost_answer_about_no_market_are_not_told(self):
-        for n in range(1, POSTS_A_REQUEST[0] + 2):
-            self.post(n, f'post {n}.', minutes=n, ann={'market_relevant': False})
-        self.assertEqual(self.told(llm(left_out=range(1, 99), lost=[f'post {POSTS_A_REQUEST[0] + 1}.'])), [])
+    def test_of_posts_the_answers_forget_only_those_about_the_market_or_with_a_chart_are_told(self):
+        for n, fields in enumerate(({'market_relevant': True}, {'market_relevant': False}, {'market_relevant': False}), 1):
+            self.post(n, f'post {n}', ann=fields | {'summary_zh': f'摘要 {n}'}, chart_zh='支撑 170' if n == 3 else '')
+        self.assertEqual(sorted(self.told(llm(left_out=[]))), ['中性（Ann）摘要 1', '中性（Ann）摘要 3'])
 
     def test_an_outage_costs_one_request_a_list(self):
         for n in range(1, 3 * POSTS_A_REQUEST[0]):
@@ -260,6 +260,9 @@ class SectionTest(ViewsTestCase):
                                     subject('铜', view(1, text='弱势')), subject('锌', view(2, text='强势')))[1:], [
             '其他', '- 看多 美光 $MU、维萨 $V：强势 · 09:55 · Ann https://x.com/1', '- 看多 铜：弱势 · 09:55 · Ann https://x.com/1',
             '- 看多 锌：强势 · 09:55 · Ann https://x.com/2'])
+        levels = (subject(name, view(1, text='突破', points=[f'止损 {stop}'])) for name, stop in (('镍', 170), ('铝', 148)))
+        self.assertEqual(self.lines(*levels)[2:], [
+            '- 看多 镍：突破 · 09:55 · Ann https://x.com/1', '  · 止损 170', '- 看多 铝：突破 · 09:55 · Ann https://x.com/1', '  · 止损 148'])
 
     def test_our_own_signal_stands_beside_a_stock_and_the_watchlist_comes_first(self):
         days = weekdays(date(2026, 9, 21), 57)

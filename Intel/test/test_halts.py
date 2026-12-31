@@ -55,6 +55,10 @@ class HaltTest(unittest.TestCase):
                 [item] = halt_items(broken, halt(symbol='SMTI', name='Sanara MedTech Inc.'))
                 self.assertIn('$SMTI', item.title)
 
+    def test_a_letter_that_cannot_be_read_does_not_hide_the_table(self):
+        [entry] = news.parse_feed(f'{COLUMNS}\r\n{halt(name="Nestlé")}'.encode('latin-1')).entries
+        self.assertEqual((entry['Symbol'], entry['Name']), ('VRNS', 'Nestl\ufffd'))
+
     def test_a_changed_table_fails_the_feed(self):
         for changed in (halt(date='12/24/2026'), halt(time='4:50 PM')):
             with self.subTest(changed), self.assertLogs(news.__name__, level='WARNING'), \

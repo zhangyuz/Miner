@@ -98,7 +98,7 @@ def _same_remarks_joined(subjects: Iterable[Subject]) -> list[Subject]:
     about: dict[tuple, list[Subject]] = defaultdict(list)
     for subject in subjects:
         view, = subject.views
-        about[tuple(p.item_id for p in view.posts), view.stance, view.text].append(subject)
+        about[tuple(p.item_id for p in view.posts), view.stance, view.text, view.points].append(subject)
     return [replace(same[0], name='、'.join(s.title for s in same), ticker='') for same in about.values()]
 
 

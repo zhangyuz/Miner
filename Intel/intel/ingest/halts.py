@@ -19,7 +19,7 @@ def is_table_of_halts(body: bytes) -> bool:
 
 
 def table_of_halts(body: bytes) -> FeedParserDict:
-    rows = csv.DictReader(body.decode().splitlines())
+    rows = csv.DictReader(body.decode(errors='replace').splitlines())
     given = [{column: text for column, text in row.items() if text is not None} for row in rows]
     return FeedParserDict(feed={}, entries=given)
 

@@ -13,7 +13,7 @@ from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcn
 from intel.deliver.brief import LOOKBACK, collect, told_before
 from intel.deliver.desks import DESKS
 from intel.deliver.lists import Lists, tell_lists, views_in
-from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
+from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, last_attempt, mail_once
 from intel.deliver.narrative import retell
 from intel.deliver.render import Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
@@ -58,10 +58,11 @@ def window_start(kind: BriefKind, db: Database, settings: IntelSettings, day: da
     else:
         planned = _starts_at('close', settings, day - timedelta(days=1))
     between = {'$gte': planned - LOOKBACK, '$lt': _starts_at(kind, settings, day)}
-    sent = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'sent_at': {'$ne': None}, 'created_at': between},
-                sort=[('created_at', -1)], limit=1)
-    return min((at for mail in sent for at in (mail.sent_at, *(u.at for u in mail.updates if u.text == REACHED_SOME))),
-               default=planned)
+    reports = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'created_at': between}, sort=[('created_at', -1)])
+    last = next(filter(mailed, reports), None)
+    if last is None:
+        return planned
+    return min([last.sent_at or last_attempt(last), *(u.at for u in last.updates if u.text == REACHED_SOME)])
 
 
 def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:

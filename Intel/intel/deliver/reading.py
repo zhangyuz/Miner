@@ -211,4 +211,5 @@ def read_views(client: LLMClient, requests: ThreadPoolExecutor, desk: ViewDesk, 
         waiting = [p for p in waiting if p.item_id not in done and p not in lost]
     if posts and len(lost) == len(posts):
         raise RuntimeError(problem)
-    return _joined([*found, *_as_annotated(p for p in lost + waiting if p.ann.market_relevant or p.chart_zh)])
+    forgotten = [p for p in waiting if p.ann.market_relevant or p.chart_zh]
+    return _joined([*found, *_as_annotated(lost + forgotten)])

@@ -18,6 +18,6 @@ Left as it is, after a look: functions with 11 to 14 branches that read from top
 `GdeltClient._request`, `run_annotate_round`, `run_assign_round`); `forward_excess_from_bars`, which Research uses.
 
 - [x] Prompts, answer schemas and stored documents compared before and after: identical.
-- [x] First review of 5340b10af7: approved, 5 Minor, settled in the next commit together with the last two rows above.
-- [ ] Independent review of that commit.
+- [x] First review of 5340b10af7: approved, 5 Minor, settled in the next commit together with the rows on `scoring/attention.py` and `render.py`.
+- [x] Independent review of that commit.
 - [ ] Merge, push, update of miner-intel.

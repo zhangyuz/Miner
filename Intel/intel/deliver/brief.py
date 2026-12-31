@@ -65,7 +65,7 @@ def _event_block(db: Database, event: HotEvent) -> Block:
 def event_section(db: Database, told: Told, start: datetime, end: datetime) -> Section:
     """An hourly mail tells everything that is new until its time, so only what came after it is left."""
     events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
-              if outlets(e.new) >= MIN_OUTLETS]
+              if not e.late and outlets(e.new) >= MIN_OUTLETS]
     return Section(HOT_EVENTS, fresh(events, told.headlines), note='上一封速递之后的，按热度', numbered=True)
 
 

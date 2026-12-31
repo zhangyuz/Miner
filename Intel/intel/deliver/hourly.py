@@ -258,26 +258,32 @@ def _card(entry: Entry, names: Mapping[str, str]) -> Block:
 
 
 def _line(entry: Entry, names: Mapping[str, str]) -> Block:
-    return Block(entry.headline, clock_et(entry.report.published_at, entry.event.now),
-                 meta=' · '.join(_reach(entry.event)),
+    event = entry.event
+    heat = [f'1 小时 {event.heat} 家'] if event.heat >= RISING_HEAT else []
+    return Block(entry.headline, clock_et(entry.report.published_at, event.now),
+                 meta=' · '.join([*heat, *_reach(event)]),
                  tickers=entry.tickers if len(entry.tickers) <= MAX_LINE_TICKERS else (),
                  sources=(Link(names[entry.report.item_id], entry.report.url),), group=entry.category)
 
 
-def _still_hot(entry: Entry, heading: str, names: Mapping[str, str]) -> Block:
-    line = _line(entry, names)
-    return replace(line, group=heading, meta=' · '.join(filter(None, [f'1 小时 {entry.event.heat} 家', line.meta])))
+def _late_line(entry: Entry, names: Mapping[str, str]) -> Block:
+    event = entry.event
+    return replace(_line(entry, names), label=clock_et(event.first, event.now), why=entry.text, points=entry.points,
+                   sources=_sources(event, names))
 
 
 def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[Section]:
-    of_level = {level: [e for e in entries if e.event.level is level and not e.repeated] for level in Level}
-    still_hot = tuple(_still_hot(e, heading, names) for level, heading, _ in _CARDS for e in entries
+    news = [e for e in entries if not e.repeated]
+    cards = [(heading, note, tuple(_card(e, names) for e in news if e.event.level is level))
+             for level, heading, note in _CARDS]
+    by_category = sorted(news, key=lambda e: list(Category).index(e.category))
+    others = tuple(_line(e, names) for e in by_category if e.event.level is Level.LOW and not e.event.late)
+    late = tuple(_late_line(e, names) for e in by_category if e.event.late)
+    still_hot = tuple(replace(_line(e, names), group=heading) for level, heading, _ in _CARDS for e in entries
                       if e.event.level is level and e.repeated)
-    order = list(Category)
-    lines = sorted(of_level[Level.LOW], key=lambda e: order.index(e.category))
-    return [*(Section(f'{heading} {len(of_level[level])}', tuple(_card(e, names) for e in of_level[level]), note,
-                      cards=heading) for level, heading, note in _CARDS),
-            Section(f'其他新闻 {len(lines)}', tuple(_line(e, names) for e in lines), '各 1 家报道，按类别', lines=True),
+    return [*(Section(f'{heading} {len(blocks)}', blocks, note, cards=heading) for heading, note, blocks in cards),
+            Section(f'其他新闻 {len(others)}', others, '各 1 家报道，按类别', lines=True),
+            Section(f'迟到的消息 {len(late)}', late, '发布两小时以后才读到，按类别', lines=True),
             Section(f'持续发酵 {len(still_hot)}', still_hot, f'已报过，仍有 {RISING_HEAT} 家以上在报道', lines=True)]
 
 

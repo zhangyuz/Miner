@@ -143,6 +143,13 @@ class WhenTest(DigestTestCase):
         self.assertEqual((self.run_round(client, night).saved, client.requests), (0, []))
         self.assertEqual([self.sent_at(night + n * MINUTE, 'a', 'b', 'c') for n in (15, 30)], [True, False])
 
+    def test_at_night_late_news_waits_for_the_morning(self):
+        night, morning = self.at(9, '03:00'), self.at(9, '06:00')
+        self.mailed(night - 4 * HOUR)
+        self.news('降息', *'abcd', at=night - 3 * HOUR, fetched_at=night - MINUTE, clustered_at=night - MINUTE)
+        self.assertEqual([self.run_round(now=now).saved for now in (night, morning)], [0, 1])
+        self.assertIn('【迟到的消息 1】', self.text())
+
     def test_at_night_no_mail_repeats_a_hot_event(self):
         night, client = self.at(9, '03:00'), llm(line('降息', 1, news='已说过'), line('油价', 2))
         self.news('降息', 'a', 'b', 'c', at=night - MINUTE)
@@ -245,6 +252,35 @@ class WhatTest(DigestTestCase):
         alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
             '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
+
+    def test_news_that_was_read_late_has_a_place_of_its_own(self):
+        self.mailed()
+        self.news('刚发生')
+        self.news('停电', 'a', 'b', at=NOW - 5 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE,
+                  tickers=['XOM'], url='https://x.example.com/2')
+        story = self.news('昨晚', at=NOW - 20 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE)
+        self.news('夜里又说', at=NOW - 18 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE, story_id=story)
+        self.news('听过', at=NOW - 6 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE)
+        self.run_round(llm(line('刚发生的事', 2), line('大停电', 1, text_zh='已经恢复。', tickers=['XOM'], category='公司'),
+                           line('昨晚的事', 4, points_zh=['18:00 开始'], category='宏观'), line('听过的事', 3, news='已说过')))
+        listed = self.text().split('按类别\n', 1)[1]
+        self.assertEqual(listed.split('【今日总结】')[0].splitlines(), [
+            '商品', '- 13:55 刚发生的事 · X 用户', '',
+            '【迟到的消息 2】发布两小时以后才读到，按类别', '宏观', '- 12-08 18:00 昨晚的事 · X 用户', '  · 18:00 开始',
+            '公司', '- 09:00 大停电：已经恢复。 $XOM · 1 小时 2 家 · X 用户 https://x.example.com/2'
+            ' · X 用户 https://x.example.com/2', ''])
+        self.assertIn('暂无新进展：听过的事', self.text())
+        self.assertIn(' · 3 个事件 · ', self.text())
+
+    def test_after_an_outage_everything_since_the_last_mail_is_told(self):
+        for days, expected in ((2, ['昨晚', '停电前后']), (4, ['昨晚'])):
+            with self.subTest(days=days):
+                self.db.intel_alert.delete_many({})
+                self.db.intel_item.delete_many({})
+                self.mailed(NOW - days * 24 * HOUR)
+                for said, hours in (('停电前后', 40), ('昨晚', 20)):
+                    self.news(said, at=NOW - hours * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE)
+                self.assertEqual([news.split()[-1] for news in self.read()[1]], expected)
 
     def test_likes_reposts_and_views_are_shown_when_known(self):
         self.mailed()

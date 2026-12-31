@@ -26,6 +26,7 @@ CLOSE_REPORT_AROUND = time(20, 45)
 AWAKE = range(6, 23)
 HOURS_A_MAIL_WITHOUT_TRADING = 2
 TOLD_WITHIN = timedelta(hours=24)
+LONGEST_OUTAGE = timedelta(days=3)
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
 
@@ -58,6 +59,13 @@ def _due(alerts: Sequence[Alert], settings: IntelSettings, now: datetime) -> boo
     return not (served or just_tried or _report_to_come(mails, settings, now))
 
 
+def _told_since(db: Database, now: datetime) -> datetime:
+    """After an outage of more than a day everything since the last hourly mail is still to be told."""
+    a_day_ago = now - TOLD_WITHIN
+    sent = find(db, Alert, {'kind': AlertKind.DIGEST.value, 'created_at': {'$gte': now - LONGEST_OUTAGE, '$lte': now}})
+    return min(a_day_ago, max((a.created_at for a in sent if mailed(a)), default=a_day_ago))
+
+
 def _worth_a_mail(events: Sequence[HotEvent], now: datetime) -> bool:
     return any(new_york(now).hour in AWAKE or e.level is Level.HOT for e in events)
 
@@ -74,7 +82,7 @@ def _rendered(db: Database, entries: Sequence[Entry], told: int, others: Sequenc
 def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, headlines: Headlines,
                      sender: HtmlSend = send_html_email, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
-    start, ref = now - TOLD_WITHIN, now.isoformat(timespec='seconds')
+    start, ref = _told_since(db, now), now.isoformat(timespec='seconds')
     alerts = find(db, Alert, {'kind': {'$in': NEWS_MAILS}, 'created_at': {'$gte': start}}, sort=[('created_at', 1)])
     if not _due(alerts, settings, now):
         return result

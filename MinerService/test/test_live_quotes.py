@@ -195,6 +195,19 @@ class PageTest(LiveQuotesTest):
             self.publish('quotes:NVDA', QUOTE)
             self.assertEqual((self.tell(page), list(self.manager.connections)), ([LIVE], ['B']))
 
+    def test_a_page_that_closes_slowly_has_its_own_time_for_it(self):
+        async def never(*_):
+            await asyncio.Event().wait()
+
+        async def slowly(*_):
+            await asyncio.sleep(.2)
+            closed.append(True)
+        closed, stuck = [], self.page('A', WATCH) and self.manager.connections['A'].websocket
+        with mock.patch.multiple(connection_manager, SEND_S=.05, CLOSE_S=30), \
+                mock.patch.multiple(stuck, send_text=never, close=slowly):
+            self.publish('quotes:NVDA', QUOTE)
+        self.assertEqual((closed, list(self.manager.connections)), ([True], []))
+
     def test_a_code_is_used_as_the_page_wrote_it(self):
         page = self.page('A')
         for code in ('0700.HK', 'DX-Y.NYB', 'BRK-B', '^SPX'):

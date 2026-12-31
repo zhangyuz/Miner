@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Generic, Literal, Protocol, TypeVar, get_args, runtime_checkable
@@ -9,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from intel.config import PURPOSES
 
 Purpose = Literal['annotate', 'theme_name', 'theme_assign', 'brief',
-                  'video_summary', 'day_summary', 'digest']
+                  'video_summary', 'day_summary', 'digest', 'views']
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
 
 T = TypeVar('T', bound=BaseModel)
@@ -69,12 +70,18 @@ class LlmResult(Generic[T]):
         return self.usage is not None
 
 
+@dataclass(frozen=True)
+class Picture:
+    media_type: str
+    body: bytes
+
+
 @runtime_checkable
 class LLMClient(Protocol):
     @property
     def available(self) -> bool:
         ...
 
-    def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
-                 system: str) -> LlmResult[T]:
+    def generate(self, purpose: Purpose, schema: type[T], prompt: str, *, system: str,
+                 pictures: Sequence[Picture] = ()) -> LlmResult[T]:
         ...

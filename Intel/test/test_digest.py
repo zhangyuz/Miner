@@ -23,6 +23,7 @@ from intel.sources import PUBLISHER_OF
 from intel.store import find, get, insert_new
 
 from _fake_llm import FakeLLM
+from _mail_kit import add_lists
 from fake_embedder import FakeEmbedder
 from test_summary import SUMMARY, NewsTestCase
 
@@ -546,6 +547,29 @@ class WhatTest(DigestTestCase):
         told = self.read()[0]
         self.assertEqual([part for part in ('突发', '速递', '日报') for n in range(3) if f'{part}{n}' in told and n], [])
         self.assertEqual([part in told for part in ('突发0', '速递0', '日报0')], [True] * 3)
+
+    def test_the_views_since_the_last_mail_of_any_kind_stand_before_the_summary(self):
+        add_lists(self.db, _1='news', _2='traders')
+        self.mailed(NOW - 4 * HOUR, ref='a', views={'traders': ['金价 看空']})
+        self.mailed(NOW - 2 * HOUR, AlertKind.BRIEF, 'premarket:2026-12-09', views={'traders': ['英伟达 看多']})
+        self.mailed(NOW - 30 * MINUTE, ref='b', status='failed', channels=[], mailed_to=[], views={'traders': ['没发出']})
+        for minutes, author, lists in ((125, 'early', '2'), (115, 'trader', '2'), (5, 'wire', '1')):
+            self.news('NVDA 突破', author, at=NOW - minutes * MINUTE, list_ids=[lists])
+        client = llm()
+        client.generations['views'] = [{'output': {'subjects': [{'subject_zh': '英伟达', 'ticker': '', 'note_zh': '', 'views': [
+            {'posts': [1], 'stance': 'bullish', 'text_zh': '站上 180', 'basis_zh': ''}]}]}}]
+        self.assertEqual(self.run_round(client).skipped, [])
+        self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],
+                         ['已经发过的：英伟达 看多；金价 看空\n1. 12:05 X 用户：text'])
+        self.assertEqual(re.findall('【(.*?)】', self.text()), ['其他新闻 1', '交易员看法', '今日总结'])
+        self.assertEqual(get(self.db, Alert, created_at=NOW).views,
+                         {'traders': ['英伟达 看多（X 用户）站上 180'], 'macro': [], 'influencers': []})
+
+    def test_views_alone_wait_for_the_next_mail_with_news(self):
+        add_lists(self.db, _2='traders')
+        self.news('NVDA 突破', list_ids=['2'])
+        client = llm()
+        self.assertEqual((self.run_round(client).saved, client.requests), (0, []))
 
     def test_a_digest_goes_out_without_the_summary_of_the_day(self):
         self.mailed()

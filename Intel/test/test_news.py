@@ -110,6 +110,9 @@ class FetchTest(unittest.TestCase):
             self.fetch(*[b'a'] * 9, clock=iter(range(0, 1000, 25)).__next__)
 
 
+OLD_NEWS = feed(entry('Old', NOW - timedelta(days=60)))
+
+
 class RoundTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
@@ -234,15 +237,18 @@ class RoundTest(IntelDbTestCase):
         sources.set_fetch_minutes(self.db, 'rss:slow', 15)
         self.assertEqual([minute for minute, _ in self.asked_at(('slow',), range(0, 300, 5))],
                          [0, 15, 30, 60, 120, 180, 240])
-        self.bodies['slow'] = feed()
+        self.bodies['slow'] = OLD_NEWS
         self.assertEqual([minute for minute, _ in self.asked_at(('slow',), range(300, 335, 5))], [300, 315, 330])
 
-    def test_a_feed_that_answers_with_old_news_keeps_its_interval(self):
-        self.add('quiet', feed(entry('Old', NOW - timedelta(days=60))))
-        for slug in ('basic', 'fine'):
-            self.add(slug, feed())
-        sources.set_fetch_minutes(self.db, 'rss:quiet', 15)
-        self.assertEqual([minute for minute, _ in self.asked_at(('quiet',), range(0, 80, 5))], [0, 15, 30, 45, 60, 75])
+    def test_a_feed_that_fails_without_a_refusal_keeps_its_interval(self):
+        failing = {'quiet': OLD_NEWS, 'down': requests.ConnectionError('reset')}
+        for slug, body in {**failing, 'basic': feed(), 'fine': feed(), 'good': feed()}.items():
+            self.add(slug, body)
+        for slug in failing:
+            sources.set_fetch_minutes(self.db, f'rss:{slug}', 15)
+        asked = self.asked_at(failing, range(0, 80, 5))
+        self.assertEqual({slug: [minute for minute, name in asked if name == slug] for slug in failing},
+                         {'quiet': [0, 15, 30, 45, 60, 75], 'down': [5, 20, 35, 50, 65]})
 
     def test_some_failing_feeds_are_named_after_a_while(self):
         self.add('down', requests.ConnectionError('connection refused'))
@@ -254,6 +260,8 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual([note.split()[3] for note in self.run_at(FAILING_NOTE_HOURS).skipped], ['down', 'gone'])
         self.bodies['down'] = feed()
         self.assertEqual(len(self.run_at(FAILING_NOTE_HOURS + 0.1).skipped), 1)
+        self.bodies['down'] = requests.ConnectionError('again')
+        self.assertEqual(len(self.run_at(FAILING_NOTE_HOURS + 0.2).skipped), 1)
 
     def test_a_round_fails_when_most_feeds_fail_without_telling_their_keys(self):
         secret = 'https://paid.example.com/rss?token=SECRET'

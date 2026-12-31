@@ -7,12 +7,14 @@ from pathlib import Path
 from threading import Barrier
 from unittest import mock
 
+import requests
 from celery.exceptions import SoftTimeLimitExceeded
+from urllib3.exceptions import ReadTimeoutError
 
 from intel.contracts import NOT_FINISHED, Annotation, Download, DownloadKind, Item, Listing, Story, utcnow
-from intel.llm.base import LlmResult, Outcome, TokenUsage
+from intel.llm.base import LlmResult, Outcome, Picture, TokenUsage
 from intel.originals import Original, OriginalPart, page_id
-from intel.process import annotate
+from intel.process import annotate, charts
 from intel.process.annotate import (LONGEST_S, MAX_ATTEMPTS, MAX_TEXT_CHARS, SLOW_NOTE, annotation_input,
                                     run_annotate_round, validate_tickers)
 from intel.process.tickers import Linker, build_dictionary
@@ -20,6 +22,7 @@ from intel.store import find, get, save_items, save_originals, upsert
 
 from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
+from _mail_kit import add_lists
 
 UNIVERSE = Path(__file__).resolve().parent / 'fixtures' / 'wp2.2' / 'universe_snapshot.json'
 
@@ -184,6 +187,46 @@ class RoundTest(IntelDbTestCase):
         self.assertLess(read.count('字'), MAX_TEXT_CHARS)
         self.assertEqual(self.item('x:read').text, 'Read this https://t.co/1')
 
+    def test_the_pictures_of_a_post_of_views_are_read_with_it(self):
+        add_lists(self.db, _1='news', _2='traders')
+        jpg, png = b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n'
+        bodies = {f'https://pbs.twimg.com/media/{name}?name=medium': body
+                  for name, body in (('a.jpg', jpg), ('b.png', png), ('c.jpg', b'<html>'))}
+
+        def load(url, _max_bytes):
+            if url not in bodies:
+                raise requests.HTTPError('404')
+            return bodies[url]
+
+        media = [f'https://pbs.twimg.com/media/{name}' for name in ('a.jpg', 'gone.jpg', 'b.png', 'c.jpg')]
+        save_items(self.db, [item('x:view', 1, media=[*media, 'https://other.example/d.jpg'], list_ids=['2']),
+                             item('x:news', 2, media=media, list_ids=['1']),
+                             item('x:broken', 3, media=media[1:2], list_ids=['2'])])
+        client = llm(out(chart_zh='NVDA 日线回到 200 日线 171'))
+        plain = llm()
+        client.generate = lambda *args, pictures=(), **kwargs: FakeLLM.generate(
+            client if pictures else plain, *args, pictures=pictures, **kwargs)
+        with mock.patch.object(charts, 'fetch', load):
+            self.assertEqual(self.run_round(client).saved, 3)
+        self.assertEqual(client.pictures, [(Picture('image/jpeg', jpg), Picture('image/png', png))])
+        self.assertEqual({i.item_id: i.chart_zh for i in find(self.db, Item, {})},
+                         {'x:view': 'NVDA 日线回到 200 日线 171', 'x:news': '', 'x:broken': ''})
+
+    def test_a_post_whose_picture_is_rejected_is_judged_by_its_text(self):
+        add_lists(self.db, _2='traders')
+        save_items(self.db, [item('x:view', media=['https://pbs.twimg.com/media/a.jpg'], list_ids=['2']), item('x:good', 1)])
+        fine, rejected = llm(), llm(match='no post')
+        fine.generate = lambda *args, pictures=(), **kwargs: FakeLLM.generate(rejected if pictures else fine, *args, **kwargs)
+        with mock.patch.object(charts, 'fetch', return_value=b'\xff\xd8\xff'):
+            self.assertEqual([self.run_round(fine).saved for _ in range(2)], [1, 1])
+        self.assertEqual((self.attempts()['x:view'], self.item('x:view').ann is None), (1, False))
+
+    def test_after_a_picture_that_does_not_come_in_time_no_other_is_waited_for(self):
+        load = mock.Mock(side_effect=ReadTimeoutError(None, '', 'slow'))
+        post = item('x:1', media=['https://pbs.twimg.com/media/a.jpg', 'https://pbs.twimg.com/media/b.jpg'])
+        with mock.patch.object(charts, 'fetch', load):
+            self.assertEqual((charts.pictures_of(post), load.call_count), ((), 1))
+
     def test_a_lost_answer_costs_no_attempt(self):
         save_items(self.db, [item('x:lost', text='lost'), item('x:good', 1, text='good')])
         for _ in range(MAX_ATTEMPTS + 1):
@@ -255,7 +298,7 @@ class RoundTest(IntelDbTestCase):
         save_items(self.db, [item(f'x:{n}', n) for n in range(4)])
         together = Barrier(4)
 
-        def generate(purpose, schema, prompt, *, system):
+        def generate(purpose, schema, prompt, **_):
             together.wait(timeout=30)
             return LlmResult(Outcome.OK, schema.model_validate(out()), 'm', usage=TokenUsage())
         self.assertEqual(self.run_round(mock.Mock(generate=generate)).saved, 4)

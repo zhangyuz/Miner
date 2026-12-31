@@ -47,6 +47,7 @@ class LlmModels(Section):
     video_summary: str = OPUS
     day_summary: str = HAIKU
     digest: str = HAIKU
+    views: str = HAIKU
 
 
 PURPOSES = tuple(LlmModels.model_fields)
@@ -60,6 +61,7 @@ class LlmCaps(Section):
     video_summary: Usd = 2.0
     day_summary: Usd = 0.25
     digest: Usd = 0.25
+    views: Usd = 0.25
 
 
 class Llm(Section):

@@ -10,16 +10,17 @@ from pymongo.database import Database
 
 from intel.config import BRIEF_RETRIES, LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcnow
-from intel.deliver.brief import collect, told_before
+from intel.deliver.brief import LOOKBACK, collect, told_before
 from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
 from intel.deliver.narrative import retell
 from intel.deliver.render import Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
-from intel.deliver.told import line_of, sums_up_the_day, told_briefs
+from intel.deliver.told import line_of, mailed, sums_up_the_day, told_briefs
+from intel.deliver.views import DESKS, Views, tell_views, views_in
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, previous_weekday, utc_at
 from intel.scoring.daily import scored_dates
-from intel.store import get, upsert
+from intel.store import find, get, upsert
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ BriefKind = Literal['premarket', 'close']
 
 LATE_BY = BRIEF_RETRIES[-1] + timedelta(hours=1)
 WAITS_FOR_THE_MODEL_UNTIL = '19:00'
+SUBJECTS_A_REPORT = 8
 
 NARRATIVE_NOTE = 'email: no short headlines from the LLM; the collected texts are used'
 OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'
@@ -66,6 +68,13 @@ def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Sectio
     return {'story_ids': [b.ref for b in events], 'titles': [line_of(b.title, b.tickers) for b in events]}
 
 
+def _views(db: Database, client: LLMClient, start: datetime, now: datetime, result: RoundResult) -> Views:
+    reports = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'created_at': {'$gte': start - LOOKBACK, '$lte': start}},
+                   sort=[('created_at', 1)])
+    return tell_views(db, client, dict.fromkeys(DESKS, start), now, views_in(filter(mailed, reports)),
+                      SUBJECTS_A_REPORT, result)
+
+
 def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LLMClient,
               sender: HtmlSend = send_html_email, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
@@ -82,7 +91,9 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
     heading = f'{_LABEL[kind]} · {day_zh(now)}'
     waits = kind == 'close' and now < utc_at(day, WAITS_FOR_THE_MODEL_UNTIL)
     told = told_before(db, start, now)
-    sections, problem = retell(heading, collect(db, settings, told, start, now), told.headlines, client)
+    events, *others = collect(db, settings, told, start, now)
+    views = _views(db, client, start, now, result)
+    sections, problem = retell(heading, [events, *views.sections, *others], told.headlines, client)
     if problem:
         result.skip(f'{NARRATIVE_NOTE}: {problem}')
     summary = day_summary(db, client, now, result) if sums_up_the_day(mail) and not (waits and problem) else None
@@ -94,5 +105,5 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
     rendered = render(heading, window_zh(start, now), sections, f'brief:{kind}:{day}')
     upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text,
                      **_first_listed(db, earlier, sections)))
-    mail_once(db, mail, rendered, sender, result)
+    mail_once(db, mail.model_copy(update={'views': views.told}), rendered, sender, result)
     return result

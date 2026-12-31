@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -22,29 +23,30 @@ from pymongo.database import Database
 from intel.config import HAIKU, PURPOSES, IntelSettings
 from intel.contracts import utcnow
 from intel.llm import quota
-from intel.llm.base import LlmResult, Outcome, Purpose, T, TokenUsage
+from intel.llm.base import LlmResult, Outcome, Picture, Purpose, T, TokenUsage
 
 log = logging.getLogger(__name__)
 
 EFFORT = {
     'annotate': 'low', 'theme_name': 'medium',
     'theme_assign': 'medium', 'brief': 'medium', 'video_summary': 'medium', 'day_summary': 'medium',
-    'digest': 'low',
+    'digest': 'low', 'views': 'medium',
 }
 MAX_TOKENS = {
     'annotate': 2048, 'theme_name': 4096,
     'theme_assign': 8192, 'brief': 16000, 'video_summary': 16000, 'day_summary': 16000,
-    'digest': 64000,
+    'digest': 64000, 'views': 16000,
 }
 TIMEOUT_S = {
     'annotate': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
-    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0, 'digest': 240.0,
+    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0, 'digest': 240.0, 'views': 90.0,
 }
 
 API_KEY_ENV = 'ANTHROPIC_API_KEY'
 FALLBACK_BETA = 'server-side-fallback-2026-07-01'
 _TRUNCATED = ('max_tokens', 'model_context_window_exceeded')
 REQUEST_OVERHEAD_TOKENS = 64
+PICTURE_TOKENS = 4784
 _REJECTED = (400, 413, 422)
 _NO_CREDITS = ('credit balance is too low', 'reached your specified api usage limits')
 _NO_MESSAGE = (ValueError, AttributeError)
@@ -96,9 +98,15 @@ def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str]:
         return Outcome.FAILED, None, f'invalid output (stop_reason {stop}): {exc.error_count()} errors'
 
 
-def _upper_bound_usage(params: dict) -> TokenUsage:
-    body = json.dumps(params, ensure_ascii=False, default=str).encode()
-    return TokenUsage(input_tokens=len(body) + REQUEST_OVERHEAD_TOKENS,
+def _content(prompt: str, pictures: Sequence[Picture]) -> list[dict]:
+    return [*({'type': 'image', 'source': {'type': 'base64', 'media_type': p.media_type,
+                                           'data': base64.b64encode(p.body).decode()}} for p in pictures),
+            {'type': 'text', 'text': prompt}]
+
+
+def _upper_bound_usage(params: dict, prompt: str, pictures: int) -> TokenUsage:
+    body = json.dumps({**params, 'messages': prompt}, ensure_ascii=False, default=str).encode()
+    return TokenUsage(input_tokens=len(body) + REQUEST_OVERHEAD_TOKENS + pictures * PICTURE_TOKENS,
                       output_tokens=params['max_tokens'])
 
 
@@ -157,22 +165,23 @@ class ClaudeClient:
         if isinstance(exc, (anthropic.RateLimitError, anthropic.OverloadedError)):
             self._backoff.hit(model, now, _retry_after(exc))
 
-    def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
-                 system: str) -> LlmResult[T]:
+    def generate(self, purpose: Purpose, schema: type[T], prompt: str, *, system: str,
+                 pictures: Sequence[Picture] = ()) -> LlmResult[T]:
         now = utcnow()
         blocked = self._gate(purpose, now)
         if blocked:
             return LlmResult(blocked[0], error=blocked[1])
         model = getattr(self._llm.models, purpose)
         params = {'model': model, 'max_tokens': MAX_TOKENS[purpose], 'system': _system(system),
-                  'messages': [{'role': 'user', 'content': prompt}],
+                  'messages': [{'role': 'user', 'content': _content(prompt, pictures)}],
                   'output_config': {'effort': EFFORT[purpose], 'format': _format(schema)}}
         fallback = {} if model == HAIKU else {'betas': [FALLBACK_BETA], 'fallbacks': 'default'}
         try:
             message = self._sdk.beta.messages.create(**params, **fallback, timeout=TIMEOUT_S[purpose])
             used = _usage_by_model(message.usage, model)
         except (anthropic.APIConnectionError, *_NO_MESSAGE) as exc:
-            usd = quota.record(self._db, purpose, model, _upper_bound_usage(params), calls=1, now=now, estimated=True)
+            most = _upper_bound_usage(params, prompt, len(pictures))
+            usd = quota.record(self._db, purpose, model, most, calls=1, now=now, estimated=True)
             outcome, error = _api_failure(exc)
             log.warning('llm %s on %s: %s (booked %.4f USD estimate)', purpose, model, error, usd,
                         exc_info=isinstance(exc, _NO_MESSAGE))

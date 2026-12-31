@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 from collections.abc import Sequence
 from dataclasses import replace
@@ -21,7 +22,7 @@ from intel.store import find, get, insert_new, save_items
 
 from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
-from _mail_kit import ME, OPEN, OTHER, Mailbox, T, annotation, item, mailed, receivers, story
+from _mail_kit import ME, OPEN, OTHER, Mailbox, T, add_lists, annotation, item, mailed, receivers, story
 
 CLOSE, LAST_TRY = datetime(2026, 12, 9, 22, 30), datetime(2026, 12, 10, 0, 0)
 HOUR = timedelta(hours=1)
@@ -310,12 +311,50 @@ class NarrativeTest(unittest.TestCase):
         self.assertEqual(client.requests, [])
 
 
+def views_llm(**kwargs) -> FakeLLM:
+    client = brief_llm(**kwargs)
+    client.generations['views'] = [{'output': {'subjects': [{'subject_zh': '黄金', 'ticker': '', 'note_zh': '', 'views': [
+        {'posts': [1], 'stance': 'bearish', 'text_zh': '下看 3350', 'basis_zh': ''}]}]}}]
+    return client
+
+
 class SendBriefTest(IntelDbTestCase):
     def setUp(self):
         super().setUp()
         insert_new(self.db, [story('a', 3)])
         save_items(self.db, [item(f'x:{n}', 'a', f'who{n}', text='核电<b>升温</b>', tickers=['OKLO']) for n in range(3)])
         mark_scored(self.db, '20261209')
+
+    def view(self):
+        add_lists(self.db, _2='traders')
+        post = item('x:80', author='trader', summary='看空黄金', text='gold down', list_ids=['2'])
+        save_items(self.db, [post, item('x:81', author='trader', at=OPEN - HOUR, summary='旧', text='old').model_copy(
+            update={'list_ids': ['2'], 'ann': annotation('旧').model_copy(update={'annotated_at': OPEN - HOUR})})])
+
+    def test_the_views_of_the_whole_day_follow_the_events(self):
+        self.view()
+        save_items(self.db, [item('yt:v', author='频道', summary='视频', title='视频')])
+        insert_new(self.db, [
+            mailed('close:2026-12-07', OPEN - 40 * HOUR, AlertKind.BRIEF, views={'traders': ['前天']}),
+            mailed('close:2026-12-08', OPEN - 15 * HOUR, AlertKind.BRIEF, views={'traders': ['昨天']}),
+            mailed('premarket:2026-12-09', OPEN, AlertKind.BRIEF, sent_at=OPEN, status='sent', views={'traders': ['盘前']}),
+            mailed('close:2026-12-04', OPEN - 90 * HOUR, AlertKind.BRIEF, views={'traders': ['太早']}),
+            mailed('premarket:2026-12-08', OPEN - 24 * HOUR, AlertKind.BRIEF, status='failed', channels=[], mailed_to=[],
+                   views={'traders': ['没发出']}),
+            mailed('d', OPEN + HOUR, views={'traders': ['整点']})])
+        mailbox, client = Mailbox(), views_llm()
+        self.assertEqual(self.close(mailbox, now=LAST_TRY, client=client).saved, 1)
+        self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],
+                         ['已经发过的：盘前；昨天；前天\n1. 10:00 X 用户：gold down'])
+        self.assertEqual(re.findall('【(.*?)】', mailbox.sent[0][2])[-4:], ['热门事件', '交易员看法', '视频观点', '附：视频要点全文'])
+        self.assertEqual(self.alert().views['traders'], ['黄金 看空（X 用户）下看 3350'])
+
+    def test_a_later_attempt_keeps_the_views_it_told(self):
+        self.view()
+        self.close(Mailbox(ME), client=views_llm(), now=LAST_TRY)
+        self.db.intel_alert.update_one({'ref_id': 'close:2026-12-09'}, {'$set': {'views': {}}})
+        self.close(Mailbox(), client=views_llm(), now=LAST_TRY + timedelta(minutes=5))
+        self.assertEqual([*self.alert().views], ['macro', 'influencers', 'traders'])
 
     def close(self, mailbox, now=CLOSE, to=(ME,), client=None):
         with receivers(*to):

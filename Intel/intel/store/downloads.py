@@ -21,6 +21,10 @@ def is_page(url: str) -> bool:
     return bool(_WANTED[DownloadKind.PAGE].match(url))
 
 
+def is_picture(url: str) -> bool:
+    return bool(_WANTED[DownloadKind.PICTURE].match(url))
+
+
 def due_urls(db: Database, kind: DownloadKind, now: datetime, limit: int) -> list[str]:
     """The addresses in recent items, the newest first, that were never asked for or are to be asked for again."""
     return [row['_id'] for row in db[SPECS[Item].name].aggregate([

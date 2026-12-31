@@ -32,8 +32,15 @@ afterwards. The container's limit is 5.5 GB.
    docker exec miner-intel python -m intel.sources stale-after rss:<slug> 336   # hours, or "default"
    ```
 
-   Feeds of one site that have an interval of their own take turns, one a round; a site that keeps refusing
-   is asked less and less often, down to once an hour.
+   Feeds of one site that have an interval of their own take turns, one a round. Such a feed is asked less and
+   less often while its site refuses it, down to once an hour, and at its own interval again after the first answer.
+
+   The posts of an X list are news unless the list has another desk. The views of `traders`, `macro` and
+   `influencers` get a section each in the hourly mail and the reports, and do not count for the heat of an event:
+
+   ```bash
+   docker exec miner-intel python -m intel.sources desk xlist:<list id> traders   # news, macro, influencers, traders
+   ```
 
 5. **Prune the build cache**: the intel image (onnxruntime, yt-dlp) is large and the Docker VM disk
    has filled up after deploys before (ENOSPC stopped RabbitMQ and Redis). After every deploy:

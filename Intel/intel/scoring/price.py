@@ -79,12 +79,12 @@ def _bar(doc: dict) -> Bar | None:
     return Bar(day, close, volume, _positive(doc.get('stock_splits')) or 0.0)
 
 
-def _stored_date(trade_date: str) -> str:
+def stored_date(trade_date: str) -> str:
     return datetime.strptime(trade_date, '%Y%m%d').strftime('%Y,%m,%d')
 
 
 def _end_of(trade_date: str) -> str:
-    return f'{_stored_date(trade_date)},99'
+    return f'{stored_date(trade_date)},99'
 
 
 def _load(db: Database, symbols: Iterable[str], dates: dict, count: int = 0,
@@ -112,7 +112,7 @@ def load_bars_after(db: Database, symbols: Iterable[str], after: str, count: int
 
 
 def load_span(db: Database, symbols: Iterable[str], first: str, last: str) -> dict[str, list[Bar]]:
-    return _load(db, symbols, {'$gte': _stored_date(first), '$lte': _end_of(last)})
+    return _load(db, symbols, {'$gte': stored_date(first), '$lte': _end_of(last)})
 
 
 def exchange_was_open(db: Database, trade_date: str) -> bool:

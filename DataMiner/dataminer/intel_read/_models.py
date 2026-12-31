@@ -49,7 +49,7 @@ class AnnotationView(View):
 
 class ItemView(View):
     OMITTED: ClassVar[frozenset[str]] = frozenset({
-        'links', 'media', 'list_ids', 'quoted_id', 'retweeted_id', 'reply_to_id',
+        'links', 'media', 'list_ids', 'quoted_id', 'retweeted_id', 'reply_to_id', 'chart_zh',
         'ann_attempts', 'ann_error', 'embedded_at', 'linked_at', 'clustered_at'})
     DERIVED: ClassVar[frozenset[str]] = frozenset({'text_truncated'})
     item_id: str

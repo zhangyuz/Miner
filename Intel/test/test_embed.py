@@ -5,7 +5,7 @@ import numpy as np
 
 from intel.contracts import Item
 from intel.process import embed
-from intel.process.embed import FastEmbedder, embed_pending, item_text
+from intel.process.embed import FastEmbedder, embed_pending, text_to_embed
 from intel.store import find
 
 from _index_kit import DIM, T0, IndexTestCase, make_item
@@ -20,7 +20,7 @@ class ItemTextTest(unittest.TestCase):
                  'Fed holds\nRates unchanged at 4.5%.'),
                 ('rss:2', {'title': 'Fed holds', 'text': 'Fed holds rates'}, 'Fed holds rates')):
             with self.subTest(item_id):
-                self.assertEqual(item_text(make_item(item_id, **fields)), expected)
+                self.assertEqual(text_to_embed(make_item(item_id, **fields)), expected)
 
 
 class FastEmbedderTest(unittest.TestCase):

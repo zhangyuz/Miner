@@ -16,4 +16,4 @@ the 6 points each that the owner chose).
 
 - [x] Tests first, then the code; full suite on Python 3.12 (794 tests).
 - [x] Independent review.
-- [ ] Merge, push, update of miner-intel.
+- [x] Merge, push, update of miner-intel (live since 2026-12-31 15:17 ET).

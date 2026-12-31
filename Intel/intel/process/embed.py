@@ -60,7 +60,7 @@ def _clean(text: str) -> str:
     return _SPACE.sub(' ', _URL.sub(' ', text)).strip()
 
 
-def item_text(item: Item) -> str:
+def text_to_embed(item: Item) -> str:
     body, title = _clean(_RETWEET.sub('', item.text)), _clean(item.title)
     if title and not body.startswith(title):
         body = f'{title}\n{body}' if body else title
@@ -68,7 +68,7 @@ def item_text(item: Item) -> str:
 
 
 def write_vectors(embedder: Embedder, vectors: VectorStore, items: Sequence[Item]) -> int:
-    with_text = [(item, text) for item in items if (text := item_text(item))]
+    with_text = [(item, text) for item in items if (text := text_to_embed(item))]
     if not with_text:
         return 0
     vecs = embedder.embed([text for _, text in with_text])

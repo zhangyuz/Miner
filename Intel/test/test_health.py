@@ -80,6 +80,14 @@ class HealthTest(IntelDbTestCase):
         self.assertEqual(self.subjects(), ['Intel: premarket_brief down'])
         self.assertIn('since its 08:30 New York slot', self.mails[0][1])
 
+    def test_a_summary_missing_on_a_saturday_is_reported_in_that_night(self):
+        friday, sunday = date(2026, 12, 11), date(2026, 12, 13)
+        record_ok(self.db, 'close_report', now=utc_at(friday, '22:30'))
+        self.check(utc_at(sunday, '00:44'))
+        self.assertEqual(self.mails, [])
+        self.check(utc_at(sunday, '00:46'))
+        self.assertEqual(self.subjects(), ['Intel: close_report down'])
+
     def test_a_refused_receiver_is_retried_without_mailing_the_others_again(self):
         record_ok(self.db, 'x', now=T0)
         both = ('a@x.com', 'b@x.com')

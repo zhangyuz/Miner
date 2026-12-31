@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime, timedelta
 from time import monotonic
 
@@ -13,7 +13,7 @@ from intel.config import LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, StageState, alert_id, utcnow
 from intel.llm.quota import spent_this_month
 from intel.mail import mail_each, mail_receivers
-from intel.market_time import new_york, previous_weekday, trade_date, utc_at
+from intel.market_time import new_york, trade_date, utc_at
 from intel.redact import redact_urls
 from intel.store import find, get, insert_new, set_fields
 
@@ -22,6 +22,7 @@ STALE_MINUTES = {
     'discord_posts': 60, 'discord_bot': 30, 'gdelt': 2160, 'theme_metrics': 240, 'video_summaries': 240,
     'video_speech': 240, 'backup': 2160, 'pictures': 240, 'pages': 240, 'listings': 2160}
 DAILY_STALE_AFTER = timedelta(minutes=150)
+WEEKDAYS, EVERY_DAY = range(5), range(7)
 BOT_STAGE, BOT_TOKEN_ENV = 'discord_bot', 'INTEL_DISCORD_BOT_TOKEN'
 
 CHECK_MINUTES = 10
@@ -84,20 +85,20 @@ def _state_lines(state: StageState, now: datetime) -> str:
             f'Last error: {_fmt(state.last_error_at)} {state.last_error}\n')
 
 
-def _last_weekday_slot(now: datetime, hhmm: str) -> datetime:
+def _last_slot(now: datetime, hhmm: str, days: Collection[int]) -> datetime:
     day = new_york(now).date()
-    while day.weekday() >= 5 or utc_at(day, hhmm) + DAILY_STALE_AFTER > now:
-        day = previous_weekday(day)
+    while day.weekday() not in days or utc_at(day, hhmm) + DAILY_STALE_AFTER > now:
+        day -= timedelta(days=1)
     return utc_at(day, hhmm)
 
 
 def _deadlines(settings: IntelSettings, now: datetime) -> dict[str, tuple[datetime, str]]:
-    slots = {'after_close': LAST_EVENING_RUN, 'grade_calls': LAST_EVENING_RUN, 'close_report': LAST_EVENING_RUN,
-             'premarket_brief': settings.cadence.brief_time}
+    slots = {'after_close': (LAST_EVENING_RUN, WEEKDAYS), 'grade_calls': (LAST_EVENING_RUN, WEEKDAYS),
+             'close_report': (LAST_EVENING_RUN, EVERY_DAY), 'premarket_brief': (settings.cadence.brief_time, WEEKDAYS)}
     return {**{name: (now - timedelta(minutes=minutes), f'for more than {minutes} minutes')
                for name, minutes in STALE_MINUTES.items()},
-            **{name: (_last_weekday_slot(now, hhmm), f'since its {hhmm} New York slot')
-               for name, hhmm in slots.items()}}
+            **{name: (_last_slot(now, hhmm, days), f'since its {hhmm} New York slot')
+               for name, (hhmm, days) in slots.items()}}
 
 
 def expect_stages(db: Database, settings: IntelSettings, now: datetime) -> None:

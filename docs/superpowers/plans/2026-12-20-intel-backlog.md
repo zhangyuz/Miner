@@ -50,6 +50,8 @@
 - A page that closes while Redis is away leaves its rooms behind: `BarsManager.unsubscribe` raises at its first call.
 - Redis away when the service starts: no live quotes until the service starts again.
 - One page that stops reading holds up the messages to all pages: `_send` has no time limit.
+- `BarsManager` turns the dot of a code into a dash: `0700.HK` has its history but no live quotes, and `BRK.B` and `BRK-B`
+  are two rooms on one source ticker, so the last page that leaves one of them stops the other.
 
 ## Minors: delivery
 - A digest may come shortly before the close report, whose time depends on the bars. Holding digests back until it is out

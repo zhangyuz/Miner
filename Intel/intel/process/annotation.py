@@ -1,4 +1,3 @@
-"""The API's schema dialect cannot limit string lengths or symbol shapes, so these limits are applied to the answer."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -143,6 +142,7 @@ def chart_text(out: AnnotationOut) -> str:
 
 
 def to_annotation(out: AnnotationOut, *, model: str, now: datetime) -> Annotation:
+    """The API's schema dialect cannot limit string lengths or symbol shapes, so the answer is held to them here."""
     summary = out.summary_zh.strip()[:SUMMARY_MAX]
     if not summary:
         raise ValueError('empty summary_zh')

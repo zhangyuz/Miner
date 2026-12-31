@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from intel.contracts.base import Contract, Stance, StoryId, Symbol, UtcDatetime
+from intel.contracts.base import Contract, StoryId, Symbol, UtcDatetime
 
 Desk = Literal['news', 'macro', 'influencers', 'traders']
 
@@ -38,6 +38,13 @@ class EventType(StrEnum):
     FLOWS = 'flows'
     GEOPOLITICS = 'geopolitics'
     OTHER = 'other'
+
+
+class Stance(StrEnum):
+    BULLISH = 'bullish'
+    BEARISH = 'bearish'
+    NEUTRAL = 'neutral'
+    MIXED = 'mixed'
 
 
 class YoutubeStatus(StrEnum):

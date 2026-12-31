@@ -13,7 +13,8 @@ from intel.contracts import Desk, Item, Stance
 from intel.deliver.desks import DESKS, STANCE_ZH, ViewDesk, sides_zh
 from intel.deliver.posts import distinct
 from intel.deliver.reading import Subject, is_long, read_views
-from intel.deliver.render import Block, Link, Section, clock_et, cut, says_nothing_new
+from intel.deliver.render import Block, Link, Section, clock_et, cut
+from intel.deliver.same_news import says_nothing_new
 from intel.llm.base import LLMClient
 from intel.process.stories import author_key
 from intel.scoring.signals import Signal, signals

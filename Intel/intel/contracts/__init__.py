@@ -1,7 +1,7 @@
-from intel.contracts.base import Contract, Stance, Symbol, UtcDatetime, utcnow
+from intel.contracts.base import Contract, Symbol, UtcDatetime, utcnow
 from intel.contracts.items import (NOT_FINISHED, Annotation, Desk, Download, DownloadKind, EventType, Item, ItemKind,
-                                   Listing, MentionSource, Source, SourceKind, TickerMention, VideoView, XAuthor,
-                                   YoutubeStatus, YoutubeVideo)
+                                   Listing, MentionSource, Source, SourceKind, Stance, TickerMention, VideoView,
+                                   XAuthor, YoutubeStatus, YoutubeVideo)
 from intel.contracts.mails import Alert, AlertKind, AlertUpdate, Brief, alert_id
 from intel.contracts.rounds import LlmUsage, RoundResult, StageState
 from intel.contracts.themes import (LIVE_THEMES, BasketMember, Call, Direction, LineageEvent, Period, Story, Theme,

@@ -8,7 +8,8 @@ from pymongo.database import Database
 
 from intel.contracts import Alert, AlertKind, Brief
 from intel.deliver.mailing import LOG_CHANNEL
-from intel.deliver.render import Block, repeats, tickers_line
+from intel.deliver.render import Block, tickers_line
+from intel.deliver.same_news import repeats
 from intel.store import get
 
 DAY_SUMMARY, TOP_NEWS, HOT_EVENTS = '今日总结', '先看这', '热门事件'

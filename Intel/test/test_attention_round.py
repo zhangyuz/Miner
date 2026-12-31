@@ -5,8 +5,9 @@ from datetime import datetime, timedelta
 from intel.config import DEFAULTS
 from intel.contracts import Period, StageState, Theme, ThemeMetric
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import (HOURLY_KEEP_DAYS, NEW_AUTHOR_DAYS, REFRESH_HOURS, RoundContext,
-                                     run_theme_metrics_round, theme_families)
+from intel.scoring.attention import NEW_AUTHOR_DAYS
+from intel.scoring.hourly import (HOURLY_KEEP_DAYS, REFRESH_HOURS, RoundContext, run_theme_metrics_round,
+                                  theme_families)
 from intel.store import find, set_fields, upsert
 
 from _intel_testdb import IntelDbTestCase

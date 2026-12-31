@@ -18,8 +18,6 @@ NAME_CHARS = 40
 MAX_TICKERS = 12
 MAX_URL_CHARS = 2000
 NOTHING = '没有重要事件。'
-SAME_NEWS_OVERLAP = 0.25
-NOTHING_NEW_OVERLAP = 0.8
 _WEEKDAYS = '一二三四五六日'
 
 _SIDE = re.compile(r'(看多|看空|多空)(?: \d+)?')
@@ -74,27 +72,6 @@ class Rendered:
     subject: str
     text: str
     html: str
-
-
-def _words(text: str) -> set[str]:
-    plain = re.sub(r'https?://\S+', ' ', text.lower())
-    return {*re.findall(r'[a-z0-9]+', plain), *re.findall(r'(?=([\u4e00-\u9fff]{2}))', plain)}
-
-
-def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) -> bool:
-    words = _words(text)
-    return any(words & other and len(words & other) >= overlap * min(len(words), len(other))
-               for other in map(_words, said))
-
-
-def _numbers(text: str) -> set[str]:
-    return {*re.findall(r'\d+(?:[.,]\d+)*', text)}
-
-
-def says_nothing_new(text: str, said: Iterable[str]) -> bool:
-    words, numbers = _words(text), _numbers(text)
-    return any(len(words & _words(other)) >= NOTHING_NEW_OVERLAP * len(words) and numbers <= _numbers(other)
-               for other in said)
 
 
 def cut(value: str, limit: int) -> str:

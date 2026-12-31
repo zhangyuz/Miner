@@ -2,16 +2,23 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
+from datetime import datetime
 
 from intel.contracts import Item, Story
-from intel.deliver.render import TITLE_CHARS, cut, repeats
+from intel.deliver.render import TITLE_CHARS, clock_et, cut
+from intel.deliver.same_news import repeats
 from intel.process.stories import author_key
 
 TICKER_SHARE = 0.25
+REPORT_CHARS = 300
 
 
 def item_text(item: Item) -> str:
     return item.ann.summary_zh if item.ann else item.title or item.text
+
+
+def reports_line(posts: Iterable[Item], now: datetime) -> str:
+    return '；'.join(f'{clock_et(p.published_at, now)} {cut(item_text(p), REPORT_CHARS)}' for p in posts)
 
 
 def distinct(items: Iterable[Item], text: Callable[[Item], str], said: Iterable[str] = ()) -> list[Item]:

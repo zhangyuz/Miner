@@ -12,9 +12,9 @@ from intel.contracts import (LIVE_THEMES, Call, Period, RoundResult, StageState,
                              ThemeStatus, utcnow)
 from intel.market_time import day_of, trade_date, trading_day, utc_at
 from intel.scoring import gdelt_breadth
-from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
-                                     is_reactivated, trend_rows, trend_start, update_hourly)
+from intel.scoring.attention import age_days, attention_fields, attention_trend, floor_hour, is_reactivated, trend_start
 from intel.scoring.calls import decide_calls
+from intel.scoring.hourly import RoundContext, trend_rows, update_hourly
 from intel.scoring.lifecycle import PEAK_LOOKBACK_DAYS, StageInputs, stage_for
 from intel.scoring.price import BENCHMARK, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import DIFFUSION_LAG_DAYS, ScoreInputs, metric_contributions, score_both

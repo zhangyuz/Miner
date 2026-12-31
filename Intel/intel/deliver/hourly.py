@@ -13,10 +13,9 @@ from pydantic import Field
 
 from intel.contracts import EventType, Item
 from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
-from intel.deliver.posts import item_text, shared_tickers
+from intel.deliver.posts import item_text, reports_line, shared_tickers
 from intel.deliver.render import (HEADLINE_CHARS, LINE_CHARS, Block, Link, Section, clock_et, cut, number_zh,
                                   tickers_line)
-from intel.deliver.summary import reports_line
 from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, as_text, headline_of, line_of, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient

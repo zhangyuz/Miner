@@ -2,17 +2,9 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from enum import StrEnum
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
-
-
-class Stance(StrEnum):
-    BULLISH = 'bullish'
-    BEARISH = 'bearish'
-    NEUTRAL = 'neutral'
-    MIXED = 'mixed'
 
 
 def _naive_utc(value: datetime) -> datetime:

@@ -56,7 +56,8 @@ class PostsTest(ViewsTestCase):
 
     def test_new_posts_of_members_about_the_market_are_read(self):
         self.post(1, 'first', minutes=59)
-        self.post(2, 'late but new', late=LATE_BY - 5 * MINUTE)
+        self.post(2, 'late but new', late=LATE_BY + 55 * MINUTE)
+        self.post(22, 'just annotated', minutes=0)
         for n, (left_out, fields) in enumerate((
                 ('told before', {'minutes': 60}), ('annotated later', {'minutes': -1}), ('an old post', {'late': LATE_BY + HOUR}),
                 ('no market', {'ann': {'market_relevant': False}}), ('a repost', {'retweeted_id': 'x:1'}),
@@ -65,7 +66,8 @@ class PostsTest(ViewsTestCase):
         self.post(20, 'by a stranger', author='guest')
         self.post(21, 'so true', quoted_id='x:20')
         self.assertEqual(self.read().splitlines(), [
-            '1. 09:55 Ann：so true', '  引用 X 用户：by a stranger', '2. 09:01 Ann：first', '3. 12-08 22:00 Ann：late but new'])
+            '1. 10:00 Ann：just annotated', '2. 09:55 Ann：so true', '  引用 X 用户：by a stranger', '3. 09:01 Ann：first',
+            '4. 12-08 21:00 Ann：late but new'])
 
     def test_a_fact_the_media_tell_is_left_out_unless_it_comes_with_a_chart(self):
         for n, (text, story, ann) in enumerate((

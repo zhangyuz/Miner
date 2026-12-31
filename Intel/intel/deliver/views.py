@@ -142,6 +142,11 @@ def views_in(mails: Iterable[Alert]) -> dict[Desk, list[str]]:
     return told
 
 
+def _is_new(post: Item, since: datetime, now: datetime) -> bool:
+    return (not post.retweeted_id and post.ann is not None and post.ann.market_relevant
+            and since < post.ann.annotated_at <= now and post.published_at >= since - LATE_BY)
+
+
 def _posts(db: Database, since: Mapping[Desk, datetime], now: datetime) -> dict[Desk, list[Item]]:
     """A list also brings what its members quote and repost: the author of a post nobody refers to is a member."""
     desks, out = desks_of_lists(db), {desk: [] for desk in DESKS}
@@ -152,17 +157,15 @@ def _posts(db: Database, since: Mapping[Desk, datetime], now: datetime) -> dict[
     members = {author_key(r) for r in rows if r.item_id not in cited}
     for post in rows:
         desk = desk_of(post, desks)
-        if (desk in DESKS and author_key(post) in members and not post.retweeted_id and post.ann
-                and post.ann.market_relevant and since[desk] < post.ann.annotated_at <= now
-                and post.published_at >= since[desk] - LATE_BY):
+        if desk in DESKS and author_key(post) in members and _is_new(post, since[desk], now):
             out[desk].append(post)
     return out
 
 
 def _without_news(db: Database, posts: Sequence[Item]) -> list[Item]:
     """A fact with a chart stays: the chart is the author's own."""
-    facts = {p.story_id for p in posts if p.story_id and p.ann.is_fact and not p.ann.chart_zh}
-    reported = {i.story_id for i in find(db, Item, {'story_id': {'$in': [*facts]}, **news_only(db)})}
+    stories = [p.story_id for p in posts if p.story_id]
+    reported = {i.story_id for i in find(db, Item, {'story_id': {'$in': stories}, **news_only(db)})}
     return [p for p in posts if not (p.ann.is_fact and not p.ann.chart_zh and p.story_id in reported)]
 
 

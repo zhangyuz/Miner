@@ -38,6 +38,12 @@ class SignalsTest(IntelDbTestCase):
         self.db.watchlist.insert_one({'_id': 'AAA'})
         self.assertTrue(signals(self.db, ['AAA'], NOW)['AAA'].watched)
 
+    def test_the_fewest_and_the_oldest_bars_of_a_signal(self):
+        self.bars(closes=[80.0] + [100.0] * 19, days=DAYS[-25:-5])
+        got = signals(self.db, ['AAA'], NOW)['AAA']
+        self.assertEqual(got.trade_date, '20261016')
+        self.assertAlmostEqual(got.ema20, 100 - 20 * (19 / 21) ** 19)
+
     def test_bars_that_mislead_are_no_signal(self):
         self.bars('GONE', days=DAYS[:50])
         self.bars('SPLIT', closes=[100.0] * 50 + [50.0] * 10)

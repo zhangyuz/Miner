@@ -105,8 +105,8 @@ class GenerateTest(ClaudeTestCase):
         self.assertEqual(text, {'type': 'text', 'text': 'p'})
         self.assertEqual([(p['type'], p['source']['type'], p['source']['media_type'], base64.b64decode(p['source']['data']))
                           for p in shown], [('image', 'base64', p.media_type, p.body) for p in pictures])
-        most = (2 * claude.PICTURE_TOKENS + 5000) * 0.1 / 1e6 + claude.MAX_TOKENS['annotate'] * 0.5 / 1e6
-        self.assertTrue(0 < got[1].usd < most)
+        least = 2 * claude.PICTURE_TOKENS * 0.1 / 1e6 + claude.MAX_TOKENS['annotate'] * 0.5 / 1e6
+        self.assertTrue(least < got[1].usd < least + 5000 * 0.1 / 1e6, got[1].usd)
 
     def test_haiku_is_asked_without_a_fallback(self):
         self.create.return_value = reply(VERDICT)

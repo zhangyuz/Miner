@@ -25,7 +25,9 @@ reported in time. Causes: a list that was set up anew, a website that publishes 
 
 Risk: ordinary code. Mutation checks on the functions touched.
 
-- [ ] Stories 1 to 4, tests first.
-- [ ] Prompts and answer schemas compared: unchanged.
-- [ ] A mail with real data judged as its reader.
+- [x] Stories 1 to 4, tests first.
+- [x] Prompts and answer schemas compared: unchanged.
+- [x] Story 1 replayed with the 36 mails of 29 to 31 December: 17 of 861 events are late, at most one in a usual mail,
+      12 in the one after the lists were set up anew. That mail drawn and read, on a phone too.
+- [x] Story 3: identical decisions for every five minutes of 78 days, with two settings.
 - [ ] Full suite, independent review, merge, push, update of miner-intel.

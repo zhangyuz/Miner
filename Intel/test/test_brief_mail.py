@@ -468,6 +468,8 @@ class SendBriefTest(IntelDbTestCase):
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
+        insert_new(self.db, [mailed('close:2026-12-09', datetime(2026, 12, 9, 22, 15), AlertKind.BRIEF)])
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
 
     def test_a_report_starts_where_the_last_one_that_reached_somebody_ended(self):
         with receivers(ME):

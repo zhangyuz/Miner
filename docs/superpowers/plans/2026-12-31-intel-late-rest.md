@@ -24,6 +24,8 @@ hot event.
 
 Risk: ordinary code. Mutation checks on the functions touched.
 
-- [ ] Stories 1 to 4, tests first.
-- [ ] Prompts and answer schemas compared: unchanged. The events of the real mails compared, before and after.
+- [x] Stories 1 to 4, tests first.
+- [x] Prompts and answer schemas compared: unchanged. The 1104 events of the 39 real mails compared, before and after: the
+      same events, heat, levels and text for the model; `24 小时 N 家` differs in 18. A late event is compared with at most
+      570 older lines.
 - [ ] Full suite, independent review, merge, push, update of miner-intel.

@@ -36,7 +36,15 @@ Risk: ordinary code. Mutation checks on the functions touched.
       a last run set later than 22:15, which nobody uses.
 - [x] First review: late news could still be lost after a quiet evening and in the second mail after an outage, and a late
       report made an event of the brief hotter. Both corrected, with tests that failed first.
-- [ ] Full suite, independent review, merge, push, update of miner-intel.
+- [x] Full suite (811 tests), second review: approved. miner-intel updated on 31 December, 16:36 New York time.
 
-For the next batch: after hours without service posts are clustered oldest first and annotated newest first, so late posts
-can reach a mail before they are annotated, small talk included.
+## For the next batch
+
+- After hours without service posts are clustered oldest first and annotated newest first, so late posts can reach a mail
+  before they are annotated, small talk included.
+- Late news reaches back three days, but is compared with the mails of one day. An event mailed longer ago is told again
+  when its late report does not join the story of the earlier ones.
+- The line of an event with several outlets names the first report of each outlet, at most four, and so can leave out the
+  one whose time and headline it shows.
+- No test holds the period of 市场热点 in the hourly mail.
+- A card can show `24 小时 2 家` above four sources when two of them were read late.

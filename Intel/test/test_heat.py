@@ -96,7 +96,7 @@ class HotEventsTest(NewsTestCase):
     def test_only_reports_of_facts_with_a_market_angle_count(self):
         self.reported(('a', 70, 71))
         for fields in ({'ann': {'is_fact': False}}, {'ann': {'market_relevant': False}}, {'kind': 'yt'},
-                       {'retweeted_id': 'x:1'}):
+                       {'retweeted_id': 'x:1'}, {'story': None}):
             self.reported(('b', 70, 71), **fields)
         self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
 

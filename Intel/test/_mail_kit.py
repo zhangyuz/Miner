@@ -16,17 +16,17 @@ def receivers(*addresses):
     return mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': ', '.join(addresses)})
 
 
-def annotation(summary: str) -> Annotation:
+def annotation(summary: str, at=T) -> Annotation:
     return Annotation(lang='en', market_relevant=True, event_type='other', stance='neutral', is_fact=True,
-                      breaking_candidate=False, summary_zh=summary, model='fake', annotated_at=T)
+                      breaking_candidate=False, summary_zh=summary, model='fake', annotated_at=at)
 
 
 def item(item_id: str, story: str | None = None, author='a', at=T, *, summary='', text='text', **fields) -> Item:
     kind, source = {'x': ('tweet', 'xlist:1'), 'yt': ('video', 'yt:c'),
                     'rss': ('news', 'rss:feed')}[item_id.split(':')[0]]
     return Item(item_id=item_id, kind=kind, source_key=source, author=author, published_at=at, text=text,
-                story_id=story and f'st_{story:0>12}', ann=annotation(summary) if summary else None,
-                **{'fetched_at': at, 'clustered_at': at, **fields})
+                story_id=story and f'st_{story:0>12}', ann=annotation(summary, at) if summary else None,
+                **{'fetched_at': at, 'clustered_at': at, 'ann_attempts': 0 if summary else 3, **fields})
 
 
 def add_lists(db, **desks: str) -> None:

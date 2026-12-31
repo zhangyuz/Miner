@@ -72,7 +72,7 @@ class HotEventsTest(NewsTestCase):
 
     def test_a_post_that_was_old_when_it_was_fetched_does_not_make_an_event_hotter(self):
         self.reported(*((who, -60, 72) for who in 'abcd'), ('e', 70, 71))
-        self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
+        self.assertEqual(self.measured(), [(1, 1, 5, Level.LOW)])
         event, = hot_events(self.db, SINCE, NOW)
         self.assertEqual(([p.author for p in event.new], [p.author for p in event.in_time]), ([*'abcde'], ['e']))
 
@@ -103,10 +103,12 @@ class HotEventsTest(NewsTestCase):
             self.reported(('b', 70, 71), **fields)
         self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
 
-    def test_a_post_that_is_not_annotated_yet_counts(self):
-        self.reported(('a', 70, 71))
-        self.db.intel_item.update_many({}, {'$set': {'ann': None}})
-        self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
+    def test_a_post_is_told_once_it_is_annotated_or_its_annotation_failed(self):
+        self.reported(('a', 50, 55))
+        for fields, told in (({'ann.annotated_at': SINCE + MINUTE}, 1), ({'ann.annotated_at': NOW + MINUTE}, 0),
+                             ({'ann': None}, 0), ({'clustered_at': SINCE + MINUTE, 'ann_attempts': 1}, 1)):
+            self.db.intel_item.update_many({}, {'$set': fields})
+            self.assertEqual(len(hot_events(self.db, SINCE, NOW)), told, fields)
 
     def test_spread_counts_a_day_and_the_first_new_report_is_named(self):
         self.reported(('a', -20 * 60, -20 * 60 + 5), ('b', -23 * 60, -23 * 60 + 5), ('c', 70, 71), ('d', 80, 81))

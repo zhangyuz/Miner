@@ -1,0 +1,28 @@
+# Intel: the five points left by the late news
+
+**Goal:** late news is neither told twice nor told before it is sorted, and the numbers and sources of a mail fit together.
+
+**Before (`2026-12-31-intel-late-news.md`):** late news reaches back three days but was compared with the mails of one; the
+line of an event could leave out the report it tells; after hours without service posts came into a mail before their
+annotation, small talk included; a card could show `24 小时 2 家` above four sources; no test held the period of 市场热点.
+
+**In production (39 hourly mails, 29 to 31 December, read-only):** 31 late events in 10 mails, 4 of them over a day old. No
+post was told before its annotation and no card contradicted itself: both need hours without service, or a late report of a
+hot event.
+
+## Stories
+
+1. **A late event is compared with every mail since the day before its first report.** The other events are compared as
+   before, with the mails since a day before the last one. No further request to the model.
+2. **A post is told when it is clustered and annotated.** One that still waits for its annotation comes with the next mail
+   after it. One whose annotation failed is told in its own words, as before.
+3. **Numbers and sources fit together.** The line of an event with several outlets names first the report whose time and
+   headline it shows. `24 小时 N 家` and the sums of likes count every report of the day, also those read late; heat, speed
+   and level still do not.
+4. **The period of 市场热点 is held by a test.**
+
+Risk: ordinary code. Mutation checks on the functions touched.
+
+- [ ] Stories 1 to 4, tests first.
+- [ ] Prompts and answer schemas compared: unchanged. The events of the real mails compared, before and after.
+- [ ] Full suite, independent review, merge, push, update of miner-intel.

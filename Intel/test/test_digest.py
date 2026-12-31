@@ -258,7 +258,9 @@ class WhatTest(DigestTestCase):
 
     def test_news_that_was_read_late_has_a_place_of_its_own(self):
         self.mailed()
-        self.late_news('早已知道', 'early', hours=3, story_id=self.news('刚发生'))
+        story = self.news('刚发生', 'early', at=NOW - 50 * MINUTE)
+        self.late_news('早已知道', hours=3, story_id=story)
+        self.news('又说了', 'early', story_id=story, url='https://x.example.com/1')
         self.late_news('停电', 'a', 'b', hours=5, tickers=['XOM'], url='https://x.example.com/2')
         self.late_news('夜里又说', hours=18, story_id=self.late_news('昨晚', hours=20))
         self.late_news('听过', hours=6)
@@ -266,7 +268,7 @@ class WhatTest(DigestTestCase):
                            line('昨晚的事', 4, points_zh=['18:00 开始'], category='宏观'), line('听过的事', 3, news='已说过')))
         listed = self.text().split('按类别\n', 1)[1]
         self.assertEqual(listed.split('【今日总结】')[0].splitlines(), [
-            '商品', '- 13:55 刚发生的事：早有传闻。 · X 用户 · X 用户', '',
+            '商品', '- 13:55 刚发生的事：早有传闻。 · X 用户 https://x.example.com/1 · X 用户', '',
             '【迟到的消息 2】发布两小时以后才读到，按类别', '宏观', '- 12-08 18:00 昨晚的事 · X 用户', '  · 18:00 开始',
             '公司', '- 09:00 大停电：已经恢复。 $XOM · 1 小时 2 家 · X 用户 https://x.example.com/2'
             ' · X 用户 https://x.example.com/2', ''])
@@ -380,10 +382,11 @@ class WhatTest(DigestTestCase):
             self.mailed(NOW - n * HOUR, ref=f'd{n}', body=f'速递{n}' + '长' * (TOLD_CHARS - 100))
         self.told_in_a_report(Section(HOT_EVENTS, (Block('日报'),)))
         self.news('降息')
-        client = llm(line('央行降息', 1, told_line=1, news='新进展'))
+        self.embedder.fail = RuntimeError('no vectors')
+        client = llm(line('央行降息', 1, told_line=2, news='新进展'))
         self.run_round(client)
         told = client.requests[0][1]
-        self.assertEqual([part in told for part in ('日报', '#1 速递1', '速递2')], [True, True, False])
+        self.assertEqual([part in told for part in ('日报', '#2 速递1', '速递2')], [True, True, False])
         self.assertIn('\t速递1', max(find(self.db, Alert, {}), key=lambda a: a.created_at).verdicts[0])
 
     def test_only_the_news_of_a_report_counts_as_told(self):
@@ -402,9 +405,9 @@ class WhatTest(DigestTestCase):
         self.assertEqual(told.splitlines(), [
             '#1 油价跌', '#2 停火', '#3 风险下降', '#4 地震', '#5 $TSM 大涨', '#6 洪水'])
 
-    def read(self, client=None) -> tuple[str, list[str]]:
+    def read(self, client=None, now=NOW) -> tuple[str, list[str]]:
         client = client or llm()
-        self.run_round(client)
+        self.run_round(client, now)
         lines = client.requests[0][1].splitlines()
         return ('\n'.join(text.strip() for text in lines if text.lstrip().startswith('#')),
                 [text for text in lines if re.match(r'\d+\. ', text)])
@@ -597,6 +600,26 @@ class WhatTest(DigestTestCase):
         self.run_round(now=now)
         self.assertIn('12月8日 周二 18:00 至今天 06:00（美东时间）', self.text())
         self.assertIn('- 12-08 19:00 布油涨4%', self.text())
+
+    def test_a_late_event_is_compared_with_the_mails_since_the_day_before_it(self):
+        self.mailed()
+        for hours, name in ((26, '昨天'), (71, '当天'), (75, '太早')):
+            self.mailed(NOW - hours * HOUR, ref=name, body=f'{name}说过降息')
+        self.news('降息', 'a', 'b')
+        self.assertEqual(self.read()[0], '')
+        self.late_news('降息五十点', hours=50, now=NOW + HOUR)
+        self.news('降息', 'c', at=NOW + 50 * MINUTE)
+        self.assertEqual(self.read(now=NOW + HOUR)[0].splitlines(),
+                         ['#3 布油涨4%', '#1 当天说过降息', '#2 昨天说过降息', '#3 布油涨4%'])
+
+    def test_the_hot_spots_count_from_the_last_hourly_mail(self):
+        add_lists(self.db, _1='news', _2='traders')
+        self.mailed()
+        self.news('降息', list_ids=['1'])
+        for author, minutes in (('a', 5), ('b', 5), ('c', 90)):
+            self.news('订单', author, at=NOW - minutes * MINUTE, list_ids=['2'], tickers=['NVDA'])
+        self.run_round()
+        self.assertIn('3 人 NVDA $NVDA · 本时段 2 人', self.text())
 
     def test_the_model_knows_what_was_mailed_within_a_day_before_the_last_mail(self):
         self.mailed()

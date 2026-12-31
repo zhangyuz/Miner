@@ -416,6 +416,10 @@ class WhatTest(DigestTestCase):
             '1. 2 家：13:57 油价涨；13:57 油价涨',
             '2. 2 家 $CVX $XOM：13:51 有了进展。之前：13:00 也知道；12:59 已经知道；12:58 更早', '3. 1 家：12:58 刚读到'])
 
+    def test_the_model_reads_the_longest_summary_to_its_end(self):
+        self.news('长' * 278 + '结论')
+        self.assertIn('长结论', self.read()[1][0])
+
     def test_under_each_event_stand_the_lines_most_like_it(self):
         told = ['停火 谈判 $XOM\t双方 会面', '油价 大涨', *(f'别的 {n}' for n in range(MAX_ALIKE))]
         self.mailed(body='\n'.join(told))

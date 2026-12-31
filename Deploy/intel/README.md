@@ -36,7 +36,8 @@ afterwards. The container's limit is 5.5 GB.
    less often while its site refuses it, down to once an hour, and at its own interval again after the first answer.
 
    The posts of an X list are news unless the list has another desk. The views of `traders`, `macro` and
-   `influencers` get a section each in the hourly mail and the reports, and do not count for the heat of an event:
+   `influencers` get a section each in every mail and are counted together in 市场热点; they do not count for the heat
+   of an event. A list keeps its desk after it is turned off:
 
    ```bash
    docker exec miner-intel python -m intel.sources desk xlist:<list id> traders   # news, macro, influencers, traders

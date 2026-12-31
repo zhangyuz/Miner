@@ -31,11 +31,11 @@ class RenderTest(unittest.TestCase):
         page = render.render('h', 'm', [
             *(Section(level, (entry(f'{level}卡', why='一句话', meta='宏观', points=('要点',)),), cards=level)
               for level in ('热门', '升温')),
-            Section('其他', (entry('一', label='10:32', group='宏观'), entry('二', label='10:31', group='宏观'),
+            Section('其他', (entry('一', label='10:32', group='宏观', why='零'), entry('二', label='10:31', group='宏观'),
                            entry('三', label='10:30', group='公司')), lines=True)], 'ref').html
         shown = [page.index(part) for part in (
             tpl.CARDS['热门'], '热门卡', '>XOM<', '一句话', '要点', '宏观', '>CNN<', tpl.CARDS['升温'], '升温卡', '其他',
-            '10:32', '一 ', '10:31', '二 ', '公司', '10:30', '三 ')]
+            '10:32', '<b>一</b> 零', '10:31', '二 ', '公司', '10:30', '三 ')]
         self.assertEqual(shown, sorted(shown))
         self.assertEqual((page.count('>宏观<'), page.count('>公司<'), page.count('>CNN<')), (3, 1, 5))
 
@@ -98,11 +98,19 @@ class RenderTest(unittest.TestCase):
                               for n in range(9)) for name in ('card', 'line'))
         sections = [Section('热门', tuple(replace(b, points=('要点',) * 2) for b in cards), cards='热门'),
                     Section('其他', lines, lines=True), Section('总结', (Block('盒'),), boxed=True)]
-        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 1)), (7_100, (9, 9, 9, 0, 18, 1)), (0, (9, 9, 0, 0, 0, 1))):
+        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 1)), (6_700, (9, 9, 9, 0, 18, 1)), (0, (9, 9, 0, 0, 0, 1))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (
                     r'card\d', r'line\d', 'https://card', 'https://line', '要点', '盒')), kept)
+
+    def test_the_links_of_the_last_lines_go_first(self):
+        sections = [Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),))
+                                        for n in range(9)), lines=True) for name in ('one', 'two')]
+        for limit, kept in ((99_000, (9, 9)), (3_300, (9, 0)), (0, (0, 0))):
+            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
+                text = render.render('h', 'm', sections, 'ref').text
+                self.assertEqual((text.count('https://one'), text.count('https://two')), kept)
 
     def test_a_long_mail_loses_what_matters_least_first(self):
         def blocks(name, points=0):
@@ -111,7 +119,7 @@ class RenderTest(unittest.TestCase):
                     Section('主题', blocks('主题', 8), columns=('主题',)), Section('附', blocks('视频', 8))]
         for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (37_000, (4, 4, 8, 4, 32, 8)),
                             (32_000, (4, 4, 8, 4, 32, 0)), (25_000, (4, 4, 8, 4, 16, 0)),
-                            (8_000, (4, 4, 8, 0, 0, 0)), (6_000, (4, 4, 4, 0, 0, 0)), (0, (4, 0, 0, 0, 0, 0))):
+                            (8_400, (4, 4, 8, 0, 0, 0)), (6_000, (4, 4, 4, 0, 0, 0)), (0, (4, 0, 0, 0, 0, 0))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (

@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-import logging
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from datetime import datetime
+from functools import partial
 
 from pydantic import Field
 from pymongo.database import Database
 
 from intel.contracts import Item, ItemKind, RoundResult
 from intel.deliver.brief import item_text
+from intel.deliver.optional import optional
 from intel.deliver.render import Block, Section, clock_et, cut
 from intel.deliver.told import DAY_SUMMARY
 from intel.llm.ask import ask
@@ -18,8 +19,6 @@ from intel.market_time import new_york, utc_at
 from intel.process.stories import author_key
 from intel.sources import news_only
 from intel.store import find
-
-log = logging.getLogger(__name__)
 
 MAX_TOPICS = 8
 MAX_POINTS = 6
@@ -86,11 +85,5 @@ def _summarise(db: Database, client: LLMClient, now: datetime) -> Section | None
     return Section(DAY_SUMMARY, told, note, boxed=True) if told else None
 
 
-def day_summary(db: Database, client: LLMClient, now: datetime, result: RoundResult | None = None) -> Section | None:
-    try:
-        return _summarise(db, client, now)
-    except Exception as error:  # pylint: disable=broad-exception-caught
-        log.exception(NO_SUMMARY_NOTE)
-        if result:
-            result.skip(f'{NO_SUMMARY_NOTE}: {error}')
-        return None
+def day_summary(db: Database, client: LLMClient, now: datetime, result: RoundResult) -> Section | None:
+    return optional(partial(_summarise, db, client, now), NO_SUMMARY_NOTE, result)

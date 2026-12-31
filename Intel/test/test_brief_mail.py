@@ -313,7 +313,7 @@ class NarrativeTest(unittest.TestCase):
 
 def views_llm(**kwargs) -> FakeLLM:
     client = brief_llm(**kwargs)
-    client.generations['views'] = [{'output': {'subjects': [{'subject_zh': '黄金', 'ticker': '', 'note_zh': '', 'views': [
+    client.generations['views'] = [{'output': {'left_out': [], 'subjects': [{'subject_zh': '黄金', 'ticker': '', 'note_zh': '', 'views': [
         {'posts': [1], 'stance': 'bearish', 'text_zh': '下看 3350', 'basis_zh': ''}]}]}}]
     return client
 
@@ -354,7 +354,7 @@ class SendBriefTest(IntelDbTestCase):
         self.close(Mailbox(ME), client=views_llm(), now=LAST_TRY)
         self.db.intel_alert.update_one({'ref_id': 'close:2026-12-09'}, {'$set': {'views': {}}})
         self.close(Mailbox(), client=views_llm(), now=LAST_TRY + timedelta(minutes=5))
-        self.assertEqual([*self.alert().views], ['macro', 'influencers', 'traders'])
+        self.assertEqual([*self.alert().views], ['traders', 'macro', 'influencers'])
 
     def close(self, mailbox, now=CLOSE, to=(ME,), client=None):
         with receivers(*to):

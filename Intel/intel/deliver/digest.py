@@ -10,11 +10,11 @@ from intel.config import BRIEF_RETRIES, DAY_SUMMARY_TIME, LAST_EVENING_RUN, Inte
 from intel.contracts import Alert, AlertKind, RoundResult, alert_id, utcnow
 from intel.deliver.heat import HotEvent, Level, hot_events, outlets
 from intel.deliver.hourly import Entry, entry_sections, repeated_note, write_entries
+from intel.deliver.lists import last_told, tell_lists, views_in
 from intel.deliver.mailing import HtmlSend, deliver
 from intel.deliver.render import Rendered, Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
 from intel.deliver.told import NEWS_MAILS, all_told, mailed
-from intel.deliver.views import last_told, tell_views, views_in
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, trading_day
 from intel.process.alike import Headlines
@@ -26,7 +26,6 @@ CLOSE_REPORT_AROUND = time(20, 45)
 AWAKE = range(6, 23)
 HOURS_A_MAIL_WITHOUT_TRADING = 2
 TOLD_WITHIN = timedelta(hours=24)
-SUBJECTS_AN_HOUR = 4
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
 
@@ -63,11 +62,10 @@ def _worth_a_mail(events: Sequence[HotEvent], now: datetime) -> bool:
     return any(new_york(now).hour in AWAKE or e.level is Level.HOT for e in events)
 
 
-def _rendered(db: Database, client: LLMClient, entries: Sequence[Entry], told: int, views: Sequence[Section],
-              result: RoundResult) -> Rendered:
+def _rendered(db: Database, entries: Sequence[Entry], told: int, others: Sequence[Section | None]) -> Rendered:
     now, since = entries[0].event.now, entries[0].event.since
     posts = [p for e in entries for p in e.event.new]
-    sections = [*entry_sections(entries, author_names(db, posts)), *views, day_summary(db, client, now, result)]
+    sections = [*entry_sections(entries, author_names(db, posts)), *others]
     meta = f'{window_zh(since, now)} · {told} 个事件 · {outlets(posts)} 家来源'
     return render(f'新闻速递 · {day_zh(now)} {new_york(now):%H:%M}', meta, list(filter(None, sections)),
                   f'digest:{new_york(now):%Y-%m-%d %H:%M}', note=repeated_note(entries))
@@ -96,8 +94,9 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, h
         set_fields(db, Alert, {'alert_id': digest.alert_id}, status='failed',
                    last_error=NOTHING if entries else NO_TEXT_NOTE)
         return result
-    views = tell_views(db, client, last_told(mails, start), now, views_in(mails), SUBJECTS_AN_HOUR, result)
+    summary = day_summary(db, client, now, result)
+    lists = tell_lists(db, client, last_told(mails, start), now, views_in(mails), result)
     set_fields(db, Alert, {'alert_id': digest.alert_id}, body='\n'.join(e.told for e in entries if e.shown),
-               views=views.told)
-    deliver(db, digest, _rendered(db, client, entries, len(news), views.sections, result), sender, result)
+               views=lists.told)
+    deliver(db, digest, _rendered(db, entries, len(news), [*lists.sections, summary]), sender, result)
     return result

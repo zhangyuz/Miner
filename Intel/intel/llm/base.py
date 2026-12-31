@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from intel.config import PURPOSES
 
 Purpose = Literal['annotate', 'theme_name', 'theme_assign', 'brief',
-                  'video_summary', 'day_summary', 'digest', 'views']
+                  'video_summary', 'day_summary', 'digest', 'views', 'hot_spots']
 assert set(get_args(Purpose)) == set(PURPOSES), 'Purpose literal out of sync with LlmModels'
 
 T = TypeVar('T', bound=BaseModel)

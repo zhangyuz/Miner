@@ -154,14 +154,16 @@ def _groups(blocks: Iterable[Block]) -> list[tuple[str, list[Block]]]:
 
 
 def _line_text(block: Block) -> str:
-    about = ' '.join(filter(None, [block.label, block.title, tickers_line(block.tickers)]))
+    said = '：'.join(filter(None, [block.title, block.why]))
+    about = ' '.join(filter(None, [block.label, said, tickers_line(block.tickers)]))
     return ' · '.join([f'- {about}', *_origin(block)])
 
 
 def section_text(section: Section) -> list[str]:
     heading = [f'【{section.heading}】{section.note}'] if section.heading else []
     if section.lines:
-        blocks = [line for group, members in _groups(section.blocks) for line in [group, *map(_line_text, members)]]
+        blocks = [line for group, members in _groups(section.blocks)
+                  for line in [*filter(None, [group]), *map(_line_text, members)]]
     else:
         blocks = [line for n, block in enumerate(section.blocks, 1)
                   for line in block_text(block, f'{n}. ' if section.numbered else '- ', section.columns)]
@@ -175,7 +177,8 @@ def _tag(name: str, style: str, content: str) -> str:
 
 def _link(text: str, url: str, style: str = tpl.LINK) -> str:
     text = html.escape(text)
-    return f'<a href="{html.escape(url)}" style="{style}">{text}</a>' if url else text
+    look = f' style="{style}"' if style else ''
+    return f'<a href="{html.escape(url)}"{look}>{text}</a>' if url else text
 
 
 def _rows_html(rows: Sequence[tuple[str, str]]) -> str:
@@ -192,12 +195,12 @@ def _points_html(block: Block) -> str:
     return _tag('ul', tpl.POINTS, ''.join(f'<li>{html.escape(p)}</li>' for p in block.points))
 
 
-def _links(block: Block) -> list[str]:
-    return [_link(s.name, s.url) for s in block.sources]
+def _links(block: Block, style: str = tpl.LINK) -> list[str]:
+    return [_link(s.name, s.url, style) for s in block.sources]
 
 
-def _origin_html(block: Block) -> str:
-    return ' · '.join(filter(None, [html.escape(block.meta), *_links(block)]))
+def _origin_html(block: Block, style: str = tpl.LINK) -> str:
+    return ' · '.join(filter(None, [html.escape(block.meta), *_links(block, style)]))
 
 
 def _block_html(block: Block) -> str:
@@ -217,9 +220,10 @@ def _card_html(block: Block, style: str) -> str:
 
 def _lines_html(blocks: Iterable[Block]) -> str:
     def row(block: Block) -> str:
-        origin = _tag('span', tpl.LINE_SOURCE, _origin_html(block))
-        return (f'<tr>{_tag("td", tpl.LINE_TIME, html.escape(block.label))}'
-                f'{_tag("td", tpl.LINE, f"{html.escape(block.title)} {_chips(block)} {origin}")}</tr>')
+        title, why = html.escape(block.title), html.escape(block.why)
+        return (f'<tr><td class="time">{html.escape(block.label)}</td><td class="line">'
+                f'{f"<b>{title}</b> {why}" if why else title} {_chips(block)} '
+                f'<small>{_origin_html(block, style="")}</small></td></tr>')
     return ''.join(_tag('div', tpl.GROUP, html.escape(group)) + _tag('table', tpl.TABLE, ''.join(map(row, members)))
                    for group, members in _groups(blocks))
 
@@ -287,7 +291,10 @@ def _shorter(sections: Sequence[Section]) -> list[Section]:
         due = [s for s in sections if _importance(s) == importance and not s.boxed]
         explained = any(b.points for s in due for b in s.blocks)
         shorter = [_with_less(s, explained) if s in due else s for s in sections]
-        if shorter != list(sections):
+        changed = [n for n, (less, s) in enumerate(zip(shorter, sections)) if less != s]
+        if changed and importance == 1 and not explained:
+            return [*sections[:changed[-1]], shorter[changed[-1]], *sections[changed[-1] + 1:]]
+        if changed:
             return shorter
     return list(sections)
 

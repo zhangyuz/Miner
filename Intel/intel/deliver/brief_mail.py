@@ -11,12 +11,13 @@ from pymongo.database import Database
 from intel.config import BRIEF_RETRIES, DAY_SUMMARY_TIME, LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcnow
 from intel.deliver.brief import LOOKBACK, collect, told_before
+from intel.deliver.desks import DESKS
+from intel.deliver.lists import Lists, tell_lists, views_in
 from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
 from intel.deliver.narrative import retell
 from intel.deliver.render import Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
-from intel.deliver.told import line_of, mailed, sums_up_the_day, told_briefs
-from intel.deliver.views import DESKS, Views, tell_views, views_in
+from intel.deliver.told import HOT_EVENTS, line_of, mailed, sums_up_the_day, told_briefs
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, trading_day, utc_at
 from intel.scoring.daily import scored_dates
@@ -28,7 +29,6 @@ BriefKind = Literal['premarket', 'close']
 
 LATE_BY = BRIEF_RETRIES[-1] + timedelta(hours=1)
 WAITS_FOR_THE_MODEL_UNTIL = '19:00'
-SUBJECTS_A_REPORT = 8
 
 NARRATIVE_NOTE = 'email: no short headlines from the LLM; the collected texts are used'
 OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'
@@ -76,11 +76,16 @@ def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Sectio
     return {'story_ids': [b.ref for b in events], 'titles': [line_of(b.title, b.tickers) for b in events]}
 
 
-def _views(db: Database, client: LLMClient, start: datetime, now: datetime, result: RoundResult) -> Views:
+def _lists(db: Database, client: LLMClient, start: datetime, now: datetime, result: RoundResult) -> Lists:
     reports = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'created_at': {'$gte': start - LOOKBACK, '$lte': start}},
                    sort=[('created_at', 1)])
-    return tell_views(db, client, dict.fromkeys(DESKS, start), now, views_in(filter(mailed, reports)),
-                      SUBJECTS_A_REPORT, result)
+    return tell_lists(db, client, dict.fromkeys(DESKS, start), now, views_in(filter(mailed, reports)), result)
+
+
+def _in_order(summary: Section | None, sections: Sequence[Section], lists: Lists) -> list[Section]:
+    first = [summary, *(s for s in sections if not s.boxed)] if summary else [*sections]
+    after_events = 1 + next(n for n, s in enumerate(first) if s.heading == HOT_EVENTS)
+    return [*first[:after_events], *lists.sections, *first[after_events:]]
 
 
 def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LLMClient,
@@ -99,20 +104,21 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
     start = window_start(kind, db, settings, day)
     heading = f'{_LABEL[kind] if trading_day(day) else NO_TRADING_LABEL} · {day_zh(now)}'
     waits = kind == 'close' and now < utc_at(day, WAITS_FOR_THE_MODEL_UNTIL)
-    told = told_before(db, start, now)
-    events, *others = collect(db, settings, told, start, now)
-    views = _views(db, client, start, now, result)
-    sections, problem = retell(heading, [events, *views.sections, *others], told.headlines, client)
-    if problem:
-        result.skip(f'{NARRATIVE_NOTE}: {problem}')
-    summary = day_summary(db, client, now, result) if sums_up_the_day(mail) and not (waits and problem) else None
+    told, summary, sections, lists = told_before(db, start, now), None, [], Lists()
+    if sums_up_the_day(mail):
+        summary = day_summary(db, client, now, result)
+    if not (waits and result.skipped):
+        sections, problem = retell(heading, collect(db, settings, told, start, now), told.headlines, client)
+        if problem:
+            result.skip(f'{NARRATIVE_NOTE}: {problem}')
+    if not (waits and result.skipped):
+        lists = _lists(db, client, start, now, result)
     if waits and result.skipped:
         log.warning('the close report waits for the model: %s', result.skipped)
         return RoundResult()
-    if summary:
-        sections = [summary, *(s for s in sections if not s.boxed)]
+    sections = _in_order(summary, sections, lists)
     rendered = render(heading, window_zh(start, now), sections, f'brief:{kind}:{day}')
     upsert(db, Brief(kind=kind, day=day.isoformat(), created_at=now, subject=rendered.subject, text=rendered.text,
                      **_first_listed(db, earlier, sections)))
-    mail_once(db, mail.model_copy(update={'views': views.told}), rendered, sender, result)
+    mail_once(db, mail.model_copy(update={'views': lists.told}), rendered, sender, result)
     return result

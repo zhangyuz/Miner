@@ -571,7 +571,7 @@ class WhatTest(DigestTestCase):
         for minutes, author, lists in ((125, 'early', '2'), (115, 'trader', '2'), (5, 'wire', '1')):
             self.news('NVDA 突破', author, at=NOW - minutes * MINUTE, list_ids=[lists])
         client = llm()
-        client.generations['views'] = [{'output': {'subjects': [{'subject_zh': '英伟达', 'ticker': '', 'note_zh': '', 'views': [
+        client.generations['views'] = [{'output': {'left_out': [], 'subjects': [{'subject_zh': '英伟达', 'ticker': '', 'note_zh': '', 'views': [
             {'posts': [1], 'stance': 'bullish', 'text_zh': '站上 180', 'basis_zh': ''}]}]}}]
         self.assertEqual(self.run_round(client).skipped, [])
         self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],

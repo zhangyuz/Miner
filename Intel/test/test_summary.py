@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 from intel.config import DEFAULTS
-from intel.contracts import Annotation, Item, Story
+from intel.contracts import Annotation, Item, RoundResult, Story
 from intel.deliver.brief_mail import run_brief
 from intel.deliver.render import Block, Section
 from intel.deliver.summary import MAX_POINTS, MAX_TOPICS, NO_SUMMARY_NOTE, POINT_CHARS, STORY_CHARS, day_summary
@@ -54,7 +54,7 @@ class NewsTestCase(IntelDbTestCase):
 class CollectTest(NewsTestCase):
     def told(self, now=NOW) -> str:
         client = llm()
-        day_summary(self.db, client, now)
+        day_summary(self.db, client, now, RoundResult())
         return client.requests[0][1] if client.requests else ''
 
     def test_the_model_reads_the_factual_news_since_midnight_in_new_york(self):
@@ -117,7 +117,7 @@ class CollectTest(NewsTestCase):
 class SectionTest(NewsTestCase):
     def test_the_section_names_the_time_it_covers(self):
         self.news('降息')
-        self.assertEqual(day_summary(self.db, llm(), NOW), Section(
+        self.assertEqual(day_summary(self.db, llm(), NOW, RoundResult()), Section(
             '今日总结', (Block('宏观', points=('美联储紧急降息50基点', '十年期美债跌至4%')),
                      Block('芯片', points=('英伟达下跌',))),
             '12月9日 00:00–17:30（美东时间）', boxed=True))
@@ -126,24 +126,24 @@ class SectionTest(NewsTestCase):
         self.news('降息')
         topics = [{'topic_zh': ' ', 'points_zh': ['x']}, {'topic_zh': 'x', 'points_zh': [' ']},
                   *[{'topic_zh': '长' * 90, 'points_zh': [' ', *['长' * 900] * 9]}] * 20]
-        blocks = day_summary(self.db, llm({'topics': topics}), NOW).blocks
+        blocks = day_summary(self.db, llm({'topics': topics}), NOW, RoundResult()).blocks
         self.assertEqual([len(b.points) for b in blocks], [MAX_POINTS] * MAX_TOPICS)
         self.assertEqual({(len(b.title), *map(len, b.points)) for b in blocks}, {(12, *[POINT_CHARS] * MAX_POINTS)})
 
     def test_facts_joined_by_a_semicolon_become_points_of_their_own(self):
         self.news('降息')
         joined = {'topic_zh': '地缘', 'points_zh': ['停火；换俘。', '总统称“结束了。不再打”']}
-        self.assertEqual(day_summary(self.db, llm({'topics': [joined]}), NOW).blocks,
+        self.assertEqual(day_summary(self.db, llm({'topics': [joined]}), NOW, RoundResult()).blocks,
                          (Block('地缘', points=('停火', '换俘', '总统称“结束了。不再打”')),))
 
     def test_without_news_or_without_an_answer_there_is_no_section(self):
         client = llm()
-        self.assertIsNone(day_summary(self.db, client, NOW))
+        self.assertIsNone(day_summary(self.db, client, NOW, RoundResult()))
         self.assertEqual(client.requests, [])
         self.news('降息')
         broken = mock.Mock(generate=mock.Mock(side_effect=RuntimeError('sdk bug')))
         for client in (llm(available=False), llm(refuse=['day_summary']), llm({'topics': []}), broken):
-            self.assertIsNone(day_summary(self.db, client, NOW))
+            self.assertIsNone(day_summary(self.db, client, NOW, RoundResult()))
 
 
 @mock.patch.dict(os.environ, {'INTEL_MAIL_RECEIVERS': 'me@example.com'})
@@ -156,7 +156,7 @@ class MailTest(NewsTestCase):
         return mailbox.call_args.args[1] if mailbox.called else ''
 
     def test_a_report_that_waits_for_one_part_does_not_ask_for_the_next(self):
-        for missing, asked in (('brief', ['brief']), ('day_summary', ['brief', 'day_summary'])):
+        for missing, asked in (('day_summary', ['day_summary']), ('brief', ['day_summary', 'brief'])):
             client = llm(refuse=[missing])
             self.assertEqual((self.brief('close', client), self.skipped), ('', []))
             self.assertEqual([purpose for purpose, _ in client.requests], asked)

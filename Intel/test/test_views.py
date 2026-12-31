@@ -5,9 +5,14 @@ import unittest
 from datetime import date, timedelta
 from unittest import mock
 
-from intel.contracts import Alert, RoundResult, XAuthor
+from celery.exceptions import SoftTimeLimitExceeded
+
+from intel.contracts import Alert, AlertUpdate, RoundResult, XAuthor
+from intel.deliver.desks import DESKS
+from intel.deliver.lists import LATE_BY, NO_VIEWS_NOTE, last_told, tell_lists, views_in
+from intel.deliver.reading import LONG_POST_CHARS, POSTS_A_REQUEST
 from intel.deliver.render import Block, Link, section_text
-from intel.deliver.views import DESKS, LATE_BY, LONG_POST_CHARS, NOT_TOLD_NOTE, last_told, tell_views, views_in
+from intel.llm.ask import PROMPT_CHARS
 from intel.store import insert_new, save_items, upsert
 
 from _fake_llm import FakeLLM
@@ -28,8 +33,12 @@ def subject(name: str, *views: dict, ticker='', note='') -> dict:
     return {'subject_zh': name, 'ticker': ticker, 'views': [*(views or [view(1)])], 'note_zh': note}
 
 
-def llm(*subjects: dict, **options) -> FakeLLM:
-    return FakeLLM({'generate': {'views': [{'match': '', 'output': {'subjects': [*subjects]}}]}}, **options)
+def answer(*subjects: dict, left_out=(), match='') -> dict:
+    return {'match': match, 'output': {'subjects': [*subjects], 'left_out': [*left_out]}}
+
+
+def llm(*subjects: dict, left_out=(), **options) -> FakeLLM:
+    return FakeLLM({'generate': {'views': [answer(*subjects, left_out=left_out)]}}, **options)
 
 
 class ViewsTestCase(IntelDbTestCase):
@@ -45,23 +54,23 @@ class ViewsTestCase(IntelDbTestCase):
         save_items(self.db, [item(f'x:{n}', author=author, at=at - late, text=text, url=f'https://x.com/{n}', **{
             'list_ids': [LISTS[desk]], **fields}).model_copy(update={'ann': judged})])
 
-    def tell(self, client: FakeLLM, told=None, most=4):
-        return tell_views(self.db, client, dict.fromkeys(DESKS, START), NOW, told or {}, most, self.result)
+    def tell(self, client: FakeLLM, told=None):
+        return tell_lists(self.db, client, dict.fromkeys(DESKS, START), NOW, told or {}, self.result)
 
 
 class PostsTest(ViewsTestCase):
     def read(self, **told) -> str:
-        client = llm()
+        client = llm(left_out=range(1, 99))
         self.tell(client, told)
         return '\n'.join(prompt for _, prompt in client.requests)
 
-    def test_new_posts_of_members_about_the_market_are_read(self):
+    def test_new_posts_of_members_are_read(self):
         self.post(1, 'first', minutes=59)
         self.post(2, 'late but new', late=LATE_BY + 55 * MINUTE)
         self.post(22, 'just annotated', minutes=0)
         for n, (left_out, fields) in enumerate((
                 ('told before', {'minutes': 60}), ('annotated later', {'minutes': -1, 'late': HOUR}), ('an old post', {'late': LATE_BY + HOUR}),
-                ('no market', {'ann': {'market_relevant': False}}), ('a repost', {'retweeted_id': 'x:1'}),
+                ('https://t.co/a @bob', {}), ('a repost', {'retweeted_id': 'x:1'}),
                 ('also in a list of news', {'list_ids': ['1', '2']}), ('news', {'desk': 'news'})), 3):
             self.post(n, left_out, **fields)
         self.post(20, 'by a stranger', author='guest')
@@ -78,20 +87,24 @@ class PostsTest(ViewsTestCase):
             self.post(n, text, author='bob', minutes=n, list_ids=['2', '3'])
             self.post(n + 20, 'no comment', minutes=90, **{reference: f'x:{n}'})
             self.post(n + 10, 'agreed', desk='macro', minutes=30, **{reference: f'x:{n}'})
-        client = llm()
+        client = llm(left_out=range(1, 9))
         self.tell(client)
         traders, macro = sorted((prompt for _, prompt in client.requests), key=lambda prompt: 'agreed' in prompt)
         self.assertEqual(re.findall('：(.*)', traders), ['reposted', 'quoted', 'answered'])
         self.assertEqual(re.findall('(?m)^.*(Bob|Ann)：(.*)', macro), [('Ann', 'agreed'), ('Bob', 'quoted'), ('Ann', 'agreed')])
 
-    def test_a_fact_the_media_tell_is_left_out_unless_it_comes_with_a_chart(self):
-        for n, (text, story, fields) in enumerate((
-                ('fact', 'a', {'ann': {'is_fact': True}}), ('opinion', 'a', {}), ('own news', 'b', {'ann': {'is_fact': True}}),
-                ('chart', 'a', {'ann': {'is_fact': True}, 'chart_zh': '日线突破\n 180'})), 1):
-            self.post(n, text, story=story, **fields)
+    def test_what_a_list_is_for_decides_what_is_read(self):
+        rest = ['opinion', 'own news', 'chart', '日线突破 180']
         save_items(self.db, [item('rss:1', 'a', 'wire.example', summary='同一件事')])
-        self.assertEqual([line.split('：')[-1] for line in self.read().splitlines()],
-                         ['opinion', 'own news', 'chart', '日线突破 180'])
+        for desk, expected in (('macro', ['fact', *rest, 'a statistic']), ('traders', [*rest, 'a statistic']), ('influencers', rest)):
+            with self.subTest(desk=desk):
+                self.db.intel_item.delete_many({'kind': 'tweet'})
+                for n, (text, story, fields) in enumerate((
+                        ('fact', 'a', {'ann': {'is_fact': True}}), ('opinion', 'a', {}), ('own news', 'b', {'ann': {'is_fact': True}}),
+                        ('chart', 'a', {'ann': {'is_fact': True}, 'chart_zh': '日线突破\n 180'}),
+                        ('a statistic', None, {'ann': {'market_relevant': False}})), 1):
+                    self.post(n, text, story=story, desk=desk, **fields)
+                self.assertEqual([line.split('：')[-1] for line in self.read().splitlines()], expected)
 
     def test_long_posts_are_marked_and_what_was_told_comes_first(self):
         self.post(1, 'w' * LONG_POST_CHARS)
@@ -101,18 +114,79 @@ class PostsTest(ViewsTestCase):
                          ('已经发过的：英伟达 新；英伟达 旧', '1. 09:55 Ann（长文）：www', '2. 09:55 Bob：'))
 
 
+class CompleteTest(ViewsTestCase):
+    def told(self, client: FakeLLM) -> list[str]:
+        return self.tell(client).told['traders']
+
+    def test_every_subject_and_view_is_told(self):
+        for n in range(1, 31):
+            self.post(n, f'post {n}')
+        many = [view(n, text=f'看法 {n}') for n in range(1, 31)]
+        self.assertEqual(len(self.told(llm(*(subject(f'标的{n}', v) for n, v in enumerate(many))))), 30)
+        self.assertEqual(len(self.told(llm(subject('英伟达', *many)))), 30)
+
+    def test_a_post_the_answer_forgets_is_asked_about_again_and_then_told_as_annotated(self):
+        for n, (text, fields) in enumerate((('first', {}), ('second', {}), ('third', {'tickers': ['AAPL']}), ('fourth', {}),
+                                            ('chat', {'ann': {'market_relevant': False}}), ('an advert', {})), 1):
+            self.post(n, text, minutes=n, **fields)
+        client = FakeLLM({'generate': {'views': [answer(subject('甲', view(2)), left_out=[6], match='first'),
+                                                 answer(subject('乙', view(2, 9), view(3, text=' ')), match='second')]}})
+        self.assertEqual(self.told(client), ['甲 看多（Ann）回踩 10 日线后转强', '乙 看多（Ann）回踩 10 日线后转强',
+                                             '$AAPL 中性（Ann）摘要', '其他 中性（Ann）摘要'])
+        self.assertEqual([re.findall(r'(?m)^(\d+)\..*：(.*)', prompt) for _, prompt in client.requests], [
+            [('1', 'third'), ('2', 'first'), ('3', 'second'), ('4', 'fourth'), ('5', 'chat'), ('6', 'an advert')],
+            [('1', 'third'), ('2', 'second'), ('3', 'fourth'), ('4', 'chat')]])
+
+    def test_many_posts_are_asked_about_in_parts_and_a_stock_stays_one_subject(self):
+        many = POSTS_A_REQUEST[0]
+        for n in range(101, many + 102):
+            self.post(n, f'post {n}', tickers=['NVDA'])
+        first, last = subject('英伟达', view(*range(1, many + 1)), ticker='NVDA'), subject('NVIDIA', view(1, text='看 200'), ticker='NVDA')
+        client = FakeLLM({'generate': {'views': [answer(last, match=f'1. 09:55 Ann：post {many + 101}'), answer(first)]}})
+        self.assertEqual(self.told(client), ['英伟达 $NVDA 看多（Ann）回踩 10 日线后转强', '英伟达 $NVDA 看多（Ann）看 200'])
+
+    def test_posts_about_one_stock_are_asked_about_together(self):
+        for n, ticker in enumerate(('NVDA', 'AAPL', 'MU', 'NVDA', 'MU', 'NVDA'), 1):
+            self.post(n, f'about {ticker}', minutes=n, tickers=[ticker] if ticker != 'AAPL' else [])
+        client = llm(left_out=range(1, 9))
+        self.told(client)
+        self.assertEqual(re.findall('about (.*)', client.requests[0][1]), ['NVDA', 'NVDA', 'NVDA', 'MU', 'MU', 'AAPL'])
+
+    def test_long_posts_are_asked_about_in_parts_that_fit(self):
+        for n in range(1, 21):
+            self.post(n, f'{n} ' + 'w' * 3000)
+        client = llm(left_out=range(1, 21))
+        self.told(client)
+        self.assertEqual((len(client.requests), all(len(prompt) < PROMPT_CHARS for _, prompt in client.requests)), (4, True))
+
+    def test_the_posts_of_a_part_without_an_answer_are_told_as_annotated(self):
+        for n in range(1, POSTS_A_REQUEST[0] + 2):
+            self.post(n, f'post {n}.')
+        client = llm(left_out=range(1, 99), lost=['post 1.'])
+        self.assertEqual(len(self.told(client)), POSTS_A_REQUEST[1])
+
+    def test_the_section_says_how_much_it_sums_up(self):
+        for n, (author, fields) in enumerate((('ann', {}), ('bob', {}), ('bob', {}), ('ann', {'ann': {'market_relevant': False}})), 1):
+            self.post(n, f'post {n}', author, desk='influencers', **fields)
+        notes = [self.tell(llm(subject('甲', view(*posts)), left_out=(1, 2, 3))).sections[0].note for posts in ((1, 2), (1, 2, 3))]
+        self.assertEqual(notes, ['2 条帖子 · 2 人，另 2 条是闲聊、广告或已有的新闻', '3 条帖子 · 2 人，另 1 条是闲聊、广告或已有的新闻'])
+        self.post(4, 'post 4', desk='influencers')
+        self.db.intel_item.delete_one({'item_id': 'x:4'})
+        self.assertEqual(self.tell(llm(subject('甲', view(1, 2, 3)))).sections[0].note, '3 条帖子 · 2 人')
+
+
 class SectionTest(ViewsTestCase):
     def lines(self, *subjects: dict, **options) -> list[str]:
-        section, = self.tell(llm(*subjects), **options).sections
-        return section_text(section)
+        section, = self.tell(llm(*subjects, left_out=range(1, 9)), **options).sections
+        return [f"【{section.heading}】", *section_text(section)[1:]]
 
     def test_the_views_of_a_stock_with_who_said_it_and_when(self):
         self.post(1, '$NVDA breaks out')
         self.post(2, 'w' * LONG_POST_CHARS, author='bob', minutes=7)
         self.post(3, 'NVDA is weak', author='bob', minutes=9)
         views = self.tell(llm(subject('英伟达', view(1, 2, 1, 9, basis='订单'), view(3, text='跌破 170', stance='bearish', basis='短文'),
-                                      view(3, text='等财报', stance='neutral'), view(2, text='第四条'), ticker='$nvda', note='x')))
-        group = '英伟达 $NVDA · 看多 2 · 看空 1'
+                                      view(3, text='等财报', stance='neutral'), ticker='$nvda', note='x')))
+        group = '英伟达 $NVDA · 2 人 · 看多 2 · 看空 1'
         self.assertEqual(views.sections[0].blocks, (
             Block('看多：回踩 10 日线后转强', '09:55', sources=(Link('Ann', 'https://x.com/1'), Link('Bob', 'https://x.com/2')),
                   group=group),
@@ -121,6 +195,38 @@ class SectionTest(ViewsTestCase):
             Block('等财报', '09:51', sources=(Link('Bob', 'https://x.com/3'),), group=group)))
         self.assertEqual(views.told, {'macro': [], 'influencers': [], 'traders': [
             '英伟达 $NVDA 看多（Ann、Bob）回踩 10 日线后转强', '英伟达 $NVDA 看空（Bob）跌破 170', '英伟达 $NVDA 中性（Bob）等财报']})
+
+    def test_a_reason_is_told_once(self):
+        for n in (1, 2):
+            self.post(n, 'w' * LONG_POST_CHARS)
+        lines = self.lines(subject('甲', view(1, text='看 200', basis='订单增长三成'), view(2, text='看 300', basis='订单增长三成，毛利创新高')),
+                           subject('乙', view(1, text='毛利率升至七成', basis='毛利率升至七成'), view(2, text='看 90', stance='bearish', basis='存货积压')))
+        self.assertEqual([line for line in lines if '依据' in line], ['- 依据 订单增长三成', '- 依据 存货积压'])
+
+    def test_what_one_person_said_once_shares_a_list_at_the_end(self):
+        self.post(1, 'w' * LONG_POST_CHARS)
+        self.post(2, author='bob', minutes=7)
+        self.assertEqual(self.lines(subject('铜', view(1, text='关税推高库存。', basis='订单', stance='neutral')), subject('美光', ticker='MU'),
+                                    subject('原油', view(1, text='见 90'), view(2, text='见 60', stance='bearish')),
+                                    subject('黄金', view(1, text='先跌'), view(1, text='后涨'))), [
+            '【交易员看法】', '原油 · 2 人 · 看多 1 · 看空 1', '- 09:55 看多：见 90 · Ann https://x.com/1', '- 09:53 看空：见 60 · Bob https://x.com/2',
+            '黄金', '- 09:55 看多：先跌 · Ann https://x.com/1', '- 09:55 看多：后涨 · Ann https://x.com/1',
+            '一人谈到', '- 09:55 铜：关税推高库存 · Ann https://x.com/1', '- 依据 订单',
+            '- 09:55 美光：看多：回踩 10 日线后转强 · Ann https://x.com/1'])
+
+    def test_a_subject_is_one_however_it_is_written(self):
+        self.post(1, 'SPY')
+        self.post(2, 'SPY', author='bob', minutes=7)
+        self.assertEqual(self.lines(subject('标普500', view(1, text='见顶')), subject('标普 500', view(2, text='见底'), ticker='SPY'))[1],
+                         '标普500 $SPY · 2 人 · 看多 2')
+
+    def test_one_remark_about_several_stocks_is_one_line(self):
+        for n in (1, 2):
+            self.post(n, 'MU and V')
+        self.assertEqual(self.lines(subject('美光', view(1, text='强势'), ticker='MU'), subject('维萨', view(1, text='强势'), ticker='V'),
+                                    subject('铜', view(1, text='弱势')), subject('锌', view(2, text='强势')))[1:], [
+            '一人谈到', '- 09:55 美光 $MU、维萨 $V：看多：强势 · Ann https://x.com/1', '- 09:55 铜：看多：弱势 · Ann https://x.com/1',
+            '- 09:55 锌：看多：强势 · Ann https://x.com/2'])
 
     def test_our_own_signal_stands_beside_a_stock_and_the_watchlist_comes_first(self):
         days = weekdays(date(2026, 9, 21), 57)
@@ -134,15 +240,15 @@ class SectionTest(ViewsTestCase):
         self.assertEqual(self.lines(subject('甲', view(1, 2), ticker='AAA'), subject('BBB', ticker='BBB')), [
             '【交易员看法】', '$BBB', '- 09:55 看多：回踩 10 日线后转强 · Ann https://x.com/1',
             '- 数据 12-08 收盘 99.00，低于 10 日线 99.82 和 20 日线 99.90 · 自选股',
-            '甲 $AAA · 看多 2', '- 09:55 看多：回踩 10 日线后转强 · Ann https://x.com/1 · Bob https://x.com/2',
+            '甲 $AAA · 2 人 · 看多 2', '- 09:55 看多：回踩 10 日线后转强 · Ann https://x.com/1 · Bob https://x.com/2',
             '- 数据 12-08 收盘 110.00，高于 10 日线 101.82 和 20 日线 100.95 · 12-04 Wedge Pop'])
 
     def test_a_code_the_post_only_looks_like_has_no_signal_of_ours(self):
         for ticker in ('ES', 'SPY'):
             insert_bars(self.db, ticker, weekdays(date(2026, 9, 21), 57), [100.0] * 57)
         self.post(1, 'ES holds 6800, SPY follows')
-        self.assertEqual([line[:4] for line in self.lines(subject('甲', ticker='ES'), subject('乙', ticker='SPY'))],
-                         ['【交易员', '甲 $E', '- 09', '乙 $S', '- 09', '- 数据'])
+        self.assertEqual([line[:9] for line in self.lines(subject('甲', ticker='ES'), subject('乙', ticker='SPY'))],
+                         ['【交易员看法】', '乙 $SPY', '- 09:55 看', '- 数据 12-0', '一人谈到', '- 09:55 甲'])
 
     def test_a_price_between_its_averages(self):
         insert_bars(self.db, 'AAA', weekdays(date(2026, 9, 21), 57), [100.0] * 47 + [80.0] * 9 + [86.0])
@@ -161,29 +267,32 @@ class SectionTest(ViewsTestCase):
     def test_what_the_answer_makes_up_is_left_out(self):
         self.post(1, 'chips', desk='influencers', chart_zh='SMH 日线', tickers=['TSM'])
         got = self.lines(subject('甲', ticker='TSM'), subject('乙', ticker='SMH', note='转多'), subject('丙', ticker='CHIP'),
-                         subject('丁', view(0, 2)), subject('戊', view(1, text=' ')), subject(' ', ticker='CHIP'), subject(' '), most=9)
-        self.assertEqual([line for line in got if not line.startswith('- 09:55')],
-                         ['【大V看法】', '甲 $TSM', '乙 $SMH', '- 变化 转多', '丙'])
+                         subject('丁', view(0, 2)), subject('戊', view(1, text=' ')), subject(' ', ticker='CHIP'), subject(' '))
+        self.assertEqual([line.split('：')[0] for line in got],
+                         ['【大V看法】', '乙 $SMH', '- 09:55 看多', '- 变化 转多', '一人谈到', '- 09:55 甲 $TSM、丙'])
 
-    def test_only_so_many_subjects_are_told(self):
+    def test_what_most_people_talk_about_comes_first(self):
         for n, author in enumerate(('ann', 'bob'), 1):
             self.post(n, author=author)
-        views = self.tell(llm(subject('甲'), subject('乙'), subject('丙', view(1, 2))), most=2)
-        self.assertEqual([b.group for b in views.sections[0].blocks], ['丙 · 看多 2', '甲'])
-        self.assertEqual(len(views.told['traders']), 2)
+        views = self.tell(llm(subject('甲'), subject('乙'), subject('丙', view(1, 2))))
+        self.assertEqual([b.group for b in views.sections[0].blocks], ['丙 · 2 人 · 看多 2', '一人谈到'])
 
 
 class ToldTest(ViewsTestCase):
     def test_a_desk_without_an_answer_is_noted_and_left_to_the_next_mail(self):
         for n, desk in enumerate(('traders', 'influencers'), 1):
             self.post(n, f'by {desk}', author=desk, desk=desk)
-        views = self.tell(llm(subject('甲'), lost=['by traders']))
+        with self.assertLogs('intel.deliver.optional', 'ERROR'):
+            views = self.tell(llm(subject('甲'), lost=['by traders']))
         self.assertEqual(([s.heading for s in views.sections], [*views.told]), (['大V看法'], ['macro', 'influencers']))
-        self.assertEqual(self.result.skipped, [f'{NOT_TOLD_NOTE}: no_answer: fake: no answer'])
+        self.assertEqual(self.result.skipped, [f'{NO_VIEWS_NOTE}: no_answer: fake: no answer'])
         mails = [mailed('a', T - 3 * HOUR, views={'traders': ['旧'], 'macro': []}), mailed('b', T - HOUR, views=views.told)]
         upsert(self.db, mails[0])
         self.assertEqual(last_told(iter(mails), T - 24 * HOUR), {'traders': T - 3 * HOUR, 'macro': T - HOUR, 'influencers': T - HOUR})
         self.assertEqual(last_told([], START), dict.fromkeys(DESKS, START))
+        again = mailed('c', T - HOUR, views={'traders': ['新']}, updates=[
+            AlertUpdate(at=T - HOUR, text='attempt via email'), AlertUpdate(at=T - 40 * MINUTE, text='attempt via email')])
+        self.assertEqual(last_told([again], START)['traders'], T - 40 * MINUTE)
         self.assertEqual(views_in(mails), {'traders': ['旧'], 'macro': [], 'influencers': views.told['influencers']})
         self.assertEqual(Alert.model_validate(mails[0].model_dump()).views, mails[0].views)
 
@@ -192,18 +301,31 @@ class ToldTest(ViewsTestCase):
         views = self.tell(client)
         self.assertEqual((views.sections, views.told, client.requests), ([], dict.fromkeys(DESKS, []), []))
 
-    def test_posts_without_a_view_worth_telling_are_no_section(self):
+    def test_posts_left_out_are_no_section(self):
         self.post(1)
-        for answer in ([], [subject('甲', view(9))]):
-            views = self.tell(llm(*answer))
-            self.assertEqual((views.sections, views.told['traders'], self.result.skipped), ([], [], []))
+        views = self.tell(llm(left_out=[1]))
+        self.assertEqual((views.sections, views.told['traders'], self.result.skipped), ([], [], []))
 
-    def test_a_failure_does_not_stop_the_mail(self):
+    def test_a_failure_drops_one_section_and_not_the_others(self):
         self.post(1)
+        self.post(2, desk='macro')
         with mock.patch('intel.deliver.views.signals', side_effect=ValueError('bad bar')), \
-                self.assertLogs('intel.deliver.views', 'ERROR'):
+                self.assertLogs('intel.deliver.optional', 'ERROR'):
             views = self.tell(llm(subject('甲')))
+        self.assertEqual(([s.heading for s in views.sections], sorted(views.told), self.result.skipped),
+                         (['宏观看法'], ['influencers', 'macro'], [f'{NO_VIEWS_NOTE}: bad bar']))
+
+    def test_a_database_that_fails_does_not_stop_the_mail(self):
+        with mock.patch('intel.deliver.lists.posts_of_lists', side_effect=ValueError('down')), \
+                self.assertLogs('intel.deliver.optional', 'ERROR'):
+            views = self.tell(llm())
         self.assertEqual((views.sections, views.told, len(self.result.skipped)), ([], {}, 1))
+
+    def test_the_end_of_the_time_of_the_task_is_no_missing_section(self):
+        self.post(1)
+        with mock.patch('intel.deliver.views.signals', side_effect=SoftTimeLimitExceeded()), \
+                self.assertRaises(SoftTimeLimitExceeded):
+            self.tell(llm(subject('甲')))
 
 
 if __name__ == '__main__':

@@ -155,13 +155,18 @@ def update_us_idxs_daily_info_task() -> bool:
     return all(results)
 
 
+def _update_wedge_states(again: int) -> bool:
+    wedge_pop: WedgePop = WedgePop.get_instance()
+    return all([wedge_pop.update_wedge_pop_for_index(index, again) for index in ('spx', 'iwd', 'iwf', 'iwm')])
+
+
 @app.task
 def settle_us_daily_bars_task(sessions: int = 3) -> dict:
     """Replace the bars stored on recent evenings with Yahoo's final values (beat: 07:00 ET, Tue-Sat)."""
     settled = MarketDataShovel.get_instance().settle_us_daily_bars(sessions=sessions)
     if settled.reclosed:
         Indicators.get_instance().update_indicators_for_tickers(settled.reclosed)
-    return settled._asdict()
+    return {**settled._asdict(), 'wedge_states': _update_wedge_states(again=sessions)}
 
 
 @app.task
@@ -197,11 +202,7 @@ def update_indicators_for_tickers_task(tickers: List[str]) -> bool:
 )
 def update_wedge_pop_for_index_task() -> bool:
     _logger.debug('update_wedge_pop_for_index_task')
-    wedge_pop: WedgePop = WedgePop.get_instance()
-    return all([wedge_pop.update_wedge_pop_for_index('spx'),
-                wedge_pop.update_wedge_pop_for_index('iwd'),
-                wedge_pop.update_wedge_pop_for_index('iwf'),
-                wedge_pop.update_wedge_pop_for_index('iwm')])
+    return _update_wedge_states(again=1)
 
 
 @app.task(

@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any, Dict, List, Literal, Optional
 
 import numpy as np
@@ -30,7 +31,7 @@ class WedgeConfig:
 
 class WedgePop(SingletonParent):
 
-    def _prepare_data(self, ticker: str) -> DataFrame:
+    def _prepare_data(self, ticker: str, again: int) -> DataFrame:
         cal = TradeCalendarShovel.get_instance()
         try:
             make_db_connection()
@@ -38,37 +39,24 @@ class WedgePop(SingletonParent):
                 datetime.now(tz=pytz.timezone('America/New_York')))
             last_closed_trade_date = datetime.strptime(
                 last_closed_trade_date, '%Y%m%d')
-            ticker_info = TickerDailyInfo.objects(
-                ticker=ticker, interval='1d', wedge_status__exists=True, trade_date__lte=last_closed_trade_date)
-            first_run = ticker_info.count() == 0
-            if first_run:
-                # Get all records ordered by trade_date for new tickers
-                ticker_daily_info_list = TickerDailyInfo.objects(
-                    ticker=ticker, interval='1d', trade_date__lte=last_closed_trade_date).order_by('trade_date')
-            else:
-                # Get the latest record with wedge_status
-                latest_with_wedge = TickerDailyInfo.objects(
-                    ticker=ticker, interval='1d', wedge_status__exists=True,
-                    trade_date__lte=last_closed_trade_date).order_by('-trade_date').limit(1).first()
-                if latest_with_wedge is None:
-                    _l.error(f"No latest with wedge found for ticker {ticker}")
+            closed = TickerDailyInfo.objects(ticker=ticker, interval='1d', trade_date__lte=last_closed_trade_date)
+            judged = list(closed.filter(wedge_status__exists=True).order_by('-trade_date').limit(again))
+            needed = closed.order_by('trade_date')
+            if judged:
+                earliest = closed.filter(trade_date__lte=judged[-1].trade_date).order_by('-trade_date').skip(
+                    2*WedgeConfig.VOLUME_ROLLING_WINDOW).limit(1).first()
+                if earliest is None:
+                    _l.error(f"No earliest for calculation found for ticker {ticker}")
                     return DataFrame()
-                earliest_for_calculation = TickerDailyInfo.objects(ticker=ticker, interval='1d', trade_date__lte=latest_with_wedge.trade_date).order_by(
-                    '-trade_date').skip(WedgeConfig.VOLUME_ROLLING_WINDOW*2).limit(1).first()
-                if earliest_for_calculation is None:
-                    _l.error(
-                        f"No earliest for calculation found for ticker {ticker}")
-                    return DataFrame()
-                ticker_daily_info_list = TickerDailyInfo.objects(
-                    ticker=ticker, interval='1d', trade_date__gte=earliest_for_calculation.trade_date, trade_date__lte=last_closed_trade_date).order_by('trade_date')
+                needed = needed.filter(trade_date__gte=earliest.trade_date)
 
-            data = mongo_2_df(ticker_daily_info_list)
+            data = mongo_2_df(needed)
             if data.empty:
                 _l.error(f"No data found for ticker {ticker}")
                 return DataFrame()
             data = data[['_id', 'trade_date', 'ticker', 'open', 'high',
                          'low', 'close', 'volume', 'ema10', 'ema20']]
-            data.attrs['first_run'] = first_run  # never processed: a short history is a recent listing
+            data.attrs['first_run'] = not judged  # never processed: a short history is a recent listing
             return data
         except Exception as e:
             _l.error(f"Error preparing data for ticker {ticker}: {str(e)}")
@@ -129,9 +117,10 @@ class WedgePop(SingletonParent):
     def _is_wedge_drop(self, is_below_emas: bool, was_above_emas: bool, ema_diff_slope: float, volume_increased: bool, atr_slope: float) -> bool:
         return is_below_emas and was_above_emas and ema_diff_slope < 0 and volume_increased
 
-    def update_wedge_pop(self, ticker: str) -> bool:
+    def update_wedge_pop(self, ticker: str, again: int = 1) -> bool:
+        """Judges the sessions without a state and the last `again` with one, whose bars may have changed since."""
         _l.info(f"Updating wedge pop for ticker {ticker}")
-        data: DataFrame = self._prepare_data(ticker)
+        data: DataFrame = self._prepare_data(ticker, again)
         if data.empty:  # no rows at all, or the read failed: a real failure
             return False
         need = 2*WedgeConfig.VOLUME_ROLLING_WINDOW
@@ -191,10 +180,10 @@ class WedgePop(SingletonParent):
                 f'{ticker} on {data.iloc[i]["trade_date"]} {object_id} to {wedge_status_value} result: {result}')
         return True  # Return True to indicate successful processing
 
-    def update_wedge_pop_for_index(self, idx: Literal['spx', 'iwd', 'iwf', 'iwm']) -> bool:
+    def update_wedge_pop_for_index(self, idx: Literal['spx', 'iwd', 'iwf', 'iwm'], again: int = 1) -> bool:
         md: MarketDataShovel = MarketDataShovel.get_instance()
         tickers: List[str] = md.get_latest_index_tickers(idx).tickers
-        results: List[bool] = run_parallel(self.update_wedge_pop, tickers)
+        results: List[bool] = run_parallel(partial(self.update_wedge_pop, again=again), tickers)
         _l.debug(f'results: {all(results)}')
         return all(results)
 

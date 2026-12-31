@@ -8,7 +8,8 @@ from urllib.parse import urlparse
 
 import pandas as pd
 from bson import ObjectId
-from dataminer import MarketDataShovel
+from dataminer import MarketDataShovel, WedgePop
+from dataminer._wedge_pop import WedgeConfig
 from mongoengine import disconnect
 
 from test.market_data._mongo import TestDatabase, available, test_mongo_uri
@@ -36,7 +37,7 @@ def yahoo(**tickers):
 
 
 @unittest.skipUnless(available(), 'test MongoDB not running (see test/market_data/_mongo.py)')
-class SettleDailyBarsTest(unittest.TestCase):
+class StoredBarsTest(unittest.TestCase):
     def setUp(self):
         self.ctx = TestDatabase()
         self.db = self.ctx.__enter__()
@@ -67,6 +68,30 @@ class SettleDailyBarsTest(unittest.TestCase):
 
     def bar(self, ticker, day='20261218'):
         return self.db.ticker_daily_info.find_one({'ticker': ticker, 'trade_date': key(day)})
+
+
+class WedgeAgainTest(StoredBarsTest):
+    """The states of the last sessions are judged again from the settled bars."""
+
+    def update(self, bars, again):
+        """The states of so many stored bars, all marked as judged before their volume was final."""
+        days = [f'{day:%Y%m%d}' for day in pd.bdate_range(end='2026-12-18', periods=bars)]
+        for i, day in enumerate(days):
+            state = {'wedge_status': 'evening'} if i >= 2 * WedgeConfig.VOLUME_ROLLING_WINDOW else {}
+            self.store('AME', day, (10.0, 10.5, 9.5, 10.0, 1000), ema10=10.0, ema20=10.0, **state)
+        with patch('dataminer._wedge_pop.TradeCalendarShovel') as calendar:
+            calendar.get_instance.return_value.get_last_closed_trade_date_before.return_value = days[-1]
+            self.assertTrue(WedgePop.get_instance().update_wedge_pop('AME', again))
+        return [self.bar('AME', day).get('wedge_status') for day in days[2 * WedgeConfig.VOLUME_ROLLING_WINDOW - 1:]]
+
+    def test_only_the_last_sessions_are_judged_again(self):
+        self.assertEqual(self.update(50, again=3), [None, 'evening', 'evening', 'evening', 'none', 'none', 'none'])
+
+    def test_a_ticker_with_fewer_judged_sessions_is_no_failure(self):
+        self.assertEqual(self.update(46, again=3), [None, 'none', 'none'])
+
+
+class SettleDailyBarsTest(StoredBarsTest):
 
     def ohlcv(self, ticker, day='20261218'):
         d = self.bar(ticker, day)

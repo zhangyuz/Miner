@@ -130,7 +130,8 @@ class CodeTestCase(ManagerFixture):
         self.assertEqual((source.stopped, self.manager.source), (True, None))
 
     def test_bars_are_asked_for_with_the_code_of_yahoo(self):
-        for call in (lambda: self.manager.get_bars('BRK.B'), lambda: self.manager._fetch_intraday_bars(['BRK.B'], '5m')):
+        for call in (lambda: self.manager.get_bars('BRK.B'),
+                     lambda: self.manager._fetch_intraday_bars(['BRK.B'], '5m')):
             with patch('dataminer._bars_manager.yf.Ticker') as ticker:
                 ticker.return_value.history.return_value = bars([1.0], [1])
                 got = call()

@@ -1,4 +1,4 @@
-A_WEEK, TWO_WEEKS, A_MONTH = 7 * 24, 14 * 24, 30 * 24
+TWO_WEEKS, A_MONTH = 14 * 24, 30 * 24
 
 DEFAULT_FEEDS = {
     'cnbc_top': {'name': 'CNBC Top News', 'url': 'https://www.cnbc.com/id/100003114/device/rss/rss.html'},
@@ -15,10 +15,10 @@ DEFAULT_FEEDS = {
     'bloomberg_technology': {'name': 'Bloomberg Technology',
         'url': 'https://www.bloomberg.com/feeds/technology/news.rss'},
     # when:1d is empty on a Sunday; every 5 minutes is answered with 429
-    'reuters_markets': {'name': 'Reuters Markets', 'fetch_minutes': 15,
+    'reuters_markets': {'name': 'Reuters Markets', 'fetch_minutes': 20,
         'url': 'https://news.google.com/rss/search?q=site:reuters.com/markets+-%22Stock+Price%22'
                '+-%22Stock+Analysis%22+when:3d&hl=en-US&gl=US&ceid=US:en'},
-    'reuters_business': {'name': 'Reuters Business', 'fetch_minutes': 15,
+    'reuters_business': {'name': 'Reuters Business', 'fetch_minutes': 20,
         'url': 'https://news.google.com/rss/search?q=site:reuters.com/business+when:1d&hl=en-US&gl=US&ceid=US:en'},
     'fed_press': {'name': 'Federal Reserve', 'stale_hours': TWO_WEEKS,
         'url': 'https://www.federalreserve.gov/feeds/press_all.xml'},
@@ -32,6 +32,5 @@ DEFAULT_FEEDS = {
         'url': 'https://www.sec.gov/news/pressreleases.rss'},
     'fda_press': {'name': 'FDA', 'fetch_minutes': 15, 'stale_hours': A_MONTH,
         'url': 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml'},
-    'nasdaq_halts': {'name': 'Nasdaq Trade Halts', 'stale_hours': A_WEEK,
-        'url': 'https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts'},
+    'nyse_halts': {'name': 'NYSE Trade Halts', 'url': 'https://www.nyse.com/api/trade-halts/current/download'},
 }

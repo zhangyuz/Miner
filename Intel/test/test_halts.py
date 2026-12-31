@@ -3,62 +3,65 @@ from datetime import datetime
 
 from intel.contracts import Source
 from intel.ingest import news
+from intel.ingest.entries import entry_id
 
 NOW = datetime(2026, 12, 24, 23, 0)
+COLUMNS = 'Halt Date,Halt Time,Symbol,Name,Exchange,Reason,Resume Date,NYSE Resume Time'
 
 
-def halt(symbol='VRNS', name='Varonis Systems Inc', code='T12', date='12/24/2026', time='16:50:00.000',
-         market='NASDAQ') -> str:
-    return (f'<item><title>{symbol}</title><pubDate>Thu, 24 Dec 2026 05:00:00 GMT</pubDate>'
-            f'<ndaq:HaltDate>{date}</ndaq:HaltDate><ndaq:HaltTime>{time}</ndaq:HaltTime>'
-            f'<ndaq:IssueSymbol>{symbol}</ndaq:IssueSymbol><ndaq:IssueName>{name}</ndaq:IssueName>'
-            f'<ndaq:Market>{market}</ndaq:Market><ndaq:ReasonCode>{code}</ndaq:ReasonCode><ndaq:ResumptionDate />'
-            '<description><![CDATA[<table><tr><td>VRNS</td></tr></table>]]></description></item>')
+def halt(symbol='VRNS', name='"""Varonis Systems, Inc."""', reason='News Pending', date='2026-12-24', time='16:50:00',
+         exchange='Nasdaq', resumed=',') -> str:
+    return f'{date},{time},{symbol},{name},{exchange},{reason},{resumed}'
 
 
-def halt_items(*halts: str, now=NOW):
-    body = ('<?xml version="1.0"?><rss version="2.0" xmlns:ndaq="http://www.nasdaqtrader.com/"><channel>'
-            f'<title>NASDAQTrader.com</title>{"".join(halts)}</channel></rss>').encode()
-    source = Source(key='rss:nasdaq_halts', kind='rss', name='Nasdaq Trade Halts', added_at=NOW,
-                    url='https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts')
-    return news.entries_to_items(news.parse_feed(body), source, now)
+def table(*halts: str, columns=COLUMNS):
+    return news.parse_feed('\r\n'.join([columns, *halts]).encode())
+
+
+def halt_items(*halts: str):
+    source = Source(key='rss:nyse_halts', kind='rss', name='NYSE Trade Halts', added_at=NOW)
+    return news.entries_to_items(table(*halts), source, NOW)
 
 
 class HaltTest(unittest.TestCase):
     def test_a_halt_names_the_company_the_reason_and_the_time(self):
         [item] = halt_items(halt())
-        self.assertEqual(item.title, 'Trading halt: Varonis Systems Inc ($VRNS), additional information requested '
-                                     'by the exchange')
-        self.assertEqual(item.text, 'Trading in Varonis Systems Inc ($VRNS, NASDAQ) was halted at 16:50 ET on '
-                                    '2026-12-24: additional information requested by the exchange (code T12).')
+        self.assertEqual(item.title, 'Trading halt: Varonis Systems, Inc. ($VRNS), news pending')
+        self.assertEqual(item.text, 'Trading in Varonis Systems, Inc. ($VRNS, Nasdaq) was halted at 16:50 ET on 2026-12-24: news pending.')
         self.assertEqual(item.published_at, datetime(2026, 12, 24, 21, 50))
-        self.assertEqual((item.author, item.lang, item.date_estimated), ('nasdaqtrader.com', 'en', False))
-        self.assertTrue(item.url.startswith('https://www.nasdaqtrader.com/'))
+        self.assertEqual((item.author, item.lang, item.date_estimated), ('nyse.com', 'en', False))
+        self.assertTrue(item.url.startswith('https://www.nyse.com/'))
 
-    def test_pauses_for_volatility_and_new_issues_are_left_out(self):
-        others = ('LUDP', 'LUDS', 'M', 'T5', 'IPO1', 'MWC1', 'D', '')
-        self.assertEqual(halt_items(*(halt(code=code) for code in others)), [])
+    def test_only_halts_about_a_company_are_told(self):
+        others = ('LULD Pause', 'LULD pause', 'Corporate Action', 'Merger Effective', 'New Security Offering', 'ETF Component Prices', '')
+        told = ('News pending', 'News Released', 'News dissemination', 'Regulatory Concern')
+        items = halt_items(*(halt(symbol=f'S{n}', reason=reason) for n, reason in enumerate((*others, *told))))
+        self.assertEqual(sorted(item.title.split('), ')[1] for item in items),
+                         ['news dissemination', 'news pending', 'news released', 'regulatory concern'])
 
-    def test_one_item_per_halt_whatever_happens_to_it_later(self):
-        first, news_out, next_day, other = (item.item_id for item in (
-            *halt_items(halt(code='T1')), *halt_items(halt(code='T2')),
-            *halt_items(halt(date='12/23/2026')), *halt_items(halt(symbol='SMTI'))))
-        self.assertEqual(first, news_out)
-        self.assertEqual(len({first, next_day, other}), 3)
+    def test_one_item_and_one_original_per_halt_whatever_happens_to_it_later(self):
+        changes = (halt(), halt(reason='News Released', resumed='2026-12-24,17:30:00'), halt(date='2026-12-23'), halt(symbol='SMTI'))
+        halted, resumed, day_before, other = (halt_items(change)[0].item_id for change in changes)
+        self.assertEqual(halted, resumed)
+        self.assertEqual(len({halted, day_before, other}), 3)
+        self.assertEqual([entry_id(e) for e in table(*changes).entries], [halted, resumed, day_before, other])
+
+    def test_a_halt_of_long_ago_is_no_news(self):
+        self.assertEqual(halt_items(halt(date='2025-12-04'), halt(reason='LULD Pause')), [])
 
     def test_a_broken_halt_does_not_hide_the_others(self):
-        without_market = halt().replace('<ndaq:Market>NASDAQ</ndaq:Market>', '')
-        for broken in (halt(time='soon'), without_market):
+        for broken in (halt(time='soon'), '2026-12-24,16:50:00,VRNS'):
             with self.subTest(broken), self.assertLogs(news.__name__, level='WARNING'):
-                got = halt_items(broken, halt(symbol='SMTI', name='Sanara MedTech Inc.'))
-                self.assertEqual(len(got), 1)
-                self.assertIn('$SMTI', got[0].title)
+                [item] = halt_items(broken, halt(symbol='SMTI', name='Sanara MedTech Inc.'))
+                self.assertIn('$SMTI', item.title)
 
-    def test_a_changed_format_fails_the_feed(self):
-        for changed in (halt(date='2026-12-24'), halt(time='4:50 PM'), halt().replace('ndaq:ReasonCode', 'ndaq:Code')):
+    def test_a_changed_table_fails_the_feed(self):
+        for changed in (halt(date='12/24/2026'), halt(time='4:50 PM')):
             with self.subTest(changed), self.assertLogs(news.__name__, level='WARNING'), \
                     self.assertRaisesRegex(ValueError, 'can be read'):
-                halt_items(halt(code='LUDP'), changed)
+                halt_items(halt(reason='LULD Pause', date='12/24/2026'), changed)
+        with self.assertRaisesRegex(ValueError, 'not a feed'):
+            table(halt(), columns=COLUMNS.replace('Halt Date', 'Date'))
 
 
 if __name__ == '__main__':

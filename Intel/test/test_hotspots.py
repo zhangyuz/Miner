@@ -88,10 +88,12 @@ class HotSpotsTest(ViewsTestCase):
         set_fields(self.db, Source, {'key': 'xlist:2'}, added_at=T - timedelta(hours=47))
         self.assertEqual(self.lines(spots()), ['- 3 人 NVDA $NVDA · 本时段 3 人'])
 
-    def test_a_few_people_are_no_hot_spot_and_no_request(self):
-        self.say('abab', 'NVDA')
-        client = spots()
-        self.assertEqual((self.lines(client), [purpose for purpose, _ in client.requests]), ([], ['views']))
+    def test_a_few_people_or_none_in_the_period_are_no_hot_spot_and_no_request(self):
+        for people, minutes, asked in (('abab', 5, ['views']), ('cdef', 61, [])):
+            self.db.intel_item.delete_many({})
+            self.say(people, 'NVDA', minutes=minutes)
+            client = spots()
+            self.assertEqual((self.lines(client), [purpose for purpose, _ in client.requests]), ([], asked))
 
     def test_the_question_has_the_posts_about_the_market_of_two_days(self):
         self.say('abc', 'NVDA')

@@ -284,25 +284,32 @@ def _importance(section: Section) -> int:
     return 2 if section.numbered or section.cards else 1 if section.columns or section.lines else 0
 
 
-def _with_less(section: Section, explained: bool) -> Section:
-    if explained:
-        return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in section.blocks))
-    if section.cards or section.lines:
-        return replace(section, blocks=tuple(replace(b, sources=tuple(Link(s.name) for s in b.sources))
-                                             for b in section.blocks))
-    return replace(section, blocks=section.blocks[:len(section.blocks) // 2])
+def _with_fewer_points(section: Section) -> Section:
+    return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in section.blocks))
+
+
+def _without_links(section: Section) -> Section:
+    if not (section.lines or section.cards):
+        return section
+    return replace(section, blocks=tuple(replace(b, sources=tuple(Link(s.name) for s in b.sources))
+                                         for b in section.blocks))
+
+
+def _with_fewer_rows(section: Section) -> Section:
+    if section.lines or section.cards or section.numbered:
+        return section
+    kept = len(section.blocks) // 2
+    return replace(section, blocks=section.blocks[:kept], left_out=section.left_out + len(section.blocks) - kept)
 
 
 def _shorter(sections: Sequence[Section]) -> list[Section]:
+    """Events and views stay however long the mail is: Gmail offers the whole of a mail it clips."""
     for importance in range(3):
-        due = [s for s in sections if _importance(s) == importance and not s.boxed]
-        explained = any(b.points for s in due for b in s.blocks)
-        shorter = [_with_less(s, explained) if s in due else s for s in sections]
-        changed = [n for n, (less, s) in enumerate(zip(shorter, sections)) if less != s]
-        if changed and importance == 1 and not explained:
-            return [*sections[:changed[-1]], shorter[changed[-1]], *sections[changed[-1] + 1:]]
-        if changed:
-            return shorter
+        for less in (_with_fewer_points, _without_links, _with_fewer_rows):
+            for n, section in reversed([*enumerate(sections)]):
+                if _importance(section) == importance and not section.boxed and section.blocks and (
+                        shorter := less(section)) != section:
+                    return [*sections[:n], shorter, *sections[n + 1:]]
     return list(sections)
 
 

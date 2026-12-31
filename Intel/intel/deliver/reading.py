@@ -151,10 +151,9 @@ def _subjects(answer: ViewsOut, part: Sequence[Item]) -> Iterator[Subject]:
 
 def _as_annotated(posts: Iterable[Item]) -> Iterator[Subject]:
     for post in posts:
-        if post.ann.market_relevant or post.chart_zh:
-            ticker = next(iter(post.tickers), '')
-            yield Subject(ticker, ticker,
-                          (View((post,), post.ann.stance, cut(post.ann.summary_zh, LINE_CHARS)),))
+        ticker = next(iter(post.tickers), '')
+        said = cut(post.ann.summary_zh or post.text, LINE_CHARS)
+        yield Subject(ticker, ticker, (View((post,), post.ann.stance, said),))
 
 
 def _plain(name: str) -> str:
@@ -175,21 +174,22 @@ def _joined(subjects: Sequence[Subject]) -> list[Subject]:
 
 def read_views(client: LLMClient, desk: ViewDesk, posts: Sequence[Item], texts: Mapping[str, str],
                told: Sequence[str]) -> list[Subject]:
-    """A post the answers say nothing about is asked about once more and then told as it was annotated."""
-    system, found, waiting, answered, problem = SYSTEM.format(rules=desk.rules), [], list(posts), False, ''
+    """A post the answers say nothing about is asked about once more; what stays unread is told as annotated."""
+    system, found, waiting, lost, problem = SYSTEM.format(rules=desk.rules), [], list(posts), [], ''
     for most in POSTS_A_REQUEST:
         done, parts = set(), list(_parts(waiting, texts, most))
         with ThreadPoolExecutor(AT_ONCE) as pool:
             answers = list(pool.map(lambda part: ask(client, 'views', ViewsOut, _prompt(part, texts, told), system),
                                     parts))
         for part, answer in zip(parts, answers, strict=True):
-            answered, problem = answered or answer.ok, problem or answer.problem
-            if answer.value:
+            if not answer.answered:
+                lost, problem = lost + part, answer.problem
+            elif answer.value:
                 subjects = list(_subjects(answer.value, part))
                 found += subjects
                 done.update(p.item_id for p in (*_numbered(answer.value.left_out, part),
                                                 *(p for s in subjects for p in s.posts)))
-        waiting = [p for p in waiting if p.item_id not in done]
-    if posts and not answered:
+        waiting = [p for p in waiting if p.item_id not in done and p not in lost]
+    if posts and len(lost) == len(posts):
         raise RuntimeError(problem)
-    return _joined([*found, *_as_annotated(waiting)])
+    return _joined([*found, *_as_annotated(lost + [p for p in waiting if p.ann.market_relevant or p.chart_zh])])

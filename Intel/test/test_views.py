@@ -159,11 +159,23 @@ class CompleteTest(ViewsTestCase):
         self.told(client)
         self.assertEqual((len(client.requests), all(len(prompt) < PROMPT_CHARS for _, prompt in client.requests)), (4, True))
 
-    def test_the_posts_of_a_part_without_an_answer_are_told_as_annotated(self):
+    def test_the_posts_of_a_lost_answer_are_told_as_annotated_and_not_asked_about_again(self):
         for n in range(1, POSTS_A_REQUEST[0] + 2):
-            self.post(n, f'post {n}.')
+            self.post(n, f'post {n}.', ann={'market_relevant': n > 1})
         client = llm(left_out=range(1, 99), lost=['post 1.'])
-        self.assertEqual(len(self.told(client)), POSTS_A_REQUEST[1])
+        self.assertEqual((len(self.told(client)), len(client.requests)), (POSTS_A_REQUEST[0], 2))
+
+    def test_an_outage_costs_one_request_a_part(self):
+        for n in range(1, POSTS_A_REQUEST[0] + 2):
+            self.post(n, f'post {n}')
+        client = llm(lost=['post'])
+        with self.assertLogs('intel.deliver.optional', 'ERROR'):
+            views = self.tell(client)
+        self.assertEqual((len(client.requests), 'traders' in views.told), (2, False))
+
+    def test_posts_the_model_refuses_to_read_are_told_as_annotated(self):
+        self.post(1)
+        self.assertEqual(self.told(llm(refuse=['views'])), ['中性（Ann）摘要'])
 
     def test_the_section_says_how_much_it_sums_up(self):
         for n, (author, fields) in enumerate((('ann', {}), ('bob', {}), ('bob', {}), ('ann', {'ann': {'market_relevant': False}})), 1):

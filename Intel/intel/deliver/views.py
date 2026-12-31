@@ -75,15 +75,14 @@ def _one_remark(desk: ViewDesk, subject: Subject, signal: Signal | None) -> bool
     return subject.people() == len(subject.views) == 1 and not signal and not (subject.note and desk.note_label)
 
 
-def _blocks(desk: ViewDesk, subject: Subject, signal: Signal | None, names: Mapping[str, str],
+def _blocks(desk: ViewDesk, subject: Subject, signal: Signal | None, group: str, names: Mapping[str, str],
             now: datetime) -> Iterable[Block]:
-    alone = _one_remark(desk, subject, signal)
-    group, reasons = OTHERS if alone else _heading(desk, subject), []
+    reasons: list[str] = []
     for view in subject.views:
         time_or_day = clock_et(view.posts[0].published_at, now).split()[0]
         side = STANCE_ZH[view.stance] if view.stance != Stance.NEUTRAL else ''
         label, meta = (side, time_or_day) if desk.takes_sides else (time_or_day, '')
-        title, why = (subject.title, view.text) if alone and subject.title else (view.text, '')
+        title, why = (subject.title, view.text) if group == OTHERS and subject.title else (view.text, '')
         new_reason = view.basis and not repeats(view.basis, [view.text, *reasons])
         reasons.append(view.basis)
         yield Block(title, label, why, meta, group=group, points=(f'依据：{view.basis}',) if new_reason else (),
@@ -100,6 +99,12 @@ def _same_remarks_joined(subjects: Iterable[Subject]) -> list[Subject]:
         view, = subject.views
         about[tuple(p.item_id for p in view.posts), view.stance, view.text].append(subject)
     return [replace(same[0], name='、'.join(s.title for s in same), ticker='') for same in about.values()]
+
+
+def _told_lines(subject: Subject, names: Mapping[str, str]) -> Iterable[str]:
+    for view in subject.views:
+        people = '、'.join(dict.fromkeys(names[p.item_id] for p in view.posts))
+        yield f'{subject.title} {STANCE_ZH[view.stance]}（{people}）{view.text}'.lstrip()
 
 
 def _note(told: Collection[str], posts: Sequence[Item]) -> str:
@@ -121,9 +126,8 @@ def views_of(db: Database, client: LLMClient, name: Desk, posts: Sequence[Item],
         others.sort(key=lambda s: _SIDES.index(s.views[0].stance))
     shared = sorted((s for s in subjects if s not in alone),
                     key=lambda s: (not (s.ticker in own and own[s.ticker].watched), -s.people()))
-    subjects = [*shared, *others]
-    lines = [f'{s.title} {STANCE_ZH[v.stance]}（{"、".join(dict.fromkeys(names[p.item_id] for p in v.posts))}）'
-             f'{v.text}'.lstrip() for s in subjects for v in s.views]
-    blocks = tuple(b for s in subjects for b in _blocks(desk, s, own.get(s.ticker), names, now))
-    return Section(desk.heading, blocks, _note({p.item_id for s in subjects for p in s.posts}, posts),
-                   lines=True), lines
+    grouped = [*((s, _heading(desk, s)) for s in shared), *((s, OTHERS) for s in others)]
+    blocks = tuple(b for s, group in grouped for b in _blocks(desk, s, own.get(s.ticker), group, names, now))
+    told_now = {p.item_id for s in subjects for p in s.posts}
+    return (Section(desk.heading, blocks, _note(told_now, posts), lines=True),
+            [line for s, _ in grouped for line in _told_lines(s, names)])

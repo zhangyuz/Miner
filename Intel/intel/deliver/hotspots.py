@@ -117,7 +117,8 @@ def hot_spots(db: Database, client: LLMClient, posts: Iterable[Item], since: dat
     """People are counted, not posts. Without an answer of the model the stocks are counted all the same."""
     posts = sorted((p for p in posts if p.ann.market_relevant and p.published_at > now - 2 * DAY),
                    key=lambda p: p.published_at, reverse=True)
-    if len(_people(p for p in posts if p.published_at > now - DAY)) < MIN_PEOPLE:
+    if (len(_people(p for p in posts if p.published_at > now - DAY)) < MIN_PEOPLE
+            or not any(p.published_at > since for p in posts)):
         return None, ''
     spots = [s for ticker, found in _by_ticker(posts).items()
              if (s := _Spot(ticker, '', found, now, ticker)).today >= MIN_PEOPLE]

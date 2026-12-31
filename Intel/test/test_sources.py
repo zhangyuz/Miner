@@ -116,7 +116,10 @@ class CommandTest(IntelDbTestCase):
             self.run_command('desk', f'xlist:{ident}', desk)
         self.run_command('disable', 'xlist:3')
         self.assertIn('desk=traders', self.run_command('list'))
-        self.assertEqual([sources.lists_of(self.db, desk) for desk in ('news', 'traders', 'macro')], [['1'], ['2'], []])
+        desks = sources.desks_of_lists(self.db)
+        self.assertEqual(desks, {'1': 'news', '2': 'traders'})
+        for lists, desk in ((['2'], 'traders'), (['2', '3'], 'traders'), (['1', '2'], 'news'), (['3'], 'news'), ([], 'news')):
+            self.assertEqual(sources.desk_of(mock.Mock(list_ids=lists), desks), desk, lists)
 
     def test_a_bad_command_changes_nothing(self):
         self.run_command('add-xlist', '42')

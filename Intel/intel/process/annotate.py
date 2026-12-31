@@ -11,14 +11,16 @@ from itertools import batched
 from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
-from intel.contracts import Annotation, Item, MentionSource, RoundResult, TickerMention, utcnow
+from intel.contracts import Annotation, Desk, Item, MentionSource, RoundResult, TickerMention, utcnow
 from intel.llm.base import MUST_WAIT, LLMClient, LlmResult, Outcome
-from intel.llm.prompts import ANNOTATE_SYSTEM, annotate_user
-from intel.llm.schemas import AnnotationOut, to_annotation
+from intel.llm.prompts import ANNOTATE_SYSTEM, CHART_RULES, annotate_user
+from intel.llm.schemas import AnnotationOut, ChartAnnotationOut, to_annotation
 from intel.process import ticker_data
+from intel.process.charts import pictures_of
 from intel.process.linked_pages import with_linked_pages
 from intel.process.stories import refresh_story
 from intel.process.tickers import MIN_UNIVERSE, Linker, words_of
+from intel.sources import desk_of, desks_of_lists
 from intel.store import find, set_fields
 
 log = logging.getLogger(__name__)
@@ -70,9 +72,14 @@ def _eligible(now: datetime) -> dict:
             '$or': [{'text': {'$regex': r'\S'}}, {'title': {'$regex': r'\S'}}]}
 
 
-def _ask(client: LLMClient, company_of: Mapping[str, str], item: Item) -> LlmResult[AnnotationOut]:
-    return client.generate('annotate', AnnotationOut, annotate_user(annotation_input(item), company_of),
-                           system=ANNOTATE_SYSTEM)
+def _ask(client: LLMClient, company_of: Mapping[str, str], desks: Mapping[str, Desk],
+         item: Item) -> LlmResult[AnnotationOut]:
+    prompt = annotate_user(annotation_input(item), company_of)
+    pictures = () if desk_of(item, desks) == 'news' else pictures_of(item)
+    if not pictures:
+        return client.generate('annotate', AnnotationOut, prompt, system=ANNOTATE_SYSTEM)
+    return client.generate('annotate', ChartAnnotationOut, prompt, system=ANNOTATE_SYSTEM + CHART_RULES,
+                           pictures=pictures)
 
 
 def _record_failure(db: Database, item: Item, error: str) -> None:
@@ -130,12 +137,13 @@ def run_annotate_round(db: Database, client: LLMClient, linker: Linker) -> Round
     waiting = with_linked_pages(
         db, find(db, Item, _eligible(now), sort=[('published_at', -1)], limit=ITEMS_PER_ROUND), now)
     end, answered = time.monotonic() + LONGEST_S, False
+    ask = partial(_ask, client, linker.company_of, desks_of_lists(db))
     with ThreadPoolExecutor(AT_ONCE) as pool:
         for items in batched(waiting, AT_ONCE):
             if time.monotonic() >= end:
                 result.skip(SLOW_NOTE)
                 break
-            answers = list(pool.map(partial(_ask, client, linker.company_of), items))
+            answers = list(pool.map(ask, items))
             answered = answered or any(a.answered for a in answers)
             for item, answer in zip(items, answers, strict=True):
                 if answer.answered or (answer.outcome is Outcome.FAILED and answered):

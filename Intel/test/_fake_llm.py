@@ -7,7 +7,7 @@ from threading import Lock
 from pydantic import ValidationError
 
 from intel.config import PURPOSES
-from intel.llm.base import LlmResult, Outcome, Purpose, T, TokenUsage
+from intel.llm.base import LlmResult, Outcome, Picture, Purpose, T, TokenUsage
 
 
 class FakeLLM:
@@ -24,6 +24,7 @@ class FakeLLM:
         self.lost = set(lost)
         self.calls = 0
         self.requests: list[tuple[str, str]] = []
+        self.pictures: list[tuple[Picture, ...]] = []
         self._available = available
         self._one_by_one = Lock()
 
@@ -47,12 +48,13 @@ class FakeLLM:
         return (entry['output'] for entry in self.generations.get(purpose, []) if entry.get('match', '') in prompt)
 
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *,
-                 system: str) -> LlmResult[T]:
+                 system: str, pictures: tuple[Picture, ...] = ()) -> LlmResult[T]:
         with self._one_by_one:
             blocked = self._gate(purpose)
             if blocked:
                 return LlmResult(blocked, error=f'fake: {blocked}')
             self.requests.append((purpose, prompt))
+            self.pictures.append(pictures)
         if any(part in prompt for part in self.lost):
             return LlmResult(Outcome.NO_ANSWER, model=self.model, error='fake: no answer')
         answer = partial(LlmResult, model=self.model, usage=TokenUsage())

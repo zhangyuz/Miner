@@ -70,6 +70,18 @@ about Anthropic and SpaceX. Empty when there is none.
 Output only the JSON object."""
 
 
+CHART_RULES = """
+
+The pictures before the item belong to the post. Judge the post together with them, and use the prices and names they \
+show for the other fields too.
+
+chart_zh: one to three sentences in Simplified Chinese, at most 300 characters, with what the pictures show that matters \
+to a trader: which stock, index or statistic, the time frame, the setup or pattern, where the price is against its moving \
+averages, and the support, resistance, entry, stop and target prices that are drawn or written on it; of a table or a \
+statistic the numbers that carry the point. Copy numbers exactly as they can be read and leave out what cannot be read \
+for certain. Empty when the pictures show nothing of that kind, such as a photo, a joke or an advertisement."""
+
+
 def escape_untrusted(text: str) -> str:
     return text.replace('<', '&lt;').replace('>', '&gt;')
 

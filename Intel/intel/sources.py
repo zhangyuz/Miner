@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, get_args
 
 import requests
@@ -112,14 +112,20 @@ def set_desk(db: Database, key: str, desk: Desk) -> bool:
     return set_fields(db, Source, {'key': key}, desk=desk)
 
 
-def lists_of(db: Database, desk: Desk) -> list[str]:
-    return [s.key.split(':')[1] for s in enabled_sources(db, SourceKind.X_LIST) if s.desk == desk]
+def desks_of_lists(db: Database) -> dict[str, Desk]:
+    return {s.key.split(':')[1]: s.desk for s in enabled_sources(db, SourceKind.X_LIST)}
+
+
+def desk_of(item: Item, desks: Mapping[str, Desk]) -> Desk:
+    """A post that is in a list of news and in one of views is news."""
+    found = {desks[ident] for ident in item.list_ids if ident in desks}
+    return 'news' if not found or 'news' in found else min(found)
 
 
 def news_only(db: Database) -> dict[str, Any]:
-    """A post that is in a list of news and in one of views is news."""
-    views = [ident for desk in get_args(Desk) if desk != 'news' for ident in lists_of(db, desk)]
-    return {'$or': [{'list_ids': {'$nin': views}}, {'list_ids': {'$in': lists_of(db, 'news')}}]}
+    desks = desks_of_lists(db)
+    news = [ident for ident, desk in desks.items() if desk == 'news']
+    return {'$or': [{'list_ids': {'$nin': [*desks]}}, {'list_ids': {'$in': news}}]}
 
 
 def _require_feed(key: str) -> None:

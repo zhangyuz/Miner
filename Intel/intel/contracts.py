@@ -176,6 +176,7 @@ class Annotation(Contract):
     is_fact: bool
     breaking_candidate: bool
     summary_zh: Annotated[str, Field(min_length=1, max_length=280)]
+    chart_zh: str = ''
     entities: list[str] = []
     tickers: list[TickerMention] = []
     model: str

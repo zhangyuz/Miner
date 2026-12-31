@@ -29,6 +29,16 @@ def read_body(resp: requests.Response, deadline: float, max_bytes: int) -> bytes
     return b''.join(body_chunks(resp, deadline, max_bytes))
 
 
+def picture_type(body: bytes) -> str | None:
+    if body.startswith(b'\xff\xd8\xff'):
+        return 'jpeg'
+    if body.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png'
+    if body[:4] == b'RIFF' and body[8:12] == b'WEBP':
+        return 'webp'
+    return None
+
+
 def fetch(url: str, max_bytes: int = MAX_BODY_BYTES) -> bytes:
     deadline = time.monotonic() + DEADLINE_S
     with requests.get(url, timeout=TIMEOUT_S, headers={'User-Agent': USER_AGENT}, stream=True) as resp:

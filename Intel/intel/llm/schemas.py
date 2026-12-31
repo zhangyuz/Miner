@@ -8,7 +8,7 @@ from pydantic import Field, ValidationError
 from intel.contracts import Annotation, EventType, MentionSource, Stance, TickerMention
 from intel.llm.base import Answer
 
-SUMMARY_MAX = 280
+SUMMARY_MAX, CHART_MAX = 280, 400
 
 
 class TickerHint(Answer):
@@ -29,6 +29,10 @@ class AnnotationOut(Answer):
     wrong_tickers: list[str] = Field(description='detected tickers that do not belong on the item')
 
 
+class ChartAnnotationOut(AnnotationOut):
+    chart_zh: str = Field(description='Simplified Chinese, at most 300 characters, or empty')
+
+
 def _dedupe(values: list[str]) -> list[str]:
     seen: dict[str, None] = {}
     for value in values:
@@ -40,6 +44,7 @@ def _dedupe(values: list[str]) -> list[str]:
 
 def to_annotation(out: AnnotationOut, *, model: str, now: datetime) -> Annotation:
     summary = out.summary_zh.strip()[:SUMMARY_MAX]
+    chart = out.chart_zh.strip()[:CHART_MAX] if isinstance(out, ChartAnnotationOut) else ''
     if not summary:
         raise ValueError('empty summary_zh')
     tickers: dict[str, TickerMention] = {}
@@ -51,6 +56,6 @@ def to_annotation(out: AnnotationOut, *, model: str, now: datetime) -> Annotatio
         tickers.setdefault(mention.symbol, mention)
     return Annotation(lang=out.lang.strip().lower(), market_relevant=out.market_relevant,
                       event_type=out.event_type, stance=out.stance, is_fact=out.is_fact,
-                      breaking_candidate=out.breaking_candidate, summary_zh=summary,
+                      breaking_candidate=out.breaking_candidate, summary_zh=summary, chart_zh=chart,
                       entities=_dedupe(out.entities), tickers=list(tickers.values()),
                       model=model, annotated_at=now)

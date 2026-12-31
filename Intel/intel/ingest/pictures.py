@@ -14,7 +14,7 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import DownloadKind, RoundResult, utcnow
-from intel.fetch import fetch
+from intel.fetch import fetch, picture_type
 from intel.ingest._downloads import Downloader, Refused, round_result
 from intel.store import due_urls
 
@@ -33,13 +33,10 @@ def _original_size(url: str) -> bytes:
 
 
 def _suffix(body: bytes) -> str:
-    if body.startswith(b'\xff\xd8\xff'):
-        return 'jpg'
-    if body.startswith(b'\x89PNG\r\n\x1a\n'):
-        return 'png'
-    if body[:4] == b'RIFF' and body[8:12] == b'WEBP':
-        return 'webp'
-    raise Refused('not a picture')
+    kind = picture_type(body)
+    if kind is None:
+        raise Refused('not a picture')
+    return 'jpg' if kind == 'jpeg' else kind
 
 
 def _write(folder: Path, body: bytes, name: str) -> None:

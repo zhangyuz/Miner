@@ -33,6 +33,7 @@ class Cadence(Section):
 
 
 LAST_EVENING_RUN = '22:15'
+DAY_SUMMARY_TIME = '22:00'
 BRIEF_RETRIES = (timedelta(minutes=30), timedelta(minutes=60))
 
 

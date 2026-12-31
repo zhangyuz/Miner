@@ -56,6 +56,10 @@ class BriefListsTest(IntelDbTestCase):
                                  (4, FADING, 'fading')):
             upsert(self.db, metric_row(n, inputs, stage))
 
+    def test_a_day_without_trading_has_no_scores_of_an_earlier_close(self):
+        saturday = collect(self.db, DEFAULTS, Told(), CLOSE, datetime(2026, 12, 13, 3))
+        self.assertEqual([s.heading for s in saturday], ['热门事件', '视频观点', '附：视频要点全文'])
+
     def section(self, heading: str, end=CLOSE) -> Section:
         return next(s for s in collect(self.db, DEFAULTS, Told(), OPEN, end) if s.heading == heading)
 

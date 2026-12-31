@@ -8,7 +8,7 @@ from celery import Celery, Task
 from celery.schedules import crontab
 from celery.utils.time import ffwd
 
-from intel.config import BRIEF_RETRIES, LAST_EVENING_RUN, IntelSettings
+from intel.config import BRIEF_RETRIES, DAY_SUMMARY_TIME, LAST_EVENING_RUN, IntelSettings
 from intel.health import CHECK_MINUTES
 from intel.tasks import ingest, media, process
 
@@ -59,8 +59,8 @@ def _clock(hhmm: str) -> datetime:
     return datetime.strptime(hhmm, '%H:%M')
 
 
-def _at(name: str, task: Task, at: datetime, expires: timedelta = DAILY_EXPIRES) -> Entry:
-    return Entry(name, task, crontab(hour=at.hour, minute=at.minute, day_of_week=WEEKDAYS), expires.total_seconds())
+def _at(name: str, task: Task, at: datetime, expires: timedelta = DAILY_EXPIRES, days: str = WEEKDAYS) -> Entry:
+    return Entry(name, task, crontab(hour=at.hour, minute=at.minute, day_of_week=days), expires.total_seconds())
 
 
 def _evening(name: str, task: Task, first: str) -> Iterator[Entry]:
@@ -85,7 +85,7 @@ def _x_entries(settings: IntelSettings) -> Iterator[Entry]:
 
 def build_schedules(settings: IntelSettings) -> list[Entry]:
     c, gdelt = settings.cadence, _clock(GDELT_TIME_UTC)
-    brief, last = _clock(c.brief_time), _clock(LAST_EVENING_RUN)
+    brief, last, summary = map(_clock, (c.brief_time, LAST_EVENING_RUN, DAY_SUMMARY_TIME))
     return [
         *_x_entries(settings),
         _every('intel-news', ingest.collect_news, c.news_minutes),
@@ -112,6 +112,8 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
           for n, wait in enumerate(BRIEF_RETRIES, 1)),
         *(_at(f'intel-close-report-retry{n}', process.close_report, last + wait)
           for n, wait in enumerate(BRIEF_RETRIES, 1)),
+        *(_at(f'intel-day-summary{n}', process.close_report, summary + wait, days='*')
+          for n, wait in enumerate((timedelta(), *BRIEF_RETRIES))),
     ]
 
 

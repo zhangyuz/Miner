@@ -398,12 +398,21 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_a_run_outside_the_send_window_neither_sends_nor_claims(self):
         mailbox = Mailbox()
-        for kind, now in (('close', datetime(2026, 12, 9, 13)), ('premarket', datetime(2026, 12, 12, 13, 30)),
-                          ('premarket', datetime(2026, 12, 9, 23))):
+        for kind, now in (('close', datetime(2026, 12, 9, 13)), ('premarket', datetime(2026, 12, 9, 23))):
             with receivers(ME):
                 result = run_brief(kind, self.db, DEFAULTS, brief_llm(), mailbox, now)
             self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, [OUTSIDE_WINDOW_NOTE]))
         self.assertEqual((mailbox.sent, find(self.db, Alert, {})), ([], []))
+
+    def test_a_day_without_trading_is_summed_up_late_in_the_evening(self):
+        for day, name, began in ((12, '12月12日 周六', '12月11日 周五 17:15'), (13, '12月13日 周日', '12月12日 周六 22:00'),
+                                 (25, '12月25日 周五', '12月24日 周四 17:15')):
+            mailbox, evening = Mailbox(), datetime(2026, 12, day + 1, 3)
+            with self.subTest(day=day), receivers(ME):
+                for kind, at in (('premarket', evening - 13.5 * HOUR), ('close', evening - timedelta(seconds=1))):
+                    self.assertEqual(run_brief(kind, self.db, DEFAULTS, brief_llm(), mailbox, at), RoundResult())
+                self.assertEqual(run_brief('close', self.db, DEFAULTS, brief_llm(), mailbox, evening).saved, 1)
+                self.assertEqual(mailbox.sent[0][2].splitlines()[:2], [f'每日总结 · {name}', f'{began} 至今天 22:00（美东时间）'])
 
     def test_only_receivers_without_the_mail_get_it_again(self):
         mailbox = Mailbox(OTHER)
@@ -515,9 +524,8 @@ class SendBriefTest(IntelDbTestCase):
         self.close(Mailbox(OTHER), reached, (ME, OTHER))
         self.close(Mailbox(), complete, (ME, OTHER))
         self.assertEqual((self.alert().sent_at, start()), (complete, reached))
-        for monday, after_friday in ((date(2026, 3, 9), datetime(2026, 3, 6, 22, 15)),
-                                     (date(2026, 11, 2), datetime(2026, 10, 30, 21, 15))):
-            self.assertEqual(start(monday), after_friday)
+        for monday, sunday_evening in ((date(2026, 3, 9), datetime(2026, 3, 9, 2)), (date(2026, 11, 2), datetime(2026, 11, 2, 3))):
+            self.assertEqual(start(monday), sunday_evening)
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.heat import HotEvent, hot_events, outlets
 from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut, repeats, time_et
 from intel.deliver.told import HOT_EVENTS, NEWS_MAILS, block_of, fresh, mailed, told_briefs, told_lines
-from intel.market_time import new_york
+from intel.market_time import new_york, trading_day
 from intel.process.stories import author_key, story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
@@ -232,5 +232,6 @@ def calls_section(db: Database, start: datetime, end: datetime) -> list[Section]
 
 def collect(db: Database, settings: IntelSettings, told: Told, start: datetime, end: datetime) -> list[Section]:
     videos, points = video_sections(db, start, end)
-    return [event_section(db, told, start, end), *theme_sections(db, settings, end), videos,
-            *calls_section(db, start, end), points]
+    themes, calls = ((theme_sections(db, settings, end), calls_section(db, start, end))
+                     if trading_day(new_york(end).date()) else ([], []))
+    return [event_section(db, told, start, end), *themes, videos, *calls, points]

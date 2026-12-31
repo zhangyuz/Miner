@@ -8,7 +8,7 @@ from typing import Literal
 from detonator import send_html_email
 from pymongo.database import Database
 
-from intel.config import BRIEF_RETRIES, LAST_EVENING_RUN, IntelSettings
+from intel.config import BRIEF_RETRIES, DAY_SUMMARY_TIME, LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcnow
 from intel.deliver.brief import LOOKBACK, collect, told_before
 from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
@@ -18,7 +18,7 @@ from intel.deliver.summary import day_summary
 from intel.deliver.told import line_of, mailed, sums_up_the_day, told_briefs
 from intel.deliver.views import DESKS, Views, tell_views, views_in
 from intel.llm.base import LLMClient
-from intel.market_time import new_york, previous_weekday, utc_at
+from intel.market_time import new_york, trading_day, utc_at
 from intel.scoring.daily import scored_dates
 from intel.store import find, get, upsert
 
@@ -34,31 +34,39 @@ NARRATIVE_NOTE = 'email: no short headlines from the LLM; the collected texts ar
 OUTSIDE_WINDOW_NOTE = 'email: run outside its send window; nothing sent or claimed'
 
 _LABEL = {'premarket': '盘前简报', 'close': '收盘日报'}
+NO_TRADING_LABEL = '每日总结'
 
 
 def _alert_id(kind: BriefKind, day: date) -> str:
     return alert_id(AlertKind.BRIEF, f'{kind}:{day}')
 
 
+def _times(kind: BriefKind, settings: IntelSettings, day: date) -> tuple[str, str]:
+    if not trading_day(day):
+        return DAY_SUMMARY_TIME, DAY_SUMMARY_TIME
+    return (settings.cadence.brief_time,) * 2 if kind == 'premarket' else (settings.cadence.after_close_time,
+                                                                          LAST_EVENING_RUN)
+
+
 def window_start(kind: BriefKind, db: Database, settings: IntelSettings, day: date) -> datetime:
-    before, day, planned = (('premarket', day, settings.cadence.brief_time) if kind == 'close' else
-                            ('close', previous_weekday(day), settings.cadence.after_close_time))
+    before = 'premarket' if kind == 'close' and trading_day(day) else 'close'
+    day = day if before == 'premarket' else day - timedelta(days=1)
     mail = get(db, Alert, alert_id=_alert_id(before, day))
     if mail is None or mail.sent_at is None:
-        return utc_at(day, planned)
+        return utc_at(day, _times(before, settings, day)[0])
     return min([mail.sent_at, *(u.at for u in mail.updates if u.text == REACHED_SOME)])
 
 
 def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:
     day = new_york(now).date()
-    first, last = ((settings.cadence.after_close_time, LAST_EVENING_RUN) if kind == 'close'
-                   else (settings.cadence.brief_time,) * 2)
-    return day.weekday() < 5 and utc_at(day, first) <= now <= utc_at(day, last) + LATE_BY
+    first, last = _times(kind, settings, day)
+    return (kind == 'close' or trading_day(day)) and utc_at(day, first) <= now <= utc_at(day, last) + LATE_BY
 
 
 def _waits_for_scoring(kind: BriefKind, db: Database, now: datetime) -> bool:
     day = new_york(now).date()
-    return kind == 'close' and now < utc_at(day, LAST_EVENING_RUN) and f'{day:%Y%m%d}' not in scored_dates(db)
+    return (kind == 'close' and trading_day(day) and now < utc_at(day, LAST_EVENING_RUN)
+            and f'{day:%Y%m%d}' not in scored_dates(db))
 
 
 def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Section]) -> dict[str, list[str]]:
@@ -78,17 +86,18 @@ def _views(db: Database, client: LLMClient, start: datetime, now: datetime, resu
 def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LLMClient,
               sender: HtmlSend = send_html_email, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
+    day = new_york(now).date()
     if not in_send_window(kind, settings, now):
         log.info('%s run at %s is outside its send window; nothing sent', kind, now)
-        result.skip(OUTSIDE_WINDOW_NOTE)
+        if trading_day(day):
+            result.skip(OUTSIDE_WINDOW_NOTE)
         return result
-    day = new_york(now).date()
     mail = Alert(alert_id=_alert_id(kind, day), kind=AlertKind.BRIEF, ref_id=f'{kind}:{day}', created_at=now)
     earlier = get(db, Alert, alert_id=mail.alert_id)
     if finished_or_running(earlier, now) or _waits_for_scoring(kind, db, now):
         return result
     start = window_start(kind, db, settings, day)
-    heading = f'{_LABEL[kind]} · {day_zh(now)}'
+    heading = f'{_LABEL[kind] if trading_day(day) else NO_TRADING_LABEL} · {day_zh(now)}'
     waits = kind == 'close' and now < utc_at(day, WAITS_FOR_THE_MODEL_UNTIL)
     told = told_before(db, start, now)
     events, *others = collect(db, settings, told, start, now)

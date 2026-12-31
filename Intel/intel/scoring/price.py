@@ -115,10 +115,6 @@ def load_span(db: Database, symbols: Iterable[str], first: str, last: str) -> di
     return _load(db, symbols, {'$gte': stored_date(first), '$lte': _end_of(last)})
 
 
-def exchange_was_open(db: Database, trade_date: str) -> bool:
-    return db[CALENDAR_COLLECTION].find_one({**NEW_YORK_SESSIONS, 'cal_date': trade_date}) is not None
-
-
 def _listed_sessions(db: Database, bound: Mapping[str, str], count: int, newest: bool = False) -> set[str]:
     rows = db[CALENDAR_COLLECTION].find({**NEW_YORK_SESSIONS, 'cal_date': bound}, {'cal_date': 1})
     return {row['cal_date'] for row in rows.sort('cal_date', -1 if newest else 1).limit(count)}

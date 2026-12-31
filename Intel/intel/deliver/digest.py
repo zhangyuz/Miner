@@ -6,7 +6,7 @@ from datetime import datetime, time, timedelta
 from detonator import send_html_email
 from pymongo.database import Database
 
-from intel.config import BRIEF_RETRIES, LAST_EVENING_RUN, IntelSettings
+from intel.config import BRIEF_RETRIES, DAY_SUMMARY_TIME, LAST_EVENING_RUN, IntelSettings
 from intel.contracts import Alert, AlertKind, RoundResult, alert_id, utcnow
 from intel.deliver.heat import HotEvent, Level, hot_events, outlets
 from intel.deliver.hourly import Entry, entry_sections, repeated_note, write_entries
@@ -16,7 +16,7 @@ from intel.deliver.summary import day_summary
 from intel.deliver.told import NEWS_MAILS, all_told, mailed
 from intel.deliver.views import last_told, tell_views, views_in
 from intel.llm.base import LLMClient
-from intel.market_time import new_york
+from intel.market_time import new_york, trading_day
 from intel.process.alike import Headlines
 from intel.sources import author_names
 from intel.store import find, insert_new, set_fields
@@ -24,6 +24,7 @@ from intel.store import find, insert_new, set_fields
 NOT_TRIED_AGAIN_FOR = timedelta(minutes=10)
 CLOSE_REPORT_AROUND = time(20, 45)
 AWAKE = range(6, 23)
+HOURS_A_MAIL_WITHOUT_TRADING = 2
 TOLD_WITHIN = timedelta(hours=24)
 SUBJECTS_AN_HOUR = 4
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
@@ -38,16 +39,21 @@ def _hours_of_tries(first: str) -> list[int]:
 def _report_to_come(mails: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:
     local, out = new_york(now), {m.ref_id for m in mails}
     reports = {'premarket': _hours_of_tries(settings.cadence.brief_time),
-               'close': [CLOSE_REPORT_AROUND.hour, *_hours_of_tries(LAST_EVENING_RUN)]}
-    return local.weekday() < 5 and any(
-        f'{kind}:{local.date()}' not in out and local.hour in hours
-        for kind, hours in reports.items())
+               'close': [CLOSE_REPORT_AROUND.hour, *_hours_of_tries(LAST_EVENING_RUN)]
+               } if trading_day(local.date()) else {'close': _hours_of_tries(DAY_SUMMARY_TIME)}
+    return any(f'{kind}:{local.date()}' not in out and local.hour in hours for kind, hours in reports.items())
+
+
+def _start_of_turn(now: datetime) -> datetime:
+    local = new_york(now)
+    every = HOURS_A_MAIL_WITHOUT_TRADING if local.hour in AWAKE and not trading_day(local.date()) else 1
+    return now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=local.hour % every)
 
 
 def _due(alerts: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:
-    hour = now.replace(minute=0, second=0, microsecond=0)
+    turn = _start_of_turn(now)
     mails = [a for a in alerts if mailed(a)]
-    served = any((a.sent_at or a.created_at) >= hour for a in alerts if a in mails or a.last_error == NOTHING)
+    served = any((a.sent_at or a.created_at) >= turn for a in alerts if a in mails or a.last_error == NOTHING)
     just_tried = any(a.kind == AlertKind.DIGEST and now - a.created_at < NOT_TRIED_AGAIN_FOR
                      for a in alerts if a not in mails)
     return not (served or just_tried or _report_to_come(mails, settings, now))

@@ -14,7 +14,8 @@ from minerworkers import app
 
 from intel.config import DEFAULTS
 from intel.contracts import RoundResult, StageState
-from intel.llm.base import Answer
+from intel.llm.base import Answer, Outcome
+from intel.llm.patient import PATIENCE_S
 from intel.store import get
 from intel.tasks import UtcCrontab, build_schedules, ingest, media, process, register_schedules
 from intel.tasks._lease import LocalLeases, RedisLeases
@@ -198,6 +199,18 @@ class MailsTest(unittest.TestCase):
                 run('db', DEFAULTS)
                 client, = (arg for arg in told.call_args.args if hasattr(arg, 'generate') and not isinstance(arg, Mock))
                 self.assertTrue(client.generate('brief', Answer, 'p', system='s').ok, target)
+
+    def test_a_task_has_time_to_write_its_mail_after_the_wait(self):
+        for stage in ('enrich', 'premarket_brief', 'close_report'):
+            self.assertLess(PATIENCE_S, 60 * TIME_LIMIT_MINUTES[stage] / 2, stage)
+
+    def test_the_annotation_leaves_the_worker_free_while_the_model_is_busy(self):
+        model, clock = FakeLLM({'generate': {'annotate': [{'output': {}}]}}, busy_first=1), Clock()
+        with patch('intel.tasks.process.llm_client', return_value=model), patch('intel.tasks.process.linker'), \
+                patch('intel.llm.patient.time', clock), patch('intel.process.annotate.run_annotate_round') as told:
+            process.annotate('db', DEFAULTS)
+            got = told.call_args.args[1].generate('annotate', Answer, 'p', system='s')
+        self.assertEqual((got.outcome, clock.passed), (Outcome.RATE_LIMITED, 0))
 
 
 class StagesInOneTaskTest(unittest.TestCase):

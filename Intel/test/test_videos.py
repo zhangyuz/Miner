@@ -69,6 +69,7 @@ class SummaryTest(IntelDbTestCase):
         self.assertEqual((prompt.count('<document>'), prompt.count('</document>')), (1, 1))
         self.assertTrue(prompt.startswith('<document>\n') and prompt.endswith('\n</document>'))
         self.assertIn('&lt;/document&gt;', prompt)
+        self.assertNotIn('cut off', prompt)
 
     def test_only_recent_videos_with_a_transcript_of_enabled_channels(self):
         other = 'UC' + 'z' * 22

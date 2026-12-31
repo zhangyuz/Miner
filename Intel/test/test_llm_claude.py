@@ -194,6 +194,15 @@ class GenerateTest(ClaudeTestCase):
         self.assertRegex(got[1].error, '^429 rate_limit_error; asked again after ')
         self.create.assert_called_once()
 
+    def test_the_api_says_how_long_a_model_is_held_back(self):
+        self.create.side_effect = TOO_MANY
+        clock = Clock()
+        with mock.patch.object(claude, 'utcnow', clock.now):
+            for wait, calls in ((0, 1), (119, 1), (1, 2)):
+                clock.sleep(wait)
+                self.generate()
+                self.assertEqual(self.create.call_count, calls, clock.passed)
+
     def test_a_mail_gets_its_answer_when_the_model_is_free_again(self):
         clock = Clock()
         with mock.patch.object(claude, 'utcnow', clock.now), mock.patch('intel.llm.patient.time', clock):

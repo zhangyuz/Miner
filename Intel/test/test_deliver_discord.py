@@ -77,12 +77,12 @@ class RoundTest(IntelDbTestCase):
                                   direction='rise', score=0.56, stage='emerging', contributions={}, basket=BASKET,
                                   reasons=['阶段变为升温'])])
 
-    def add_video(self):
-        url = 'https://www.youtube.com/watch?v=vid0'
-        save_items(self.db, [Item(item_id='yt:vid0', kind='video', source_key='yt:c', author='频道', title='核电解析',
+    def add_video(self, ref='vid0'):
+        url = f'https://www.youtube.com/watch?v={ref}'
+        save_items(self.db, [Item(item_id=f'yt:{ref}', kind='video', source_key='yt:c', author='频道', title='核电解析',
                                   text='字幕', published_at=NOW, fetched_at=NOW, url=url,
                                   ann=annotation('视频摘要内容').model_copy(update={'annotated_at': NOW}))])
-        insert_new(self.db, [YoutubeVideo(video_id='vid0', channel_id='UCx', title='核电解析', published_at=NOW, url=url)])
+        insert_new(self.db, [YoutubeVideo(video_id=ref, channel_id='UCx', title='核电解析', published_at=NOW, url=url)])
 
     def test_each_thing_goes_to_its_channel_once(self):
         for add in (self.add_brief, self.add_theme, self.add_call, self.add_video):
@@ -92,6 +92,12 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual(self.out.to('calls'), ['即将上涨：核电\n分数 0.56 · 20261209 收盘 · 篮子 $OKLO\n- 阶段变为升温'])
         self.assertEqual(self.out.to('brief'), ['今天的要点'])
         self.assertIn('视频摘要内容', self.out.to('youtube')[0])
+
+    def test_every_video_is_posted(self):
+        for number in range(6):
+            self.add_video(f'vid{number}')
+        self.round(1)
+        self.assertEqual(len(self.out.to('youtube')), 6)
 
     def test_the_full_summary_of_a_video_is_posted_once_after_the_annotation(self):
         self.add_video()

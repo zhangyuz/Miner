@@ -9,13 +9,14 @@ from time import monotonic
 from detonator import get_logger, send_plain_email
 from pymongo.database import Database
 
-from intel.config import LAST_EVENING_RUN, IntelSettings
+from intel.config import IntelSettings
 from intel.contracts import Alert, AlertKind, StageState, alert_id, utcnow
 from intel.llm.quota import spent_this_month
 from intel.mail import mail_each, mail_receivers
 from intel.market_time import new_york, trade_date, utc_at
 from intel.redact import redact_urls
 from intel.store import find, get, insert_new, set_fields
+from intel.timetable import LAST_EVENING_RUN
 
 STALE_MINUTES = {
     'x': 30, 'news': 30, 'youtube': 360, 'enrich': 60, 'assign_themes': 150, 'discover_themes': 480,

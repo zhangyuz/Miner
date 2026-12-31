@@ -50,6 +50,12 @@ class RenderTest(unittest.TestCase):
                      '<br><small>本时段 2 人 · <span class="down">看空 3</span></small>', ' <small>09:55 · <a href="https://x.com/1">Ann</a></small>'):
             self.assertIn(part, page)
 
+    def test_only_a_side_of_its_own_is_coloured(self):
+        for text, coloured in (('分歧', ['mix']), ('美联储内部分歧 · 2 人 · 看多 1', ['up']), ('看空 2 · 3 人', ['down']),
+                               ('多空博弈 · 2 人', []), ('看多期权 · 2 人', [])):
+            page = render.render('h', 'm', [Section('看法', (Block('正文', group=text),), lines=True)], 'r').html
+            self.assertEqual(re.findall('<span class="([a-z]+)">', page), coloured, text)
+
     def test_a_table_names_its_columns(self):
         table = Section('判断记录', (Block('核电', cells=('升温', '0.60')),), columns=('主题', '阶段', '分数'))
         self.assertEqual(section_text(table), ['【判断记录】', '- 核电 · 阶段 升温 · 分数 0.60'])

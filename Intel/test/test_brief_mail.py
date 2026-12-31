@@ -117,6 +117,13 @@ class CollectTest(IntelDbTestCase):
                 titles = self.titles('热门事件')
                 self.assertEqual((len(titles), '布伦特原油收于90美元' in titles), (listed, True))
 
+    def test_a_report_read_late_makes_no_event_of_the_brief_hotter(self):
+        self.hot('降息')
+        save_items(self.db, [item('x:90', '2', 'who', summary='只有一家'), *(
+            item(f'x:8{n}{who}', str(n), f'late{who}', T - 9 * HOUR, summary='旧闻', fetched_at=T, clustered_at=T)
+            for n in (1, 2) for who in range(3))])
+        self.assertEqual([(b.title, b.meta) for b in self.sections()['热门事件']], [('降息', '3 家报道')])
+
     def test_an_hourly_mail_told_everything_that_was_known_by_then(self):
         self.hot('降息', '停火')
         save_items(self.db, [item(f'x:9{n}', '2', f'late{n}', T + 2 * HOUR, summary='停火生效') for n in range(2)])
@@ -407,7 +414,7 @@ class SendBriefTest(IntelDbTestCase):
 
     def test_a_run_outside_the_send_window_neither_sends_nor_claims(self):
         mailbox = Mailbox()
-        for kind, now in (('close', datetime(2026, 12, 9, 13)), ('premarket', datetime(2026, 12, 9, 23))):
+        for kind, now in (('close', datetime(2026, 12, 9, 13)), ('premarket', datetime(2026, 12, 9, 15, 31))):
             with receivers(ME):
                 result = run_brief(kind, self.db, DEFAULTS, brief_llm(), mailbox, now)
             self.assertEqual((result.ok, result.saved, result.skipped), (True, 0, [OUTSIDE_WINDOW_NOTE]))
@@ -467,6 +474,8 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), evening)
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
+        insert_new(self.db, [mailed('close:2026-12-09', datetime(2026, 12, 9, 22, 15), AlertKind.BRIEF)])
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
 
     def test_a_report_starts_where_the_last_one_that_reached_somebody_ended(self):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -8,18 +8,18 @@ from celery import Celery, Task
 from celery.schedules import crontab
 from celery.utils.time import ffwd
 
-from intel.config import BRIEF_RETRIES, DAY_SUMMARY_TIME, LAST_EVENING_RUN, IntelSettings
+from intel.config import IntelSettings
 from intel.health import CHECK_MINUTES
 from intel.tasks import ingest, media, process
+from intel.timetable import EVENING_RUN_EVERY, evening_runs, report_tries
 
-GDELT_TIME_UTC = '06:00'
+GDELT_HOUR_UTC = 6
 BACKUP_HOUR_UTC = 7
 THEME_METRICS_MINUTES = 60
 DISCORD_POST_MINUTES = 5
 PICTURES_MINUTES = 10
 PAGES_MINUTES = 5
 LISTINGS_MINUTES = 720
-EVENING_RUN_EVERY = timedelta(minutes=30)
 DAILY_EXPIRES = timedelta(minutes=60)
 BACKUP_EXPIRES = timedelta(hours=8)
 EXPIRES_FRACTION = 0.8
@@ -55,20 +55,11 @@ def _every(name: str, task: Task, minutes: int) -> Entry:
     return Entry(name, task, schedule, minutes * 60 * EXPIRES_FRACTION)
 
 
-def _clock(hhmm: str) -> datetime:
-    return datetime.strptime(hhmm, '%H:%M')
-
-
-def _at(name: str, task: Task, at: datetime, expires: timedelta = DAILY_EXPIRES, days: str = WEEKDAYS) -> Entry:
-    return Entry(name, task, crontab(hour=at.hour, minute=at.minute, day_of_week=days), expires.total_seconds())
-
-
-def _evening(name: str, task: Task, first: str) -> Iterator[Entry]:
-    at = _clock(first)
-    while at < _clock(LAST_EVENING_RUN):
-        yield _at(f'{name}-{at:%H%M}', task, at, EVENING_RUN_EVERY)
-        at += EVENING_RUN_EVERY
-    yield _at(f'{name}-last', task, _clock(LAST_EVENING_RUN), EVENING_RUN_EVERY)
+def _at(name: str, task: Task, times: Iterable[str], expires: timedelta = DAILY_EXPIRES,
+        days: str = WEEKDAYS) -> Iterator[Entry]:
+    for hour, minute in (hhmm.split(':') for hhmm in times):
+        yield Entry(f'{name}-{hour}{minute}', task, crontab(hour=int(hour), minute=int(minute), day_of_week=days),
+                    expires.total_seconds())
 
 
 def _x_entries(settings: IntelSettings) -> Iterator[Entry]:
@@ -84,8 +75,8 @@ def _x_entries(settings: IntelSettings) -> Iterator[Entry]:
 
 
 def build_schedules(settings: IntelSettings) -> list[Entry]:
-    c, gdelt = settings.cadence, _clock(GDELT_TIME_UTC)
-    brief, last, summary = map(_clock, (c.brief_time, LAST_EVENING_RUN, DAY_SUMMARY_TIME))
+    c, evening = settings.cadence, evening_runs(settings.cadence)
+    close_retries = [at for at in report_tries('close', c, trading=True) if at not in evening]
     return [
         *_x_entries(settings),
         _every('intel-news', ingest.collect_news, c.news_minutes),
@@ -96,7 +87,7 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         _every('intel-pages', ingest.collect_pages, PAGES_MINUTES),
         _every('intel-pictures', ingest.collect_pictures, PICTURES_MINUTES),
         _every('intel-listings', ingest.collect_listings, LISTINGS_MINUTES),
-        Entry('intel-gdelt', ingest.collect_gdelt, UtcCrontab(hour=gdelt.hour, minute=gdelt.minute),
+        Entry('intel-gdelt', ingest.collect_gdelt, UtcCrontab(hour=GDELT_HOUR_UTC, minute=0),
               DAILY_EXPIRES.total_seconds()),
         Entry('intel-backup', media.back_up, UtcCrontab(hour=BACKUP_HOUR_UTC, minute=0),
               BACKUP_EXPIRES.total_seconds()),
@@ -105,15 +96,11 @@ def build_schedules(settings: IntelSettings) -> list[Entry]:
         _every('intel-theme-metrics', process.theme_metrics, THEME_METRICS_MINUTES),
         _every('intel-health', process.check_health, CHECK_MINUTES),
         _every('intel-discord-posts', process.discord_posts, DISCORD_POST_MINUTES),
-        *_evening('intel-after-close', process.after_close, c.after_close_time),
-        *_evening('intel-grade-calls', process.grade_calls, c.after_close_time),
-        _at('intel-premarket-brief', process.premarket_brief, brief),
-        *(_at(f'intel-premarket-brief-retry{n}', process.premarket_brief, brief + wait)
-          for n, wait in enumerate(BRIEF_RETRIES, 1)),
-        *(_at(f'intel-close-report-retry{n}', process.close_report, last + wait)
-          for n, wait in enumerate(BRIEF_RETRIES, 1)),
-        *(_at(f'intel-day-summary{n}', process.close_report, summary + wait, days='*')
-          for n, wait in enumerate((timedelta(), *BRIEF_RETRIES))),
+        *_at('intel-after-close', process.after_close, evening, EVENING_RUN_EVERY),
+        *_at('intel-grade-calls', process.grade_calls, evening, EVENING_RUN_EVERY),
+        *_at('intel-premarket-brief', process.premarket_brief, report_tries('premarket', c, trading=True)),
+        *_at('intel-close-report', process.close_report, close_retries),
+        *_at('intel-day-summary', process.close_report, report_tries('close', c, trading=False), days='*'),
     ]
 
 

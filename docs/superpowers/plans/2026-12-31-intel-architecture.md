@@ -20,4 +20,4 @@ Left as it is, after a look: functions with 11 to 14 branches that read from top
 - [x] Prompts, answer schemas and stored documents compared before and after: identical.
 - [x] First review of 5340b10af7: approved, 5 Minor, settled in the next commit together with the rows on `scoring/attention.py` and `render.py`.
 - [x] Independent review of that commit.
-- [ ] Merge, push, update of miner-intel.
+- [x] Merge, push, update of miner-intel (31 December, 16:02 New York time).

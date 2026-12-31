@@ -266,7 +266,7 @@ class SectionTest(ViewsTestCase):
             '【交易员看法】', '原油 · 2 人 · 看多 1 · 看空 1', '- 看多 见 90 · 09:55 · Ann https://x.com/1', '- 看空 见 60 · 09:53 · Bob https://x.com/2',
             '黄金', '- 看多 先跌 · 09:55 · Ann https://x.com/1', '- 看多 后涨 · 09:55 · Ann https://x.com/1',
             '其他', '- 看多 美光：回踩 10 日线后转强 · 09:55 · Ann https://x.com/1', '- 看空 镍：过剩 · 09:55 · Ann https://x.com/1',
-            '- 多空 锌：探底 · 09:55 · Ann https://x.com/1', '- 铜：关税推高库存 · 09:55 · Ann https://x.com/1', '  · 订单'])
+            '- 分歧 锌：探底 · 09:55 · Ann https://x.com/1', '- 铜：关税推高库存 · 09:55 · Ann https://x.com/1', '  · 订单'])
 
     def test_a_subject_is_one_however_it_is_written(self):
         self.post(1, 'SPY')

@@ -132,6 +132,14 @@ class HourlyRoundTest(IntelDbTestCase):
         self.assertEqual(again.saved, REFRESH_HOURS)
 
 
+    def test_a_post_that_arrives_within_three_hours_is_still_counted(self):
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        store(self.db, items=[item(hexid('st', 1), END - timedelta(hours=ago) + timedelta(minutes=5), f'syn_late{ago}')
+                              for ago in (3, 4)])
+        run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
+        self.assertEqual([hourly(self.db)[END - timedelta(hours=ago)].mentions_w for ago in (3, 4)], [1.0, 1.0])
+
+
 class MembershipTest(IntelDbTestCase):
     def test_merged_theme_stories_count_for_the_survivor_and_the_loser_gets_no_rows(self):
         t0 = END - timedelta(hours=1)

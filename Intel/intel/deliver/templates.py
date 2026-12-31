@@ -9,7 +9,7 @@ LINES = (f'.time{{width:44px;vertical-align:top;font-size:12px;color:{GREY};padd
          f'.line a{{color:{GREY};text-decoration:underline;text-decoration-color:#c4c9d0}}'
          f'.more{{font-size:12px;line-height:1.5;color:{GREY};padding-left:8px;text-indent:-8px}}'
          f'.up{{color:{GREEN};font-weight:600}}.down{{color:{RED};font-weight:600}}.mix{{color:{AMBER};font-weight:600}}')
-SIDES = {'看多': 'up', '看空': 'down', '多空': 'mix'}
+SIDES = {'看多': 'up', '看空': 'down', '分歧': 'mix'}
 
 PAGE = Template(f"""\
 <!DOCTYPE html>

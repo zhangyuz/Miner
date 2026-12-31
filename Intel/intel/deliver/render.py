@@ -20,7 +20,7 @@ MAX_URL_CHARS = 2000
 NOTHING = '没有重要事件。'
 _WEEKDAYS = '一二三四五六日'
 
-_SIDE = re.compile(r'(看多|看空|多空)(?: \d+)?')
+_SIDE = re.compile(r'(?:(?<= · )|^)(看多|看空|分歧)(?: \d+)?(?= · |$)')
 _CONTROL_OR_LINE_BREAK = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')
 _C1_ZERO_WIDTH_BIDI_AND_BOM = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
 

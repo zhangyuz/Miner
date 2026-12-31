@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator, Sequence
+from datetime import date
 from enum import StrEnum
 
 from pymongo.database import Database
 
-from intel.contracts import Alert, AlertKind, Brief
+from intel.contracts import Alert, AlertKind, Brief, ReportKind
 from intel.deliver.mailing import LOG_CHANNEL
 from intel.deliver.render import Block, tickers_line
 from intel.deliver.same_news import repeats
@@ -42,6 +43,10 @@ class News(StrEnum):
 
 def mailed(alert: Alert) -> bool:
     return bool(alert.mailed_to) or LOG_CHANNEL in alert.channels
+
+
+def report_ref(kind: ReportKind, day: date) -> str:
+    return f'{kind}:{day}'
 
 
 def sums_up_the_day(mail: Alert) -> bool:

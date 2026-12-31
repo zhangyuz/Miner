@@ -18,6 +18,7 @@ class HeadlinesTest(unittest.TestCase):
         headlines = Headlines(Vectors())
         self.assertEqual(headlines.compare([['油价涨'], ['停火']], told, 2).told, [[2, 1], [0, 1]])
         self.assertEqual(headlines.compare([['油价涨']], told, 9).told, [[2, 1, 0]])
+        self.assertEqual(headlines.compare([['油价涨']] * 3, told, 1, [0, 2, 3]).told, [[2], [2], []])
 
     def test_an_event_is_as_near_as_its_nearest_report(self):
         told = ['停火', '金价涨', '布油走高']

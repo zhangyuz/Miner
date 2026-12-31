@@ -22,6 +22,7 @@ SPREAD_WINDOW = timedelta(hours=24)
 HOUR = timedelta(hours=1)
 LATE_AFTER = timedelta(hours=2)
 LONGEST_DELAY = timedelta(days=3)
+LONGEST_WAIT = timedelta(hours=1)
 HOT_HEAT, HOT_SPEED, RISING_HEAT = 4, 3, 2
 
 
@@ -49,6 +50,12 @@ def _read_late(post: Item) -> bool:
     return post.fetched_at - post.published_at > LATE_AFTER
 
 
+def _ready_at(post: Item) -> datetime:
+    """A post waits for its annotation, but not longer than an hour."""
+    latest = post.clustered_at + LONGEST_WAIT
+    return min(max(post.clustered_at, post.ann.annotated_at), latest) if post.ann else latest
+
+
 @dataclass(frozen=True)
 class HotEvent:
     story_ids: tuple[str, ...]
@@ -59,11 +66,11 @@ class HotEvent:
 
     @cached_property
     def new(self) -> tuple[Item, ...]:
-        return tuple(p for p in self.posts if p.clustered_at > self.since)
+        return tuple(p for p in self.posts if _ready_at(p) > self.since)
 
     @property
     def known(self) -> tuple[Item, ...]:
-        return tuple(p for p in self.posts if p.clustered_at <= self.since)
+        return tuple(p for p in self.posts if _ready_at(p) <= self.since)
 
     @cached_property
     def in_time(self) -> tuple[Item, ...]:
@@ -79,7 +86,7 @@ class HotEvent:
 
     @cached_property
     def _of_a_day(self) -> list[Item]:
-        return [p for p in self._counted if p.published_at > self._counted[-1].published_at - SPREAD_WINDOW]
+        return [p for p in self.posts if p.published_at > self.posts[-1].published_at - SPREAD_WINDOW]
 
     def _most_outlets_around_a_new_post(self, window: timedelta) -> int:
         new = {p.item_id for p in self.new}
@@ -141,7 +148,8 @@ def hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]:
                                 'clustered_at': {'$lte': now}, 'story_id': {'$ne': None}, 'retweeted_id': None,
                                 'kind': {'$ne': ItemKind.VIDEO.value}, 'ann.market_relevant': {'$ne': False},
                                 'ann.is_fact': {'$ne': False}, **news_only(db)}):
-        by_story[post.story_id].append(post)
+        if _ready_at(post) <= now:
+            by_story[post.story_id].append(post)
     reach = _last_readings(db, chain.from_iterable(by_story.values()), now)
     events = (HotEvent((story_id,), _in_order(posts), since, now, reach) for story_id, posts in by_story.items())
     return sorted((e for e in events if e.new), key=lambda e: e.rank, reverse=True)

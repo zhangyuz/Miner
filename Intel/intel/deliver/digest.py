@@ -59,6 +59,15 @@ def _last_hourly_mail(db: Database, now: datetime) -> datetime:
     return max((a.created_at for a in tried if mailed(a)), default=start)
 
 
+def _told_long_ago(db: Database, events: Sequence[HotEvent], start: datetime) -> list[str]:
+    late = [e.first for e in events if e.late]
+    if not late:
+        return []
+    long_ago = {'$gte': min(late) - TOLD_BEFORE, '$lt': start}
+    mails = find(db, Alert, {'kind': {'$in': NEWS_MAILS}, 'created_at': long_ago}, sort=[('created_at', 1)])
+    return all_told(db, [m for m in mails if mailed(m)])
+
+
 def _worth_a_mail(events: Sequence[HotEvent], now: datetime) -> bool:
     return any(new_york(now).hour in AWAKE or e.level is Level.HOT for e in events)
 
@@ -86,7 +95,7 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, h
         return result
     digest = Alert(alert_id=alert_id(AlertKind.DIGEST, ref), kind=AlertKind.DIGEST, ref_id=ref, created_at=now)
     insert_new(db, [digest])
-    entries = write_entries(client, headlines, events, all_told(db, mails), now)
+    entries = write_entries(client, headlines, events, _told_long_ago(db, events, start), all_told(db, mails), now)
     news = [e for e in entries if not e.repeated]
     set_fields(db, Alert, {'alert_id': digest.alert_id}, verdicts=[e.verdict for e in entries])
     if not entries:

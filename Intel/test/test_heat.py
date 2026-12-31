@@ -7,7 +7,7 @@ from intel.deliver.heat import Level, hot_events, joined, level, outlet
 from intel.originals import Reach
 from intel.store import insert_new
 
-from _mail_kit import add_lists, item
+from _mail_kit import add_lists, annotation, item
 from test_summary import NewsTestCase
 
 NOW = datetime(2026, 12, 9, 16)
@@ -72,7 +72,7 @@ class HotEventsTest(NewsTestCase):
 
     def test_a_post_that_was_old_when_it_was_fetched_does_not_make_an_event_hotter(self):
         self.reported(*((who, -60, 72) for who in 'abcd'), ('e', 70, 71))
-        self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
+        self.assertEqual(self.measured(), [(1, 1, 5, Level.LOW)])
         event, = hot_events(self.db, SINCE, NOW)
         self.assertEqual(([p.author for p in event.new], [p.author for p in event.in_time]), ([*'abcde'], ['e']))
 
@@ -103,10 +103,14 @@ class HotEventsTest(NewsTestCase):
             self.reported(('b', 70, 71), **fields)
         self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
 
-    def test_a_post_that_is_not_annotated_yet_counts(self):
-        self.reported(('a', 70, 71))
-        self.db.intel_item.update_many({}, {'$set': {'ann': None}})
-        self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
+    def test_a_post_is_told_once_when_it_is_annotated_or_has_waited_for_an_hour(self):
+        self.reported(('a', 0, 5))
+        for name, clustered, annotated, told in (
+                ('annotated after the last mail', -5, 1, 1), ('waits', 1, None, 0), ('waited for an hour', -1, None, 1),
+                ('told without its annotation', -61, None, 0), ('annotated after that', -61, 30, 0)):
+            ann = annotated and annotation('降息', SINCE + annotated * MINUTE).model_dump()
+            self.db.intel_item.update_many({}, {'$set': {'clustered_at': SINCE + clustered * MINUTE, 'ann': ann}})
+            self.assertEqual(len(hot_events(self.db, SINCE, NOW)), told, name)
 
     def test_spread_counts_a_day_and_the_first_new_report_is_named(self):
         self.reported(('a', -20 * 60, -20 * 60 + 5), ('b', -23 * 60, -23 * 60 + 5), ('c', 70, 71), ('d', 80, 81))

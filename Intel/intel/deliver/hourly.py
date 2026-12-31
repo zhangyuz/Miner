@@ -166,15 +166,16 @@ def _event_line(number: int, event: HotEvent, now: datetime) -> str:
             + (f'。之前：{reports_line(reversed(earlier), now)}' if earlier else ''))
 
 
-def _latest(told: Sequence[str]) -> Sequence[str]:
+def _latest(told: Sequence[str]) -> range:
     chars = accumulate(len(line) for line in reversed(told))
-    return told[len(told) - sum(total <= TOLD_CHARS for total in chars):]
+    return range(len(told) - sum(total <= TOLD_CHARS for total in chars), len(told))
 
 
-def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> Alike:
+def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str], long_ago: int) -> Alike:
     reports = [[_first_sentence(post, LINE_CHARS) for post in event.new] for event in events]
     try:
-        return headlines.compare(reports, list(map(headline_of, told)), MAX_ALIKE)
+        return headlines.compare(reports, list(map(headline_of, told)), MAX_ALIKE,
+                                 [0 if event.late else long_ago for event in events])
     except SoftTimeLimitExceeded:
         raise
     except Exception:  # pylint: disable=broad-exception-caught
@@ -182,14 +183,15 @@ def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[s
         return Alike([[n] for n in range(len(events))], [[] for _ in events])
 
 
-def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str]) -> list[list[Asked]]:
-    alike, number = _compared(headlines, events, told), count(1)
+def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
+               long_ago: int) -> list[list[Asked]]:
+    alike, number = _compared(headlines, events, told, long_ago), count(1)
     return [[Asked(next(number), events[n], alike.told[n]) for n in group] for group in alike.groups]
 
 
-def _request(groups: Sequence[Sequence[Asked]], told: Sequence[str], now: datetime) -> str:
-    numbered = [f'#{n} {as_text(line)}' for n, line in enumerate(told, 1)]
-    before = [] if any(a.told for a in chain(*groups)) else ['已经发过的：', *(numbered or ['无']), '']
+def _request(groups: Sequence[Sequence[Asked]], told: Mapping[int, str], now: datetime) -> str:
+    numbered = {place: f'#{place + 1} {as_text(line)}' for place, line in told.items()}
+    before = [] if any(a.told for a in chain(*groups)) else ['已经发过的：', *(numbered.values() or ['无']), '']
     news = []
     for group in groups:
         lines = [line for a in group for line in (_event_line(a.number, a.event, now),
@@ -207,14 +209,14 @@ def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
 
 
 def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
-             now: datetime) -> list[Entry]:
-    groups = _in_groups(headlines, events, told)
-    answer = ask(client, 'digest', HourOut, _request(groups, told, now), SYSTEM).value
+             long_ago: int, now: datetime) -> list[Entry]:
+    groups = _in_groups(headlines, events, told, long_ago)
+    asked = list(chain(*groups))
+    read = {place: told[place] for place in set(chain.from_iterable(a.told for a in asked)) or _latest(told)}
+    answer = ask(client, 'digest', HourOut, _request(groups, read, now), SYSTEM).value
     if not answer:
         return []
-    asked = list(chain(*groups))
-    read = set(chain.from_iterable(a.told for a in asked)) or range(len(told))
-    told_by = {place + 1: headline_of(told[place]) for place in read}
+    told_by = {place + 1: headline_of(line) for place, line in read.items()}
     left, entries = {a.number: a.event for a in asked}, []
     same = _united(left.keys() & numbers for numbers in answer.same)
     for line in sorted(answer.events, key=lambda e: _repeated(e.news, told_by.get(e.told_line, ''))):
@@ -226,21 +228,23 @@ def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent]
     return entries and [*entries, *map(_as_annotated, left.values())]
 
 
-def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
-                  now: datetime) -> list[Entry]:
-    """Every event is in exactly one entry; no entries when the model has no usable answer."""
+def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told_long_ago: Sequence[str],
+                  told: Sequence[str], now: datetime) -> list[Entry]:
+    """Every event is in exactly one entry; no entries when the model has no usable answer. Only the late events are
+    compared with what was told long ago."""
     entries: list[Entry] = []
     for batch in batched(events, MAX_ASKED):
-        written = _entries(client, headlines, batch, _latest([*told, *(e.told for e in entries)]), now)
+        lines = [*told_long_ago, *told, *(e.told for e in entries)]
+        written = _entries(client, headlines, batch, lines, len(told_long_ago), now)
         if not (written or entries):
             return []
         entries += written or map(_as_annotated, batch)
     return sorted(entries, key=lambda e: e.event.rank, reverse=True)
 
 
-def _sources(event: HotEvent, names: Mapping[str, str]) -> tuple[Link, ...]:
+def _sources(posts: Iterable[Item], names: Mapping[str, str]) -> tuple[Link, ...]:
     first: dict[str, Item] = {}
-    for post in event.new:
+    for post in posts:
         first.setdefault(outlet(post), post)
     links = [Link(names[p.item_id], p.url) for p in first.values()]
     return tuple(links[:MAX_SOURCES] + ([Link('等')] if len(links) > MAX_SOURCES else []))
@@ -255,7 +259,7 @@ def _card(entry: Entry, names: Mapping[str, str]) -> Block:
     meta = [entry.category, f'首发 {clock_et(event.first, event.now)}', f'1 小时 {event.heat} 家',
             f'24 小时 {event.spread} 家', *_reach(event)]
     return Block(entry.headline, why=entry.text, meta=' · '.join(meta), tickers=entry.tickers, points=entry.points,
-                 sources=_sources(event, names))
+                 sources=_sources(event.new, names))
 
 
 def _line(entry: Entry, names: Mapping[str, str]) -> Block:
@@ -268,11 +272,13 @@ def _line(entry: Entry, names: Mapping[str, str]) -> Block:
 
 
 def _full_line(entry: Entry, names: Mapping[str, str]) -> Block:
-    return replace(_line(entry, names), why=entry.text, points=entry.points, sources=_sources(entry.event, names))
+    return replace(_line(entry, names), why=entry.text, points=entry.points,
+                   sources=_sources([entry.report, *entry.event.new], names))
 
 
 def _late_line(entry: Entry, names: Mapping[str, str]) -> Block:
-    return replace(_full_line(entry, names), label=clock_et(entry.event.first, entry.event.now))
+    event = entry.event
+    return replace(_full_line(entry, names), label=clock_et(event.first, event.now), sources=_sources(event.new, names))
 
 
 def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[Section]:

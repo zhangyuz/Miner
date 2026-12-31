@@ -15,7 +15,8 @@ hot event.
 1. **A late event is compared with every mail since the day before its first report.** The other events are compared as
    before, with the mails since a day before the last one. No further request to the model.
 2. **A post is told when it is clustered and annotated.** One that still waits for its annotation comes with the next mail
-   after it. One whose annotation failed is told in its own words, as before.
+   after it. After an hour it is told in its own words, so nothing waits for ever while the model that annotates fails or
+   has used up its day. It is told once, whenever its annotation comes.
 3. **Numbers and sources fit together.** The line of an event with several outlets names first the report whose time and
    headline it shows. `24 小时 N 家` and the sums of likes count every report of the day, also those read late; heat, speed
    and level still do not.

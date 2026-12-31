@@ -57,7 +57,7 @@ class CollectTest(IntelDbTestCase):
             item('x:4', 'a', 'carol', T + timedelta(minutes=3), url='javascript:alert(1)', text='carol text'),
             item('x:5', 'a', 'erin', T + timedelta(minutes=4), summary='第三人的说法'),
             item('x:30', 'a', 'gil', T + timedelta(minutes=5), summary='甲摘要'),
-            item('x:70', 'b', 'eve', T - timedelta(minutes=1), text='could not be annotated'),
+            item('x:70', 'b', 'eve', T - timedelta(minutes=1), text='never annotated'),
             item('x:6', 'b', 'dan', summary='美联储降息', url='https://x.com/dan/status/6'),
             item('rss:7', 'b', '', T + timedelta(minutes=1), summary='黄金大涨'),
             *(item(f'x:7{n}', 'b', 'dan', T + timedelta(minutes=n), summary='美联储降息') for n in range(1, 5)),
@@ -73,7 +73,7 @@ class CollectTest(IntelDbTestCase):
         self.assertEqual(first.sources, (Link('Alice', 'https://x.com/alice/status/1'), Link('Carol'), Link('Erin')))
         self.assertEqual(first.points, ('同作者', 'carol text', '第三人的说法'))
         self.assertEqual([s.name for s in second.sources], ['Eve', 'Dan', 'feed'])
-        self.assertEqual(second.points, ('could not be annotated', '黄金大涨'))
+        self.assertEqual(second.points, ('never annotated', '黄金大涨'))
         self.assertEqual(self.titles('热门事件', start=OPEN - timedelta(hours=1), end=OPEN), [])
 
     def test_a_story_is_told_once_however_many_say_it(self):
@@ -509,7 +509,7 @@ class SendBriefTest(IntelDbTestCase):
 
     def more_posts(self, at):
         insert_new(self.db, [story('b', 3)])
-        save_items(self.db, [item(f'x:{at:%d%H%M}{s}{n}', s, f'who{n}', at, text=title)
+        save_items(self.db, [item(f'x:{at:%d%H%M}{s}{n}', s, f'who{n}', at, summary=title)
                              for s, title in (('a', '核电继续升温'), ('b', '金价')) for n in range(3)])
 
     def test_an_event_of_an_earlier_brief_is_not_listed_again(self):

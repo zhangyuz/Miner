@@ -605,6 +605,7 @@ class WhatTest(DigestTestCase):
         self.mailed()
         for hours, name in ((26, '昨天'), (71, '当天'), (75, '太早')):
             self.mailed(NOW - hours * HOUR, ref=name, body=f'{name}说过降息')
+        self.mailed(NOW - 30 * HOUR, ref='failed', body='没有发出', status='failed', mailed_to=[], channels=[])
         self.news('降息', 'a', 'b')
         self.assertEqual(self.read()[0], '')
         self.late_news('降息五十点', hours=50, now=NOW + HOUR)

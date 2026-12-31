@@ -26,7 +26,7 @@ def item(item_id: str, story: str | None = None, author='a', at=T, *, summary=''
                     'rss': ('news', 'rss:feed')}[item_id.split(':')[0]]
     return Item(item_id=item_id, kind=kind, source_key=source, author=author, published_at=at, text=text,
                 story_id=story and f'st_{story:0>12}', ann=annotation(summary, at) if summary else None,
-                **{'fetched_at': at, 'clustered_at': at, 'ann_attempts': 0 if summary else 3, **fields})
+                **{'fetched_at': at, 'clustered_at': at, **fields})
 
 
 def add_lists(db, **desks: str) -> None:

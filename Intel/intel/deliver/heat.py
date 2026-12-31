@@ -22,6 +22,7 @@ SPREAD_WINDOW = timedelta(hours=24)
 HOUR = timedelta(hours=1)
 LATE_AFTER = timedelta(hours=2)
 LONGEST_DELAY = timedelta(days=3)
+LONGEST_WAIT = timedelta(hours=1)
 HOT_HEAT, HOT_SPEED, RISING_HEAT = 4, 3, 2
 
 
@@ -50,7 +51,9 @@ def _read_late(post: Item) -> bool:
 
 
 def _ready_at(post: Item) -> datetime:
-    return max(post.clustered_at, post.ann.annotated_at) if post.ann else post.clustered_at
+    """A post waits for its annotation, but not longer than an hour."""
+    latest = post.clustered_at + LONGEST_WAIT
+    return min(max(post.clustered_at, post.ann.annotated_at), latest) if post.ann else latest
 
 
 @dataclass(frozen=True)
@@ -144,9 +147,8 @@ def hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]:
     for post in find(db, Item, {'published_at': {'$gt': since - LONGEST_DELAY, '$lte': now},
                                 'clustered_at': {'$lte': now}, 'story_id': {'$ne': None}, 'retweeted_id': None,
                                 'kind': {'$ne': ItemKind.VIDEO.value}, 'ann.market_relevant': {'$ne': False},
-                                'ann.is_fact': {'$ne': False}, 'ann.annotated_at': {'$not': {'$gt': now}},
-                                **news_only(db)}):
-        if post.ann or post.ann_attempts:
+                                'ann.is_fact': {'$ne': False}, **news_only(db)}):
+        if _ready_at(post) <= now:
             by_story[post.story_id].append(post)
     reach = _last_readings(db, chain.from_iterable(by_story.values()), now)
     events = (HotEvent((story_id,), _in_order(posts), since, now, reach) for story_id, posts in by_story.items())

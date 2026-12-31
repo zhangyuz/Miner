@@ -14,7 +14,7 @@ class FakeLLM:
     def __init__(self, fixtures: dict | None = None, *, model: str = 'fake-llm',
                  available: bool = True, rate_limit_after: int | None = None,
                  refuse: Iterable[str] = (), truncate: Iterable[str] = (),
-                 over_budget: Iterable[str] = (), lost: Iterable[str] = (), lost_first: int = 0):
+                 over_budget: Iterable[str] = (), lost: Iterable[str] = (), lost_first: int = 0, busy_first: int = 0):
         self.generations: dict[str, list[dict]] = dict((fixtures or {}).get('generate', {}))
         self.model = model
         self.rate_limit_after = rate_limit_after
@@ -23,6 +23,7 @@ class FakeLLM:
         self.over_budget = set(over_budget)
         self.lost = set(lost)
         self.lost_first = lost_first
+        self.busy_first = busy_first
         self.calls = 0
         self.requests: list[tuple[str, str]] = []
         self.pictures: list[tuple[Picture, ...]] = []
@@ -41,6 +42,9 @@ class FakeLLM:
         if purpose in self.over_budget:
             return Outcome.OVER_BUDGET
         if self.rate_limit_after is not None and self.calls >= self.rate_limit_after:
+            return Outcome.RATE_LIMITED
+        if self.busy_first:
+            self.busy_first -= 1
             return Outcome.RATE_LIMITED
         self.calls += 1
         return None

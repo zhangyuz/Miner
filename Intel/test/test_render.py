@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import re
 import unittest
-from dataclasses import replace
-from unittest import mock
 
 from intel.deliver import render
 from intel.deliver import templates as tpl
-from intel.deliver.render import NOTHING, SHORTENED, Block, Link, Section, cut, safe_url, section_text
+from intel.deliver.render import NOTHING, Block, Link, Section, cut, safe_url, section_text
 
 EVIL = '<script>alert(1)</script>"><img src=x onerror=alert(2)>&'
 
@@ -53,10 +51,10 @@ class RenderTest(unittest.TestCase):
             self.assertIn(part, page)
 
     def test_a_table_names_its_columns(self):
-        table = Section('判断记录', (Block('核电', cells=('升温', '0.60')),), columns=('主题', '阶段', '分数'), left_out=2)
-        self.assertEqual(section_text(table), ['【判断记录】', '- 核电 · 阶段 升温 · 分数 0.60', '  另有 2 条未列出'])
+        table = Section('判断记录', (Block('核电', cells=('升温', '0.60')),), columns=('主题', '阶段', '分数'))
+        self.assertEqual(section_text(table), ['【判断记录】', '- 核电 · 阶段 升温 · 分数 0.60'])
         page = render.render('h', 'm', [table], 'ref').html
-        self.assertEqual((page.count('<th '), page.count('另有 2 条未列出')), (3, 1))
+        self.assertEqual(page.count('<th '), 3)
 
     def test_a_section_without_entries_is_left_out_of_the_mail(self):
         page = render.render('h', 'm', [Section('空'), Section('满', (Block('a'),))], 'ref')
@@ -103,65 +101,16 @@ class RenderTest(unittest.TestCase):
                     'https://a.example.com/a b', 'https://a\n.com', 'https://a.example.com/\u202ex', 'https://[bad'):
             self.assertEqual(safe_url(bad), '', bad)
 
-    def test_a_long_mail_loses_its_points_before_its_entries(self):
-        sections = [Section('s', tuple(Block(f'标题{n:03}', points=('细节' * 100,) * 8) for n in range(60)), columns=('主题',))]
-        for limit, points in ((60_000, True), (15_000, False), (6_000, False)):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                page = render.render('h', 'm', sections, 'ref').html
-                self.assertLessEqual(len(page.encode()), limit)
-                self.assertIn(SHORTENED, page)
-                self.assertEqual(('细节' in page, page.count('标题') == 60), (points, limit > 6_000))
-
-    def test_cards_and_lines_lose_details_but_never_an_entry(self):
-        cards, lines = (tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),), points=(f'{name}要点',) * 2)
-                              for n in range(9)) for name in ('card', 'line'))
-        sections = [Section('热门', cards, cards='热门'), Section('其他', lines, lines=True), Section('总结', (Block('盒'),), boxed=True)]
-        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 18, 1)), (7_600, (9, 9, 9, 0, 18, 18, 1)), (6_000, (9, 9, 0, 0, 0, 18, 1))):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                text = render.render('h', 'm', sections, 'ref').text
-                self.assertEqual(tuple(len(re.findall(part, text)) for part in (
-                    r'card\d', r'line\d', 'https://card', 'https://line', 'card要点', 'line要点', '盒')), kept)
-
-    def test_a_long_report_loses_links_and_rows_of_tables_but_no_event_no_view_and_no_video(self):
+    def test_a_long_mail_goes_out_whole(self):
         def section(name, **kind):
-            return Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),)) for n in range(8)), **kind)
-        sections = [section('event', numbered=True), section('view', lines=True), replace(section('theme', columns=('主题',)), left_out=2), section('appendix')]
-        for limit, kept, left_out in ((99_000, (8, 8, 8, 8, 8), '2'), (11_200, (8, 8, 0, 8, 8), '2'), (9_800, (8, 8, 0, 4, 8), '6'),
-                                      (8_800, (8, 8, 0, 1, 8), '9'), (8_000, (8, 8, 8, 8, 8), '2')):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                text = render.render('h', 'm', sections, 'ref').text
-                self.assertEqual(tuple(len(re.findall(part, text)) for part in (r'event\d', r'view\d', 'https://view', r'theme\d', r'appendix\d')), kept)
-                self.assertEqual(re.findall('另有 (.) 条未列出', text), [*left_out])
-
-    def test_a_mail_that_is_too_long_even_when_shortened_goes_out_whole(self):
-        entries = tuple(Block(f'看法{n}', points=('依据',)) for n in range(40))
-        for kind in ({'lines': True}, {'cards': '热门'}, {'numbered': True}):
-            sections = [Section('看法', entries, **kind), Section('主题', tuple(Block(f'主题{n}') for n in range(4)), columns=('主题',))]
-            whole = render.render('h', 'm', sections, 'ref')
-            with self.subTest(kind), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', 3_000):
-                self.assertEqual(render.render('h', 'm', sections, 'ref'), whole)
-                self.assertNotIn(SHORTENED, whole.text)
-
-    def test_the_links_of_the_last_lines_go_first(self):
-        sections = [Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),))
-                                        for n in range(9)), lines=True) for name in ('one', 'two')]
-        for limit, kept in ((99_000, (9, 9)), (3_500, (9, 0)), (3_100, (0, 0))):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                text = render.render('h', 'm', sections, 'ref').text
-                self.assertEqual((text.count('https://one'), text.count('https://two')), kept)
-
-    def test_a_long_mail_loses_what_matters_least_first(self):
-        def blocks(name, points=0):
-            return tuple(Block(f'{name}{n}', points=(f'{name}要点' + '长' * 200,) * points) for n in range(4))
-        sections = [Section('先看', blocks('盒'), boxed=True), Section('突发', blocks('事件', 2), numbered=True),
-                    Section('主题', blocks('主题', 8), columns=('主题',)), Section('附', blocks('视频', 8))]
-        for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (37_000, (4, 4, 8, 4, 32, 8)),
-                            (32_000, (4, 4, 8, 4, 32, 0)), (25_000, (4, 4, 8, 4, 16, 0)),
-                            (11_000, (4, 4, 8, 4, 0, 0)), (8_000, (4, 4, 4, 1, 0, 0)), (5_000, (4, 4, 0, 1, 0, 0))):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                text = render.render('h', 'm', sections, 'ref').text
-                self.assertEqual(tuple(len(re.findall(part, text)) for part in (
-                    r'盒\d', r'事件\d', '事件要点', r'主题\d', '主题要点', '视频要点')), kept)
+            return Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),),
+                                             points=(f'{name}要点' + '长' * 200,) * 4) for n in range(60)), **kind)
+        sections = [section('event', cards='热门'), section('view', lines=True), section('theme', columns=('主题',)), section('video')]
+        page = render.render('h', 'm', sections, 'ref')
+        for text in (page.text, page.html):
+            for name in ('event', 'view', 'theme', 'video'):
+                self.assertEqual((len(re.findall(rf'{name}\d', text)), text.count(f'{name}要点')), (60, 240))
+            self.assertEqual(text.count('https://event'), 60)
 
 
 if __name__ == '__main__':

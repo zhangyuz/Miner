@@ -5,7 +5,7 @@ import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 from celery.app.utils import find_app
@@ -14,11 +14,14 @@ from minerworkers import app
 
 from intel.config import DEFAULTS
 from intel.contracts import RoundResult, StageState
+from intel.llm.base import Answer
 from intel.store import get
 from intel.tasks import UtcCrontab, build_schedules, ingest, media, process, register_schedules
 from intel.tasks._lease import LocalLeases, RedisLeases
 from intel.tasks._stage import TIME_LIMIT_MINUTES, late, run_stage
 
+from _clock import Clock
+from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
 
 ENTRY = Path(__file__).resolve().parents[2] / 'Deploy' / 'intel' / 'docker_entry.sh'
@@ -182,6 +185,19 @@ class StageTest(IntelDbTestCase):
     def test_new_items_are_annotated_in_time_for_the_hourly_mail(self):
         self.assertEqual([stage.__name__ for stage in process.ENRICH],
                          ['link_tickers', 'embed', 'cluster_stories', 'annotate', 'digest'])
+
+
+class MailsTest(unittest.TestCase):
+    def test_every_mail_waits_for_a_busy_model(self):
+        for run, target in ((process.digest, 'intel.deliver.digest.run_digest_round'),
+                            (process.run_premarket_brief, 'intel.deliver.brief_mail.run_brief'),
+                            (process.run_close_report, 'intel.deliver.brief_mail.run_brief')):
+            model = FakeLLM({'generate': {'brief': [{'output': {}}]}}, busy_first=2)
+            with patch('intel.tasks._resources.llm_client', return_value=model), patch('intel.llm.patient.time', Clock()), \
+                    patch('intel.tasks._resources.headlines'), patch(target) as told:
+                run('db', DEFAULTS)
+                client, = (arg for arg in told.call_args.args if hasattr(arg, 'generate') and not isinstance(arg, Mock))
+                self.assertTrue(client.generate('brief', Answer, 'p', system='s').ok, target)
 
 
 class StagesInOneTaskTest(unittest.TestCase):

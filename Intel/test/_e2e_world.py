@@ -34,6 +34,7 @@ from intel.tasks._lease import LocalLeases
 
 import _intel_testdb
 import _intel_testqdrant
+from _clock import Clock
 from _fake_llm import FakeLLM
 from _intel_testdb import test_mongo_uri
 from _intel_testqdrant import qdrant_test_client
@@ -251,6 +252,7 @@ class World:
             patch.dict(os.environ, {**ENV, 'HF_HUB_OFFLINE': '1'}),
             patch('detonator._mail.smtplib.SMTP_SSL', Smtp(self.mails, self.clock)),
             patch('intel.deliver.discord.send_discord_bot_messages', self._discord),
+            patch('intel.llm.patient.time', Clock()),
             *(patch.object(m, 'llm_client', lambda db, settings: self.llm) for m in (_resources, process)),
             *(patch.object(m, 'vector_store', lambda: self.vectors) for m in (_resources, process)),
             patch.object(_stage, 'connect_db', lambda: self.db),

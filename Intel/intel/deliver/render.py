@@ -3,7 +3,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
 from urllib.parse import urlsplit
@@ -16,8 +16,6 @@ TEXT_CHARS = 280
 NAME_CHARS = 40
 MAX_TICKERS = 12
 MAX_URL_CHARS = 2000
-GMAIL_CLIPS_ABOVE_BYTES = 95_000
-SHORTENED = '内容过长，已省去部分内容。'
 NOTHING = '没有重要事件。'
 SAME_NEWS_OVERLAP = 0.25
 NOTHING_NEW_OVERLAP = 0.8
@@ -68,7 +66,6 @@ class Section:
     boxed: bool = False
     cards: str = ''
     lines: bool = False
-    left_out: int = 0
 
 
 @dataclass(frozen=True)
@@ -179,8 +176,7 @@ def section_text(section: Section) -> list[str]:
     else:
         blocks = [line for n, block in enumerate(section.blocks, 1)
                   for line in block_text(block, f'{n}. ' if section.numbered else '- ', section.columns)]
-    left_out = [f'  另有 {section.left_out} 条未列出'] if section.left_out else []
-    return [*heading, *(blocks or ['  无']), *left_out]
+    return [*heading, *(blocks or ['  无'])]
 
 
 def _tag(name: str, style: str, content: str) -> str:
@@ -264,8 +260,7 @@ def _blocks_html(section: Section) -> str:
 
 
 def _section_html(section: Section) -> str:
-    left_out = f'另有 {section.left_out} 条未列出' if section.left_out else ''
-    content = _blocks_html(section) + _tag('div', tpl.NOTE, left_out)
+    content = _blocks_html(section)
     heading = html.escape(section.heading) + (
         f' <span style="{tpl.NOTE_BESIDE}">{html.escape(section.note)}</span>' if section.note else '')
     if section.boxed:
@@ -273,64 +268,11 @@ def _section_html(section: Section) -> str:
     return _tag('div', tpl.HEADING, heading) + content
 
 
-@dataclass(frozen=True)
-class _Frame:
-    heading: str
-    meta: str
-    ref: str
-    note: str
-
-    def page(self, sections: Sequence[Section], shortened: str = '') -> Rendered:
-        sections = [s for s in sections if s.blocks]
-        notes = [*filter(None, [NOTHING if not sections else shortened, self.note]),
-                 f'Miner 情报 · {self.ref} · 只发给本人，请勿转发']
-        body = ''.join([*map(_section_html, sections), *(_tag('div', tpl.NOTE, html.escape(n)) for n in notes)])
-        lines = [self.heading, self.meta, '',
-                 *(line for s in sections for line in [*section_text(s), '']), '\n\n'.join(notes), '']
-        return Rendered(self.heading, '\n'.join(lines), tpl.PAGE.substitute(
-            heading=html.escape(self.heading), meta=html.escape(self.meta), body=body))
-
-
-def _importance(section: Section) -> int:
-    return 2 if section.numbered or section.cards else 1 if section.columns or section.lines else 0
-
-
-def _with_fewer_points(section: Section) -> Section:
-    if section.lines:
-        return section
-    return replace(section, blocks=tuple(replace(b, points=b.points[:len(b.points) // 2]) for b in section.blocks))
-
-
-def _without_links(section: Section) -> Section:
-    if not (section.lines or section.cards):
-        return section
-    return replace(section, blocks=tuple(replace(b, sources=tuple(Link(s.name) for s in b.sources))
-                                         for b in section.blocks))
-
-
-def _with_fewer_rows(section: Section) -> Section:
-    if not section.columns:
-        return section
-    kept = (len(section.blocks) + 1) // 2
-    return replace(section, blocks=section.blocks[:kept], left_out=section.left_out + len(section.blocks) - kept)
-
-
-def _shorter(sections: Sequence[Section]) -> list[Section]:
-    for importance in range(3):
-        for less in (_with_fewer_points, _without_links, _with_fewer_rows):
-            for n, section in reversed([*enumerate(sections)]):
-                if _importance(section) == importance and not section.boxed and (shorter := less(section)) != section:
-                    return [*sections[:n], shorter, *sections[n + 1:]]
-    return list(sections)
-
-
 def render(heading: str, meta: str, sections: Sequence[Section], ref: str, note: str = '') -> Rendered:
-    """A mail that does not fit without its details goes out whole: Gmail offers the whole of a mail it clips."""
-    frame = _Frame(cut(heading, TITLE_CHARS), meta, ref, note)
-    whole = page = frame.page(sections)
-    while len(page.html.encode()) > GMAIL_CLIPS_ABOVE_BYTES:
-        shorter = _shorter(sections)
-        if shorter == list(sections):
-            return whole
-        sections, page = shorter, frame.page(shorter, SHORTENED)
-    return page
+    """A mail goes out whole however long it is: Gmail offers the rest of a mail that it clips."""
+    heading, sections = cut(heading, TITLE_CHARS), [s for s in sections if s.blocks]
+    notes = [*filter(None, ['' if sections else NOTHING, note]), f'Miner 情报 · {ref} · 只发给本人，请勿转发']
+    body = ''.join([*map(_section_html, sections), *(_tag('div', tpl.NOTE, html.escape(n)) for n in notes)])
+    lines = [heading, meta, '', *(line for s in sections for line in [*section_text(s), '']), '\n\n'.join(notes), '']
+    return Rendered(heading, '\n'.join(lines), tpl.PAGE.substitute(
+        heading=html.escape(heading), meta=html.escape(meta), body=body))

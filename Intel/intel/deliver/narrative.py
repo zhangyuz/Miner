@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 FACTS_SHOWN = 4
 FACT_CHARS = 200
-MAX_TOP, MAX_EVENTS = 5, 10
+MAX_TOP = 5
 TOLD_CHARS = 6000
 HEADLINE_CHARS = 60
 LINE_CHARS = 120
@@ -107,7 +107,7 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
         lines = {}
     retold = [replace(s, blocks=tuple(filter(None, (_retold(b, lines.get(next(numbers))) for b in s.blocks))))
               if s.numbered else s for s in sections]
-    shown = [replace(s, blocks=fresh(s.blocks, told, MAX_EVENTS)) if _of_events(s) else s for s in retold]
-    news = fresh(top, told, MAX_TOP)
+    shown = [replace(s, blocks=fresh(s.blocks, told)) if _of_events(s) else s for s in retold]
+    news = fresh(top, told)[:MAX_TOP]
     problem = '' if top or lines else asked.problem or 'empty answer'
     return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], problem

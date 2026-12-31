@@ -13,7 +13,7 @@ from intel.contracts import Alert, AlertKind, Brief, XAuthor, alert_id
 from intel.deliver.digest import NO_TEXT_NOTE, NOTHING, run_digest_round
 from intel.deliver.hourly import MAX_ALIKE, MAX_ASKED, TOLD_CHARS
 from intel.deliver.mailing import SEND_FAILED
-from intel.deliver.render import GMAIL_CLIPS_ABOVE_BYTES, SHORTENED, Block, Link, Section, render
+from intel.deliver.render import Block, Link, Section, render
 from intel.deliver.summary import NO_SUMMARY_NOTE
 from intel.deliver.told import DAY_SUMMARY, HOT_EVENTS, TOP_NEWS, block_of
 from intel.llm.claude import MAX_TOKENS
@@ -32,6 +32,7 @@ HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
 MOST_TOKENS_AN_EVENT_TOOK = 320
+GMAIL_CLIPS_ABOVE_BYTES = 102_000
 ME, OTHER = 'me@example.com', 'second@example.com'
 
 
@@ -317,7 +318,6 @@ class WhatTest(DigestTestCase):
                            *(line(f'第{n}号' + '长' * 50, n) for n in range(9, 89))))
         html = self.mailbox.call_args.args[2]
         self.assertLess(len(html.encode()), GMAIL_CLIPS_ABOVE_BYTES)
-        self.assertNotIn(SHORTENED, html)
         self.assertEqual([n for n in range(1, 89) if f'第{n}号' not in html], [])
 
     def test_more_events_than_fit_in_one_request_are_asked_in_several(self):

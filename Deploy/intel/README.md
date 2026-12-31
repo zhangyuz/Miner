@@ -32,6 +32,9 @@ afterwards. The container's limit is 5.5 GB.
    docker exec miner-intel python -m intel.sources stale-after rss:<slug> 336   # hours, or "default"
    ```
 
+   Feeds of one site that have an interval of their own take turns, one a round; a site that keeps refusing
+   is asked less and less often, down to once an hour.
+
 5. **Prune the build cache**: the intel image (onnxruntime, yt-dlp) is large and the Docker VM disk
    has filled up after deploys before (ENOSPC stopped RabbitMQ and Redis). After every deploy:
 

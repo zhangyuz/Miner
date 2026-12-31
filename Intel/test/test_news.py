@@ -216,12 +216,16 @@ class RoundTest(IntelDbTestCase):
         return times
 
     def test_feeds_with_an_interval_of_their_own_take_turns_at_one_site(self):
-        for slug in ('one', 'two', 'basic'):
-            self.add(slug, feed())
+        elsewhere = 'https://other.example.org/rss'
+        self.bodies[elsewhere] = feed()
+        sources.add_source(self.db, 'rss', 'elsewhere', url=elsewhere)
         for slug in ('one', 'two'):
-            sources.set_fetch_minutes(self.db, f'rss:{slug}', 15)
-        self.assertEqual(self.asked_at(('one', 'two'), range(0, 40, 5)),
-                         [(0, 'one'), (5, 'two'), (15, 'one'), (20, 'two'), (30, 'one'), (35, 'two')])
+            self.add(slug, feed())
+        for slug in ('one', 'two', 'elsewhere'):
+            sources.set_fetch_minutes(self.db, f'rss:{slug}', 5)
+        asked = self.asked_at(('one', 'two', elsewhere), (0, 5.1, 10, 15))
+        self.assertEqual([minute for minute, slug in asked if slug == elsewhere], [0, 5.1, 10, 15])
+        self.assertEqual([slug for _, slug in asked if slug != elsewhere], ['one', 'two', 'one', 'two'])
 
     def test_a_feed_that_keeps_refusing_is_asked_less_and_less_often_until_it_answers(self):
         self.add('slow', requests.HTTPError('429 Client Error: Too Many Requests'))
@@ -232,6 +236,13 @@ class RoundTest(IntelDbTestCase):
                          [0, 15, 30, 60, 120, 180, 240])
         self.bodies['slow'] = feed()
         self.assertEqual([minute for minute, _ in self.asked_at(('slow',), range(300, 335, 5))], [300, 315, 330])
+
+    def test_a_feed_that_answers_with_old_news_keeps_its_interval(self):
+        self.add('quiet', feed(entry('Old', NOW - timedelta(days=60))))
+        for slug in ('basic', 'fine'):
+            self.add(slug, feed())
+        sources.set_fetch_minutes(self.db, 'rss:quiet', 15)
+        self.assertEqual([minute for minute, _ in self.asked_at(('quiet',), range(0, 80, 5))], [0, 15, 30, 45, 60, 75])
 
     def test_some_failing_feeds_are_named_after_a_while(self):
         self.add('down', requests.ConnectionError('connection refused'))
@@ -259,11 +270,11 @@ class RoundTest(IntelDbTestCase):
         self.assertIn('no entries since', self.run_at(201).errors[0])
 
     def test_the_time_limit_stops_the_round(self):
-        self.add('slow', SoftTimeLimitExceeded())
-        self.add('basic', feed())
+        self.add('first', SoftTimeLimitExceeded())
+        self.add('second', feed())
         with self.assertRaises(SoftTimeLimitExceeded):
             self.run_at()
-        self.assertEqual(self.asked, ['slow'])
+        self.assertEqual(self.asked, ['first'])
 
 
 if __name__ == '__main__':

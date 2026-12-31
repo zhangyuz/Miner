@@ -269,7 +269,7 @@ def _tell(db: Database, client: LLMClient, since: Mapping[Desk, datetime], now: 
     for desk, given in answers.items():
         if given.value:
             section, views.told[desk] = _section(db, DESKS[desk], given.value, posts[desk], most, now)
-            views.sections.append(section)
+            views.sections.extend([section] if section.blocks else [])
         else:
             result.skip(f'{NOT_TOLD_NOTE}: {given.problem}')
     return views

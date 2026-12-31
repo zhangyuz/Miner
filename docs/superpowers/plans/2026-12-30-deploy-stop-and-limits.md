@@ -19,5 +19,5 @@ Approved by the owner on 2026-12-30 (item 5 of the open list). Risk: high, becau
 - [x] The web API writes the reason into its log when it answers 503 because of the database.
 - [x] From the review of intel-small-fixes: ASX is a share again, one dead condition less, and the basket test covers
       the exact number of stories.
-- [ ] Independent review, full suites, merge, push.
-- [ ] Update of the containers, outside 17:00 ET to the end of the daily chain.
+- [x] Independent review, full suites, merge, push.
+- [x] Update of the containers, outside 17:00 ET to the end of the daily chain.

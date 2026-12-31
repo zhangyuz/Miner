@@ -23,13 +23,13 @@ told 107. Two thirds of the relevant posts of Traders carry a picture, often the
 
 ## Stories
 
-- [ ] **1. Only news makes heat.** Events, their heat and the summary of the day leave out posts that only the lists of
+- [x] **1. Only news makes heat.** Events, their heat and the summary of the day leave out posts that only the lists of
       the other desks have.
-- [ ] **2. Pictures are read.** Posts of these desks are annotated together with their pictures; what a chart shows is
-      kept in `Item.chart_zh`. A picture that cannot be loaded costs nothing but itself.
-- [ ] **3. Three sections.** 交易员看法 by stock, with our own signal of the stock (close against EMA10 and EMA20, last
+- [x] **2. Pictures are read.** Posts of these desks are annotated together with their pictures; what a chart shows is
+      kept in `Annotation.chart_zh`. A picture that cannot be loaded costs nothing but itself.
+- [x] **3. Three sections.** 交易员看法 by stock, with our own signal of the stock (close against EMA10 and EMA20, last
       Wedge Pop or Drop within ten sessions, watchlist); 宏观看法 by topic, with where they disagree; 大V看法 by stock and
       theme, with the count of bulls and bears and what changed. A section that fails is left out with a note.
-- [ ] **4. Left from the last batches.** Tests of the feed intervals: a connection error keeps the interval, refused and
+- [x] **4. Left from the last batches.** Tests of the feed intervals: a connection error keeps the interval, refused and
       then old news, `failing` ends with the recovery. The README says the back-off is per feed with an own interval.
 - [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel, desks set in production.

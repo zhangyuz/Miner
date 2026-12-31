@@ -168,6 +168,12 @@ class ToldTest(ViewsTestCase):
         views = self.tell(client)
         self.assertEqual((views.sections, views.told, client.requests), ([], dict.fromkeys(DESKS, []), []))
 
+    def test_posts_without_a_view_worth_telling_are_no_section(self):
+        self.post(1)
+        for answer in ([], [subject('甲', view(9))]):
+            views = self.tell(llm(*answer))
+            self.assertEqual((views.sections, views.told['traders'], self.result.skipped), ([], [], []))
+
     def test_a_failure_does_not_stop_the_mail(self):
         self.post(1)
         with mock.patch('intel.deliver.views.signals', side_effect=ValueError('bad bar')), \

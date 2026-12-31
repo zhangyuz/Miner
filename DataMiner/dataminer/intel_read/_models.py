@@ -35,7 +35,7 @@ class TickerMentionView(View):
 
 
 class AnnotationView(View):
-    OMITTED: ClassVar[frozenset[str]] = frozenset({'model', 'annotated_at'})
+    OMITTED: ClassVar[frozenset[str]] = frozenset({'model', 'annotated_at', 'chart_zh'})
     lang: str
     market_relevant: bool
     event_type: str

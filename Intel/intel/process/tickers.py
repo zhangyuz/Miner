@@ -4,7 +4,7 @@ import logging
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import chain, combinations
 from typing import Literal
@@ -362,8 +362,8 @@ class Linker:
             if in_shell_or_code:
                 continue
             other_exchange = _OTHER_EXCHANGE.match(text, m.end())
-            if other_exchange:
-                out.append(Match(None, 'block', m.start(), other_exchange.end()))
+            if other_exchange or token.upper() in ticker_data.FUTURES:
+                out.append(Match(None, 'block', m.start(), other_exchange.end() if other_exchange else m.end(1)))
                 continue
             symbol = self.canonical(token)
             if symbol is None and re.search(r'[.\-]', token):
@@ -423,6 +423,12 @@ class Linker:
             elif _case_ok(span, form):
                 out.append(Match(symbol, 'name', start, end))
         return out
+
+
+def company_names(db: Database, symbols: Sequence[str]) -> dict[str, str]:
+    listed = {listing.symbol: listing.name for listing in find(db, Listing, {'symbol': {'$in': [*symbols]}})}
+    known = _rows(db[UNIVERSE_COLLECTION].find({'ticker': {'$in': [*symbols]}}))
+    return listed | {symbol: name for symbol, name in known if _is_named(name)}
 
 
 def build_dictionary(source: Database | Iterable[Mapping], listings: Iterable[Listing] = ()) -> Linker:

@@ -38,7 +38,8 @@ event_type: the single best category.
 
 stance: the item's direction for the stocks it is about: bullish, bearish, neutral, or mixed when \
 it argues both ways or different stocks go different ways. Use neutral for plain reporting without \
-a direction.
+a direction. Judge irony by what its author means: strong numbers, or a small dip after a big rise, \
+followed by "it is finished, sell everything" or "bankrupt" mock the bears and are bullish.
 
 is_fact: true if the item mainly reports something that happened or was announced; false if it is \
 mainly opinion, prediction, rumour or commentary.

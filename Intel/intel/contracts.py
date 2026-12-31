@@ -446,6 +446,7 @@ class Alert(Contract):
     subject: str = ''
     body: str = ''
     verdicts: list[str] = []
+    views: dict[Desk, list[str]] = {}
     parts_sent: int = 0
     updates: list[AlertUpdate] = []
     last_error: str = ''

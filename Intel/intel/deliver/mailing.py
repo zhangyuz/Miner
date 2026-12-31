@@ -43,7 +43,7 @@ def _claim(db: Database, alert: Alert) -> bool:
         return True
     if finished_or_running(get(db, Alert, alert_id=alert.alert_id), alert.created_at):
         return False
-    set_fields(db, Alert, {'alert_id': alert.alert_id}, status='pending')
+    set_fields(db, Alert, {'alert_id': alert.alert_id}, status='pending', views=alert.views)
     return True
 
 

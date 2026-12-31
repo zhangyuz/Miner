@@ -32,4 +32,4 @@ told 107. Two thirds of the relevant posts of Traders carry a picture, often the
       theme, with the count of bulls and bears and what changed. A section that fails is left out with a note.
 - [x] **4. Left from the last batches.** Tests of the feed intervals: a connection error keeps the interval, refused and
       then old news, `failing` ends with the recovery. The README says the back-off is per feed with an own interval.
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel, desks set in production.
+- [x] Independent review, full suite on Python 3.12, merge, push, update of miner-intel, desks set in production.

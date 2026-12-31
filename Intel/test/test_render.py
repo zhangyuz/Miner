@@ -91,6 +91,12 @@ class RenderTest(unittest.TestCase):
             with self.subTest(said=said, text=text):
                 self.assertEqual(render.repeats(text, ['', said]), repeated)
 
+    def test_a_point_says_nothing_new_when_four_fifths_of_it_were_said(self):
+        for text, said, old in (('a b c d e', 'a b c d', True), ('a b c d', 'a b c', False), ('a b c d 5', 'a b c d', False),
+                                ('a b c d 1.5', 'a b c d 5.1', False), ('a b c d 1.5', 'd c b a 1.5 x', True)):
+            with self.subTest(text, said=said):
+                self.assertEqual(render.says_nothing_new(text, ['x', said]), old)
+
     def test_only_plain_web_addresses_become_links(self):
         self.assertEqual(safe_url(' https://a.example.com/x '), 'https://a.example.com/x')
         for bad in ('JaVaScRiPt:x', 'data:text/html,x', 'ftp://a.example.com', '//a.example.com/x', 'https://', '',
@@ -98,7 +104,7 @@ class RenderTest(unittest.TestCase):
             self.assertEqual(safe_url(bad), '', bad)
 
     def test_a_long_mail_loses_its_points_before_its_entries(self):
-        sections = [Section('s', tuple(Block(f'标题{n:03}', points=('细节' * 100,) * 8) for n in range(60)))]
+        sections = [Section('s', tuple(Block(f'标题{n:03}', points=('细节' * 100,) * 8) for n in range(60)), columns=('主题',))]
         for limit, points in ((60_000, True), (15_000, False), (6_000, False)):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 page = render.render('h', 'm', sections, 'ref').html
@@ -116,12 +122,12 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (
                     r'card\d', r'line\d', 'https://card', 'https://line', 'card要点', 'line要点', '盒')), kept)
 
-    def test_a_long_report_loses_the_appendix_links_and_rows_but_no_event_and_no_view(self):
+    def test_a_long_report_loses_links_and_rows_of_tables_but_no_event_no_view_and_no_video(self):
         def section(name, **kind):
             return Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),)) for n in range(8)), **kind)
         sections = [section('event', numbered=True), section('view', lines=True), replace(section('theme', columns=('主题',)), left_out=2), section('appendix')]
-        for limit, kept, left_out in ((99_000, (8, 8, 8, 8, 8), '2'), (9_700, (8, 8, 8, 8, 1), '27'), (9_400, (8, 8, 0, 8, 1), '27'),
-                                      (8_500, (8, 8, 0, 4, 1), '67'), (7_000, (8, 8, 0, 1, 1), '97')):
+        for limit, kept, left_out in ((99_000, (8, 8, 8, 8, 8), '2'), (11_200, (8, 8, 0, 8, 8), '2'), (9_800, (8, 8, 0, 4, 8), '6'),
+                                      (8_800, (8, 8, 0, 1, 8), '9'), (8_000, (8, 8, 8, 8, 8), '2')):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (r'event\d', r'view\d', 'https://view', r'theme\d', r'appendix\d')), kept)

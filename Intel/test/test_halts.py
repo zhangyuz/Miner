@@ -40,11 +40,12 @@ class HaltTest(unittest.TestCase):
                          ['news dissemination', 'news pending', 'news released', 'regulatory concern'])
 
     def test_one_item_and_one_original_per_halt_whatever_happens_to_it_later(self):
-        changes = (halt(), halt(reason='News Released', resumed='2026-12-24,17:30:00'), halt(date='2026-12-23'), halt(symbol='SMTI'))
-        halted, resumed, day_before, other = (halt_items(change)[0].item_id for change in changes)
+        changes = (halt(), halt(reason='News Released', resumed='2026-12-24,17:30:00'), halt(date='2026-12-23'), halt(symbol='SMTI'),
+                   halt(time='17:45:00'))
+        halted, resumed, day_before, other, again = (halt_items(change)[0].item_id for change in changes)
         self.assertEqual(halted, resumed)
-        self.assertEqual(len({halted, day_before, other}), 3)
-        self.assertEqual([entry_id(e) for e in table(*changes).entries], [halted, resumed, day_before, other])
+        self.assertEqual(len({halted, day_before, other, again}), 4)
+        self.assertEqual([entry_id(e) for e in table(*changes).entries], [halted, resumed, day_before, other, again])
 
     def test_a_halt_of_long_ago_is_no_news(self):
         self.assertEqual(halt_items(halt(date='2025-12-04'), halt(reason='LULD Pause')), [])

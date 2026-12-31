@@ -152,7 +152,7 @@ def video_sections(db: Database, start: datetime, end: datetime) -> list[Section
     videos = list(recent_videos(db, start, end).values())
     short = (replace(v, why='', points=(), meta='要点见文末', facts=(v.why, *v.points)) for v in videos)
     return [Section('视频观点', tuple(short), numbered=True),
-            Section('附：视频要点全文', tuple(replace(v, rows=()) for v in videos))]
+            Section('附：视频要点', tuple(replace(v, rows=()) for v in videos))]
 
 
 def theme_table(heading: str, rows: Iterable[tuple[Theme, ThemeMetric]], settings: IntelSettings, note: str = '',

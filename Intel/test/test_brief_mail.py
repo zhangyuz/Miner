@@ -9,7 +9,7 @@ from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, RoundResult, XAuthor, YoutubeVideo
-from intel.deliver import brief
+from intel.deliver import brief, render
 from intel.deliver.brief import collect, told_before
 from intel.deliver.brief_mail import NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, run_brief, window_start
 from intel.deliver.mailing import CLAIM_EXPIRES, NO_RECEIVERS_NOTE, SEND_FAILED
@@ -196,11 +196,21 @@ class CollectTest(IntelDbTestCase):
         self.assertEqual(first.rows, (('看多', 'NVDA、MAGS 1. 七巨头'), ('看空', '黄金')))
         self.assertEqual((first.why, first.points, first.meta, first.facts), ('', (), '要点见文末', ('长摘要', *said)))
         self.assertEqual((second.title, second.why, second.facts), ('视频乙', '', ('注释摘要',)))
-        full, short = self.sections()['附：视频要点全文']
+        full, short = self.sections()['附：视频要点']
         self.assertEqual((full.title, full.label, full.why, full.rows, full.points),
                          ('视频甲', '频道 · 12-09', '长摘要', (), said))
         self.assertEqual((short.title, short.why, short.points), ('视频乙', '注释摘要', ()))
 
+    def test_what_a_shortened_report_says_about_its_end_is_true(self):
+        insert_new(self.db, [YoutubeVideo(
+            video_id=f'vid{n}', channel_id='UCx', title=f'视频{n}', url=f'https://www.youtube.com/watch?v=vid{n}', published_at=T,
+            summary_zh=f'结论{n}' + '长' * 300, summary_points=['要点' * 40] * 8, summarized_at=T) for n in range(4)])
+        sections = brief.video_sections(self.db, OPEN, CLOSE)
+        for limit, whole in ((99_000, True), (12_000, False), (8_500, True)):
+            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
+                page = render.render('h', 'm', sections, 'ref')
+                self.assertEqual((page.text.count('要点见文末'), len(set(re.findall(r'结论\d', page.text))), render.SHORTENED not in page.text),
+                                 (4, 4, whole))
 
     def test_of_too_many_videos_the_newest_are_shown(self):
         later = T + timedelta(hours=1)
@@ -221,7 +231,7 @@ class NarrativeTest(unittest.TestCase):
                                      sources=(Link('CNN', 'https://a.example.com'),)),
                                  Block('金价新高', points=('央行买入',), facts=('只给模型',))), numbered=True),
                 Section('活跃主题', (Block('核电', cells=('升温',), tickers=('OKLO',)),), columns=('主题', '阶段')),
-                Section('附：视频要点全文', (Block('视频', points=('很长',)),))]
+                Section('附：视频要点', (Block('视频', points=('很长',)),))]
 
     def test_the_model_gets_the_facts_and_numbers_to_answer_with(self):
         client = brief_llm()
@@ -347,7 +357,7 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual(self.close(mailbox, client=client).saved, 1)
         self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],
                          ['已经发过的：盘前；昨天；前天\n1. 10:00 X 用户：gold down'])
-        self.assertEqual(re.findall('【(.*?)】', mailbox.sent[0][2]), ['今日总结', '热门事件', '交易员看法', '视频观点', '附：视频要点全文'])
+        self.assertEqual(re.findall('【(.*?)】', mailbox.sent[0][2]), ['今日总结', '热门事件', '交易员看法', '视频观点', '附：视频要点'])
         self.assertEqual(self.alert().views['traders'], ['黄金 看空（X 用户）下看 3350'])
 
     def test_a_later_attempt_keeps_the_views_it_told(self):
@@ -465,11 +475,23 @@ class SendBriefTest(IntelDbTestCase):
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), OPEN)
         self.close(Mailbox(ME))
-        starts = [window_start('premarket', self.db, DEFAULTS, date(2026, 12, day)) for day in (10, 11, 12)]
-        self.assertEqual(starts, [OPEN, OPEN, datetime(2026, 12, 11, 22, 15)])
+        starts = [window_start('premarket', self.db, DEFAULTS, date(2026, 12, day)) for day in (10, 11, 14)]
+        self.assertEqual(starts, [OPEN, OPEN, datetime(2026, 12, 14, 3)])
         for minutes in (0, 5):
             self.close(Mailbox(OTHER), CLOSE + timedelta(minutes=minutes), (ME, OTHER))
         self.assertEqual(window_start('premarket', self.db, DEFAULTS, date(2026, 12, 10)), CLOSE)
+
+    def test_days_without_their_summary_are_told_on_the_next_trading_day(self):
+        for last_day, monday in ((11, 14), (24, 28)):
+            mark_scored(self.db, f'202612{last_day}')
+            closed, mailbox = datetime(2026, 12, last_day + 1, 1, 45), Mailbox()
+            at_weekend = annotation('周末的视频').model_copy(update={'annotated_at': closed + 12 * HOUR})
+            save_items(self.db, [item(f'yt:{monday}', title=f'视频{monday}', at=closed + 12 * HOUR).model_copy(update={'ann': at_weekend})])
+            with self.subTest(monday=monday), receivers(ME):
+                self.assertEqual(self.close(Mailbox(), closed).saved, 1)
+                self.assertEqual(window_start('premarket', self.db, DEFAULTS, date(2026, 12, monday)), closed)
+                self.assertEqual(self.premarket(mailbox, datetime(2026, 12, monday, 13, 30)).saved, 1)
+                self.assertIn(f'视频{monday}', mailbox.sent[0][2])
 
     def close_without_the_model(self, mailbox, now=LAST_TRY, to=(ME,)):
         return self.close(mailbox, now, to, brief_llm(available=False))

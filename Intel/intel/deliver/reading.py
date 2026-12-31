@@ -184,10 +184,12 @@ def _joined(subjects: Sequence[Subject]) -> list[Subject]:
 
 def _answers(requests: ThreadPoolExecutor, read: Callable[[Sequence[Item]], LlmResult[ViewsOut]],
              parts: Sequence[Sequence[Item]]) -> list[LlmResult[ViewsOut]]:
-    """The first part goes alone, so that an outage costs one request."""
+    """The first part goes alone and gets a second try, so that an outage costs two requests."""
     if not parts:
         return []
     first = read(parts[0])
+    if not first.answered:
+        first = read(parts[0])
     return [first, *requests.map(read, parts[1:])] if first.answered else [first] * len(parts)
 
 
@@ -199,11 +201,13 @@ def read_views(client: LLMClient, requests: ThreadPoolExecutor, desk: ViewDesk, 
     def read(part: Sequence[Item]) -> LlmResult[ViewsOut]:
         return ask(client, 'views', ViewsOut, _prompt(part, texts, told), system)
     for most in POSTS_A_REQUEST:
-        done, parts = set(), list(_parts(waiting, texts, most))
+        done, unread, parts = set(), [], list(_parts(waiting, texts, most))
         for part, answer in zip(parts, _answers(requests, read, parts), strict=True):
             if not answer.answered:
                 lost, problem = lost + part, answer.problem
-            elif answer.value:
+            elif not answer.value:
+                unread += part
+            else:
                 subjects = list(_subjects(answer.value, part))
                 found += subjects
                 done.update(p.item_id for p in (*_numbered(answer.value.left_out, part),
@@ -211,5 +215,5 @@ def read_views(client: LLMClient, requests: ThreadPoolExecutor, desk: ViewDesk, 
         waiting = [p for p in waiting if p.item_id not in done and p not in lost]
     if posts and len(lost) == len(posts):
         raise RuntimeError(problem)
-    forgotten = [p for p in waiting if p.ann.market_relevant or p.chart_zh]
-    return _joined([*found, *_as_annotated(lost + forgotten)])
+    untold = [p for p in waiting if p in unread or p.ann.market_relevant or p.chart_zh]
+    return _joined([*found, *_as_annotated(lost + untold)])

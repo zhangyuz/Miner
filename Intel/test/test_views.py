@@ -82,6 +82,13 @@ class PostsTest(ViewsTestCase):
             '1. 10:00 Ann：just annotated', '2. 09:55 Ann：https://t.co/b', '  引用 X 用户：by a stranger', '3. 09:01 Ann：first',
             '4. 12-08 21:00 Ann：late but new'])
 
+    def test_a_post_is_read_whole_and_of_a_quote_the_beginning(self):
+        self.post(1, 'w' * 15_000, quoted_id='x:2', chart_zh='图' * 15_000)
+        self.post(2, 'q' * 1_500, author='guest')
+        self.post(3, 'v' * 17_000)
+        read = self.read()
+        self.assertEqual([read.count(letter) for letter in 'w图qv'], [15_000, 15_001, 999, 15_999])
+
     def test_a_post_others_refer_to_is_a_view_of_the_list_its_author_is_in(self):
         self.post(1, 'earlier', author='bob', minutes=9 * 24 * 60)
         self.post(2, 'earlier', desk='macro', minutes=9 * 24 * 60)
@@ -175,13 +182,26 @@ class CompleteTest(ViewsTestCase):
             self.post(n, f'post {n}', ann=fields | {'summary_zh': f'摘要 {n}'}, chart_zh='支撑 170' if n == 3 else '')
         self.assertEqual(sorted(self.told(llm(left_out=[]))), ['中性（Ann）摘要 1', '中性（Ann）摘要 3'])
 
-    def test_an_outage_costs_one_request_a_list(self):
+    def test_posts_no_answer_could_be_read_about_are_told_and_not_called_chatter(self):
+        first, second = POSTS_A_REQUEST
+        for n in range(1, first + 3):
+            self.post(n, f'post {n}.', minutes=n, ann={'market_relevant': False})
+        client = FakeLLM({'generate': {'views': [{'match': 'post 1.', 'output': {}}, answer()]}})
+        self.assertEqual(len(self.told(client)), second)
+        self.assertEqual([len(re.findall(r'(?m)^\d+\.', prompt)) for _, prompt in client.requests], [12, 2, 6, 6, 2])
+
+    def test_one_lost_request_does_not_take_a_list_out_of_the_mail(self):
+        self.post(1)
+        client = llm(subject('甲'), lost_first=1)
+        self.assertEqual((self.told(client), len(client.requests)), (['甲 看多（Ann）回踩 10 日线后转强'], 2))
+
+    def test_an_outage_costs_two_requests_a_list(self):
         for n in range(1, 3 * POSTS_A_REQUEST[0]):
             self.post(n, f'post {n}')
         client = llm(lost=['post'])
         with self.assertLogs('intel.deliver.optional', 'ERROR'):
             views = self.tell(client)
-        self.assertEqual((len(client.requests), 'traders' in views.told), (1, False))
+        self.assertEqual((len(client.requests), 'traders' in views.told), (2, False))
 
     def test_posts_the_model_refuses_to_read_are_told_as_annotated(self):
         self.post(1)
@@ -229,6 +249,12 @@ class SectionTest(ViewsTestCase):
                            subject('乙', view(1, text='毛利率升至七成', points=['毛利率升至七成']), view(2, text='看 90', points=['存货积压'])))
         self.assertEqual([line for line in lines if line.startswith('  ')],
                          ['  · 订单增长三成', '  · 订单增长三成，明年一季度交付', '  · 毛利率 72%，订单创新高', '  · 存货积压'])
+
+    def test_a_point_with_a_number_of_its_own_is_told(self):
+        self.post(1)
+        points = ['CPI 同比 2.9%，预期 3.0%，前值 3.0%', '核心 CPI 同比 3.2%，预期 3.3%，前值 3.3%', 'CPI 同比 2.9%，前值 3.0%']
+        lines = self.lines(subject('甲', *(view(1, text=f'看 {n}00', points=[point]) for n, point in enumerate(points, 2))))
+        self.assertEqual([line for line in lines if line.startswith('  ')], [f'  · {point}' for point in points[:2]])
 
     def test_what_one_person_said_once_stands_under_other_by_side(self):
         self.post(1)

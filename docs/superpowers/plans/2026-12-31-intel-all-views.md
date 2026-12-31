@@ -32,6 +32,6 @@ and a prompt that is cut loses posts without a trace.
 - [x] **4. Left from the last batch.** A failure drops one section, not all; the end of the time of a task is no missing
       section; the summary of the day is asked before the views; a list that is turned off does not become news; a mail
       that needed two attempts told what the second one read; a post whose picture is refused is tried without it also
-      when it is alone; links stay in a full mail as long as possible; `$ES` and five other codes are futures and not
-      companies; irony counts for what its author means.
+      when it is alone; links stay in a full mail as long as possible; the model may say that `$ES` or one of five
+      other codes means the future and not the company; irony counts for what its author means.
 - [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.

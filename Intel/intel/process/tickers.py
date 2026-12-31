@@ -341,11 +341,12 @@ class Linker:
         return [TickerMention(symbol=s, source=_SOURCE[kind]) for s, kind in strongest_kind_by_symbol.items()]
 
     def guessed(self, text: str) -> set[str]:
-        """The symbols known only from a bare word, which can mean something else."""
+        """The symbols known only from a bare word or the code of a future, which can mean something else."""
         kinds: dict[str, set[str]] = defaultdict(set)
         for m in self.find(text):
             kinds[m.symbol].add(m.kind)
-        return {symbol for symbol, known_from in kinds.items() if known_from == {'symbol'}}
+        return {symbol for symbol, known_from in kinds.items()
+                if known_from == {'symbol'} or symbol in ticker_data.FUTURES and 'name' not in known_from}
 
     def _cashtags(self, text: str) -> list[Match]:
         if _CODE.search(text):
@@ -362,8 +363,8 @@ class Linker:
             if in_shell_or_code:
                 continue
             other_exchange = _OTHER_EXCHANGE.match(text, m.end())
-            if other_exchange or token.upper() in ticker_data.FUTURES:
-                out.append(Match(None, 'block', m.start(), other_exchange.end() if other_exchange else m.end(1)))
+            if other_exchange:
+                out.append(Match(None, 'block', m.start(), other_exchange.end()))
                 continue
             symbol = self.canonical(token)
             if symbol is None and re.search(r'[.\-]', token):

@@ -56,12 +56,12 @@ class LinkerTest(unittest.TestCase):
         })
         self.assertEqual([m.source for m in self.linker.link('$TSLA')], ['cashtag'])
 
-    def test_the_code_of_a_future_is_not_the_company_that_has_it(self):
+    def test_which_symbols_can_mean_something_else(self):
         linker = build_dictionary(snapshot_rows())
-        for text, expected in (('$ES holds 7350, $CL and $NG fall, $NVDA leads', ['NVDA']),
-                               ('Colgate $CL beats on margins', ['CL']), ('$ZS and $PL run', ['ZS', 'PL'])):
+        for text, expected in (('$ES holds 7350, $CL falls, $NVDA leads', {'ES', 'CL'}), ('Colgate $CL beats', set()),
+                               ('$ZS and $PL run', set()), ('PANW runs, $CRWD too', {'PANW'}), ('$PANW and PANW', set())):
             with self.subTest(text=text):
-                self.assertEqual(symbols(linker, text), expected)
+                self.assertEqual(linker.guessed(text), expected)
 
     def test_a_code_that_only_the_exchanges_list_is_known_by_its_cashtag(self):
         linker = build_dictionary([{'ticker': 'AAPL', 'name': 'Apple Inc.'}], [

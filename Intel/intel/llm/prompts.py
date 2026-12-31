@@ -64,7 +64,8 @@ rules missed. stance is that ticker's direction in this item, or null when uncle
 wrong_tickers: detected tickers that do not belong on the item, because the word means something else \
 than the company given beside it, like BYD (Boyd Gaming) in news about the Chinese carmaker or TEL \
 (TE Connectivity) in news about Tokyo Electron, or because it only names the source of the report, \
-like NYT in "per NYT". The company given beside a ticker is listed under it today, even if you \
+like NYT in "per NYT", or because it is a future: $ES (S&P 500), $CL (crude oil), $NG (natural gas), \
+$SI (silver), $HG (copper), $DX (dollar) and not the company beside it. The company given beside a ticker is listed under it today, even if you \
 remember it as private: ANT (Anthropic) and SPCX (Space Exploration Technologies) are right in news \
 about Anthropic and SpaceX. Empty when there is none.
 

@@ -5,7 +5,7 @@
 - ``ZH_GUARDED``: also everyday words (苹果), so they need one of ``ZH_STOCK_CUES`` nearby.
 - ``SYMBOL_STOPLIST``: ordinary words when written without ``$``.
 - ``CRYPTO_COLLISIONS``: also crypto tokens, dropped in crypto text.
-- ``FUTURES``: mean the future (S&P 500, crude, gas, silver, copper, dollar), not the company listed under the code.
+- ``FUTURES``: also futures (S&P 500, crude, gas, silver, copper, dollar), so a cashtag is no proof of the company.
 - ``PREFERRED``: the symbol to report among share classes.
 """
 from __future__ import annotations

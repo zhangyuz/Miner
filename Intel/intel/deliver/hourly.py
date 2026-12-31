@@ -12,9 +12,10 @@ from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
 
 from intel.contracts import EventType, Item
-from intel.deliver.brief import item_text, shared_tickers
 from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
-from intel.deliver.render import Block, Link, Section, clock_et, cut, number_zh, tickers_line
+from intel.deliver.posts import item_text, shared_tickers
+from intel.deliver.render import (HEADLINE_CHARS, LINE_CHARS, Block, Link, Section, clock_et, cut, number_zh,
+                                  tickers_line)
 from intel.deliver.summary import reports_line
 from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, as_text, headline_of, line_of, of_subject
 from intel.llm.ask import ask
@@ -23,8 +24,6 @@ from intel.process.alike import Alike, Headlines
 
 log = logging.getLogger(__name__)
 
-HEADLINE_CHARS = 60
-LINE_CHARS = 120
 MAX_POINTS = 3
 MAX_SOURCES = 4
 EVENT_CHARS = 3000

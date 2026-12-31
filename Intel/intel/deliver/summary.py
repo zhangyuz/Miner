@@ -9,8 +9,8 @@ from pydantic import Field
 from pymongo.database import Database
 
 from intel.contracts import Item, ItemKind, RoundResult
-from intel.deliver.brief import item_text
 from intel.deliver.optional import optional
+from intel.deliver.posts import item_text
 from intel.deliver.render import Block, Section, clock_et, cut
 from intel.deliver.told import DAY_SUMMARY
 from intel.llm.ask import ask

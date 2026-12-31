@@ -12,13 +12,12 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
-from intel.contracts import Item, RoundResult, Story, Theme, utcnow
-from intel.llm.base import Answer, LLMClient
-from intel.llm.prompts import escape_untrusted
+from intel.contracts import LIVE_THEMES, Item, RoundResult, Story, Theme, utcnow
+from intel.llm.base import Answer, LLMClient, escape_untrusted
 from intel.process.embed import rebuild_running
 from intel.store import find, set_fields, survivor
 from intel.store.vectors import VectorStore
-from intel.themes.maintain import LIVE, refresh_theme
+from intel.themes.maintain import refresh_theme
 from intel.themes.vectors import members_of, read_item_vectors, story_vectors
 
 log = logging.getLogger(__name__)
@@ -99,7 +98,7 @@ def judge_prompt(asked: Mapping[str, _Choice], members: Mapping[str, Sequence[It
 
 def _nearest_themes(db: Database, store: VectorStore, vec: np.ndarray, min_score: float) -> list[tuple[Theme, float]]:
     themes, scores = {}, {}
-    for hit in store.search_themes(vec, limit=SEARCH_LIMIT, statuses=LIVE, score_threshold=min_score):
+    for hit in store.search_themes(vec, limit=SEARCH_LIMIT, statuses=LIVE_THEMES, score_threshold=min_score):
         theme = survivor(db, Theme, theme_id=hit.key)
         if theme is not None and hit.score > scores.get(theme.theme_id, 0.0):
             themes[theme.theme_id], scores[theme.theme_id] = theme, hit.score

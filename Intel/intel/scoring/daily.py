@@ -8,8 +8,8 @@ from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
 from intel.config import LAST_EVENING_RUN, IntelSettings
-from intel.contracts import (Call, Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage, ThemeStatus,
-                             utcnow)
+from intel.contracts import (LIVE_THEMES, Call, Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage,
+                             ThemeStatus, utcnow)
 from intel.market_time import day_of, trade_date, trading_day, utc_at
 from intel.scoring import gdelt_breadth
 from intel.scoring.attention import (RoundContext, age_days, attention_fields, attention_trend, floor_hour,
@@ -144,8 +144,7 @@ def score_inputs(fields: dict, previous: Sequence[ThemeMetric]) -> ScoreInputs:
 
 def _score_day(db: Database, settings: IntelSettings, day: str, now: datetime, result: RoundResult) -> None:
     scorer, failed = DayScorer(db, settings, day, now), False
-    live = {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]},
-            'first_seen': {'$lt': scorer.as_of}}
+    live = {'status': {'$in': LIVE_THEMES}, 'first_seen': {'$lt': scorer.as_of}}
     for theme in find(db, Theme, live, sort=[('theme_id', 1)]):
         try:
             scorer.score(theme)

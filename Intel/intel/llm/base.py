@@ -70,6 +70,10 @@ class LlmResult(Generic[T]):
         return self.usage is not None
 
 
+def escape_untrusted(text: str) -> str:
+    return text.replace('<', '&lt;').replace('>', '&gt;')
+
+
 @dataclass(frozen=True)
 class Picture:
     media_type: str

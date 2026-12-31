@@ -8,8 +8,7 @@ import numpy as np
 from pydantic import Field
 
 from intel.contracts import Item, Story, Theme
-from intel.llm.base import Answer
-from intel.llm.prompts import escape_untrusted
+from intel.llm.base import Answer, escape_untrusted
 from intel.process.stories import FAMILY, source_kind
 from intel.store.vectors import unit
 

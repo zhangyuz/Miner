@@ -9,10 +9,11 @@ from pymongo.errors import ExecutionTimeout
 
 from intel import sources
 from intel.config import IntelSettings
-from intel.contracts import Brief, Call, Direction, Item, Period, Source, Story, Theme, ThemeMetric, ThemeStatus, utcnow
-from intel.deliver.brief import (DIRECTION_ZH, calls_table, evidence, item_text, story_title, theme_sections,
-                                 theme_table)
-from intel.deliver.render import block_text, section_text
+from intel.contracts import (LIVE_THEMES, Brief, Call, Direction, Item, Period, Source, Story, Theme, ThemeMetric,
+                             utcnow)
+from intel.deliver.brief import DIRECTION_ZH, calls_table, theme_sections, theme_table
+from intel.deliver.posts import item_text, story_title
+from intel.deliver.render import NAME_CHARS, TEXT_CHARS, Block, block_text, cut, section_text, time_et
 from intel.evaluate.forward import ALL_STAGES, HORIZONS, hit_rates
 from intel.process.stories import story_items
 from intel.sources import author_names
@@ -24,7 +25,11 @@ SEARCH_TIMEOUT_S = 10
 LIST_LIMIT = 10
 
 NOTHING = '没有找到'
-LIVE = {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]}}
+LIVE = {'status': {'$in': LIVE_THEMES}}
+
+
+def evidence(name: str, at: datetime, text: str, url: str) -> Block:
+    return Block(cut(text, TEXT_CHARS), f'{cut(name, NAME_CHARS) or "—"} · {time_et(at)}', url=url)
 
 
 def brief(db: Database, _settings: IntelSettings, kind: str | None = None) -> str:

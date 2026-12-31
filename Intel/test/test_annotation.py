@@ -4,7 +4,7 @@ from datetime import datetime
 from anthropic import transform_schema
 
 from intel.contracts import Annotation
-from intel.llm import prompts, schemas
+from intel.process import annotation, videos
 
 NOW = datetime(2026, 12, 13, 15, 0)
 
@@ -18,27 +18,27 @@ def _out(**kw):
                            {'symbol': 'not a ticker', 'stance': None},
                            {'symbol': 'AMD', 'stance': 'neutral'}], wrong_tickers=[])
     fields.update(kw)
-    return schemas.AnnotationOut.model_validate(fields)
+    return annotation.AnnotationOut.model_validate(fields)
 
 
 class PromptTest(unittest.TestCase):
     def test_prompts_have_no_volatile_parts(self):
-        for text in (prompts.ANNOTATE_SYSTEM, prompts.SUMMARY_SYSTEM):
+        for text in (annotation.ANNOTATE_SYSTEM, videos.SYSTEM):
             self.assertNotIn('{', text)
             self.assertNotRegex(text, r'20\d\d-\d\d-\d\d')
 
 
 class SchemaTest(unittest.TestCase):
     def test_schema_is_strict(self):
-        schema = transform_schema(schemas.AnnotationOut)
+        schema = transform_schema(annotation.AnnotationOut)
         self.assertFalse(schema['additionalProperties'])
-        self.assertEqual(set(schema['required']), set(schemas.AnnotationOut.model_fields))
+        self.assertEqual(set(schema['required']), set(annotation.AnnotationOut.model_fields))
         defs = schema['$defs']
         self.assertIn('guidance', defs['EventType']['enum'])
         self.assertIn('mixed', defs['Stance']['enum'])
 
     def test_to_annotation_maps_and_cleans(self):
-        ann = schemas.to_annotation(_out(), model='claude-haiku-5-5', now=NOW)
+        ann = annotation.to_annotation(_out(), model='claude-haiku-5-5', now=NOW)
         self.assertIsInstance(ann, Annotation)
         self.assertEqual([(t.symbol, t.source, t.stance) for t in ann.tickers],
                          [('NVDA', 'llm', 'bullish'), ('AMD', 'llm', 'neutral')])

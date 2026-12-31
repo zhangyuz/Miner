@@ -78,6 +78,16 @@ def _waits_for_scoring(kind: BriefKind, db: Database, now: datetime) -> bool:
             and f'{day:%Y%m%d}' not in scored_dates(db))
 
 
+def _is_due(kind: BriefKind, db: Database, settings: IntelSettings, earlier: Alert | None, now: datetime,
+            result: RoundResult) -> bool:
+    if not in_send_window(kind, settings, now):
+        log.info('%s run at %s is outside its send window; nothing sent', kind, now)
+        if trading_day(new_york(now).date()):
+            result.skip(OUTSIDE_WINDOW_NOTE)
+        return False
+    return not finished_or_running(earlier, now) and not _waits_for_scoring(kind, db, now)
+
+
 def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Section]) -> dict[str, list[str]]:
     for brief in told_briefs(db, [earlier]) if earlier and earlier.mailed_to else []:
         return {'story_ids': brief.story_ids, 'titles': brief.titles}
@@ -101,14 +111,9 @@ def run_brief(kind: BriefKind, db: Database, settings: IntelSettings, client: LL
               sender: HtmlSend = send_html_email, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
     day = new_york(now).date()
-    if not in_send_window(kind, settings, now):
-        log.info('%s run at %s is outside its send window; nothing sent', kind, now)
-        if trading_day(day):
-            result.skip(OUTSIDE_WINDOW_NOTE)
-        return result
     mail = Alert(alert_id=_alert_id(kind, day), kind=AlertKind.BRIEF, ref_id=f'{kind}:{day}', created_at=now)
     earlier = get(db, Alert, alert_id=mail.alert_id)
-    if finished_or_running(earlier, now) or _waits_for_scoring(kind, db, now):
+    if not _is_due(kind, db, settings, earlier, now, result):
         return result
     start = window_start(kind, db, settings, day)
     heading = f'{_LABEL[kind] if trading_day(day) else NO_TRADING_LABEL} · {day_zh(now)}'

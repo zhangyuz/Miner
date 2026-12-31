@@ -95,9 +95,9 @@ def _same_event(one: Block, other: Block) -> bool:
     return not of_other_companies and repeats(one.title, [other.title], SAME_EVENT_OVERLAP)
 
 
-def fresh(blocks: Iterable[Block], told: Sequence[Block], limit: int) -> tuple[Block, ...]:
+def fresh(blocks: Iterable[Block], told: Sequence[Block]) -> tuple[Block, ...]:
     kept: list[Block] = []
     for block in blocks:
-        if len(kept) < limit and not any(_same_event(block, other) for other in (*told, *kept)):
+        if not any(_same_event(block, other) for other in (*told, *kept)):
             kept.append(block)
     return tuple(kept)

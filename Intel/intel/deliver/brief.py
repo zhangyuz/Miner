@@ -22,11 +22,7 @@ from intel.scoring.scores import reasons
 from intel.sources import author_names
 from intel.store import find, get, survivor
 
-MAX_CANDIDATES = 15
 MIN_OUTLETS = 2
-MAX_VIDEOS = 5
-MAX_THEMES = 10
-MAX_CALLS = 10
 ITEMS_PER_STORY = 3
 TICKER_SHARE = 0.25
 SUMMARY_CHARS = 500
@@ -111,8 +107,7 @@ def event_section(db: Database, told: Told, start: datetime, end: datetime) -> S
     """An hourly mail tells everything that is new until its time, so only what came after it is left."""
     events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
               if outlets(e.new) >= MIN_OUTLETS]
-    return Section(HOT_EVENTS, fresh(events, told.headlines, MAX_CANDIDATES), note='上一封速递之后的，按热度',
-                   numbered=True)
+    return Section(HOT_EVENTS, fresh(events, told.headlines), note='上一封速递之后的，按热度', numbered=True)
 
 
 def _video_block(title: str, channel: str, at: datetime, summary: str, url: str, views: Sequence[VideoView] = (),
@@ -128,24 +123,23 @@ def _video_block(title: str, channel: str, at: datetime, summary: str, url: str,
                  points=tuple(cut(p, TEXT_CHARS) for p in (*points, *said)))
 
 
-def recent_videos(db: Database, start: datetime, end: datetime, limit: int = MAX_VIDEOS) -> dict[str, Block]:
+def recent_videos(db: Database, start: datetime, end: datetime) -> dict[str, Block]:
     window = {'$gte': start, '$lt': end}
     ranked: list[tuple[datetime, str, Block]] = []
-    for video in find(db, YoutubeVideo, {'summarized_at': window}, sort=[('published_at', -1)], limit=limit,
-                      omit=['transcript']):
+    for video in find(db, YoutubeVideo, {'summarized_at': window}, omit=['transcript']):
         item = get(db, Item, item_id=f'yt:{video.video_id}')
         ranked.append((video.published_at, f'{video.video_id}:full', _video_block(
             video.title, item.author if item else '', video.published_at, video.summary_zh, video.url,
             video.summary_views, video.summary_points)))
     for item in find(db, Item, {'kind': 'video', 'published_at': {'$gte': start - LOOKBACK, '$lt': end},
-                                'ann.annotated_at': window}, sort=[('ann.annotated_at', -1)], limit=limit):
+                                'ann.annotated_at': window}):
         video_id = item.item_id.removeprefix('yt:')
         if not find(db, YoutubeVideo, {'video_id': video_id, 'summarized_at': {'$ne': None}}, limit=1,
                     omit=['transcript']):
             ranked.append((item.ann.annotated_at, video_id, _video_block(
                 item.title, item.author, item.published_at, item.ann.summary_zh, item.url)))
     ranked.sort(key=lambda r: r[0], reverse=True)
-    return {ref: block for _, ref, block in ranked[:limit]}
+    return {ref: block for _, ref, block in ranked}
 
 
 def video_sections(db: Database, start: datetime, end: datetime) -> list[Section]:
@@ -189,7 +183,7 @@ def theme_sections(db: Database, settings: IntelSettings, end: datetime) -> list
 
     def section(heading: str, ranked: list, direction: Direction | None = None) -> Section:
         ranked.sort(key=lambda r: -r[0])
-        return theme_table(heading, [pair for _, *pair in ranked[:MAX_THEMES]], settings, _basis(scored), direction)
+        return theme_table(heading, [pair for _, *pair in ranked], settings, _basis(scored), direction)
 
     def scored_for(direction: Direction) -> list:
         ranked = [(getattr(row, f'{direction.value}_score') or 0.0, theme, row) for theme, row in rows]
@@ -201,7 +195,7 @@ def theme_sections(db: Database, settings: IntelSettings, end: datetime) -> list
             section('活跃主题', active)]
 
 
-def calls_table(db: Database, calls: Sequence[Call], note: str = '', left_out: int = 0) -> Section:
+def calls_table(db: Database, calls: Sequence[Call], note: str = '') -> Section:
     def percent(value: float | None) -> str:
         return '—' if value is None else f'{value * 100:+.1f}%'
 
@@ -212,7 +206,7 @@ def calls_table(db: Database, calls: Sequence[Call], note: str = '', left_out: i
                      cells=(DIRECTION_ZH[call.direction], f'{call.score:.2f}',
                             f'{call.trade_date[4:6]}-{call.trade_date[6:]}', percent(call.excess_5d),
                             percent(call.excess_20d)))
-    return Section('判断记录', tuple(map(block, calls)), note, left_out=left_out,
+    return Section('判断记录', tuple(map(block, calls)), note,
                    columns=('主题', '判断', '分数', '收盘日', '5日超额', '20日超额'))
 
 
@@ -227,7 +221,7 @@ def calls_section(db: Database, start: datetime, end: datetime) -> list[Section]
                                     {'graded_5d_at': window},
                                     {'graded_20d_at': window}]},
                  sort=[('trade_date', -1), ('created_at', -1), ('theme_id', 1)])
-    return [calls_table(db, calls[:MAX_CALLS], _basis(scored), max(len(calls) - MAX_CALLS, 0))]
+    return [calls_table(db, calls, _basis(scored))]
 
 
 def collect(db: Database, settings: IntelSettings, told: Told, start: datetime, end: datetime) -> list[Section]:

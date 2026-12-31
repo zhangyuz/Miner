@@ -44,11 +44,11 @@ def spent_this_month(db: Database, now: datetime) -> float:
 
 class Backoff:
     def __init__(self) -> None:
-        self._until: dict[str, datetime] = {}
+        self._hits: dict[str, tuple[datetime, str]] = {}
 
-    def hit(self, model: str, now: datetime, retry_after_s: float | None) -> None:
-        self._until[model] = now + timedelta(seconds=max(RATE_LIMIT_BACKOFF_S, retry_after_s or 0.0))
+    def hit(self, model: str, now: datetime, retry_after_s: float | None, error: str) -> None:
+        self._hits[model] = now + timedelta(seconds=max(RATE_LIMIT_BACKOFF_S, retry_after_s or 0.0)), error
 
-    def blocked_until(self, model: str, now: datetime) -> datetime | None:
-        until = self._until.get(model)
-        return until if until is not None and now < until else None
+    def problem(self, model: str, now: datetime) -> str:
+        until, error = self._hits.get(model, (now, ''))
+        return f'{error}; asked again after {until:%H:%M:%S} UTC' if now < until else ''

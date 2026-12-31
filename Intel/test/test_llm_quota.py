@@ -44,11 +44,12 @@ class LedgerTest(IntelDbTestCase):
 class BackoffTest(unittest.TestCase):
     def test_backoff_window(self):
         backoff = quota.Backoff()
-        self.assertIsNone(backoff.blocked_until(OPUS, NOW))
-        backoff.hit(OPUS, NOW, retry_after_s=None)
-        self.assertEqual(backoff.blocked_until(OPUS, NOW + timedelta(seconds=59)), NOW + timedelta(seconds=60))
-        self.assertIsNone(backoff.blocked_until(HAIKU, NOW))
-        self.assertIsNone(backoff.blocked_until(OPUS, NOW + timedelta(seconds=60)))
+        self.assertEqual(backoff.problem(OPUS, NOW), '')
+        backoff.hit(OPUS, NOW, None, '529 overloaded_error')
+        self.assertEqual(backoff.problem(OPUS, NOW + timedelta(seconds=59)),
+                         f'529 overloaded_error; asked again after {NOW + timedelta(seconds=60):%H:%M:%S} UTC')
+        self.assertEqual(backoff.problem(HAIKU, NOW), '')
+        self.assertEqual(backoff.problem(OPUS, NOW + timedelta(seconds=60)), '')
 
 
 if __name__ == '__main__':

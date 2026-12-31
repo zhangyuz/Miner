@@ -151,9 +151,9 @@ class ClaudeClient:
             raise ValueError(f'unknown LLM purpose {purpose!r}')
         if not self.available:
             return Outcome.UNAVAILABLE, f'{API_KEY_ENV} not set'
-        until = self._backoff.blocked_until(getattr(self._llm.models, purpose), now)
-        if until is not None:
-            return Outcome.RATE_LIMITED, f'backing off until {until.isoformat()}Z'
+        busy = self._backoff.problem(getattr(self._llm.models, purpose), now)
+        if busy:
+            return Outcome.RATE_LIMITED, busy
         cap = getattr(self._llm.daily_usd_caps, purpose)
         if quota.spent_today(self._db, purpose, now) >= cap:
             return Outcome.OVER_BUDGET, f'daily cap {cap} USD reached'
@@ -161,10 +161,6 @@ class ClaudeClient:
         if quota.spent_this_month(self._db, now) >= cap:
             return Outcome.OVER_BUDGET, f'monthly cap {cap} USD reached'
         return None
-
-    def _rate_limited(self, model: str, exc: anthropic.AnthropicError, now: datetime) -> None:
-        if isinstance(exc, (anthropic.RateLimitError, anthropic.OverloadedError)):
-            self._backoff.hit(model, now, _retry_after(exc))
 
     def generate(self, purpose: Purpose, schema: type[T], prompt: str, *, system: str,
                  pictures: Sequence[Picture] = ()) -> LlmResult[T]:
@@ -188,8 +184,9 @@ class ClaudeClient:
                         exc_info=isinstance(exc, _NO_MESSAGE))
             return LlmResult(outcome, model=model, error=error, usd=usd)
         except anthropic.AnthropicError as exc:
-            self._rate_limited(model, exc, now)
             outcome, error = _api_failure(exc)
+            if outcome is Outcome.RATE_LIMITED:
+                self._backoff.hit(model, now, _retry_after(exc), error)
             log.warning('llm %s on %s: %s', purpose, model, error)
             return LlmResult(outcome, model=model, error=error)
         usage, usd = TokenUsage(), 0.0

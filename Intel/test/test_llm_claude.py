@@ -16,8 +16,10 @@ from intel.config import DEFAULTS
 from intel.contracts import LlmUsage
 from intel.llm import claude
 from intel.llm.base import Outcome, Picture
+from intel.llm.patient import PatientClient
 from intel.store import find
 
+from _clock import Clock
 from _intel_testdb import IntelDbTestCase
 
 OPUS, HAIKU, FALLBACK = 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-opus-4-8'
@@ -56,6 +58,7 @@ def http_error(cls, status: int, kind: str, text='x', headers=None):
 
 TIMEOUT = anthropic.APITimeoutError(request=httpx2.Request('POST', 'https://api.anthropic.com/v1/x'))
 TOO_MANY = http_error(anthropic.RateLimitError, 429, 'rate_limit_error', headers={'retry-after': '120'})
+OVERLOADED = http_error(anthropic.OverloadedError, 529, 'overloaded_error')
 
 
 class ClaudeTestCase(IntelDbTestCase):
@@ -186,15 +189,26 @@ class GenerateTest(ClaudeTestCase):
 
     def test_a_rate_limit_holds_back_every_request_to_the_model(self):
         self.create.side_effect = TOO_MANY
-        self.assertEqual([self.generate().outcome, self.generate('theme_name').outcome], [RATE_LIMITED] * 2)
+        got = [self.generate(), self.generate('theme_name')]
+        self.assertEqual([g.outcome for g in got], [RATE_LIMITED] * 2)
+        self.assertRegex(got[1].error, '^429 rate_limit_error; asked again after ')
         self.create.assert_called_once()
+
+    def test_a_mail_gets_its_answer_when_the_model_is_free_again(self):
+        clock = Clock()
+        with mock.patch.object(claude, 'utcnow', clock.now), mock.patch('intel.llm.patient.time', clock):
+            self.client = PatientClient(self.client)
+            self.create.side_effect = [OVERLOADED, OVERLOADED, reply(VERDICT)]
+            self.assertEqual((self.generate().outcome, self.create.call_count), (OK, 3))
+        self.assertLess(clock.passed, 150)
 
     def test_nothing_is_sent_without_a_key_or_a_budget_or_a_known_purpose(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.client = claude.ClaudeClient(self.db, DEFAULTS)
         self.assertEqual((self.client.available, self.generate().outcome), (False, Outcome.UNAVAILABLE))
-        self.new_client(brief=0)
-        self.assertEqual(self.generate().outcome, Outcome.OVER_BUDGET)
+        for caps in ({'brief': 0}, {'monthly': 0}):
+            self.new_client(**caps)
+            self.assertEqual(self.generate().outcome, Outcome.OVER_BUDGET)
         with self.assertRaises(ValueError):
             self.generate('gossip')
         self.create.assert_not_called()

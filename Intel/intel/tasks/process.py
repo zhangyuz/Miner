@@ -8,7 +8,7 @@ from intel.config import IntelSettings
 from intel.contracts import RoundResult, utcnow
 from intel.health import check_budget, check_stale, expect_stages, send_outbox
 from intel.tasks import _resources
-from intel.tasks._resources import linker, llm_client, vector_store
+from intel.tasks._resources import linker, llm_client, llm_client_of_a_mail, vector_store
 from intel.tasks._stage import Round, chain, late, stage_task
 
 ITEM_VECTOR_DAYS = 60
@@ -40,7 +40,8 @@ def annotate(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def digest(db: Database, settings: IntelSettings) -> RoundResult:
-    return late('intel.deliver.digest:run_digest_round')(db, settings, llm_client(db, settings), _resources.headlines())
+    return late('intel.deliver.digest:run_digest_round')(db, settings, llm_client_of_a_mail(db, settings),
+                                                        _resources.headlines())
 
 
 def _run_stages(db: Database, settings: IntelSettings, stages: tuple[Round, ...]) -> RoundResult:
@@ -95,11 +96,11 @@ def run_discover_round(db: Database, settings: IntelSettings) -> RoundResult:
 
 
 def run_premarket_brief(db: Database, settings: IntelSettings) -> RoundResult:
-    return late('intel.deliver.brief_mail:run_brief')('premarket', db, settings, llm_client(db, settings))
+    return late('intel.deliver.brief_mail:run_brief')('premarket', db, settings, llm_client_of_a_mail(db, settings))
 
 
 def run_close_report(db: Database, settings: IntelSettings) -> RoundResult:
-    return late('intel.deliver.brief_mail:run_brief')('close', db, settings, llm_client(db, settings))
+    return late('intel.deliver.brief_mail:run_brief')('close', db, settings, llm_client_of_a_mail(db, settings))
 
 
 def run_health_round(db: Database, settings: IntelSettings) -> RoundResult:

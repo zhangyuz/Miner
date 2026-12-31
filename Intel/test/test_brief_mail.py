@@ -9,7 +9,6 @@ from unittest import mock
 
 from intel.config import DEFAULTS
 from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, RoundResult, XAuthor, YoutubeVideo
-from intel.deliver import brief, render
 from intel.deliver.brief import collect, told_before
 from intel.deliver.brief_mail import NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, run_brief, window_start
 from intel.deliver.mailing import CLAIM_EXPIRES, NO_RECEIVERS_NOTE, SEND_FAILED
@@ -175,12 +174,6 @@ class CollectTest(IntelDbTestCase):
             for n in range(5 - k)])
         self.assertEqual(self.titles('热门事件'), ['星座能源宣布核电供电大单', '星座能源股价大跌'])
 
-    def test_a_told_event_takes_no_place_of_the_top_stories(self):
-        self.hot('金价', '原油', '美元', '小麦')
-        insert_new(self.db, [mailed('d', T - HOUR, body='小麦\n美元')])
-        with mock.patch.object(brief, 'MAX_CANDIDATES', 2):
-            self.assertCountEqual(self.titles('热门事件'), ['金价', '原油'])
-
     def test_a_video_shows_its_points_and_the_views_on_tickers(self):
         save_items(self.db, [item('yt:vid1', author='频道', title='视频甲'),
                              item('yt:vid2', author='频道', title='视频乙', summary='注释摘要'), item('yt:vid3', title='无摘要')])
@@ -201,28 +194,19 @@ class CollectTest(IntelDbTestCase):
                          ('视频甲', '频道 · 12-09', '长摘要', (), said))
         self.assertEqual((short.title, short.why, short.points), ('视频乙', '注释摘要', ()))
 
-    def test_what_a_shortened_report_says_about_its_end_is_true(self):
+    def test_a_report_leaves_out_no_event_and_no_video(self):
+        titles = [''.join(chr(0x4e00 + 40 * n + k) for k in range(4)) for n in range(20)]
+        self.hot(*titles)
         insert_new(self.db, [YoutubeVideo(
-            video_id=f'vid{n}', channel_id='UCx', title=f'视频{n}', url=f'https://www.youtube.com/watch?v=vid{n}', published_at=T,
-            summary_zh=f'结论{n}' + '长' * 300, summary_points=['要点' * 40] * 8, summarized_at=T) for n in range(4)])
-        sections = brief.video_sections(self.db, OPEN, CLOSE)
-        for limit, whole in ((99_000, True), (12_000, False), (8_500, True)):
-            with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
-                page = render.render('h', 'm', sections, 'ref')
-                self.assertEqual((page.text.count('要点见文末'), len(set(re.findall(r'结论\d', page.text))), render.SHORTENED not in page.text),
-                                 (4, 4, whole))
-
-    def test_of_too_many_videos_the_newest_are_shown(self):
-        later = T + timedelta(hours=1)
-        insert_new(self.db, [
-            *(YoutubeVideo(video_id=name, channel_id='UCx', title=name, published_at=at, summarized_at=later,
-                           url=f'https://www.youtube.com/watch?v={name}', summary_zh='摘要')
-              for name, at in (('old', T), ('new', later)))])
-        newest = annotation('注释').model_copy(update={'annotated_at': later + timedelta(hours=1)})
-        save_items(self.db, [item('yt:short', title='short').model_copy(update={'ann': newest})])
-        for limit in (3, 1):
-            self.assertEqual(list(brief.recent_videos(self.db, OPEN, CLOSE, limit)),
-                             ['short', 'new:full', 'old:full'][:limit])
+            video_id=f'full{n}', channel_id='UCx', title=f'全{n}', url=f'https://www.youtube.com/watch?v=full{n}', published_at=T + n * timedelta(minutes=1),
+            summary_zh='摘要', summary_points=['要点'], summarized_at=T) for n in range(8)])
+        noted = annotation('注释').model_copy(update={'annotated_at': T + HOUR})
+        save_items(self.db, [item(f'yt:short{n}', title=f'短{n}').model_copy(update={'ann': noted}) for n in range(8)])
+        videos = [f'短{n}' for n in range(8)] + [f'全{n}' for n in reversed(range(8))]
+        sections = self.sections()
+        self.assertCountEqual([b.title for b in sections['热门事件']], titles)
+        self.assertCountEqual([b.title for b in sections['视频观点']], videos)
+        self.assertEqual([b.title for b in sections['附：视频要点']][8:], videos[8:])
 
 
 class NarrativeTest(unittest.TestCase):
@@ -302,6 +286,13 @@ class NarrativeTest(unittest.TestCase):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
             'top': [{'headline_zh': '要点', 'effect_zh': 'x'}], 'entries': lines}}]}})
         self.assertEqual(retell('h', self.SECTIONS, [], client)[0][1:], self.SECTIONS)
+
+    def test_every_event_stays_in_the_report_and_the_first_lines_are_few(self):
+        events = Section('热门事件', tuple(Block(chr(0x4e00 + n) * 4, ref=f'st_{n}') for n in range(30)), numbered=True)
+        client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
+            'top': [{'headline_zh': chr(0x5e00 + n) * 4, 'effect_zh': 'x'} for n in range(9)], 'entries': []}}]}})
+        first, shown = retell('h', [events], [], client)[0]
+        self.assertEqual((len(first.blocks), shown.blocks), (MAX_TOP, events.blocks))
 
     def test_without_an_answer_the_sections_stay_as_they_are(self):
         class Broken(FakeLLM):

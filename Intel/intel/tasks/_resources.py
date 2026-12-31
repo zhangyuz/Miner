@@ -74,3 +74,8 @@ def linker(db: Database, build: Callable[[Database], Any] | None = None) -> Any:
 def llm_client(db: Database, settings: IntelSettings) -> Any:
     from intel.llm.claude import ClaudeClient  # pylint: disable=import-outside-toplevel
     return ClaudeClient(db, settings)
+
+
+def llm_client_of_a_mail(db: Database, settings: IntelSettings) -> Any:
+    from intel.llm.patient import PatientClient  # pylint: disable=import-outside-toplevel
+    return PatientClient(llm_client(db, settings))

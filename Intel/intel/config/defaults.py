@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -30,11 +29,6 @@ class Cadence(Section):
     discover_minutes: Minutes = 120
     after_close_time: HHMM = '17:15'
     brief_time: HHMM = '08:30'
-
-
-LAST_EVENING_RUN = '22:15'
-DAY_SUMMARY_TIME = '22:00'
-BRIEF_RETRIES = (timedelta(minutes=30), timedelta(minutes=60))
 
 
 OPUS, HAIKU = 'claude-opus-5-5', 'claude-haiku-5-5'

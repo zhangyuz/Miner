@@ -25,8 +25,11 @@ def alert_id(kind: str, ref_id: str) -> str:
     return f'{kind}:{ref_id}'
 
 
+ReportKind = Literal['premarket', 'close']
+
+
 class Brief(Contract):
-    kind: Literal['premarket', 'close']
+    kind: ReportKind
     day: Annotated[str, Field(pattern=r'^\d{4}-\d{2}-\d{2}$')]
     created_at: UtcDatetime
     subject: str

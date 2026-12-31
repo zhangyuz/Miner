@@ -2,7 +2,7 @@ import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
-from intel.config import DEFAULTS, LAST_EVENING_RUN, IntelSettings
+from intel.config import DEFAULTS, IntelSettings
 from intel.contracts import BasketMember, Call, Period, RoundResult, Theme, ThemeMetric
 from intel.market_time import day_of, utc_at
 from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, PARTIAL_BARS_NOTE, THEME_FAILED, DayScorer, bar_coverage,
@@ -11,6 +11,7 @@ from intel.scoring.daily import (NO_BAR_ON_OPEN_DAY, PARTIAL_BARS_NOTE, THEME_FA
 from intel.scoring.lifecycle import PEAK_LOOKBACK_DAYS
 from intel.scoring.scores import DIFFUSION_LAG_DAYS
 from intel.store import find, get, insert_new, upsert
+from intel.timetable import LAST_EVENING_RUN
 
 from _intel_testdb import IntelDbTestCase
 from _scoring_kit import hexid, insert_bars, item, store, story, theme, weekdays, x_author

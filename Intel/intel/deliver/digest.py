@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 
 from detonator import send_html_email
 from pymongo.database import Database
 
-from intel.config import BRIEF_RETRIES, DAY_SUMMARY_TIME, LAST_EVENING_RUN, IntelSettings
+from intel.config import IntelSettings
 from intel.contracts import Alert, AlertKind, RoundResult, alert_id, utcnow
 from intel.deliver.heat import HotEvent, Level, hot_events, outlets
 from intel.deliver.hourly import Entry, entry_sections, repeated_note, write_entries
@@ -14,15 +14,15 @@ from intel.deliver.lists import last_told, tell_lists, views_in
 from intel.deliver.mailing import HtmlSend, deliver
 from intel.deliver.render import Rendered, Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
-from intel.deliver.told import NEWS_MAILS, all_told, mailed
+from intel.deliver.told import NEWS_MAILS, all_told, mailed, report_ref
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, trading_day
 from intel.process.alike import Headlines
 from intel.sources import author_names
 from intel.store import find, insert_new, set_fields
+from intel.timetable import hours_of_report
 
 NOT_TRIED_AGAIN_FOR = timedelta(minutes=10)
-CLOSE_REPORT_AROUND = time(20, 45)
 AWAKE = range(6, 23)
 HOURS_A_MAIL_WITHOUT_TRADING = 2
 TOLD_WITHIN = timedelta(hours=24)
@@ -31,17 +31,11 @@ NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
 
 
-def _hours_of_tries(first: str) -> list[int]:
-    at = datetime.strptime(first, '%H:%M')
-    return [(at + wait).hour for wait in (timedelta(), *BRIEF_RETRIES)]
-
-
 def _report_to_come(mails: Sequence[Alert], settings: IntelSettings, now: datetime) -> bool:
     local, out = new_york(now), {m.ref_id for m in mails}
-    reports = {'premarket': _hours_of_tries(settings.cadence.brief_time),
-               'close': [CLOSE_REPORT_AROUND.hour, *_hours_of_tries(LAST_EVENING_RUN)]
-               } if trading_day(local.date()) else {'close': _hours_of_tries(DAY_SUMMARY_TIME)}
-    return any(f'{kind}:{local.date()}' not in out and local.hour in hours for kind, hours in reports.items())
+    return any(report_ref(kind, local.date()) not in out
+               and local.hour in hours_of_report(kind, settings.cadence, trading_day(local.date()))
+               for kind in ('premarket', 'close'))
 
 
 def _start_of_turn(now: datetime) -> datetime:

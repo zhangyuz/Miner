@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from celery.exceptions import SoftTimeLimitExceeded
 from pymongo.database import Database
 
-from intel.config import LAST_EVENING_RUN, IntelSettings
+from intel.config import IntelSettings
 from intel.contracts import (LIVE_THEMES, Call, Period, RoundResult, StageState, Theme, ThemeMetric, ThemeStage,
                              ThemeStatus, utcnow)
 from intel.market_time import day_of, trade_date, trading_day, utc_at
@@ -19,6 +19,7 @@ from intel.scoring.lifecycle import PEAK_LOOKBACK_DAYS, StageInputs, stage_for
 from intel.scoring.price import BENCHMARK, load_bars, load_bars_after, price_confirmation
 from intel.scoring.scores import DIFFUSION_LAG_DAYS, ScoreInputs, metric_contributions, score_both
 from intel.store import find, get, insert_new, set_fields, upsert
+from intel.timetable import LAST_EVENING_RUN
 
 log = logging.getLogger(__name__)
 

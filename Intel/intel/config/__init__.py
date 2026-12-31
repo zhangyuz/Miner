@@ -1,4 +1,3 @@
-from intel.config.defaults import (BRIEF_RETRIES, DAY_SUMMARY_TIME, DEFAULTS, HAIKU, LAST_EVENING_RUN, PURPOSES,
-                                   IntelSettings)
+from intel.config.defaults import DEFAULTS, HAIKU, PURPOSES, IntelSettings
 
-__all__ = ['BRIEF_RETRIES', 'DAY_SUMMARY_TIME', 'DEFAULTS', 'HAIKU', 'LAST_EVENING_RUN', 'PURPOSES', 'IntelSettings']
+__all__ = ['DEFAULTS', 'HAIKU', 'PURPOSES', 'IntelSettings']

@@ -13,7 +13,7 @@ FILES = {'.'.join(path.relative_to(ROOT).with_suffix('').parts).removesuffix('._
          for path in (ROOT / 'intel').rglob('*.py') if path.name != '_version.py'}
 LAYERS = (
     ('contracts', 'config', 'feeds', 'fetch', 'market_time', 'redact'),
-    ('originals',),
+    ('originals', 'timetable'),
     ('store',),
     ('mail', 'sources', 'llm'),
     ('backup', 'health', 'ingest', 'process'),

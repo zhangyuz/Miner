@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unittest
 
-from intel.deliver import render
+from intel.deliver import render, same_news
 from intel.deliver import templates as tpl
 from intel.deliver.render import NOTHING, Block, Link, Section, cut, safe_url, section_text
 
@@ -87,13 +87,13 @@ class RenderTest(unittest.TestCase):
                 ('see https://a.example/fed', 'https://a.example/fed again', False),
                 ('🔥🔥', 'fed cuts rates', False), ('fed cuts rates', '🔥🔥', False)):
             with self.subTest(said=said, text=text):
-                self.assertEqual(render.repeats(text, ['', said]), repeated)
+                self.assertEqual(same_news.repeats(text, ['', said]), repeated)
 
     def test_a_point_says_nothing_new_when_four_fifths_of_it_were_said(self):
         for text, said, old in (('a b c d e', 'a b c d', True), ('a b c d', 'a b c', False), ('a b c d 5', 'a b c d', False),
                                 ('a b c d 1.5', 'a b c d 5.1', False), ('a b c d 1.5', 'd c b a 1.5 x', True)):
             with self.subTest(text, said=said):
-                self.assertEqual(render.says_nothing_new(text, ['x', said]), old)
+                self.assertEqual(same_news.says_nothing_new(text, ['x', said]), old)
 
     def test_only_plain_web_addresses_become_links(self):
         self.assertEqual(safe_url(' https://a.example.com/x '), 'https://a.example.com/x')

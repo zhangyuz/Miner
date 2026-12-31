@@ -13,7 +13,7 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, SourceKind, Story, utcnow
-from intel.process.embed import item_text, rebuild_running
+from intel.process.embed import rebuild_running, text_to_embed
 from intel.store import find, get, insert_new, set_fields, survivor
 from intel.store.vectors import VectorStore, unit
 
@@ -135,7 +135,7 @@ class _Round:
             refresh_story(self.db, story_id, assigned_at=None)
             for other in stories[1:]:
                 self._move_items(other)
-        elif item_text(item):
+        elif text_to_embed(item):
             set_fields(self.db, Item, key, embedded_at=None)
             return False
         set_fields(self.db, Item, key, clustered_at=utcnow())

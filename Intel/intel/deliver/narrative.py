@@ -7,7 +7,7 @@ from itertools import count
 
 from pydantic import Field
 
-from intel.deliver.render import Block, Section, cut, named_cells, tickers_line
+from intel.deliver.render import HEADLINE_CHARS, LINE_CHARS, Block, Section, cut, named_cells, tickers_line
 from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, TOP_NEWS, News, fresh, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
@@ -18,8 +18,6 @@ FACTS_SHOWN = 4
 FACT_CHARS = 200
 MAX_TOP = 5
 TOLD_CHARS = 6000
-HEADLINE_CHARS = 60
-LINE_CHARS = 120
 
 SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把事实清单改写成一眼能看懂的简报。用户消息里带编号的条目是事件和视频，\
@@ -88,6 +86,25 @@ def _retold(block: Block, line: EntryLine | None) -> Block | None:
                    points=() if line.line_zh.strip() else block.points)
 
 
+def _top(answer: BriefOut) -> list[Block]:
+    return [Block(title, why=cut(line.effect_zh, LINE_CHARS)) for line in answer.top
+            if (title := cut(line.headline_zh, HEADLINE_CHARS))]
+
+
+def _by_number(answer: BriefOut) -> dict[int, EntryLine]:
+    lines = {e.number: e for e in answer.entries}
+    if len(lines) < len(answer.entries):
+        log.warning('brief headlines not joined: the answer repeats a number')
+        return {}
+    return lines
+
+
+def _with_lines(sections: Sequence[Section], lines: dict[int, EntryLine]) -> list[Section]:
+    numbers = count(1)
+    return [replace(s, blocks=tuple(filter(None, (_retold(b, lines.get(next(numbers))) for b in s.blocks))))
+            if s.numbered else s for s in sections]
+
+
 def _of_events(section: Section) -> bool:
     return any(b.ref for b in section.blocks)
 
@@ -98,16 +115,8 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
     if not any(s.numbered and s.blocks for s in sections):
         return list(sections), ''
     asked = ask(client, 'brief', BriefOut, _facts(heading, sections, told), SYSTEM)
-    answer = asked.value
-    top = [Block(title, why=cut(t.effect_zh, LINE_CHARS)) for t in (answer.top if answer else [])
-           if (title := cut(t.headline_zh, HEADLINE_CHARS))]
-    lines, numbers = {e.number: e for e in answer.entries} if answer else {}, count(1)
-    if lines and len(lines) < len(answer.entries):
-        log.warning('brief headlines not joined: the answer repeats a number')
-        lines = {}
-    retold = [replace(s, blocks=tuple(filter(None, (_retold(b, lines.get(next(numbers))) for b in s.blocks))))
-              if s.numbered else s for s in sections]
-    shown = [replace(s, blocks=fresh(s.blocks, told)) if _of_events(s) else s for s in retold]
+    top, lines = (_top(asked.value), _by_number(asked.value)) if asked.value else ([], {})
+    shown = [replace(s, blocks=fresh(s.blocks, told)) if _of_events(s) else s for s in _with_lines(sections, lines)]
     news = fresh(top, told)[:MAX_TOP]
     problem = '' if top or lines else asked.problem or 'empty answer'
     return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], problem

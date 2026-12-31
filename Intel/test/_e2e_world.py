@@ -25,7 +25,7 @@ import test_corpus as corpus
 from detonator import DiscordSendResult
 from intel.contracts import Item, Period, Source, Theme, ThemeMetric
 from intel.ingest.youtube import FEED_URL, SubtitlesNotFound
-from intel.llm.prompts import annotate_user
+from intel.process.annotation import annotate_user
 from intel.process.embed import FastEmbedder
 from intel.scoring.price import DAILY_COLLECTION
 from intel.store import ensure_indexes, find, insert_new, save_items

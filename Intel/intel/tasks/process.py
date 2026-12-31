@@ -119,7 +119,7 @@ enrich = stage_task('process.enrich', 'enrich', run_enrich_round)
 assign_themes = stage_task('process.assign_themes', 'assign_themes', run_assign_round)
 discover_themes = stage_task('process.discover_themes', 'discover_themes', run_discover_round)
 theme_metrics = stage_task('process.theme_metrics', 'theme_metrics',
-                           late('intel.scoring.attention:run_theme_metrics_round'))
+                           late('intel.scoring.hourly:run_theme_metrics_round'))
 after_close = stage_task('process.after_close', 'after_close', late('intel.scoring.daily:run_after_close_round'),
                          _then_close_report)
 grade_calls = stage_task('process.grade_calls', 'grade_calls', late('intel.evaluate.forward:run_grade_calls_round'))

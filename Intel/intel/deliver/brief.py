@@ -1,21 +1,22 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from pymongo.database import Database
 
 from intel.config import IntelSettings
-from intel.contracts import (Alert, AlertKind, Brief, Call, Direction, Item, Period, Stance, Story, Theme,
-                             ThemeMetric, ThemeStage, ThemeStatus, VideoView, YoutubeVideo)
+from intel.contracts import (LIVE_THEMES, Alert, AlertKind, Brief, Call, Direction, Item, Period, Stance, Story, Theme,
+                             ThemeMetric, ThemeStage, VideoView, YoutubeVideo)
 from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.heat import HotEvent, hot_events, outlets
-from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut, repeats, time_et
+from intel.deliver.posts import distinct, item_text, posts_title, shared_tickers, story_title
+from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut
 from intel.deliver.told import HOT_EVENTS, NEWS_MAILS, block_of, fresh, mailed, told_briefs, told_lines
 from intel.market_time import new_york, trading_day
-from intel.process.stories import author_key, story_items
+from intel.process.stories import story_items
 from intel.scoring.calls import STAGE_ZH, late_reason
 from intel.scoring.daily import day_ts, scored_dates
 from intel.scoring.scores import reasons
@@ -24,53 +25,11 @@ from intel.store import find, get, survivor
 
 MIN_OUTLETS = 2
 ITEMS_PER_STORY = 3
-TICKER_SHARE = 0.25
 SUMMARY_CHARS = 500
 LOOKBACK = timedelta(hours=48)
 
 DIRECTION_ZH = {'rise': '即将上涨', 'fade': '即将向下'}
 _STANCE_ZH = {Stance.BULLISH: '看多', Stance.BEARISH: '看空', Stance.NEUTRAL: '中性', Stance.MIXED: '分歧'}
-
-
-def item_text(item: Item) -> str:
-    return item.ann.summary_zh if item.ann else item.title or item.text
-
-
-def evidence(name: str, at: datetime, text: str, url: str) -> Block:
-    return Block(cut(text, TEXT_CHARS), f'{cut(name, NAME_CHARS) or "—"} · {time_et(at)}', url=url)
-
-
-def distinct(items: Iterable[Item], text: Callable[[Item], str], said: Iterable[str] = ()) -> list[Item]:
-    out: dict[str, Item] = {}
-    said = list(said)
-    for item in items:
-        if author_key(item) not in out and not repeats(text(item), said):
-            out[author_key(item)] = item
-            said.append(text(item))
-    return list(out.values())
-
-
-def _authors(items: Iterable[Item]) -> int:
-    return len({author_key(i) for i in items})
-
-
-def shared_tickers(items: Iterable[Item]) -> tuple[str, ...]:
-    items = list(items)
-    named: dict[str, set[str]] = defaultdict(set)
-    for item in items:
-        for ticker in item.tickers:
-            named[ticker].add(author_key(item))
-    shared = [t for t, authors in named.items() if len(authors) >= TICKER_SHARE * _authors(items)]
-    return tuple(sorted(shared, key=lambda t: (-len(named[t]), t)))
-
-
-def _posts_title(items: Sequence[Item]) -> str:
-    lead = next((i for i in items if i.ann), items[0] if items else None)
-    return cut(item_text(lead) if lead else '', TITLE_CHARS) or '（无标题）'
-
-
-def story_title(story: Story, items: Sequence[Item]) -> str:
-    return cut(story.title_zh, TITLE_CHARS) or _posts_title(items)
 
 
 @dataclass(frozen=True)
@@ -95,7 +54,7 @@ def told_before(db: Database, start: datetime, end: datetime) -> Told:
 
 def _event_block(db: Database, event: HotEvent) -> Block:
     items, (story_id,) = event.new, event.story_ids
-    title, names = _posts_title(items), author_names(db, items)
+    title, names = posts_title(items), author_names(db, items)
     writers = distinct(items, lambda i: '')[:ITEMS_PER_STORY]
     statements = distinct(items, item_text, said=[title])[:ITEMS_PER_STORY]
     return Block(title, meta=f'{outlets(items)} 家报道', tickers=shared_tickers(items), ref=story_id,
@@ -175,8 +134,7 @@ def theme_sections(db: Database, settings: IntelSettings, end: datetime) -> list
     scored = _last_scored(db, end)
     if scored is None:
         return []
-    live = find(db, Theme, {'status': {'$in': [ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value]}},
-                sort=[('theme_id', 1)])
+    live = find(db, Theme, {'status': {'$in': LIVE_THEMES}}, sort=[('theme_id', 1)])
     rows = [(theme, row) for theme in live
             if (row := get(db, ThemeMetric, theme_id=theme.theme_id, period=Period.DAY.value, ts=scored))]
     called = {(c.direction, c.theme_id) for c in find(db, Call, {'trade_date': f'{scored:%Y%m%d}'})}

@@ -10,7 +10,8 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
-from intel.contracts import BasketMember, Item, LineageEvent, RoundResult, Story, Theme, ThemeStatus, utcnow
+from intel.contracts import (LIVE_THEMES, BasketMember, Item, LineageEvent, RoundResult, Story, Theme, ThemeStatus,
+                             utcnow)
 from intel.process.embed import rebuild_running
 from intel.process.tickers import UNIVERSE_COLLECTION
 from intel.scoring.price import MAX_BASKET, basket_weights
@@ -20,7 +21,6 @@ from intel.themes.vectors import write_theme_vectors
 
 log = logging.getLogger(__name__)
 
-LIVE = (ThemeStatus.ACTIVE.value, ThemeStatus.DORMANT.value)
 BASKET_DAYS = 14
 BASKET_MIN_STORIES = 2
 BASKET_STORY_SHARE = 0.15
@@ -95,7 +95,7 @@ def _close_pairs(cfg: ThemeCfg, store: VectorStore, themes: dict[str, Theme]) ->
         vec = store.theme_vector(theme_id)
         if vec is None:
             continue
-        for hit in store.search_themes(vec, limit=MERGE_SEARCH_LIMIT + 1, statuses=LIVE,
+        for hit in store.search_themes(vec, limit=MERGE_SEARCH_LIMIT + 1, statuses=LIVE_THEMES,
                                        score_threshold=cfg.merge_threshold):
             if hit.key != theme_id and hit.key in themes:
                 pairs[min(theme_id, hit.key), max(theme_id, hit.key)] = hit.score
@@ -111,7 +111,7 @@ def _merge(db: Database, loser: Theme, winner: Theme, now: datetime) -> None:
 
 
 def _merge_close_themes(db: Database, cfg: ThemeCfg, store: VectorStore, now: datetime) -> list[tuple[str, str]]:
-    themes = {t.theme_id: t for t in find(db, Theme, {'status': {'$in': LIVE}})}
+    themes = {t.theme_id: t for t in find(db, Theme, {'status': {'$in': LIVE_THEMES}})}
     merged: list[tuple[str, str]] = []
     for pair in _close_pairs(cfg, store, themes):
         if any(theme_id in done for done in merged for theme_id in pair):
@@ -148,7 +148,7 @@ def run_maintain_round(db: Database, settings: IntelSettings, store: VectorStore
         return result
     result.merged = _merge_close_themes(db, cfg, store, now)
     _move_stories_of_merged_themes(db, store)
-    for theme in find(db, Theme, {'status': {'$in': LIVE}}, sort=[('theme_id', 1)]):
+    for theme in find(db, Theme, {'status': {'$in': LIVE_THEMES}}, sort=[('theme_id', 1)]):
         try:
             refresh_theme(db, cfg, store, theme.theme_id, now)
             result.saved += 1

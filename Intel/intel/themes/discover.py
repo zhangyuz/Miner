@@ -11,7 +11,7 @@ from pymongo.database import Database
 
 from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
-from intel.contracts import Item, RoundResult, Story, Theme, utcnow
+from intel.contracts import LIVE_THEMES, Item, RoundResult, Story, Theme, utcnow
 from intel.llm.base import MUST_WAIT, LLMClient, Outcome
 from intel.process.embed import rebuild_running
 from intel.process.stories import author_key, source_kind
@@ -19,7 +19,7 @@ from intel.store import find, insert_new, set_fields, survivor
 from intel.store.vectors import VectorStore
 from intel.themes.hdbscan import hdbscan_labels
 from intel.themes.keywords import ctfidf, tokens
-from intel.themes.maintain import LIVE, refresh_theme, story_basket
+from intel.themes.maintain import refresh_theme, story_basket
 from intel.themes.naming import FAMILY, SYSTEM, Candidate, ThemeNameOut, naming_prompt
 from intel.themes.vectors import members_of, read_item_vectors, story_vectors
 
@@ -132,7 +132,7 @@ class _Round:
         return [c for c in found if not _asked_lately(c, self.now)]
 
     def _existing(self, cand: Candidate) -> list[Theme]:
-        hits = self.store.search_themes(cand.centroid, limit=NEAREST_THEMES, statuses=LIVE)
+        hits = self.store.search_themes(cand.centroid, limit=NEAREST_THEMES, statuses=LIVE_THEMES)
         themes = [survivor(self.db, Theme, theme_id=hit.key) for hit in hits]
         return list({t.theme_id: t for t in themes if t is not None}.values())
 

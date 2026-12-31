@@ -13,9 +13,9 @@ from pymongo.database import Database
 
 from intel.contracts import Annotation, Desk, Item, MentionSource, RoundResult, TickerMention, utcnow
 from intel.llm.base import MUST_WAIT, LLMClient, LlmResult, Outcome
-from intel.llm.prompts import ANNOTATE_SYSTEM, CHART_RULES, annotate_user
-from intel.llm.schemas import AnnotationOut, ChartAnnotationOut, chart_text, to_annotation
 from intel.process import ticker_data
+from intel.process.annotation import (ANNOTATE_SYSTEM, CHART_RULES, AnnotationOut, ChartAnnotationOut, annotate_user,
+                                      chart_text, to_annotation)
 from intel.process.charts import pictures_of
 from intel.process.linked_pages import with_linked_pages
 from intel.process.stories import refresh_story

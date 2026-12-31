@@ -276,10 +276,17 @@ class NarrativeTest(unittest.TestCase):
             'top': [{'headline_zh': ' ', 'effect_zh': 'x'}, *long, long[0]],
             'entries': [entry(7, '无此条'), entry(1, '只有标题', ''), entry(2, '', '仍在涨')]}}]}})
         (top, _, events, *_), _ = retell('h', self.SECTIONS, [], client)
-        self.assertEqual(len(top.blocks), MAX_TOP)
-        self.assertLess(len(top.blocks[0].title + top.blocks[0].why), 200)
+        self.assertEqual([(b.title, len(b.why)) for b in top.blocks], [(word * 59 + '…', 120) for word in '甲乙丙丁戊'[:MAX_TOP]])
         self.assertEqual([(b.title, b.why, b.points) for b in events.blocks],
                          [('只有标题', '', ('首座反应堆提前',)), ('金价新高', '仍在涨', ())])
+
+    def test_only_numbered_sections_are_counted(self):
+        client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
+            'top': [], 'entries': [entry(1, '事件标题'), entry(2, '视频标题')]}}]}})
+        sections = [Section('热门事件', (Block('事件'),), numbered=True), self.SECTIONS[2],
+                    Section('视频观点', (Block('视频'),), numbered=True)]
+        got, _ = retell('h', sections, [], client)
+        self.assertEqual([[b.title for b in s.blocks] for s in got], [['事件标题'], ['核电'], ['视频标题']])
 
     def test_an_answer_that_counts_again_in_each_section_is_not_joined(self):
         lines = [entry(n, f'第 {n} 条') for n in (1, 1, 2)]

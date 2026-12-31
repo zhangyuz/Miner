@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from datetime import datetime
 from functools import partial
 
@@ -9,9 +9,9 @@ from pydantic import Field
 from pymongo.database import Database
 
 from intel.contracts import Item, ItemKind, RoundResult
-from intel.deliver.brief import item_text
 from intel.deliver.optional import optional
-from intel.deliver.render import Block, Section, clock_et, cut
+from intel.deliver.posts import reports_line
+from intel.deliver.render import Block, Section, cut
 from intel.deliver.told import DAY_SUMMARY
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
@@ -24,7 +24,6 @@ MAX_TOPICS = 8
 MAX_POINTS = 6
 TOPIC_CHARS = 12
 POINT_CHARS = 100
-TEXT_CHARS = 300
 STORY_CHARS = 10_000
 NO_SUMMARY_NOTE = 'a mail went out without the summary of the day'
 
@@ -49,10 +48,6 @@ class Topic(Answer):
 
 class SummaryOut(Answer):
     topics: list[Topic] = Field(description='按对美股的影响从大到小排列')
-
-
-def reports_line(posts: Iterable[Item], now: datetime) -> str:
-    return '；'.join(f'{clock_et(p.published_at, now)} {cut(item_text(p), TEXT_CHARS)}' for p in posts)
 
 
 def _news_of_the_day(db: Database, now: datetime) -> str:

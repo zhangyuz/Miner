@@ -102,7 +102,7 @@ Qdrant + 本地多语言向量模型、大模型可替换（2026-12-13 起默认
 ### 3.2 运行方式
 
 - 工作区包 `Intel/`（包名 `intel`），子包：`ingest/`、`process/`、`themes/`、`scoring/`、`evaluate/`、`deliver/`、
-  `llm/`、`store/`、`contracts.py`、`config/`。
+  `llm/`、`store/`、`contracts/`、`config/`。
 - 容器 `miner-intel`：**原生 arm64**（现有镜像都是 amd64、在 M4 上走模拟，跑向量模型会慢好几倍），
   基于 `python:3.12-slim` 单独构建，不用 amd64 的 miner-base。里面跑：
   - Celery worker 队列 `intel_ingest`（并发 2，短任务：采集）；
@@ -231,7 +231,7 @@ MinerMCP 只读工具、`/api/v1/intel/*`（含 WebSocket）、终端页面（P4
 
 ### 5.3 接口契约
 
-`intel/contracts.py` 用 pydantic 定义层间数据结构（Item、Annotation、Story、Theme、ThemeMetric、Call、Alert），
+`intel/contracts/` 用 pydantic 定义层间数据结构（Item、Annotation、Story、Theme、ThemeMetric、Call、Alert），
 所有模块、API、MCP、Discord 只用这些结构。改契约必须同步改所有使用方和测试——这是保证整个项目一致性的关键。
 
 ## 6. 校准与问责（判断准不准）
@@ -248,7 +248,7 @@ MinerMCP 只读工具、`/api/v1/intel/*`（含 WebSocket）、终端页面（P4
 
 ## 7. 质量保证
 
-- **契约先行**：先定 `contracts.py` 和集合结构，各模块按契约并行开发。
+- **契约先行**：先定 `contracts/` 和集合结构，各模块按契约并行开发。
 - **TDD**：每个模块先写失败测试；测试只连测试 Mongo（27028）和测试 Qdrant（临时容器），不碰生产、不连外网，大模型用记录的回放。
 - **架构规则**（审查时逐条检查）：层间只通过 Mongo + 契约；所有时间存 UTC；所有写入幂等；外部服务都包在适配器里；
   配置不写死在代码里；日志里不出现 cookie、key、邮箱。

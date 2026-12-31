@@ -137,8 +137,7 @@ class HourlyRoundTest(IntelDbTestCase):
         store(self.db, items=[item(hexid('st', 1), END - timedelta(hours=ago) + timedelta(minutes=5), f'syn_late{ago}')
                               for ago in (3, 4)])
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
-        rows = hourly(self.db)
-        self.assertEqual([rows[END - timedelta(hours=ago)].mentions_w for ago in (3, 4)], [1.0, 1.0])
+        self.assertEqual([hourly(self.db)[END - timedelta(hours=ago)].mentions_w for ago in (3, 4)], [1.0, 1.0])
 
 
 class MembershipTest(IntelDbTestCase):

@@ -56,6 +56,9 @@ class DigestTestCase(NewsTestCase):
     def news(self, said, *authors, at=NOW - 5 * MINUTE, **fields):
         return super().news(said, *authors, at=at, **fields)
 
+    def late_news(self, said, *authors, hours, now=NOW, **fields):
+        return self.news(said, *authors, at=now - hours * HOUR, fetched_at=now - MINUTE, clustered_at=now - MINUTE, **fields)
+
     def mailed(self, at=SINCE, kind=AlertKind.DIGEST, ref='d', **fields) -> None:
         fields = {'status': 'sent', 'channels': ['email'], 'mailed_to': ['me'], **fields}
         sent_at = at if fields['status'] == 'sent' else None
@@ -146,7 +149,7 @@ class WhenTest(DigestTestCase):
     def test_at_night_late_news_waits_for_the_morning(self):
         night, morning = self.at(9, '03:00'), self.at(9, '06:00')
         self.mailed(night - 4 * HOUR)
-        self.news('降息', *'abcd', at=night - 3 * HOUR, fetched_at=night - MINUTE, clustered_at=night - MINUTE)
+        self.late_news('降息', *'abcd', hours=3, now=night)
         self.assertEqual([self.run_round(now=now).saved for now in (night, morning)], [0, 1])
         self.assertIn('【迟到的消息 1】', self.text())
 
@@ -256,11 +259,9 @@ class WhatTest(DigestTestCase):
     def test_news_that_was_read_late_has_a_place_of_its_own(self):
         self.mailed()
         self.news('刚发生')
-        self.news('停电', 'a', 'b', at=NOW - 5 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE,
-                  tickers=['XOM'], url='https://x.example.com/2')
-        story = self.news('昨晚', at=NOW - 20 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE)
-        self.news('夜里又说', at=NOW - 18 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE, story_id=story)
-        self.news('听过', at=NOW - 6 * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE)
+        self.late_news('停电', 'a', 'b', hours=5, tickers=['XOM'], url='https://x.example.com/2')
+        self.late_news('夜里又说', hours=18, story_id=self.late_news('昨晚', hours=20))
+        self.late_news('听过', hours=6)
         self.run_round(llm(line('刚发生的事', 2), line('大停电', 1, text_zh='已经恢复。', tickers=['XOM'], category='公司'),
                            line('昨晚的事', 4, points_zh=['18:00 开始'], category='宏观'), line('听过的事', 3, news='已说过')))
         listed = self.text().split('按类别\n', 1)[1]
@@ -278,8 +279,8 @@ class WhatTest(DigestTestCase):
                 self.db.intel_alert.delete_many({})
                 self.db.intel_item.delete_many({})
                 self.mailed(NOW - days * 24 * HOUR)
-                for said, hours in (('停电前后', 40), ('昨晚', 20)):
-                    self.news(said, at=NOW - hours * HOUR, fetched_at=NOW - MINUTE, clustered_at=NOW - MINUTE)
+                self.late_news('停电前后', hours=40)
+                self.late_news('昨晚', hours=20)
                 self.assertEqual([news.split()[-1] for news in self.read()[1]], expected)
 
     def test_likes_reposts_and_views_are_shown_when_known(self):

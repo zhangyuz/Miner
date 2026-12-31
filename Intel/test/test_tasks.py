@@ -20,6 +20,7 @@ from intel.store import get
 from intel.tasks import UtcCrontab, build_schedules, ingest, media, process, register_schedules
 from intel.tasks._lease import LocalLeases, RedisLeases
 from intel.tasks._stage import TIME_LIMIT_MINUTES, late, run_stage
+from intel.timetable import evening_runs, hours_of_report, report_tries
 
 from _clock import Clock
 from _fake_llm import FakeLLM
@@ -27,6 +28,7 @@ from _intel_testdb import IntelDbTestCase
 
 ENTRY = Path(__file__).resolve().parents[2] / 'Deploy' / 'intel' / 'docker_entry.sh'
 WEEKDAYS = {1, 2, 3, 4, 5}
+EVENING = ['17:15', '17:45', '18:15', '18:45', '19:15', '19:45', '20:15', '20:45', '21:15', '21:45', '22:15']
 
 
 def with_cadence(**changes):
@@ -62,10 +64,22 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(by_name['intel-discover-themes'].schedule.hour, set(range(0, 24, 2)))
         self.assertEqual(by_name['intel-enrich'].schedule, timedelta(minutes=7))
 
+    def test_the_times_of_the_reports(self):
+        for kind, trading, tries, hours in (
+                ('premarket', True, ['08:30', '09:00', '09:30'], {8, 9}), ('premarket', False, [], set()),
+                ('close', True, [*EVENING, '22:45', '23:15'], {20, 22, 23}),
+                ('close', False, ['22:00', '22:30', '23:00'], {22, 23})):
+            with self.subTest(kind=kind, trading=trading):
+                self.assertEqual(report_tries(kind, DEFAULTS.cadence, trading), tries)
+                self.assertEqual(hours_of_report(kind, DEFAULTS.cadence, trading), hours)
+
+    def test_the_last_evening_run_does_not_move_with_the_first(self):
+        for first, expected in (('21:20', ['21:20', '21:50', '22:15']), ('21:45', ['21:45', '22:15']), ('23:00', ['22:15'])):
+            self.assertEqual(evening_runs(with_cadence(after_close_time=first).cadence), expected)
+
     def test_the_evening_runs_and_the_mail_retries(self):
-        evening = ['17:15', '17:45', '18:15', '18:45', '19:15', '19:45', '20:15', '20:45', '21:15', '21:45', '22:15']
-        self.assertEqual(self.times('intel-after-close', process.after_close), evening)
-        self.assertEqual(self.times('intel-grade-calls', process.grade_calls), evening)
+        self.assertEqual(self.times('intel-after-close', process.after_close), EVENING)
+        self.assertEqual(self.times('intel-grade-calls', process.grade_calls), EVENING)
         self.assertEqual(self.times('intel-premarket-brief', process.premarket_brief), ['8:30', '9:00', '9:30'])
         self.assertEqual(self.times('intel-close-report', process.close_report), ['22:45', '23:15'])
         self.assertEqual(self.times('intel-day-summary', process.close_report, set(range(7))), ['22:00', '22:30', '23:00'])

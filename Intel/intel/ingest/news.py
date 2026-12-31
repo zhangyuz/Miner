@@ -17,7 +17,7 @@ from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, Sta
 from intel.fetch import fetch
 from intel.ingest._archive import archive
 from intel.ingest.entries import entry_id, entry_original, entry_time, host_of, plain_text
-from intel.ingest.halts import halt_item, is_halt
+from intel.ingest.halts import halt_item, is_halt, is_table_of_halts, table_of_halts
 from intel.redact import redact_urls
 from intel.sources import enabled_sources
 from intel.store import get, record_reading, save_items, upsert
@@ -46,6 +46,8 @@ def _possible(character: re.Match[bytes]) -> bytes:
 
 
 def parse_feed(body: bytes, url: str = '') -> feedparser.FeedParserDict:
+    if is_table_of_halts(body):
+        return table_of_halts(body)
     headers = {'content-location': url} if url else None
     parsed = feedparser.parse(io.BytesIO(_CHARACTER.sub(_possible, body)), response_headers=headers)
     broken = parsed.bozo and not isinstance(parsed.get('bozo_exception'), feedparser.NonXMLContentType)
@@ -56,7 +58,7 @@ def parse_feed(body: bytes, url: str = '') -> feedparser.FeedParserDict:
 
 def _entry_item(entry, source: Source, now: datetime, lang: str) -> Item | None:
     if is_halt(entry):
-        return halt_item(entry, source, now)
+        return halt_item(entry, entry_id(entry), source, now)
     if not (entry.get('id') or entry.get('link')):
         raise ValueError('neither an id nor a link')
     link = entry.get('link', '')

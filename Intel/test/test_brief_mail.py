@@ -314,7 +314,7 @@ class NarrativeTest(unittest.TestCase):
 def views_llm(**kwargs) -> FakeLLM:
     client = brief_llm(**kwargs)
     client.generations['views'] = [{'output': {'left_out': [], 'subjects': [{'subject_zh': '黄金', 'ticker': '', 'note_zh': '', 'views': [
-        {'posts': [1], 'stance': 'bearish', 'text_zh': '下看 3350', 'basis_zh': ''}]}]}}]
+        {'posts': [1], 'stance': 'bearish', 'text_zh': '下看 3350', 'points_zh': []}]}]}}]
     return client
 
 
@@ -454,9 +454,22 @@ class SendBriefTest(IntelDbTestCase):
     def test_the_close_report_starts_where_the_premarket_mail_ended(self):
         day, late = date(2026, 12, 9), OPEN + timedelta(minutes=75)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), OPEN)
+        evening = OPEN - 15 * HOUR
+        insert_new(self.db, [mailed('close:2026-12-08', evening, AlertKind.BRIEF, sent_at=evening, status='sent')])
+        self.assertEqual(window_start('close', self.db, DEFAULTS, day), evening)
         with receivers(ME):
             run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), late)
         self.assertEqual(window_start('close', self.db, DEFAULTS, day), late)
+
+    def test_a_report_starts_where_the_last_one_that_reached_somebody_ended(self):
+        with receivers(ME):
+            run_brief('premarket', self.db, DEFAULTS, brief_llm(), Mailbox(), OPEN)
+        self.close(Mailbox(ME))
+        starts = [window_start('premarket', self.db, DEFAULTS, date(2026, 12, day)) for day in (10, 11, 12)]
+        self.assertEqual(starts, [OPEN, OPEN, datetime(2026, 12, 11, 22, 15)])
+        for minutes in (0, 5):
+            self.close(Mailbox(OTHER), CLOSE + timedelta(minutes=minutes), (ME, OTHER))
+        self.assertEqual(window_start('premarket', self.db, DEFAULTS, date(2026, 12, 10)), CLOSE)
 
     def close_without_the_model(self, mailbox, now=LAST_TRY, to=(ME,)):
         return self.close(mailbox, now, to, brief_llm(available=False))

@@ -7,7 +7,7 @@ LINES = (f'.time{{width:44px;vertical-align:top;font-size:12px;color:{GREY};padd
          '.line{font-size:14px;line-height:1.5;padding:5px 0}'
          f'.time,.line{{border-bottom:1px solid {RULE}}}.line small{{font-size:12px;color:{GREY}}}'
          f'.line a{{color:{GREY};text-decoration:underline;text-decoration-color:#c4c9d0}}'
-         f'.more{{font-size:12px;line-height:1.5;color:{GREY}}}'
+         f'.more{{font-size:12px;line-height:1.5;color:{GREY};padding-left:8px;text-indent:-8px}}'
          f'.up{{color:{GREEN};font-weight:600}}.down{{color:{RED};font-weight:600}}.mix{{color:{AMBER};font-weight:600}}')
 SIDES = {'看多': 'up', '看空': 'down', '多空': 'mix'}
 

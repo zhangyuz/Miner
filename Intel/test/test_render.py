@@ -45,10 +45,10 @@ class RenderTest(unittest.TestCase):
         spot = Block('美光', '5 人', '财报', '本时段 2 人 · 看空 3')
         section = Section('看法', (block, spot), lines=True)
         self.assertEqual(section_text(section), ['【看法】', '英伟达 · 3 人 · 看多 2 · 看空 1', '- 看多 站上 180 · 09:55 · Ann https://x.com/1',
-                                                 '  依据：订单 <1>', '- 5 人 美光：财报 · 本时段 2 人 · 看空 3'])
+                                                 '  · 依据：订单 <1>', '- 5 人 美光：财报 · 本时段 2 人 · 看空 3'])
         page = render.render('h', 'm', [section], 'ref').html
         for part in ('英伟达 · 3 人 · <span class="up">看多 2</span> · <span class="down">看空 1</span>',
-                     '<td class="time"><span class="up">看多</span></td>', '<div class="more">依据：订单 &lt;1&gt;</div>',
+                     '<td class="time"><span class="up">看多</span></td>', '<div class="more">· 依据：订单 &lt;1&gt;</div>',
                      '<br><small>本时段 2 人 · <span class="down">看空 3</span></small>', ' <small>09:55 · <a href="https://x.com/1">Ann</a></small>'):
             self.assertIn(part, page)
 
@@ -107,31 +107,39 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(('细节' in page, page.count('标题') == 60), (points, limit > 6_000))
 
     def test_cards_and_lines_lose_details_but_never_an_entry(self):
-        cards, lines = (tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),))
+        cards, lines = (tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),), points=(f'{name}要点',) * 2)
                               for n in range(9)) for name in ('card', 'line'))
-        sections = [Section('热门', tuple(replace(b, points=('要点',) * 2) for b in cards), cards='热门'),
-                    Section('其他', lines, lines=True), Section('总结', (Block('盒'),), boxed=True)]
-        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 1)), (6_900, (9, 9, 9, 0, 18, 1)), (0, (9, 9, 0, 0, 0, 1))):
+        sections = [Section('热门', cards, cards='热门'), Section('其他', lines, lines=True), Section('总结', (Block('盒'),), boxed=True)]
+        for limit, kept in ((99_000, (9, 9, 9, 9, 18, 18, 1)), (7_600, (9, 9, 9, 0, 18, 18, 1)), (6_000, (9, 9, 0, 0, 0, 18, 1))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (
-                    r'card\d', r'line\d', 'https://card', 'https://line', '要点', '盒')), kept)
+                    r'card\d', r'line\d', 'https://card', 'https://line', 'card要点', 'line要点', '盒')), kept)
 
     def test_a_long_report_loses_the_appendix_links_and_rows_but_no_event_and_no_view(self):
         def section(name, **kind):
             return Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),)) for n in range(8)), **kind)
-        sections = [section('event', numbered=True), section('view', lines=True), section('theme', columns=('主题',)), section('appendix')]
-        for limit, kept in ((99_000, (8, 8, 8, 8, 8)), (9_200, (8, 8, 8, 8, 0)), (8_800, (8, 8, 0, 8, 0)), (8_000, (8, 8, 0, 4, 0)),
-                            (0, (8, 8, 0, 0, 0))):
+        sections = [section('event', numbered=True), section('view', lines=True), replace(section('theme', columns=('主题',)), left_out=2), section('appendix')]
+        for limit, kept, left_out in ((99_000, (8, 8, 8, 8, 8), '2'), (9_700, (8, 8, 8, 8, 1), '27'), (9_400, (8, 8, 0, 8, 1), '27'),
+                                      (8_500, (8, 8, 0, 4, 1), '67'), (7_000, (8, 8, 0, 1, 1), '97')):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (r'event\d', r'view\d', 'https://view', r'theme\d', r'appendix\d')), kept)
-                self.assertEqual('另有 4 条未列出' in text, limit == 8_000)
+                self.assertEqual(re.findall('另有 (.) 条未列出', text), [*left_out])
+
+    def test_a_mail_that_is_too_long_even_when_shortened_goes_out_whole(self):
+        entries = tuple(Block(f'看法{n}', points=('依据',)) for n in range(40))
+        for kind in ({'lines': True}, {'cards': '热门'}, {'numbered': True}):
+            sections = [Section('看法', entries, **kind), Section('主题', tuple(Block(f'主题{n}') for n in range(4)), columns=('主题',))]
+            whole = render.render('h', 'm', sections, 'ref')
+            with self.subTest(kind), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', 3_000):
+                self.assertEqual(render.render('h', 'm', sections, 'ref'), whole)
+                self.assertNotIn(SHORTENED, whole.text)
 
     def test_the_links_of_the_last_lines_go_first(self):
         sections = [Section(name, tuple(Block(f'{name}{n}', sources=(Link('彭博', f'https://{name}.example.com/{n}'),))
                                         for n in range(9)), lines=True) for name in ('one', 'two')]
-        for limit, kept in ((99_000, (9, 9)), (3_500, (9, 0)), (0, (0, 0))):
+        for limit, kept in ((99_000, (9, 9)), (3_500, (9, 0)), (3_100, (0, 0))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual((text.count('https://one'), text.count('https://two')), kept)
@@ -143,7 +151,7 @@ class RenderTest(unittest.TestCase):
                     Section('主题', blocks('主题', 8), columns=('主题',)), Section('附', blocks('视频', 8))]
         for limit, kept in ((60_000, (4, 4, 8, 4, 32, 32)), (37_000, (4, 4, 8, 4, 32, 8)),
                             (32_000, (4, 4, 8, 4, 32, 0)), (25_000, (4, 4, 8, 4, 16, 0)),
-                            (8_400, (4, 4, 8, 0, 0, 0)), (6_000, (4, 4, 4, 0, 0, 0)), (0, (4, 4, 0, 0, 0, 0))):
+                            (11_000, (4, 4, 8, 4, 0, 0)), (8_000, (4, 4, 4, 1, 0, 0)), (5_000, (4, 4, 0, 1, 0, 0))):
             with self.subTest(limit=limit), mock.patch.object(render, 'GMAIL_CLIPS_ABOVE_BYTES', limit):
                 text = render.render('h', 'm', sections, 'ref').text
                 self.assertEqual(tuple(len(re.findall(part, text)) for part in (

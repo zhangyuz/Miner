@@ -95,7 +95,7 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, h
                    last_error=NOTHING if entries else NO_TEXT_NOTE)
         return result
     summary = day_summary(db, client, now, result)
-    lists = tell_lists(db, client, last_told(mails, start), now, views_in(mails), result)
+    lists = tell_lists(db, client, since, last_told(mails, start), now, views_in(mails), result)
     set_fields(db, Alert, {'alert_id': digest.alert_id}, body='\n'.join(e.told for e in entries if e.shown),
                views=lists.told)
     deliver(db, digest, _rendered(db, entries, len(news), [*lists.sections, summary]), sender, result)

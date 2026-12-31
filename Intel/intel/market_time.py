@@ -17,10 +17,6 @@ def utc_at(day: date, hhmm: str = '00:00') -> datetime:
     return datetime.combine(day, time.fromisoformat(hhmm), NEW_YORK).astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def previous_weekday(day: date) -> date:
-    return day - timedelta(days={0: 3, 6: 2}.get(day.weekday(), 1))
-
-
 @cache
 def trading_day(day: date) -> bool:
     week = timedelta(days=7)

@@ -13,7 +13,7 @@ from intel.contracts import Alert, AlertKind, Brief, RoundResult, alert_id, utcn
 from intel.deliver.brief import LOOKBACK, collect, told_before
 from intel.deliver.desks import DESKS
 from intel.deliver.lists import Lists, tell_lists, views_in
-from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, mail_once
+from intel.deliver.mailing import REACHED_SOME, HtmlSend, finished_or_running, last_attempt, mail_once
 from intel.deliver.narrative import retell
 from intel.deliver.render import Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
@@ -48,13 +48,21 @@ def _times(kind: BriefKind, settings: IntelSettings, day: date) -> tuple[str, st
                                                                           LAST_EVENING_RUN)
 
 
+def _starts_at(kind: BriefKind, settings: IntelSettings, day: date) -> datetime:
+    return utc_at(day, _times(kind, settings, day)[0])
+
+
 def window_start(kind: BriefKind, db: Database, settings: IntelSettings, day: date) -> datetime:
-    before = 'premarket' if kind == 'close' and trading_day(day) else 'close'
-    day = day if before == 'premarket' else day - timedelta(days=1)
-    mail = get(db, Alert, alert_id=_alert_id(before, day))
-    if mail is None or mail.sent_at is None:
-        return utc_at(day, _times(before, settings, day)[0])
-    return min([mail.sent_at, *(u.at for u in mail.updates if u.text == REACHED_SOME)])
+    if kind == 'close' and trading_day(day):
+        planned = _starts_at('premarket', settings, day)
+    else:
+        planned = _starts_at('close', settings, day - timedelta(days=1))
+    between = {'$gte': planned - LOOKBACK, '$lt': _starts_at(kind, settings, day)}
+    reports = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'created_at': between}, sort=[('created_at', -1)])
+    last = next(filter(mailed, reports), None)
+    if last is None:
+        return planned
+    return min([last.sent_at or last_attempt(last), *(u.at for u in last.updates if u.text == REACHED_SOME)])
 
 
 def in_send_window(kind: BriefKind, settings: IntelSettings, now: datetime) -> bool:
@@ -79,7 +87,7 @@ def _first_listed(db: Database, earlier: Alert | None, sections: Sequence[Sectio
 def _lists(db: Database, client: LLMClient, start: datetime, now: datetime, result: RoundResult) -> Lists:
     reports = find(db, Alert, {'kind': AlertKind.BRIEF.value, 'created_at': {'$gte': start - LOOKBACK, '$lte': start}},
                    sort=[('created_at', 1)])
-    return tell_lists(db, client, dict.fromkeys(DESKS, start), now, views_in(filter(mailed, reports)), result)
+    return tell_lists(db, client, start, dict.fromkeys(DESKS, start), now, views_in(filter(mailed, reports)), result)
 
 
 def _in_order(summary: Section | None, sections: Sequence[Section], lists: Lists) -> list[Section]:

@@ -572,7 +572,7 @@ class WhatTest(DigestTestCase):
             self.news('NVDA 突破', author, at=NOW - minutes * MINUTE, list_ids=[lists])
         client = llm()
         client.generations['views'] = [{'output': {'left_out': [], 'subjects': [{'subject_zh': '英伟达', 'ticker': '', 'note_zh': '', 'views': [
-            {'posts': [1], 'stance': 'bullish', 'text_zh': '站上 180', 'basis_zh': ''}]}]}}]
+            {'posts': [1], 'stance': 'bullish', 'text_zh': '站上 180', 'points_zh': []}]}]}}]
         self.assertEqual(self.run_round(client).skipped, [])
         self.assertEqual([prompt for purpose, prompt in client.requests if purpose == 'views'],
                          ['已经发过的：英伟达 看多；金价 看空\n1. 12:05 X 用户：text'])

@@ -86,7 +86,7 @@ class LiveQuoteSourceTest(unittest.TestCase):
     def test_nobody_waits_until_yahoo_answers_the_goodbye(self):
         source, answered, answer = self.follow('NVDA'), [], Event()
         yahoo = self.yahoo.connected()
-        yahoo.close.side_effect = lambda: answered.append(answer.wait(5)) or yahoo.news.put(None)
+        yahoo.close.side_effect = lambda: answered.append(answer.wait(WATCHDOG_S)) or yahoo.news.put(None)
         source.stop()
         self.assertEqual(answered, [])
         answer.set()

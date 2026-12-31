@@ -10,6 +10,7 @@ import feedparser
 from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import ValidationError
 from pymongo.database import Database
+from requests import HTTPError
 
 from intel.config import IntelSettings
 from intel.contracts import Item, ItemKind, RoundResult, Source, SourceKind, StageState, utcnow
@@ -28,6 +29,7 @@ STALE_FEED_HOURS = 96
 MAX_ENTRY_AGE_DAYS = 14
 FAILING_NOTE_HOURS = 6
 FUTURE_TOLERANCE_MINUTES = 10
+LONGEST_BACK_OFF = timedelta(hours=1)
 NO_NEWS_TITLE = re.compile(
     r'Stock Price & Latest News|Stock Analysis: Prediction|\| Breaking Stock Market News|^[!-~]+$')
 
@@ -113,24 +115,34 @@ def entries_to_items(parsed, source: Source, now: datetime) -> list[Item]:
 
 
 class _FeedTimes:
-    """When each feed was last asked, when it last had entries and since when it fails."""
+    """When each feed was last asked, when it last had entries, since when it fails and since when its site refuses."""
 
     def __init__(self, db: Database, keys: list[str], now: datetime):
         state = get(db, StageState, name=FEEDS_STATE)
         stored = state.data if state else {}
         self._db, self.now = db, now
-        self.asked, self.filled, self.failing = (
+        self.asked, self.filled, self.failing, self.refused = (
             {key: at for key, at in stored.get(name, {}).items() if key in keys}
-            for name in ('asked', 'filled', 'failing'))
+            for name in ('asked', 'filled', 'failing', 'refused'))
 
-    def due(self, source: Source, round_every: timedelta) -> bool:
+    def _is_due(self, source: Source, round_every: timedelta) -> bool:
         if source.fetch_minutes is None or source.key not in self.asked:
             return True
-        return self.now - self.asked[source.key] >= timedelta(minutes=source.fetch_minutes) - round_every / 2
+        asked = self.asked[source.key]
+        refused_for = asked - self.refused.get(source.key, asked)
+        pause = max(timedelta(minutes=source.fetch_minutes), min(refused_for, LONGEST_BACK_OFF))
+        return self.now - asked >= pause - round_every / 2
+
+    def due(self, sources: list[Source], round_every: timedelta) -> list[Source]:
+        """Of the feeds of one site that have an interval of their own only the one that waits longest."""
+        due = [s for s in sources if self._is_due(s, round_every)]
+        waiting = sorted((s for s in due if s.fetch_minutes), key=lambda s: self.asked.get(s.key, datetime.min))
+        turns = {host_of(s.url): s.key for s in reversed(waiting)}
+        return [s for s in due if not s.fetch_minutes or turns[host_of(s.url)] == s.key]
 
     def save(self) -> None:
         upsert(self._db, StageState(name=FEEDS_STATE, data={
-            'asked': self.asked, 'filled': self.filled, 'failing': self.failing}))
+            'asked': self.asked, 'filled': self.filled, 'failing': self.failing, 'refused': self.refused}))
 
 
 def _collect(db: Database, source: Source, body: bytes, read_at: datetime, times: _FeedTimes,
@@ -151,17 +163,20 @@ def run_news_round(db: Database, settings: IntelSettings, fetch: Callable[[str],
     result, errors, clock = RoundResult(), {}, clock or utcnow
     sources = enabled_sources(db, SourceKind.RSS)
     times = _FeedTimes(db, [s.key for s in sources], clock())
-    due = [s for s in sources if times.due(s, timedelta(minutes=settings.cadence.news_minutes))]
+    due = times.due(sources, timedelta(minutes=settings.cadence.news_minutes))
     for source in due:
         times.asked[source.key] = times.now
         try:
             body = fetch(source.url)
+            times.refused.pop(source.key, None)
             _collect(db, source, body, clock(), times, result)
         except SoftTimeLimitExceeded:
             raise
         except Exception as exc:  # pylint: disable=broad-exception-caught
             errors[source.key] = redact_urls(f'{source.key}: {exc!r}')
             _log.warning('source failed: %s', errors[source.key])
+            if isinstance(exc, HTTPError):
+                times.refused.setdefault(source.key, times.now)
         else:
             times.failing.pop(source.key, None)
     most_fail = 2 * len(errors) > len(due)

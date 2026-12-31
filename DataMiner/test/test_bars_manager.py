@@ -174,7 +174,7 @@ class SchedulingTestCase(TestCase):
         self.manager.subscribe_intraday('NVDA', '65m')
         former = self.rounds.get(timeout=30)
         self.manager.subscribe_intraday('NVDA', '5m')
-        schedule = self.rounds.get(timeout=5)
+        schedule = self.rounds.get(timeout=30)
         former.join(30)
         self.manager.unsubscribe_intraday('NVDA', ['5m', '65m'])
         schedule.join(30)

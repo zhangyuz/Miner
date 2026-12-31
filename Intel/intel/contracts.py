@@ -9,6 +9,9 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 
+Desk = Literal['news', 'macro', 'influencers', 'traders']
+
+
 class SourceKind(StrEnum):
     X_LIST = 'x_list'
     X_ACCOUNT = 'x_account'
@@ -150,6 +153,7 @@ class Source(Contract):
     enabled: bool = True
     languages: list[str] = []
     podcast_url: str = ''
+    desk: Desk = 'news'
     cursor: str | None = None
     weight: Annotated[float, Field(ge=0, le=5)] = 1.0
     lead_score: float = 0.0

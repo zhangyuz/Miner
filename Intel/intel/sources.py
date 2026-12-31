@@ -4,11 +4,12 @@ import argparse
 import re
 import sys
 from collections.abc import Callable, Iterable, Sequence
+from typing import Any, get_args
 
 import requests
 from pymongo.database import Database
 
-from intel.contracts import Item, ItemKind, Source, SourceKind, XAuthor, utcnow
+from intel.contracts import Desk, Item, ItemKind, Source, SourceKind, XAuthor, utcnow
 from intel.feeds import DEFAULT_FEEDS
 from intel.fetch import fetch
 from intel.store import connect_for_command, find, get, insert_new, set_fields
@@ -105,6 +106,22 @@ def set_weight(db: Database, key: str, weight: float) -> bool:
     return set_fields(db, Source, {'key': key}, weight=weight)
 
 
+def set_desk(db: Database, key: str, desk: Desk) -> bool:
+    if not key.startswith(f'{_PREFIX[SourceKind.X_LIST]}:'):
+        raise ValueError(f'{key} is not an X list')
+    return set_fields(db, Source, {'key': key}, desk=desk)
+
+
+def lists_of(db: Database, desk: Desk) -> list[str]:
+    return [s.key.split(':')[1] for s in enabled_sources(db, SourceKind.X_LIST) if s.desk == desk]
+
+
+def news_only(db: Database) -> dict[str, Any]:
+    """A post that is in a list of news and in one of views is news."""
+    views = [ident for desk in get_args(Desk) if desk != 'news' for ident in lists_of(db, desk)]
+    return {'$or': [{'list_ids': {'$nin': views}}, {'list_ids': {'$in': lists_of(db, 'news')}}]}
+
+
 def _require_feed(key: str) -> None:
     if not key.startswith(f'{_PREFIX[SourceKind.RSS]}:'):
         raise ValueError(f'{key} is not an RSS feed')
@@ -187,6 +204,9 @@ def _parser() -> argparse.ArgumentParser:
         a = sub.add_parser(cmd, help=f'{what}, or "default"')
         a.add_argument('key')
         a.add_argument('number', type=_number_or_default)
+    a = sub.add_parser('desk', help='say how the posts of an X list are treated')
+    a.add_argument('key')
+    a.add_argument('desk', choices=get_args(Desk))
     a = sub.add_parser('weight', help='set a source weight (0-5)')
     a.add_argument('key')
     a.add_argument('weight', type=float)
@@ -195,7 +215,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def _print_sources(rows: Sequence[Source]) -> None:
     for s in rows:
-        own = ''.join((f' every {s.fetch_minutes} min' if s.fetch_minutes else '',
+        own = ''.join((f' desk={s.desk}' if s.desk != 'news' else '',
+                       f' every {s.fetch_minutes} min' if s.fetch_minutes else '',
                        f' stale after {s.stale_hours} h' if s.stale_hours else ''))
         address = s.url or s.podcast_url
         print(f'{s.key:<40} {s.kind:<9} {"on " if s.enabled else "off"} w={s.weight:<4g}{own} {s.name}  {address}')
@@ -218,6 +239,7 @@ def _change(db: Database, args: argparse.Namespace) -> int:
               'disable': lambda k: set_enabled(db, k, False),
               'fetch-every': lambda k: set_fetch_minutes(db, k, args.number),
               'stale-after': lambda k: set_stale_hours(db, k, args.number),
+              'desk': lambda k: set_desk(db, k, args.desk),
               'weight': lambda k: set_weight(db, k, args.weight)}[args.cmd]
     if not setter(args.key):
         print(f'no source {args.key!r}', file=sys.stderr)

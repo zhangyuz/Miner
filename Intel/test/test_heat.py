@@ -7,7 +7,7 @@ from intel.deliver.heat import Level, hot_events, joined, level, outlet
 from intel.originals import Reach
 from intel.store import insert_new
 
-from _mail_kit import item
+from _mail_kit import add_lists, item
 from test_summary import NewsTestCase
 
 NOW = datetime(2026, 12, 9, 16)
@@ -60,6 +60,12 @@ class HotEventsTest(NewsTestCase):
                 self.db.intel_item.delete_many({})
                 self.reported(*reports)
                 self.assertEqual(self.measured(), [expected])
+
+    def test_only_the_posts_of_news_lists_and_websites_make_heat(self):
+        add_lists(self.db, _1='news', _2='traders')
+        for author, lists in (('a', ['1']), ('b', ['2']), ('c', ['1', '2']), ('d', []), ('e', ['2'])):
+            self.reported((author, 70, 72), list_ids=lists)
+        self.assertEqual(self.measured(), [(3, 3, 3, Level.HOT)])
 
     def test_an_event_without_a_new_post_is_not_listed(self):
         self.reported(('a', 50, 55), ('b', 40, 60))

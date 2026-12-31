@@ -16,6 +16,7 @@ from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 from intel.market_time import new_york, utc_at
 from intel.process.stories import author_key
+from intel.sources import news_only
 from intel.store import find
 
 log = logging.getLogger(__name__)
@@ -59,7 +60,7 @@ def _news_of_the_day(db: Database, now: datetime) -> str:
     by_story: dict[str, list[Item]] = defaultdict(list)
     for item in find(db, Item, {'kind': {'$ne': ItemKind.VIDEO.value}, 'retweeted_id': None,
                                 'ann.market_relevant': True, 'ann.is_fact': True,
-                                'published_at': {'$gte': utc_at(new_york(now).date()), '$lte': now}},
+                                'published_at': {'$gte': utc_at(new_york(now).date()), '$lte': now}, **news_only(db)},
                      sort=[('published_at', -1), ('item_id', 1)]):
         by_story[item.story_id or item.item_id].append(item)
     stories = [(len({author_key(i) for i in items}), items) for items in by_story.values()]

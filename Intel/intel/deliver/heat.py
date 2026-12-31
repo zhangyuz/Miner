@@ -13,7 +13,7 @@ from pymongo.database import Database
 from intel.contracts import Item, ItemKind
 from intel.originals import Reach
 from intel.process.stories import author_key
-from intel.sources import PUBLISHER_OF
+from intel.sources import PUBLISHER_OF, news_only
 from intel.store import find
 
 HEAT_WINDOW = timedelta(minutes=60)
@@ -120,7 +120,7 @@ def hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]:
     for post in find(db, Item, {'published_at': {'$gt': earliest, '$lte': now}, 'clustered_at': {'$lte': now},
                                 'kind': {'$ne': ItemKind.VIDEO.value}, 'retweeted_id': None,
                                 'story_id': {'$ne': None}, 'ann.market_relevant': {'$ne': False},
-                                'ann.is_fact': {'$ne': False}}):
+                                'ann.is_fact': {'$ne': False}, **news_only(db)}):
         if post.fetched_at - post.published_at <= OLD_WHEN_FETCHED:
             by_story[post.story_id].append(post)
     reach = _last_readings(db, chain.from_iterable(by_story.values()), now)

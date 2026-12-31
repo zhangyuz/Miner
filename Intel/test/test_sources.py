@@ -110,10 +110,19 @@ class CommandTest(IntelDbTestCase):
             self.run_command(command, 'x:someone')
             self.assertIs(self.source('x:someone').enabled, value, command)
 
+    def test_the_desk_of_a_list_says_how_its_posts_are_treated(self):
+        for ident, desk in (('1', 'news'), ('2', 'traders'), ('3', 'traders')):
+            self.run_command('add-xlist', ident)
+            self.run_command('desk', f'xlist:{ident}', desk)
+        self.run_command('disable', 'xlist:3')
+        self.assertIn('desk=traders', self.run_command('list'))
+        self.assertEqual([sources.lists_of(self.db, desk) for desk in ('news', 'traders', 'macro')], [['1'], ['2'], []])
+
     def test_a_bad_command_changes_nothing(self):
         self.run_command('add-xlist', '42')
         for argv in (['enable', 'rss:none'], ['add-xlist', 'not-a-number'], ['weight', 'xlist:42', '9'],
                      ['fetch-every', 'xlist:42', '15'], ['stale-after', 'xlist:42', '15'], ['add-rss', 'x', 'ftp://x'],
+                     ['desk', 'xlist:43', 'macro'],
                      ['add-youtube', UC, '--podcast', 'ftp://x'],
                      ['add-rss', 'x', '']):
             self.assertEqual(self.run_command(*argv), 'exit 1', argv)

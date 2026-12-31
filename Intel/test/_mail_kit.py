@@ -4,7 +4,8 @@ import os
 from datetime import datetime
 from unittest import mock
 
-from intel.contracts import Alert, AlertKind, Annotation, Item, Story, alert_id
+from intel.contracts import Alert, AlertKind, Annotation, Item, Source, Story, alert_id
+from intel.store import upsert
 
 ME, OTHER = 'me@example.com', 'second@example.com'
 OPEN = datetime(2026, 12, 9, 13, 30)
@@ -26,6 +27,11 @@ def item(item_id: str, story: str | None = None, author='a', at=T, *, summary=''
     return Item(item_id=item_id, kind=kind, source_key=source, author=author, published_at=at, text=text,
                 story_id=story and f'st_{story:0>12}', ann=annotation(summary) if summary else None,
                 **{'fetched_at': at, 'clustered_at': at, **fields})
+
+
+def add_lists(db, **desks: str) -> None:
+    for name, desk in desks.items():
+        upsert(db, Source(key=f'xlist:{name.strip("_")}', kind='x_list', name=desk, desk=desk, added_at=T))
 
 
 def story(n: str, authors: int, first=T, last=T, **fields) -> Story:

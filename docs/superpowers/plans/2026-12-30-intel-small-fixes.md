@@ -15,7 +15,7 @@ Approved by the owner on 2026-12-30 (items 3 and 4 of the open list). Risk: ordi
 - [x] **Podcasts.** An episode is downloaded at most twice; one that cannot be heard costs no attempt at YouTube.
 - [x] The note of 持续发酵 promises nothing about which report is shown; `$TSM-7%` is TSM.
 - [x] Tests: headline without a text of the model, name of the source of a joined line.
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.
+- [x] Independent review, full suite on Python 3.12, merge, push, update of miner-intel.
 
 Kept on purpose: `Story.title_zh` (the search of the web API reads it) and `breaking_candidate` (it stands in every
 stored annotation, which allows no unknown field).

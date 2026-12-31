@@ -15,6 +15,7 @@ from intel.store import insert_new, save_items
 
 from _fake_llm import FakeLLM
 from _intel_testdb import IntelDbTestCase
+from _mail_kit import add_lists
 
 MIDNIGHT = datetime(2026, 12, 9, 5)
 NOW, LAST_TRY = datetime(2026, 12, 9, 22, 30), datetime(2026, 12, 10, 0, 0)
@@ -60,7 +61,8 @@ class CollectTest(NewsTestCase):
         self.news('刚过零点', at=MIDNIGHT)
         self.news('正好发信', kind='rss', at=NOW)
         second = timedelta(seconds=1)
-        for left_out, fields in (('昨天', {'at': MIDNIGHT - second}), ('之后', {'at': NOW + second}),
+        add_lists(self.db, _2='macro')
+        for left_out, fields in (('看法列表', {'list_ids': ['2']}), ('昨天', {'at': MIDNIGHT - second}), ('之后', {'at': NOW + second}),
                                  ('观点', {'ann': {'is_fact': False}}), ('无关', {'ann': {'market_relevant': False}}),
                                  ('转发', {'retweeted_id': 'x:1'}), ('视频', {'kind': 'yt'})):
             self.news(left_out, **fields)

@@ -87,5 +87,5 @@ class LiveQuoteSourceTest(unittest.TestCase):
         self.yahoo.connected()
         source.stop()
         source.join(WATCHDOG_S)
-        self.assertFalse(source.is_alive())
+        self.assertEqual((source.is_alive(), source.daemon), (False, True))
         self.assertTrue(self.yahoo.connections.empty())

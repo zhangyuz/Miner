@@ -87,6 +87,9 @@ class WedgeAgainTest(StoredBarsTest):
     def test_only_the_last_sessions_are_judged_again(self):
         self.assertEqual(self.update(50, again=3), [None, 'evening', 'evening', 'evening', 'none', 'none', 'none'])
 
+    def test_a_new_listing_without_enough_bars_is_no_failure(self):
+        self.assertEqual(self.update(43, again=3), [])
+
     def test_a_ticker_with_fewer_judged_sessions_is_no_failure(self):
         self.assertEqual(self.update(46, again=3), [None, 'none', 'none'])
 

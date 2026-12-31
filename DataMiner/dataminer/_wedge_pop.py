@@ -44,7 +44,7 @@ class WedgePop(SingletonParent):
             needed = closed.order_by('trade_date')
             if judged:
                 earliest = closed.filter(trade_date__lte=judged[-1].trade_date).order_by('-trade_date').skip(
-                    2*WedgeConfig.VOLUME_ROLLING_WINDOW).limit(1).first()
+                    2*WedgeConfig.VOLUME_ROLLING_WINDOW).first()
                 if earliest is None:
                     _l.error(f"No earliest for calculation found for ticker {ticker}")
                     return DataFrame()

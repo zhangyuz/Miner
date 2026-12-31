@@ -150,7 +150,7 @@ class CodeTestCase(ManagerFixture):
 
 
 class SchedulingTestCase(TestCase):
-    def test_the_last_page_ends_the_schedule_without_waiting_for_its_next_round(self):
+    def test_one_schedule_serves_all_and_ends_at_once_with_the_last_page(self):
         SingletonMeta._instances.pop(BarsManager, None)
         self.addCleanup(SingletonMeta._instances.pop, BarsManager, None)
         rounds, threads = Queue(), set(threading.enumerate())
@@ -159,9 +159,10 @@ class SchedulingTestCase(TestCase):
                 patch.object(BarsManager, '_calculate_optimal_sleep_time', side_effect=lambda _: rounds.put(1) or 3600):
             manager = BarsManager.get_instance()
             manager.subscribe_intraday('NVDA', '5m')
+            manager.subscribe_intraday('AAPL', '5m')
             rounds.get(timeout=30)
             thread, = set(threading.enumerate()) - threads
-            manager.unsubscribe_intraday('NVDA', '5m')
+            manager.unsubscribe_intraday(['NVDA', 'AAPL'], '5m')
             thread.join(30)
         self.assertFalse(thread.is_alive())
 

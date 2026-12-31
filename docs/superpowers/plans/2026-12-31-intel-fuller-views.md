@@ -30,5 +30,9 @@ irrelevant for US stocks. Of 50 quoted posts 22 were cut at 300 characters.
       period of the mail. A missing summary at the weekend is reported in the same night.
 - [x] **4. Sources.** Halts come from the public table of the NYSE, which lists all exchanges; the feed of Nasdaq
       answers most requests with a bot page. The two searches for Reuters are asked every 20 minutes instead of 15.
-- [ ] Independent review, full suite on Python 3.12, merge, push, update of miner-intel, cap of the views and the
-      sources set in production.
+- [x] Independent review in two rounds, full suite on Python 3.12 (786 tests), cap of the views 0.80 USD a day.
+- [ ] Merge, push, update of miner-intel; `rss:nasdaq_halts` switched off and the interval of Reuters set in production.
+
+**Left for the next batch.** A point with numbers of its own can count as nothing new. If both summaries of a weekend
+are missing its videos are lost. One lost first request takes a list out of a report. Posts of an answer that is refused
+twice count as chatter. Tests do not notice the lengths of posts and quotes. 要点见文末 in a shortened report.

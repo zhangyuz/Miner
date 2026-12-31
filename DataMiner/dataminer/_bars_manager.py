@@ -186,9 +186,11 @@ class BarsManager(SingletonParent):
             self.source.start()
 
     def subscribe_intraday(self, tickers: Union[str, List[str]], intervals: Union[str, List[str]]):
+        scheduled = set(self.intraday_subscriptions)
         for interval in [i for i in _listed(intervals) if i in self.supported_intervals]:
             self.intraday_subscriptions.setdefault(interval, set()).update(_codes(tickers))
-        if self.intraday_subscriptions and not self.scheduling_ends:
+        if set(self.intraday_subscriptions) - scheduled:
+            self._end_schedule()
             self.scheduling_ends = threading.Event()
             threading.Thread(target=self._schedule_bar_updates, args=(self.scheduling_ends,), daemon=True).start()
 
@@ -197,7 +199,11 @@ class BarsManager(SingletonParent):
             left = self.intraday_subscriptions.pop(interval, set()) - set(_codes(tickers))
             if left:
                 self.intraday_subscriptions[interval] = left
-        if not self.intraday_subscriptions and self.scheduling_ends:
+        if not self.intraday_subscriptions:
+            self._end_schedule()
+
+    def _end_schedule(self):
+        if self.scheduling_ends:
             self.scheduling_ends.set()
             self.scheduling_ends = None
 

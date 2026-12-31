@@ -150,21 +150,35 @@ class CodeTestCase(ManagerFixture):
 
 
 class SchedulingTestCase(TestCase):
-    def test_one_schedule_serves_all_and_ends_at_once_with_the_last_page(self):
+    """Each round of the schedule notes its thread and then sleeps for an hour."""
+
+    def setUp(self):
         SingletonMeta._instances.pop(BarsManager, None)
         self.addCleanup(SingletonMeta._instances.pop, BarsManager, None)
-        rounds, threads = Queue(), set(threading.enumerate())
-        with patch('dataminer._bars_manager.get_redis_client'), \
-                patch.object(BarsManager, '_is_time_for_update', return_value=False), \
-                patch.object(BarsManager, '_calculate_optimal_sleep_time', side_effect=lambda _: rounds.put(1) or 3600):
-            manager = BarsManager.get_instance()
-            manager.subscribe_intraday('NVDA', '5m')
-            manager.subscribe_intraday('AAPL', '5m')
-            rounds.get(timeout=30)
-            thread, = set(threading.enumerate()) - threads
-            manager.unsubscribe_intraday(['NVDA', 'AAPL'], '5m')
-            thread.join(30)
-        self.assertFalse(thread.is_alive())
+        self.rounds = Queue()
+        self.enterContext(patch('dataminer._bars_manager.get_redis_client'))
+        self.enterContext(patch.object(BarsManager, '_is_time_for_update', return_value=False))
+        self.enterContext(patch.object(BarsManager, '_calculate_optimal_sleep_time',
+                                       side_effect=lambda _: self.rounds.put(threading.current_thread()) or 3600))
+        self.manager = BarsManager.get_instance()
+
+    def test_one_schedule_serves_all_and_ends_at_once_with_the_last_page(self):
+        self.manager.subscribe_intraday('NVDA', '5m')
+        self.manager.subscribe_intraday('AAPL', '5m')
+        schedule = self.rounds.get(timeout=30)
+        self.manager.unsubscribe_intraday(['NVDA', 'AAPL'], '5m')
+        schedule.join(30)
+        self.assertEqual((schedule.is_alive(), self.rounds.empty()), (False, True))
+
+    def test_the_first_chart_of_an_interval_does_not_wait_for_the_bars_of_another(self):
+        self.manager.subscribe_intraday('NVDA', '65m')
+        former = self.rounds.get(timeout=30)
+        self.manager.subscribe_intraday('NVDA', '5m')
+        schedule = self.rounds.get(timeout=5)
+        former.join(30)
+        self.manager.unsubscribe_intraday('NVDA', ['5m', '65m'])
+        schedule.join(30)
+        self.assertEqual((former.is_alive(), schedule.is_alive()), (False, False))
 
 
 class TimingTestCase(ManagerFixture):

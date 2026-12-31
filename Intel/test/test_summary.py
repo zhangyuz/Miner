@@ -151,7 +151,13 @@ class MailTest(NewsTestCase):
         mark_scored(self.db, '20261209')
         mailbox = mock.Mock(return_value=True)
         self.skipped = run_brief(kind, self.db, DEFAULTS, client, mailbox, now).skipped
-        return mailbox.call_args.args[1]
+        return mailbox.call_args.args[1] if mailbox.called else ''
+
+    def test_a_report_that_waits_for_one_part_does_not_ask_for_the_next(self):
+        for missing, asked in (('brief', ['brief']), ('day_summary', ['brief', 'day_summary'])):
+            client = llm(refuse=[missing])
+            self.assertEqual((self.brief('close', client), self.skipped), ('', []))
+            self.assertEqual([purpose for purpose, _ in client.requests], asked)
 
     def test_the_close_report_opens_with_the_summary_instead_of_its_first_lines(self):
         text = self.brief('close', llm())

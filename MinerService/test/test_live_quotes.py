@@ -190,8 +190,8 @@ class PageTest(LiveQuotesTest):
             await asyncio.Event().wait()
         self.page('A', WATCH)
         page, stuck = self.page('B', WATCH), self.manager.connections['A'].websocket
-        with mock.patch.object(connection_manager, 'SEND_S', .05), mock.patch.object(stuck, 'send_text', never), \
-                mock.patch.object(stuck, 'close', never):
+        with mock.patch.multiple(connection_manager, SEND_S=.05, CLOSE_S=.05), \
+                mock.patch.multiple(stuck, send_text=never, close=never):
             self.publish('quotes:NVDA', QUOTE)
             self.assertEqual((self.tell(page), list(self.manager.connections)), ([LIVE], ['B']))
 

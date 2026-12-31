@@ -109,4 +109,5 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
               if s.numbered else s for s in sections]
     shown = [replace(s, blocks=fresh(s.blocks, told, MAX_EVENTS)) if _of_events(s) else s for s in retold]
     news = fresh(top, told, MAX_TOP)
-    return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], '' if top or lines else asked.problem or 'empty answer'
+    problem = '' if top or lines else asked.problem or 'empty answer'
+    return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], problem

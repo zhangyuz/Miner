@@ -16,7 +16,7 @@ from ..services.redis_subscription_service import RedisSubscriptionService
 from ..utils.clock import utc_text
 
 
-SEND_S = 5
+SEND_S, CLOSE_S = 4, 1
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,7 @@ class WebSocketConnectionManager:
         """A page that reconnects keeps its id: the end of its former connection must not end the new one."""
         if websocket.client_state == WebSocketState.CONNECTED:
             with suppress(Exception):
-                await asyncio.wait_for(websocket.close(1001), SEND_S)
+                await asyncio.wait_for(websocket.close(1001), CLOSE_S)
         if client_id in self.connections and self.connections[client_id].websocket is websocket:
             del self.connections[client_id]
             for room_id in self.rooms_of(client_id):

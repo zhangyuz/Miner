@@ -1,6 +1,7 @@
 """The thread that reads Yahoo's live quotes; a stand-in takes the place of Yahoo."""
 import unittest
 from queue import Queue
+from threading import Event
 from unittest import mock
 
 from dataminer import _live_quote_source
@@ -81,6 +82,14 @@ class LiveQuoteSourceTest(unittest.TestCase):
         source.follow({'NVDA', 'AAPL'})
         yahoo.news.put(None)
         self.assertEqual(self.yahoo.connected().sent[0], ('+', ['AAPL', 'NVDA']))
+
+    def test_nobody_waits_until_yahoo_answers_the_goodbye(self):
+        source, answered, answer = self.follow('NVDA'), [], Event()
+        yahoo = self.yahoo.connected()
+        yahoo.close.side_effect = lambda: answered.append(answer.wait(5)) or yahoo.news.put(None)
+        source.stop()
+        self.assertEqual(answered, [])
+        answer.set()
 
     def test_it_ends_when_it_is_stopped(self):
         source = self.follow('NVDA')

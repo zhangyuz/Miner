@@ -47,6 +47,7 @@ class LiveQuoteSource(Thread):
             self.logger.error('Asked again with the next connection: %s', error)
 
     def stop(self) -> None:
+        """Returns at once, although to close waits for Yahoo's answer."""
         self.stopped.set()
-        if self.socket:
-            self.socket.close()
+        if socket := self.socket:
+            Thread(target=socket.close, daemon=True).start()

@@ -352,8 +352,8 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual(self.close(mailbox, datetime(2026, 12, 10, 3, 15)).saved, 1)
 
     def test_the_close_report_waits_for_the_model_until_the_last_try(self):
-        mailbox = Mailbox()
-        waiting = self.close(mailbox, LAST_TRY - timedelta(seconds=1), client=brief_llm(available=False))
+        mailbox, early = Mailbox(), LAST_TRY - timedelta(seconds=1)
+        waiting = self.close(mailbox, early, client=brief_llm(available=False))
         self.assertEqual((waiting, mailbox.sent, self.alert()), (RoundResult(), [], None))
         self.assertEqual(self.close(mailbox, LAST_TRY, client=brief_llm(available=False)).saved, 1)
 

@@ -31,8 +31,7 @@ class LevelTest(unittest.TestCase):
     def test_four_outlets_in_an_hour_or_three_in_half_an_hour_are_hot(self):
         for heat, speed, expected in ((1, 1, Level.LOW), (2, 2, Level.RISING), (3, 2, Level.RISING), (3, 3, Level.HOT),
                                       (4, 1, Level.HOT)):
-            with self.subTest(heat=heat, speed=speed):
-                self.assertEqual(level(heat, speed), expected)
+            self.assertEqual(level(heat, speed), expected, (heat, speed))
 
 
 class HotEventsTest(NewsTestCase):
@@ -75,25 +74,23 @@ class HotEventsTest(NewsTestCase):
         self.reported(*((who, -60, 72) for who in 'abcd'), ('e', 70, 71))
         self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
         event, = hot_events(self.db, SINCE, NOW)
-        self.assertEqual((event.late, [p.author for p in event.new]), (False, [*'abcde']))
+        self.assertEqual(([p.author for p in event.new], [p.author for p in event.in_time]), ([*'abcde'], ['e']))
 
     def test_an_event_of_which_only_old_posts_are_new_is_late_and_never_hot(self):
         for name, reports, expected in (
                 ('two hours', [('a', -48, 72)], (False, 1)), ('a minute more', [('a', -49, 72)], (True, 1)),
                 ('many at once', [(who, -60, 72) for who in 'abcd'], (True, 4)),
-                ('told in time before', [('a', 10, 11), ('b', -60, 72)], (True, 1))):
-            with self.subTest(name):
-                self.db.intel_item.delete_many({})
-                self.reported(*reports)
-                event, = hot_events(self.db, SINCE, NOW)
-                self.assertEqual(((event.late, event.heat), event.level), (expected, Level.LOW))
+                ('the first was told before', [('a', -62, 11), ('b', -60, 72)], (True, 2))):
+            self.db.intel_item.delete_many({})
+            self.reported(*reports)
+            event, = hot_events(self.db, SINCE, NOW)
+            self.assertEqual(((event.late, event.heat), event.level), (expected, Level.LOW), name)
 
-    def test_late_posts_reach_back_a_day_or_to_the_last_mail_when_that_is_longer_ago(self):
-        self.reported(('a', -23 * 60, 72), story='st_000000000001')
-        self.reported(('b', -21 * 60, 72), story='st_000000000002')
-        for since, expected in ((SINCE, ['b']), (NOW - timedelta(hours=26), ['b', 'a'])):
-            with self.subTest(since=since):
-                self.assertEqual([p.author for e in hot_events(self.db, since, NOW) for p in e.new], expected)
+    def test_late_reports_reach_back_three_days_before_the_last_mail(self):
+        self.reported(('a', -72 * 60, 72), story='st_000000000001')
+        self.reported(('b', -70 * 60, 72), story='st_000000000002')
+        self.assertEqual([[p.author for e in hot_events(self.db, since, NOW) for p in e.new]
+                          for since in (SINCE, SINCE - timedelta(hours=8))], [['b'], ['b', 'a']])
 
     def test_what_is_known_later_is_not_told_yet(self):
         self.reported(('a', 100, 130))

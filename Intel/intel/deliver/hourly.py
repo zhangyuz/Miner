@@ -12,7 +12,8 @@ from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
 
 from intel.contracts import EventType, Item
-from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, HotEvent, Level, joined, outlet
+from intel.deliver.heat import (HOT_HEAT, HOT_SPEED, RISING_HEAT, SPREAD_WINDOW, HotEvent, Level, joined, outlet,
+                                outlets)
 from intel.deliver.posts import item_text, reports_line, shared_tickers
 from intel.deliver.render import (HEADLINE_CHARS, LINE_CHARS, Block, Link, Section, clock_et, cut, number_zh,
                                   tickers_line)
@@ -160,7 +161,7 @@ def _written(line: EventLine, event: HotEvent, report: Item, told_by: str) -> En
 
 def _event_line(number: int, event: HotEvent, now: datetime) -> str:
     about = f'{number}. {event.heat} 家 {tickers_line(_listed(event))}'.rstrip()
-    earlier = [p for p in event.posts if p.clustered_at <= event.since][-MAX_EARLIER:]
+    earlier = [p for p in event.known if p.published_at > event.first - SPREAD_WINDOW][-MAX_EARLIER:]
     return (cut(f'{about}：{reports_line(reversed(event.new), now)}', EVENT_CHARS)
             + (f'。之前：{reports_line(reversed(earlier), now)}' if earlier else ''))
 
@@ -266,10 +267,12 @@ def _line(entry: Entry, names: Mapping[str, str]) -> Block:
                  sources=(Link(names[entry.report.item_id], entry.report.url),), group=entry.category)
 
 
+def _full_line(entry: Entry, names: Mapping[str, str]) -> Block:
+    return replace(_line(entry, names), why=entry.text, points=entry.points, sources=_sources(entry.event, names))
+
+
 def _late_line(entry: Entry, names: Mapping[str, str]) -> Block:
-    event = entry.event
-    return replace(_line(entry, names), label=clock_et(event.first, event.now), why=entry.text, points=entry.points,
-                   sources=_sources(event, names))
+    return replace(_full_line(entry, names), label=clock_et(entry.event.first, entry.event.now))
 
 
 def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[Section]:
@@ -277,12 +280,13 @@ def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[S
     cards = [(heading, note, tuple(_card(e, names) for e in news if e.event.level is level))
              for level, heading, note in _CARDS]
     by_category = sorted(news, key=lambda e: list(Category).index(e.category))
-    others = tuple(_line(e, names) for e in by_category if e.event.level is Level.LOW and not e.event.late)
+    others = tuple((_line if outlets(e.event.new) == 1 else _full_line)(e, names) for e in by_category
+                   if e.event.level is Level.LOW and not e.event.late)
     late = tuple(_late_line(e, names) for e in by_category if e.event.late)
     still_hot = tuple(replace(_line(e, names), group=heading) for level, heading, _ in _CARDS for e in entries
                       if e.event.level is level and e.repeated)
     return [*(Section(f'{heading} {len(blocks)}', blocks, note, cards=heading) for heading, note, blocks in cards),
-            Section(f'其他新闻 {len(others)}', others, '各 1 家报道，按类别', lines=True),
+            Section(f'其他新闻 {len(others)}', others, '一小时内只有 1 家报道，按类别', lines=True),
             Section(f'迟到的消息 {len(late)}', late, '发布两小时以后才读到，按类别', lines=True),
             Section(f'持续发酵 {len(still_hot)}', still_hot, f'已报过，仍有 {RISING_HEAT} 家以上在报道', lines=True)]
 

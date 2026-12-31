@@ -53,7 +53,7 @@ def told_before(db: Database, start: datetime, end: datetime) -> Told:
 
 
 def _event_block(db: Database, event: HotEvent) -> Block:
-    items, (story_id,) = event.new, event.story_ids
+    items, (story_id,) = event.in_time, event.story_ids
     title, names = posts_title(items), author_names(db, items)
     writers = distinct(items, lambda i: '')[:ITEMS_PER_STORY]
     statements = distinct(items, item_text, said=[title])[:ITEMS_PER_STORY]
@@ -65,7 +65,7 @@ def _event_block(db: Database, event: HotEvent) -> Block:
 def event_section(db: Database, told: Told, start: datetime, end: datetime) -> Section:
     """An hourly mail tells everything that is new until its time, so only what came after it is left."""
     events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
-              if not e.late and outlets(e.new) >= MIN_OUTLETS]
+              if outlets(e.in_time) >= MIN_OUTLETS]
     return Section(HOT_EVENTS, fresh(events, told.headlines), note='上一封速递之后的，按热度', numbered=True)
 
 

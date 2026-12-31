@@ -25,7 +25,7 @@ from intel.timetable import hours_of_report
 NOT_TRIED_AGAIN_FOR = timedelta(minutes=10)
 AWAKE = range(6, 23)
 HOURS_A_MAIL_WITHOUT_TRADING = 2
-TOLD_WITHIN = timedelta(hours=24)
+TOLD_BEFORE = timedelta(days=1)
 LONGEST_OUTAGE = timedelta(days=3)
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
@@ -53,11 +53,10 @@ def _due(alerts: Sequence[Alert], settings: IntelSettings, now: datetime) -> boo
     return not (served or just_tried or _report_to_come(mails, settings, now))
 
 
-def _told_since(db: Database, now: datetime) -> datetime:
-    """After an outage of more than a day everything since the last hourly mail is still to be told."""
-    a_day_ago = now - TOLD_WITHIN
-    sent = find(db, Alert, {'kind': AlertKind.DIGEST.value, 'created_at': {'$gte': now - LONGEST_OUTAGE, '$lte': now}})
-    return min(a_day_ago, max((a.created_at for a in sent if mailed(a)), default=a_day_ago))
+def _last_hourly_mail(db: Database, now: datetime) -> datetime:
+    start = now - LONGEST_OUTAGE
+    tried = find(db, Alert, {'kind': AlertKind.DIGEST.value, 'created_at': {'$gte': start, '$lte': now}})
+    return max((a.created_at for a in tried if mailed(a)), default=start)
 
 
 def _worth_a_mail(events: Sequence[HotEvent], now: datetime) -> bool:
@@ -76,12 +75,12 @@ def _rendered(db: Database, entries: Sequence[Entry], told: int, others: Sequenc
 def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, headlines: Headlines,
                      sender: HtmlSend = send_html_email, now: datetime | None = None) -> RoundResult:
     now, result = now or utcnow(), RoundResult()
-    start, ref = _told_since(db, now), now.isoformat(timespec='seconds')
+    since, ref = _last_hourly_mail(db, now), now.isoformat(timespec='seconds')
+    start = since - TOLD_BEFORE
     alerts = find(db, Alert, {'kind': {'$in': NEWS_MAILS}, 'created_at': {'$gte': start}}, sort=[('created_at', 1)])
     if not _due(alerts, settings, now):
         return result
     mails = [a for a in alerts if mailed(a)]
-    since = max((m.created_at for m in mails if m.kind == AlertKind.DIGEST), default=start)
     events = hot_events(db, since, now)
     if not _worth_a_mail(events, now):
         return result

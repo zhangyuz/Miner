@@ -21,6 +21,7 @@ SPEED_WINDOW = timedelta(minutes=30)
 SPREAD_WINDOW = timedelta(hours=24)
 HOUR = timedelta(hours=1)
 LATE_AFTER = timedelta(hours=2)
+LONGEST_DELAY = timedelta(days=3)
 HOT_HEAT, HOT_SPEED, RISING_HEAT = 4, 3, 2
 
 
@@ -60,9 +61,17 @@ class HotEvent:
     def new(self) -> tuple[Item, ...]:
         return tuple(p for p in self.posts if p.clustered_at > self.since)
 
+    @property
+    def known(self) -> tuple[Item, ...]:
+        return tuple(p for p in self.posts if p.clustered_at <= self.since)
+
     @cached_property
+    def in_time(self) -> tuple[Item, ...]:
+        return tuple(p for p in self.new if not _read_late(p))
+
+    @property
     def late(self) -> bool:
-        return all(map(_read_late, self.new))
+        return not self.in_time
 
     @cached_property
     def _counted(self) -> Sequence[Item]:
@@ -127,11 +136,10 @@ def _last_readings(db: Database, posts: Iterable[Item], now: datetime) -> dict[s
 
 
 def hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]:
-    earliest = min(since - LATE_AFTER - HEAT_WINDOW, now - SPREAD_WINDOW)
     by_story: dict[str, list[Item]] = defaultdict(list)
-    for post in find(db, Item, {'published_at': {'$gt': earliest, '$lte': now}, 'clustered_at': {'$lte': now},
-                                'kind': {'$ne': ItemKind.VIDEO.value}, 'retweeted_id': None,
-                                'story_id': {'$ne': None}, 'ann.market_relevant': {'$ne': False},
+    for post in find(db, Item, {'published_at': {'$gt': since - LONGEST_DELAY, '$lte': now},
+                                'clustered_at': {'$lte': now}, 'story_id': {'$ne': None}, 'retweeted_id': None,
+                                'kind': {'$ne': ItemKind.VIDEO.value}, 'ann.market_relevant': {'$ne': False},
                                 'ann.is_fact': {'$ne': False}, **news_only(db)}):
         by_story[post.story_id].append(post)
     reach = _last_readings(db, chain.from_iterable(by_story.values()), now)

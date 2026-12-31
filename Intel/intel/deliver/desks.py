@@ -12,7 +12,7 @@ from intel.sources import desk_of, desks_of_lists
 from intel.store import find
 
 MEMBERS_WITHIN = timedelta(days=14)
-STANCE_ZH = {Stance.BULLISH: '看多', Stance.BEARISH: '看空', Stance.NEUTRAL: '中性', Stance.MIXED: '多空都有'}
+STANCE_ZH = {Stance.BULLISH: '看多', Stance.BEARISH: '看空', Stance.NEUTRAL: '中性', Stance.MIXED: '多空'}
 
 
 @dataclass(frozen=True)

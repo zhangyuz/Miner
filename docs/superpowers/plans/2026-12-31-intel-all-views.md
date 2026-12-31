@@ -24,7 +24,7 @@ and a prompt that is cut loses posts without a trace.
 - [x] **1. Days without trading.** Mails at even hours from 06:00 to 20:00, the summary of the day at 22:00 with events,
       hot spots, views and videos, no premarket brief, no scores of an old close. At night only hot events, as before.
 - [x] **2. Every view is told.** No cap on subjects or views, the section says how many people and posts it sums up and
-      how many were left out. What one person said once stands in one line under 一人谈到. Views without
+      how many were left out. What one person said once stands in one line under 其他. Views without
       news wait for the next mail, as before.
 - [x] **3. 市场热点.** Before the views: how many people talk about a stock or theme in the period, in 24 hours and the
       day before, how many are for or against, and what they talk about. The day before is shown once the lists are

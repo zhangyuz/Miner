@@ -132,7 +132,7 @@ class CompleteTest(ViewsTestCase):
         client = FakeLLM({'generate': {'views': [answer(subject('甲', view(2)), left_out=[6], match='first'),
                                                  answer(subject('乙', view(2, 9), view(3, text=' ')), match='second')]}})
         self.assertEqual(self.told(client), ['甲 看多（Ann）回踩 10 日线后转强', '乙 看多（Ann）回踩 10 日线后转强',
-                                             '$AAPL 中性（Ann）摘要', '其他 中性（Ann）摘要'])
+                                             '$AAPL 中性（Ann）摘要', '中性（Ann）摘要'])
         self.assertEqual([re.findall(r'(?m)^(\d+)\..*：(.*)', prompt) for _, prompt in client.requests], [
             [('1', 'third'), ('2', 'first'), ('3', 'second'), ('4', 'fourth'), ('5', 'chat'), ('6', 'an advert')],
             [('1', 'third'), ('2', 'second'), ('3', 'fourth'), ('4', 'chat')]])
@@ -169,10 +169,10 @@ class CompleteTest(ViewsTestCase):
         for n, (author, fields) in enumerate((('ann', {}), ('bob', {}), ('bob', {}), ('ann', {'ann': {'market_relevant': False}})), 1):
             self.post(n, f'post {n}', author, desk='influencers', **fields)
         notes = [self.tell(llm(subject('甲', view(*posts)), left_out=(1, 2, 3))).sections[0].note for posts in ((1, 2), (1, 2, 3))]
-        self.assertEqual(notes, ['2 条帖子 · 2 人，另 2 条是闲聊、广告或已有的新闻', '3 条帖子 · 2 人，另 1 条是闲聊、广告或已有的新闻'])
+        self.assertEqual(notes, ['2 人 · 2 条帖子，略去闲聊、广告等 2 条', '2 人 · 3 条帖子，略去闲聊、广告等 1 条'])
         self.post(4, 'post 4', desk='influencers')
         self.db.intel_item.delete_one({'item_id': 'x:4'})
-        self.assertEqual(self.tell(llm(subject('甲', view(1, 2, 3)))).sections[0].note, '3 条帖子 · 2 人')
+        self.assertEqual(self.tell(llm(subject('甲', view(1, 2, 3)))).sections[0].note, '2 人 · 3 条帖子')
 
 
 class SectionTest(ViewsTestCase):
@@ -188,11 +188,10 @@ class SectionTest(ViewsTestCase):
                                       view(3, text='等财报', stance='neutral'), ticker='$nvda', note='x')))
         group = '英伟达 $NVDA · 2 人 · 看多 2 · 看空 1'
         self.assertEqual(views.sections[0].blocks, (
-            Block('看多：回踩 10 日线后转强', '09:55', sources=(Link('Ann', 'https://x.com/1'), Link('Bob', 'https://x.com/2')),
-                  group=group),
-            Block('订单', '依据', group=group),
-            Block('看空：跌破 170', '09:51', sources=(Link('Bob', 'https://x.com/3'),), group=group),
-            Block('等财报', '09:51', sources=(Link('Bob', 'https://x.com/3'),), group=group)))
+            Block('回踩 10 日线后转强', '看多', meta='09:55', sources=(Link('Ann', 'https://x.com/1'), Link('Bob', 'https://x.com/2')),
+                  points=('依据：订单',), group=group),
+            Block('跌破 170', '看空', meta='09:51', sources=(Link('Bob', 'https://x.com/3'),), group=group),
+            Block('等财报', meta='09:51', sources=(Link('Bob', 'https://x.com/3'),), group=group)))
         self.assertEqual(views.told, {'macro': [], 'influencers': [], 'traders': [
             '英伟达 $NVDA 看多（Ann、Bob）回踩 10 日线后转强', '英伟达 $NVDA 看空（Bob）跌破 170', '英伟达 $NVDA 中性（Bob）等财报']})
 
@@ -201,18 +200,19 @@ class SectionTest(ViewsTestCase):
             self.post(n, 'w' * LONG_POST_CHARS)
         lines = self.lines(subject('甲', view(1, text='看 200', basis='订单增长三成'), view(2, text='看 300', basis='订单增长三成，毛利创新高')),
                            subject('乙', view(1, text='毛利率升至七成', basis='毛利率升至七成'), view(2, text='看 90', stance='bearish', basis='存货积压')))
-        self.assertEqual([line for line in lines if '依据' in line], ['- 依据 订单增长三成', '- 依据 存货积压'])
+        self.assertEqual([line for line in lines if '依据' in line], ['  依据：订单增长三成', '  依据：存货积压'])
 
-    def test_what_one_person_said_once_shares_a_list_at_the_end(self):
+    def test_what_one_person_said_once_stands_under_other_by_side(self):
         self.post(1, 'w' * LONG_POST_CHARS)
         self.post(2, author='bob', minutes=7)
         self.assertEqual(self.lines(subject('铜', view(1, text='关税推高库存。', basis='订单', stance='neutral')), subject('美光', ticker='MU'),
                                     subject('原油', view(1, text='见 90'), view(2, text='见 60', stance='bearish')),
-                                    subject('黄金', view(1, text='先跌'), view(1, text='后涨'))), [
-            '【交易员看法】', '原油 · 2 人 · 看多 1 · 看空 1', '- 09:55 看多：见 90 · Ann https://x.com/1', '- 09:53 看空：见 60 · Bob https://x.com/2',
-            '黄金', '- 09:55 看多：先跌 · Ann https://x.com/1', '- 09:55 看多：后涨 · Ann https://x.com/1',
-            '一人谈到', '- 09:55 铜：关税推高库存 · Ann https://x.com/1', '- 依据 订单',
-            '- 09:55 美光：看多：回踩 10 日线后转强 · Ann https://x.com/1'])
+                                    subject('黄金', view(1, text='先跌'), view(1, text='后涨')),
+                                    subject('锌', view(1, text='探底', stance='mixed')), subject('镍', view(1, text='过剩', stance='bearish'))), [
+            '【交易员看法】', '原油 · 2 人 · 看多 1 · 看空 1', '- 看多 见 90 · 09:55 · Ann https://x.com/1', '- 看空 见 60 · 09:53 · Bob https://x.com/2',
+            '黄金', '- 看多 先跌 · 09:55 · Ann https://x.com/1', '- 看多 后涨 · 09:55 · Ann https://x.com/1',
+            '其他', '- 看多 美光：回踩 10 日线后转强 · 09:55 · Ann https://x.com/1', '- 看空 镍：过剩 · 09:55 · Ann https://x.com/1',
+            '- 多空 锌：探底 · 09:55 · Ann https://x.com/1', '- 铜：关税推高库存 · 09:55 · Ann https://x.com/1', '  依据：订单'])
 
     def test_a_subject_is_one_however_it_is_written(self):
         self.post(1, 'SPY')
@@ -225,8 +225,8 @@ class SectionTest(ViewsTestCase):
             self.post(n, 'MU and V')
         self.assertEqual(self.lines(subject('美光', view(1, text='强势'), ticker='MU'), subject('维萨', view(1, text='强势'), ticker='V'),
                                     subject('铜', view(1, text='弱势')), subject('锌', view(2, text='强势')))[1:], [
-            '一人谈到', '- 09:55 美光 $MU、维萨 $V：看多：强势 · Ann https://x.com/1', '- 09:55 铜：看多：弱势 · Ann https://x.com/1',
-            '- 09:55 锌：看多：强势 · Ann https://x.com/2'])
+            '其他', '- 看多 美光 $MU、维萨 $V：强势 · 09:55 · Ann https://x.com/1', '- 看多 铜：弱势 · 09:55 · Ann https://x.com/1',
+            '- 看多 锌：强势 · 09:55 · Ann https://x.com/2'])
 
     def test_our_own_signal_stands_beside_a_stock_and_the_watchlist_comes_first(self):
         days = weekdays(date(2026, 9, 21), 57)
@@ -238,9 +238,9 @@ class SectionTest(ViewsTestCase):
         for n, author in enumerate(('ann', 'bob'), 1):
             self.post(n, 'two stocks', author, tickers=['AAA', 'BBB'])
         self.assertEqual(self.lines(subject('甲', view(1, 2), ticker='AAA'), subject('BBB', ticker='BBB')), [
-            '【交易员看法】', '$BBB', '- 09:55 看多：回踩 10 日线后转强 · Ann https://x.com/1',
+            '【交易员看法】', '$BBB', '- 看多 回踩 10 日线后转强 · 09:55 · Ann https://x.com/1',
             '- 数据 12-08 收盘 99.00，低于 10 日线 99.82 和 20 日线 99.90 · 自选股',
-            '甲 $AAA · 2 人 · 看多 2', '- 09:55 看多：回踩 10 日线后转强 · Ann https://x.com/1 · Bob https://x.com/2',
+            '甲 $AAA · 2 人 · 看多 2', '- 看多 回踩 10 日线后转强 · 09:55 · Ann https://x.com/1 · Bob https://x.com/2',
             '- 数据 12-08 收盘 110.00，高于 10 日线 101.82 和 20 日线 100.95 · 12-04 Wedge Pop'])
 
     def test_a_code_the_post_only_looks_like_has_no_signal_of_ours(self):
@@ -248,13 +248,13 @@ class SectionTest(ViewsTestCase):
             insert_bars(self.db, ticker, weekdays(date(2026, 9, 21), 57), [100.0] * 57)
         self.post(1, 'ES holds 6800, SPY follows')
         self.assertEqual([line[:9] for line in self.lines(subject('甲', ticker='ES'), subject('乙', ticker='SPY'))],
-                         ['【交易员看法】', '乙 $SPY', '- 09:55 看', '- 数据 12-0', '一人谈到', '- 09:55 甲'])
+                         ['【交易员看法】', '乙 $SPY', '- 看多 回踩 1', '- 数据 12-0', '其他', '- 看多 甲 $E'])
 
     def test_a_price_between_its_averages(self):
         insert_bars(self.db, 'AAA', weekdays(date(2026, 9, 21), 57), [100.0] * 47 + [80.0] * 9 + [86.0])
         self.post(1, late=LATE_BY, tickers=['AAA'])
         *_, said, own = self.lines(subject('甲', ticker='AAA'))
-        self.assertTrue(said.startswith('- 12-08 看多'), said)
+        self.assertIn(' · 12-08 · Ann', said)
         self.assertRegex(own, r'收盘 86.00，高于 10 日线 8\d.\d\d，低于 20 日线 8\d.\d\d$')
 
     def test_strategists_take_no_sides_and_their_disagreement_is_named(self):
@@ -269,13 +269,20 @@ class SectionTest(ViewsTestCase):
         got = self.lines(subject('甲', ticker='TSM'), subject('乙', ticker='SMH', note='转多'), subject('丙', ticker='CHIP'),
                          subject('丁', view(0, 2)), subject('戊', view(1, text=' ')), subject(' ', ticker='CHIP'), subject(' '))
         self.assertEqual([line.split('：')[0] for line in got],
-                         ['【大V看法】', '乙 $SMH', '- 09:55 看多', '- 变化 转多', '一人谈到', '- 09:55 甲 $TSM、丙'])
+                         ['【大V看法】', '乙 $SMH', '- 看多 回踩 10 日线后转强 · 09:55 · Ann https://x.com/1', '- 变化 转多', '其他', '- 看多 甲 $TSM、丙'])
+
+    def test_a_post_told_as_annotated_needs_no_name(self):
+        for n in (1, 2):
+            self.post(n, ann={'summary_zh': f'摘要 {n}'}, minutes=n)
+        views = self.tell(llm())
+        self.assertEqual(section_text(views.sections[0])[1:], ['其他', '- 摘要 1 · 09:59 · Ann https://x.com/1', '- 摘要 2 · 09:58 · Ann https://x.com/2'])
+        self.assertEqual(views.told['traders'], ['中性（Ann）摘要 1', '中性（Ann）摘要 2'])
 
     def test_what_most_people_talk_about_comes_first(self):
         for n, author in enumerate(('ann', 'bob'), 1):
             self.post(n, author=author)
         views = self.tell(llm(subject('甲'), subject('乙'), subject('丙', view(1, 2))))
-        self.assertEqual([b.group for b in views.sections[0].blocks], ['丙 · 2 人 · 看多 2', '一人谈到'])
+        self.assertEqual([b.group for b in views.sections[0].blocks], ['丙 · 2 人 · 看多 2', '其他'])
 
 
 class ToldTest(ViewsTestCase):

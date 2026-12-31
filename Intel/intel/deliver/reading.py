@@ -21,7 +21,6 @@ POSTS_A_REQUEST = (25, 10)
 AT_ONCE = 4
 SUBJECT_CHARS, LINE_CHARS = 24, 120
 INDEX_FUNDS = ('SPY', 'QQQ')
-OTHER_SUBJECT = '其他'
 
 SYSTEM = """\
 你是美股短线波段交易者的情报助手，把一组 X 帖子整理成手机上一眼能看懂的几行，有内容的帖子一条也不能漏。用户消息里每个\
@@ -154,7 +153,7 @@ def _as_annotated(posts: Iterable[Item]) -> Iterator[Subject]:
     for post in posts:
         if post.ann.market_relevant or post.chart_zh:
             ticker = next(iter(post.tickers), '')
-            yield Subject(ticker or OTHER_SUBJECT, ticker,
+            yield Subject(ticker, ticker,
                           (View((post,), post.ann.stance, cut(post.ann.summary_zh, LINE_CHARS)),))
 
 
@@ -167,7 +166,7 @@ def _joined(subjects: Sequence[Subject]) -> list[Subject]:
     out: dict[str, Subject] = {}
     for subject in subjects:
         ticker = subject.ticker or ticker_of.get(_plain(subject.name), '')
-        key = ticker or _plain(subject.name)
+        key = ticker or _plain(subject.name) or subject.posts[0].item_id
         first = out.get(key)
         out[key] = replace(first, views=first.views + subject.views, note=first.note or subject.note
                            ) if first else replace(subject, ticker=ticker)

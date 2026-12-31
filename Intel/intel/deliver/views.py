@@ -21,7 +21,8 @@ from intel.store import find
 
 POST_CHARS, QUOTE_CHARS = 4000, 300
 WEDGE_ZH = {'pop': 'Wedge Pop', 'drop': 'Wedge Drop'}
-ONE_PERSON = '一人谈到'
+OTHERS = '其他'
+_SIDES = (Stance.BULLISH, Stance.BEARISH, Stance.MIXED, Stance.NEUTRAL)
 _ADDRESSES_AND_NAMES = re.compile(r'https?://\S+|@\w+')
 
 
@@ -77,15 +78,16 @@ def _one_remark(desk: ViewDesk, subject: Subject, signal: Signal | None) -> bool
 def _blocks(desk: ViewDesk, subject: Subject, signal: Signal | None, names: Mapping[str, str],
             now: datetime) -> Iterable[Block]:
     alone = _one_remark(desk, subject, signal)
-    group, reasons = ONE_PERSON if alone else _heading(desk, subject), []
+    group, reasons = OTHERS if alone else _heading(desk, subject), []
     for view in subject.views:
-        side = f'{STANCE_ZH[view.stance]}：' if desk.takes_sides and view.stance is not Stance.NEUTRAL else ''
-        time_or_day, said = clock_et(view.posts[0].published_at, now).split()[0], f'{side}{view.text}'
-        yield Block(subject.title if alone else said, time_or_day, said if alone else '', group=group,
+        time_or_day = clock_et(view.posts[0].published_at, now).split()[0]
+        side = STANCE_ZH[view.stance] if view.stance != Stance.NEUTRAL else ''
+        label, meta = (side, time_or_day) if desk.takes_sides else (time_or_day, '')
+        title, why = (subject.title, view.text) if alone and subject.title else (view.text, '')
+        new_reason = view.basis and not repeats(view.basis, [view.text, *reasons])
+        reasons.append(view.basis)
+        yield Block(title, label, why, meta, group=group, points=(f'依据：{view.basis}',) if new_reason else (),
                     sources=tuple(Link(names[p.item_id], p.url) for p in distinct(view.posts, lambda p: '')))
-        if view.basis and not repeats(view.basis, [view.text, *reasons]):
-            reasons.append(view.basis)
-            yield Block(view.basis, '依据', group=group)
     if subject.note and desk.note_label:
         yield Block(subject.note, desk.note_label, group=group)
     if signal:
@@ -102,7 +104,7 @@ def _same_remarks_joined(subjects: Iterable[Subject]) -> list[Subject]:
 
 def _note(told: Collection[str], posts: Sequence[Item]) -> str:
     people, rest = len({author_key(p) for p in posts if p.item_id in told}), len(posts) - len(told)
-    return f'{len(told)} 条帖子 · {people} 人' + (f'，另 {rest} 条是闲聊、广告或已有的新闻' if rest else '')
+    return f'{people} 人 · {len(told)} 条帖子' + (f'，略去闲聊、广告等 {rest} 条' if rest else '')
 
 
 def views_of(db: Database, client: LLMClient, name: Desk, posts: Sequence[Item], now: datetime,
@@ -114,11 +116,14 @@ def views_of(db: Database, client: LLMClient, name: Desk, posts: Sequence[Item],
         return None, []
     own = signals(db, {s.ticker for s in subjects if s.listed}, now) if desk.with_signals else {}
     alone = [s for s in subjects if _one_remark(desk, s, own.get(s.ticker))]
+    others = _same_remarks_joined(alone)
+    if desk.takes_sides:
+        others.sort(key=lambda s: _SIDES.index(s.views[0].stance))
     shared = sorted((s for s in subjects if s not in alone),
                     key=lambda s: (not (s.ticker in own and own[s.ticker].watched), -s.people()))
-    subjects = [*shared, *_same_remarks_joined(alone)]
-    lines = [f'{s.title} {STANCE_ZH[v.stance]}（{"、".join(dict.fromkeys(names[p.item_id] for p in v.posts))}）{v.text}'
-             for s in subjects for v in s.views]
+    subjects = [*shared, *others]
+    lines = [f'{s.title} {STANCE_ZH[v.stance]}（{"、".join(dict.fromkeys(names[p.item_id] for p in v.posts))}）'
+             f'{v.text}'.lstrip() for s in subjects for v in s.views]
     blocks = tuple(b for s in subjects for b in _blocks(desk, s, own.get(s.ticker), names, now))
     return Section(desk.heading, blocks, _note({p.item_id for s in subjects for p in s.posts}, posts),
                    lines=True), lines

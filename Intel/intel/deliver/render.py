@@ -22,6 +22,7 @@ NOTHING = '没有重要事件。'
 SAME_NEWS_OVERLAP = 0.25
 _WEEKDAYS = '一二三四五六日'
 
+_SIDE = re.compile(r'(看多|看空|多空)(?: \d+)?')
 _CONTROL_OR_LINE_BREAK = re.compile(r'[\x00-\x1f\x7f\u2028\u2029]')
 _C1_ZERO_WIDTH_BIDI_AND_BOM = re.compile(r'[\x80-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
 
@@ -153,17 +154,17 @@ def _groups(blocks: Iterable[Block]) -> list[tuple[str, list[Block]]]:
     return [(group, list(members)) for group, members in groupby(blocks, key=lambda b: b.group)]
 
 
-def _line_text(block: Block) -> str:
+def _line_text(block: Block) -> list[str]:
     said = '：'.join(filter(None, [block.title, block.why]))
     about = ' '.join(filter(None, [block.label, said, tickers_line(block.tickers)]))
-    return ' · '.join([f'- {about}', *_origin(block)])
+    return [' · '.join([f'- {about}', *_origin(block)]), *(f'  {point}' for point in block.points)]
 
 
 def section_text(section: Section) -> list[str]:
     heading = [f'【{section.heading}】{section.note}'] if section.heading else []
     if section.lines:
         blocks = [line for group, members in _groups(section.blocks)
-                  for line in [*filter(None, [group]), *map(_line_text, members)]]
+                  for line in [*filter(None, [group]), *(line for b in members for line in _line_text(b))]]
     else:
         blocks = [line for n, block in enumerate(section.blocks, 1)
                   for line in block_text(block, f'{n}. ' if section.numbered else '- ', section.columns)]
@@ -199,8 +200,12 @@ def _links(block: Block, style: str = tpl.LINK) -> list[str]:
     return [_link(s.name, s.url, style) for s in block.sources]
 
 
-def _origin_html(block: Block, style: str = tpl.LINK) -> str:
-    return ' · '.join(filter(None, [html.escape(block.meta), *_links(block, style)]))
+def _sides_html(text: str) -> str:
+    return _SIDE.sub(lambda m: f'<span class="{tpl.SIDES[m[1]]}">{m[0]}</span>', html.escape(text))
+
+
+def _origin_html(block: Block) -> str:
+    return ' · '.join(filter(None, [html.escape(block.meta), *_links(block)]))
 
 
 def _block_html(block: Block) -> str:
@@ -221,10 +226,12 @@ def _card_html(block: Block, style: str) -> str:
 def _lines_html(blocks: Iterable[Block]) -> str:
     def row(block: Block) -> str:
         title, why = html.escape(block.title), html.escape(block.why)
-        return (f'<tr><td class="time">{html.escape(block.label)}</td><td class="line">'
-                f'{f"<b>{title}</b> {why}" if why else title} {_chips(block)} '
-                f'<small>{_origin_html(block, style="")}</small></td></tr>')
-    return ''.join(_tag('div', tpl.GROUP, html.escape(group)) + _tag('table', tpl.TABLE, ''.join(map(row, members)))
+        said = f'<b>{title}</b> {_chips(block)} {why}' if why else f'{title} {_chips(block)}'
+        origin = ' · '.join(filter(None, [_sides_html(block.meta), *_links(block, style='')]))
+        points = ''.join(f'<div class="more">{html.escape(point)}</div>' for point in block.points)
+        return (f'<tr><td class="time">{_sides_html(block.label)}</td><td class="line">{said}'
+                f'{" " if block.sources else "<br>"}<small>{origin}</small>{points}</td></tr>')
+    return ''.join(_tag('div', tpl.GROUP, _sides_html(group)) + _tag('table', tpl.TABLE, ''.join(map(row, members)))
                    for group, members in _groups(blocks))
 
 

@@ -207,6 +207,32 @@ class RoundTest(IntelDbTestCase):
             self.run_at(minutes / 60)
         self.assertEqual((self.asked.count('slow'), self.asked.count('basic')), (3, 7))
 
+    def asked_at(self, slugs, minutes):
+        times = []
+        for minute in minutes:
+            self.asked.clear()
+            self.run_at(minute / 60)
+            times += [(minute, slug) for slug in self.asked if slug in slugs]
+        return times
+
+    def test_feeds_with_an_interval_of_their_own_take_turns_at_one_site(self):
+        for slug in ('one', 'two', 'basic'):
+            self.add(slug, feed())
+        for slug in ('one', 'two'):
+            sources.set_fetch_minutes(self.db, f'rss:{slug}', 15)
+        self.assertEqual(self.asked_at(('one', 'two'), range(0, 40, 5)),
+                         [(0, 'one'), (5, 'two'), (15, 'one'), (20, 'two'), (30, 'one'), (35, 'two')])
+
+    def test_a_feed_that_keeps_refusing_is_asked_less_and_less_often_until_it_answers(self):
+        self.add('slow', requests.HTTPError('429 Client Error: Too Many Requests'))
+        for slug in ('basic', 'fine'):
+            self.add(slug, feed())
+        sources.set_fetch_minutes(self.db, 'rss:slow', 15)
+        self.assertEqual([minute for minute, _ in self.asked_at(('slow',), range(0, 300, 5))],
+                         [0, 15, 30, 60, 120, 180, 240])
+        self.bodies['slow'] = feed()
+        self.assertEqual([minute for minute, _ in self.asked_at(('slow',), range(300, 335, 5))], [300, 315, 330])
+
     def test_some_failing_feeds_are_named_after_a_while(self):
         self.add('down', requests.ConnectionError('connection refused'))
         self.add('gone', b'<html>404</html>')

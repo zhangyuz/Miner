@@ -28,6 +28,7 @@ STALE_FEED_HOURS = 96
 MAX_ENTRY_AGE_DAYS = 14
 FAILING_NOTE_HOURS = 6
 FUTURE_TOLERANCE_MINUTES = 10
+LONGEST_BACK_OFF = timedelta(hours=1)
 NO_NEWS_TITLE = re.compile(
     r'Stock Price & Latest News|Stock Analysis: Prediction|\| Breaking Stock Market News|^[!-~]+$')
 
@@ -123,10 +124,20 @@ class _FeedTimes:
             {key: at for key, at in stored.get(name, {}).items() if key in keys}
             for name in ('asked', 'filled', 'failing'))
 
-    def due(self, source: Source, round_every: timedelta) -> bool:
+    def _is_due(self, source: Source, round_every: timedelta) -> bool:
         if source.fetch_minutes is None or source.key not in self.asked:
             return True
-        return self.now - self.asked[source.key] >= timedelta(minutes=source.fetch_minutes) - round_every / 2
+        asked = self.asked[source.key]
+        failed_for = asked - self.failing.get(source.key, asked)
+        pause = max(timedelta(minutes=source.fetch_minutes), min(failed_for, LONGEST_BACK_OFF))
+        return self.now - asked >= pause - round_every / 2
+
+    def due(self, sources: list[Source], round_every: timedelta) -> list[Source]:
+        """Of the feeds of one site that have an interval of their own only the one that waits longest."""
+        due = [s for s in sources if self._is_due(s, round_every)]
+        waiting = sorted((s for s in due if s.fetch_minutes), key=lambda s: self.asked.get(s.key, datetime.min))
+        turns = {host_of(s.url): s.key for s in reversed(waiting)}
+        return [s for s in due if not s.fetch_minutes or turns[host_of(s.url)] == s.key]
 
     def save(self) -> None:
         upsert(self._db, StageState(name=FEEDS_STATE, data={
@@ -151,7 +162,7 @@ def run_news_round(db: Database, settings: IntelSettings, fetch: Callable[[str],
     result, errors, clock = RoundResult(), {}, clock or utcnow
     sources = enabled_sources(db, SourceKind.RSS)
     times = _FeedTimes(db, [s.key for s in sources], clock())
-    due = [s for s in sources if times.due(s, timedelta(minutes=settings.cadence.news_minutes))]
+    due = times.due(sources, timedelta(minutes=settings.cadence.news_minutes))
     for source in due:
         times.asked[source.key] = times.now
         try:

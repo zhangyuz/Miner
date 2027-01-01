@@ -14,7 +14,7 @@ from intel.deliver.lists import last_told, tell_lists, views_in
 from intel.deliver.mailing import HtmlSend, deliver
 from intel.deliver.render import Rendered, Section, day_zh, render, window_zh
 from intel.deliver.summary import day_summary
-from intel.deliver.told import NEWS_MAILS, all_told, mailed, report_ref
+from intel.deliver.told import NEWS_MAILS, ToldLine, all_told, mailed, report_ref
 from intel.llm.base import LLMClient
 from intel.market_time import new_york, trading_day
 from intel.process.alike import Headlines
@@ -59,7 +59,7 @@ def _last_hourly_mail(db: Database, now: datetime) -> datetime:
     return max((a.created_at for a in tried if mailed(a)), default=start)
 
 
-def _told_long_ago(db: Database, events: Sequence[HotEvent], start: datetime) -> list[str]:
+def _told_long_ago(db: Database, events: Sequence[HotEvent], start: datetime) -> list[ToldLine]:
     late = [e.first for e in events if e.late]
     if not late:
         return []

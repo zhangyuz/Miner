@@ -101,7 +101,7 @@ class HotEventsTest(NewsTestCase):
         self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
 
     def test_a_post_is_told_once_when_it_is_annotated_or_has_waited_for_an_hour(self):
-        self.reported(('a', -5 * 24 * 60, -5 * 24 * 60))
+        self.reported(('a', -7 * 24 * 60, -7 * 24 * 60))
         for name, clustered, annotated, told in (
                 ('annotated after the last mail', -5, 1, 1), ('waits', 1, None, 0), ('waited for an hour', -1, None, 1),
                 ('told without its annotation', -61, None, 0), ('annotated after that', -61, 30, 0)):

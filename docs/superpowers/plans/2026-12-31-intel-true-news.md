@@ -32,7 +32,16 @@ Risk: ordinary code. Mutation checks on the functions touched.
 - [x] Stories 1 to 5, tests first; story 3 by trials.
 - [ ] The events of the real mails compared, before and after. Full suite, independent review, merge, push, update.
 
+## After the first review
+
+- A told line stands in the request with the time of its mail, and with the day when that is not today. Before, the close
+  of today was judged a detail of the close of yesterday in two of four answers, and its numbers were lost. Asked once
+  more with the day (0.006 USD): a new development, on a card with today's numbers.
+- What is new in an event that was told before stands in the mail whatever its heat, and so does what the model writes
+  about the reports of one outlet. Only for an event that is merely said again there is no text, and none is kept as told.
+- A point that names a day is a new report only when day and time agree.
+- The posts of the stories are found by story: 1,071 documents read instead of 9,844 in production.
+
 ## For the next batch
 
-1. The lines told before stand in the request without their day, so the close of today can be judged a detail of the close
-   of yesterday (two of the four answers with the new words).
+1. A post that waited for days in the pipeline stands in the brief without its day.

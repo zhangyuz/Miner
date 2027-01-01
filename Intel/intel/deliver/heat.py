@@ -148,7 +148,8 @@ def hot_events(db: Database, since: datetime, now: datetime) -> list[HotEvent]:
     for post in find(db, Item, {'story_id': {'$in': list({p.story_id for p in lately})}, 'published_at': {'$lte': now},
                                 'clustered_at': {'$lte': now}, 'retweeted_id': None,
                                 'kind': {'$ne': ItemKind.VIDEO.value}, 'ann.market_relevant': {'$ne': False},
-                                'ann.is_fact': {'$ne': False}, **news_only(db)}):
+                                'ann.is_fact': {'$ne': False}, **news_only(db)},
+                     sort=[('story_id', 1), ('published_at', 1)]):
         if _ready_at(post) <= now and post.fetched_at - post.published_at <= LONGEST_DELAY:
             by_story[post.story_id].append(post)
     reach = _last_readings(db, chain.from_iterable(by_story.values()), now)

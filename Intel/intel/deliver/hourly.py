@@ -13,12 +13,12 @@ from celery.exceptions import SoftTimeLimitExceeded
 from pydantic import Field
 
 from intel.contracts import EventType, Item
-from intel.deliver.heat import (HOT_HEAT, HOT_SPEED, RISING_HEAT, SPREAD_WINDOW, HotEvent, Level, joined, outlet,
-                                outlets)
+from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, SPREAD_WINDOW, HotEvent, Level, joined, outlet
 from intel.deliver.posts import item_text, reports_line, shared_tickers
 from intel.deliver.render import (HEADLINE_CHARS, LINE_CHARS, Block, Link, Section, clock_et, cut, number_zh,
                                   tickers_line)
-from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, News, as_text, headline_of, line_of, of_subject
+from intel.deliver.told import (NEWS_RULE, SUBJECT_RULE, News, ToldLine, as_text, headline_of, line_of,
+                                of_subject)
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 from intel.market_time import new_york
@@ -53,13 +53,14 @@ _CATEGORY_OF = {
     EventType.PRODUCT: Category.COMPANY, EventType.ANALYST: Category.COMPANY}
 _CARDS = ((Level.HOT, '热门', f'1 小时 {HOT_HEAT} 家以上，或 30 分钟 {HOT_SPEED} 家以上'),
           (Level.RISING, '升温', f'1 小时 {RISING_HEAT}–{HOT_HEAT - 1} 家'))
-_POINT_TIME = re.compile(r'(?:\d\d-\d\d )?(\d\d:\d\d)')
+_POINT_TIME = re.compile(r'(?:\d\d-\d\d )?\d\d:\d\d')
 _NUMBERS = (('赞', 'likes'), ('转', 'reposts'), ('浏览', 'views'))
 
 SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单里每个事件一行：编号，报道的家数，\
 涉及的股票代码，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件在上一封邮件以前的消息，也算说过的。\
-“已经发过的”是前面的邮件写过的事，以 # 和编号开头；与每个事件意思最接近的几行就列在它的下面。\
+“已经发过的”是前面的邮件写过的事，以 # 和编号开头，再是那封邮件的时间；与每个事件意思最接近的几行就列在它的下面。\
+时间前面没有日期的都是今天。\
 意思接近的事件排在一起，前面写着“以下几个意思接近”。
 
 same：先逐组比较意思接近的事件，每一组都要判断，把说同一件事的编号写成一组：同一件事和它的后续，\
@@ -154,15 +155,18 @@ def _listed(event: HotEvent) -> list[str]:
 
 
 def _of_new_reports(points: Iterable[str], event: HotEvent) -> Iterator[str]:
-    times = {f'{new_york(post.published_at):%H:%M}' for post in event.new}
-    return (p for p in points if not (at := _POINT_TIME.match(p)) or at[1] in times)
+    times = {f'{new_york(post.published_at):{form}}' for post in event.new for form in ('%H:%M', '%m-%d %H:%M')}
+    return (p for p in points if not (at := _POINT_TIME.match(p)) or at[0] in times)
 
 
 def _written(line: EventLine, event: HotEvent, report: Item, told_by: str) -> Entry:
+    entry = Entry(event, report, line.category,
+                  cut(line.headline_zh, HEADLINE_CHARS) or _first_sentence(report, HEADLINE_CHARS),
+                  of_subject(line.tickers, _listed(event)), news=line.news, told_by=told_by)
+    if line.news is News.TOLD:
+        return entry
     points = tuple(filter(None, (cut(p, LINE_CHARS) for p in _of_new_reports(line.points_zh, event))))[:MAX_POINTS]
-    return Entry(event, report, line.category,
-                 cut(line.headline_zh, HEADLINE_CHARS) or _first_sentence(report, HEADLINE_CHARS),
-                 of_subject(line.tickers, _listed(event)), cut(line.text_zh, LINE_CHARS), points, line.news, told_by)
+    return replace(entry, text=cut(line.text_zh, LINE_CHARS), points=points)
 
 
 def _event_line(number: int, event: HotEvent, now: datetime) -> str:
@@ -172,15 +176,15 @@ def _event_line(number: int, event: HotEvent, now: datetime) -> str:
             + (f'。之前：{reports_line(reversed(earlier), now)}' if earlier else ''))
 
 
-def _latest(told: Sequence[str]) -> range:
-    chars = accumulate(len(line) for line in reversed(told))
+def _latest(told: Sequence[ToldLine]) -> range:
+    chars = accumulate(len(line.text) for line in reversed(told))
     return range(len(told) - sum(total <= TOLD_CHARS for total in chars), len(told))
 
 
-def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str], older_lines: int) -> Alike:
+def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[ToldLine], older_lines: int) -> Alike:
     reports = [[_first_sentence(post, LINE_CHARS) for post in event.new] for event in events]
     try:
-        return headlines.compare(reports, list(map(headline_of, told)), MAX_ALIKE,
+        return headlines.compare(reports, [headline_of(line.text) for line in told], MAX_ALIKE,
                                  [0 if event.late else older_lines for event in events])
     except SoftTimeLimitExceeded:
         raise
@@ -189,14 +193,14 @@ def _compared(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[s
         return Alike([[n] for n in range(len(events))], [[] for _ in events])
 
 
-def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
+def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[ToldLine],
                older_lines: int) -> list[list[Asked]]:
     alike, number = _compared(headlines, events, told, older_lines), count(1)
     return [[Asked(next(number), events[n], alike.told[n]) for n in group] for group in alike.groups]
 
 
-def _request(groups: Sequence[Sequence[Asked]], told: Mapping[int, str], now: datetime) -> str:
-    numbered = {place: f'#{place + 1} {as_text(line)}' for place, line in told.items()}
+def _request(groups: Sequence[Sequence[Asked]], told: Mapping[int, ToldLine], now: datetime) -> str:
+    numbered = {place: f'#{place + 1} {clock_et(line.at, now)} {as_text(line.text)}' for place, line in told.items()}
     before = [] if any(a.told for a in chain(*groups)) else ['已经发过的：', *(numbered.values() or ['无']), '']
     news = []
     for group in groups:
@@ -214,7 +218,7 @@ def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
     return same
 
 
-def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[str],
+def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[ToldLine],
              older_lines: int, now: datetime) -> list[Entry]:
     groups = _in_groups(headlines, events, told, older_lines)
     asked = list(chain(*groups))
@@ -222,7 +226,7 @@ def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent]
     answer = ask(client, 'digest', HourOut, _request(groups, read, now), SYSTEM).value
     if not answer:
         return []
-    told_by = {place + 1: headline_of(line) for place, line in read.items()}
+    told_by = {place + 1: headline_of(line.text) for place, line in read.items()}
     left, entries = {a.number: a.event for a in asked}, []
     same = _united(left.keys() & numbers for numbers in answer.same)
     for line in sorted(answer.events, key=lambda e: e.news.repeated):
@@ -234,13 +238,13 @@ def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent]
     return entries and [*entries, *map(_as_annotated, left.values())]
 
 
-def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told_long_ago: Sequence[str],
-                  told: Sequence[str], now: datetime) -> list[Entry]:
+def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent],
+                  told_long_ago: Sequence[ToldLine], told: Sequence[ToldLine], now: datetime) -> list[Entry]:
     """Every event is in exactly one entry; no entries when the model has no usable answer. Only the late events are
     compared with what was told long ago."""
     entries: list[Entry] = []
     for batch in batched(events, MAX_ASKED):
-        lines = [*told_long_ago, *told, *(e.told for e in entries)]
+        lines = [*told_long_ago, *told, *(ToldLine(now, e.told) for e in entries)]
         written = _entries(client, headlines, batch, lines, len(told_long_ago), now)
         if not (written or entries):
             return []
@@ -273,13 +277,13 @@ def _line(entry: Entry, names: Mapping[str, str]) -> Block:
     heat = [f'1 小时 {event.heat} 家'] if event.heat >= RISING_HEAT else []
     return Block(entry.headline, clock_et(entry.report.published_at, event.now),
                  meta=' · '.join([*heat, *_reach(event)]),
+                 why=entry.text, points=entry.points,
                  tickers=entry.tickers if len(entry.tickers) <= MAX_LINE_TICKERS else (),
                  sources=(Link(names[entry.report.item_id], entry.report.url),), group=entry.category)
 
 
 def _full_line(entry: Entry, names: Mapping[str, str]) -> Block:
-    return replace(_line(entry, names), why=entry.text, points=entry.points,
-                   sources=_sources([entry.report, *entry.event.new], names))
+    return replace(_line(entry, names), sources=_sources([entry.report, *entry.event.new], names))
 
 
 def _late_line(entry: Entry, names: Mapping[str, str]) -> Block:
@@ -292,8 +296,7 @@ def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[S
     cards = [(heading, note, tuple(_card(e, names) for e in news if e.event.level is level))
              for level, heading, note in _CARDS]
     by_category = sorted(news, key=lambda e: list(Category).index(e.category))
-    others = tuple((_line if outlets(e.event.new) == 1 else _full_line)(e, names) for e in by_category
-                   if e.event.level is Level.LOW and not e.event.late)
+    others = tuple(_full_line(e, names) for e in by_category if e.event.level is Level.LOW and not e.event.late)
     late = tuple(_late_line(e, names) for e in by_category if e.event.late)
     still_hot = tuple(replace(_line(e, names), group=heading) for level, heading, _ in _CARDS for e in entries
                       if e.event.level is level and e.repeated)

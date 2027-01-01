@@ -17,12 +17,22 @@ did, and several hundred came later than that.
    it then waits. Six days is as far as the first mail after an outage reached before, so nothing told before is lost. The
    archive of a new feed stays out.
 2. **A new event is told as new**, whatever line the model names beside it.
-3. **One event, one line.** Reports of the same close, or of the same decision, are joined. Needs trials with the real
-   model; their cost is the owner's to approve.
-4. **The choices of the last batch are held by tests, and the two meanings of `long_ago` have two names.**
+3. **One event, one line.** The instructions say that the close of the S&P, the Dow and the Nasdaq is one event, and that a
+   decision, its content and its date are one. Tried with the real model (owner: about 0.05 USD, 0.045 used): the mail of
+   17:00 asked six times. With the old words the reports of the close were joined in one of two answers, and in none of the
+   real mail; with the new words in four of four. Three other mails: nothing joined that does not belong together.
+4. **A point of a card tells a new report.** Found in the trials: one answer gave yesterday's close of the Dow, from a line
+   told before, as today's. In 53 stored answers 66 of 259 points had the time of an earlier report or a told line, and the
+   other 193 that of a new report of the event. The instructions now say that what was told is only for comparing, and a
+   point whose time is that of no new report is left out.
+5. **The choices of the last batch are held by tests, and the two meanings of `long_ago` have two names.**
 
 Risk: ordinary code. Mutation checks on the functions touched.
 
-- [ ] Stories 1, 2 and 4, tests first.
-- [ ] Story 3 after the owner's word on the trials.
+- [x] Stories 1 to 5, tests first; story 3 by trials.
 - [ ] The events of the real mails compared, before and after. Full suite, independent review, merge, push, update.
+
+## For the next batch
+
+1. The lines told before stand in the request without their day, so the close of today can be judged a detail of the close
+   of yesterday (two of the four answers with the new words).

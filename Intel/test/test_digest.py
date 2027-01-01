@@ -233,7 +233,7 @@ class WhatTest(DigestTestCase):
         client = llm(line('涨跌互现', 4, category='公司', news='新进展'), line('不涨', 5, category='宏观'),
                      line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。', tickers=['$XOM', 'NVDA', 'XOM']),
                      line('旧闻', 2, news='补充细节'), line('琐事', 6, news='已说过'),
-                     line('会谈', 3, points_zh=['13:20 开始', '13:55 达成协议'], category='地缘'))
+                     line('会谈', 3, points_zh=['13:20 开始', '13:20 达成协议'], category='地缘'))
         self.assertEqual(self.run_round(client).saved, 1)
         self.assertEqual(self.text().splitlines(), [
             '新闻速递 · 12月9日 周三 14:00', '13:00–14:00（美东时间） · 4 个事件 · 5 家来源', '',
@@ -241,7 +241,7 @@ class WhatTest(DigestTestCase):
             '  商品 · 首发 13:55 · 1 小时 5 家 · 24 小时 5 家 · ' + ' · '.join(
                 f'{name} https://x.example.com/1' for name in ('彭博', '路透', '华尔街日报', 'CNBC')) + ' · 等', '',
             '【升温 1】1 小时 2–3 家', '- 会谈', '  地缘 · 首发 13:20 · 1 小时 2 家 · 24 小时 2 家 · 彭博 · 路透',
-            '  - 13:20 开始', '  - 13:55 达成协议', '',
+            '  - 13:20 开始', '  - 13:20 达成协议', '',
             '【其他新闻 2】一小时内只有 1 家报道，按类别', '宏观', '- 13:20 不涨 · 华尔街日报 https://x.example.com/3', '公司',
             '- 13:51 涨跌互现 · CNBC', '',
             '【持续发酵 1】已报过，仍有 2 家以上在报道', '升温', '- 13:55 旧闻 · 1 小时 2 家 · 路透', '',
@@ -250,7 +250,7 @@ class WhatTest(DigestTestCase):
             '已报过、暂无新进展：琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
         alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
-            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
+            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:20 达成协议', '涨跌互现', '不涨']))
 
     def test_news_that_was_read_late_has_a_place_of_its_own(self):
         self.mailed()
@@ -556,6 +556,13 @@ class WhatTest(DigestTestCase):
             mail = max(find(self.db, Alert, {}), key=lambda a: a.created_at)
             self.assertEqual((mail.status, mail.verdicts), (status, [f'{news}\t布油涨{n}%\t{before}']), told_line)
         self.assertEqual(mail.last_error, NOTHING)
+
+    def test_a_point_with_the_time_of_no_new_report_was_told_before(self):
+        self.mailed()
+        self.news('后说', 'b', story_id=self.news('先说', at=SINCE - MINUTE))
+        points = ['12:59 先说', '12-08 16:03 昨天收盘', '13:55 后说', '12-09 13:55 又说', '没有时间']
+        self.run_round(llm(line('两家说了', 1, points_zh=points)))
+        self.assertEqual(self.db.intel_alert.find_one({'created_at': NOW})['body'], '两家说了\t' + '；'.join(points[2:]))
 
     def test_what_the_model_judged_is_kept_with_the_mail(self):
         self.mailed(body='停火 $XOM\t双方会面')

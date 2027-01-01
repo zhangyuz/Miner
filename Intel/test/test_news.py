@@ -241,14 +241,14 @@ class RoundTest(IntelDbTestCase):
         self.assertEqual([minute for minute, _ in self.asked_at(('slow',), range(300, 335, 5))], [300, 315, 330])
 
     def test_a_feed_that_fails_without_a_refusal_keeps_its_interval(self):
-        failing = {'quiet': OLD_NEWS, 'down': requests.ConnectionError('reset')}
+        failing = {'down': requests.ConnectionError('reset'), 'quiet': OLD_NEWS}
         for slug, body in {**failing, 'basic': feed(), 'fine': feed(), 'good': feed()}.items():
             self.add(slug, body)
         for slug in failing:
             sources.set_fetch_minutes(self.db, f'rss:{slug}', 15)
         asked = self.asked_at(failing, range(0, 80, 5))
         self.assertEqual({slug: [minute for minute, name in asked if name == slug] for slug in failing},
-                         {'quiet': [0, 15, 30, 45, 60, 75], 'down': [5, 20, 35, 50, 65]})
+                         {'down': [0, 15, 30, 45, 60, 75], 'quiet': [5, 20, 35, 50, 65]})
 
     def test_some_failing_feeds_are_named_after_a_while(self):
         self.add('down', requests.ConnectionError('connection refused'))

@@ -282,7 +282,3 @@ class LeaseTest(unittest.TestCase):
         self.assertIsNone(leases.acquire('x', 900))
         leases.release('x', token)
         self.assertIsNotNone(leases.acquire('x', 900))
-
-
-if __name__ == '__main__':
-    unittest.main()

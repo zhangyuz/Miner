@@ -17,7 +17,7 @@ from intel.process.embed import rebuild_running
 from intel.process.stories import author_key, source_kind
 from intel.store import find, insert_new, set_fields, survivor
 from intel.store.vectors import VectorStore
-from intel.themes.hdbscan import hdbscan_labels
+from intel.themes.branches import topics
 from intel.themes.keywords import ctfidf, tokens
 from intel.themes.maintain import refresh_theme, story_basket
 from intel.themes.naming import FAMILY, SYSTEM, Candidate, ThemeNameOut, naming_prompt
@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 
 WINDOW = timedelta(days=7)
 MIN_SAMPLES = 3
-MAX_POOL = 3000
+MAX_POOL = 10_000
 MAX_NAMED_PER_ROUND = 5
 ASK_AGAIN_AFTER_REJECTION = timedelta(hours=24)
 ASK_AGAIN_AFTER_FAILURE = timedelta(hours=6)
@@ -66,23 +66,19 @@ def _terms(items: Sequence[Item]) -> set[str]:
 
 def _passes(cand: Candidate, cfg: ThemeCfg) -> bool:
     return len(cand.stories) >= cfg.min_events and cand.authors >= cfg.min_authors and \
-        len(cand.families) >= cfg.min_source_kinds and float(cand.closeness.mean()) >= cfg.min_cohesion
+        len(cand.families) >= cfg.min_source_kinds
 
 
 def find_candidates(cfg: ThemeCfg, stories: Sequence[Story], members: Mapping[str, Sequence[Item]],
                     vecs: Mapping[str, np.ndarray]) -> list[Candidate]:
     stories = [s for s in stories if s.story_id in vecs]
-    if len(stories) < cfg.min_cluster_size:
-        return []
-    matrix = np.array([vecs[s.story_id] for s in stories])
-    labels = hdbscan_labels(matrix, cfg.min_cluster_size, MIN_SAMPLES)
-    rows = [np.flatnonzero(labels == label) for label in np.unique(labels)]
-    keywords = ctfidf([[_terms(members[stories[r].story_id]) for r in group] for group in rows],
+    matrix = np.array([vecs[s.story_id] for s in stories], dtype=np.float32)
+    groups = topics(matrix, cfg.min_cluster_size, MIN_SAMPLES, cfg.min_cohesion, cfg.merge_threshold)
+    rest = {*range(len(stories))}.difference(*groups)
+    keywords = ctfidf([[_terms(members[stories[r].story_id]) for r in rows] for rows in (*groups, rest)],
                       top=KEYWORDS, min_docs=KEYWORD_MIN_STORIES)
     out = []
-    for group, words in zip(rows, keywords):
-        if labels[group[0]] == -1:
-            continue
+    for group, words in zip(groups, keywords):
         chosen = [stories[r] for r in group]
         items = [i for s in chosen for i in members[s.story_id]]
         cand = Candidate(chosen, matrix[group], authors=len({author_key(i) for i in items if not i.retweeted_id}),

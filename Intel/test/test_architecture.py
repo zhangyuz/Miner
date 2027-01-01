@@ -93,7 +93,3 @@ class ArchitectureTest(unittest.TestCase):
     @staticmethod
     def lines(paths) -> int:
         return sum(path.read_text(encoding='utf-8').count('\n') for path in paths)
-
-
-if __name__ == '__main__':
-    unittest.main()

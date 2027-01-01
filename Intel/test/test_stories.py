@@ -1,5 +1,4 @@
 import math
-import unittest
 from datetime import timedelta
 from unittest import mock
 
@@ -161,7 +160,3 @@ class CrashTest(IndexTestCase):
                     self.cluster(crash_at)
                 self.cluster()
                 self.assertEqual(self.state(), expected)
-
-
-if __name__ == '__main__':
-    unittest.main()

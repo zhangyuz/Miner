@@ -52,7 +52,3 @@ class BackoffTest(unittest.TestCase):
                          f'529 overloaded_error; asked again after {NOW + timedelta(seconds=60):%H:%M:%S} UTC')
         self.assertEqual(backoff.problem(HAIKU, NOW), '')
         self.assertEqual(backoff.problem(OPUS, NOW + timedelta(seconds=60)), '')
-
-
-if __name__ == '__main__':
-    unittest.main()

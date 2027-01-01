@@ -79,7 +79,7 @@
    "kind": "pre_market",
    "match": "盘前",
    "output": {
-    "top": [{"headline_zh": "AI 数据中心核电主题升温", "effect_zh": "利好核电股"}],
+    "top": [{"headline_zh": "AI 数据中心核电主题升温", "effect_zh": "利好核电股", "news": "新事件"}],
     "entries": []
    }
   },
@@ -87,7 +87,7 @@
    "kind": "close",
    "match": "收盘",
    "output": {
-    "top": [{"headline_zh": "美联储紧急降息50基点", "effect_zh": "利率敏感股受益"}],
+    "top": [{"headline_zh": "美联储紧急降息50基点", "effect_zh": "利率敏感股受益", "news": "新事件"}],
     "entries": []
    }
   },

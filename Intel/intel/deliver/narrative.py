@@ -26,7 +26,7 @@ SYSTEM = f"""\
 
 top：最重要的 3 到 5 条，按重要性排列，清单很短时可以更少；同一件事只写一条。headline_zh 是不超过 16 字的短标题；\
 effect_zh 用一句不超过 35 字的话说明对大盘、板块或个股的影响。“已经发过的”是前面的邮件报过的事，不再写进 top，\
-除非有新进展，这时只写新进展。
+除非有新进展，这时只写新进展；news 照下面的规则选。
 
 entries：每个编号各一条，number 照抄编号。headline_zh 是不超过 24 字的短标题，说清发生了什么；line_zh 是一句不超过 \
 45 字的话，事件写为何重要，视频写作者的结论，不要重复标题。
@@ -41,6 +41,7 @@ entries：每个编号各一条，number 照抄编号。headline_zh 是不超过
 class TopLine(Answer):
     headline_zh: str = Field(description='不超过 16 字的短标题')
     effect_zh: str = Field(description='一句话说明对市场的影响，不超过 35 字')
+    news: News
 
 
 class EntryLine(Answer):
@@ -83,18 +84,21 @@ def _facts(heading: str, sections: Sequence[Section], told: Sequence[Block]) -> 
     return '\n'.join(lines)
 
 
+def _told_before(news: News, block: Block, unread: Sequence[Block]) -> bool:
+    return news.repeated or news is News.EVENT and not fresh([block], unread)
+
+
 def _retold(block: Block, line: EntryLine | None, told: Sequence[Block], unread: Sequence[Block]) -> Block | None:
     if line is None:
         return block if not block.ref or fresh([block], told) else None
     retold = replace(block, title=cut(line.headline_zh, HEADLINE_CHARS) or block.title,
                      tickers=of_subject(line.tickers, block.tickers), why=cut(line.line_zh, LINE_CHARS) or block.why,
                      points=() if line.line_zh.strip() else block.points)
-    told_before = line.news.repeated or line.news is News.EVENT and not fresh([retold], unread)
-    return None if block.ref and told_before else retold
+    return None if block.ref and _told_before(line.news, retold, unread) else retold
 
 
-def _top(answer: BriefOut) -> list[Block]:
-    return [Block(title, why=cut(line.effect_zh, LINE_CHARS)) for line in answer.top
+def _top(answer: BriefOut) -> list[tuple[News, Block]]:
+    return [(line.news, Block(title, why=cut(line.effect_zh, LINE_CHARS))) for line in answer.top
             if (title := cut(line.headline_zh, HEADLINE_CHARS))]
 
 
@@ -121,7 +125,8 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
     read, unread = _read_and_unread(told, sections)
     asked = ask(client, 'brief', BriefOut, _facts(heading, sections, read), SYSTEM)
     top, lines = (_top(asked.value), _by_number(asked.value)) if asked.value else ([], {})
-    news = fresh(top, told)[:MAX_TOP]
+    untold = [block for news, block in top if not _told_before(news, block, unread)]
+    news = tuple({block.title: block for block in untold}.values())[:MAX_TOP]
     problem = '' if top or lines else asked.problem or 'empty answer'
     first = [Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []
     return [*first, *_with_lines(sections, lines, told, unread)], problem

@@ -131,7 +131,6 @@ class HourlyRoundTest(IntelDbTestCase):
         self.assertEqual(first, second)
         self.assertEqual(again.saved, REFRESH_HOURS)
 
-
     def test_a_post_that_arrives_within_three_hours_is_still_counted(self):
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         store(self.db, items=[item(hexid('st', 1), END - timedelta(hours=ago) + timedelta(minutes=5), f'syn_late{ago}')
@@ -217,7 +216,3 @@ class GdeltTest(IntelDbTestCase):
         upsert(self.db, StageState(name=gdelt_breadth.STATE_NAME, data={'days': {'20261209': {T1: None}}}))
         run_theme_metrics_round(self.db, DEFAULTS, now=NOW)
         self.assertIsNone(hourly(self.db)[t0].gdelt_volume)
-
-
-if __name__ == '__main__':
-    unittest.main()

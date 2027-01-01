@@ -52,7 +52,3 @@ class DecideCallsTest(unittest.TestCase):
         self.assertEqual(got.reasons,
                          ['阶段变为升温', '关注度加速 2.0 倍', '补算：12月11日生成，自该日收盘起评'])
         self.assertEqual(got.created_at, late)
-
-
-if __name__ == '__main__':
-    unittest.main()

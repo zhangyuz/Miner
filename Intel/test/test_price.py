@@ -180,7 +180,3 @@ class ForwardExcessTest(unittest.TestCase):
                 got = self.grade(basket, 50, **bars)
                 self.assertEqual((got.excluded, got.value is not None, got.complete), (excluded, priced, False))
         self.assertEqual(self.grade(members('BBB'), 50, call=44, BBB=split).excluded, {})
-
-
-if __name__ == '__main__':
-    unittest.main()

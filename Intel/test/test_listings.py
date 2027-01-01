@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-import unittest
 from unittest import mock
 
 from intel.config import DEFAULTS
@@ -49,7 +48,3 @@ class ListingsTest(IntelDbTestCase):
             with self.subTest(answer), self.assertRaises(ValueError):
                 self.collect(nasdaq=answer)
         self.assertEqual(find(self.db, Listing, {}), [])
-
-
-if __name__ == '__main__':
-    unittest.main()

@@ -389,7 +389,3 @@ class PagesTest(SiteTestCase, IntelDbTestCase):
         self.serve('/a', ARTICLE)
         save_items(self.db, [post(1, self.link('/a'))])
         self.assertEqual(self.run_at().saved, 1)
-
-
-if __name__ == '__main__':
-    unittest.main()

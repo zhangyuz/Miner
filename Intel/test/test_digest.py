@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import re
-import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
@@ -31,7 +30,7 @@ NOW = datetime(2026, 12, 9, 19)
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
-BUSIEST_MAIL_S, BUSIEST_DAY_USD, TOKENS_AN_EVENT = 164, 0.23, 533
+BUSIEST_MAIL_S, BUSY_DAY_USD_ESTIMATED, TOKENS_AN_EVENT = 164, 0.23, 533
 GMAIL_CLIPS_ABOVE_BYTES = 102_000
 ME, OTHER = 'me@example.com', 'second@example.com'
 
@@ -379,7 +378,7 @@ class WhatTest(DigestTestCase):
     def test_the_busiest_mail_is_thought_over_and_has_room_to_double(self):
         self.assertNotEqual(EFFORT['digest'], 'low')
         self.assertGreaterEqual(TIMEOUT_S['digest'], 2 * BUSIEST_MAIL_S)
-        self.assertGreaterEqual(DEFAULTS.llm.daily_usd_caps.digest, 2 * BUSIEST_DAY_USD)
+        self.assertGreaterEqual(DEFAULTS.llm.daily_usd_caps.digest, 2 * BUSY_DAY_USD_ESTIMATED)
         self.assertGreaterEqual(MAX_TOKENS['digest'], 2 * TOKENS_AN_EVENT * MAX_ASKED)
 
     def test_more_events_than_fit_in_one_request_are_asked_in_several(self):
@@ -586,7 +585,7 @@ class WhatTest(DigestTestCase):
     def test_a_point_with_the_time_of_no_new_report_was_told_before(self):
         self.mailed()
         self.news('后说', 'b', story_id=self.news('先说', at=SINCE - MINUTE))
-        points = ['12:59 先说', '12-08 13:55 昨天收盘', '13:55 后说', '12-09 13:55 又说', '没有时间']
+        points = ['12:59 先说', '12-08 13:55 昨天收盘', '13:55 后说', '12-09 13:55 又说', '没有时间', '13:55 再说', '13:55 最后']
         self.run_round(llm(line('两家说了', 1, points_zh=points)))
         self.assertEqual(self.db.intel_alert.find_one({'created_at': NOW})['body'], '两家说了\t' + '；'.join(points[2:]))
 
@@ -701,7 +700,3 @@ class WhatTest(DigestTestCase):
         self.news('降息')
         self.assertEqual(self.run_round().saved, 1)
         self.assertIn('12月6日 周日 14:00 至今天 14:00', self.text())
-
-
-if __name__ == '__main__':
-    unittest.main()

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
@@ -21,7 +20,7 @@ MIDNIGHT = datetime(2026, 12, 9, 5)
 NOW, LAST_TRY = datetime(2026, 12, 9, 22, 30), datetime(2026, 12, 10, 0, 0)
 SUMMARY = {'topics': [{'topic_zh': '宏观', 'points_zh': ['美联储紧急降息50基点', '十年期美债跌至4%']},
                       {'topic_zh': '芯片', 'points_zh': ['英伟达下跌']}]}
-BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}], 'entries': []}
+BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股', 'news': '新事件'}], 'entries': []}
 KINDS = {'x': 'tweet', 'rss': 'news', 'yt': 'video'}
 
 
@@ -96,7 +95,6 @@ class CollectTest(NewsTestCase):
         whole = self.told().splitlines()
         with mock.patch('intel.llm.ask.PROMPT_CHARS', len('\n'.join(whole)) - 1):
             self.assertEqual(self.told().splitlines(), whole[:2])
-
 
     def test_an_endless_story_leaves_room_for_the_others(self):
         endless = self.news('长' * 280, *map(str, range(300)))
@@ -181,7 +179,3 @@ class MailTest(NewsTestCase):
         self.brief('premarket', client, datetime(2026, 12, 10, 13, 30))
         self.assertNotIn('day_summary', [p for p, _ in client.requests])
         self.assertEqual(self.skipped, [])
-
-
-if __name__ == '__main__':
-    unittest.main()

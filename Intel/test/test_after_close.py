@@ -1,4 +1,3 @@
-import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
@@ -302,7 +301,3 @@ class CompletionTest(IntelDbTestCase):
         self.fail_on_the_second(last - timedelta(seconds=1))
         self.assertEqual(scored_dates(self.db), [])
         self.assertEqual((self.fail_on_the_second(last).errors, scored_dates(self.db)), ([THEME_FAILED], [TRADE]))
-
-
-if __name__ == '__main__':
-    unittest.main()

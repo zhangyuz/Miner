@@ -153,7 +153,3 @@ class HarnessTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {'INTEL_TEST_MONGO_URI': 'mongodb://127.0.0.1:27017'}):
             with self.assertRaises(RuntimeError):
                 test_mongo_uri()
-
-
-if __name__ == '__main__':
-    unittest.main()

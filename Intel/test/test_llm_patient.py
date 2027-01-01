@@ -51,7 +51,3 @@ class PatientClientTest(unittest.TestCase):
     def test_it_is_available_when_the_model_is(self):
         for available in (True, False):
             self.assertIs(PatientClient(mock.Mock(available=available)).available, available)
-
-
-if __name__ == '__main__':
-    unittest.main()

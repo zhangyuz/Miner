@@ -71,7 +71,3 @@ class EmbedPendingTest(IndexTestCase):
             self.run_round()
         self.run_round()
         self.assertEqual((self.indexed(), self.pending()), (1, []))
-
-
-if __name__ == '__main__':
-    unittest.main()

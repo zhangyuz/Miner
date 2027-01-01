@@ -14,7 +14,3 @@ class TradingDayTest(unittest.TestCase):
                 (date(2027, 3, 26), False), (date(2027, 7, 5), False)):
             with self.subTest(day=day):
                 self.assertIs(trading_day(day), expected)
-
-
-if __name__ == '__main__':
-    unittest.main()

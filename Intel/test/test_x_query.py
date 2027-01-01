@@ -44,7 +44,3 @@ class InUseTest(IntelDbTestCase):
         self.assertEqual(query_id_in_use(self.db), NEW_ID)
         set_fields(self.db, StageState, {'name': 'x_query_id'}, data={'pinned': 'an-older-pin', 'query_id': NEW_ID})
         self.assertEqual(query_id_in_use(self.db), PINNED)
-
-
-if __name__ == '__main__':
-    unittest.main()

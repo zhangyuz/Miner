@@ -78,7 +78,3 @@ class FallbackTest(unittest.TestCase):
     def test_dormant_or_no_previous_falls_back_to_nascent(self):
         self.assertEqual(stage_for(replace(QUIET, previous='dormant'), C), 'nascent')
         self.assertEqual(stage_for(QUIET, C), 'nascent')
-
-
-if __name__ == '__main__':
-    unittest.main()

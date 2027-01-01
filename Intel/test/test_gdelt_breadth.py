@@ -141,7 +141,3 @@ class FillRowsTest(IntelDbTestCase):
         self.assertIsNone(got[('hour', datetime(2026, 12, 10, 23))])
         self.assertEqual(got[('day', datetime(2026, 12, 10))], 0.01)
         self.assertEqual(got[('day', datetime(2026, 12, 9))], 0.005)
-
-
-if __name__ == '__main__':
-    unittest.main()

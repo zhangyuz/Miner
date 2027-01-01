@@ -67,7 +67,3 @@ class HaltTest(unittest.TestCase):
                 halt_items(halt(reason='LULD Pause', date='12/24/2026'), changed)
         with self.assertRaisesRegex(ValueError, 'not a feed'):
             table(halt(), columns=COLUMNS.replace('Halt Date', 'Date'))
-
-
-if __name__ == '__main__':
-    unittest.main()

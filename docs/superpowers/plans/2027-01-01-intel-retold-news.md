@@ -15,6 +15,8 @@ Owner, 2027-01-01: "继续" (the next batch). Ordinary tier. The batch became sm
 The mail of 1 January 14:00 called an event told at 06:00 and 10:00 a new development. Its new fact (more lawsuits) was
 real, but headline and points told the old facts again. 14 real answers, 0.130 USD:
 
+The first column counts the points only, not the headlines.
+
 | instructions | that event: told facts again in the points | the close of 31 December called a mere detail |
 |---|---|---|
 | as they are | 2 of 3, and in the mail itself | 0 of 8 |

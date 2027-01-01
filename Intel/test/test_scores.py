@@ -114,7 +114,3 @@ class ReasonTest(unittest.TestCase):
         self.assertEqual(texts['disagreement'], '多空分歧大（看多 60%）')
         self.assertEqual(texts['diffusion_gain'], '向主流扩散（主流声音 50%）')
         self.assertEqual(texts['attn_accel'], '加速度仍在上升（+0.60）')
-
-
-if __name__ == '__main__':
-    unittest.main()

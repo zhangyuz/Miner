@@ -285,7 +285,3 @@ class DownloadTest(unittest.TestCase):
                              (FileNotFoundError, {'writes': False})):
             with self.subTest(given), self.assertRaises(error):
                 self.download(**given)
-
-
-if __name__ == '__main__':
-    unittest.main()

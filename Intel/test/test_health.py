@@ -1,5 +1,4 @@
 import os
-import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
@@ -153,7 +152,3 @@ class HealthTest(IntelDbTestCase):
         self.note([f'note {letter}' for letter in 'abcdefgh'])
         self.note(['one more'], minutes(5))
         self.assertEqual(len(self.mails), NOTES_MAILED_PER_STAGE_AND_DAY)
-
-
-if __name__ == '__main__':
-    unittest.main()

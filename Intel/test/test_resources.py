@@ -74,7 +74,3 @@ class ResourcesTest(unittest.TestCase):
         self.assertIsNot(first, small)
         self.assertIs(linker(NOW + res.LINKER_MAX_AGE), first)
         self.assertIsNot(linker(NOW + res.LINKER_MAX_AGE + timedelta(seconds=1)), first)
-
-
-if __name__ == '__main__':
-    unittest.main()

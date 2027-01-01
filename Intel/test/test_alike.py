@@ -44,7 +44,3 @@ class HeadlinesTest(unittest.TestCase):
 
     def test_with_nothing_told_no_line_is_alike(self):
         self.assertEqual(Headlines(Vectors()).compare([['油价涨'], ['停火']], [], 4).told, [[], []])
-
-
-if __name__ == '__main__':
-    unittest.main()

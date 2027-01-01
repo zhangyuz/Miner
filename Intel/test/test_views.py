@@ -4,7 +4,6 @@ import os
 import re
 import signal
 import threading
-import unittest
 from datetime import date, timedelta
 from unittest import mock
 
@@ -412,7 +411,3 @@ class ToldTest(ViewsTestCase):
             for thread in set(threading.enumerate()) - tests:
                 thread.join(60)
         self.assertLessEqual(len(client.requests), 1 + REQUESTS_AT_ONCE)
-
-
-if __name__ == '__main__':
-    unittest.main()

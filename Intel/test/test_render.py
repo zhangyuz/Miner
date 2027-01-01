@@ -118,7 +118,3 @@ class RenderTest(unittest.TestCase):
             for name in ('event', 'view', 'theme', 'video'):
                 self.assertEqual((len(re.findall(rf'{name}\d', text)), text.count(f'{name}要点')), (60, 240))
             self.assertEqual(text.count('https://event'), 60)
-
-
-if __name__ == '__main__':
-    unittest.main()

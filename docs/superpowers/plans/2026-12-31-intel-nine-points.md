@@ -16,11 +16,12 @@ Owner, 2026-12-31: "修复". Ordinary tier: mutation checks on the functions the
 
 ## What the trials with the real model showed (16 answers, 0.109 USD)
 
-- Point 3: events of several reports have a text or points, except where the headline holds all there is.
+- Point 3: events of several reports have a text or points, except where the headline holds all there is (one
+  event of 95 lacked its reason).
 - Point 8: the exports and the trade balance of Korea are one line in all three answers for the 20:00 mail of 31 December.
-- Point 9: the jobless claims were a detail once and "already told" twice. In the other mails that repeated a
-  headline the event had new facts below it. A first version turned a headline made of told words into a detail. The
-  review showed that it held back a whole night mail (31 December 05:05) and hid reversals, so it is gone.
+- Point 9: the jobless claims were a detail once and "already told" twice. Most other events with a repeated headline had
+  new facts below it, but not all (see the next batch). A first version turned a headline made of told words into a
+  detail. The review showed that it held back a whole night mail (31 December 05:05) and hid reversals, so it is gone.
 - A sentence for point 4 ("what was told last evening is the same event this morning") is gone too: with it one answer
   of three called the close of the day a detail of the close of the day before.
 - One answer of nine named told lines in `same` and had no events. Since `same` asks for the numbers of events only, none
@@ -28,5 +29,8 @@ Owner, 2026-12-31: "修复". Ordinary tier: mutation checks on the functions the
 
 ## For the next batch
 
+- A repeat can still be called a new development: Trump undecided on Iran, 31 December 17:00, in both
+  answers without the sentence on last evening and in none of the three with it. A wording that keeps both right is open.
+- Event numbers and # numbers share one range; only the instructions keep told lines out of `same`.
 - The text of a detail can repeat a fact of another told line (one of nine).
 - `says_nothing_new` is a comparison of words, so a point of a view that reverses a told one can be left out (views.py).

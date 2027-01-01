@@ -72,7 +72,7 @@ def _passes(cand: Candidate, cfg: ThemeCfg) -> bool:
 def find_candidates(cfg: ThemeCfg, stories: Sequence[Story], members: Mapping[str, Sequence[Item]],
                     vecs: Mapping[str, np.ndarray]) -> list[Candidate]:
     stories = [s for s in stories if s.story_id in vecs]
-    matrix = np.array([vecs[s.story_id] for s in stories])
+    matrix = np.array([vecs[s.story_id] for s in stories], dtype=np.float32)
     groups = topics(matrix, cfg.min_cluster_size, MIN_SAMPLES, cfg.min_cohesion, cfg.merge_threshold)
     rest = {*range(len(stories))}.difference(*groups)
     keywords = ctfidf([[_terms(members[stories[r].story_id]) for r in rows] for rows in (*groups, rest)],

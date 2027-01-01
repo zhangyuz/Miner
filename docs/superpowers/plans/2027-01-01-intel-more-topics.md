@@ -16,15 +16,17 @@ Owner, 2027-01-01: "继续开发下一批". Ordinary tier. Measured on the real 
   | cohesive branches | 22, one of them a mix of 35 stories |
   | cohesive branches with one topic (the same for a `merge_threshold` of 0.7, 0.8 and 0.9) | 25 |
 
-  All stories of the week are read. 3,680 take 0.3 s; the bound of 10,000 (0.7 s, 950 MB) protects the memory.
+  All stories of the week are read that the judge is through with. 3,680 take 0.3 s; the bound of 10,000 (0.7 s, 950 MB) protects the memory.
 - **Hourly mail.** 61 of 95 events with points had exactly the three allowed. The limit is gone; the instructions ask for one
-  point per development, each with a fact of its own. Without that sentence the model wrote a point per message (11 for the
-  close of 31 December, 11 for the car tariffs); with it none and 4.
+  point per development, each with a new fact. Without that sentence the model wrote a point per message (11 for the
+  close of 31 December, 11 for the car tariffs); with it none and 4, one of which still repeats another.
 - **First lines of a report.** Like words took out lines that the model had written as new. Each line now carries the same
   verdict as the events; words count only against told headlines that the model did not read.
 - **Judge of the themes.** A story it could not look at (out of reach, budget of the day spent) was filed without an answer.
-  It waits a day after its last post. The latest stories are judged first, so a queue never holds up the news of now.
-- Prompts may have 150,000 instead of 60,000 characters: the summary of a day reached 46,045, and the rest is cut silently.
+  It waits a day after its last post. A refusal or an unusable answer is no reason to wait: the same question would be
+  paid again every half hour. The latest stories are judged first, so a queue never holds up the news of now.
+- Prompts may have 150,000 instead of 60,000 characters: the summary of a day reached 46,045, and the reader is not told
+  of the rest, which is cut.
 - The tests are started by `run.sh` only; 58 unused start blocks are gone.
 
 ## Cost

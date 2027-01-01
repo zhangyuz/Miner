@@ -19,6 +19,8 @@ class TopicsTest(unittest.TestCase):
         both = fan(0), fan(pi / 2)
         self.assertEqual(self.topics(*both), [[*range(6)], [*range(6, 12)]])
         self.assertEqual(self.topics(*both, same_topic=-0.1), [[*range(12)]])
+        mixed = [p for pair in zip(*both) for p in pair]
+        self.assertEqual(self.topics(mixed), [[*range(0, 12, 2)], [*range(1, 12, 2)]])
 
     def test_two_close_groups_are_one_topic(self):
         self.assertEqual(self.topics(fan(0), fan(0.3)), [[*range(12)]])
@@ -38,5 +40,5 @@ class TopicsTest(unittest.TestCase):
     def test_small_groups_are_left_out(self):
         self.assertEqual(self.topics(fan(0), fan(pi / 2, n=4), min_cohesion=0.95), [[*range(6)]])
         self.assertEqual(self.topics(fan(0), fan(pi / 2, n=4), min_size=4), [[*range(6)], [*range(6, 10)]])
-        self.assertEqual(self.topics(fan(0, n=4)), [])
+        self.assertEqual((self.topics(fan(0, n=4)), self.topics(fan(0, n=5))), ([], [[*range(5)]]))
         self.assertEqual(topics(np.zeros((0, 2)), 5, 3, 0.6, 0.9), [])

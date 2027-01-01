@@ -312,7 +312,7 @@ class NarrativeTest(unittest.TestCase):
     def test_an_answer_out_of_line_does_no_harm(self):
         long = [top_line(word * 999, '长' * 999) for word in '甲乙丙丁戊己庚辛壬']
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
-            'top': [top_line(' '), *long],
+            'top': [top_line(' '), *long[:2], *long],
             'entries': [entry(7, '无此条'), entry(1, '只有标题', ''), entry(2, '', '仍在涨')]}}]}})
         (top, _, events, *_), _ = retell('h', self.SECTIONS, [], client)
         self.assertEqual([(b.title, len(b.why)) for b in top.blocks], [(word * 59 + '…', 120) for word in '甲乙丙丁戊'[:MAX_TOP]])

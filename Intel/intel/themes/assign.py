@@ -28,7 +28,7 @@ MAX_SECONDARY = 2
 KEEP_MARGIN = 0.02
 JUDGE_STORIES = 6
 JUDGE_THEMES = 3
-JUDGE_WAIT = timedelta(hours=6)
+JUDGE_WAIT = timedelta(days=1)
 JUDGE_ITEMS_PER_STORY = 2
 JUDGE_ITEM_CHARS = 200
 JUDGE_THEME_CHARS = 160
@@ -36,7 +36,7 @@ PURPOSE = 'theme_assign'
 
 REBUILD_NOTE = 'assign: vector rebuild in progress; assignment skipped'
 NO_VECTOR_NOTE = 'assign: stories without item vectors (unassigned pool)'
-JUDGE_DOWN_NOTE = 'assign: LLM judge unavailable; ambiguous stories keep their themes or stay unassigned'
+JUDGE_DOWN_NOTE = 'assign: LLM judge unavailable; ambiguous stories wait for a day'
 
 _WS = re.compile(r'\s+')
 
@@ -152,11 +152,11 @@ def run_assign_round(db: Database, settings: IntelSettings, store: VectorStore, 
     if len(vecs) < len(stories):
         result.skip(NO_VECTOR_NOTE)
     unsure = [choice for choice in choices if choice.candidates]
-    if unsure:
-        if _judge(client, unsure[:JUDGE_STORIES], members):
-            result.waiting = [c.story.story_id for c in unsure[JUDGE_STORIES:] if now - c.story.first_seen < JUDGE_WAIT]
-        else:
-            result.skip(JUDGE_DOWN_NOTE)
+    judged = not unsure or _judge(client, unsure[:JUDGE_STORIES], members)
+    if not judged:
+        result.skip(JUDGE_DOWN_NOTE)
+    result.waiting = [c.story.story_id for c in unsure[JUDGE_STORIES if judged else 0:]
+                      if now - c.story.last_seen < JUDGE_WAIT]
     touched: set[str | None] = set()
     for choice in choices:
         story = choice.story

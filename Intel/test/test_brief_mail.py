@@ -12,7 +12,7 @@ from intel.contracts import Alert, AlertKind, AlertUpdate, Brief, RoundResult, X
 from intel.deliver.brief import collect, told_before
 from intel.deliver.brief_mail import NARRATIVE_NOTE, OUTSIDE_WINDOW_NOTE, run_brief, window_start
 from intel.deliver.mailing import CLAIM_EXPIRES, NO_RECEIVERS_NOTE, SEND_FAILED
-from intel.deliver.narrative import MAX_TOP, retell
+from intel.deliver.narrative import MAX_TOP, TOLD_CHARS, retell
 from intel.deliver.render import Block, Link, Section
 from intel.deliver.told import line_of
 from intel.llm.ask import PROMPT_CHARS
@@ -46,8 +46,10 @@ class CollectTest(IntelDbTestCase):
     def sections(self, start=OPEN, end=CLOSE) -> dict[str, tuple[Block, ...]]:
         return {s.heading: s.blocks for s in collect(self.db, DEFAULTS, told_before(self.db, start, end), start, end)}
 
-    def titles(self, heading: str, **window) -> list[str]:
-        return [b.title for b in self.sections(**window)[heading]]
+    def titles(self, heading: str, start=OPEN, end=CLOSE) -> list[str]:
+        told = told_before(self.db, start, end)
+        sections, _ = retell('h', collect(self.db, DEFAULTS, told, start, end), told.headlines, brief_llm(available=False))
+        return [b.title for s in sections if s.heading == heading for b in s.blocks]
 
     def test_the_events_of_the_window_by_their_heat_with_one_post_per_author(self):
         save_items(self.db, [
@@ -117,6 +119,7 @@ class CollectTest(IntelDbTestCase):
                 insert_new(self.db, [mailed('d', at, kind, **told, **fields)])
                 titles = self.titles('热门事件')
                 self.assertEqual((len(titles), '布伦特原油收于90美元' in titles), (listed, True))
+                self.assertEqual(len(self.sections()['热门事件']), 3)
 
     def test_a_report_read_late_makes_no_event_of_the_brief_hotter(self):
         self.hot('降息')
@@ -248,12 +251,25 @@ class NarrativeTest(unittest.TestCase):
 
     def test_what_was_told_is_no_headline_again(self):
         told = [Block('核电升温'), Block('金价大跌', tickers=('GLD',)), Block('短标题')]
-        events = Section('热门事件', (replace(self.SECTIONS[1].blocks[0], ref='st_1'), Block('银价新高', ref='st_2')),
-                         numbered=True)
+        events = Section('热门事件', (replace(self.SECTIONS[1].blocks[0], ref='st_1'), Block('银价新高', ref='st_2'),
+                                  Block('金价再度大跌', ref='st_3')), numbered=True)
         client = brief_llm()
         sections, problem = retell('盘前简报', [self.SECTIONS[0], events], told, client)
-        self.assertEqual(client.requests[0][1].splitlines()[-1], '已经发过的：核电升温；金价大跌；短标题')
-        self.assertEqual(([[b.title for b in s.blocks] for s in sections], problem), ([[], ['银价新高']], ''))
+        self.assertEqual(client.requests[0][1].splitlines()[-1], '已经发过的：金价大跌；核电升温；短标题')
+        self.assertEqual(([[b.title for b in s.blocks] for s in sections], problem), ([[], ['短标题', '银价新高']], ''))
+
+    def test_what_was_told_in_like_words_reaches_the_model_however_long_the_list(self):
+        client = brief_llm()
+        retell('h', self.SECTIONS, [*(Block(f'{n}号旧闻') for n in range(TOLD_CHARS)), Block('金价创新高')], client)
+        self.assertIn('\n已经发过的：金价创新高；0号旧闻；1号旧闻；', client.requests[0][1])
+
+    def test_a_new_event_told_only_beyond_the_list_is_left_out(self):
+        told = [*(Block(f'{n}号旧闻') for n in range(TOLD_CHARS)), Block('短标题')]
+        events = Section('热门事件', (replace(self.SECTIONS[1].blocks[0], ref='st_1'),), numbered=True)
+        for news, shown in (('新事件', []), ('新进展', ['短标题'])):
+            answer = {'top': [], 'entries': [entry(1, '短标题', news=news)]}
+            (section,), _ = retell('h', [events], told, FakeLLM({'generate': {'brief': [{'match': '', 'output': answer}]}}))
+            self.assertEqual([b.title for b in section.blocks], shown, news)
 
     def test_an_event_that_was_told_in_other_words_is_left_out(self):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {
@@ -318,7 +334,7 @@ class NarrativeTest(unittest.TestCase):
         blank = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': []}}]}})
         for client, reason in ((brief_llm(available=False), '^unavailable: '), (brief_llm(refuse=['brief']), '^refused: '),
                                (blank, '^empty answer$'), (Broken(), "^failed: RuntimeError.'sdk bug'")):
-            sections, problem = retell('h', self.SECTIONS, [], client)
+            sections, problem = retell('h', self.SECTIONS, [Block('金价新高')], client)
             self.assertEqual(sections, self.SECTIONS)
             self.assertRegex(problem, reason)
 

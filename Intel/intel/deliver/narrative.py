@@ -3,12 +3,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import replace
-from itertools import count
+from functools import partial
+from itertools import accumulate, count
 
 from pydantic import Field
 
 from intel.deliver.render import HEADLINE_CHARS, LINE_CHARS, Block, Section, cut, named_cells, tickers_line
-from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, TOP_NEWS, News, fresh, of_subject
+from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, TOP_NEWS, News, fresh, likely_first, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 
@@ -65,6 +66,12 @@ def _fact_line(section: Section, block: Block, number: int) -> str:
     return line + (f'：{"；".join(facts)}' if facts else '')
 
 
+def _read_and_unread(told: Sequence[Block], sections: Sequence[Section]) -> tuple[list[Block], list[Block]]:
+    likely = likely_first(told, [b for s in sections if s.numbered for b in s.blocks])
+    read = sum(length <= TOLD_CHARS for length in accumulate(len(b.title) + 1 for b in likely))
+    return likely[:read], likely[read:]
+
+
 def _facts(heading: str, sections: Sequence[Section], told: Sequence[Block]) -> str:
     lines, numbers = [heading], count(1)
     for section in sections:
@@ -72,18 +79,18 @@ def _facts(heading: str, sections: Sequence[Section], told: Sequence[Block]) -> 
             lines.append(f'{section.heading}：')
             lines += [_fact_line(section, b, next(numbers) if section.numbered else 0) for b in section.blocks]
     if told:
-        lines.append(cut(f'已经发过的：{"；".join(b.title.strip() for b in told)}', TOLD_CHARS))
+        lines.append(f'已经发过的：{"；".join(b.title.strip() for b in told)}')
     return '\n'.join(lines)
 
 
-def _retold(block: Block, line: EntryLine | None) -> Block | None:
+def _retold(block: Block, line: EntryLine | None, told: Sequence[Block], unread: Sequence[Block]) -> Block | None:
     if line is None:
-        return block
-    if line.news.repeated and block.ref:
-        return None
-    return replace(block, title=cut(line.headline_zh, HEADLINE_CHARS) or block.title,
-                   tickers=of_subject(line.tickers, block.tickers), why=cut(line.line_zh, LINE_CHARS) or block.why,
-                   points=() if line.line_zh.strip() else block.points)
+        return block if not block.ref or fresh([block], told) else None
+    retold = replace(block, title=cut(line.headline_zh, HEADLINE_CHARS) or block.title,
+                     tickers=of_subject(line.tickers, block.tickers), why=cut(line.line_zh, LINE_CHARS) or block.why,
+                     points=() if line.line_zh.strip() else block.points)
+    told_before = line.news.repeated or line.news is News.EVENT and not fresh([retold], unread)
+    return None if block.ref and told_before else retold
 
 
 def _top(answer: BriefOut) -> list[Block]:
@@ -99,14 +106,11 @@ def _by_number(answer: BriefOut) -> dict[int, EntryLine]:
     return lines
 
 
-def _with_lines(sections: Sequence[Section], lines: dict[int, EntryLine]) -> list[Section]:
-    numbers = count(1)
-    return [replace(s, blocks=tuple(filter(None, (_retold(b, lines.get(next(numbers))) for b in s.blocks))))
+def _with_lines(sections: Sequence[Section], lines: dict[int, EntryLine], told: Sequence[Block],
+                unread: Sequence[Block]) -> list[Section]:
+    numbers, retold = count(1), partial(_retold, told=told, unread=unread)
+    return [replace(s, blocks=tuple(filter(None, (retold(b, lines.get(next(numbers))) for b in s.blocks))))
             if s.numbered else s for s in sections]
-
-
-def _of_events(section: Section) -> bool:
-    return any(b.ref for b in section.blocks)
 
 
 def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
@@ -114,9 +118,10 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
     """The sections with short headlines, and why there are none although there is news."""
     if not any(s.numbered and s.blocks for s in sections):
         return list(sections), ''
-    asked = ask(client, 'brief', BriefOut, _facts(heading, sections, told), SYSTEM)
+    read, unread = _read_and_unread(told, sections)
+    asked = ask(client, 'brief', BriefOut, _facts(heading, sections, read), SYSTEM)
     top, lines = (_top(asked.value), _by_number(asked.value)) if asked.value else ([], {})
-    shown = [replace(s, blocks=fresh(s.blocks, told)) if _of_events(s) else s for s in _with_lines(sections, lines)]
     news = fresh(top, told)[:MAX_TOP]
     problem = '' if top or lines else asked.problem or 'empty answer'
-    return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], problem
+    first = [Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []
+    return [*first, *_with_lines(sections, lines, told, unread)], problem

@@ -33,6 +33,7 @@ MAX_EARLIER = 3
 MAX_ALIKE = 5
 TOLD_CHARS = 40_000
 MAX_ASKED = 100
+TIMES_ASKED = 2
 MAX_LINE_TICKERS = 4
 
 
@@ -67,7 +68,7 @@ same：先逐组比较意思接近的事件，每一组都要判断，再比较�
 不写 # 后面的编号：同一件事和它的后续，\
 同一篇报道或同一次讲话里的几个事实，同一次公布的数据（例如一国同一个月的出口和贸易顺差），同一项决定的公告、内容和生效时间，同一个市场同一时段的行情，\
 例如标普、道指和纳指各自的收盘。只是主题相近的不算，例如两家公司的财报，两艘船先后遇袭，东京和悉尼的股市，\
-各国对同一件事的表态。没有就是空列表。
+各国对同一件事的表态。每组至少两个编号，没有这样的组就是空列表。
 
 events：每个编号都要出现，而且只出现一次。
 - numbers：这一条包含的编号；same 里的一组写成一条。
@@ -78,7 +79,7 @@ events：每个编号都要出现，而且只出现一次。
 - headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。补充细节和已说过的也要写，\
 写最新一条消息里最关键的事实。
 - {SUBJECT_RULE}
-- text_zh：有几条消息的事件用一句不超过 60 字的话补充标题里没有的事实；补充细节的事件写 # 行里没有的细节，\
+- text_zh：有几条消息的事件用一句不超过 60 字的话补充标题里没有的事实；补充细节的事件写各个 # 行里都没有的细节，\
 只有一条消息时也写。没有可补充的，以及其他只有一条消息的事件，留空字符串。
 - points_zh：几条消息里有几个先后进展的事件，写 2 到 {MAX_POINTS} 条，每条以消息的时间开头，例如\
 “10:21 参联会主席称……”，不超过 50 字，按时间先后排列，这时 text_zh 留空；其他事件为空列表。
@@ -204,8 +205,13 @@ def _in_groups(headlines: Headlines, events: Sequence[HotEvent], told: Sequence[
     return [[Asked(next(number), events[n], alike.told[n]) for n in group] for group in alike.groups]
 
 
+def _told_number(place: int) -> int:
+    return MAX_ASKED + 1 + place
+
+
 def _request(groups: Sequence[Sequence[Asked]], told: Mapping[int, ToldLine], now: datetime) -> str:
-    numbered = {place: f'#{place + 1} {clock_et(line.at, now)} {as_text(line.text)}' for place, line in told.items()}
+    numbered = {place: f'#{_told_number(place)} {clock_et(line.at, now)} {as_text(line.text)}'
+                for place, line in told.items()}
     before = [] if any(a.told for a in chain(*groups)) else ['已经发过的：', *(numbered.values() or ['无']), '']
     news = []
     for group in groups:
@@ -223,23 +229,29 @@ def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
     return same
 
 
-def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[ToldLine],
-             older_lines: int, now: datetime) -> list[Entry]:
-    groups = _in_groups(headlines, events, told, older_lines)
-    asked = list(chain(*groups))
-    read = {place: told[place] for place in set(chain.from_iterable(a.told for a in asked)) or _latest(told)}
-    answer = ask(client, 'digest', HourOut, _request(groups, read, now), SYSTEM).value
-    if not answer:
-        return []
-    told_by = {place + 1: headline_of(line.text) for place, line in read.items()}
-    left, entries = {a.number: a.event for a in asked}, []
+def _taken(answer: HourOut, left: dict[int, HotEvent], told_by: Mapping[int, str]) -> Iterator[Entry]:
     same = _united(left.keys() & numbers for numbers in answer.same)
     for line in sorted(answer.events, key=lambda e: e.news.repeated):
         named = left.keys() & line.numbers
         if named:
             report = joined([left[n] for n in named]).new[-1]
             merged = [left.pop(n) for n in sorted(left.keys() & named.union(*(same.get(n, ()) for n in named)))]
-            entries.append(_written(line, joined(merged), report, told_by.get(line.told_line, '')))
+            yield _written(line, joined(merged), report, told_by.get(line.told_line, ''))
+
+
+def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent], told: Sequence[ToldLine],
+             older_lines: int, now: datetime) -> list[Entry]:
+    groups = _in_groups(headlines, events, told, older_lines)
+    asked = list(chain(*groups))
+    read = {place: told[place] for place in set(chain.from_iterable(a.told for a in asked)) or _latest(told)}
+    told_by = {_told_number(place): headline_of(line.text) for place, line in read.items()}
+    left, entries = {a.number: a.event for a in asked}, []
+    for _ in range(TIMES_ASKED):
+        open_groups = [still for group in groups if (still := [a for a in group if a.number in left])]
+        answer = open_groups and ask(client, 'digest', HourOut, _request(open_groups, read, now), SYSTEM).value
+        if not answer:
+            break
+        entries += _taken(answer, left, told_by)
     return entries and [*entries, *map(_as_annotated, left.values())]
 
 

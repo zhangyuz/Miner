@@ -22,7 +22,7 @@ news：把这一条和“已经发过的”比较，选一种：
   新事件：那里没有说过这件事。
   新进展：说过这件事，但有了那里没有的决定、行动、表态或结果，或者原来的数字变了；标题和内容只写新的事实。
   补充细节：说过这件事，只多了名称、数字、背景或解读。
-  已说过：说过这件事，只是换了说法或媒体，或者又多了几家报道。"""
+  已说过：说过这件事，没有多出任何事实，只是换了说法或媒体，又多了几家报道，或者重申原来的立场、仍然没有决定。"""
 SUBJECT_RULE = """\
 tickers：标题主角的代码，只能从这一条列出的代码里选；消息来源和顺带提到的公司不算，没有就为空列表。"""
 _AFTER_HEADLINE = '\t'
@@ -106,6 +106,10 @@ def block_of(line: str) -> Block:
 def _same_event(one: Block, other: Block) -> bool:
     of_other_companies = one.tickers and other.tickers and not set(one.tickers) & set(other.tickers)
     return not of_other_companies and repeats(one.title, [other.title], SAME_EVENT_OVERLAP)
+
+
+def likely_first(told: Sequence[Block], blocks: Sequence[Block]) -> list[Block]:
+    return sorted(told, key=lambda other: not any(_same_event(block, other) for block in blocks))
 
 
 def fresh(blocks: Iterable[Block], told: Sequence[Block]) -> tuple[Block, ...]:

@@ -264,12 +264,13 @@ class NarrativeTest(unittest.TestCase):
         self.assertIn('\n已经发过的：金价创新高；0号旧闻；1号旧闻；', client.requests[0][1])
 
     def test_a_new_event_told_only_beyond_the_list_is_left_out(self):
-        told = [*(Block(f'{n}号旧闻') for n in range(TOLD_CHARS)), Block('短标题')]
-        events = Section('热门事件', (replace(self.SECTIONS[1].blocks[0], ref='st_1'),), numbered=True)
-        for news, shown in (('新事件', []), ('新进展', ['短标题'])):
-            answer = {'top': [], 'entries': [entry(1, '短标题', news=news)]}
-            (section,), _ = retell('h', [events], told, FakeLLM({'generate': {'brief': [{'match': '', 'output': answer}]}}))
-            self.assertEqual([b.title for b in section.blocks], shown, news)
+        for title, said, retold, news, shown in (
+                ('二', '利率升至4.19%', '利率升至4.22%', '新事件', 0), ('二', '利率升至4.19%', '利率升至4.22%', '新进展', 1),
+                ('SOFR rises to 4.22%', 'SOFR利率升至4.19%', 'SOFR利率升至4.22%', '新事件', 1)):
+            told = [*(Block(f'{n}号旧闻') for n in range(TOLD_CHARS)), Block(said)]
+            client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': [entry(1, retold, news=news)]}}]}})
+            (section,), _ = retell('h', [Section('s', (Block(title, ref='st_1'),), numbered=True)], told, client)
+            self.assertEqual([b.title for b in section.blocks], [retold] * shown, (title, news))
 
     def test_an_event_that_was_told_in_other_words_is_left_out(self):
         client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {

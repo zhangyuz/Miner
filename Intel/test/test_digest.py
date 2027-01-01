@@ -16,7 +16,7 @@ from intel.deliver.mailing import SEND_FAILED
 from intel.deliver.render import Block, Link, Section, render
 from intel.deliver.summary import NO_SUMMARY_NOTE
 from intel.deliver.told import DAY_SUMMARY, HOT_EVENTS, TOP_NEWS, block_of
-from intel.llm.claude import MAX_TOKENS
+from intel.llm.claude import EFFORT, MAX_TOKENS, TIMEOUT_S
 from intel.originals import Reach
 from intel.process.alike import Headlines
 from intel.sources import PUBLISHER_OF
@@ -31,7 +31,7 @@ NOW = datetime(2026, 12, 9, 19)
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
-MOST_TOKENS_AN_EVENT_TOOK = 533
+BUSIEST_MAIL_S, BUSIEST_DAY_USD, TOKENS_AN_EVENT = 164, 0.23, 533
 GMAIL_CLIPS_ABOVE_BYTES = 102_000
 ME, OTHER = 'me@example.com', 'second@example.com'
 
@@ -376,6 +376,12 @@ class WhatTest(DigestTestCase):
         self.assertLess(len(html.encode()), GMAIL_CLIPS_ABOVE_BYTES)
         self.assertEqual([n for n in range(1, 89) if f'第{n}号' not in html], [])
 
+    def test_the_busiest_mail_is_thought_over_and_has_room_to_double(self):
+        self.assertNotEqual(EFFORT['digest'], 'low')
+        self.assertGreaterEqual(TIMEOUT_S['digest'], 2 * BUSIEST_MAIL_S)
+        self.assertGreaterEqual(DEFAULTS.llm.daily_usd_caps.digest, 2 * BUSIEST_DAY_USD)
+        self.assertGreaterEqual(MAX_TOKENS['digest'], 2 * TOKENS_AN_EVENT * MAX_ASKED)
+
     def test_more_events_than_fit_in_one_request_are_asked_in_several(self):
         self.mailed()
         for n in range(MAX_ASKED + 5):
@@ -385,7 +391,6 @@ class WhatTest(DigestTestCase):
         prompts = [prompt for purpose, prompt in client.requests if purpose == 'digest']
         self.assertEqual([len(re.findall(r'^\d+\. ', p, re.MULTILINE)) for p in prompts], [MAX_ASKED, MAX_ASKED - 1, 5, 4])
         self.assertEqual(['改写过' in prompt for prompt in prompts], [False, False, True, True])
-        self.assertGreaterEqual(MAX_TOKENS['digest'] / MAX_ASKED, 2 * MOST_TOKENS_AN_EVENT_TOOK)
         self.assertNotIn('没问过', self.text())
         self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
         self.assertEqual([n for n in range(MAX_ASKED + 5) if f'第{n}号' not in self.text()], [0, MAX_ASKED])

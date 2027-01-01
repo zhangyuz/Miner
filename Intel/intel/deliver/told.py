@@ -11,7 +11,7 @@ from pymongo.database import Database
 from intel.contracts import Alert, AlertKind, Brief, ReportKind
 from intel.deliver.mailing import LOG_CHANNEL
 from intel.deliver.render import Block, tickers_line
-from intel.deliver.same_news import repeats
+from intel.deliver.same_news import likeness, repeats
 from intel.store import get
 
 DAY_SUMMARY, TOP_NEWS, HOT_EVENTS = '今日总结', '先看这', '热门事件'
@@ -109,7 +109,8 @@ def _same_event(one: Block, other: Block) -> bool:
 
 
 def likely_first(told: Sequence[Block], blocks: Sequence[Block]) -> list[Block]:
-    return sorted(told, key=lambda other: not any(_same_event(block, other) for block in blocks))
+    titles = [block.title for block in blocks]
+    return sorted(told, key=lambda other: likeness(other.title, titles), reverse=True)
 
 
 def fresh(blocks: Iterable[Block], told: Sequence[Block]) -> tuple[Block, ...]:

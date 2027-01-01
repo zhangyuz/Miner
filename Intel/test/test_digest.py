@@ -252,6 +252,13 @@ class WhatTest(DigestTestCase):
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
             '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:20 达成协议', '涨跌互现', '不涨']))
 
+    def test_the_cards_stand_in_order_of_heat(self):
+        self.mailed()
+        self.news('加息', *'abc')
+        self.news('停火', *'abcd')
+        self.run_round(llm(line('加息', 2, category='宏观'), line('停火', 1)))
+        self.assertEqual(re.findall('^- (加息|停火)$', self.text(), re.M), ['停火', '加息'])
+
     def test_news_that_was_read_late_has_a_place_of_its_own(self):
         self.mailed()
         story = self.news('刚发生', 'early', at=NOW - 50 * MINUTE)
@@ -315,18 +322,28 @@ class WhatTest(DigestTestCase):
         self.news('降雨', at=NOW - 8 * MINUTE)
         self.news('谷歌两款模型代码被盗。或影响股价。', 'c', at=NOW - 7 * MINUTE, story_id=breach, tickers=['GOOGL'],
                   url='https://x.example.com/2')
+        self.news('库存', at=NOW - 9 * MINUTE)
+        self.news('停火', at=NOW - 10 * MINUTE)
+        self.news('会谈', at=NOW - 11 * MINUTE)
+        self.news('天然气', at=NOW - 12 * MINUTE)
         insert_new(self.db, [Reach(item_id='x:3', read_at=NOW, likes=9, reposts=8, replies=1, quotes=1, views=7)])
         self.run_round(llm(line('两款模型代码被盗', 1, news='补充细节', tickers=['GOOGL'], text_zh='涉及两款'),
-                           line('地震了', 2, news='已说过', text_zh='地震'), line('下雨', 3, text_zh='大雨')))
+                           line('地震了', 2, news='已说过', text_zh='地震'), line('下雨', 3, text_zh='大雨'),
+                           line('油库存增加', 4, news='补充细节', text_zh='汽油减少'), line('停火', 5, news='补充细节'),
+                           line('会谈', 6, news='补充细节', category='地缘', text_zh='在多哈'),
+                           line('气价', 7, news='补充细节', text_zh='跌两成')))
         listed = self.text().split('【持续发酵 2】')[1].split('\n\n')[0]
         self.assertEqual(listed.splitlines()[1:], [
             '热门', '- 13:53 两款模型代码被盗：涉及两款 $GOOGL · 1 小时 3 家 · 赞 9 · 转 8 · 浏览 7'
             ' · X 用户 https://x.example.com/2',
             '升温', '- 13:55 地震了 · 1 小时 2 家 · X 用户'])
-        self.assertNotIn('暂无新进展', self.text())
+        self.assertIn('【补充细节 3】已报过，只多了细节\n地缘\n- 13:49 会谈：在多哈 · X 用户\n商品\n- 13:51 油库存增加：汽油减少'
+                      ' · X 用户\n- 13:48 气价：跌两成 · X 用户\n\n', self.text())
+        self.assertIn('暂无新进展：停火\n', self.text())
         self.assertIn(' · 1 个事件 · ', self.text())
         self.assertEqual(get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00').body.splitlines(),
-                         ['两款模型代码被盗 $GOOGL\t涉及两款', '地震了', '下雨\t大雨'])
+                         ['两款模型代码被盗 $GOOGL\t涉及两款', '地震了', '下雨\t大雨', '油库存增加\t汽油减少',
+                          '会谈\t在多哈', '气价\t跌两成'])
         self.assertIn('下雨：大雨 ·', self.text())
 
     def test_an_event_that_the_answer_leaves_out_is_added(self):

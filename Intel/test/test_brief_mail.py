@@ -69,7 +69,8 @@ class CollectTest(IntelDbTestCase):
             *(item(f'x:6{n}', 'f', f'far{n}', T + n * timedelta(hours=2), summary='两小时一家') for n in range(3))])
         first, second, third = self.sections()['热门事件']
         self.assertEqual([(b.title, b.meta) for b in (first, second, third)],
-                         [('甲摘要', '4 家报道'), ('美联储降息', '3 家报道'), ('两小时一家', '3 家报道')])
+                         [('甲摘要', '4 家报道 · 首发 10:00'), ('美联储降息', '3 家报道 · 首发 09:59'),
+                          ('两小时一家', '3 家报道 · 首发 10:00')])
         self.assertEqual(first.sources, (Link('Alice', 'https://x.com/alice/status/1'), Link('Carol'), Link('Erin')))
         self.assertEqual(first.points, ('同作者', 'carol text', '第三人的说法'))
         self.assertEqual([s.name for s in second.sources], ['Eve', 'Dan', 'feed'])
@@ -121,8 +122,10 @@ class CollectTest(IntelDbTestCase):
         self.hot('降息')
         save_items(self.db, [item('x:90', '2', 'who', summary='只有一家'), *(
             item(f'x:8{n}{who}', str(n), f'late{who}', T - 9 * HOUR, summary='旧闻', fetched_at=T, clustered_at=T)
-            for n in (1, 2) for who in range(3))])
-        self.assertEqual([(b.title, b.meta) for b in self.sections()['热门事件']], [('降息', '3 家报道')])
+            for n in (1, 2) for who in range(3)), *(
+            item(f'x:7{who}', '3', f'slow{who}', T - 72 * HOUR, summary='处理得晚', clustered_at=T) for who in range(2))])
+        self.assertEqual([(b.title, b.meta) for b in self.sections()['热门事件']],
+                         [('降息', '3 家报道 · 首发 01:00'), ('处理得晚', '2 家报道 · 首发 12-06 10:00')])
 
     def test_an_hourly_mail_told_everything_that_was_known_by_then(self):
         self.hot('降息', '停火')

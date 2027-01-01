@@ -125,6 +125,12 @@ class GenerateTest(ClaudeTestCase):
             got = self.generate()
             self.assertEqual((got.outcome, got.value, self.booked()[0].calls), (outcome, None, n))
 
+    def test_an_answer_that_did_not_end_by_itself_is_not_used(self):
+        self.create.return_value = reply(VERDICT)
+        self.create.return_value.stop_reason = 'schema_enforcement_failed'
+        got = self.generate()
+        self.assertEqual((got.outcome, got.value, got.error), (FAILED, None, 'stop_reason schema_enforcement_failed'))
+
     def test_a_fallback_is_booked_for_each_model(self):
         parts = [{'type': 'message', 'model': OPUS, **tokens(1000, 100)},
                  {'type': 'fallback_message', 'model': FALLBACK, **tokens(1200, 300)}]

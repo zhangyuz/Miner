@@ -14,7 +14,7 @@ from intel.evaluate.forward import MAX_GRADE_AGE_DAYS
 from intel.deliver.desks import STANCE_ZH
 from intel.deliver.heat import HotEvent, hot_events, outlets
 from intel.deliver.posts import distinct, item_text, posts_title, shared_tickers, story_title
-from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, cut
+from intel.deliver.render import NAME_CHARS, TEXT_CHARS, TITLE_CHARS, Block, Link, Section, clock_et, cut
 from intel.deliver.told import HOT_EVENTS, NEWS_MAILS, block_of, fresh, mailed, told_briefs, told_lines
 from intel.market_time import new_york, trading_day
 from intel.process.stories import story_items
@@ -57,7 +57,8 @@ def _event_block(db: Database, event: HotEvent) -> Block:
     title, names = posts_title(items), author_names(db, items)
     writers = distinct(items, lambda i: '')[:ITEMS_PER_STORY]
     statements = distinct(items, item_text, said=[title])[:ITEMS_PER_STORY]
-    return Block(title, meta=f'{outlets(items)} 家报道', tickers=shared_tickers(items), ref=story_id,
+    meta = f'{outlets(items)} 家报道 · 首发 {clock_et(event.first, event.now)}'
+    return Block(title, meta=meta, tickers=shared_tickers(items), ref=story_id,
                  sources=tuple(Link(names[i.item_id], i.url) for i in writers),
                  points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements))
 

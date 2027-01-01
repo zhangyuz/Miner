@@ -19,9 +19,10 @@ class PricingTest(unittest.TestCase):
         self.assertAlmostEqual(quota.cost_usd('claude-opus-5-5', usage), 29.2)
         self.assertAlmostEqual(quota.cost_usd(HAIKU, usage), 0.735)
 
-    def test_unpriced_model_priced_at_most_expensive(self):
+    def test_a_model_without_a_price_costs_as_much_as_the_dearest(self):
         usage = TokenUsage(input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION)
-        self.assertAlmostEqual(quota.cost_usd('claude-opus-4-8', usage), 24.4)
+        for model in ('claude-opus-5', 'claude-opus-4-8', 'without a price'):
+            self.assertAlmostEqual(quota.cost_usd(model, usage), 30.5)
 
 
 class LedgerTest(IntelDbTestCase):

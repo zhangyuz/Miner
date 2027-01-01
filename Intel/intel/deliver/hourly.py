@@ -60,11 +60,12 @@ SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单里每个事件一行：编号，报道的家数，\
 涉及的股票代码，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件在上一封邮件以前的消息，也算说过的。\
 “已经发过的”是前面的邮件写过的事，以 # 和编号开头，再是那封邮件的时间；与每个事件意思最接近的几行就列在它的下面。\
-消息的时间和 # 后面邮件的时间，前面没有日期的是今天；# 行正文里的时间都早于那封邮件。\
+消息的时间和 # 后面邮件的时间，前面没有日期的是今天。# 行里消息的时间都早于那封邮件。\
 意思接近的事件排在一起，前面写着“以下几个意思接近”。
 
-same：先逐组比较意思接近的事件，每一组都要判断，把说同一件事的编号写成一组：同一件事和它的后续，\
-同一篇报道或同一次讲话里的几个事实，同一次公布的数据，同一项决定的公告、内容和生效时间，同一个市场同一时段的行情，\
+same：先逐组比较意思接近的事件，每一组都要判断，再比较清单里的其他事件，把说同一件事的事件编号写成一组，\
+不写 # 后面的编号：同一件事和它的后续，\
+同一篇报道或同一次讲话里的几个事实，同一次公布的数据（例如一国同一个月的出口和贸易顺差），同一项决定的公告、内容和生效时间，同一个市场同一时段的行情，\
 例如标普、道指和纳指各自的收盘。只是主题相近的不算，例如两家公司的财报，两艘船先后遇袭，东京和悉尼的股市，\
 各国对同一件事的表态。没有就是空列表。
 
@@ -77,9 +78,9 @@ events：每个编号都要出现，而且只出现一次。
 - headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。补充细节和已说过的也要写，\
 写最新一条消息里最关键的事实。
 - {SUBJECT_RULE}
-- text_zh：合计两家以上报道的事件用一句不超过 60 字的话补充标题里没有的事实；没有可补充的，或者只有一家报道时，\
-留空字符串。
-- points_zh：合计两家以上报道、而且有几个先后进展的事件，写 2 到 {MAX_POINTS} 条，每条以消息的时间开头，例如\
+- text_zh：有几条消息的事件用一句不超过 60 字的话补充标题里没有的事实；补充细节的事件写 # 行里没有的细节，\
+只有一条消息时也写。没有可补充的，以及其他只有一条消息的事件，留空字符串。
+- points_zh：几条消息里有几个先后进展的事件，写 2 到 {MAX_POINTS} 条，每条以消息的时间开头，例如\
 “10:21 参联会主席称……”，不超过 50 字，按时间先后排列，这时 text_zh 留空；其他事件为空列表。
 
 标题、text_zh 和 points_zh 只写各条新消息里的事实；“之前”和 # 开头的行只用来比较，里面的数字和时间不要写进来。\
@@ -132,8 +133,12 @@ class Entry:
         return '\t'.join([self.news or '', self.headline, self.told_by])
 
     @property
+    def still_hot(self) -> bool:
+        return self.repeated and self.event.level is not Level.LOW
+
+    @property
     def shown(self) -> bool:
-        return not self.repeated or self.event.level is not Level.LOW
+        return not self.repeated or self.still_hot or bool(self.text or self.points)
 
     @property
     def told(self) -> str:
@@ -292,17 +297,20 @@ def _late_line(entry: Entry, names: Mapping[str, str]) -> Block:
 
 
 def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[Section]:
-    news = [e for e in entries if not e.repeated]
-    cards = [(heading, note, tuple(_card(e, names) for e in news if e.event.level is level))
+    by_category = sorted(entries, key=lambda e: list(Category).index(e.category))
+    news = [e for e in by_category if not e.repeated]
+    cards = [(heading, note, tuple(_card(e, names) for e in entries
+                                  if e.event.level is level and not e.repeated))
              for level, heading, note in _CARDS]
-    by_category = sorted(news, key=lambda e: list(Category).index(e.category))
-    others = tuple(_full_line(e, names) for e in by_category if e.event.level is Level.LOW and not e.event.late)
-    late = tuple(_late_line(e, names) for e in by_category if e.event.late)
+    others = tuple(_full_line(e, names) for e in news if e.event.level is Level.LOW and not e.event.late)
+    late = tuple(_late_line(e, names) for e in news if e.event.late)
+    details = tuple(_full_line(e, names) for e in by_category if e.repeated and e.shown and not e.still_hot)
     still_hot = tuple(replace(_line(e, names), group=heading) for level, heading, _ in _CARDS for e in entries
-                      if e.event.level is level and e.repeated)
+                      if e.event.level is level and e.still_hot)
     return [*(Section(f'{heading} {len(blocks)}', blocks, note, cards=heading) for heading, note, blocks in cards),
             Section(f'其他新闻 {len(others)}', others, '一小时内只有 1 家报道，按类别', lines=True),
             Section(f'迟到的消息 {len(late)}', late, '发布两小时以后才读到，按类别', lines=True),
+            Section(f'补充细节 {len(details)}', details, '已报过，只多了细节', lines=True),
             Section(f'持续发酵 {len(still_hot)}', still_hot, f'已报过，仍有 {RISING_HEAT} 家以上在报道', lines=True)]
 
 

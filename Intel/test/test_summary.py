@@ -21,7 +21,7 @@ MIDNIGHT = datetime(2026, 12, 9, 5)
 NOW, LAST_TRY = datetime(2026, 12, 9, 22, 30), datetime(2026, 12, 10, 0, 0)
 SUMMARY = {'topics': [{'topic_zh': '宏观', 'points_zh': ['美联储紧急降息50基点', '十年期美债跌至4%']},
                       {'topic_zh': '芯片', 'points_zh': ['英伟达下跌']}]}
-BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股'}], 'entries': []}
+BRIEF = {'top': [{'headline_zh': '核电升温', 'effect_zh': '利好电力股', 'news': '新事件'}], 'entries': []}
 KINDS = {'x': 'tweet', 'rss': 'news', 'yt': 'video'}
 
 

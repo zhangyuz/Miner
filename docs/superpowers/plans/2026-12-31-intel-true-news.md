@@ -44,14 +44,15 @@ Risk: ordinary code. Mutation checks on the functions touched.
 
 ## Opus 5.6 (owner, 2026-12-31: compare for about 0.2 USD, and change over what is not worse)
 
-Same price as Opus 5.5. The same real requests, 0.22 USD:
+Same price as Opus 5.5. 0.22 USD for real requests: the stories were given to both versions, the other three jobs to 5.6
+alone, once each, and read beside what 5.5 had written in production:
 
 | job | result | model now |
 |---|---|---|
 | stories to themes | 12 of 12 judged the same by both | 5.6 |
-| name of a theme | the same narrative in other words | 5.6 |
+| name of a theme | the same conflict, named more narrowly; the rest stands in the description | 5.6 |
 | brief | what was told before is left out rightly; beside the mail of the morning, whose request was not quite the same | 5.6 |
-| summary of a video | no error, but shorter: the close of the day and three more facts are missing | stays on 5.5 |
+| summary of a video | no error, but shorter: VIX, sectors, gold, silver, bitcoin and oil of the day and three more facts are missing | stays on 5.5 |
 
 ## For the next batch
 
@@ -59,3 +60,6 @@ Same price as Opus 5.5. The same real requests, 0.22 USD:
 2. A new detail of a quiet event that was told before is not shown: the mail only names the event as told.
 3. An event of several reports by one outlet has neither text nor points, because the instructions ask for none.
 4. To watch in the first morning mails: whether an event of the evening before is told again because its line has another day.
+5. An answer that ends with `schema_enforcement_failed` is refused only because its text does not parse: name the reason.
+6. The instructions call every time inside a told line earlier than its mail; announced dates are later.
+7. The models a refused request falls back to (Opus 5 and 4.8) are booked one fifth too low.

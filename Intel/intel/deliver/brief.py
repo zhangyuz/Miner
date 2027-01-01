@@ -57,7 +57,7 @@ def _event_block(db: Database, event: HotEvent) -> Block:
     title, names = posts_title(items), author_names(db, items)
     writers = distinct(items, lambda i: '')[:ITEMS_PER_STORY]
     statements = distinct(items, item_text, said=[title])[:ITEMS_PER_STORY]
-    meta = f'{outlets(items)} 家报道 · 首发 {clock_et(items[0].published_at, event.now)}'
+    meta = f'{outlets(items)} 家报道 · 首发 {clock_et(event.first, event.now)}'
     return Block(title, meta=meta, tickers=shared_tickers(items), ref=story_id,
                  sources=tuple(Link(names[i.item_id], i.url) for i in writers),
                  points=tuple(cut(item_text(i), TEXT_CHARS) for i in statements))

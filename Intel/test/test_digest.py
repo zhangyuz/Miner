@@ -4,7 +4,6 @@ import os
 import re
 import unittest
 from datetime import datetime, timedelta
-from itertools import count
 from unittest import mock
 
 from celery.exceptions import SoftTimeLimitExceeded
@@ -53,7 +52,6 @@ class DigestTestCase(NewsTestCase):
         super().setUp()
         self.mailbox = mock.Mock(return_value=True)
         self.embedder = FakeEmbedder(4096)
-        self.headlines = (f'布油涨{percent}%' for percent in count(4))
 
     def news(self, said, *authors, at=NOW - 5 * MINUTE, **fields):
         return super().news(said, *authors, at=at, **fields)
@@ -68,7 +66,7 @@ class DigestTestCase(NewsTestCase):
                                       'sent_at': sent_at, **fields})])
 
     def run_round(self, client=None, now=NOW):
-        return run_digest_round(self.db, DEFAULTS, client or llm(line(next(self.headlines), 1)), Headlines(self.embedder), self.mailbox, now)
+        return run_digest_round(self.db, DEFAULTS, client or llm(), Headlines(self.embedder), self.mailbox, now)
 
     def verdicts(self, now) -> list[str]:
         return self.db.intel_alert.find_one({'created_at': now})['verdicts']
@@ -254,6 +252,13 @@ class WhatTest(DigestTestCase):
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
             '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:20 达成协议', '涨跌互现', '不涨']))
 
+    def test_the_cards_stand_in_order_of_heat(self):
+        self.mailed()
+        self.news('加息', *'abc')
+        self.news('停火', *'abcd')
+        self.run_round(llm(line('加息', 2, category='宏观'), line('停火', 1)))
+        self.assertEqual(re.findall('^- (加息|停火)$', self.text(), re.M), ['停火', '加息'])
+
     def test_news_that_was_read_late_has_a_place_of_its_own(self):
         self.mailed()
         story = self.news('刚发生', 'early', at=NOW - 50 * MINUTE)
@@ -280,7 +285,7 @@ class WhatTest(DigestTestCase):
         self.late_news('停电前后', hours=37, now=NOW - 3 * HOUR, list_ids=['1'])
         self.late_news('昨晚', hours=20, list_ids=['1'])
         self.news('看多铜', 'trader', at=NOW - 40 * HOUR, list_ids=['2'])
-        client = llm(line('停电', 1))
+        client = llm()
         self.assertEqual([news.split()[-1] for news in self.read(client)[1]], ['昨晚', '停电前后'])
         self.assertIn('views', [purpose for purpose, _ in client.requests])
         self.late_news('才处理到', hours=60, now=NOW + HOUR, list_ids=['1'])
@@ -319,20 +324,26 @@ class WhatTest(DigestTestCase):
                   url='https://x.example.com/2')
         self.news('库存', at=NOW - 9 * MINUTE)
         self.news('停火', at=NOW - 10 * MINUTE)
+        self.news('会谈', at=NOW - 11 * MINUTE)
+        self.news('天然气', at=NOW - 12 * MINUTE)
         insert_new(self.db, [Reach(item_id='x:3', read_at=NOW, likes=9, reposts=8, replies=1, quotes=1, views=7)])
         self.run_round(llm(line('两款模型代码被盗', 1, news='补充细节', tickers=['GOOGL'], text_zh='涉及两款'),
                            line('地震了', 2, news='已说过', text_zh='地震'), line('下雨', 3, text_zh='大雨'),
-                           line('油库存增加', 4, news='补充细节', text_zh='汽油减少'), line('停火', 5, news='补充细节')))
+                           line('油库存增加', 4, news='补充细节', text_zh='汽油减少'), line('停火', 5, news='补充细节'),
+                           line('会谈', 6, news='补充细节', category='地缘', text_zh='在多哈'),
+                           line('气价', 7, news='补充细节', text_zh='跌两成')))
         listed = self.text().split('【持续发酵 2】')[1].split('\n\n')[0]
         self.assertEqual(listed.splitlines()[1:], [
             '热门', '- 13:53 两款模型代码被盗：涉及两款 $GOOGL · 1 小时 3 家 · 赞 9 · 转 8 · 浏览 7'
             ' · X 用户 https://x.example.com/2',
             '升温', '- 13:55 地震了 · 1 小时 2 家 · X 用户'])
-        self.assertIn('【补充细节 1】已报过，只多了细节\n商品\n- 13:51 油库存增加：汽油减少 · X 用户\n\n', self.text())
+        self.assertIn('【补充细节 3】已报过，只多了细节\n地缘\n- 13:49 会谈：在多哈 · X 用户\n商品\n- 13:51 油库存增加：汽油减少'
+                      ' · X 用户\n- 13:48 气价：跌两成 · X 用户\n\n', self.text())
         self.assertIn('暂无新进展：停火\n', self.text())
         self.assertIn(' · 1 个事件 · ', self.text())
         self.assertEqual(get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00').body.splitlines(),
-                         ['两款模型代码被盗 $GOOGL\t涉及两款', '地震了', '下雨\t大雨', '油库存增加\t汽油减少'])
+                         ['两款模型代码被盗 $GOOGL\t涉及两款', '地震了', '下雨\t大雨', '油库存增加\t汽油减少',
+                          '会谈\t在多哈', '气价\t跌两成'])
         self.assertIn('下雨：大雨 ·', self.text())
 
     def test_an_event_that_the_answer_leaves_out_is_added(self):
@@ -377,8 +388,7 @@ class WhatTest(DigestTestCase):
         self.assertEqual(['改写过' in prompt for prompt in (first, second)], [False, True])
         self.assertGreaterEqual(MAX_TOKENS['digest'] / MAX_ASKED, 2 * MOST_TOKENS_AN_EVENT_TOOK)
         self.assertNotIn('没问过', self.text())
-        for shown in (f'【其他新闻 {MAX_ASKED + 4}】', '暂无新进展：改写过\n'):
-            self.assertIn(shown, self.text())
+        self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
         self.assertEqual([n for n in range(MAX_ASKED + 5) if f'第{n}号' not in self.text()], [0, MAX_ASKED])
 
     def test_of_too_much_told_text_the_latest_stays(self):
@@ -565,16 +575,6 @@ class WhatTest(DigestTestCase):
             mail = max(find(self.db, Alert, {}), key=lambda a: a.created_at)
             self.assertEqual((mail.status, mail.verdicts), (status, [f'{news}\t布油涨{n}%\t{before}']), told_line)
         self.assertEqual(mail.last_error, NOTHING)
-
-    def test_news_in_the_words_and_numbers_of_told_lines_is_none(self):
-        for n, (hours, headline, news) in enumerate((
-                (1, '初请降至1969年来最低，裁员降至57年低点', '补充细节'), (1, '初请降至1969年来最低，裁员降至58年低点', '新进展'),
-                (13, '初请降至1969年来最低，裁员降至57年低点', '新进展'), (1, '初请降至1969年来最低，股市大跌', '新进展'))):
-            now = NOW + n * 48 * HOUR
-            self.mailed(now - hours * HOUR, ref=f'd{n}', body='初请降至1969年来最低\n裁员降至57年来最低点')
-            self.news('初请 裁员', at=now - MINUTE)
-            self.run_round(llm(line(headline, 1, told_line=1, news='新进展')), now)
-            self.assertEqual(self.verdicts(now), [f'{news}\t{headline}\t初请降至1969年来最低'], headline)
 
     def test_a_point_with_the_time_of_no_new_report_was_told_before(self):
         self.mailed()

@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import StrEnum
 from itertools import accumulate, batched, chain, count
 
@@ -17,7 +17,6 @@ from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, SPREAD_WINDOW, 
 from intel.deliver.posts import item_text, reports_line, shared_tickers
 from intel.deliver.render import (HEADLINE_CHARS, LINE_CHARS, Block, Link, Section, clock_et, cut, number_zh,
                                   tickers_line)
-from intel.deliver.same_news import says_nothing_new
 from intel.deliver.told import (NEWS_RULE, SUBJECT_RULE, News, ToldLine, as_text, headline_of, line_of,
                                 of_subject)
 from intel.llm.ask import ask
@@ -33,7 +32,6 @@ EVENT_CHARS = 3000
 MAX_EARLIER = 3
 MAX_ALIKE = 5
 TOLD_CHARS = 40_000
-TOLD_LATELY = timedelta(hours=12)
 MAX_ASKED = 100
 MAX_LINE_TICKERS = 4
 
@@ -62,11 +60,11 @@ SYSTEM = f"""\
 你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单里每个事件一行：编号，报道的家数，\
 涉及的股票代码，再是各条新消息的美东时间和内容，最新的在前；“之前”是这个事件在上一封邮件以前的消息，也算说过的。\
 “已经发过的”是前面的邮件写过的事，以 # 和编号开头，再是那封邮件的时间；与每个事件意思最接近的几行就列在它的下面。\
-消息的时间和 # 后面邮件的时间，前面没有日期的是今天。# 后面是邮件发出的时间，不是事情发生的时间，所以昨晚报过的事\
-今早仍是同一件事；# 行里消息的时间都早于那封邮件。\
+消息的时间和 # 后面邮件的时间，前面没有日期的是今天。# 行里消息的时间都早于那封邮件。\
 意思接近的事件排在一起，前面写着“以下几个意思接近”。
 
-same：先逐组比较意思接近的事件，每一组都要判断，再看其他事件，把说同一件事的编号写成一组：同一件事和它的后续，\
+same：先逐组比较意思接近的事件，每一组都要判断，再比较清单里的其他事件，把说同一件事的事件编号写成一组，\
+不写 # 后面的编号：同一件事和它的后续，\
 同一篇报道或同一次讲话里的几个事实，同一次公布的数据（例如一国同一个月的出口和贸易顺差），同一项决定的公告、内容和生效时间，同一个市场同一时段的行情，\
 例如标普、道指和纳指各自的收盘。只是主题相近的不算，例如两家公司的财报，两艘船先后遇袭，东京和悉尼的股市，\
 各国对同一件事的表态。没有就是空列表。
@@ -75,7 +73,7 @@ events：每个编号都要出现，而且只出现一次。
 - numbers：这一条包含的编号；same 里的一组写成一条。
 - category：最合适的一类。
 - told_line：“已经发过的”里说同一件事的那一行的编号。逐行和这个事件比较：换了语言、说法或媒体仍是同一件事；\
-只是主题相近，或者主角、市场、事情发生的日期不同的，是另一件事，例如东京和悉尼股市的收盘、昨天和今天的行情。没有就写 0。
+只是主题相近，或者主角、市场、日期不同的，是另一件事，例如东京和悉尼股市的收盘、昨天和今天的行情。没有就写 0。
 - {NEWS_RULE}
 - headline_zh：不超过 30 字的完整标题，写明主角、发生了什么和关键数字，单看标题就能明白。补充细节和已说过的也要写，\
 写最新一条消息里最关键的事实。
@@ -166,12 +164,11 @@ def _of_new_reports(points: Iterable[str], event: HotEvent) -> Iterator[str]:
     return (p for p in points if not (at := _POINT_TIME.match(p)) or at[0] in times)
 
 
-def _written(line: EventLine, event: HotEvent, report: Item, told_by: str, told_lately: str) -> Entry:
-    headline = cut(line.headline_zh, HEADLINE_CHARS) or _first_sentence(report, HEADLINE_CHARS)
-    news = News.DETAIL if not line.news.repeated and says_nothing_new(headline, [told_lately]) else line.news
-    entry = Entry(event, report, line.category, headline, of_subject(line.tickers, _listed(event)),
-                  news=news, told_by=told_by)
-    if news is News.TOLD:
+def _written(line: EventLine, event: HotEvent, report: Item, told_by: str) -> Entry:
+    entry = Entry(event, report, line.category,
+                  cut(line.headline_zh, HEADLINE_CHARS) or _first_sentence(report, HEADLINE_CHARS),
+                  of_subject(line.tickers, _listed(event)), news=line.news, told_by=told_by)
+    if line.news is News.TOLD:
         return entry
     points = tuple(filter(None, (cut(p, LINE_CHARS) for p in _of_new_reports(line.points_zh, event))))[:MAX_POINTS]
     return replace(entry, text=cut(line.text_zh, LINE_CHARS), points=points)
@@ -235,17 +232,15 @@ def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent]
     if not answer:
         return []
     told_by = {place + 1: headline_of(line.text) for place, line in read.items()}
-    left, entries = {a.number: a for a in asked}, []
+    left, entries = {a.number: a.event for a in asked}, []
     same = _united(left.keys() & numbers for numbers in answer.same)
     for line in sorted(answer.events, key=lambda e: e.news.repeated):
         named = left.keys() & line.numbers
         if named:
-            report = joined([left[n].event for n in named]).new[-1]
+            report = joined([left[n] for n in named]).new[-1]
             merged = [left.pop(n) for n in sorted(left.keys() & named.union(*(same.get(n, ()) for n in named)))]
-            lately = (told[place] for a in merged for place in a.told if now - told[place].at < TOLD_LATELY)
-            entries.append(_written(line, joined([a.event for a in merged]), report, told_by.get(line.told_line, ''),
-                                    '；'.join(line.text for line in lately)))
-    return entries and [*entries, *(_as_annotated(a.event) for a in left.values())]
+            entries.append(_written(line, joined(merged), report, told_by.get(line.told_line, '')))
+    return entries and [*entries, *map(_as_annotated, left.values())]
 
 
 def write_entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent],
@@ -302,13 +297,14 @@ def _late_line(entry: Entry, names: Mapping[str, str]) -> Block:
 
 
 def entry_sections(entries: Sequence[Entry], names: Mapping[str, str]) -> list[Section]:
-    news = [e for e in entries if not e.repeated]
-    cards = [(heading, note, tuple(_card(e, names) for e in news if e.event.level is level))
+    by_category = sorted(entries, key=lambda e: list(Category).index(e.category))
+    news = [e for e in by_category if not e.repeated]
+    cards = [(heading, note, tuple(_card(e, names) for e in entries
+                                  if e.event.level is level and not e.repeated))
              for level, heading, note in _CARDS]
-    by_category = sorted(news, key=lambda e: list(Category).index(e.category))
-    others = tuple(_full_line(e, names) for e in by_category if e.event.level is Level.LOW and not e.event.late)
-    late = tuple(_late_line(e, names) for e in by_category if e.event.late)
-    details = tuple(_full_line(e, names) for e in entries if e.repeated and e.shown and not e.still_hot)
+    others = tuple(_full_line(e, names) for e in news if e.event.level is Level.LOW and not e.event.late)
+    late = tuple(_late_line(e, names) for e in news if e.event.late)
+    details = tuple(_full_line(e, names) for e in by_category if e.repeated and e.shown and not e.still_hot)
     still_hot = tuple(replace(_line(e, names), group=heading) for level, heading, _ in _CARDS for e in entries
                       if e.event.level is level and e.still_hot)
     return [*(Section(f'{heading} {len(blocks)}', blocks, note, cards=heading) for heading, note, blocks in cards),

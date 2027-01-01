@@ -3,7 +3,7 @@
   estimate is booked, so that the daily caps keep binding.
 - A reply that is no message comes back as text, as None or without a usage, or raises a ``ValueError``.
 - Haiku rejects ``fallbacks``.
-- ``budget_tokens`` and disabled thinking are 400s on every model in use.
+- ``budget_tokens`` is a 400 on every model in use, disabled thinking on all but Haiku.
 """
 from __future__ import annotations
 

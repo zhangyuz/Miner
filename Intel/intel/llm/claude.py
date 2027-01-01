@@ -3,7 +3,7 @@
   estimate is booked, so that the daily caps keep binding.
 - A reply that is no message comes back as text, as None or without a usage, or raises a ``ValueError``.
 - Haiku rejects ``fallbacks``.
-- ``budget_tokens`` and disabled thinking are 400s on Haiku and Opus 5.5.
+- ``budget_tokens`` and disabled thinking are 400s on every model in use.
 """
 from __future__ import annotations
 
@@ -91,12 +91,12 @@ def _classify(message: Any, schema: type[T]) -> tuple[Outcome, T | None, str]:
     if stop == 'refusal':
         category = getattr(message.stop_details, 'category', None)
         return Outcome.REFUSED, None, f'refusal ({category or "uncategorised"})'
-    if stop in _TRUNCATED:
-        return Outcome.TRUNCATED, None, f'stop_reason {stop}'
+    if stop != 'end_turn':
+        return Outcome.TRUNCATED if stop in _TRUNCATED else Outcome.FAILED, None, f'stop_reason {stop}'
     try:
         return Outcome.OK, schema.model_validate_json(_final_text(message.content)), ''
     except ValidationError as exc:
-        return Outcome.FAILED, None, f'invalid output (stop_reason {stop}): {exc.error_count()} errors'
+        return Outcome.FAILED, None, f'invalid output: {exc.error_count()} errors'
 
 
 def _content(prompt: str, pictures: Sequence[Picture]) -> list[dict]:

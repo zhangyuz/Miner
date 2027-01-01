@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 from pymongo.database import Database
 
@@ -9,23 +10,28 @@ from intel.llm.base import TokenUsage
 from intel.market_time import trade_date
 from intel.store import find, increment
 
+
+class Price(NamedTuple):
+    given: float
+    written: float
+    cached: float
+
+
 PRICES_PER_MTOK = {
-    'claude-haiku-5-5': (0.10, 0.50),
-    'claude-sonnet-5-5': (2.0, 10.0),
-    'claude-opus-5-5': (4.0, 20.0),
-    'claude-opus-5-6': (4.0, 20.0),
+    'claude-haiku-5-5': Price(0.10, 0.50, 0.01),
+    'claude-opus-4-8': Price(5.0, 25.0, 0.50),
+    'claude-opus-5': Price(5.0, 25.0, 0.50),
+    'claude-opus-5-5': Price(4.0, 20.0, 0.20),
+    'claude-opus-5-6': Price(4.0, 20.0, 0.20),
 }
-CACHE_READ_MULTIPLIER = {'claude-haiku-5-5': 0.1, 'claude-sonnet-5-5': 0.05, 'claude-opus-5-5': 0.05,
-                         'claude-opus-5-6': 0.05}
 CACHE_WRITE_MULTIPLIER = 1.25
 RATE_LIMIT_BACKOFF_S = 60.0
 
 
 def cost_usd(model: str, usage: TokenUsage) -> float:
-    price_in, price_out = PRICES_PER_MTOK.get(model, max(PRICES_PER_MTOK.values()))
-    read_multiplier = CACHE_READ_MULTIPLIER.get(model, max(CACHE_READ_MULTIPLIER.values()))
-    return (price_in * (usage.input_tokens + CACHE_WRITE_MULTIPLIER * usage.cache_write_tokens
-                        + read_multiplier * usage.cache_read_tokens) + price_out * usage.output_tokens) / 1_000_000
+    price = PRICES_PER_MTOK.get(model, max(PRICES_PER_MTOK.values()))
+    return (price.given * (usage.input_tokens + CACHE_WRITE_MULTIPLIER * usage.cache_write_tokens)
+            + price.cached * usage.cache_read_tokens + price.written * usage.output_tokens) / 1_000_000
 
 
 def record(db: Database, purpose: str, model: str, usage: TokenUsage, *, calls: int, now: datetime,

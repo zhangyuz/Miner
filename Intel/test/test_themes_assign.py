@@ -160,4 +160,4 @@ class JudgeTest(AssignTestCase):
             self.assertEqual((result.pooled, result.waiting), ([sid(3)], [sid(2), sid(1)]))
             self.assertIsNone(self.get_story(2).assigned_at)
             result = self.run_round(client, NOW + JUDGE_WAIT)
-        self.assertEqual((result.pooled, result.waiting, client.calls), ([sid(2), sid(1)], [], 2))
+        self.assertEqual((result.pooled, result.waiting, result.saved, client.calls), ([sid(2), sid(1)], [], 2, 2))

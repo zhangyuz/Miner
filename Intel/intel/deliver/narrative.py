@@ -125,7 +125,8 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
     read, unread = _read_and_unread(told, sections)
     asked = ask(client, 'brief', BriefOut, _facts(heading, sections, read), SYSTEM)
     top, lines = (_top(asked.value), _by_number(asked.value)) if asked.value else ([], {})
-    news = tuple({block.title: block for news, block in top if not _told_before(news, block, unread)}.values())[:MAX_TOP]
+    untold = [block for news, block in top if not _told_before(news, block, unread)]
+    news = tuple({block.title: block for block in untold}.values())[:MAX_TOP]
     problem = '' if top or lines else asked.problem or 'empty answer'
     first = [Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []
     return [*first, *_with_lines(sections, lines, told, unread)], problem

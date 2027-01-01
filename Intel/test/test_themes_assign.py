@@ -135,15 +135,14 @@ class JudgeTest(AssignTestCase):
         self.run_round(client)
         self.assertEqual((self.themes_of(1)[0], client.calls), (tid(2), 0))
 
-    def test_the_stories_beyond_one_question_wait_a_day_after_their_last_post(self):
+    def test_the_latest_stories_are_judged_first_and_the_others_wait_a_day_after_their_last_post(self):
         for n in (1, 2, 3):
             self.story(n, self.band, minutes=n)
-        for n, days in ((3, 3), (1, 2)):
-            self.set_story(n, first_seen=NOW - days * JUDGE_WAIT)
+        self.set_story(1, first_seen=NOW - 2 * JUDGE_WAIT)
         client = judge(('S1', None))
         with mock.patch.object(assign_mod, 'JUDGE_STORIES', 1):
             result = self.run_round(client)
-            self.assertEqual((result.pooled, result.waiting), ([sid(3)], [sid(1), sid(2)]))
+            self.assertEqual((result.pooled, result.waiting), ([sid(3)], [sid(2), sid(1)]))
             self.assertIsNone(self.get_story(2).assigned_at)
             result = self.run_round(client, NOW + JUDGE_WAIT)
-        self.assertEqual((result.pooled, result.waiting, client.calls), ([sid(1), sid(2)], [], 2))
+        self.assertEqual((result.pooled, result.waiting, client.calls), ([sid(2), sid(1)], [], 2))

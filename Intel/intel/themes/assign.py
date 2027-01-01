@@ -144,7 +144,7 @@ def run_assign_round(db: Database, settings: IntelSettings, store: VectorStore, 
         result.skip(REBUILD_NOTE)
         return result
     stories = find(db, Story, {'merged_into': None, 'assigned_at': None},
-                   sort=[('first_seen', 1), ('story_id', 1)], limit=MAX_PER_ROUND)
+                   sort=[('last_seen', -1), ('story_id', 1)], limit=MAX_PER_ROUND)
     members = members_of(db, stories)
     vecs = story_vectors(members, read_item_vectors(store, members))
     choices = [_choose(db, settings.theme, store, story, vecs[story.story_id]) if story.story_id in vecs

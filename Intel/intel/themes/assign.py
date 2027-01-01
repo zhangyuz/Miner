@@ -13,7 +13,7 @@ from pymongo.database import Database
 from intel.config import IntelSettings
 from intel.config.defaults import ThemeCfg
 from intel.contracts import LIVE_THEMES, Item, RoundResult, Story, Theme, utcnow
-from intel.llm.base import Answer, LLMClient, escape_untrusted
+from intel.llm.base import MUST_WAIT, Answer, LLMClient, Outcome, escape_untrusted
 from intel.process.embed import rebuild_running
 from intel.store import find, set_fields, survivor
 from intel.store.vectors import VectorStore
@@ -36,7 +36,7 @@ PURPOSE = 'theme_assign'
 
 REBUILD_NOTE = 'assign: vector rebuild in progress; assignment skipped'
 NO_VECTOR_NOTE = 'assign: stories without item vectors (unassigned pool)'
-JUDGE_DOWN_NOTE = 'assign: LLM judge unavailable; ambiguous stories wait for a day'
+NOT_JUDGED_NOTE = 'assign: LLM judge {}; ambiguous stories not judged'
 
 _WS = re.compile(r'\s+')
 
@@ -122,19 +122,17 @@ def _choose(db: Database, cfg: ThemeCfg, store: VectorStore, story: Story, vec: 
     return _Choice(story, primary, others[:MAX_SECONDARY])
 
 
-def _judge(client: LLMClient, unsure: Sequence[_Choice], members: Mapping[str, Sequence[Item]]) -> bool:
-    if not client.available:
-        return False
+def _judge(client: LLMClient, unsure: Sequence[_Choice], members: Mapping[str, Sequence[Item]]) -> Outcome:
     asked = {f'S{n}': choice for n, choice in enumerate(unsure, 1)}
     got = client.generate(PURPOSE, ThemeJudgeOut, judge_prompt(asked, members), system=JUDGE_SYSTEM)
     if not got.ok:
         log.warning('theme judge %s (%s): %d ambiguous stories not judged', got.outcome, got.error, len(unsure))
-        return False
+        return got.outcome
     verdicts = {v.story.strip(): v.theme_id for v in got.value.verdicts}
     for label, choice in asked.items():
         allowed = {t.theme_id for t in choice.candidates}
         choice.primary = verdicts.get(label) if verdicts.get(label) in allowed else None
-    return True
+    return Outcome.OK
 
 
 def run_assign_round(db: Database, settings: IntelSettings, store: VectorStore, client: LLMClient,
@@ -152,10 +150,10 @@ def run_assign_round(db: Database, settings: IntelSettings, store: VectorStore, 
     if len(vecs) < len(stories):
         result.skip(NO_VECTOR_NOTE)
     unsure = [choice for choice in choices if choice.candidates]
-    judged = not unsure or _judge(client, unsure[:JUDGE_STORIES], members)
-    if not judged:
-        result.skip(JUDGE_DOWN_NOTE)
-    result.waiting = [c.story.story_id for c in unsure[JUDGE_STORIES if judged else 0:]
+    outcome = _judge(client, unsure[:JUDGE_STORIES], members) if unsure else Outcome.OK
+    if outcome is not Outcome.OK:
+        result.skip(NOT_JUDGED_NOTE.format(outcome))
+    result.waiting = [c.story.story_id for c in unsure[0 if outcome in MUST_WAIT else JUDGE_STORIES:]
                       if now - c.story.last_seen < JUDGE_WAIT]
     touched: set[str | None] = set()
     for choice in choices:

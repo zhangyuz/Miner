@@ -4,7 +4,7 @@ from unittest import mock
 from intel.config import DEFAULTS
 from intel.process.embed import claim_rebuild_lease
 from intel.themes import assign as assign_mod
-from intel.themes.assign import JUDGE_DOWN_NOTE, JUDGE_WAIT, NO_VECTOR_NOTE, REBUILD_NOTE, run_assign_round
+from intel.themes.assign import JUDGE_WAIT, NO_VECTOR_NOTE, NOT_JUDGED_NOTE, REBUILD_NOTE, run_assign_round
 
 from _fake_llm import FakeLLM
 from _index_kit import NOW, T0, IndexTestCase, at_cos, e, sid, tid, vec
@@ -119,14 +119,28 @@ class JudgeTest(AssignTestCase):
         self.story(1, self.band)
         self.story(2, self.band)
         self.set_story(2, primary_theme_id=tid(3))
-        for client in (judge(available=False), judge(rate_limit_after=0), judge(over_budget=['theme_assign'])):
+        for outcome, client in (('unavailable', judge(available=False)), ('rate_limited', judge(rate_limit_after=0)),
+                                ('over_budget', judge(over_budget=['theme_assign']))):
             for now, waiting in ((NOW, [sid(1), sid(2)]), (T0 + JUDGE_WAIT, [])):
-                with self.subTest(client=client, now=now):
+                with self.subTest(outcome, now=now):
                     self.db.intel_story.update_many({}, {'$set': {'assigned_at': None}})
                     result = self.run_round(client, now)
-                    self.assertEqual((result.skipped, result.waiting), ([JUDGE_DOWN_NOTE], waiting))
+                    self.assertEqual((result.skipped, result.waiting), ([NOT_JUDGED_NOTE.format(outcome)], waiting))
                     self.assertEqual((self.themes_of(1), self.themes_of(2)), ((None, []), (tid(3), [])))
                     self.assertEqual(self.get_story(1).assigned_at, None if waiting else now)
+
+    def test_stories_without_a_usable_answer_are_not_asked_about_again(self):
+        self.story(1, self.band, minutes=1)
+        self.story(2, self.band, minutes=2)
+        for outcome, kw in (('refused', {'refuse': ['theme_assign']}), ('truncated', {'truncate': ['theme_assign']}),
+                            ('no_answer', {'lost': ['[S1]']})):
+            self.db.intel_story.update_many({}, {'$set': {'assigned_at': None}})
+            client = judge(**kw)
+            for pooled, waiting in (([sid(2)], [sid(1)]), ([sid(1)], [])):
+                with self.subTest(outcome, pooled=pooled), mock.patch.object(assign_mod, 'JUDGE_STORIES', 1):
+                    result = self.run_round(client)
+                    self.assertEqual((result.pooled, result.waiting, result.skipped),
+                                     (pooled, waiting, [NOT_JUDGED_NOTE.format(outcome)]))
 
     def test_an_ambiguous_story_stays_in_a_theme_that_is_still_near(self):
         self.story(1, self.band)
@@ -138,7 +152,8 @@ class JudgeTest(AssignTestCase):
     def test_the_latest_stories_are_judged_first_and_the_others_wait_a_day_after_their_last_post(self):
         for n in (1, 2, 3):
             self.story(n, self.band, minutes=n)
-        self.set_story(1, first_seen=NOW - 2 * JUDGE_WAIT)
+        for n in (1, 3):
+            self.set_story(n, first_seen=NOW - 2 * JUDGE_WAIT)
         client = judge(('S1', None))
         with mock.patch.object(assign_mod, 'JUDGE_STORIES', 1):
             result = self.run_round(client)

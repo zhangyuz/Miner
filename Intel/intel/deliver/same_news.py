@@ -12,10 +12,15 @@ def _words(text: str) -> set[str]:
     return {*re.findall(r'[a-z0-9]+', plain), *re.findall(r'(?=([\u4e00-\u9fff]{2}))', plain)}
 
 
-def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) -> bool:
+def likeness(text: str, said: Iterable[str]) -> float:
+    """The largest share of the shorter text that is in the other one."""
     words = _words(text)
-    return any(words & other and len(words & other) >= overlap * min(len(words), len(other))
-               for other in map(_words, said))
+    return max((len(words & other) / min(len(words), len(other))
+                for other in map(_words, said) if words and other), default=0)
+
+
+def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) -> bool:
+    return likeness(text, said) >= overlap
 
 
 def _parts(text: str) -> set[str]:

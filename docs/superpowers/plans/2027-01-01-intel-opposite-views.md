@@ -18,7 +18,8 @@ the change touches.
   leaves out none of them, so now and then a point says again what its headline says.
 - Point 2: since 28 December the old rule left out 5 of 47 events of the reports. None was a reversal; one had a new
   fact (Strategy bought back preferred shares). In the replay of the close report of 28 December the model shows that one
-  and leaves out the other. On 31 December only 226 of 954 told headlines reached the model.
+  and leaves out the other. On 31 December only 226 of 954 told headlines reached the model: an event it calls new is
+  compared in words with the headlines it did not read.
 - Point 3: in eleven of twelve answers with a line for it (14:00 and 17:00, 31 December) the undecided Trump is
   already told; the twelfth is the answer without thinking below. A first wording also called new numbers told (platinum
   down 29%), so the rule now says "no fact more".
@@ -33,3 +34,7 @@ the change touches.
 - The hourly mail asks with effort `low`. With `medium` the answers without thinking may end, at a higher cost a day (now
   about 0.11 USD, cap 0.25): to be measured, and the owner decides.
 - An answer with a line for each event that compares nothing is still taken as it is.
+- From the review: the parts of a point are compared without their order ("NVDA：目标价 300" after "NVDA：目标价 200；AMD：
+  目标价 300"); two events of one report retold in the same words both stand; the second question does not show what the
+  first answer wrote, and a time limit during it loses the first answer; the lines at the top of a report still go
+  through the comparison of words, also when they tell a development.

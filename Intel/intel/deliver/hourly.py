@@ -249,8 +249,9 @@ def _entries(client: LLMClient, headlines: Headlines, events: Sequence[HotEvent]
     for _ in range(TIMES_ASKED):
         open_groups = [still for group in groups if (still := [a for a in group if a.number in left])]
         answer = open_groups and ask(client, 'digest', HourOut, _request(open_groups, read, now), SYSTEM).value
-        if answer:
-            entries += _taken(answer, left, told_by)
+        if not answer:
+            break
+        entries += _taken(answer, left, told_by)
     return entries and [*entries, *map(_as_annotated, left.values())]
 
 

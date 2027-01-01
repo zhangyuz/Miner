@@ -166,11 +166,11 @@ class WhenTest(DigestTestCase):
         self.assertEqual((self.run_round(client).ok, client.requests, self.mailbox.call_count), (True, [], 0))
 
     def test_a_digest_that_could_not_go_out_is_tried_again_after_a_while(self):
-        for name, client, mailbox, note, error, stored in (
-                ('refused', llm(refuse=['digest']), [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
-                ('over budget', llm(over_budget=['digest']), [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
-                ('an answer without a valid number', llm(line('无此条', 9)), [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
-                ('mail server down', llm(), [False], [], [SEND_FAILED], 'send failed')):
+        for name, client, asked, mailbox, note, error, stored in (
+                ('refused', llm(refuse=['digest']), 1, [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
+                ('over budget', llm(over_budget=['digest']), 0, [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
+                ('an answer without a valid number', llm(line('无此条', 9)), 2, [], [NO_TEXT_NOTE], [], NO_TEXT_NOTE),
+                ('mail server down', llm(), 2, [False], [], [SEND_FAILED], 'send failed')):
             with self.subTest(name):
                 self.db.intel_alert.delete_many({})
                 self.mailed()
@@ -180,9 +180,8 @@ class WhenTest(DigestTestCase):
                 self.assertEqual((result.skipped, result.errors, result.saved), (note, error, 0))
                 digest = get(self.db, Alert, alert_id=f'digest:{NOW.isoformat()}')
                 self.assertEqual((digest.status, digest.last_error), ('failed', stored))
-                asked = len(client.requests)
                 self.assertEqual([self.run_round(client, NOW + n * MINUTE).saved for n in (3, 9)], [0, 0])
-                self.assertEqual(len(client.requests), asked)
+                self.assertEqual([purpose for purpose, _ in client.requests].count('digest'), asked)
                 self.assertEqual(self.run_round(now=NOW + 15 * MINUTE).saved, 1)
                 self.assertIn('13:00–14:15', self.text())
 

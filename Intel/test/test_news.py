@@ -283,7 +283,3 @@ class RoundTest(IntelDbTestCase):
         with self.assertRaises(SoftTimeLimitExceeded):
             self.run_at()
         self.assertEqual(self.asked, ['first'])
-
-
-if __name__ == '__main__':
-    unittest.main()

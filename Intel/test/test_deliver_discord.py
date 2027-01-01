@@ -168,7 +168,3 @@ class RoundTest(IntelDbTestCase):
                 result = dc.run_discord_round(self.db, DEFAULTS, now=NOW)
             self.assertEqual((result.saved, [e.split()[1] for e in result.errors]), (0, errors))
         self.assertEqual(find(self.db, Alert, {}), [])
-
-
-if __name__ == '__main__':
-    unittest.main()

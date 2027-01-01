@@ -46,7 +46,3 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(ann.model, 'claude-haiku-5-5')
         self.assertEqual(ann.annotated_at, NOW)
         self.assertEqual(ann.event_type, 'guidance')
-
-
-if __name__ == '__main__':
-    unittest.main()

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import unittest
 from datetime import timedelta
 
 from intel.contracts import Source
@@ -112,7 +111,3 @@ class HotSpotsTest(ViewsTestCase):
         self.tell(client)
         self.assertEqual([prompt.splitlines() for purpose, prompt in client.requests if purpose == 'hot_spots'], [[
             '股票：NVDA（NVIDIA Corporation）', '最近 24 小时：', '1. 摘要 1', '2. 摘要 2', '3. 摘要 3', '再前一天：', '4. 摘要 4']])
-
-
-if __name__ == '__main__':
-    unittest.main()

@@ -601,7 +601,3 @@ class SendBriefTest(IntelDbTestCase):
         self.assertEqual((self.alert().sent_at, start()), (complete, reached))
         for monday, sunday_evening in ((date(2026, 3, 9), datetime(2026, 3, 9, 2)), (date(2026, 11, 2), datetime(2026, 11, 2, 3))):
             self.assertEqual(start(monday), sunday_evening)
-
-
-if __name__ == '__main__':
-    unittest.main()

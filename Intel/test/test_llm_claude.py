@@ -3,7 +3,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import unittest
 from unittest import mock
 
 import anthropic
@@ -227,7 +226,3 @@ class GenerateTest(ClaudeTestCase):
         with self.assertRaises(ValueError):
             self.generate('gossip')
         self.create.assert_not_called()
-
-
-if __name__ == '__main__':
-    unittest.main()

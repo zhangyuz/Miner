@@ -160,7 +160,3 @@ class HotEventsTest(NewsTestCase):
         self.assertEqual((event.heat, event.speed, event.spread, event.level), (3, 3, 3, Level.HOT))
         self.assertEqual([p.author for p in event.new], ['business', 'bloomberg.com', 'c', 'b'])
         self.assertCountEqual(event.story_ids, ['st_000000000001', 'st_000000000002'])
-
-
-if __name__ == '__main__':
-    unittest.main()

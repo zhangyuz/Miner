@@ -1,4 +1,3 @@
-import unittest
 from datetime import date, datetime
 
 from intel.scoring.signals import signals
@@ -56,7 +55,3 @@ class SignalsTest(IntelDbTestCase):
         self.bars('SPLIT', closes=[100.0] * 50 + [50.0] * 10)
         self.bars('NEW', days=DAYS[-19:])
         self.assertEqual(signals(self.db, ['GONE', 'SPLIT', 'NEW'], NOW), {})
-
-
-if __name__ == '__main__':
-    unittest.main()

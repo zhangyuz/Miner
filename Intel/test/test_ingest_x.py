@@ -398,7 +398,3 @@ class RetiredQueryTest(RoundTestCase):
                 self.fetch.return_value = table(operation(published))
                 self.assertIn(error, self.run_round({FIRST: timeline}, refused=refused).errors[0])
                 self.assertEqual((query_id_in_use(self.db), self.cursor()), (PINNED, '10'))
-
-
-if __name__ == '__main__':
-    unittest.main()

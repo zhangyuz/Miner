@@ -147,7 +147,3 @@ class ContractsTest(unittest.TestCase):
             story(item_count=0, author_count=0)
         with self.assertRaises(ValidationError):
             story(story_id=live.story_id, merged_into=live.story_id)
-
-
-if __name__ == '__main__':
-    unittest.main()

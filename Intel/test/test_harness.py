@@ -14,7 +14,3 @@ class HarnessTest(unittest.TestCase):
             with self.subTest(switch), mock.patch.object(module, '_available', return_value=False), \
                     mock.patch.dict(os.environ, {switch: '1'}), self.assertRaisesRegex(RuntimeError, 'not reachable'):
                 case.setUpClass()
-
-
-if __name__ == '__main__':
-    unittest.main()

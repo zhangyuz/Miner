@@ -40,7 +40,3 @@ class TopicsTest(unittest.TestCase):
         self.assertEqual(self.topics(fan(0), fan(pi / 2, n=4), min_size=4), [[*range(6)], [*range(6, 10)]])
         self.assertEqual(self.topics(fan(0, n=4)), [])
         self.assertEqual(topics(np.zeros((0, 2)), 5, 3, 0.6, 0.9), [])
-
-
-if __name__ == '__main__':
-    unittest.main()

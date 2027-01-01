@@ -95,7 +95,3 @@ class ClientTest(unittest.TestCase):
             self.assertIs(type(caught.exception), error)
             self.assertNotIn('me@example.com', str(caught.exception))
             self.assertEqual(self.session.replies, [])
-
-
-if __name__ == '__main__':
-    unittest.main()

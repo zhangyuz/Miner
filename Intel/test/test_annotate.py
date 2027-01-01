@@ -310,7 +310,3 @@ class RoundTest(IntelDbTestCase):
         result = run_annotate_round(self.db, client, Linker([('AAPL', 'Apple Inc.')]))
         self.assertIn('universe', result.errors[0])
         self.assertEqual(client.requests, [])
-
-
-if __name__ == '__main__':
-    unittest.main()

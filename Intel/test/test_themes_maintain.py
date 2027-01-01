@@ -1,4 +1,3 @@
-import unittest
 from datetime import timedelta
 from unittest import mock
 
@@ -133,7 +132,3 @@ class MaintainTest(IndexTestCase):
         self.theme(1, e(0), last_active=NOW - timedelta(hours=80))
         claim_rebuild_lease(self.db)
         self.assertEqual((self.run_round().skipped, self.get_theme(1).status), ([REBUILD_NOTE], 'active'))
-
-
-if __name__ == '__main__':
-    unittest.main()

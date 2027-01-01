@@ -123,7 +123,3 @@ class HitRateTest(unittest.TestCase):
 
     def test_the_twenty_day_horizon(self):
         self.assertEqual(hit_rates([call(excess_20d=0.1)], 20)[('rise', 'all')].hits, 1)
-
-
-if __name__ == '__main__':
-    unittest.main()

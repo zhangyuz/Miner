@@ -27,7 +27,3 @@ class ConfigTest(unittest.TestCase):
         urls = [feed['url'] for feed in DEFAULT_FEEDS.values()]
         self.assertTrue(all(url.startswith('https://') for url in urls))
         self.assertEqual(len(set(urls)), len(urls))
-
-
-if __name__ == '__main__':
-    unittest.main()

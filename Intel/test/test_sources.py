@@ -151,7 +151,3 @@ class NameTest(IntelDbTestCase):
                 item = Item(item_id=item_id, kind=kind, source_key=source, author=author, text='', published_at=now,
                             fetched_at=now)
                 self.assertEqual(sources.author_names(self.db, [item]), {item_id: name})
-
-
-if __name__ == '__main__':
-    unittest.main()

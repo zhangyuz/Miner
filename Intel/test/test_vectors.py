@@ -117,7 +117,3 @@ class VectorStoreTest(IndexTestCase):
             self.vectors.upsert_items([ItemPoint(f'x:{name}', e(0), T0 - timedelta(days=days))])
         self.assertEqual([prune_items(self.vectors, 60, T0) for _ in range(2)], [1, 0])
         self.assertEqual(set(self.vectors.item_vectors(['x:old', 'x:kept'])), {'x:kept'})
-
-
-if __name__ == '__main__':
-    unittest.main()

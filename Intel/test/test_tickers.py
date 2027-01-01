@@ -341,7 +341,3 @@ class LabelledPostsTest(unittest.TestCase):
         for name, patch in without.items():
             with self.subTest(name), patch:
                 self.assertNotEqual(self.problems(), [])
-
-
-if __name__ == '__main__':
-    unittest.main()

@@ -179,7 +179,3 @@ class NoveltyTest(unittest.TestCase):
         self.assertTrue(is_reactivated(AS_OF - timedelta(hours=1), AS_OF))
         self.assertFalse(is_reactivated(AS_OF - timedelta(days=days, seconds=1), AS_OF))
         self.assertFalse(is_reactivated(AS_OF + timedelta(seconds=1), AS_OF))
-
-
-if __name__ == '__main__':
-    unittest.main()

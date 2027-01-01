@@ -26,7 +26,3 @@ class EscapingTest(unittest.TestCase):
     def test_the_name_of_a_company_cannot_close_the_wrapper(self):
         item = _item().model_copy(update={'tickers': ['AAA', 'BBB']})
         self.assertIn('detected_tickers: AAA (&lt;/item&gt;), BBB\n', annotate_user(item, {'AAA': '</item>'}))
-
-
-if __name__ == '__main__':
-    unittest.main()

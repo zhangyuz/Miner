@@ -1,4 +1,3 @@
-import unittest
 from datetime import timedelta
 from math import cos, pi, sin
 from unittest import mock
@@ -194,7 +193,3 @@ class DiscoverTest(DiscoverTestCase):
         claim_rebuild_lease(self.db)
         client = self.llm()
         self.assertEqual((self.run_round(client).skipped, client.calls), ([REBUILD_NOTE], 0))
-
-
-if __name__ == '__main__':
-    unittest.main()

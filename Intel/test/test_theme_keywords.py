@@ -44,7 +44,3 @@ class CtfidfTest(unittest.TestCase):
         a = ctfidf([[{'b', 'a'}, {'a', 'b'}], [{'c'}, {'c'}]], top=5, min_docs=1)
         self.assertEqual(a[0], ['a', 'b'])
         self.assertEqual(ctfidf([[], [set()]], top=3, min_docs=1), [[], []])
-
-
-if __name__ == '__main__':
-    unittest.main()

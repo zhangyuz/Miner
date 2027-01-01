@@ -1,4 +1,3 @@
-import unittest
 from contextlib import redirect_stdout
 from datetime import timedelta
 from io import StringIO
@@ -137,7 +136,3 @@ class CommandTest(IndexTestCase):
         with mock.patch.object(rebuild_vectors, 'rebuild', return_value=RoundResult(ok=False, errors=['no space'])), \
                 self.assertLogs(rebuild_vectors.log, level='ERROR'):
             self.assertEqual(self.run_command()[0], 1)
-
-
-if __name__ == '__main__':
-    unittest.main()

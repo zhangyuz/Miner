@@ -163,7 +163,3 @@ class SavePublicTest(SiteTestCase, unittest.TestCase):
         with self.assertRaises((requests.Timeout, TimeoutError)):
             web.save_public(f'{self.site}/chunk', self.path, 5000, 0.3)
         self.assertEqual(Site.waited_out, [])
-
-
-if __name__ == '__main__':
-    unittest.main()

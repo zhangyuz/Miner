@@ -1,4 +1,3 @@
-import unittest
 from datetime import timedelta
 from unittest import mock
 
@@ -148,7 +147,3 @@ class JudgeTest(AssignTestCase):
             self.assertIsNone(self.get_story(2).assigned_at)
             result = self.run_round(client, NOW + JUDGE_WAIT)
         self.assertEqual((result.pooled, result.waiting, client.calls), ([sid(1), sid(2)], [], 2))
-
-
-if __name__ == '__main__':
-    unittest.main()

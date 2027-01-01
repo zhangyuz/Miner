@@ -175,7 +175,3 @@ class _Transcripts:
                 language_code=tr['language_code'], is_generated=tr['is_generated'])
             return SimpleNamespace(fetch=lambda: fetched)
         return SimpleNamespace(find_transcript=find_transcript)
-
-
-if __name__ == '__main__':
-    unittest.main()

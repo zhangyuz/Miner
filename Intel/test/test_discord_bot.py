@@ -214,7 +214,3 @@ class HeartbeatTest(IntelDbTestCase):
             asyncio.run(getattr(bot, event)()) if event else None
             asyncio.run(bot.heartbeat())
             self.assertEqual(get(self.db, StageState, name='discord_bot') is not None, connected, event)
-
-
-if __name__ == '__main__':
-    unittest.main()

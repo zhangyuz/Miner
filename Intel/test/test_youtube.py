@@ -359,7 +359,3 @@ class SubtitleTest(unittest.TestCase):
             session.get('https://www.youtube.com/watch?v=vidA')
             session.post('https://www.youtube.com/x', json={}, timeout=3)
         self.assertEqual([call.kwargs['timeout'] for call in request.call_args_list], [20, 3])
-
-
-if __name__ == '__main__':
-    unittest.main()

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
@@ -97,7 +96,6 @@ class CollectTest(NewsTestCase):
         with mock.patch('intel.llm.ask.PROMPT_CHARS', len('\n'.join(whole)) - 1):
             self.assertEqual(self.told().splitlines(), whole[:2])
 
-
     def test_an_endless_story_leaves_room_for_the_others(self):
         endless = self.news('长' * 280, *map(str, range(300)))
         self.news('最新进展', 'last', at=NOW, story_id=endless)
@@ -181,7 +179,3 @@ class MailTest(NewsTestCase):
         self.brief('premarket', client, datetime(2026, 12, 10, 13, 30))
         self.assertNotIn('day_summary', [p for p, _ in client.requests])
         self.assertEqual(self.skipped, [])
-
-
-if __name__ == '__main__':
-    unittest.main()

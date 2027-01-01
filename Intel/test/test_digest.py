@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import re
-import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
@@ -701,7 +700,3 @@ class WhatTest(DigestTestCase):
         self.news('降息')
         self.assertEqual(self.run_round().saved, 1)
         self.assertIn('12月6日 周日 14:00 至今天 14:00', self.text())
-
-
-if __name__ == '__main__':
-    unittest.main()

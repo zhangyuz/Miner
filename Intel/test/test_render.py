@@ -95,9 +95,10 @@ class RenderTest(unittest.TestCase):
             with self.subTest(said=said, text=text):
                 self.assertEqual(same_news.repeats(text, ['', said]), repeated)
 
-    def test_a_point_says_nothing_new_when_four_fifths_of_it_were_said(self):
-        for text, said, old in (('a b c d e', 'a b c d', True), ('a b c d', 'a b c', False), ('a b c d 5', 'a b c d', False),
-                                ('a b c d 1.5', 'a b c d 5.1', False), ('a b c d 1.5', 'd c b a 1.5 x', True)):
+    def test_a_point_says_nothing_new_when_each_of_its_parts_was_said_word_for_word(self):
+        for text, said, old in (('IREN 跌 10%。', 'AI 股大跌，IREN跌10%', True), ('Cuts. 1.5% yield', '1.5% yield, cuts', True),
+                                ('订单增三成，明年交付', '订单增三成', False), ('A 1.5，B 2.5', 'A 1.5，B 2', False),
+                                ('会降息', '不会降息', False), ('A 强于 B', 'B 强于 A', False), ('涨 5%', '涨 15%', False)):
             with self.subTest(text, said=said):
                 self.assertEqual(same_news.says_nothing_new(text, ['x', said]), old)
 

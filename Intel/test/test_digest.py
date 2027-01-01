@@ -36,8 +36,8 @@ GMAIL_CLIPS_ABOVE_BYTES = 102_000
 ME, OTHER = 'me@example.com', 'second@example.com'
 
 
-def line(headline: str, *numbers: int, **fields) -> dict:
-    return {'numbers': numbers, 'category': '商品', 'told_line': 0, 'news': '新事件', 'headline_zh': headline, 'tickers': [],
+def line(headline: str, *numbers: int, told_line: int = 0, **fields) -> dict:
+    return {'numbers': numbers, 'category': '商品', 'told_line': told_line and MAX_ASKED + told_line, 'news': '新事件', 'headline_zh': headline, 'tickers': [],
             'text_zh': '', 'points_zh': [], **fields}
 
 
@@ -383,9 +383,9 @@ class WhatTest(DigestTestCase):
             self.news(f'第{n}号', at=NOW - n * timedelta(seconds=1))
         client = llm(line('改写过', 1), line('没问过', MAX_ASKED + 1))
         self.run_round(client)
-        first, second = [prompt for purpose, prompt, *_ in client.requests if purpose == 'digest']
-        self.assertEqual([len(re.findall(r'^\d+\. ', p, re.MULTILINE)) for p in (first, second)], [MAX_ASKED, 5])
-        self.assertEqual(['改写过' in prompt for prompt in (first, second)], [False, True])
+        prompts = [prompt for purpose, prompt in client.requests if purpose == 'digest']
+        self.assertEqual([len(re.findall(r'^\d+\. ', p, re.MULTILINE)) for p in prompts], [MAX_ASKED, MAX_ASKED - 1, 5, 4])
+        self.assertEqual(['改写过' in prompt for prompt in prompts], [False, False, True, True])
         self.assertGreaterEqual(MAX_TOKENS['digest'] / MAX_ASKED, 2 * MOST_TOKENS_AN_EVENT_TOOK)
         self.assertNotIn('没问过', self.text())
         self.assertIn(f'【其他新闻 {MAX_ASKED + 5}】', self.text())
@@ -400,7 +400,7 @@ class WhatTest(DigestTestCase):
         client = llm(line('央行降息', 1, told_line=2, news='新进展'))
         self.run_round(client)
         told = client.requests[0][1]
-        self.assertEqual([part in told for part in ('日报', '#2 13:00 速递1', '速递2')], [True, True, False])
+        self.assertEqual([part in told for part in ('日报', '#102 13:00 速递1', '速递2')], [True, True, False])
         self.assertIn('\t速递1', max(find(self.db, Alert, {}), key=lambda a: a.created_at).verdicts[0])
 
     def test_only_the_news_of_a_report_counts_as_told(self):
@@ -417,8 +417,8 @@ class WhatTest(DigestTestCase):
         with self.assertLogs('intel.deliver.hourly', 'ERROR'):
             told = self.read()[0]
         self.assertEqual(told.splitlines(), [
-            '#1 12-08 18:00 洪水', '#2 05:00 油价跌', '#3 05:00 停火', '#4 05:00 风险下降', '#5 05:00 地震',
-            '#6 05:00 $TSM 大涨'])
+            '#101 12-08 18:00 洪水', '#102 05:00 油价跌', '#103 05:00 停火', '#104 05:00 风险下降', '#105 05:00 地震',
+            '#106 05:00 $TSM 大涨'])
 
     def read(self, client=None, now=NOW) -> tuple[str, list[str]]:
         client = client or llm()
@@ -456,7 +456,7 @@ class WhatTest(DigestTestCase):
         head, *events = re.split(r'^(?=\d+\. )', client.requests[0][1], flags=re.M)
         self.assertEqual(head, LIST + '\n')
         self.assertEqual([len(e.splitlines()) for e in events], [1 + MAX_ALIKE] * 2)
-        self.assertEqual({e.splitlines()[1] for e in events}, {'   #1 13:00 停火 谈判 $XOM：双方 会面', '   #2 13:00 油价 大涨'})
+        self.assertEqual({e.splitlines()[1] for e in events}, {'   #101 13:00 停火 谈判 $XOM：双方 会面', '   #102 13:00 油价 大涨'})
         self.assertIn('油价 再涨', self.embedder.calls[0])
         self.assertIn('停火 谈判 $XOM', self.embedder.calls[0])
 
@@ -464,7 +464,7 @@ class WhatTest(DigestTestCase):
         self.mailed(body='\n'.join(['停火 谈判', *(f'破裂 {n}' for n in range(MAX_ALIKE))]))
         whole_sentence = '破裂 1 2 3 ' + '长' * 100
         self.news(whole_sentence, story_id=self.news('停火 谈判', 'b', at=NOW - 9 * MINUTE))
-        self.assertIn('#1 13:00 停火 谈判', self.read()[0])
+        self.assertIn('#101 13:00 停火 谈判', self.read()[0])
         self.assertIn(whole_sentence, self.embedder.calls[0])
 
     def test_a_mail_goes_out_when_the_headlines_cannot_be_compared(self):
@@ -500,13 +500,16 @@ class WhatTest(DigestTestCase):
         first, second = client.requests[0][1].split('\n2. ')
         self.assertEqual(['谈判 破裂' in part for part in (first, second.split('\n', 1)[1])], [False, True])
 
-    def test_an_event_left_out_of_the_answer_is_shown_once_in_its_own_words(self):
+    def test_an_event_without_a_line_is_asked_about_again_and_then_shown_in_its_own_words(self):
         self.mailed()
         for minutes, text in enumerate(('停火 谈判', '油价 大涨', '停火 谈判 破裂', '央行 降息'), 1):
             self.news(text, at=NOW - minutes * MINUTE)
-        self.run_round(llm(line('会谈', 1), line('会谈告吹', 2), line('利率下调', 4)))
+        client = llm(line('利率下调', 4), line('问过了', 1))
+        client.generations['digest'].insert(0, {'match': '谈判', 'output': {'same': [], 'events': [line('会谈', 1), line('会谈告吹', 2)]}})
+        self.run_round(client)
         self.assertEqual(sorted(re.findall(r'- (13:5\d \S+)', self.text())),
                          ['13:56 利率下调', '13:57 会谈告吹', '13:58 油价', '13:59 会谈'])
+        self.assertEqual([purpose for purpose, _ in client.requests].count('digest'), 2)
 
     def test_what_is_new_in_events_named_as_the_same_is_never_held_back(self):
         self.mailed(body='停火 谈判')
@@ -635,8 +638,8 @@ class WhatTest(DigestTestCase):
             self.late_news(said, hours=hours, now=NOW + HOUR)
         self.news('降息', 'c', at=NOW + 50 * MINUTE)
         self.assertEqual(self.read(now=NOW + HOUR)[0].splitlines(),
-                         ['#3 14:00 布油涨4%', *['#1 12-08 12:00 昨天说过降息', '#2 12-06 15:00 当天说过降息',
-                                             '#3 14:00 布油涨4%'] * 2])
+                         ['#103 14:00 布油涨4%', *['#101 12-08 12:00 昨天说过降息', '#102 12-06 15:00 当天说过降息',
+                                             '#103 14:00 布油涨4%'] * 2])
 
     def test_the_hot_spots_count_from_the_last_hourly_mail(self):
         add_lists(self.db, _1='news', _2='traders')

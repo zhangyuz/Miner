@@ -8,7 +8,7 @@ from itertools import count
 from pydantic import Field
 
 from intel.deliver.render import HEADLINE_CHARS, LINE_CHARS, Block, Section, cut, named_cells, tickers_line
-from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, TOP_NEWS, News, fresh, of_subject
+from intel.deliver.told import NEWS_RULE, SUBJECT_RULE, TOP_NEWS, News, fresh, likely_first, of_subject
 from intel.llm.ask import ask
 from intel.llm.base import Answer, LLMClient
 
@@ -72,13 +72,14 @@ def _facts(heading: str, sections: Sequence[Section], told: Sequence[Block]) -> 
             lines.append(f'{section.heading}：')
             lines += [_fact_line(section, b, next(numbers) if section.numbered else 0) for b in section.blocks]
     if told:
-        lines.append(cut(f'已经发过的：{"；".join(b.title.strip() for b in told)}', TOLD_CHARS))
+        likely = likely_first(told, [b for s in sections if s.numbered for b in s.blocks])
+        lines.append(cut(f'已经发过的：{"；".join(b.title.strip() for b in likely)}', TOLD_CHARS))
     return '\n'.join(lines)
 
 
-def _retold(block: Block, line: EntryLine | None) -> Block | None:
+def _retold(block: Block, line: EntryLine | None, told: Sequence[Block]) -> Block | None:
     if line is None:
-        return block
+        return block if not block.ref or fresh([block], told) else None
     if line.news.repeated and block.ref:
         return None
     return replace(block, title=cut(line.headline_zh, HEADLINE_CHARS) or block.title,
@@ -99,14 +100,10 @@ def _by_number(answer: BriefOut) -> dict[int, EntryLine]:
     return lines
 
 
-def _with_lines(sections: Sequence[Section], lines: dict[int, EntryLine]) -> list[Section]:
+def _with_lines(sections: Sequence[Section], lines: dict[int, EntryLine], told: Sequence[Block]) -> list[Section]:
     numbers = count(1)
-    return [replace(s, blocks=tuple(filter(None, (_retold(b, lines.get(next(numbers))) for b in s.blocks))))
+    return [replace(s, blocks=tuple(filter(None, (_retold(b, lines.get(next(numbers)), told) for b in s.blocks))))
             if s.numbered else s for s in sections]
-
-
-def _of_events(section: Section) -> bool:
-    return any(b.ref for b in section.blocks)
 
 
 def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
@@ -116,7 +113,7 @@ def retell(heading: str, sections: Sequence[Section], told: Sequence[Block],
         return list(sections), ''
     asked = ask(client, 'brief', BriefOut, _facts(heading, sections, told), SYSTEM)
     top, lines = (_top(asked.value), _by_number(asked.value)) if asked.value else ([], {})
-    shown = [replace(s, blocks=fresh(s.blocks, told)) if _of_events(s) else s for s in _with_lines(sections, lines)]
     news = fresh(top, told)[:MAX_TOP]
     problem = '' if top or lines else asked.problem or 'empty answer'
-    return [*([Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []), *shown], problem
+    first = [Section(f'{TOP_NEWS} {len(news)} 条', news, boxed=True)] if news else []
+    return [*first, *_with_lines(sections, lines, told)], problem

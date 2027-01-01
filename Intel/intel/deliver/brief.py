@@ -67,7 +67,7 @@ def event_section(db: Database, told: Told, start: datetime, end: datetime) -> S
     """An hourly mail tells everything that is new until its time, so only what came after it is left."""
     events = [_event_block(db, e) for e in hot_events(db, max(start, told.last_hourly), end)
               if outlets(e.in_time) >= MIN_OUTLETS]
-    return Section(HOT_EVENTS, fresh(events, told.headlines), note='上一封速递之后的，按热度', numbered=True)
+    return Section(HOT_EVENTS, fresh(events, ()), note='上一封速递之后的，按热度', numbered=True)
 
 
 def _video_block(title: str, channel: str, at: datetime, summary: str, url: str, views: Sequence[VideoView] = (),

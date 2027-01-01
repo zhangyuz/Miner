@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterable
 
 SAME_NEWS_OVERLAP = 0.25
-NOTHING_NEW_OVERLAP = 0.8
+_BETWEEN_PARTS = re.compile(r'[，。；：！？、]|[,.;:!?](?=\s|$)')
 
 
 def _words(text: str) -> set[str]:
@@ -18,11 +18,10 @@ def repeats(text: str, said: Iterable[str], overlap: float = SAME_NEWS_OVERLAP) 
                for other in map(_words, said))
 
 
-def _numbers(text: str) -> set[str]:
-    return {*re.findall(r'\d+(?:[.,]\d+)*', text)}
+def _parts(text: str) -> set[str]:
+    return {re.sub(r'\s', '', part) for part in _BETWEEN_PARTS.split(text.lower())} - {''}
 
 
 def says_nothing_new(text: str, said: Iterable[str]) -> bool:
-    words, numbers = _words(text), _numbers(text)
-    return any(len(words & _words(other)) >= NOTHING_NEW_OVERLAP * len(words) and numbers <= _numbers(other)
-               for other in said)
+    """Only what was said word for word: an opposite differs in a single word."""
+    return any(_parts(text) <= _parts(other) for other in said)

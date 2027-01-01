@@ -26,7 +26,6 @@ from intel.process.alike import Alike, Headlines
 
 log = logging.getLogger(__name__)
 
-MAX_POINTS = 3
 MAX_SOURCES = 4
 EVENT_CHARS = 3000
 MAX_EARLIER = 3
@@ -81,8 +80,8 @@ events：每个编号都要出现，而且只出现一次。
 - {SUBJECT_RULE}
 - text_zh：有几条消息的事件用一句不超过 60 字的话补充标题里没有的事实；补充细节的事件写各个 # 行里都没有的细节，\
 只有一条消息时也写。没有可补充的，以及其他只有一条消息的事件，留空字符串。
-- points_zh：几条消息里有几个先后进展的事件，写 2 到 {MAX_POINTS} 条，每条以消息的时间开头，例如\
-“10:21 参联会主席称……”，不超过 50 字，按时间先后排列，这时 text_zh 留空；其他事件为空列表。
+- points_zh：几条消息里有几个先后进展的事件，每个进展写一条，有几个写几个，不要漏掉，也不要重复；每条以消息的时间开头，\
+例如“10:21 参联会主席称……”，不超过 50 字，按时间先后排列，这时 text_zh 留空；其他事件为空列表。
 
 标题、text_zh 和 points_zh 只写各条新消息里的事实；“之前”和 # 开头的行只用来比较，里面的数字和时间不要写进来。\
 前后说法或数字不同时以时间晚的为准，说法不确定的写明“据报”。只使用清单里的事实，不要编造数字、事件或股票代码。\
@@ -171,7 +170,7 @@ def _written(line: EventLine, event: HotEvent, report: Item, told_by: str) -> En
                   of_subject(line.tickers, _listed(event)), news=line.news, told_by=told_by)
     if line.news is News.TOLD:
         return entry
-    points = tuple(filter(None, (cut(p, LINE_CHARS) for p in _of_new_reports(line.points_zh, event))))[:MAX_POINTS]
+    points = tuple(filter(None, (cut(p, LINE_CHARS) for p in _of_new_reports(line.points_zh, event))))
     return replace(entry, text=cut(line.text_zh, LINE_CHARS), points=points)
 
 

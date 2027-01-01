@@ -586,7 +586,7 @@ class WhatTest(DigestTestCase):
     def test_a_point_with_the_time_of_no_new_report_was_told_before(self):
         self.mailed()
         self.news('后说', 'b', story_id=self.news('先说', at=SINCE - MINUTE))
-        points = ['12:59 先说', '12-08 13:55 昨天收盘', '13:55 后说', '12-09 13:55 又说', '没有时间']
+        points = ['12:59 先说', '12-08 13:55 昨天收盘', '13:55 后说', '12-09 13:55 又说', '没有时间', '13:55 再说', '13:55 最后']
         self.run_round(llm(line('两家说了', 1, points_zh=points)))
         self.assertEqual(self.db.intel_alert.find_one({'created_at': NOW})['body'], '两家说了\t' + '；'.join(points[2:]))
 

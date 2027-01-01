@@ -37,8 +37,8 @@ Risk: ordinary code. Mutation checks on the functions touched.
 - A told line stands in the request with the time of its mail, and with the day when that is not today. Before, the close
   of today was judged a detail of the close of yesterday in two of four answers, and its numbers were lost. Asked once
   more with the day (0.006 USD): a new development, on a card with today's numbers.
-- What is new in an event that was told before stands in the mail whatever its heat, and so does what the model writes
-  about the reports of one outlet. Only for an event that is merely said again there is no text, and none is kept as told.
+- What is new in an event that was told before and is still hot or rising stands in the mail, and so does what the model
+  writes about the reports of one outlet. Only for an event that is merely said again there is no text, and none is kept as told.
 - A point that names a day is a new report only when day and time agree.
 - The posts of the stories are found by story: 1,071 documents read instead of 9,844 in production.
 
@@ -56,3 +56,6 @@ Same price as Opus 5.5. The same real requests, 0.22 USD:
 ## For the next batch
 
 1. A post that waited for days in the pipeline stands in the brief without its day.
+2. A new detail of a quiet event that was told before is not shown: the mail only names the event as told.
+3. An event of several reports by one outlet has neither text nor points, because the instructions ask for none.
+4. To watch in the first morning mails: whether an event of the evening before is told again because its line has another day.

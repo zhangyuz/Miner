@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,02,00,00,00,000000",
-    "ticker": "KRSA",
-    "open": 24.5,
-    "high": 24.5,
-    "low": 24.5,
-    "close": 24.5,
-    "volume": 100.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,03,00,00,00,000000",
     "ticker": "KRSA",
     "open": 23.6599998474,

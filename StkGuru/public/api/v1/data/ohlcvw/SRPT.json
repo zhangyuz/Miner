@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,02,00,00,00,000000",
-    "ticker": "SRPT",
-    "open": 95.5,
-    "high": 97.3000030518,
-    "low": 95.0,
-    "close": 96.2099990845,
-    "volume": 1148200.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,03,00,00,00,000000",
     "ticker": "SRPT",
     "open": 94.0,

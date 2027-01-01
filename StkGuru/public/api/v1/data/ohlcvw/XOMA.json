@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,02,00,00,00,000000",
-    "ticker": "XOMA",
-    "open": 19.25,
-    "high": 21.0,
-    "low": 19.25,
-    "close": 20.8899993896,
-    "volume": 86200.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,03,00,00,00,000000",
     "ticker": "XOMA",
     "open": 21.0,

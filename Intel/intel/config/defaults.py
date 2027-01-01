@@ -56,7 +56,7 @@ class LlmCaps(Section):
     brief: Usd = 1.5
     video_summary: Usd = 2.0
     day_summary: Usd = 0.25
-    digest: Usd = 0.25
+    digest: Usd = 0.50
     views: Usd = 0.80
     hot_spots: Usd = 0.20
 

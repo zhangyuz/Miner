@@ -31,7 +31,7 @@ NOW = datetime(2026, 12, 9, 19)
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
-MOST_TOKENS_AN_EVENT_TOOK = 320
+MOST_TOKENS_AN_EVENT_TOOK = 533
 GMAIL_CLIPS_ABOVE_BYTES = 102_000
 ME, OTHER = 'me@example.com', 'second@example.com'
 

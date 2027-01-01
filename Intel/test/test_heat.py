@@ -20,8 +20,7 @@ class OutletTest(unittest.TestCase):
         for one, other, same in (('bloomberg.com', 'Business', True), ('ft.com', 'ftchina', True),
                                  ('federalreserve.gov', 'federalreserve', True), ('wsj', 'marketwatch', False),
                                  ('somebody', 'SomeBody', True), ('somebody', 'nobody', False)):
-            with self.subTest(one=one, other=other):
-                self.assertEqual(outlet(item('rss:1', author=one)) == outlet(item('x:2', author=other)), same)
+            self.assertEqual(outlet(item('rss:1', author=one)) == outlet(item('x:2', author=other)), same, (one, other))
 
     def test_a_post_without_an_author_belongs_to_its_source(self):
         self.assertEqual(outlet(item('rss:1', author='')), 'rss:feed')
@@ -55,10 +54,9 @@ class HotEventsTest(NewsTestCase):
                 ('more than an hour apart', [('a', 5, 6), ('b', 65, 67)], (1, 1, 2, Level.LOW)),
                 ('fetched late', [('a', 55, 57), ('b', 50, 80)], (2, 2, 2, Level.RISING)),
                 ('one outlet twice', [('business', 70, 72), ('bloomberg.com', 75, 90)], (1, 1, 1, Level.LOW))):
-            with self.subTest(name):
-                self.db.intel_item.delete_many({})
-                self.reported(*reports)
-                self.assertEqual(self.measured(), [expected])
+            self.db.intel_item.delete_many({})
+            self.reported(*reports)
+            self.assertEqual(self.measured(), [expected], name)
 
     def test_only_the_posts_of_news_lists_and_websites_make_heat(self):
         add_lists(self.db, _1='news', _2='traders')
@@ -86,11 +84,10 @@ class HotEventsTest(NewsTestCase):
             event, = hot_events(self.db, SINCE, NOW)
             self.assertEqual(((event.late, event.heat), event.level), (expected, Level.LOW), name)
 
-    def test_late_reports_reach_back_three_days_before_the_last_mail(self):
-        self.reported(('a', -72 * 60, 72), story='st_000000000001')
-        self.reported(('b', -70 * 60, 72), story='st_000000000002')
-        self.assertEqual([[p.author for e in hot_events(self.db, since, NOW) for p in e.new]
-                          for since in (SINCE, SINCE - timedelta(hours=8))], [['b'], ['b', 'a']])
+    def test_news_read_more_than_six_days_after_its_publication_is_left_out(self):
+        self.reported(('a', 71 - 6 * 24 * 60, 72), ('b', 72 - 6 * 24 * 60, 72), ('c', -6 * 24 * 60, -5 * 24 * 60))
+        event, = hot_events(self.db, SINCE, NOW)
+        self.assertEqual(([p.author for p in event.new], [p.author for p in event.known]), (['b'], ['c']))
 
     def test_what_is_known_later_is_not_told_yet(self):
         self.reported(('a', 100, 130))
@@ -99,18 +96,18 @@ class HotEventsTest(NewsTestCase):
     def test_only_reports_of_facts_with_a_market_angle_count(self):
         self.reported(('a', 70, 71))
         for fields in ({'ann': {'is_fact': False}}, {'ann': {'market_relevant': False}}, {'kind': 'yt'},
-                       {'retweeted_id': 'x:1'}):
+                       {'retweeted_id': 'x:1'}, {'story': None}):
             self.reported(('b', 70, 71), **fields)
         self.assertEqual(self.measured(), [(1, 1, 1, Level.LOW)])
 
     def test_a_post_is_told_once_when_it_is_annotated_or_has_waited_for_an_hour(self):
-        self.reported(('a', 0, 5))
+        self.reported(('a', -7 * 24 * 60, -7 * 24 * 60))
         for name, clustered, annotated, told in (
                 ('annotated after the last mail', -5, 1, 1), ('waits', 1, None, 0), ('waited for an hour', -1, None, 1),
                 ('told without its annotation', -61, None, 0), ('annotated after that', -61, 30, 0)):
             ann = annotated and annotation('降息', SINCE + annotated * MINUTE).model_dump()
             self.db.intel_item.update_many({}, {'$set': {'clustered_at': SINCE + clustered * MINUTE, 'ann': ann}})
-            self.assertEqual(len(hot_events(self.db, SINCE, NOW)), told, name)
+            self.assertEqual([(len(e.new), len(e.known)) for e in hot_events(self.db, SINCE, NOW)], [(1, 0)] * told, name)
 
     def test_spread_counts_a_day_and_the_first_new_report_is_named(self):
         self.reported(('a', -20 * 60, -20 * 60 + 5), ('b', -23 * 60, -23 * 60 + 5), ('c', 70, 71), ('d', 80, 81))
@@ -140,7 +137,7 @@ class HotEventsTest(NewsTestCase):
                                    replies=0, quotes=0, views=views)])
 
     def test_the_numbers_of_an_event_are_those_of_the_last_reading_before_the_mail(self):
-        self.reported(('a', 10, 11), ('b', 70, 71), ('c', 75, 76))
+        self.reported(('a', 10, 11), ('b', -60, 71), ('c', 75, 76))
         for read in ((1, 65, 5, 50, 500), (1, 5, 9, 90, 900), (2, 5, 1, 10), (1, -5, 99, 99, 99), (7, 5, 8, 8, 8)):
             self.numbers(*read)
         event, = hot_events(self.db, SINCE, NOW)

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator, Sequence
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
+from typing import NamedTuple
 
 from pymongo.database import Database
 
@@ -41,6 +42,11 @@ class News(StrEnum):
         return self in (News.DETAIL, News.TOLD)
 
 
+class ToldLine(NamedTuple):
+    at: datetime
+    text: str
+
+
 def mailed(alert: Alert) -> bool:
     return bool(alert.mailed_to) or LOG_CHANNEL in alert.channels
 
@@ -58,8 +64,8 @@ def told_briefs(db: Database, mails: Sequence[Alert]) -> list[Brief]:
     return [b for kind, day in keys if (b := get(db, Brief, kind=kind, day=day))]
 
 
-def told_lines(mails: Sequence[Alert]) -> list[str]:
-    return [line for m in mails if m.kind != AlertKind.BRIEF for line in m.body.splitlines()]
+def told_lines(mails: Sequence[Alert]) -> list[ToldLine]:
+    return [ToldLine(m.created_at, line) for m in mails if m.kind != AlertKind.BRIEF for line in m.body.splitlines()]
 
 
 def _news_of(brief: Brief) -> Iterator[str]:
@@ -71,8 +77,9 @@ def _news_of(brief: Brief) -> Iterator[str]:
             yield from (line for line in news if not _CODES_OR_ADDRESSES.search(line))
 
 
-def all_told(db: Database, mails: Sequence[Alert]) -> list[str]:
-    return [*told_lines(mails), *(line for brief in told_briefs(db, mails) for line in _news_of(brief))]
+def all_told(db: Database, mails: Sequence[Alert]) -> list[ToldLine]:
+    return [*told_lines(mails),
+            *(ToldLine(brief.created_at, line) for brief in told_briefs(db, mails) for line in _news_of(brief))]
 
 
 def of_subject(named: Iterable[str], listed: Sequence[str]) -> tuple[str, ...]:

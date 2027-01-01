@@ -31,7 +31,7 @@ class Cadence(Section):
     brief_time: HHMM = '08:30'
 
 
-OPUS, HAIKU = 'claude-opus-5-5', 'claude-haiku-5-5'
+OPUS, HAIKU = 'claude-opus-5-6', 'claude-haiku-5-5'
 
 
 class LlmModels(Section):
@@ -39,7 +39,7 @@ class LlmModels(Section):
     theme_name: str = OPUS
     theme_assign: str = OPUS
     brief: str = OPUS
-    video_summary: str = OPUS
+    video_summary: str = 'claude-opus-5-5'
     day_summary: str = HAIKU
     digest: str = HAIKU
     views: str = HAIKU

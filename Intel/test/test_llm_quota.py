@@ -7,7 +7,7 @@ from intel.llm.base import TokenUsage
 from _intel_testdb import IntelDbTestCase
 
 NOW = datetime(2026, 12, 13, 15, 0)
-HAIKU, OPUS = 'claude-haiku-5-5', 'claude-opus-5-5'
+HAIKU, OPUS = 'claude-haiku-5-5', 'claude-opus-5-6'
 MILLION = 1_000_000
 
 
@@ -16,6 +16,7 @@ class PricingTest(unittest.TestCase):
         usage = TokenUsage(input_tokens=MILLION, output_tokens=MILLION, cache_read_tokens=MILLION,
                            cache_write_tokens=MILLION)
         self.assertAlmostEqual(quota.cost_usd(OPUS, usage), 29.2)
+        self.assertAlmostEqual(quota.cost_usd('claude-opus-5-5', usage), 29.2)
         self.assertAlmostEqual(quota.cost_usd(HAIKU, usage), 0.735)
 
     def test_unpriced_model_priced_at_most_expensive(self):

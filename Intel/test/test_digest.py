@@ -95,9 +95,8 @@ class WhenTest(DigestTestCase):
                 (9, '10:00', True), (9, '19:59', True), (9, '20:00', False), (9, '20:59', False), (9, '21:00', True),
                 (9, '22:00', False), (9, '23:00', False), (12, '08:30', True), (12, '20:45', True),
                 (12, '22:59', False), (12, '23:00', False), (25, '08:00', True), (25, '22:00', False)):
-            with self.subTest(day=day, at=hhmm):
-                self.db.intel_alert.delete_many({})
-                self.assertEqual(self.sent_at(self.at(day, hhmm)), expected)
+            self.db.intel_alert.delete_many({})
+            self.assertEqual(self.sent_at(self.at(day, hhmm)), expected, (day, hhmm))
 
     def test_a_report_takes_the_place_of_the_mail_of_its_hour(self):
         for hhmm, reported_at, ref, fields, expected in (
@@ -105,21 +104,19 @@ class WhenTest(DigestTestCase):
                 ('22:00', '20:45', 'close:2026-12-09', {'status': 'failed', 'mailed_to': []}, False),
                 ('21:30', '21:05', 'close:2026-12-09', {}, False), ('22:00', '21:05', 'close:2026-12-09', {}, True),
                 ('09:30', '09:00', 'premarket:2026-12-09', {}, False)):
-            with self.subTest(at=hhmm, reported_at=reported_at, ref=ref, **fields):
-                self.db.intel_alert.delete_many({})
-                self.mailed(self.at(9, reported_at), AlertKind.BRIEF, ref, **fields)
-                self.assertEqual(self.sent_at(self.at(9, hhmm)), expected)
+            self.db.intel_alert.delete_many({})
+            self.mailed(self.at(9, reported_at), AlertKind.BRIEF, ref, **fields)
+            self.assertEqual(self.sent_at(self.at(9, hhmm)), expected, (hhmm, ref, fields))
 
     def test_no_mail_goes_out_while_a_report_can_still_be_tried_again(self):
         for hhmm, kind, reported_at, expected in (
                 ('09:00', 'premarket', None, False), ('09:59', 'premarket', None, False), ('10:00', 'premarket', None, True),
                 ('09:00', 'premarket', '08:30', True), ('23:15', 'close', None, False), ('23:15', 'close', '22:15', True),
                 ('00:00', 'close', None, True)):
-            with self.subTest(at=hhmm, reported_at=reported_at):
-                self.db.intel_alert.delete_many({})
-                if reported_at:
-                    self.mailed(self.at(9, reported_at), AlertKind.BRIEF, f'{kind}:2026-12-09')
-                self.assertEqual(self.sent_at(self.at(9, hhmm), 'a', 'b', 'c'), expected)
+            self.db.intel_alert.delete_many({})
+            if reported_at:
+                self.mailed(self.at(9, reported_at), AlertKind.BRIEF, f'{kind}:2026-12-09')
+            self.assertEqual(self.sent_at(self.at(9, hhmm), 'a', 'b', 'c'), expected, (hhmm, reported_at))
 
     def test_the_first_round_of_each_clock_hour_sends(self):
         sent = [self.sent_at(NOW + minutes * MINUTE) for minutes in (0, 15, 59, 60, 119, 170, 180)]
@@ -134,11 +131,10 @@ class WhenTest(DigestTestCase):
 
     def test_the_summary_of_a_day_without_trading_takes_the_place_of_the_mail(self):
         for hhmm, reported_at, expected in (('22:30', None, False), ('23:15', None, False), ('23:15', '22:00', True)):
-            with self.subTest(at=hhmm, reported_at=reported_at):
-                self.db.intel_alert.delete_many({})
-                if reported_at:
-                    self.mailed(self.at(12, reported_at), AlertKind.BRIEF, 'close:2026-12-12')
-                self.assertEqual(self.sent_at(self.at(12, hhmm), 'a', 'b', 'c'), expected)
+            self.db.intel_alert.delete_many({})
+            if reported_at:
+                self.mailed(self.at(12, reported_at), AlertKind.BRIEF, 'close:2026-12-12')
+            self.assertEqual(self.sent_at(self.at(12, hhmm), 'a', 'b', 'c'), expected, (hhmm, reported_at))
 
     def test_at_night_only_a_hot_event_sends_a_mail(self):
         night, client = self.at(9, '03:00'), llm()
@@ -237,7 +233,7 @@ class WhatTest(DigestTestCase):
         client = llm(line('涨跌互现', 4, category='公司', news='新进展'), line('不涨', 5, category='宏观'),
                      line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。', tickers=['$XOM', 'NVDA', 'XOM']),
                      line('旧闻', 2, news='补充细节'), line('琐事', 6, news='已说过'),
-                     line('会谈', 3, points_zh=['13:20 开始', '13:55 达成协议'], category='地缘'))
+                     line('会谈', 3, points_zh=['13:20 开始', '13:20 达成协议'], category='地缘'))
         self.assertEqual(self.run_round(client).saved, 1)
         self.assertEqual(self.text().splitlines(), [
             '新闻速递 · 12月9日 周三 14:00', '13:00–14:00（美东时间） · 4 个事件 · 5 家来源', '',
@@ -245,7 +241,7 @@ class WhatTest(DigestTestCase):
             '  商品 · 首发 13:55 · 1 小时 5 家 · 24 小时 5 家 · ' + ' · '.join(
                 f'{name} https://x.example.com/1' for name in ('彭博', '路透', '华尔街日报', 'CNBC')) + ' · 等', '',
             '【升温 1】1 小时 2–3 家', '- 会谈', '  地缘 · 首发 13:20 · 1 小时 2 家 · 24 小时 2 家 · 彭博 · 路透',
-            '  - 13:20 开始', '  - 13:55 达成协议', '',
+            '  - 13:20 开始', '  - 13:20 达成协议', '',
             '【其他新闻 2】一小时内只有 1 家报道，按类别', '宏观', '- 13:20 不涨 · 华尔街日报 https://x.example.com/3', '公司',
             '- 13:51 涨跌互现 · CNBC', '',
             '【持续发酵 1】已报过，仍有 2 家以上在报道', '升温', '- 13:55 旧闻 · 1 小时 2 家 · 路透', '',
@@ -254,7 +250,7 @@ class WhatTest(DigestTestCase):
             '已报过、暂无新进展：琐事', '', 'Miner 情报 · digest:2026-12-09 14:00 · 只发给本人，请勿转发'])
         alert = get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00')
         self.assertEqual((alert.status, alert.sent_at, alert.body.splitlines()), ('sent', NOW, [
-            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:55 达成协议', '涨跌互现', '不涨']))
+            '布油涨4% $XOM\t霍尔木兹海峡遭封锁。', '旧闻', '会谈\t13:20 开始；13:20 达成协议', '涨跌互现', '不涨']))
 
     def test_news_that_was_read_late_has_a_place_of_its_own(self):
         self.mailed()
@@ -262,7 +258,7 @@ class WhatTest(DigestTestCase):
         self.late_news('早已知道', hours=3, story_id=story)
         self.news('又说了', 'early', story_id=story, url='https://x.example.com/1')
         self.late_news('停电', 'a', 'b', hours=5, tickers=['XOM'], url='https://x.example.com/2')
-        self.late_news('夜里又说', hours=18, story_id=self.late_news('昨晚', hours=20))
+        self.late_news('夜里又说', hours=18, url='https://x.example.com/3', story_id=self.late_news('昨晚', hours=20))
         self.late_news('听过', hours=6)
         self.run_round(llm(line('刚发生的事', 2, text_zh='早有传闻。'), line('大停电', 1, text_zh='已经恢复。', tickers=['XOM'], category='公司'),
                            line('昨晚的事', 4, points_zh=['18:00 开始'], category='宏观'), line('听过的事', 3, news='已说过')))
@@ -320,17 +316,18 @@ class WhatTest(DigestTestCase):
         self.news('谷歌两款模型代码被盗。或影响股价。', 'c', at=NOW - 7 * MINUTE, story_id=breach, tickers=['GOOGL'],
                   url='https://x.example.com/2')
         insert_new(self.db, [Reach(item_id='x:3', read_at=NOW, likes=9, reposts=8, replies=1, quotes=1, views=7)])
-        self.run_round(llm(line('两款模型代码被盗', 1, news='补充细节', tickers=['GOOGL']),
-                           line('地震了', 2, news='已说过'), line('下雨', 3)))
+        self.run_round(llm(line('两款模型代码被盗', 1, news='补充细节', tickers=['GOOGL'], text_zh='涉及两款'),
+                           line('地震了', 2, news='已说过', text_zh='地震'), line('下雨', 3, text_zh='大雨')))
         listed = self.text().split('【持续发酵 2】')[1].split('\n\n')[0]
         self.assertEqual(listed.splitlines()[1:], [
-            '热门', '- 13:53 两款模型代码被盗 $GOOGL · 1 小时 3 家 · 赞 9 · 转 8 · 浏览 7'
+            '热门', '- 13:53 两款模型代码被盗：涉及两款 $GOOGL · 1 小时 3 家 · 赞 9 · 转 8 · 浏览 7'
             ' · X 用户 https://x.example.com/2',
             '升温', '- 13:55 地震了 · 1 小时 2 家 · X 用户'])
         self.assertNotIn('暂无新进展', self.text())
         self.assertIn(' · 1 个事件 · ', self.text())
         self.assertEqual(get(self.db, Alert, alert_id='digest:2026-12-09T19:00:00').body.splitlines(),
-                         ['两款模型代码被盗 $GOOGL', '地震了', '下雨'])
+                         ['两款模型代码被盗 $GOOGL\t涉及两款', '地震了', '下雨\t大雨'])
+        self.assertIn('下雨：大雨 ·', self.text())
 
     def test_an_event_that_the_answer_leaves_out_is_added(self):
         self.mailed()
@@ -386,7 +383,7 @@ class WhatTest(DigestTestCase):
         client = llm(line('央行降息', 1, told_line=2, news='新进展'))
         self.run_round(client)
         told = client.requests[0][1]
-        self.assertEqual([part in told for part in ('日报', '#2 速递1', '速递2')], [True, True, False])
+        self.assertEqual([part in told for part in ('日报', '#2 13:00 速递1', '速递2')], [True, True, False])
         self.assertIn('\t速递1', max(find(self.db, Alert, {}), key=lambda a: a.created_at).verdicts[0])
 
     def test_only_the_news_of_a_report_counts_as_told(self):
@@ -397,13 +394,14 @@ class WhatTest(DigestTestCase):
                                  Block('$TSM 大涨')), numbered=True),
             Section('活跃主题', (Block('商业航天', cells=('主流',)),), columns=('主题', '阶段')),
             Section('视频观点', (Block('台积电便宜', url='https://v.example/1'),)))
-        self.told_in_a_report(Section(HOT_EVENTS, (Block('洪水'),)), day='2026-12-07')
+        self.told_in_a_report(Section(HOT_EVENTS, (Block('洪水'),)), at=NOW - 20 * HOUR, day='2026-12-07')
         self.news('降息')
         self.embedder.fail = RuntimeError('all lines are listed')
         with self.assertLogs('intel.deliver.hourly', 'ERROR'):
             told = self.read()[0]
         self.assertEqual(told.splitlines(), [
-            '#1 油价跌', '#2 停火', '#3 风险下降', '#4 地震', '#5 $TSM 大涨', '#6 洪水'])
+            '#1 12-08 18:00 洪水', '#2 05:00 油价跌', '#3 05:00 停火', '#4 05:00 风险下降', '#5 05:00 地震',
+            '#6 05:00 $TSM 大涨'])
 
     def read(self, client=None, now=NOW) -> tuple[str, list[str]]:
         client = client or llm()
@@ -441,7 +439,7 @@ class WhatTest(DigestTestCase):
         head, *events = re.split(r'^(?=\d+\. )', client.requests[0][1], flags=re.M)
         self.assertEqual(head, LIST + '\n')
         self.assertEqual([len(e.splitlines()) for e in events], [1 + MAX_ALIKE] * 2)
-        self.assertEqual({e.splitlines()[1] for e in events}, {'   #1 停火 谈判 $XOM：双方 会面', '   #2 油价 大涨'})
+        self.assertEqual({e.splitlines()[1] for e in events}, {'   #1 13:00 停火 谈判 $XOM：双方 会面', '   #2 13:00 油价 大涨'})
         self.assertIn('油价 再涨', self.embedder.calls[0])
         self.assertIn('停火 谈判 $XOM', self.embedder.calls[0])
 
@@ -449,7 +447,7 @@ class WhatTest(DigestTestCase):
         self.mailed(body='\n'.join(['停火 谈判', *(f'破裂 {n}' for n in range(MAX_ALIKE))]))
         whole_sentence = '破裂 1 2 3 ' + '长' * 100
         self.news(whole_sentence, story_id=self.news('停火 谈判', 'b', at=NOW - 9 * MINUTE))
-        self.assertIn('#1 停火 谈判', self.read()[0])
+        self.assertIn('#1 13:00 停火 谈判', self.read()[0])
         self.assertIn(whole_sentence, self.embedder.calls[0])
 
     def test_a_mail_goes_out_when_the_headlines_cannot_be_compared(self):
@@ -497,7 +495,7 @@ class WhatTest(DigestTestCase):
         self.mailed(body='停火 谈判')
         for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂'), 1):
             self.news(text, at=NOW - minutes * MINUTE)
-        for n, (news, told_line) in enumerate((('已说过', 1), ('补充细节', 1), ('新事件', 1), ('已说过', 99))):
+        for n, (news, told_line) in enumerate((('已说过', 1), ('补充细节', 1), ('已说过', 99))):
             now = NOW + n * MINUTE
             self.run_round(llm(line('停火谈判继续', 1, told_line=told_line, news=news),
                                line('停火谈判破裂', 2, told_line=1, news='新进展'), same=[[1, 2]]), now)
@@ -549,17 +547,24 @@ class WhatTest(DigestTestCase):
             mail = self.db.intel_alert.find_one_and_delete({'created_at': NOW})
             self.assertEqual(mail['verdicts'][0], f'新进展\t布油涨4%\t{before}')
 
-    def test_a_new_event_with_the_line_that_told_it_is_none(self):
+    def test_only_what_the_model_calls_told_is_not_told_again(self):
         self.mailed(body='OPEC 增产\n油价 大涨')
         for n, (told_line, news, before, status) in enumerate((
                 (0, '新事件', '', 'sent'), (99, '新事件', '', 'sent'), (-1, '新事件', '', 'sent'),
-                (2, '新进展', '油价 大涨', 'sent'), (2, '新事件', '油价 大涨', 'failed'))):
+                (2, '新进展', '油价 大涨', 'sent'), (2, '新事件', '油价 大涨', 'sent'), (2, '已说过', '油价 大涨', 'failed'))):
             now = NOW + n * HOUR
             self.news(f'布油 {n}', at=now - MINUTE)
             self.run_round(llm(line(f'布油涨{n}%', 1, told_line=told_line, news=news)), now)
             mail = max(find(self.db, Alert, {}), key=lambda a: a.created_at)
             self.assertEqual((mail.status, mail.verdicts), (status, [f'{news}\t布油涨{n}%\t{before}']), told_line)
         self.assertEqual(mail.last_error, NOTHING)
+
+    def test_a_point_with_the_time_of_no_new_report_was_told_before(self):
+        self.mailed()
+        self.news('后说', 'b', story_id=self.news('先说', at=SINCE - MINUTE))
+        points = ['12:59 先说', '12-08 13:55 昨天收盘', '13:55 后说', '12-09 13:55 又说', '没有时间']
+        self.run_round(llm(line('两家说了', 1, points_zh=points)))
+        self.assertEqual(self.db.intel_alert.find_one({'created_at': NOW})['body'], '两家说了\t' + '；'.join(points[2:]))
 
     def test_what_the_model_judged_is_kept_with_the_mail(self):
         self.mailed(body='停火 $XOM\t双方会面')
@@ -603,15 +608,18 @@ class WhatTest(DigestTestCase):
 
     def test_a_late_event_is_compared_with_the_mails_since_the_day_before_it(self):
         self.mailed()
-        for hours, name in ((26, '昨天'), (71, '当天'), (75, '太早')):
+        self.told_in_a_report(Section(HOT_EVENTS, (Block('当天说过降息'),)), at=NOW - 71 * HOUR)
+        for hours, name in ((26, '昨天'), (75, '太早')):
             self.mailed(NOW - hours * HOUR, ref=name, body=f'{name}说过降息')
         self.mailed(NOW - 30 * HOUR, ref='failed', body='没有发出', status='failed', mailed_to=[], channels=[])
         self.news('降息', 'a', 'b')
         self.assertEqual(self.read()[0], '')
-        self.late_news('降息五十点', hours=50, now=NOW + HOUR)
+        for said, hours in (('降息五十点', 50), ('停电', 3)):
+            self.late_news(said, hours=hours, now=NOW + HOUR)
         self.news('降息', 'c', at=NOW + 50 * MINUTE)
         self.assertEqual(self.read(now=NOW + HOUR)[0].splitlines(),
-                         ['#3 布油涨4%', '#1 当天说过降息', '#2 昨天说过降息', '#3 布油涨4%'])
+                         ['#3 14:00 布油涨4%', *['#1 12-08 12:00 昨天说过降息', '#2 12-06 15:00 当天说过降息',
+                                             '#3 14:00 布油涨4%'] * 2])
 
     def test_the_hot_spots_count_from_the_last_hourly_mail(self):
         add_lists(self.db, _1='news', _2='traders')

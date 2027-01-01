@@ -64,7 +64,7 @@ class CollectTest(IntelDbTestCase):
             item('x:8', 'c', 'gus', summary='只有一家'), item('x:80', 'c', 'gus', summary='还是这一家'),
             *(item(f'x:9{n}', 'd', f'old{n}', T - timedelta(days=1), summary='昨天报过') for n in range(5)),
             item('x:99', 'd', 'old0', T, summary='余波'),
-            *(item(f'x:5{n}', 'e', f'late{n}', T - timedelta(days=9), summary='补抓的旧文', clustered_at=T)
+            *(item(f'x:5{n}', 'e', f'late{n}', T - timedelta(days=9), summary='补抓的旧文', fetched_at=T, clustered_at=T)
               for n in range(9)),
             *(item(f'x:6{n}', 'f', f'far{n}', T + n * timedelta(hours=2), summary='两小时一家') for n in range(3))])
         first, second, third = self.sections()['热门事件']

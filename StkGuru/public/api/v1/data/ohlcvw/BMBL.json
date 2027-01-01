@@ -7518,5 +7518,15 @@
     "close": 6.010000228881836,
     "volume": 1582400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "BMBL",
+    "open": 6.0199999809,
+    "high": 6.0300002098,
+    "low": 6.0,
+    "close": 6.0199999809,
+    "volume": 4163654.0,
+    "wedge_status": "none"
   }
 ]

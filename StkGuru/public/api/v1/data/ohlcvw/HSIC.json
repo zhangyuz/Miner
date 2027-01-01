@@ -7518,5 +7518,15 @@
     "close": 84.77999877929688,
     "volume": 435600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "HSIC",
+    "open": 84.4000015259,
+    "high": 84.5599975586,
+    "low": 83.212600708,
+    "close": 83.75,
+    "volume": 499420.0,
+    "wedge_status": "none"
   }
 ]

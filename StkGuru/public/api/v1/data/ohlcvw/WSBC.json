@@ -7518,5 +7518,15 @@
     "close": 30.559999465942383,
     "volume": 546800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "WSBC",
+    "open": 30.5,
+    "high": 30.5499992371,
+    "low": 30.0400009155,
+    "close": 30.5200004578,
+    "volume": 773955.0,
+    "wedge_status": "none"
   }
 ]

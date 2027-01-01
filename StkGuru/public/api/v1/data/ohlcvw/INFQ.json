@@ -1758,5 +1758,15 @@
     "close": 9.0,
     "volume": 5221200.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "INFQ",
+    "open": 8.8999996185,
+    "high": 9.0699996948,
+    "low": 8.4499998093,
+    "close": 8.6199998856,
+    "volume": 6338915.0,
+    "wedge_status": "none"
   }
 ]

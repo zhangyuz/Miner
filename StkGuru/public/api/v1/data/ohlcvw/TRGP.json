@@ -7518,5 +7518,15 @@
     "close": 318.67999267578125,
     "volume": 772900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "TRGP",
+    "open": 320.5,
+    "high": 320.5,
+    "low": 309.5849914551,
+    "close": 311.3099975586,
+    "volume": 1987100.0,
+    "wedge_status": "none"
   }
 ]

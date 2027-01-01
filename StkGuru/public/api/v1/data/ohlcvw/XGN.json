@@ -7518,5 +7518,15 @@
     "close": 4.889999866485596,
     "volume": 293600.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "XGN",
+    "open": 4.8899998665,
+    "high": 4.9299998283,
+    "low": 4.75,
+    "close": 4.8000001907,
+    "volume": 522485.0,
+    "wedge_status": "none"
   }
 ]

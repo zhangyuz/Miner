@@ -7518,5 +7518,15 @@
     "close": 16.25,
     "volume": 1245300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "PZZA",
+    "open": 16.0100002289,
+    "high": 16.4699993134,
+    "low": 15.779999733,
+    "close": 16.3899993896,
+    "volume": 2207071.0,
+    "wedge_status": "none"
   }
 ]

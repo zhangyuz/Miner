@@ -7518,5 +7518,15 @@
     "close": 8.380000114440918,
     "volume": 28500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "CPSS",
+    "open": 8.25,
+    "high": 8.3299999237,
+    "low": 8.1199998856,
+    "close": 8.1999998093,
+    "volume": 16718.0,
+    "wedge_status": "none"
   }
 ]

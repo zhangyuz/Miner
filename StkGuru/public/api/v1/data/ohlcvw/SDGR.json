@@ -7518,5 +7518,15 @@
     "close": 24.3700008392334,
     "volume": 443600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "SDGR",
+    "open": 24.2199993134,
+    "high": 24.3400001526,
+    "low": 23.5,
+    "close": 24.0599994659,
+    "volume": 498709.0,
+    "wedge_status": "none"
   }
 ]

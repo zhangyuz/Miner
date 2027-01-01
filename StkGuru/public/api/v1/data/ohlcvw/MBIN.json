@@ -7518,5 +7518,15 @@
     "close": 43.099998474121094,
     "volume": 166700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "MBIN",
+    "open": 43.0400009155,
+    "high": 43.3899993896,
+    "low": 42.5,
+    "close": 43.1199989319,
+    "volume": 255166.0,
+    "wedge_status": "none"
   }
 ]

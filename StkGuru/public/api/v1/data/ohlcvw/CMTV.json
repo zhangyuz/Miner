@@ -7518,5 +7518,15 @@
     "close": 49.029998779296875,
     "volume": 12800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "CMTV",
+    "open": 47.9500007629,
+    "high": 48.5,
+    "low": 47.1800003052,
+    "close": 47.2400016785,
+    "volume": 38969.0,
+    "wedge_status": "none"
   }
 ]

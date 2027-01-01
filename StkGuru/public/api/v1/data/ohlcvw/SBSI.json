@@ -7518,5 +7518,15 @@
     "close": 28.0,
     "volume": 175800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "SBSI",
+    "open": 28.0,
+    "high": 28.2549991608,
+    "low": 27.6749992371,
+    "close": 28.2000007629,
+    "volume": 222858.0,
+    "wedge_status": "none"
   }
 ]

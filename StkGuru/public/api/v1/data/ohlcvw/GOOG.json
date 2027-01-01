@@ -7518,5 +7518,15 @@
     "close": 278.3900146484375,
     "volume": 14377100.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "GOOG",
+    "open": 277.0,
+    "high": 278.25,
+    "low": 274.674987793,
+    "close": 277.6799926758,
+    "volume": 14956068.0,
+    "wedge_status": "none"
   }
 ]

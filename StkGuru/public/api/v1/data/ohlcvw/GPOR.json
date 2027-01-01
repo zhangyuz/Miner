@@ -7518,5 +7518,15 @@
     "close": 150.5,
     "volume": 329000.0,
     "wedge_status": "pop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "GPOR",
+    "open": 150.8600006104,
+    "high": 153.2949981689,
+    "low": 147.6950073242,
+    "close": 151.25,
+    "volume": 235654.0,
+    "wedge_status": "none"
   }
 ]

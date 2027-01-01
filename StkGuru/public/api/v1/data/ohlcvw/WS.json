@@ -7268,5 +7268,15 @@
     "close": 35.0,
     "volume": 180100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "WS",
+    "open": 35.0,
+    "high": 35.1699981689,
+    "low": 34.1199989319,
+    "close": 34.4399986267,
+    "volume": 189945.0,
+    "wedge_status": "none"
   }
 ]

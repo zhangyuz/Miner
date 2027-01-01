@@ -7518,5 +7518,15 @@
     "close": 28.0,
     "volume": 66400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "NGVC",
+    "open": 27.7399997711,
+    "high": 27.9500007629,
+    "low": 27.4200000763,
+    "close": 27.4200000763,
+    "volume": 91762.0,
+    "wedge_status": "drop"
   }
 ]

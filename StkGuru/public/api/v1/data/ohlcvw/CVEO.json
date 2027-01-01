@@ -7518,5 +7518,15 @@
     "close": 33.84000015258789,
     "volume": 77800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "CVEO",
+    "open": 33.7000007629,
+    "high": 33.5,
+    "low": 32.7799987793,
+    "close": 33.1500015259,
+    "volume": 39638.0,
+    "wedge_status": "drop"
   }
 ]

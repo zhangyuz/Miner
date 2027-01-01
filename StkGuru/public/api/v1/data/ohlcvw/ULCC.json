@@ -7518,5 +7518,15 @@
     "close": 8.649999618530273,
     "volume": 2793300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "ULCC",
+    "open": 8.3299999237,
+    "high": 8.3800001144,
+    "low": 7.625,
+    "close": 7.7600002289,
+    "volume": 2710870.0,
+    "wedge_status": "drop"
   }
 ]

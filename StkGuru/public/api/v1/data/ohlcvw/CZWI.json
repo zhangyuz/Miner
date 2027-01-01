@@ -7518,5 +7518,15 @@
     "close": 19.75,
     "volume": 22900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "CZWI",
+    "open": 19.9099998474,
+    "high": 20.3325996399,
+    "low": 19.7099990845,
+    "close": 19.9200000763,
+    "volume": 59887.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 7.139999866485596,
     "volume": 652400.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "ERII",
+    "open": 7.0799999237,
+    "high": 7.1399998665,
+    "low": 6.75,
+    "close": 6.8400001526,
+    "volume": 1010089.0,
+    "wedge_status": "none"
   }
 ]

@@ -3598,5 +3598,15 @@
     "close": 5.8400001526,
     "volume": 553000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "MNTN",
+    "open": 5.8200001717,
+    "high": 5.9499998093,
+    "low": 5.7899999619,
+    "close": 5.8699998856,
+    "volume": 525490.0,
+    "wedge_status": "none"
   }
 ]

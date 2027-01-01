@@ -1008,5 +1008,15 @@
     "close": 11.34000015258789,
     "volume": 555400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "SSMR",
+    "open": 11.5,
+    "high": 12.0100002289,
+    "low": 11.6049995422,
+    "close": 11.9300003052,
+    "volume": 497224.0,
+    "wedge_status": "none"
   }
 ]

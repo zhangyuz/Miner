@@ -7518,5 +7518,15 @@
     "close": 372.8900146484375,
     "volume": 342500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "RL",
+    "open": 370.0,
+    "high": 370.25,
+    "low": 362.4809875488,
+    "close": 368.1799926758,
+    "volume": 392597.0,
+    "wedge_status": "none"
   }
 ]

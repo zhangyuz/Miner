@@ -7518,5 +7518,15 @@
     "close": 2.25,
     "volume": 7941500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "RCAT",
+    "open": 2.2200000286,
+    "high": 2.2599999905,
+    "low": 2.1099998951,
+    "close": 2.2200000286,
+    "volume": 8496594.0,
+    "wedge_status": "none"
   }
 ]

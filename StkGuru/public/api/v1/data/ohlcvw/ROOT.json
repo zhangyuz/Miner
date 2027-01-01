@@ -7518,5 +7518,15 @@
     "close": 36.4900016784668,
     "volume": 229700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "ROOT",
+    "open": 36.1800003052,
+    "high": 36.8600006104,
+    "low": 35.75,
+    "close": 36.8100013733,
+    "volume": 138333.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 32.93000030517578,
     "volume": 22400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "NKSH",
+    "open": 33.5180015564,
+    "high": 33.5180015564,
+    "low": 32.4900016785,
+    "close": 32.5,
+    "volume": 12660.0,
+    "wedge_status": "none"
   }
 ]

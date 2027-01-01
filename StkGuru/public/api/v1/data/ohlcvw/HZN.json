@@ -7518,5 +7518,15 @@
     "close": 75.75,
     "volume": 1195200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "HZN",
+    "open": 75.6299972534,
+    "high": 75.8799972534,
+    "low": 74.9599990845,
+    "close": 75.2799987793,
+    "volume": 867245.0,
+    "wedge_status": "none"
   }
 ]

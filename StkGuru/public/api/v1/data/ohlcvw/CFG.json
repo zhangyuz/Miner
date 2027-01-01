@@ -7518,5 +7518,15 @@
     "close": 55.0,
     "volume": 2460700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "CFG",
+    "open": 54.8400001526,
+    "high": 54.875,
+    "low": 54.3400001526,
+    "close": 54.6899986267,
+    "volume": 2358955.0,
+    "wedge_status": "none"
   }
 ]

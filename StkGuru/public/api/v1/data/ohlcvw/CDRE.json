@@ -7518,5 +7518,15 @@
     "close": 31.5,
     "volume": 222500.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "CDRE",
+    "open": 31.3799991608,
+    "high": 31.3799991608,
+    "low": 30.25,
+    "close": 30.5200004578,
+    "volume": 197421.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 19.25,
     "volume": 1436100.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "VOR",
+    "open": 19.2605991364,
+    "high": 19.2605991364,
+    "low": 18.5599994659,
+    "close": 18.9400005341,
+    "volume": 987948.0,
+    "wedge_status": "none"
   }
 ]

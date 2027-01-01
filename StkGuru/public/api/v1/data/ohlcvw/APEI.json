@@ -7518,5 +7518,15 @@
     "close": 46.9000015259,
     "volume": 198400.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "APEI",
+    "open": 46.9700012207,
+    "high": 48.7400016785,
+    "low": 46.125,
+    "close": 48.5900001526,
+    "volume": 306096.0,
+    "wedge_status": "none"
   }
 ]

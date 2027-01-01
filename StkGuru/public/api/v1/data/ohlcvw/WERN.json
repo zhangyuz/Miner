@@ -7518,5 +7518,15 @@
     "close": 25.75,
     "volume": 380700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "WERN",
+    "open": 25.8400001526,
+    "high": 26.2549991608,
+    "low": 25.6599998474,
+    "close": 26.2199993134,
+    "volume": 856697.0,
+    "wedge_status": "none"
   }
 ]

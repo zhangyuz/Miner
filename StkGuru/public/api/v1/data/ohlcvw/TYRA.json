@@ -7518,5 +7518,15 @@
     "close": 24.1299991607666,
     "volume": 1008300.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "TYRA",
+    "open": 24.0100002289,
+    "high": 25.9799995422,
+    "low": 23.3700008392,
+    "close": 23.75,
+    "volume": 548181.0,
+    "wedge_status": "none"
   }
 ]

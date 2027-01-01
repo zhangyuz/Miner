@@ -7518,5 +7518,15 @@
     "close": 20.010000228881836,
     "volume": 109300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "JMSB",
+    "open": 20.0100002289,
+    "high": 20.1900005341,
+    "low": 19.8799991608,
+    "close": 20.0,
+    "volume": 128547.0,
+    "wedge_status": "none"
   }
 ]

@@ -3188,5 +3188,15 @@
     "close": 26.0,
     "volume": 182200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "CARL",
+    "open": 25.7700004578,
+    "high": 26.0100002289,
+    "low": 24.6299991608,
+    "close": 24.9599990845,
+    "volume": 170390.0,
+    "wedge_status": "none"
   }
 ]

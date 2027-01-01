@@ -7518,5 +7518,15 @@
     "close": 40.5099983215332,
     "volume": 448000.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "LASR",
+    "open": 40.0600013733,
+    "high": 40.25,
+    "low": 38.8899993896,
+    "close": 39.0099983215,
+    "volume": 855795.0,
+    "wedge_status": "none"
   }
 ]

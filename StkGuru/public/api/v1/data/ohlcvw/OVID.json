@@ -7518,5 +7518,15 @@
     "close": 2.359999895095825,
     "volume": 1313000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "OVID",
+    "open": 2.3399999142,
+    "high": 2.3699998856,
+    "low": 2.25,
+    "close": 2.3350000381,
+    "volume": 2128902.0,
+    "wedge_status": "none"
   }
 ]

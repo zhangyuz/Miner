@@ -7518,5 +7518,15 @@
     "close": 1105.25,
     "volume": 478600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "MCK",
+    "open": 1101.4100341797,
+    "high": 1102.8199462891,
+    "low": 1088.5999755859,
+    "close": 1093.0,
+    "volume": 621322.0,
+    "wedge_status": "none"
   }
 ]

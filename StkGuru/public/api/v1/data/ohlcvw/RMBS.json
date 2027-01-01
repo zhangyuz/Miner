@@ -7518,5 +7518,15 @@
     "close": 92.62999725341797,
     "volume": 815200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "RMBS",
+    "open": 91.6100006104,
+    "high": 93.2699966431,
+    "low": 91.5,
+    "close": 92.9899978638,
+    "volume": 888709.0,
+    "wedge_status": "none"
   }
 ]

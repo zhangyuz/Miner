@@ -7518,5 +7518,15 @@
     "close": 437.0299987792969,
     "volume": 558300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "TLN",
+    "open": 436.0199890137,
+    "high": 438.9899902344,
+    "low": 427.625,
+    "close": 432.75,
+    "volume": 718524.0,
+    "wedge_status": "none"
   }
 ]

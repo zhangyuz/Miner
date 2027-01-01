@@ -7518,5 +7518,15 @@
     "close": 19.5,
     "volume": 1650100.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "AKR",
+    "open": 19.2099990845,
+    "high": 19.2399997711,
+    "low": 19.0599994659,
+    "close": 19.1200008392,
+    "volume": 1120468.0,
+    "wedge_status": "none"
   }
 ]

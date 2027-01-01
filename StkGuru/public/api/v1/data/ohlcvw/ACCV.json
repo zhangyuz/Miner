@@ -158,5 +158,15 @@
     "close": 13.359999656677246,
     "volume": 716600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "ACCV",
+    "open": 13.25,
+    "high": 13.5500001907,
+    "low": 12.8599996567,
+    "close": 12.9300003052,
+    "volume": 911272.0,
+    "wedge_status": "drop"
   }
 ]

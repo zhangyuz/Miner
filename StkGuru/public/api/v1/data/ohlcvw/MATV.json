@@ -7518,5 +7518,15 @@
     "close": 10.5,
     "volume": 447200.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "MATV",
+    "open": 10.5500001907,
+    "high": 10.75,
+    "low": 10.3315000534,
+    "close": 10.3699998856,
+    "volume": 337021.0,
+    "wedge_status": "drop"
   }
 ]

@@ -2568,5 +2568,15 @@
     "close": 68.87000274658203,
     "volume": 774900.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "SOLS",
+    "open": 68.5,
+    "high": 69.0199966431,
+    "low": 67.4700012207,
+    "close": 68.0800018311,
+    "volume": 896301.0,
+    "wedge_status": "none"
   }
 ]

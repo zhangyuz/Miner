@@ -7518,5 +7518,15 @@
     "close": 32.220001220703125,
     "volume": 17700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "ISBA",
+    "open": 32.0,
+    "high": 32.0,
+    "low": 31.2199993134,
+    "close": 31.5200004578,
+    "volume": 31182.0,
+    "wedge_status": "none"
   }
 ]

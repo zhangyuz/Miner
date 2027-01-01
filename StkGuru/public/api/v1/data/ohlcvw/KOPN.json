@@ -7518,5 +7518,15 @@
     "close": 2.609999895095825,
     "volume": 2995700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "KOPN",
+    "open": 2.5699999332,
+    "high": 2.6150000095,
+    "low": 2.5,
+    "close": 2.5999999046,
+    "volume": 4529270.0,
+    "wedge_status": "none"
   }
 ]

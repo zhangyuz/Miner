@@ -7518,5 +7518,15 @@
     "close": 80.44000244140625,
     "volume": 467000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "IRON",
+    "open": 80.1800003052,
+    "high": 81.0,
+    "low": 78.4599990845,
+    "close": 79.6299972534,
+    "volume": 588724.0,
+    "wedge_status": "none"
   }
 ]

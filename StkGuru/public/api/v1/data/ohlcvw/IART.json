@@ -7518,5 +7518,15 @@
     "close": 13.539999961853027,
     "volume": 674200.0,
     "wedge_status": "drop"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "IART",
+    "open": 13.75,
+    "high": 13.75,
+    "low": 13.1899995804,
+    "close": 13.4600000381,
+    "volume": 840983.0,
+    "wedge_status": "none"
   }
 ]

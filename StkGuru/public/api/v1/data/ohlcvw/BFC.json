@@ -7518,5 +7518,15 @@
     "close": 114.5,
     "volume": 90600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "BFC",
+    "open": 114.5,
+    "high": 114.5,
+    "low": 112.9800033569,
+    "close": 113.4899978638,
+    "volume": 66228.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 19.709999084472656,
     "volume": 47900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "INBK",
+    "open": 19.7000007629,
+    "high": 20.25,
+    "low": 19.2199993134,
+    "close": 19.9400005341,
+    "volume": 99848.0,
+    "wedge_status": "none"
   }
 ]

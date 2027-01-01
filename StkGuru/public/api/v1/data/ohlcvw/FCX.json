@@ -7518,5 +7518,15 @@
     "close": 50.029998779296875,
     "volume": 7627900.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "FCX",
+    "open": 55.7999992371,
+    "high": 57.5,
+    "low": 55.5,
+    "close": 56.2999992371,
+    "volume": 42490246.0,
+    "wedge_status": "none"
   }
 ]

@@ -538,5 +538,15 @@
     "close": 16.229999542236328,
     "volume": 134000.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "VOGX",
+    "open": 16.5,
+    "high": 16.5,
+    "low": 15.3699998856,
+    "close": 16.3600006104,
+    "volume": 93770.0,
+    "wedge_status": "none"
   }
 ]

@@ -7518,5 +7518,15 @@
     "close": 2.690000057220459,
     "volume": 877700.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "ALTO",
+    "open": 2.7200000286,
+    "high": 2.8050000668,
+    "low": 2.7100999355,
+    "close": 2.75,
+    "volume": 926810.0,
+    "wedge_status": "none"
   }
 ]

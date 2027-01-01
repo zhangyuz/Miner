@@ -7518,5 +7518,15 @@
     "close": 30.0,
     "volume": 598800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "OSW",
+    "open": 29.7399997711,
+    "high": 29.900800705,
+    "low": 29.1149997711,
+    "close": 29.5,
+    "volume": 710314.0,
+    "wedge_status": "none"
   }
 ]

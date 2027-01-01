@@ -7518,5 +7518,15 @@
     "close": 7.570000171661377,
     "volume": 3078800.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "NVAX",
+    "open": 7.5320000648,
+    "high": 7.5588998795,
+    "low": 7.3400001526,
+    "close": 7.5,
+    "volume": 2509228.0,
+    "wedge_status": "none"
   }
 ]

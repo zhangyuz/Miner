@@ -7518,5 +7518,15 @@
     "close": 25.75,
     "volume": 3422600.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "ELAN",
+    "open": 25.5799999237,
+    "high": 25.6499996185,
+    "low": 25.2399997711,
+    "close": 25.6000003815,
+    "volume": 3174928.0,
+    "wedge_status": "none"
   }
 ]

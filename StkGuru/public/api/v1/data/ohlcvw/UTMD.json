@@ -7518,5 +7518,15 @@
     "close": 70.41999816894531,
     "volume": 10300.0,
     "wedge_status": "none"
+  },
+  {
+    "trade_date": "2026,12,31,00,00,00,000000",
+    "ticker": "UTMD",
+    "open": 71.0,
+    "high": 71.0,
+    "low": 69.5,
+    "close": 69.5400009155,
+    "volume": 21101.0,
+    "wedge_status": "none"
   }
 ]

@@ -118,7 +118,7 @@ class SummaryTest(IntelDbTestCase):
 
     def test_a_summary_stays_within_its_price(self):
         worst_tokens_per_char = 1.3
-        usd_per_mtok, _ = PRICES_PER_MTOK[DEFAULTS.llm.models.video_summary]
+        usd_per_mtok = PRICES_PER_MTOK[DEFAULTS.llm.models.video_summary].given
         self.assertLess(MAX_TRANSCRIPT_CHARS * worst_tokens_per_char * usd_per_mtok / 1e6, 0.35)
 
 

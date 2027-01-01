@@ -1,5 +1,6 @@
 import unittest
 from datetime import timedelta
+from math import cos, pi, sin
 from unittest import mock
 
 from intel.config import DEFAULTS
@@ -90,6 +91,15 @@ class DiscoverTest(DiscoverTestCase):
         self.assertGreater(self.vectors.theme_vector(theme.theme_id)[0], 0.97)
         self.assertEqual(self.payload(self.vectors.themes, 'theme_id')[theme.theme_id]['status'], 'active')
         self.assertEqual((self.run_round(client).saved, client.calls), (0, 1))
+
+    def test_two_narratives_joined_by_the_stories_in_between_are_two_themes(self):
+        clusters = self.cluster(0), self.cluster(1)
+        between = [self.pooled((f'b{k}', vec((0, cos(k * pi / 20)), (1, sin(k * pi / 20))))) for k in range(1, 10)]
+        self.noise()
+        self.assertEqual(self.run_round(self.llm()).saved, 2)
+        themes = [self.theme_ids(c) for c in clusters]
+        self.assertEqual((*map(len, themes), len(set.union(*themes) - {None})), (1, 1, 2))
+        self.assertIn(None, self.theme_ids(between))
 
     def test_too_few_stories_authors_or_kinds_of_sources_are_no_theme(self):
         cases = {'stories': lambda: self.cluster(n=4), 'kinds': lambda: self.cluster(family='b'),

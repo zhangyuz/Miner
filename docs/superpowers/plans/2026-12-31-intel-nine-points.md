@@ -16,3 +16,11 @@ Owner, 2026-12-31: "修复". Ordinary tier: mutation checks on the functions the
 
 Point 9 on the mails of 29 to 31 December: 505 lines were called new, 9 change; 8 repeat what was told, one (the copper
 tariff with the rise of copper) adds a fact and stays visible under 持续发酵.
+
+## Trials with the real model (three mails, 0.038 USD)
+
+- Point 8: the exports and the trade balance of Korea are one line in the 20:00 mail of 31 December.
+- Point 3: events of several reports have a text or points, except where the headline holds all there is.
+- Point 4: in the 05:05 mail of 31 December no event of the evening before is told again without a new development. The
+  mail really sent had no clear repeat either, so this shows no harm, not an improvement.
+- Point 9: the jobless claims stand under 补充细节. Their text repeats a fact of another told line; one of nine details did.

@@ -8,7 +8,7 @@ from intel.llm.base import LLMClient, LlmResult, Outcome, Purpose, T
 
 log = logging.getLogger(__name__)
 
-PROMPT_CHARS = 60_000
+PROMPT_CHARS = 150_000
 
 
 def ask(client: LLMClient, purpose: Purpose, schema: type[T], prompt: str, system: str) -> LlmResult[T]:

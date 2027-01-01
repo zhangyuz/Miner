@@ -271,7 +271,7 @@ class NarrativeTest(unittest.TestCase):
         for title, said, retold, news, shown in (
                 ('二', '利率升至4.19%', '利率升至4.22%', '新事件', 0), ('二', '利率升至4.19%', '利率升至4.22%', '新进展', 1),
                 ('SOFR rises to 4.22%', 'SOFR利率升至4.19%', 'SOFR利率升至4.22%', '新事件', 1)):
-            told = [*(Block(f'{n}号旧闻') for n in range(TOLD_CHARS)), Block(said)]
+            told = [*(Block(f'{n}号旧闻', tickers=('SPY',)) for n in range(TOLD_CHARS)), Block(said, tickers=('QQQ',))]
             client = FakeLLM({'generate': {'brief': [{'match': '', 'output': {'top': [], 'entries': [entry(1, retold, news=news)]}}]}})
             (section,), _ = retell('h', [Section('s', (Block(title, ref='st_1'),), numbered=True)], told, client)
             self.assertEqual([b.title for b in section.blocks], [retold] * shown, (title, news))

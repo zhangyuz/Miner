@@ -31,7 +31,7 @@ NOW = datetime(2026, 12, 9, 19)
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
-BUSIEST_MAIL_S, BUSIEST_DAY_USD, TOKENS_AN_EVENT = 164, 0.23, 533
+BUSIEST_MAIL_S, BUSY_DAY_USD_ESTIMATED, TOKENS_AN_EVENT = 164, 0.23, 533
 GMAIL_CLIPS_ABOVE_BYTES = 102_000
 ME, OTHER = 'me@example.com', 'second@example.com'
 
@@ -379,7 +379,7 @@ class WhatTest(DigestTestCase):
     def test_the_busiest_mail_is_thought_over_and_has_room_to_double(self):
         self.assertNotEqual(EFFORT['digest'], 'low')
         self.assertGreaterEqual(TIMEOUT_S['digest'], 2 * BUSIEST_MAIL_S)
-        self.assertGreaterEqual(DEFAULTS.llm.daily_usd_caps.digest, 2 * BUSIEST_DAY_USD)
+        self.assertGreaterEqual(DEFAULTS.llm.daily_usd_caps.digest, 2 * BUSY_DAY_USD_ESTIMATED)
         self.assertGreaterEqual(MAX_TOKENS['digest'], 2 * TOKENS_AN_EVENT * MAX_ASKED)
 
     def test_more_events_than_fit_in_one_request_are_asked_in_several(self):

@@ -22,7 +22,7 @@ from intel.store import find
 from _clock import Clock
 from _intel_testdb import IntelDbTestCase
 
-OPUS, HAIKU, FALLBACK = 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-opus-4-8'
+OPUS, HAIKU, FALLBACK = 'claude-opus-5-6', 'claude-haiku-5-5', 'claude-opus-4-8'
 OK, FAILED, RATE_LIMITED, NO_ANSWER = Outcome.OK, Outcome.FAILED, Outcome.RATE_LIMITED, Outcome.NO_ANSWER
 
 

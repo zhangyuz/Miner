@@ -42,6 +42,17 @@ Risk: ordinary code. Mutation checks on the functions touched.
 - A point that names a day is a new report only when day and time agree.
 - The posts of the stories are found by story: 1,071 documents read instead of 9,844 in production.
 
+## Opus 5.6 (owner, 2026-12-31: compare for about 0.2 USD, and change over what is not worse)
+
+Same price as Opus 5.5. The same real requests, 0.22 USD:
+
+| job | result | model now |
+|---|---|---|
+| stories to themes | 12 of 12 judged the same by both | 5.6 |
+| name of a theme | the same narrative in other words | 5.6 |
+| brief | what was told before is left out rightly; beside the mail of the morning, whose request was not quite the same | 5.6 |
+| summary of a video | no error, but shorter: the close of the day and three more facts are missing | stays on 5.5 |
+
 ## For the next batch
 
 1. A post that waited for days in the pipeline stands in the brief without its day.

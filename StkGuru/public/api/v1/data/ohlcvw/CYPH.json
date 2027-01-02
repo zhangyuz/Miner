@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,03,00,00,00,000000",
-    "ticker": "CYPH",
-    "open": 47.5,
-    "high": 48.0,
-    "low": 42.2000007629,
-    "close": 44.7999992371,
-    "volume": 30660.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,04,00,00,00,000000",
     "ticker": "CYPH",
     "open": 45.0,

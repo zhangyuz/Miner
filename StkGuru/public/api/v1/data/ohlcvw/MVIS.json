@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,03,00,00,00,000000",
-    "ticker": "MVIS",
-    "open": 38.25,
-    "high": 39.0,
-    "low": 37.2000007629,
-    "close": 37.9500007629,
-    "volume": 119080.0,
-    "wedge_status": "drop"
-  },
-  {
     "trade_date": "2024,01,04,00,00,00,000000",
     "ticker": "MVIS",
     "open": 37.5,

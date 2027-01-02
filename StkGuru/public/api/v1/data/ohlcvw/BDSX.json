@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,03,00,00,00,000000",
-    "ticker": "BDSX",
-    "open": 35.2000007629,
-    "high": 38.0,
-    "low": 35.0,
-    "close": 38.0,
-    "volume": 2605.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,04,00,00,00,000000",
     "ticker": "BDSX",
     "open": 37.6199989319,

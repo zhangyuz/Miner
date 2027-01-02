@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,03,00,00,00,000000",
-    "ticker": "BNED",
-    "open": 159.0,
-    "high": 168.0,
-    "low": 145.0,
-    "close": 152.0,
-    "volume": 8908.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,04,00,00,00,000000",
     "ticker": "BNED",
     "open": 154.0,

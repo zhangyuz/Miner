@@ -1,15 +1,5 @@
 [
   {
-    "trade_date": "2024,01,03,00,00,00,000000",
-    "ticker": "MDWD",
-    "open": 11.25,
-    "high": 11.970000267,
-    "low": 11.25,
-    "close": 11.9499998093,
-    "volume": 42000.0,
-    "wedge_status": "none"
-  },
-  {
     "trade_date": "2024,01,04,00,00,00,000000",
     "ticker": "MDWD",
     "open": 12.0,

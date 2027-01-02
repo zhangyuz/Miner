@@ -39,7 +39,7 @@ MAX_TOKENS = {
 }
 TIMEOUT_S = {
     'annotate': 60.0, 'theme_name': 180.0, 'theme_assign': 180.0,
-    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0, 'digest': 420.0, 'views': 180.0,
+    'brief': 420.0, 'video_summary': 420.0, 'day_summary': 90.0, 'digest': 460.0, 'views': 180.0,
     'hot_spots': 120.0,
 }
 

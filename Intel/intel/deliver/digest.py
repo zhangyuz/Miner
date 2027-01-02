@@ -26,6 +26,7 @@ NOT_TRIED_AGAIN_FOR = timedelta(minutes=10)
 AWAKE = range(6, 23)
 HOURS_A_MAIL_WITHOUT_TRADING = 2
 TOLD_BEFORE = timedelta(days=1)
+TOLD_LONG_AGO = timedelta(days=7)
 LONGEST_OUTAGE = timedelta(days=3)
 NO_TEXT_NOTE = 'no text from the LLM; tried again later'
 NOTHING = 'nothing to tell'
@@ -59,11 +60,8 @@ def _last_hourly_mail(db: Database, now: datetime) -> datetime:
     return max((a.created_at for a in tried if mailed(a)), default=start)
 
 
-def _told_long_ago(db: Database, events: Sequence[HotEvent], start: datetime) -> list[ToldLine]:
-    late = [e.first for e in events if e.late]
-    if not late:
-        return []
-    long_ago = {'$gte': min(late) - TOLD_BEFORE, '$lt': start}
+def _told_long_ago(db: Database, start: datetime, now: datetime) -> list[ToldLine]:
+    long_ago = {'$gte': now - TOLD_LONG_AGO, '$lt': start}
     mails = find(db, Alert, {'kind': {'$in': NEWS_MAILS}, 'created_at': long_ago}, sort=[('created_at', 1)])
     return all_told(db, [m for m in mails if mailed(m)])
 
@@ -95,7 +93,7 @@ def run_digest_round(db: Database, settings: IntelSettings, client: LLMClient, h
         return result
     digest = Alert(alert_id=alert_id(AlertKind.DIGEST, ref), kind=AlertKind.DIGEST, ref_id=ref, created_at=now)
     insert_new(db, [digest])
-    entries = write_entries(client, headlines, events, _told_long_ago(db, events, start), all_told(db, mails), now)
+    entries = write_entries(client, headlines, events, _told_long_ago(db, start, now), all_told(db, mails), now)
     news = [e for e in entries if not e.repeated]
     set_fields(db, Alert, {'alert_id': digest.alert_id}, verdicts=[e.verdict for e in entries])
     if not entries:

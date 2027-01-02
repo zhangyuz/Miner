@@ -18,17 +18,24 @@ Owner, 2027-01-01: "思考下 我们是否存续同一个事件 但是id不一�
   of the last day.
 - The 48 hours of an event stay, and what the model joins in a mail is not written back to the database.
 - Each report of an event has a number. The model puts every number in one group per fact and writes one text per group.
-  The program writes the time of the first report, sorts, leaves out facts that the headline or an earlier mail told, and
-  shows a report that is in no group in its own words. No report is cut off.
+  The text stays empty when the headline or an earlier mail has the fact. The program writes the time of the first report
+  and sorts. When several events become one, the headlines of the others are facts too. A report in no group is shown in
+  its own words. No report is cut off.
 
-## Tried with real mails, 0.11 USD
+## Tried with real mails, 0.13 USD
 
 | mail | events | reports | seconds | USD | before |
 |---|---|---|---|---|---|
-| 1 January 20:00 | 49 | 136 | 127 | 0.020 | |
+| 1 January 20:00, twice | 49 | 136 | 127, 119 | 0.020, 0.020 | |
 | 1 January 12:32 | 17 | 22 | 69 | 0.010 | |
 | 31 December 17:00, twice | 19 | 37 | 86, 67 | 0.012, 0.010 | 0.008 to 0.017 |
 | 31 December 05:05, the busiest | 82 | 129 | 249 | 0.038 | 164 s, 0.026 |
 
 No report was left out or in two groups. The busiest mail takes longer, so one request has at most 75 events (100 before)
-and waits 500 seconds (420 before). A busy day stays near 0.2 USD; the cap of 0.50 USD is unchanged.
+and waits 460 seconds (420 before). A busy day stays near 0.2 USD; the cap of 0.50 USD is unchanged.
+
+## Known and left for the next batch
+
+- The model may move the only report of an event to another event and still write a line for it: the fact is told twice.
+- A group with words in a line called 已说过 is not shown.
+- The first mail after a restart computes the vectors of a week, about 80 seconds.

@@ -30,7 +30,7 @@ NOW = datetime(2026, 12, 9, 19)
 HOUR, MINUTE = timedelta(hours=1), timedelta(minutes=1)
 SINCE = NOW - HOUR
 LIST = '新闻清单：'
-BUSIEST_MAIL_S, BUSY_DAY_USD_ESTIMATED, TOKENS_AN_EVENT = 249, 0.23, 804
+BUSY_DAY_USD_ESTIMATED, SECONDS_AN_EVENT, TOKENS_AN_EVENT = 0.23, 3.04, 804
 GMAIL_CLIPS_ABOVE_BYTES = 102_000
 ME, OTHER = 'me@example.com', 'second@example.com'
 
@@ -233,7 +233,7 @@ class WhatTest(DigestTestCase):
         self.news('戊', 'a', 'b')
         self.news('己', 'd', at=NOW - 45 * MINUTE)
         client = llm(line('涨跌互现', 4, category='公司', news='新进展'), line('不涨', 5, category='宏观'),
-                     line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。', tickers=['$XOM', 'NVDA', 'XOM']),
+                     line('布油涨4%', 1, text_zh='霍尔木兹海峡遭封锁。', tickers=['$XOM', 'NVDA', 'XOM'], points=[point('', *(f'1-{n}' for n in range(1, 6)))]),
                      line('旧闻', 2, news='补充细节'), line('琐事', 6, news='已说过'),
                      line('会谈', 3, points=[point('达成协议', '3-2'), point('开始', '3-1')], category='地缘'))
         self.assertEqual(self.run_round(client).saved, 1)
@@ -269,7 +269,7 @@ class WhatTest(DigestTestCase):
         self.late_news('停电', 'a', 'b', hours=5, tickers=['XOM'], url='https://x.example.com/2')
         self.late_news('夜里又说。', hours=18, url='https://x.example.com/3', story_id=self.late_news('昨晚', hours=20))
         self.late_news('听过', hours=6)
-        self.run_round(llm(line('刚发生的事', 2, text_zh='早有传闻。', points=[point('发生', '2-1', '2-2', '2-3')]), line('大停电', 1, text_zh='已经恢复。', tickers=['XOM'], category='公司'),
+        self.run_round(llm(line('刚发生的事', 2, text_zh='早有传闻。', points=[point('', '2-1', '2-2', '2-3')]), line('大停电', 1, text_zh='已经恢复。', points=[point('', '1-1', '1-2')], tickers=['XOM'], category='公司'),
                            line('昨晚的事', 4, category='宏观'), line('听过的事', 3, news='已说过')))
         listed = self.text().split('按类别\n', 1)[1]
         self.assertEqual(listed.split('【今日总结】')[0].splitlines(), [
@@ -382,9 +382,9 @@ class WhatTest(DigestTestCase):
         self.assertLess(len(html.encode()), GMAIL_CLIPS_ABOVE_BYTES)
         self.assertEqual([n for n in range(1, 89) if f'第{n}号' not in html], [])
 
-    def test_the_busiest_mail_is_thought_over_and_has_room_to_double(self):
+    def test_the_biggest_request_is_thought_over_and_has_room_to_double(self):
         self.assertNotEqual(EFFORT['digest'], 'low')
-        self.assertGreaterEqual(TIMEOUT_S['digest'], 2 * BUSIEST_MAIL_S)
+        self.assertGreaterEqual(TIMEOUT_S['digest'], 2 * SECONDS_AN_EVENT * MAX_ASKED)
         self.assertGreaterEqual(DEFAULTS.llm.daily_usd_caps.digest, 2 * BUSY_DAY_USD_ESTIMATED)
         self.assertGreaterEqual(MAX_TOKENS['digest'], 2 * TOKENS_AN_EVENT * MAX_ASKED)
 
@@ -565,9 +565,8 @@ class WhatTest(DigestTestCase):
         self.mailed()
         for minutes, text in enumerate(('停火 谈判', '停火 谈判 破裂', '央行 降息', '油价 大涨'), 1):
             self.news(text, at=NOW - minutes * MINUTE)
-        self.run_round(llm(line('停火谈判破裂', 2, points=[point('破裂', '2-1', '1-1')]), line('停火谈判', 1), line('降息', 3), line('布油涨4%', 4), same=[[1, 2], [4, 9]]))
-        self.assertRegex(self.text(), r'3 个事件(?s:.*)- 13:58 停火谈判破裂 ·.*\n- 13:57 降息 ·.*\n- 13:56 布油涨4% ·')
-        self.assertNotIn('停火谈判 ·', self.text())
+        self.run_round(llm(line('停火谈判破裂', 2), line('停火谈判', 1), line('降息', 3), line('布油涨4%', 4), same=[[1, 2], [4, 9]]))
+        self.assertRegex(self.text(), r'3 个事件(?s:.*)- 13:58 停火谈判破裂 ·.*\n  · 13:59 停火谈判\n- 13:57 降息 ·.*\n- 13:56 布油涨4% ·')
 
     def test_a_told_line_counts_only_when_the_model_read_it(self):
         self.mailed(body='\n'.join([*(f'油价 大涨 {n}' for n in range(MAX_ALIKE)), '停火']))
@@ -609,7 +608,10 @@ class WhatTest(DigestTestCase):
                 ([struck, hit_back, ceased], {'oil': {'news': '已说过'}}, '空袭\t13:20 开始空袭；13:30 对方还击；13:50 停火'),
                 ([struck, point('没有编号', '9-9'), point(' ', '1-2', '1-4')], {}, '空袭\t13:20 开始空袭'),
                 ([point('', '1-1', '1-3', '1-2'), ceased], {'news': '新进展'}, '空袭\t13:50 停火'),
-                ([point('开始空袭', *(f'1-{n}' for n in range(1, 5)))], {'text_zh': '共三轮'}, '空袭\t共三轮')):
+                ([struck, point('停火', '1-2'), ceased], {}, '空袭\t13:20 开始空袭；13:30 停火'),
+                ([point('两轮', *(f'1-{n}' for n in range(1, 5)))], {}, '空袭\t13:20 两轮'),
+                ([point('空袭。', *(f'1-{n}' for n in range(1, 5)))], {'text_zh': '共三轮'}, '空袭\t共三轮'),
+                ([struck, ceased], {'news': '补充细节'}, '空袭\t13:20 开始空袭；13:30 还击；13:50 停火')):
             self.assertEqual(self.points(*points, **fields), body)
 
     def test_an_event_of_one_report_is_no_point_under_its_own_headline(self):
@@ -619,6 +621,22 @@ class WhatTest(DigestTestCase):
         for news, body in (('已说过', '谈判破裂'), ('新事件', '谈判继续\t13:58 谈判破裂')):
             self.run_round(llm(line('谈判继续', 1, news=news, told_line=1), line('谈判破裂', 2, news='新进展', told_line=1), same=[[2, 1]]))
             self.assertEqual(self.db.intel_alert.find_one_and_delete({'created_at': NOW})['body'], body)
+
+    def test_every_line_of_events_named_as_the_same_is_told(self):
+        self.mailed()
+        story = self.news('收益率升', at=NOW - 20 * MINUTE)
+        self.news('美债跌', at=NOW - 10 * MINUTE, story_id=story)
+        for minutes, said in enumerate(('美股跌', '油价涨'), 1):
+            self.news(said, 'a', 'b', 'c', at=NOW - minutes * MINUTE)
+        bonds = line('收益率升至5.2%', 3, text_zh='三年最高', points=[point('', '3-1', '3-2')])
+        stocks, oil = (line(said, n, points=[point('', *(f'{n}-{m}' for m in (1, 2, 3)))]) for n, said in enumerate(('美股收跌', '油价大涨'), 1))
+        detail, told = bonds | {'news': '补充细节'}, [x | {'news': '已说过'} for x in (oil, stocks)]
+        for lines, body, verdict in (((stocks, oil, bonds), '美股收跌\t13:40 收益率升至5.2%；13:40 三年最高；13:58 油价大涨', '新事件\t美股收跌\t'),
+                                     ((told[0], detail, stocks), '美股收跌\t13:40 三年最高', '新事件\t美股收跌\t'),
+                                     ((*told, detail), '', '补充细节\t收益率升至5.2%\t')):
+            self.run_round(llm(*lines, same=[[1, 2, 3]]))
+            mail = self.db.intel_alert.find_one_and_delete({'created_at': NOW})
+            self.assertEqual((mail['body'], mail['verdicts']), (body, [verdict]))
 
     def test_the_model_reads_every_report_of_a_big_event(self):
         story = self.news('第0条' + '长' * 200)

@@ -16,6 +16,7 @@ from intel.deliver.heat import HOT_HEAT, HOT_SPEED, RISING_HEAT, SPREAD_WINDOW, 
 from intel.deliver.posts import item_text, reports_line, shared_tickers
 from intel.deliver.render import (HEADLINE_CHARS, LINE_CHARS, Block, Link, Section, clock_et, cut, number_zh,
                                   tickers_line)
+from intel.deliver.same_news import says_nothing_new
 from intel.deliver.told import (NEWS_RULE, SUBJECT_RULE, News, ToldLine, as_text, headline_of, line_of,
                                 of_subject)
 from intel.llm.ask import ask
@@ -54,7 +55,7 @@ _CARDS = ((Level.HOT, '热门', f'1 小时 {HOT_HEAT} 家以上，或 30 分钟 
 _NUMBERS = (('赞', 'likes'), ('转', 'reposts'), ('浏览', 'views'))
 
 SYSTEM = f"""\
-你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单里每个事件一行：编号，报道的家数，\
+你是美股短线波段交易者的情报助手，把“新闻清单”写成一封每小时的新闻速递。清单里每个事件以编号开头，接着是报道的家数，\
 涉及的股票代码，再是各条新消息的美东时间和内容，有几条时每条一行，前面是它的编号，最早的在前；“之前”是这个事件在上一封邮件以前的消息，也算说过的。\
 “已经发过的”是前面的邮件写过的事，以 # 和编号开头，再是那封邮件的时间；与每个事件意思最接近的几行就列在它的下面。\
 消息的时间和 # 后面邮件的时间，前面没有日期的是今天。# 行里消息的时间都早于那封邮件。\
@@ -115,6 +116,10 @@ class Fact:
     posts: Sequence[Item]
     text: str
 
+    @property
+    def first_at(self) -> datetime:
+        return min(p.published_at for p in self.posts)
+
 
 @dataclass(frozen=True)
 class Asked:
@@ -174,12 +179,11 @@ def _listed(event: HotEvent) -> list[str]:
     return [t for t, _ in Counter(t for p in event.new for t in sorted(p.tickers)).most_common()]
 
 
-def _points(facts: Iterable[Fact], now: datetime) -> tuple[str, ...]:
-    """A fact without words stands in the headline or was told before. One fact alone is the headline itself."""
+def _points(facts: Iterable[Fact], said: Sequence[str], now: datetime) -> Iterator[str]:
     told_at: dict[str, datetime] = {}
-    for at, text in sorted((min(p.published_at for p in fact.posts), cut(fact.text, LINE_CHARS)) for fact in facts):
-        told_at.setdefault(text, at)
-    return tuple(f'{clock_et(at, now)} {text}' for text, at in told_at.items() if text) if len(told_at) > 1 else ()
+    for fact in sorted(facts, key=lambda f: f.first_at):
+        told_at.setdefault(cut(fact.text, LINE_CHARS), fact.first_at)
+    return (f'{clock_et(at, now)} {text}' for text, at in told_at.items() if not says_nothing_new(text, said))
 
 
 def _written(line: EventLine, event: HotEvent, report: Item, told_by: str, facts: Iterable[Fact]) -> Entry:
@@ -188,7 +192,8 @@ def _written(line: EventLine, event: HotEvent, report: Item, told_by: str, facts
                   of_subject(line.tickers, _listed(event)), news=line.news, told_by=told_by)
     if line.news is News.TOLD:
         return entry
-    return replace(entry, text=cut(line.text_zh, LINE_CHARS), points=_points(facts, event.now))
+    text = cut(line.text_zh, LINE_CHARS)
+    return replace(entry, text=text, points=tuple(_points(facts, [entry.headline, text], event.now)))
 
 
 def _event_lines(asked: Asked, now: datetime) -> list[str]:
@@ -254,32 +259,33 @@ def _united(lists: Iterable[Set[int]]) -> dict[int, Set[int]]:
     return same
 
 
-def _own_words(line: EventLine | None, asked: Asked, post: Item) -> str:
-    if line and line.news.repeated:
-        return line.text_zh
-    if line and line.numbers == [asked.number] and len(asked.event.new) == 1:
-        return line.headline_zh
-    return _first_sentence(post, LINE_CHARS)
+def _tells(line: EventLine, asked: Asked) -> bool:
+    """A headline tells a single report. A repeated line without groups has no more to tell."""
+    return line.numbers == [asked.number] and len(asked.event.new) == 1 or line.news.repeated and not line.points
 
 
-def _facts(lines: Sequence[EventLine], messages: Mapping[str, Item], merged: Iterable[Asked],
+def _facts(lines: Sequence[EventLine], messages: Mapping[str, Item], merged: Sequence[Asked],
            grouped: Set[str]) -> Iterator[Fact]:
-    """The groups of the model, and each post in no group as a fact of its own."""
+    """What stands in no headline and text of the first line: further lines, groups, and posts that no line tells."""
+    own_line = {n: line for line in reversed(lines) for n in line.numbers}
+    for line in lines[1:]:
+        headline = '' if line.news.repeated else line.headline_zh
+        if posts := [post for asked in merged if own_line.get(asked.number) is line for post in asked.event.new]:
+            yield from (Fact(posts, words) for words in (headline, line.text_zh))
     for point in chain.from_iterable(line.points for line in lines):
         if posts := [messages[name] for name in point.messages if name in messages]:
             yield Fact(posts, point.text_zh)
-    line_of = {n: line for line in reversed(lines) for n in line.numbers}
     for asked in merged:
-        for name, post in asked.messages.items():
-            if name not in grouped:
-                words = _own_words(line_of.get(asked.number), asked, post)
-                yield Fact([post], '' if words in (lines[0].headline_zh, lines[0].text_zh) else words)
+        if not ((line := own_line.get(asked.number)) and _tells(line, asked)):
+            yield from (Fact([post], _first_sentence(post, LINE_CHARS))
+                        for name, post in asked.messages.items() if name not in grouped)
 
 
 def _taken(answer: HourOut, left: dict[int, Asked], told_by: Mapping[int, str]) -> Iterator[Entry]:
     """The first line that names an event takes it, with the facts of the lines that have no other event left."""
     same = _united(left.keys() & numbers for numbers in answer.same)
-    lines = sorted((e for e in answer.events if left.keys() & e.numbers), key=lambda e: e.news.repeated)
+    lines = sorted((e for e in answer.events if left.keys() & e.numbers),
+                   key=lambda e: (e.news.repeated, e.news is News.TOLD))
     messages = {name: post for a in left.values() for name, post in a.messages.items()}
     grouped = {name for line in lines for point in line.points for name in point.messages}
     while lines:
